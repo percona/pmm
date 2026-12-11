@@ -300,13 +300,29 @@ func (s *Service) writeOtelCollectorConfigFile(settings *models.Settings) (bool,
 	if err != nil {
 		return false, err
 	}
-	yaml := buildOtelCollectorConfigYAML(addr, username, password, settings.GetOtelLogsRetentionDays(), settings.GetOtelTracesRetentionDays(), settings.GetOtelMetricsRetentionDays(), serverLogs) //nolint:lll
+	content, err := s.genAIContentPolicy()
+	if err != nil {
+		return false, err
+	}
+	yaml := buildOtelCollectorConfigYAML(addr, username, password, settings.GetOtelLogsRetentionDays(), settings.GetOtelTracesRetentionDays(), settings.GetOtelMetricsRetentionDays(), serverLogs, content) //nolint:lll
 	// file_storage refuses to start without its directory.
 	err = os.MkdirAll(otelCollectorStorageDir, 0o755) //nolint:gosec,mnd
 	if err != nil {
 		return false, fmt.Errorf("mkdir otelcol storage: %w", err)
 	}
 	return writeOtelCollectorConfig(otelCollectorConfigPath, []byte(yaml), validateOtelCollectorConfig)
+}
+
+// genAIContentPolicy returns the AI agents' content policy, which the collector enforces on traces.
+func (s *Service) genAIContentPolicy() (models.AIContentPolicy, error) {
+	if s.db == nil {
+		return models.AIContentPolicy{}, nil
+	}
+	p, err := models.GetAIContentPolicy(s.db.Querier)
+	if err != nil {
+		return models.AIContentPolicy{}, fmt.Errorf("load the AI content policy: %w", err)
+	}
+	return p, nil
 }
 
 // serverLogs returns the filelog receivers for PMM Server's own logs.
@@ -558,22 +574,6 @@ startsecs = 1
 stopsignal = INT
 stopwaitsecs = 60
 stdout_logfile = /srv/logs/otel-collector.log
-stdout_logfile_maxbytes = 10MB
-stdout_logfile_backups = 3
-redirect_stderr = true
-{{end}}
-
-{{define "litellm"}}
-[program:litellm]
-priority = 20
-command = /usr/local/percona/litellm/bin/pmm-litellm
-autorestart = true
-autostart = false
-startretries = 10
-startsecs = 10
-stopsignal = TERM
-stopwaitsecs = 30
-stdout_logfile = /srv/logs/litellm.log
 stdout_logfile_maxbytes = 10MB
 stdout_logfile_backups = 3
 redirect_stderr = true

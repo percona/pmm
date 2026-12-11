@@ -66,6 +66,9 @@ type AIAgentApproval struct {
 	CreatedAt time.Time
 	DecidedAt *time.Time
 	Result    string
+	// ActingFor is the end user the agent made the call for, when it said so.
+	ActingFor string
+	DecidedBy string
 }
 
 // AIAgentAudit is one entry of the governance audit log.
@@ -277,7 +280,7 @@ func nonNil(s []string) []string {
 }
 
 // CreateAIAgentApproval records a tool call that needs a human decision; the same pending or done call is reused.
-func CreateAIAgentApproval(q reform.DBTX, agent, tool string, args map[string]any) (int64, error) {
+func CreateAIAgentApproval(q reform.DBTX, agent, tool string, args map[string]any, actingFor string) (int64, error) {
 	b, err := json.Marshal(args)
 	if err != nil {
 		return 0, err
@@ -291,8 +294,8 @@ func CreateAIAgentApproval(q reform.DBTX, agent, tool string, args map[string]an
 	if !errors.Is(err, sql.ErrNoRows) {
 		return 0, errors.Wrap(err, "failed to find ai_agent_approvals")
 	}
-	err = q.QueryRow(`INSERT INTO ai_agent_approvals (agent, tool, args, status, created_at, result)
-		VALUES ($1, $2, $3, 'pending', NOW(), '') RETURNING id`, agent, tool, b).Scan(&id)
+	err = q.QueryRow(`INSERT INTO ai_agent_approvals (agent, tool, args, status, created_at, result, acting_for, decided_by)
+		VALUES ($1, $2, $3, 'pending', NOW(), '', $4, '') RETURNING id`, agent, tool, b, actingFor).Scan(&id)
 	return id, errors.Wrap(err, "failed to create ai_agent_approvals")
 }
 
@@ -300,7 +303,7 @@ func scanAIApproval(row interface{ Scan(...any) error }) (*AIAgentApproval, erro
 	var a AIAgentApproval
 	var args []byte
 	var decided sql.NullTime
-	if err := row.Scan(&a.ID, &a.Agent, &a.Tool, &args, &a.Status, &a.CreatedAt, &decided, &a.Result); err != nil {
+	if err := row.Scan(&a.ID, &a.Agent, &a.Tool, &args, &a.Status, &a.CreatedAt, &decided, &a.Result, &a.ActingFor, &a.DecidedBy); err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal(args, &a.Args); err != nil {
@@ -313,7 +316,7 @@ func scanAIApproval(row interface{ Scan(...any) error }) (*AIAgentApproval, erro
 	return &a, nil
 }
 
-const aiApprovalColumns = `id, agent, tool, args, status, created_at, decided_at, result`
+const aiApprovalColumns = `id, agent, tool, args, status, created_at, decided_at, result, acting_for, decided_by`
 
 // ListAIAgentApprovals returns the newest approvals, optionally of one status.
 func ListAIAgentApprovals(q reform.DBTX, status string, limit int) ([]*AIAgentApproval, error) {
@@ -343,10 +346,12 @@ func FindAIAgentApproval(q reform.DBTX, id int64) (*AIAgentApproval, error) {
 	return a, errors.Wrap(err, "failed to get ai_agent_approvals")
 }
 
-// SetAIAgentApproval changes an approval's status; decided stamps the decision time, and an empty result keeps the old one.
-func SetAIAgentApproval(q reform.DBTX, id int64, status, result string, decided bool) error {
+// SetAIAgentApproval changes an approval's status; a non-empty decidedBy stamps the decision and who made it, and an
+// empty result keeps the old one.
+func SetAIAgentApproval(q reform.DBTX, id int64, status, result, decidedBy string) error {
 	_, err := q.Exec(`UPDATE ai_agent_approvals SET status = $2, result = COALESCE(NULLIF($3, ''), result),
-		decided_at = CASE WHEN $4 THEN NOW() ELSE decided_at END WHERE id = $1`, id, status, result, decided)
+		decided_at = CASE WHEN $4 != '' THEN NOW() ELSE decided_at END, decided_by = COALESCE(NULLIF($4, ''), decided_by)
+		WHERE id = $1`, id, status, result, decidedBy)
 	return errors.Wrap(err, "failed to update ai_agent_approvals")
 }
 
@@ -444,7 +449,8 @@ func InsertAIAgentApproval(q reform.DBTX, a *AIAgentApproval) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.Exec(`INSERT INTO ai_agent_approvals (agent, tool, args, status, created_at, decided_at, result)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`, a.Agent, a.Tool, args, a.Status, a.CreatedAt, a.DecidedAt, a.Result)
+	_, err = q.Exec(`INSERT INTO ai_agent_approvals (agent, tool, args, status, created_at, decided_at, result, acting_for, decided_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, a.Agent, a.Tool, args, a.Status, a.CreatedAt, a.DecidedAt, a.Result,
+		a.ActingFor, a.DecidedBy)
 	return errors.Wrap(err, "failed to insert ai_agent_approvals")
 }

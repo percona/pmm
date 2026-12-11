@@ -102,30 +102,6 @@ func TestConfigCredentialFiles(t *testing.T) {
 	assert.Contains(t, configs["grafana"], `cfg:security.secret_key=$__file{/run/pmm/secrets/grafana-secret-key}`)
 }
 
-func TestConfigLiteLLM(t *testing.T) {
-	t.Parallel()
-
-	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
-	require.NoError(t, err)
-	s := New(t.TempDir(), &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{Enabled: true}}, nil)
-	s.secretExists = func(secrets.Name) bool { return false }
-
-	for _, otel := range []bool{false, true} {
-		settings := &models.Settings{DataRetention: 30 * 24 * time.Hour}
-		settings.Otel.CollectorEnabled = new(otel)
-		b, err := s.marshalConfig(templates.Lookup("litellm"), settings)
-		require.NoError(t, err)
-		cfg := string(b)
-		// Only pmm-managed starts the built-in gateway, when an admin turns it on.
-		assert.Contains(t, cfg, "autostart = false\n")
-		assert.Contains(t, cfg, "command = /usr/local/percona/litellm/bin/pmm-litellm\n")
-		assert.Contains(t, cfg, "startsecs = 10\n")
-		assert.Contains(t, cfg, "stopwaitsecs = 30\n")
-		assert.Contains(t, cfg, "stdout_logfile = /srv/logs/litellm.log\n")
-		assert.NotContains(t, cfg, "environment", "secrets reach LiteLLM through files, not its supervisord config")
-	}
-}
-
 func TestConfigVictoriaMetricsEnvvars(t *testing.T) {
 	configDir := filepath.Join("..", "..", "testdata", "supervisord.d")
 	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)

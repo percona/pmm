@@ -28,13 +28,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
+	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/otel"
 )
 
 func TestBuildOtelCollectorConfigYAML(t *testing.T) {
 	t.Parallel()
 
-	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{})
+	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{}, models.AIContentPolicy{})
 
 	require.Contains(t, yaml, "receivers:")
 	require.Contains(t, yaml, "processors:")
@@ -64,7 +65,7 @@ func TestBuildOtelCollectorConfigYAML(t *testing.T) {
 func TestBuildOtelCollectorConfigYAML_CustomParams(t *testing.T) {
 	t.Parallel()
 
-	yaml := buildOtelCollectorConfigYAML("ch-host:9000", "myuser", "mypass", 14, 3, 30, otel.ServerLogs{})
+	yaml := buildOtelCollectorConfigYAML("ch-host:9000", "myuser", "mypass", 14, 3, 30, otel.ServerLogs{}, models.AIContentPolicy{})
 
 	require.Contains(t, yaml, "endpoint: tcp://ch-host:9000")
 	require.Contains(t, yaml, "username: 'myuser'")
@@ -75,7 +76,7 @@ func TestBuildOtelCollectorConfigYAML_CustomParams(t *testing.T) {
 func TestBuildOtelCollectorConfigYAML_Defaults(t *testing.T) {
 	t.Parallel()
 
-	yaml := buildOtelCollectorConfigYAML("", "", "", 0, 0, 0, otel.ServerLogs{})
+	yaml := buildOtelCollectorConfigYAML("", "", "", 0, 0, 0, otel.ServerLogs{}, models.AIContentPolicy{})
 
 	require.Contains(t, yaml, "endpoint: tcp://127.0.0.1:9000")
 	require.Contains(t, yaml, "username: 'default'")
@@ -84,7 +85,7 @@ func TestBuildOtelCollectorConfigYAML_Defaults(t *testing.T) {
 func TestBuildOtelCollectorConfigYAML_ServiceName(t *testing.T) {
 	t.Parallel()
 
-	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{})
+	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{}, models.AIContentPolicy{})
 
 	fromService := `set(resource.attributes["service.name"], resource.attributes["service_name"]) where resource.attributes["service.name"] == nil and resource.attributes["service_name"] != nil`
 	fromNode := `set(resource.attributes["service.name"], resource.attributes["node_name"]) where resource.attributes["service.name"] == nil and resource.attributes["node_name"] != nil`
@@ -96,7 +97,7 @@ func TestBuildOtelCollectorConfigYAML_ServiceName(t *testing.T) {
 func TestBuildOtelCollectorConfigYAML_PostgresHeaders(t *testing.T) {
 	t.Parallel()
 
-	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{})
+	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{}, models.AIContentPolicy{})
 	assert.Contains(t, yaml, `replace_pattern(log.body, "(?m)^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)? \\S+ \\[\\d+\\] (?:\\S+@\\S+ )?(DETAIL|HINT|CONTEXT|STATEMENT|QUERY|LOCATION):", "$$1:") where log.attributes["log.preset"] == "postgres"`)
 
 	// OTTL's replace_pattern uses Go's regexp, so this is what the collector does to a joined entry.
@@ -132,7 +133,7 @@ func TestBuildOtelCollectorConfigYAML_ServerLogs(t *testing.T) {
 			ReceiverIDs:   []string{"filelog/srv_x"},
 		}
 		var cfg renderedOtelConfig
-		require.NoError(t, yaml.Unmarshal([]byte(buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, serverLogs)), &cfg))
+		require.NoError(t, yaml.Unmarshal([]byte(buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, serverLogs, models.AIContentPolicy{})), &cfg))
 
 		assert.Equal(t, []string{"otlp", "filelog/srv_x"}, cfg.Service.Pipelines["logs"].Receivers)
 		assert.Equal(t, []string{"otlp"}, cfg.Service.Pipelines["traces"].Receivers)
@@ -145,7 +146,7 @@ func TestBuildOtelCollectorConfigYAML_ServerLogs(t *testing.T) {
 	t.Run("without receivers", func(t *testing.T) {
 		t.Parallel()
 		var cfg renderedOtelConfig
-		require.NoError(t, yaml.Unmarshal([]byte(buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{})), &cfg))
+		require.NoError(t, yaml.Unmarshal([]byte(buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{}, models.AIContentPolicy{})), &cfg))
 
 		assert.Equal(t, []string{"otlp"}, cfg.Service.Pipelines["logs"].Receivers)
 		assert.Equal(t, []string{otel.ServerLogStorage}, cfg.Service.Extensions)
@@ -228,7 +229,7 @@ func TestQuoteYAMLString(t *testing.T) {
 func TestBuildOtelCollectorConfigYAML_ValidYAMLStructure(t *testing.T) {
 	t.Parallel()
 
-	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{})
+	yaml := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{}, models.AIContentPolicy{})
 
 	require.Contains(t, yaml, "receivers:")
 	require.Contains(t, yaml, "processors:")
@@ -274,4 +275,91 @@ func TestRestartOtelCollectorIfPending(t *testing.T) {
 	b, err := os.ReadFile(calls)
 	require.NoError(t, err)
 	assert.Equal(t, "restart otel-collector\nrestart otel-collector\n", string(b))
+}
+
+func TestBuildOtelCollectorConfigYAML_GenAIContent(t *testing.T) {
+	t.Parallel()
+
+	type statementGroup struct {
+		Context    string   `yaml:"context"`
+		Statements []string `yaml:"statements"`
+	}
+	type contentConfig struct {
+		Processors struct {
+			Filter *struct {
+				ErrorMode string `yaml:"error_mode"`
+				Traces    struct {
+					SpanEvent []string `yaml:"spanevent"`
+				} `yaml:"traces"`
+			} `yaml:"filter/genai_content"`
+			Transform *struct {
+				ErrorMode       string           `yaml:"error_mode"`
+				TraceStatements []statementGroup `yaml:"trace_statements"`
+			} `yaml:"transform/genai_content"`
+		} `yaml:"processors"`
+		Service struct {
+			Pipelines map[string]struct {
+				Processors []string `yaml:"processors"`
+			} `yaml:"pipelines"`
+		} `yaml:"service"`
+	}
+	render := func(t *testing.T, p models.AIContentPolicy) (contentConfig, string) {
+		t.Helper()
+		raw := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{}, p)
+		var cfg contentConfig
+		require.NoError(t, yaml.Unmarshal([]byte(raw), &cfg))
+		return cfg, raw
+	}
+	keys := `"^((gen_ai\\.prompt|gen_ai\\.completion|llm\\.input_messages|llm\\.output_messages)(\\..*)?` +
+		`|gen_ai\\.input\\.messages|gen_ai\\.output\\.messages|gen_ai\\.system_instructions` +
+		`|gen_ai\\.tool\\.call\\.arguments|gen_ai\\.tool\\.call\\.result|input\\.value|output\\.value)$$"`
+
+	t.Run("content off deletes content attributes and events", func(t *testing.T) {
+		t.Parallel()
+		cfg, _ := render(t, models.AIContentPolicy{MaskingRules: models.DefaultAIMaskingRules()})
+
+		assert.Equal(t, []string{"memory_limiter", "filter/genai_content", "transform/genai_content", "batch"},
+			cfg.Service.Pipelines["traces"].Processors)
+		assert.Equal(t, []string{"memory_limiter", "batch"}, cfg.Service.Pipelines["metrics"].Processors)
+		require.NotNil(t, cfg.Processors.Filter)
+		assert.Equal(t, []string{`IsMatch(name, "^gen_ai\\.")`}, cfg.Processors.Filter.Traces.SpanEvent)
+		require.NotNil(t, cfg.Processors.Transform)
+		assert.Equal(t, []statementGroup{{Context: "span", Statements: []string{"delete_matching_keys(attributes, " + keys + ")"}}},
+			cfg.Processors.Transform.TraceStatements)
+	})
+
+	t.Run("content on masks content with the enabled rules", func(t *testing.T) {
+		t.Parallel()
+		cfg, raw := render(t, models.AIContentPolicy{StoreContent: true, MaskingRules: []models.AIMaskingRule{
+			{Name: "email", Pattern: `[a-z]+@[a-z.]+`, Replacement: "<email>", Enabled: true},
+			{Name: "off", Pattern: `secret`, Replacement: "x", Enabled: false},
+			{Name: "quotes", Pattern: `it's "\d+"$`, Replacement: "[$1]", Enabled: true},
+		}})
+
+		assert.Equal(t, []string{"memory_limiter", "transform/genai_content", "batch"}, cfg.Service.Pipelines["traces"].Processors)
+		assert.Nil(t, cfg.Processors.Filter)
+		require.NotNil(t, cfg.Processors.Transform)
+		assert.Equal(t, []statementGroup{
+			{Context: "span", Statements: []string{
+				`merge_maps(cache, attributes, "upsert")`,
+				"keep_matching_keys(cache, " + keys + ")",
+				`replace_all_patterns(cache, "value", "[a-z]+@[a-z.]+", "<email>")`,
+				`replace_all_patterns(cache, "value", "it's \"\\d+\"$$", "[$$1]")`,
+				`merge_maps(attributes, cache, "upsert")`,
+			}},
+			{Context: "spanevent", Statements: []string{
+				`replace_all_patterns(attributes, "value", "[a-z]+@[a-z.]+", "<email>") where IsMatch(name, "^gen_ai\\.")`,
+				`replace_all_patterns(attributes, "value", "it's \"\\d+\"$$", "[$$1]") where IsMatch(name, "^gen_ai\\.")`,
+			}},
+		}, cfg.Processors.Transform.TraceStatements)
+		assert.NotContains(t, raw, "secret")
+	})
+
+	t.Run("content on without rules keeps content as it is", func(t *testing.T) {
+		t.Parallel()
+		cfg, _ := render(t, models.AIContentPolicy{StoreContent: true})
+
+		assert.Equal(t, []string{"memory_limiter", "batch"}, cfg.Service.Pipelines["traces"].Processors)
+		assert.Nil(t, cfg.Processors.Transform)
+	})
 }

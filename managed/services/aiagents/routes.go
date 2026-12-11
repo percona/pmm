@@ -37,6 +37,10 @@ func (s *Service) extraRoutes() []route {
 		{http.MethodGet, "identities", s.listIdentities},
 		{http.MethodPost, "identities/*/adopt", s.adoptIdentity},
 		{http.MethodPost, "identities/*/reject", s.rejectIdentity},
+		{http.MethodGet, "settings", s.getSettings},
+		{http.MethodPut, "settings", s.putSettings},
+		{http.MethodPost, "settings/export/test", s.testExport},
+		{http.MethodGet, "audit/export", s.exportAuditLog},
 	}
 }
 

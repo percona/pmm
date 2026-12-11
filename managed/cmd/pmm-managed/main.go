@@ -926,9 +926,9 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	traceF := kingpin.Flag("trace", "[DEPRECATED] Enable trace logging (implies debug)").Envar("PMM_TRACE").Bool()
 
 	clickHouseDatabaseF := kingpin.Flag("clickhouse-name", "Clickhouse database name").Default("pmm").Envar("PMM_CLICKHOUSE_DATABASE").String()
-	aiAgentsGatewayURLF := kingpin.Flag("ai-agents-gateway-url", "Admin URL of the built-in LLM gateway that governs AI agents").
-		Default("http://127.0.0.1:4000").Envar("PMM_AI_AGENTS_GATEWAY_URL").String()
-	aiAgentsGatewayKeyF := kingpin.Flag("ai-agents-gateway-key", "Admin (master) key of the built-in LLM gateway; overrides the one PMM generates").
+	aiAgentsGatewayURLF := kingpin.Flag("ai-agents-gateway-url", "Admin URL of the customer's LLM gateway that governs AI agents, until set in AI Settings").
+		Envar("PMM_AI_AGENTS_GATEWAY_URL").String()
+	aiAgentsGatewayKeyF := kingpin.Flag("ai-agents-gateway-key", "Admin (master) key of the customer's LLM gateway, until set in AI Settings").
 		Envar("PMM_AI_AGENTS_GATEWAY_KEY").String()
 	clickhouseAddrF := kingpin.Flag("clickhouse-addr", "Clickhouse database address").Default("127.0.0.1:9000").Envar("PMM_CLICKHOUSE_ADDR").String()
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
@@ -1218,14 +1218,13 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	}
 	adreClickHouse := adre.ClickHousePools{PMM: clickhouseClient, OTel: clickhouseOTelClient}
 	aiAgentsService := aiagents.New(aiagents.Params{
-		DB:                db,
-		Grafana:           grafanaClient,
-		OTel:              clickhouseOTelClient,
-		QAN:               clickhouseClient,
-		BuiltinGatewayURL: *aiAgentsGatewayURLF,
-		BuiltinGatewayKey: *aiAgentsGatewayKeyF,
-		Supervisor:        supervisord,
-		Postgres:          setupParams,
+		DB:         db,
+		Grafana:    grafanaClient,
+		OTel:       clickhouseOTelClient,
+		QAN:        clickhouseClient,
+		GatewayURL: *aiAgentsGatewayURLF,
+		GatewayKey: *aiAgentsGatewayKeyF,
+		Collector:  supervisord,
 	})
 	aiAgentsService.SetDBExecutor(aiagents.NewExecutor(db, actionsService))
 	externalExporterStatusSvc := agents.NewExternalExporterStatusService(db, v1.NewAPI(vmClient))

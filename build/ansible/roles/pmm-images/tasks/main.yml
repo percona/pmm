@@ -161,10 +161,6 @@
   include_role:
     name: pmm-client
 
-- name: Install LiteLLM
-  include_role:
-    name: litellm
-
 - name: Create a backup directory
   file:
     path: /srv/backup

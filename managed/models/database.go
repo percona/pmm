@@ -2384,6 +2384,26 @@ $old$`,
 			PRIMARY KEY (key)
 		)`,
 	},
+	157: {
+		`ALTER TABLE ai_agent_approvals ADD COLUMN acting_for VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE ai_agent_approvals ALTER COLUMN acting_for DROP DEFAULT`,
+		`ALTER TABLE ai_agent_approvals ADD COLUMN decided_by VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE ai_agent_approvals ALTER COLUMN decided_by DROP DEFAULT`,
+		`CREATE TABLE ai_agent_alerts (
+			id BIGSERIAL PRIMARY KEY,
+			rule VARCHAR NOT NULL,
+			severity VARCHAR NOT NULL,
+			agent VARCHAR NOT NULL,
+			title VARCHAR NOT NULL,
+			detail TEXT NOT NULL,
+			state VARCHAR NOT NULL,
+			started_at TIMESTAMP NOT NULL,
+			resolved_at TIMESTAMP,
+			acknowledged_by VARCHAR NOT NULL,
+			acknowledged_at TIMESTAMP
+		)`,
+		`CREATE INDEX ai_agent_alerts_state_idx ON ai_agent_alerts (state)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

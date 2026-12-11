@@ -125,12 +125,10 @@ func TestGuide(t *testing.T) {
 	assert.Equal(t, "https://pmm.example/graph/d/claude-code-usage?var-service=team-claude", s.Dashboard)
 	assert.Contains(t, s.Prompt, "in the Coding agents dashboard")
 	assert.Contains(t, s.Prompt, "curl -s -H \"Authorization: Bearer $ANTHROPIC_AUTH_TOKEN\" https://pmm.example/llm/v1/models")
-	assert.Contains(t, s.Prompt, "The built-in gateway is off")
 
 	s = guide(guideParams{agent: "bot", harness: "openai-sdk", gatewayURL: "https://gw", pmmURL: "https://p"})
 	assert.Equal(t, "https://gw/v1", s.Env["OPENAI_BASE_URL"])
 	assert.NotContains(t, s.Env, "OTEL_RESOURCE_ATTRIBUTES")
-	assert.NotContains(t, s.Prompt, "built-in gateway", "an external gateway is not PMM's to turn on")
 	assert.Equal(t, "https://p/graph/d/ai-agent-details?var-agent=bot", s.Dashboard)
 }
 
