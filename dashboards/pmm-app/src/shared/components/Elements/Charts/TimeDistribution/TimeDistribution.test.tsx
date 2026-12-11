@@ -4456,4 +4456,64 @@ describe('TimeDistributionChart chart test', () => {
 
     expect(firstRender).toMatchSnapshot();
   });
+
+  describe('when the API omits zero sums', () => {
+    // The QAN API leaves out `sum` when it is 0 (see PMM-16125).
+    const ZERO_INNODB_WAITS = [
+      { name: 'Innodb IO Read Wait', metricName: 'innodb_io_r_wait', metric: { cnt: 8 } },
+      { name: 'Innodb Queue Wait', metricName: 'innodb_queue_wait', metric: { cnt: 8 } },
+      { name: 'Innodb Rec Lock Wait', metricName: 'innodb_rec_lock_wait', metric: { cnt: 8 } },
+    ];
+    const LOCK_TIME = {
+      name: 'Lock Time',
+      metricName: 'lock_time',
+      metric: { rate: 4.7777778e-8, cnt: 8, sum: 0.000043 },
+    };
+
+    const expectFiniteDistribution = (distribution) => {
+      distribution.forEach(({ value, description }) => {
+        expect(Number.isFinite(value)).toBe(true);
+        expect(description).not.toMatch(/NaN|Infinity/);
+      });
+    };
+
+    it('handles metrics without sum', () => {
+      const data = [
+        {
+          name: 'Query Time',
+          metricName: 'query_time',
+          metric: { rate: 0.010953995, cnt: 8, sum: 9.858596 },
+        },
+        LOCK_TIME,
+        ...ZERO_INNODB_WAITS,
+      ];
+
+      const distribution = getMetricDistribution(data);
+
+      expectFiniteDistribution(distribution);
+      expect(distribution.map(({ name }) => name)).toContain('Other');
+
+      const { container } = render(<TimeDistribution data={data} />);
+
+      expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+      expect(container.querySelectorAll('rect')).toHaveLength(5);
+    });
+
+    it.each([
+      ['missing', { cnt: 8 }],
+      ['zero', { cnt: 8, sum: 0 }],
+    ])('handles a %s query_time sum', (_, queryTimeMetric) => {
+      const data = [
+        { name: 'Query Time', metricName: 'query_time', metric: queryTimeMetric },
+        LOCK_TIME,
+        ...ZERO_INNODB_WAITS,
+      ];
+
+      expectFiniteDistribution(getMetricDistribution(data));
+
+      const { container } = render(<TimeDistribution data={data} />);
+
+      expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+    });
+  });
 });

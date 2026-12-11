@@ -8,7 +8,8 @@ export const getMetricDistribution = (data) => {
   let totalValue = 0;
   const timeMetrics = data.filter((metric) => {
     if (metric.metricName === 'query_time') {
-      totalValue = metric.metric.sum;
+      // The API omits `sum` when it is 0.
+      totalValue = metric.metric?.sum ?? 0;
 
       return false;
     }
@@ -22,10 +23,10 @@ export const getMetricDistribution = (data) => {
       const {
         name,
         metricName,
-        metric: { sum },
+        metric: { sum = 0 } = {},
       } = metric;
 
-      const percentage = sum / (totalValue / PERCENT_COUNT);
+      const percentage = totalValue ? sum / (totalValue / PERCENT_COUNT) : 0;
       const value = Math.max(percentage, 1);
 
       currentPercent -= percentage;
