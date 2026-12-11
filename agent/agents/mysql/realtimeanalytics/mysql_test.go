@@ -765,6 +765,9 @@ func TestCurrentQueriesSQLIsBounded(t *testing.T) {
 		"ORDER BY COALESCE(s.TIMER_WAIT, 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID")
 	// The outer query repeats the filter in case a statement finishes between the two reads.
 	assert.Contains(t, query, "WHERE pps.PROCESSLIST_INFO IS NOT NULL")
+	// Agents of other services on the same server run the same queries, under the same comment.
+	assert.Contains(t, query, "AND t.PROCESSLIST_INFO NOT LIKE '%/* pmm-agent:rta */%'")
+	assert.True(t, strings.HasPrefix(strings.TrimSpace(query), "SELECT /* pmm-agent:rta */"))
 }
 
 func TestProcesslistTruncationIsReportedOncePerEpisode(t *testing.T) {

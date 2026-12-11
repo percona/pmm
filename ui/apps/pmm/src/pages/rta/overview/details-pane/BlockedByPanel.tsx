@@ -8,10 +8,13 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { Chip, CodeBlock } from '@percona/peak-ui';
 import { FC } from 'react';
 import { BlockingTransaction, LockType } from 'types/rta.types';
+import { ServiceType } from 'types/services.types';
 import { formatDurationSeconds, parseDuration } from 'utils/duration.utils';
 import {
+  awaitedBlockers,
   blockingRoots,
   culpritCountOf,
+  isPreparedTransaction,
   soleBlockerOf,
 } from 'pages/rta/overview/table/OverviewTable.utils';
 import { Messages } from './BlockedByPanel.messages';
@@ -25,6 +28,7 @@ export interface Props {
   lockedIndex?: string;
   lockType?: LockType;
   requestedLockMode?: string;
+  technology?: ServiceType;
 }
 
 // Unknown lock types render no row rather than "Lock type: —".
@@ -40,10 +44,30 @@ const lockTypeLabel = (lockType?: LockType): string | undefined => {
 };
 
 // An idle connection's statement is its last one, not necessarily the one that took the lock.
+// MySQL reports one as "Sleep", PostgreSQL as "idle" or "idle in transaction".
 const IDLE_COMMAND = 'Sleep';
+const isIdleCommand = (command: string) =>
+  command === IDLE_COMMAND ||
+  command === 'idle' ||
+  command.startsWith('idle in transaction');
+
+// LOCK TABLE and row locks need a transaction, so a PostgreSQL session idle outside one can only
+// be holding a session-level lock, such as one from pg_advisory_lock().
+const holdsSessionLock = (
+  blocker: BlockingTransaction,
+  technology?: ServiceType
+) => technology === ServiceType.posgresql && blocker.blockingCommand === 'idle';
 
 const durationText = (duration?: string | null): string =>
   duration ? formatDurationSeconds(parseDuration(duration) / 1000) : '';
+
+const blockerState = (blocker: BlockingTransaction): string => {
+  const age = durationText(blocker.blockerTransactionDuration);
+
+  return age
+    ? Messages.stateWithAge(blocker.blockingCommand, age)
+    : blocker.blockingCommand;
+};
 
 const Fact: FC<{ title: string; value?: string }> = ({ title, value }) =>
   value ? (
@@ -73,7 +97,7 @@ const PanelFrame: FC<React.PropsWithChildren> = ({ children }) => (
   </Box>
 );
 
-// Shows each blocker's mode so a chain of mixed modes reads as a sequence.
+// Each link's mode, state and statement, so a chain of mixed modes reads as a sequence.
 const BlockerList: FC<{ title: string; blockers: BlockingTransaction[] }> = ({
   title,
   blockers,
@@ -82,31 +106,49 @@ const BlockerList: FC<{ title: string; blockers: BlockingTransaction[] }> = ({
     <Typography variant="caption" color="text.secondary">
       {title}
     </Typography>
-    <Stack gap={0.5}>
+    <Stack gap={1}>
       {blockers.map((blocker) => (
         <Stack
           key={String(blocker.blockingConnId)}
-          direction="row"
-          alignItems="center"
-          gap={1}
+          gap={0.25}
+          minWidth={0}
+          data-testid="blocker-list-item"
         >
-          <Typography
-            variant="body2"
-            fontFamily="Roboto Mono, monospace"
-            color="text.secondary"
-          >
-            {blocker.blockingConnId}
-          </Typography>
-          {blocker.blockingLockMode && (
+          <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
             <Typography
-              variant="caption"
+              variant="body2"
               fontFamily="Roboto Mono, monospace"
               color="text.secondary"
             >
-              {blocker.blockingLockMode}
+              {blocker.blockingConnId}
+            </Typography>
+            {blocker.blockingLockMode && (
+              <Typography
+                variant="caption"
+                fontFamily="Roboto Mono, monospace"
+                color="text.secondary"
+              >
+                {blocker.blockingLockMode}
+              </Typography>
+            )}
+            {blocker.root && <Chip color="warning" label={Messages.root} />}
+            {blocker.blockingCommand && (
+              <Typography variant="caption" color="text.secondary">
+                {blockerState(blocker)}
+              </Typography>
+            )}
+          </Stack>
+          {blocker.blockingQuery && (
+            <Typography
+              variant="caption"
+              fontFamily="Roboto Mono, monospace"
+              noWrap
+              title={blocker.blockingQuery}
+              data-testid="blocker-list-query"
+            >
+              {blocker.blockingQuery}
             </Typography>
           )}
-          {blocker.root && <Chip color="warning" label={Messages.root} />}
         </Stack>
       ))}
     </Stack>
@@ -120,6 +162,7 @@ const BlockedByPanel: FC<Props> = ({
   lockedIndex,
   lockType,
   requestedLockMode,
+  technology,
 }) => {
   // Shared helpers, so this pane, the table chip and the CSV name the same transaction.
   const roots = blockingRoots(blockers);
@@ -127,11 +170,15 @@ const BlockedByPanel: FC<Props> = ({
   const culpritCount = culpritCountOf(blockers);
   // With no single culprit, still lead with a concrete statement from the head of the chain.
   const primary = sole ?? roots[0] ?? blockers[0];
-  // A second root must be resolved too, while a non-root clears on its own.
+  // A second root must be resolved too, while a non-root clears on its own; behind a transaction the statement
+  // waits for, every other blocker is further along that transaction's chain.
   const others = blockers.filter((blocker) => blocker !== primary);
-  const otherRoots = others.filter((blocker) => blocker.root);
+  const otherRoots =
+    awaitedBlockers(blockers).length > 0
+      ? []
+      : others.filter((blocker) => blocker.root);
   // No root is a lock chain: InnoDB and MDL roll a real deadlock back at once.
-  const queuedAhead = others.filter((blocker) => !blocker.root);
+  const queuedAhead = others.filter((blocker) => !otherRoots.includes(blocker));
 
   if (!primary) {
     return (
@@ -158,7 +205,7 @@ const BlockedByPanel: FC<Props> = ({
     );
   }
 
-  const isIdle = primary.blockingCommand === IDLE_COMMAND;
+  const isIdle = isIdleCommand(primary.blockingCommand);
   const blockerAge = durationText(primary.blockerTransactionDuration);
   const waitText = durationText(primary.waitDuration);
 
@@ -184,7 +231,9 @@ const BlockedByPanel: FC<Props> = ({
             data-testid="blocked-by-heading"
           >
             {sole
-              ? Messages.blockedByOne(sole.blockingConnId)
+              ? isPreparedTransaction(sole)
+                ? Messages.blockedByPrepared
+                : Messages.blockedByOne(sole.blockingConnId)
               : Messages.blockedByMany(culpritCount)}
           </Typography>
         </Stack>
@@ -215,11 +264,13 @@ const BlockedByPanel: FC<Props> = ({
               color="text.secondary"
               data-testid="blocker-query-unavailable"
             >
-              {isIdle
+              {isIdle && technology === ServiceType.mysql
                 ? blockerAge
                   ? Messages.noStatementIdleInTransaction
                   : Messages.noStatementIdle
-                : Messages.noStatement}
+                : isPreparedTransaction(primary)
+                  ? Messages.noStatementPrepared
+                  : Messages.noStatement}
             </Typography>
           </Stack>
         )}
@@ -230,7 +281,10 @@ const BlockedByPanel: FC<Props> = ({
                 {Messages.blockerStatement}
               </Typography>
               {primary.blockingQueryTruncated && (
-                <TruncatedChip dataTestId="blocker-query-truncated" />
+                <TruncatedChip
+                  dataTestId="blocker-query-truncated"
+                  technology={technology}
+                />
               )}
             </Stack>
             <CodeBlock
@@ -245,8 +299,12 @@ const BlockedByPanel: FC<Props> = ({
             {isIdle && (
               <Typography variant="caption" color="text.secondary">
                 {blockerAge
-                  ? Messages.idleNote
-                  : Messages.idleNoteNoTransaction}
+                  ? technology === ServiceType.posgresql
+                    ? Messages.idleNoteTransactionPostgreSql
+                    : Messages.idleNote
+                  : holdsSessionLock(primary, technology)
+                    ? Messages.idleNoteSessionLock
+                    : Messages.idleNoteNoTransaction}
               </Typography>
             )}
           </Stack>
@@ -255,11 +313,7 @@ const BlockedByPanel: FC<Props> = ({
         <Grid container spacing={2}>
           <Fact
             title={Messages.titles.blockerState}
-            value={
-              isIdle && blockerAge
-                ? Messages.idleInTransaction(blockerAge)
-                : primary.blockingCommand
-            }
+            value={blockerState(primary)}
           />
           <Fact
             title={Messages.titles.blockerUser}
@@ -309,9 +363,15 @@ const BlockedByPanel: FC<Props> = ({
           {sole
             ? !sole.root
               ? Messages.resolveHintWaiting(sole.blockingConnId)
-              : lockType === LockType.metadata
-                ? Messages.resolveHintMetadata(sole.blockingConnId)
-                : Messages.resolveHint(sole.blockingConnId)
+              : isPreparedTransaction(sole)
+                ? Messages.resolveHintPrepared
+                : lockType === LockType.metadata
+                  ? Messages.resolveHintMetadata(sole.blockingConnId)
+                  : holdsSessionLock(sole, technology)
+                    ? Messages.resolveHintSessionLock(sole.blockingConnId)
+                    : technology === ServiceType.posgresql
+                      ? Messages.resolveHintPostgreSql(sole.blockingConnId)
+                      : Messages.resolveHint(sole.blockingConnId)
             : roots.length > 1
               ? Messages.resolveHintRoots(culpritCount, queuedAhead.length)
               : Messages.resolveHintAllWaiting(culpritCount)}
