@@ -130,7 +130,9 @@ describe('getNodeCapacity', () => {
         failingPods: '1',
       };
       const value = values[key ?? ''];
-      return Promise.resolve({ data: { data: { result: [sample('a', 'n1', value ?? '0')] } } });
+      return Promise.resolve({
+        data: { data: { result: [sample('a', 'n1', value ?? '0')] } },
+      });
     });
 
     const rows = await getNodeCapacity();
@@ -141,7 +143,15 @@ describe('getNodeCapacity', () => {
       { params: { query: NODE_CAPACITY_QUERIES.cpu } }
     );
     expect(rows).toEqual([
-      { cluster: 'a', node: 'n1', cpu: 0.5, memory: 0.6, disk: 0.2, pods: 9, failingPods: 1 },
+      {
+        cluster: 'a',
+        node: 'n1',
+        cpu: 0.5,
+        memory: 0.6,
+        disk: 0.2,
+        pods: 9,
+        failingPods: 1,
+      },
     ]);
   });
 

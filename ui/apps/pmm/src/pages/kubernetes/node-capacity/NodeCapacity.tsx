@@ -26,7 +26,11 @@ import {
 const NodeCapacity: FC = () => {
   const theme = useTheme();
   const navigate = useNavigate();
-  const { data: nodes = [], isLoading, isError } = useNodeCapacity({
+  const {
+    data: nodes = [],
+    isLoading,
+    isError,
+  } = useNodeCapacity({
     refetchInterval: 30000,
   });
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -35,8 +39,10 @@ const NodeCapacity: FC = () => {
   const clusters = useMemo(() => clustersOf(nodes), [nodes]);
   const colors = useMemo(() => {
     const palette = Object.values(
-      (theme.palette.mode === 'light' ? semanticTokensLight : semanticTokensDark)
-        .charts
+      (theme.palette.mode === 'light'
+        ? semanticTokensLight
+        : semanticTokensDark
+      ).charts
     );
     return Object.fromEntries(
       clusters.map((c, i) => [c, palette[i % palette.length]])
@@ -66,7 +72,11 @@ const NodeCapacity: FC = () => {
         <Typography color="text.secondary">{Messages.intro}</Typography>
         {isError && <Alert severity="error">{Messages.fetchError}</Alert>}
         {isLoading && (
-          <Skeleton variant="rounded" height={420} aria-label={Messages.loading} />
+          <Skeleton
+            variant="rounded"
+            height={420}
+            aria-label={Messages.loading}
+          />
         )}
         {!isLoading && !isError && nodes.length === 0 && (
           <Alert severity="info">{Messages.empty}</Alert>

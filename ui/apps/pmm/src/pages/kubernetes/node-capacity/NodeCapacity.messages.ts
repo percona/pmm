@@ -6,7 +6,8 @@ export const Messages = {
   loading: 'Loading nodes',
   fetchError: 'Unable to load the nodes.',
   empty: 'No Kubernetes node reports CPU and memory yet.',
-  noMatch: 'No node matches: show more clusters, or turn off Failing pods only.',
+  noMatch:
+    'No node matches: show more clusters, or turn off Failing pods only.',
   cpu: 'CPU used',
   memory: 'Memory used',
   hotZone: 'Both above 80%',

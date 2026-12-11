@@ -22,7 +22,11 @@ const node = (over: Partial<NodeCapacity>): NodeCapacity => ({
 describe('NodeCapacity utils', () => {
   it('lists each cluster once, sorted', () => {
     expect(
-      clustersOf([node({ cluster: 'b' }), node({ cluster: 'a' }), node({ cluster: 'b' })])
+      clustersOf([
+        node({ cluster: 'b' }),
+        node({ cluster: 'a' }),
+        node({ cluster: 'b' }),
+      ])
     ).toEqual(['a', 'b']);
   });
 
@@ -40,8 +44,13 @@ describe('NodeCapacity utils', () => {
       node({ cluster: 'b', node: 'n3', failingPods: 1 }),
     ];
 
-    expect(visibleNodes(nodes, new Set(['b']), false).map((n) => n.node)).toEqual(['n1', 'n2']);
-    expect(visibleNodes(nodes, new Set(), true).map((n) => n.node)).toEqual(['n1', 'n3']);
+    expect(
+      visibleNodes(nodes, new Set(['b']), false).map((n) => n.node)
+    ).toEqual(['n1', 'n2']);
+    expect(visibleNodes(nodes, new Set(), true).map((n) => n.node)).toEqual([
+      'n1',
+      'n3',
+    ]);
   });
 
   it('counts hot, failing and full-disk nodes', () => {

@@ -84,12 +84,16 @@ describe('NodeCapacity', () => {
     fireEvent.click(screen.getByLabelText('Failing pods only'));
 
     expect(
-      screen.getByText('No node matches: show more clusters, or turn off Failing pods only.')
+      screen.getByText(
+        'No node matches: show more clusters, or turn off Failing pods only.'
+      )
     ).toBeInTheDocument();
   });
 
   it('opens the node dashboard on click', () => {
-    mocks.useNodeCapacity.mockReturnValue({ data: [node({ cluster: 'prod', node: 'n1' })] });
+    mocks.useNodeCapacity.mockReturnValue({
+      data: [node({ cluster: 'prod', node: 'n1' })],
+    });
     renderPage();
 
     fireEvent.click(screen.getByTestId('node-dot'));

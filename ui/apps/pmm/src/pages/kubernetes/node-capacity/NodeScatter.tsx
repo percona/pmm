@@ -16,16 +16,26 @@ interface Props {
   onSelect: (node: NodeCapacity) => void;
 }
 
-const x = (v: number) => M.left + Math.min(1, Math.max(0, v)) * (W - M.left - M.right);
+const x = (v: number) =>
+  M.left + Math.min(1, Math.max(0, v)) * (W - M.left - M.right);
 const y = (v: number) =>
   H - M.bottom - Math.min(1, Math.max(0, v)) * (H - M.top - M.bottom);
 
-export const NodeScatter: FC<Props> = ({ nodes, colors, maxPods, onSelect }) => {
+export const NodeScatter: FC<Props> = ({
+  nodes,
+  colors,
+  maxPods,
+  onSelect,
+}) => {
   const theme = useTheme();
   const muted = theme.palette.text.secondary;
   const grid = theme.palette.divider;
   const alarm = theme.palette.error.main;
-  const label = { fill: muted, fontSize: 13, fontFamily: theme.typography.fontFamily };
+  const label = {
+    fill: muted,
+    fontSize: 13,
+    fontFamily: theme.typography.fontFamily,
+  };
 
   return (
     <Box
@@ -50,7 +60,12 @@ export const NodeScatter: FC<Props> = ({ nodes, colors, maxPods, onSelect }) => 
         <g key={t}>
           <line x1={x(t)} x2={x(t)} y1={y(0)} y2={y(1)} stroke={grid} />
           <line x1={x(0)} x2={x(1)} y1={y(t)} y2={y(t)} stroke={grid} />
-          <text x={x(t)} y={H - M.bottom + 20} textAnchor="middle" style={label}>
+          <text
+            x={x(t)}
+            y={H - M.bottom + 20}
+            textAnchor="middle"
+            style={label}
+          >
             {percent(t)}
           </text>
           <text x={M.left - 10} y={y(t) + 4} textAnchor="end" style={label}>
