@@ -6,7 +6,7 @@ import {
 } from '@mui/material/styles';
 import { Page } from 'components/page';
 import type { PageProps } from 'components/page/Page.types';
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 
 type ToneColor =
   | 'primary'
@@ -81,9 +81,14 @@ export const aiPageTheme = (outer: Theme): Theme => {
   });
 };
 
+/** The AI pages' reading scale and contrast, for AI content inside another page (Inventory, Settings). */
+export const AiThemeScope: FC<{ children: ReactNode }> = ({ children }) => (
+  <ThemeProvider theme={aiPageTheme}>{children}</ThemeProvider>
+);
+
 /** The PMM page, with the AI pages' reading scale and contrast. */
 export const AiPage: FC<PageProps> = (props) => (
-  <ThemeProvider theme={aiPageTheme}>
+  <AiThemeScope>
     <Page maxWidth="full" surface="canvas" {...props} />
-  </ThemeProvider>
+  </AiThemeScope>
 );

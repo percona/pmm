@@ -12,6 +12,7 @@ import { AdvancedSettingsForm } from './components/advanced/AdvancedSettingsForm
 import { AdvisorsForm } from './components/advisors/AdvisorsForm';
 import { OtelSettingsTab } from './components/otel/OtelSettingsTab';
 import { ServiceNowConnectionTab } from './components/servicenow';
+import { AiAgentsSettingsTab } from 'pages/ai-agents/settings/AiAgentsSettingsTab';
 import { Messages } from './Settings.messages';
 import { TabValue } from './Settings.types';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -103,6 +104,11 @@ export const Settings: FC = () => {
               label={Messages.tabs.serviceNow}
             />
           )}
+          <Tab
+            data-testid="settings-tab-ai-agents"
+            value="ai-agents"
+            label={Messages.tabs.aiAgents}
+          />
         </Tabs>
 
         <Box
@@ -125,6 +131,7 @@ export const Settings: FC = () => {
           {tab === 'otel' && <OtelSettingsTab settings={settings!} />}
           {tab === 'ssh-key' && <SshKeyForm settings={settings!} />}
           {tab === 'servicenow-connection' && <ServiceNowConnectionTab />}
+          {tab === 'ai-agents' && <AiAgentsSettingsTab />}
         </Box>
       </Stack>
     </Page>

@@ -148,39 +148,12 @@ export const Messages = {
     viewer: 'Only admins can approve or reject a request.',
     decided: (id: number, status: string) => `Request ${id}: ${status}`,
   },
-  evals: {
-    sqlTitle: 'Latest SQL scores',
-    sqlStatus: (status: string) => `SQL eval: ${status || 'not run yet'}`,
-    sqlEmpty: 'No agent SQL seen yet',
-    columns: {
-      agent: 'Agent',
-      promptVersion: 'Prompt',
-      tool: 'Tool',
-      queryid: 'Query ID',
-      score: 'Score',
-      meanMs: 'Mean ms',
-      calls: 'Calls',
-      reasons: 'Reasons',
-    },
-    noReasons: 'No penalties',
-    recallTitle: 'Vector recall',
-    recallStatus: (status: string) => `Recall eval: ${status || 'not run yet'}`,
-    recallEmpty: 'No recall sample yet.',
-    recallValue: (recall: number) => `recall@10 = ${recall}`,
-    recallDetails: (
-      efSearch: number | null,
-      indexPresent: boolean,
-      questions: number,
-      at: string
-    ) =>
-      `ef_search ${efSearch ?? 'default'}, HNSW index ${indexPresent ? 'present' : 'absent'}, ${questions} questions, at ${at}`,
-  },
   rca: {
     description:
       'PMM watches the agents, the LLM gateway, the models, MCP tools and the database, finds when a signal leaves its normal range, groups what went wrong together into an incident and points at the most likely cause.',
     lookback: 'Look back',
     hours: (h: number) => (h < 1 ? `${h * 60} min` : `${h} h`),
-    refresh: 'Refresh',
+    refresh: 'Run analysis',
     empty: (h: string) =>
       `No incidents in the last ${h}: every signal is in its normal range.`,
     notes: 'Part of the data could not be read:',

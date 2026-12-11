@@ -53,15 +53,16 @@ import { AdvisorScheduler } from 'pages/advisors/scheduler';
 import { AlertsPage } from 'pages/alerting/status';
 import { LogsPage } from 'pages/logs/LogsPage';
 import {
+  AiAgentsListRedirect,
   AiAgentsRedirect,
+  AiDataRedirect,
   AiSettingsRedirect,
 } from 'pages/ai-agents/AiAgentsRedirect';
 import { AgentPage } from 'pages/ai-agents/agents/AgentPage';
-import { AgentsPage } from 'pages/ai-agents/agents/AgentsPage';
 import { AlertsPage as AiAlertsPage } from 'pages/ai-agents/alerts/AlertsPage';
 import { AuditPage as AiAuditPage } from 'pages/ai-agents/audit/AuditPage';
-import { DataAccessPage } from 'pages/ai-agents/data/DataAccessPage';
-import { AiSettingsPage } from 'pages/ai-agents/settings/AiSettingsPage';
+import { ApprovalsPage as AiApprovalsPage } from 'pages/ai-agents/governance/ApprovalsPage';
+import { RolesPage as AiRolesPage } from 'pages/ai-agents/governance/RolesPage';
 import { AgentRunPage } from 'pages/ai-agents/runs/AgentRunPage';
 import { AgentRunsPage } from 'pages/ai-agents/runs/AgentRunsPage';
 import { AtwApp } from '@pmm-extensions/plugins-atw';
@@ -126,7 +127,7 @@ const router = createBrowserRouter(
             },
             {
               path: 'configuration/ai-agents/:tab?',
-              element: <AiSettingsPage />,
+              element: <AiSettingsRedirect />,
             },
             {
               path: 'configuration/assistant/configuration',
@@ -187,7 +188,7 @@ const router = createBrowserRouter(
             },
             {
               path: 'ai-agents/agents',
-              element: <AgentsPage />,
+              element: <AiAgentsListRedirect />,
             },
             {
               path: 'ai-agents/agents/:name',
@@ -195,7 +196,15 @@ const router = createBrowserRouter(
             },
             {
               path: 'ai-agents/data/:tab?',
-              element: <DataAccessPage />,
+              element: <AiDataRedirect />,
+            },
+            {
+              path: 'ai-agents/approvals',
+              element: <AiApprovalsPage />,
+            },
+            {
+              path: 'ai-agents/roles',
+              element: <AiRolesPage />,
             },
             {
               path: 'ai-agents/alerts',

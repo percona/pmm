@@ -1,14 +1,14 @@
 export const Messages = {
-  title: 'AI settings',
   intro:
-    'How PMM connects to the two doors it controls, what it stores, and where it sends alerts and audit events.',
-  tabs: {
+    'How PMM connects to the two doors it controls for AI agents, and where it sends their alerts and audit events. What PMM stores of prompts and answers is set on the OTEL tab.',
+  sections: {
     gateway: 'Gateway',
-    content: 'Content',
     alerts: 'Alerts and export',
-    identity: 'Identity',
-    database: 'Database access',
+    identity: 'Agent identity',
+    database: 'Database access for agents',
   },
+  contentIntro:
+    'AI agents send their traces to this OTEL collector. It removes what they sent to models and what models answered, unless you store that content here.',
   save: 'Save',
   saved: 'Settings saved',
   viewer: 'Only admins can change these settings.',

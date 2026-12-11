@@ -1,10 +1,11 @@
 import {
   PMM_AI_ALERTS_PATH,
+  PMM_AI_APPROVALS_PATH,
   PMM_AI_AUDIT_PATH,
   PMM_AI_AGENT_RUNS_PATH,
-  PMM_AI_DATA_PATH,
   PMM_AI_INVENTORY_PATH,
-  PMM_AI_SETTINGS_PATH,
+  PMM_AI_ROLES_PATH,
+  PMM_INVENTORY_AI_AGENTS_PATH,
   AI_DASHBOARD_UIDS,
   aiDashboardUrl,
   PMM_ASSISTANT_CONFIG_PATH,
@@ -32,7 +33,9 @@ import ForumOutlined from '@mui/icons-material/ForumOutlined';
 import ManageSearchOutlined from '@mui/icons-material/ManageSearchOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
-import StorageOutlined from '@mui/icons-material/StorageOutlined';
+import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
+import GppGoodOutlined from '@mui/icons-material/GppGoodOutlined';
+import PolicyOutlined from '@mui/icons-material/PolicyOutlined';
 import TimelineOutlined from '@mui/icons-material/TimelineOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import ExploreOutlined from '@mui/icons-material/ExploreOutlined';
@@ -49,7 +52,6 @@ import Security from '@mui/icons-material/Security';
 import SettingsApplicationsOutlined from '@mui/icons-material/SettingsApplicationsOutlined';
 import SettingsBackupRestore from '@mui/icons-material/SettingsBackupRestore';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import PageviewOutlined from '@mui/icons-material/PageviewOutlined';
 import TroubleshootOutlined from '@mui/icons-material/TroubleshootOutlined';
 import {
@@ -562,11 +564,6 @@ const aiDashboard = (
   icon: NavItem['icon']
 ): NavItem => aiPage(id, text, aiDashboardUrl(uid), icon);
 
-export const NAV_AI_DASHBOARDS_HEADER: NavItem = {
-  id: 'ai-dashboards-header',
-  type: 'menu-text',
-  text: 'Dashboards',
-};
 export const NAV_AI_OVERVIEW: NavItem = {
   ...aiDashboard(
     'ai-overview',
@@ -581,6 +578,12 @@ export const NAV_AI_DETAILS = aiDashboard(
   'Agent details',
   AI_DASHBOARD_UIDS.details,
   ManageSearchOutlined
+);
+export const NAV_AI_RUNS = aiPage(
+  'ai-agent-runs',
+  'Agent runs',
+  PMM_AI_AGENT_RUNS_PATH,
+  TimelineOutlined
 );
 export const NAV_AI_CODING = aiDashboard(
   'ai-coding-agents',
@@ -601,47 +604,48 @@ export const NAV_AI_SQL = aiDashboard(
   DataObjectOutlined
 );
 
-export const NAV_AI_MANAGE_HEADER: NavItem = {
-  id: 'ai-manage-header',
-  type: 'menu-text',
-  text: 'Manage',
-};
-export const NAV_AI_AGENTS = aiPage(
-  'ai-agents',
-  'Agents',
-  PMM_AI_INVENTORY_PATH,
-  SmartToyOutlined
-);
-export const NAV_AI_RUNS = aiPage(
-  'ai-agent-runs',
-  'Runs',
-  PMM_AI_AGENT_RUNS_PATH,
-  TimelineOutlined
-);
-export const NAV_AI_DATA = aiPage(
-  'ai-data-access',
-  'Data access',
-  PMM_AI_DATA_PATH,
-  StorageOutlined
-);
-export const NAV_AI_ALERTS = aiPage(
-  'ai-alerts',
-  'Alerts',
-  PMM_AI_ALERTS_PATH,
-  NotificationsOutlined
-);
-export const NAV_AI_AUDIT = aiPage(
-  'ai-audit',
-  'Audit',
-  PMM_AI_AUDIT_PATH,
-  FactCheckOutlined
-);
-
-// Groups the AI pages. Like Apps it has no page of its own: the header opens AI overview.
+// A section like the database ones; its header opens AI overview.
 export const NAV_AI: NavItem = {
   id: 'ai',
   icon: AutoAwesomeOutlined,
   text: 'AI',
+  url: NAV_AI_OVERVIEW.url,
+  children: [
+    NAV_ASSISTANT,
+    NAV_INVESTIGATIONS,
+    NAV_AI_OVERVIEW,
+    NAV_AI_DETAILS,
+    NAV_AI_RUNS,
+    NAV_AI_CODING,
+    NAV_AI_MODEL_CALLS,
+    NAV_AI_SQL,
+  ],
+};
+
+//
+// Governance: what people decide and review about AI agents
+//
+export const NAV_GOVERNANCE: NavItem = {
+  id: 'governance',
+  icon: PolicyOutlined,
+  text: 'Governance',
+  url: PMM_AI_APPROVALS_PATH,
+  children: [
+    aiPage('ai-approvals', 'Approvals', PMM_AI_APPROVALS_PATH, GppGoodOutlined),
+    aiPage(
+      'ai-db-roles',
+      'Database roles',
+      PMM_AI_ROLES_PATH,
+      AdminPanelSettingsOutlined
+    ),
+    aiPage('ai-audit', 'Audit trail', PMM_AI_AUDIT_PATH, FactCheckOutlined),
+    aiPage(
+      'ai-alerts',
+      'Agent alerts',
+      PMM_AI_ALERTS_PATH,
+      NotificationsOutlined
+    ),
+  ],
 };
 
 //
@@ -841,6 +845,12 @@ export const NAV_INVENTORY: NavItem = {
       url: PMM_INVENTORY_NODES_PATH,
       matches: ['*'],
     },
+    {
+      id: 'inventory-ai-agents',
+      text: 'AI agents',
+      url: PMM_INVENTORY_AI_AGENTS_PATH,
+      matches: ['*', PMM_AI_INVENTORY_PATH, `${PMM_AI_INVENTORY_PATH}/*`],
+    },
   ],
 };
 
@@ -896,7 +906,6 @@ export const NAV_CONFIGURATION: NavItem = {
     `${PMM_NEW_NAV_GRAFANA_PATH}/datasources/correlations`,
     `${PMM_NEW_NAV_GRAFANA_PATH}/admin/extensions`,
     `${PMM_ASSISTANT_CONFIG_PATH}/*`,
-    `${PMM_AI_SETTINGS_PATH}/*`,
   ],
   children: [
     {
@@ -907,12 +916,6 @@ export const NAV_CONFIGURATION: NavItem = {
         `${PMM_NEW_NAV_PATH}/settings`,
         `${PMM_NEW_NAV_PATH}/settings/*`,
       ],
-    },
-    {
-      id: 'ai-agents-settings',
-      text: 'AI agents',
-      url: PMM_AI_SETTINGS_PATH,
-      matches: [PMM_AI_SETTINGS_PATH, `${PMM_AI_SETTINGS_PATH}/*`],
     },
     {
       id: 'updates',

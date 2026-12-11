@@ -379,11 +379,6 @@ export const DbRolesTab: FC<{ agent?: string }> = ({ agent }) => {
 
   return (
     <Stack sx={{ gap: 2 }} data-testid="ai-db-roles">
-      {!agent && (
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {Messages.roles.intro}
-        </Typography>
-      )}
       {error && <GovernanceErrorAlert error={error} />}
       {isLoading && <Skeleton variant="rounded" height={180} />}
       {!isLoading && !error && !roles.length && (

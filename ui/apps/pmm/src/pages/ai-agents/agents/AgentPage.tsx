@@ -20,7 +20,7 @@ import {
   agentRunUrl,
   aiDashboardUrl,
   PMM_AI_AGENT_RUNS_PATH,
-  PMM_AI_INVENTORY_PATH,
+  PMM_INVENTORY_AI_AGENTS_PATH,
 } from 'lib/constants';
 import { type FC, type ReactNode, useMemo } from 'react';
 import {
@@ -31,6 +31,7 @@ import {
 import type { AgentRunSummary } from 'types/agentRuns.types';
 import type { InventoryAgent } from 'types/aiControlPlane.types';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
+import { RcaTab } from '../components/RcaTab';
 import { ActionsTable } from '../data/ActionsTable';
 import { RoleCard } from '../data/DbRolesTab';
 import { RunStatusPill } from '../runs/components/RunStatusPill';
@@ -57,7 +58,7 @@ import { KpiGrid, KpiTile, SimpleTable } from '../shared/Tiles';
 import { Messages } from './agent.messages';
 import { AgentControls } from './AgentControls';
 
-const TABS = ['activity', 'controls', 'data', 'identity'] as const;
+const TABS = ['activity', 'controls', 'data', 'rca', 'identity'] as const;
 
 type AgentTab = (typeof TABS)[number];
 
@@ -423,7 +424,7 @@ export const AgentPage: FC = () => {
         >
           <Button
             component={RouterLink}
-            to={PMM_AI_INVENTORY_PATH}
+            to={PMM_INVENTORY_AI_AGENTS_PATH}
             startIcon={<ArrowBack />}
             size="small"
             variant="text"
@@ -513,6 +514,7 @@ export const AgentPage: FC = () => {
             {tab === 'activity' && <Activity agent={agent} />}
             {tab === 'controls' && <AgentControls agent={agent} />}
             {tab === 'data' && <DataAccess agent={agent} />}
+            {tab === 'rca' && <RcaTab agent={agent.name} />}
             {tab === 'identity' && <Identity agent={agent} />}
           </>
         )}

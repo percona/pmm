@@ -9,21 +9,6 @@ import { ColorMode } from '@pmm/shared';
 import {
   NAV_ACCOUNT,
   NAV_ADVISORS,
-  NAV_AI,
-  NAV_AI_AGENTS,
-  NAV_AI_ALERTS,
-  NAV_AI_AUDIT,
-  NAV_AI_CODING,
-  NAV_AI_DASHBOARDS_HEADER,
-  NAV_AI_DATA,
-  NAV_AI_DETAILS,
-  NAV_AI_MANAGE_HEADER,
-  NAV_AI_MODEL_CALLS,
-  NAV_AI_OVERVIEW,
-  NAV_AI_RUNS,
-  NAV_AI_SQL,
-  NAV_ASSISTANT,
-  NAV_INVESTIGATIONS,
   NAV_ADVISORS_CHECKS,
   NAV_ADVISORS_INSIGHTS,
   NAV_ADVISORS_RUNS,
@@ -336,27 +321,6 @@ export const addHomePage = (preferences?: UserPreferences): NavItem => {
 
   return NAV_HOME_PAGE;
 };
-
-// Dashboards hold what people read, the native pages what they act on; AI settings live under Configuration.
-export const addAi = (): NavItem => ({
-  ...NAV_AI,
-  children: [
-    NAV_ASSISTANT,
-    NAV_INVESTIGATIONS,
-    NAV_AI_DASHBOARDS_HEADER,
-    NAV_AI_OVERVIEW,
-    NAV_AI_DETAILS,
-    NAV_AI_CODING,
-    NAV_AI_MODEL_CALLS,
-    NAV_AI_SQL,
-    NAV_AI_MANAGE_HEADER,
-    NAV_AI_AGENTS,
-    NAV_AI_RUNS,
-    NAV_AI_DATA,
-    NAV_AI_ALERTS,
-    NAV_AI_AUDIT,
-  ],
-});
 
 // A collapsible with no children renders as an expandable shell that opens on
 // nothing, so a section drops out with its last child rather than outliving it.

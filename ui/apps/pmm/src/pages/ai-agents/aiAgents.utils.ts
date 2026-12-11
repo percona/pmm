@@ -57,19 +57,6 @@ export const formatToolCall = (
 export const formatUsd = (value: number | null, digits: number): string =>
   value == null ? 'n/a' : value.toFixed(digits);
 
-export const scoreColor = (score: number): StatusColor => {
-  if (score >= 80) {
-    return 'success';
-  }
-  if (score >= 50) {
-    return 'warning';
-  }
-  return 'error';
-};
-
-export const recallColor = (recall: number): StatusColor =>
-  recall >= 0.9 ? 'success' : 'error';
-
 export const APPROVAL_STATUS_COLORS: Record<ApprovalStatus, StatusColor> = {
   pending: 'warning',
   approved: 'success',

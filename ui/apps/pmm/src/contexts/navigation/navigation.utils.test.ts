@@ -4,7 +4,6 @@ import {
   TEST_USER_VIEWER,
 } from 'utils/testStubs';
 import {
-  addAi,
   addAlerting,
   addSection,
   addExtensionsApps,
@@ -12,6 +11,8 @@ import {
   addOm,
 } from './navigation.utils';
 import {
+  NAV_AI,
+  NAV_GOVERNANCE,
   NAV_EXTENSIONS_ATW,
   NAV_EXTENSIONS_MYSQL_BACKUPS,
   NAV_MONGO,
@@ -228,50 +229,54 @@ describe('addExtensionsApps', () => {
   });
 });
 
-describe('addAi', () => {
-  it('separates the dashboards from the pages people act on', () => {
-    const ai = addAi();
-
-    expect(ai.text).toBe('AI');
-    expect(childIds(ai)).toEqual([
+describe('the AI section', () => {
+  it('lists the AI pages and dashboards flat, like a database section', () => {
+    expect(NAV_AI.text).toBe('AI');
+    expect(childIds(NAV_AI)).toEqual([
       'assistant',
       'investigations',
-      'ai-dashboards-header',
       'ai-overview',
       'ai-agent-details',
+      'ai-agent-runs',
       'ai-coding-agents',
       'ai-model-calls',
       'ai-agent-sql',
-      'ai-manage-header',
-      'ai-agents',
-      'ai-agent-runs',
-      'ai-data-access',
-      'ai-alerts',
-      'ai-audit',
     ]);
-    expect(
-      ai.children?.filter((c) => c.type === 'menu-text').map((c) => c.text)
-    ).toEqual(['Dashboards', 'Manage']);
+    expect(NAV_AI.children?.some((c) => c.type === 'menu-text')).toBe(false);
   });
 
   it.each([
     ['ai-overview', '/graph/d/ai-agents-overview'],
     ['ai-agent-details', '/graph/d/ai-agent-details'],
+    ['ai-agent-runs', '/ai-agents/runs'],
     ['ai-coding-agents', '/graph/d/claude-code-usage'],
     ['ai-model-calls', '/graph/d/ai-agent-llm'],
     ['ai-agent-sql', '/graph/d/ai-agent-sql'],
-  ])('links %s to its Grafana dashboard', (id, url) => {
-    expect(addAi().children?.find((c) => c.id === id)?.url).toBe(url);
+  ])('links %s to %s', (id, url) => {
+    expect(NAV_AI.children?.find((c) => c.id === id)?.url).toBe(url);
   });
 
   it('opens AI overview from the AI header', () => {
-    const defaults = addAi().children?.filter((c) => c.isDefault);
-
-    expect(defaults?.map((c) => c.id)).toEqual(['ai-overview']);
+    expect(
+      NAV_AI.children?.filter((c) => c.isDefault).map((c) => c.id)
+    ).toEqual(['ai-overview']);
   });
+});
 
-  it('keeps settings out of the AI menu', () => {
-    expect(childIds(addAi())).not.toContain('ai-settings');
+describe('the Governance section', () => {
+  it('holds what people decide and review about agents', () => {
+    expect(childIds(NAV_GOVERNANCE)).toEqual([
+      'ai-approvals',
+      'ai-db-roles',
+      'ai-audit',
+      'ai-alerts',
+    ]);
+    expect(NAV_GOVERNANCE.children?.map((c) => c.text)).toEqual([
+      'Approvals',
+      'Database roles',
+      'Audit trail',
+      'Agent alerts',
+    ]);
   });
 });
 

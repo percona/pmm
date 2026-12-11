@@ -5,7 +5,6 @@ import { useServiceTypes } from 'hooks/api/useServices';
 import {
   addAccount,
   addAdvisors,
-  addAi,
   addAlerting,
   addConfiguration,
   addDashboardItems,
@@ -22,7 +21,9 @@ import { INTERVALS_MS } from 'lib/constants';
 import { useSettings } from 'contexts/settings';
 import {
   NAV_BACKUPS,
+  NAV_AI,
   NAV_DIVIDERS,
+  NAV_GOVERNANCE,
   NAV_HELP,
   NAV_INVENTORY,
   NAV_LOGS,
@@ -74,6 +75,10 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
 
     items.push(NAV_DIVIDERS.home);
 
+    if (user && settings) {
+      items.push(NAV_AI);
+    }
+
     // Served by pmm-managed, so it is not gated with the PMM Extensions group: any
     // signed-in user while the switch is on. Actions inside are admin-only.
     const mongoExtras = user && settings?.omEnabled ? [addOm()] : [];
@@ -87,7 +92,6 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
 
       if (settings) {
         items.push(NAV_LOGS);
-        items.push(addAi());
       }
 
       if (settings?.frontend.exploreEnabled && user.isEditor) {
@@ -112,6 +116,11 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
 
       if (user.isPMMAdmin) {
         items.push(NAV_INVENTORY);
+      }
+
+      // Read-only for viewers: deciding approvals and fixing roles are admin actions inside.
+      if (settings) {
+        items.push(NAV_GOVERNANCE);
       }
 
       // PMM Extensions apps mounted as native routes, grouped under "Apps" and

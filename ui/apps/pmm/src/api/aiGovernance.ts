@@ -5,7 +5,6 @@ import type {
   ApprovalDecision,
   ApprovalStatus,
   AuditRow,
-  EvalState,
   GovernedAgent,
   PromptVersion,
   AgentSetup,
@@ -13,11 +12,8 @@ import type {
   IdentitiesState,
   Incident,
   NewAgent,
-  ObservedAgent,
   IncidentReport,
   WorkloadIdentity,
-  RecallSample,
-  SqlScore,
 } from 'types/aiGovernance.types';
 import { aiGovernanceApi } from './api';
 
@@ -68,32 +64,6 @@ interface RawAuditRow {
   tool?: string | null;
   result?: string | null;
   detail?: string | null;
-}
-
-interface RawSqlScore {
-  ts: number;
-  agent: string;
-  tool?: string;
-  prompt_version?: string;
-  queryid: string;
-  score: number;
-  reasons?: string[];
-  mean_ms: number;
-  calls: number;
-  query?: string;
-}
-
-interface RawEvalState {
-  sql?: RawSqlScore[];
-  // An empty object until the first sample.
-  recall?: {
-    recall_at_10?: number | null;
-    ef_search?: number | null;
-    index_present?: boolean;
-    questions?: number;
-    ts?: number;
-  };
-  status?: { sql_eval?: string; recall_eval?: string };
 }
 
 const toAgent = (a: RawAgent): GovernedAgent => ({
@@ -172,33 +142,6 @@ const toApproval = (a: RawApproval): Approval => ({
   decidedBy: a.decided_by ?? '',
 });
 
-const toSqlScore = (s: RawSqlScore): SqlScore => ({
-  ts: s.ts,
-  agent: s.agent,
-  tool: s.tool ?? '',
-  promptVersion: s.prompt_version ?? '',
-  queryid: s.queryid,
-  score: s.score,
-  reasons: s.reasons ?? [],
-  meanMs: s.mean_ms,
-  calls: s.calls,
-  query: s.query ?? '',
-});
-
-const toRecall = (r: RawEvalState['recall']): RecallSample | null => {
-  const recallAt10 = r?.recall_at_10;
-  if (!r || recallAt10 == null) {
-    return null;
-  }
-  return {
-    recallAt10,
-    efSearch: r.ef_search ?? null,
-    indexPresent: !!r.index_present,
-    questions: r.questions ?? 0,
-    ts: r.ts ?? 0,
-  };
-};
-
 export const listGovernedAgents = async (): Promise<GovernedAgent[]> => {
   const res = await aiGovernanceApi.get<RawAgent[]>('/agents');
   return res.data.map(toAgent);
@@ -268,16 +211,6 @@ export const listAuditRows = async (limit: number): Promise<AuditRow[]> => {
   }));
 };
 
-export const getEvalState = async (): Promise<EvalState> => {
-  const res = await aiGovernanceApi.get<RawEvalState>('/evals');
-  return {
-    sql: (res.data.sql ?? []).map(toSqlScore),
-    recall: toRecall(res.data.recall),
-    sqlEvalStatus: res.data.status?.sql_eval ?? '',
-    recallEvalStatus: res.data.status?.recall_eval ?? '',
-  };
-};
-
 interface RawIncident extends Omit<
   Incident,
   'rootCause' | 'affectedAgents' | 'evidence' | 'timeline'
@@ -316,32 +249,6 @@ export const getIncidents = async (hours: number): Promise<IncidentReport> => {
     incidents: (res.data.incidents ?? []).map(toIncident),
     notes: res.data.notes ?? [],
   };
-};
-
-interface RawObservedAgent {
-  name: string;
-  sources?: string[];
-  kinds?: string[];
-  events?: number;
-  first_seen: number;
-  last_seen: number;
-}
-
-export const listObservedAgents = async (
-  days = 7
-): Promise<ObservedAgent[]> => {
-  const res = await aiGovernanceApi.get<{ agents?: RawObservedAgent[] }>(
-    '/observed',
-    { params: { days } }
-  );
-  return (res.data.agents ?? []).map((a) => ({
-    name: a.name,
-    sources: a.sources ?? [],
-    kinds: a.kinds ?? [],
-    events: a.events ?? 0,
-    firstSeen: a.first_seen,
-    lastSeen: a.last_seen,
-  }));
 };
 
 export const getHarnessOptions = async (): Promise<HarnessOptions> => {

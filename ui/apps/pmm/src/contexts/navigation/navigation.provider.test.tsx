@@ -220,7 +220,7 @@ describe('NavigationProvider', () => {
       expect(atw?.icon).toBeDefined();
     });
 
-    it('sits right below Inventory for an admin, moving nothing else', () => {
+    it('sits right below Inventory and Governance for an admin, moving nothing else', () => {
       const ids = renderNavTree().map((item) => item.id);
       // Only the block the section joins is pinned: asserting the whole tree
       // would break on any unrelated nav addition without telling us anything
@@ -230,6 +230,7 @@ describe('NavigationProvider', () => {
       expect(block).toEqual([
         'inventory-divider',
         'inventory',
+        'governance',
         'management',
         'backups',
         'backups-divider',
@@ -302,15 +303,16 @@ describe('NavigationProvider', () => {
       expect(ids).not.toContain('management');
     });
 
-    it('opens the block for a viewer, who gets no Inventory of their own', () => {
+    it('follows Governance for a viewer, who gets no Inventory of their own', () => {
       const ids = renderNavTree(TEST_USER_VIEWER).map((item) => item.id);
 
       expect(ids).not.toContain('inventory');
       expect(ids).not.toContain('backups');
       expect(ids).not.toContain('configuration');
-      expect(ids.indexOf('management')).toBe(
+      expect(ids.indexOf('governance')).toBe(
         ids.indexOf('inventory-divider') + 1
       );
+      expect(ids.indexOf('management')).toBe(ids.indexOf('governance') + 1);
     });
   });
 
@@ -416,25 +418,20 @@ describe('NavigationProvider AI entries', () => {
   const AI_CHILDREN = [
     'assistant',
     'investigations',
-    'ai-dashboards-header',
     'ai-overview',
     'ai-agent-details',
+    'ai-agent-runs',
     'ai-coding-agents',
     'ai-model-calls',
     'ai-agent-sql',
-    'ai-manage-header',
-    'ai-agents',
-    'ai-agent-runs',
-    'ai-data-access',
-    'ai-alerts',
-    'ai-audit',
   ];
 
-  it('puts every AI page in one AI group, right after Logs', () => {
+  it('puts AI first after Home page, above the database sections', () => {
     const navTree = renderNavTree(TEST_USER_ADMIN);
     const ids = navTree.map((item) => item.id);
 
-    expect(ids.indexOf('ai')).toBe(ids.indexOf('logs') + 1);
+    expect(ids.indexOf('ai')).toBe(ids.indexOf('home-divider') + 1);
+    expect(ids.indexOf('ai')).toBeLessThan(ids.indexOf('system'));
     expect(ids).not.toContain('assistant');
     expect(ids).not.toContain('investigations');
     expect(childIds(navTree, 'ai')).toEqual(AI_CHILDREN);
@@ -446,14 +443,31 @@ describe('NavigationProvider AI entries', () => {
     );
   });
 
-  it('lists the AI agents and Assistant settings under Configuration', () => {
+  it('puts Governance right after Inventory, with AI agents in Inventory', () => {
+    const navTree = renderNavTree(TEST_USER_ADMIN);
+    const ids = navTree.map((item) => item.id);
+
+    expect(ids.indexOf('governance')).toBe(ids.indexOf('inventory') + 1);
+    expect(childIds(navTree, 'governance')).toEqual([
+      'ai-approvals',
+      'ai-db-roles',
+      'ai-audit',
+      'ai-alerts',
+    ]);
+    expect(childIds(navTree, 'inventory')).toEqual([
+      'add-instance',
+      'inventory-services',
+      'inventory-nodes',
+      'inventory-ai-agents',
+    ]);
+  });
+
+  it('keeps AI settings out of the menu: they are a tab of Settings', () => {
     const navTree = renderNavTree(TEST_USER_ADMIN);
     const configuration = findById(navTree, 'configuration')?.children ?? [];
 
-    expect(findById(navTree, 'ai-agents-section')).toBeUndefined();
     expect(childIds(navTree, 'configuration')).toEqual([
       'configuration-settings',
-      'ai-agents-settings',
       'updates',
       'assistant-config',
       'org-management',
@@ -465,24 +479,11 @@ describe('NavigationProvider AI entries', () => {
     ]);
   });
 
-  it.each([
-    ['ai-agents-settings', 'configuration', `${PMM_AI_SETTINGS_PATH}/content`],
-    [
-      'assistant-deployment',
-      'assistant-config',
-      '/configuration/assistant/deployment',
-    ],
-  ])('marks %s active inside %s', (childId, sectionId, path) => {
+  it('marks Settings active on the AI agents tab', () => {
+    const path = PMM_AI_SETTINGS_PATH;
     const navTree = renderNavTree(TEST_USER_ADMIN, { initialEntries: [path] });
-    const active = findActiveNavItem(navTree, path);
-    const configuration = findById(navTree, 'configuration');
-    const section =
-      sectionId === 'configuration'
-        ? configuration
-        : findById(configuration?.children ?? [], sectionId);
 
-    expect(active?.id).toBe(childId);
-    expect(section?.children).toContain(active);
+    expect(findActiveNavItem(navTree, path)?.id).toBe('configuration-settings');
   });
 
   it.each([
@@ -490,14 +491,22 @@ describe('NavigationProvider AI entries', () => {
     ['investigations', 'ai', `${PMM_NEW_NAV_PATH}/investigations/abc`],
     ['ai-overview', 'ai', '/graph/d/ai-agents-overview'],
     ['ai-coding-agents', 'ai', '/graph/d/claude-code-usage/coding-agents'],
-    ['ai-agents', 'ai', `${PMM_AI_AGENTS_PATH}/agents/sql-analyst`],
     ['ai-agent-runs', 'ai', `${PMM_AI_AGENTS_PATH}/runs`],
     [
       'ai-agent-runs',
       'ai',
       `${PMM_AI_AGENTS_PATH}/runs/0af7651916cd43dd8448eb211c80319c`,
     ],
-    ['ai-data-access', 'ai', `${PMM_AI_AGENTS_PATH}/data/roles`],
+    ['inventory-ai-agents', 'inventory', '/inventory/ai-agents'],
+    [
+      'inventory-ai-agents',
+      'inventory',
+      `${PMM_AI_AGENTS_PATH}/agents/sql-analyst`,
+    ],
+    ['ai-approvals', 'governance', `${PMM_AI_AGENTS_PATH}/approvals`],
+    ['ai-db-roles', 'governance', `${PMM_AI_AGENTS_PATH}/roles`],
+    ['ai-audit', 'governance', `${PMM_AI_AGENTS_PATH}/audit`],
+    ['ai-alerts', 'governance', `${PMM_AI_AGENTS_PATH}/alerts`],
   ])('marks %s active inside %s for %s', (childId, sectionId, path) => {
     const navTree = renderNavTree(TEST_USER_ADMIN, {
       initialEntries: [path],

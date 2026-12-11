@@ -4,4 +4,5 @@ export type TabValue =
   | 'advanced-settings'
   | 'advisors'
   | 'otel'
-  | 'servicenow-connection';
+  | 'servicenow-connection'
+  | 'ai-agents';

@@ -3,7 +3,7 @@ export const Messages = {
   intro:
     'PMM checks every agent once a minute: budget use, failed runs, new agents and blocked calls. Alerts are also sent to your webhook when one is set.',
   firing: 'Firing',
-  all: 'Firing and resolved',
+  resolved: 'Resolved',
   thresholds: 'Change thresholds and the webhook',
   viewer: 'Only admins can acknowledge an alert.',
   columns: {
@@ -25,7 +25,7 @@ export const Messages = {
   ackedBy: (who: string) => `by ${who}`,
   acked: (title: string) => `Acknowledged: ${title}`,
   emptyFiring: 'No alert is firing',
-  empty: 'No alerts yet',
+  emptyResolved: 'No resolved alerts yet',
   emptyHint:
     'An alert fires when an agent nears its budget, fails too often, shows up for the first time, or has a call blocked.',
 };

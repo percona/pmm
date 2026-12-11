@@ -3,7 +3,6 @@ import {
   formatToolCall,
   formatUsd,
   governanceErrorMessage,
-  scoreColor,
 } from './aiAgents.utils';
 
 const axiosError = (status?: number, data?: unknown) => ({
@@ -60,14 +59,5 @@ describe('formatUsd', () => {
   it('rounds to the given digits and marks a missing value', () => {
     expect(formatUsd(0.123456, 4)).toBe('0.1235');
     expect(formatUsd(null, 2)).toBe('n/a');
-  });
-});
-
-describe('scoreColor', () => {
-  it('colours a score by threshold', () => {
-    expect(scoreColor(80)).toBe('success');
-    expect(scoreColor(79)).toBe('warning');
-    expect(scoreColor(50)).toBe('warning');
-    expect(scoreColor(49)).toBe('error');
   });
 });

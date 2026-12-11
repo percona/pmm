@@ -39,7 +39,11 @@ export const DECISION_COLOR: Record<
   blocked: 'error',
 };
 
-const KIND_COLOR = { read: 'default', write: 'warning', ddl: 'error' } as const;
+export const KIND_COLOR = {
+  read: 'default',
+  write: 'warning',
+  ddl: 'error',
+} as const;
 
 export const qanQueryUrl = (queryId: string, fromMs: number) =>
   `${PMM_QAN_URL}?${new URLSearchParams({

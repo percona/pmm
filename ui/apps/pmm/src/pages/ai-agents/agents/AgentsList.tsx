@@ -12,7 +12,6 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { EmptyState, Table, type MRT_ColumnDef } from '@percona/peak-ui';
-import { AiPage } from '../shared/AiPage';
 import { useUser } from 'contexts/user';
 import { useInventory } from 'hooks/api/useAiControlPlane';
 import { useIdentities } from 'hooks/api/useAiGovernance';
@@ -29,6 +28,7 @@ import type {
   InventoryStatus,
 } from 'types/aiControlPlane.types';
 import { AddAgentDialog } from '../components/AddAgentDialog';
+import { RemoveAgentDialog } from '../components/RemoveAgentDialog';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import {
   DoorChip,
@@ -70,7 +70,8 @@ const matches = (a: InventoryAgent, q: string) =>
     .toLowerCase()
     .includes(q.toLowerCase());
 
-export const AgentsPage: FC = () => {
+/** Every AI agent PMM sees, as the AI agents tab of Inventory. */
+export const AgentsList: FC = () => {
   const { user } = useUser();
   const isAdmin = !!user?.isPMMAdmin;
   const navigate = useNavigate();
@@ -84,6 +85,7 @@ export const AgentsPage: FC = () => {
   const [query, setQuery] = useUrlText('q');
   const [adding, setAdding] = useState(false);
   const [claiming, setClaiming] = useState<InventoryAgent | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const { data, isLoading, error } = useInventory();
   const identities = useIdentities();
   const discovered = (identities.data?.identities ?? []).filter(
@@ -279,7 +281,7 @@ export const AgentsPage: FC = () => {
   );
 
   return (
-    <AiPage title={Messages.title}>
+    <>
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-agents-inventory">
         <Stack
           direction="row"
@@ -309,7 +311,7 @@ export const AgentsPage: FC = () => {
             action={
               <Button
                 component={RouterLink}
-                to={`${PMM_AI_SETTINGS_PATH}/identity`}
+                to={`${PMM_AI_SETTINGS_PATH}#identity`}
                 size="small"
                 color="inherit"
               >
@@ -460,9 +462,22 @@ export const AgentsPage: FC = () => {
                 >
                   {Messages.claim}
                 </Button>
-              ) : null
+              ) : (
+                <Button
+                  size="small"
+                  variant="text"
+                  color="error"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setRemoving(row.original.name);
+                  }}
+                  data-testid={`ai-agent-remove-${row.original.name}`}
+                >
+                  {Messages.remove}
+                </Button>
+              )
             }
-            displayColumnDefOptions={{ 'mrt-row-actions': { size: 68 } }}
+            displayColumnDefOptions={{ 'mrt-row-actions': { size: 84 } }}
             emptyState={
               <EmptyState
                 size="small"
@@ -487,6 +502,9 @@ export const AgentsPage: FC = () => {
       {claiming && (
         <ClaimDialog agent={claiming} onClose={() => setClaiming(null)} />
       )}
-    </AiPage>
+      {removing && (
+        <RemoveAgentDialog name={removing} onClose={() => setRemoving(null)} />
+      )}
+    </>
   );
 };
