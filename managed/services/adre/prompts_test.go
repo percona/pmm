@@ -20,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/prometheus/promql/parser"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -196,6 +197,26 @@ func TestChangeCheckQuery(t *testing.T) {
 		"SET application_name = $1",
 	} {
 		assert.False(t, changes.MatchString(fp), "change query matches routine statement %s", fp)
+	}
+}
+
+func TestReviewRules(t *testing.T) {
+	t.Parallel()
+
+	for _, mode := range []string{"fast", "investigation"} {
+		got := ResolveChatSystemPrompt(&models.Settings{}, mode)
+		assert.Contains(t, got, ReviewRules, "%s: ReviewRules missing", mode)
+	}
+	assert.NotContains(t, InvestigationFormatPrompt, ReviewRules)
+	assert.Contains(t, ReviewRules, "in the last hour even if it recovered")
+	assert.Contains(t, ReviewRules, "mysqld-auto.cnf")
+	assert.Contains(t, ReviewRules, "SLAVESIDE_DISABLED")
+
+	exprs := regexp.MustCompile(`(?:min|max)_over_time\([^)]*\)`).FindAllString(ReviewRules, -1)
+	require.Len(t, exprs, 3)
+	for _, e := range exprs {
+		_, err := parser.NewParser(parser.Options{}).ParseExpr(e)
+		assert.NoError(t, err, e)
 	}
 }
 
