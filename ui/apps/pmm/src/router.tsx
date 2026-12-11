@@ -6,6 +6,7 @@ import { UpdateClients } from 'pages/update-clients/UpdateClients';
 import { MainWithNav } from 'components/main/MainWithNav';
 import { NotFoundPage } from 'pages/not-found';
 import { HelpCenter } from 'pages/help-center';
+import { NodeCapacity } from 'pages/kubernetes/node-capacity';
 import { RealtimeSelection } from 'pages/rta/selection';
 import Providers from 'Providers';
 import {
@@ -84,6 +85,10 @@ const router = createBrowserRouter(
             {
               path: 'help',
               element: <HelpCenter />,
+            },
+            {
+              path: 'kubernetes/node-capacity',
+              element: <NodeCapacity />,
             },
             {
               path: 'alerting',

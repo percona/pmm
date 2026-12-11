@@ -478,6 +478,11 @@ export const NAV_KUBERNETES: NavItem = {
       text: 'Node',
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/k8s-node/kubernetes-node`,
     },
+    {
+      id: 'kubernetes-node-capacity',
+      text: 'Node capacity',
+      url: `${PMM_NEW_NAV_PATH}/kubernetes/node-capacity`,
+    },
   ],
 };
 

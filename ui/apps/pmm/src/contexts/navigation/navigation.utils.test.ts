@@ -318,6 +318,16 @@ describe('addDashboardItems', () => {
     );
   });
 
+  it('links the node capacity page', () => {
+    const item = addDashboardItems([], [], TEST_USER_ADMIN, [], true).find(
+      (i) => i.id === 'kubernetes'
+    );
+
+    expect(item?.children?.map((c) => c.url)).toContain(
+      '/kubernetes/node-capacity'
+    );
+  });
+
   it('links the ClusterSync dashboard from the MongoDB section', () => {
     const clusterSync = mongoMenu(
       addDashboardItems([ServiceType.mongodb], [])
