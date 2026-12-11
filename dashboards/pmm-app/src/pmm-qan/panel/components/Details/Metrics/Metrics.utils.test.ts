@@ -1,4 +1,4 @@
-import { formatMilliseconds, formatRange } from './Metrics.utils';
+import { formatMilliseconds, formatRange, getPerQueryValue } from './Metrics.utils';
 
 describe('Metrics.utils::', () => {
   it('formatRange', () => {
@@ -15,5 +15,15 @@ describe('Metrics.utils::', () => {
     expect(formatMilliseconds('1200')).toBe('1s');
     expect(formatMilliseconds('1600')).toBe('2s');
     expect(formatMilliseconds('31622')).toBe('32s');
+  });
+
+  it('getPerQueryValue', () => {
+    expect(getPerQueryValue(1080, 8)).toBe('135.00');
+    expect(getPerQueryValue('3', '2')).toBe('1.50');
+    // The API omits `sum` when it is 0 (PMM-16125).
+    expect(getPerQueryValue(undefined, 8)).toBe('0.00');
+    expect(getPerQueryValue(0, 8)).toBe('0.00');
+    expect(getPerQueryValue(10, 0)).toBe('0.00');
+    expect(getPerQueryValue(10, undefined)).toBe('0.00');
   });
 });
