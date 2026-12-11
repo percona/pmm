@@ -6,7 +6,7 @@ Everything here uses fixed demo credentials for the demo databases. PMM's own cr
 
 ## Try it from the Feature Build image
 
-The Feature Build [Percona-Lab/pmm-submodules#4764](https://github.com/Percona-Lab/pmm-submodules/pull/4764) publishes PMM Server images of this branch, and the PR lists the tag of each build. Those images have the Grafana-based Home (a dashboard with panels); the native Home described here needs a source build. The commands below use `perconalab/pmm-server-fb:PR-4764-4a5d9c3`. The image is amd64 only: on Apple Silicon, Docker runs it under emulation.
+The Feature Build [Percona-Lab/pmm-submodules#4764](https://github.com/Percona-Lab/pmm-submodules/pull/4764) publishes PMM Server images of this branch, and the PR lists the tag of each build. The commands below use `perconalab/pmm-server-fb:PR-4764-10d8d7e`. The image is amd64 only: on Apple Silicon, Docker runs it under emulation.
 
 1. Start PMM Server. `PMM_ENABLE_MCP=1` is required: MCP is off by default, and both `Ask PMM` and outside agents need it. Use a data volume no other PMM Server uses: on a volume from an older version, the container upgrades that data when it starts. `PMM_ENABLE_UPDATES=0` turns off the update check, so PMM does not offer to replace this build with a release. `PMM_ADMIN_PASSWORD` sets the password of `admin` when the volume is new; with the default `admin`, the first login makes you change it. The model key is optional: without it, the Home still lists problems and any MCP client can pin answers; only `Ask PMM` is off.
 
@@ -16,9 +16,9 @@ The Feature Build [Percona-Lab/pmm-submodules#4764](https://github.com/Percona-L
    read -rs PMM_PASSWORD; export PMM_PASSWORD   # type the admin password (not "admin"), then Enter
    read -rs KEY                                  # paste the key, then Enter; neither is echoed or kept in history
    PMM_ADMIN_PASSWORD="$PMM_PASSWORD" ANTHROPIC_API_KEY="$KEY" docker run -d --name pmm-server --platform linux/amd64 \
-     -p 443:8443 -v pmm-agentic-home:/srv -e PMM_ENABLE_UPDATES=0 \
+     -p 443:8443 -v pmm-agentic-home-native:/srv -e PMM_ENABLE_UPDATES=0 \
      -e PMM_ENABLE_MCP=1 -e PMM_ADMIN_PASSWORD -e ANTHROPIC_API_KEY \
-     perconalab/pmm-server-fb:PR-4764-4a5d9c3
+     perconalab/pmm-server-fb:PR-4764-10d8d7e
    unset KEY
    ```
 
@@ -28,10 +28,10 @@ The Feature Build [Percona-Lab/pmm-submodules#4764](https://github.com/Percona-L
    read -rs PMM_PASSWORD; export PMM_PASSWORD   # type the admin password (not "admin"), then Enter
    read -rs KEY                                  # paste the key, then Enter; neither is echoed or kept in history
    PMM_ADMIN_PASSWORD="$PMM_PASSWORD" ANTHROPIC_AUTH_TOKEN="$KEY" docker run -d --name pmm-server --platform linux/amd64 \
-     -p 443:8443 -v pmm-agentic-home:/srv -e PMM_ENABLE_UPDATES=0 \
+     -p 443:8443 -v pmm-agentic-home-native:/srv -e PMM_ENABLE_UPDATES=0 \
      -e PMM_ENABLE_MCP=1 -e PMM_ADMIN_PASSWORD \
      -e ANTHROPIC_BASE_URL=https://openrouter.ai/api -e ANTHROPIC_AUTH_TOKEN \
-     perconalab/pmm-server-fb:PR-4764-4a5d9c3
+     perconalab/pmm-server-fb:PR-4764-10d8d7e
    unset KEY
    ```
 
