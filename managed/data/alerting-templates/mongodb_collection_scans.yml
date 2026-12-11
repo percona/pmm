@@ -39,4 +39,4 @@ templates:
       summary: Slow collection scans on {{ $labels.service_name }} ({{ $labels.node_name }})
       description: |-
         A query class that scanned a whole collection on {{ $labels.service_name }} took {{ printf "%.2f" $values.B.Value }}s, more than [[ .threshold ]]s.
-        The time is the longest run of the query class, which may include runs that used an index. Check Query Analytics for queries with a COLLSCAN plan and add the missing index.
+        The time is the longest run of the query class, which can include runs that used an index. Check Query Analytics for queries with a COLLSCAN plan and add the missing index.
