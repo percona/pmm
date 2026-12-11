@@ -216,6 +216,32 @@ Configure connections to external database services:
 | `PMM_CLICKHOUSE_*` | ClickHouse connection settings |
 | `PMM_POSTGRES_*` | PostgreSQL connection settings |
 
+### Credentials as files
+
+Use these variables to provide PMM Server's credentials in files instead of environment variables. To choose the credentials and name their files, [provide PMM Server credentials in files](../../../../admin/security/credentials_as_files.md).
+
+| Variable | Description |
+|----------|-------------|
+| `PMM_SECRETS_DIR` | Directory with one file per credential, named after the credential, for example `admin-password` |
+| `PMM_ADMIN_PASSWORD_FILE`, `PMM_GRAFANA_SECRET_KEY_FILE`, `PMM_POSTGRES_PASSWORD_FILE`, `PMM_GRAFANA_DB_PASSWORD_FILE`, `PMM_CLICKHOUSE_PASSWORD_FILE`, `PMM_CLICKHOUSE_DATASOURCE_PASSWORD_FILE`, `PMM_VM_PASSWORD_FILE` | Path to the file of one credential. Takes precedence over `PMM_SECRETS_DIR` |
+
+
+### HA variables
+
+These variables run PMM Server nodes as a [PMM HA Cluster](../../../HA-clustered.md). The [PMM HA Helm chart](../../../install-HA-clustered.md) sets them for you. Leave them unchanged in `pmmEnv`, because changing them can break the cluster.
+
+| Variable | Description |
+|----------|-------------|
+| `PMM_HA_ENABLE` | Runs PMM Server in HA mode |
+| `PMM_HA_NODE_ID` | ID of this node in the cluster |
+| `PMM_HA_ADVERTISE_ADDRESS` | Address this node advertises to the other nodes |
+| `PMM_HA_GOSSIP_PORT` | Port for the gossip protocol. The Helm chart uses `9096` |
+| `PMM_HA_RAFT_PORT` | Port for Raft consensus. The Helm chart uses `9097` |
+| `PMM_HA_GRAFANA_GOSSIP_PORT` | Port for Grafana gossip. The Helm chart uses `9094` |
+| `PMM_HA_PEERS` | The nodes in the cluster. The Helm chart generates this list from the replica count |
+
+!!! caution "All HA nodes must share one encryption key"
+    Every node must use the same encryption key, or PMM stops monitoring the services whose credentials it can't decrypt. The Helm chart manages the shared key for you. If you set up HA nodes yourself, see [HA clusters: use the same key on every node](../../../../admin/security/data_encryption.md#ha-clusters-use-the-same-key-on-every-node).
 
 ### HA variables
 
@@ -274,7 +300,7 @@ For parameter details, see [Nomad client garbage collection documentation](https
 ### Supported external variables
 PMM Server passes these variables to integrated components:
 
-- **Grafana**: All `GF_*` variables (e.g., `GF_SECURITY_ADMIN_PASSWOR`)
+- **Grafana**: All `GF_*` variables, such as `GF_AUTH_ANONYMOUS_ENABLED`. Set this to `true` to let visitors view your dashboards without signing in. These visitors can't use PMM features such as Query Analytics.
 - **VictoriaMetrics**: All `VM_*` variables (e.g., VM_retentionPeriod)
 - **Kubernetes**: All `KUBERNETES_*` variables
 - **System variables**: Standard variables like `HOME`, `PATH`, etc.

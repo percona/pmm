@@ -7,6 +7,8 @@ export const Messages = {
     ssh: 'SSH key',
     metrics: 'Metrics resolution',
     advanced: 'Advanced settings',
+    advisors: 'Advisors',
+    otel: 'OTEL',
     serviceNow: 'ServiceNow connection',
   },
   advanced: {
@@ -14,7 +16,6 @@ export const Messages = {
       required: 'Required field',
       retentionRange: (min: number, max: number) =>
         `Value should be in the range from ${min} to ${max}`,
-      intervalMin: (min: number) => `Min ${min}`,
     },
     retentionLabel: 'Data retention',
     retentionTooltip:
@@ -34,15 +35,6 @@ export const Messages = {
     updatesLink: 'https://per.co.na/updates',
     updatesTooltip:
       'Option to check new versions and ability to update PMM from UI.',
-    advisorsLabel: 'Advisors',
-    sttRareIntervalLabel: 'Rare',
-    sttStandardIntervalLabel: 'Standard',
-    sttFrequentIntervalLabel: 'Frequent',
-    sttCheckIntervalTooltip:
-      'How often Advisor checks run. Lower values catch issues faster but increase resource usage.',
-    advisorsLink: 'https://per.co.na/advisors',
-    advisorsTooltip:
-      'Run automated checks to identify potential database performance and configuration issues.',
     azureDiscoverLabel: 'Microsoft Azure monitoring',
     azureDiscoverTooltip:
       'Option to enable/disable Microsoft Azure DB instances discovery and monitoring',
@@ -53,7 +45,7 @@ export const Messages = {
     accessControlLink: 'https://per.co.na/roles_permissions',
     openManagerLabel: 'Operations for MongoDB',
     openManagerTooltip:
-      'Fleet management for Percona Server for MongoDB: the health of every MongoDB cluster PMM monitors, the hosts behind them, and provisioning. Appears under MongoDB in the menu. Turning it off hides those pages and stops the periodic collection; nothing already collected is deleted.',
+      'Fleet management for Percona Server for MongoDB: the health of every MongoDB cluster PMM monitors, the nodes behind them, and provisioning. Appears under MongoDB in the menu. Turning it off hides those pages and stops the periodic collection; nothing already collected is deleted.',
     openManagerRequiresExtensions:
       'Needs PMM Extensions, which is not enabled on this server. Enable it first, then turn on Operations for MongoDB.',
     // Said instead of the generic "Settings updated" the first time it is turned
@@ -77,6 +69,10 @@ export const Messages = {
     enableInternalPgQanTooltip:
       "Displays queries from PMM Server's internal PostgreSQL database in Query Analytics (QAN). Enable to troubleshoot PMM Server's database performance alongside your monitored instances.",
     enableInternalPgQanLink: 'https://per.co.na/qan-pmm-server',
+    nativeQanLabel: 'Native Query Analytics UI',
+    nativeQanTooltip:
+      'Use the native PMM Query Analytics page instead of the Grafana QAN panel. Technical preview — Grafana QAN remains available via direct link.',
+    nativeQanLink: 'https://per.co.na/pmm-feature-status',
     featureManagementLabel: 'Feature management',
     featureManagementDescription:
       'Enable or disable core PMM capabilities. Turning off unused features can help conserve system resources and simplify your navigation menu.',
@@ -92,6 +88,43 @@ export const Messages = {
     developerPreviewDescriptionSuffix:
       ' to be used in production environments. They are earlier than a technical preview and change without notice. Read more about feature status',
     developerPreviewLinkText: 'here.',
+  },
+  advisors: {
+    validation: {
+      required: 'Fill in this field.',
+      retentionRange: (min: number, max: number) =>
+        `Enter a value from ${min} to ${max}`,
+      emailsRequired:
+        'Add at least one recipient, or turn Advisor notifications off',
+      severitiesRequired:
+        'Select at least one severity, or turn Advisor notifications off',
+      emailInvalid: (email: string) => `Not a valid address: ${email}`,
+      emailsMax: (max: number) => `Enter up to ${max} recipients`,
+    },
+    advisorsLabel: 'Advisors',
+    advisorsLink: 'https://per.co.na/advisors',
+    advisorsTooltip:
+      'Check your services for security, performance and configuration issues. Turn Advisors off to stop all checks and schedules.',
+    advisorRetentionLabel: 'Advisor history retention',
+    advisorRetentionTooltip:
+      'Keep Advisor results long enough to compare runs over time. PMM deletes older runs and their results automatically.',
+    retentionUnits: 'days',
+    advisorNotificationsLabel: 'Advisor notifications',
+    advisorNotificationsTooltip:
+      'Get an email report after each Advisor run that finds issues, so you learn about them without opening PMM.',
+    advisorSeveritiesLabel: 'Default severities',
+    advisorSeveritiesTooltip: 'PMM emails only findings at these severities.',
+    advisorEmailsLabel: 'Default recipients',
+    advisorEmailsTooltip: 'Up to 20 addresses, separated by commas or spaces',
+    schedulesOverride:
+      'Each Advisor schedule emails these recipients and severities unless it sets its own. Manage schedules in the',
+    schedulerLink: 'Scheduler',
+    sendTestEmail: 'Send test email',
+    sendTestEmailPending: 'Sending…',
+    sendTestEmailTooltip:
+      'Sends a sample report to the recipients above for the selected severities, unsaved changes included. No checks are run.',
+    sendTestEmailSuccess: (recipients: string) =>
+      `Test email sent to ${recipients}`,
   },
   metrics: {
     label: 'Metrics resolution',
@@ -258,4 +291,75 @@ export const Messages = {
   unauthorized: 'Insufficient access permissions.',
   applyChanges: 'Apply changes',
   applying: 'Applying...',
+  otel: {
+    server: {
+      title: 'Server OTEL',
+      description:
+        'Enable the OTEL collector on PMM Server (OTLP receiver) and set ClickHouse retention for logs, traces, and metrics.',
+      collectorEnabledLabel: 'OTEL collector enabled',
+      logsRetentionLabel: 'Log retention (days)',
+      tracesRetentionLabel: 'Trace retention (days)',
+      metricsRetentionLabel: 'Metrics retention (days)',
+      disabledWarning:
+        'When disabled, PMM Server stops receiving OTLP logs from agents. Existing ClickHouse data is kept until TTL expires.',
+    },
+    presets: {
+      title: 'Log parser presets',
+      summary: (builtIn: number, custom: number) =>
+        `${builtIn} built-in + ${custom} custom preset${custom === 1 ? '' : 's'}.`,
+      rawNote:
+        'Use preset name raw for unparsed log lines (not stored as a DB row).',
+      addButton: 'Add preset',
+      loading: 'Loading presets…',
+      loadError: 'Failed to load log parser presets.',
+      builtIn: 'Built-in',
+      custom: 'Custom',
+      usedBy: (n: number) => `Used by ${n} collector${n === 1 ? '' : 's'}`,
+      edit: 'Edit',
+      delete: 'Delete',
+      deleteBlocked: 'Remove this preset from all collectors before deleting',
+      deleteConfirm: (name: string) => `Delete custom preset "${name}"?`,
+      deleted: 'Preset deleted',
+      saved: 'Preset saved',
+      createTitle: 'Add log parser preset',
+      editTitle: 'Edit log parser preset',
+      nameLabel: 'Name',
+      nameHelp:
+        'Letters, digits, underscore; must start with a letter (used in pmm-admin and log_sources).',
+      descriptionLabel: 'Description',
+      yamlLabel: 'Operator YAML',
+      lineStartLabel: 'Line start pattern (multi-line entries)',
+      lineStartHelp:
+        "Optional regex matching the first line of each log entry. Lines that don't match are joined to the previous entry (e.g. multi-line SQL statements). Leave empty for one entry per line.",
+      yamlHelp:
+        'YAML array of OTEL filelog operator objects (must include type on each item). Quote regex values and put each field on its own line.',
+      invalidName: 'Invalid preset name',
+      cancel: 'Cancel',
+      save: 'Save',
+      saving: 'Saving…',
+    },
+    collectors: {
+      title: 'Log collectors',
+      description:
+        'OTEL collector agents on monitored nodes tail log files using parser presets. Install with pmm-admin add otel on nodes that do not appear here.',
+      loading: 'Loading collectors…',
+      loadError: 'Failed to load OTEL collectors.',
+      empty:
+        'No OTEL collector agents found. Run pmm-admin add otel on a node with pmm-agent.',
+      agentMeta: (id: string, status: string, count: number) =>
+        `Agent ${id} · ${status} · ${count} log source${count === 1 ? '' : 's'}`,
+      configure: 'Configure log sources',
+      configureTitle: (node: string) => `Log sources — ${node}`,
+      configureHelp:
+        'Each path is tailed by the node OTEL collector using the selected parser preset.',
+      pathLabel: 'Log file path',
+      presetLabel: 'Parser preset',
+      addSource: 'Add log source',
+      noSources: 'No log sources configured.',
+      cancel: 'Cancel',
+      save: 'Save',
+      saving: 'Saving…',
+      saved: 'Log sources updated',
+    },
+  },
 };

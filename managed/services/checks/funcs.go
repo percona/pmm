@@ -17,8 +17,11 @@ package checks
 
 import (
 	"fmt"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/sirupsen/logrus"
 
@@ -103,15 +106,96 @@ func formatVersionNum(args ...any) (any, error) {
 
 // GetAdditionalContext returns additional functions to be used in check scripts.
 func GetAdditionalContext() map[string]starlark.GoFunc {
+	return additionalContext(time.Now)
+}
+
+// additionalContext returns the functions of GetAdditionalContext, with current_date and days_until reading the clock now.
+// Tests pass a fixed clock, so they don't share any state.
+func additionalContext(now func() time.Time) map[string]starlark.GoFunc {
 	return map[string]starlark.GoFunc{
 		"ip_is_private":      ipIsPrivate,
 		"parse_version":      parseVersion,
 		"format_version_num": formatVersionNum,
+		"current_date":       currentDate(now),
+		"days_until":         daysUntil(now),
+
+		"flatten_diagnostic_data": flattenDiagnosticData,
 	}
 }
 
-// ipIsPrivate accepts a single string argument (IP address or a network) and
-// returns true for a private address, otherwise false. It returns nil in case of an invalid argument.
+// diagnosticDataSections are the sections that MongoDB 8.0 sharded-cluster members group getDiagnosticData into,
+// in merge order: a key that several sections report takes the value of the last one, the mongod's own shard section.
+var diagnosticDataSections = []string{"router", "common", "shard"}
+
+// flattenDiagnosticData accepts the data document of getDiagnosticData and returns it with the sections that
+// MongoDB 8.0 sharded-cluster members report merged into the top level in a fixed order.
+// Other versions report a flat document, which it returns unchanged.
+func flattenDiagnosticData(args ...any) (any, error) {
+	if l := len(args); l != 1 {
+		return nil, fmt.Errorf("expected 1 argument, got %d", l)
+	}
+
+	data, ok := args[0].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("expected dict argument, got %[1]T (%[1]v)", args[0])
+	}
+
+	res := make(map[string]any, len(data))
+	for k, v := range data {
+		if _, isSection := v.(map[string]any); !isSection || !slices.Contains(diagnosticDataSections, k) {
+			res[k] = v
+		}
+	}
+
+	for _, name := range diagnosticDataSections {
+		if section, ok := data[name].(map[string]any); ok {
+			maps.Copy(res, section)
+		}
+	}
+
+	return res, nil
+}
+
+const dateLayout = "2006-01-02"
+
+// currentDate returns a function that takes no arguments and returns today's UTC date, by the clock now, as a YYYY-MM-DD string.
+func currentDate(now func() time.Time) starlark.GoFunc {
+	return func(args ...any) (any, error) {
+		if l := len(args); l != 0 {
+			return nil, fmt.Errorf("expected 0 arguments, got %d", l)
+		}
+
+		return now().UTC().Format(dateLayout), nil
+	}
+}
+
+// daysUntil returns a function that returns the whole days from today (UTC), by the clock now,
+// until a YYYY-MM-DD date as int64, negative for a past date.
+func daysUntil(now func() time.Time) starlark.GoFunc {
+	return func(args ...any) (any, error) {
+		if l := len(args); l != 1 {
+			return nil, fmt.Errorf("expected 1 argument, got %d", l)
+		}
+
+		s, ok := args[0].(string)
+		if !ok {
+			return nil, fmt.Errorf("expected string argument, got %[1]T (%[1]v)", args[0])
+		}
+
+		d, err := time.Parse(dateLayout, s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse '%s': %w", s, err)
+		}
+
+		today := now().UTC().Truncate(24 * time.Hour) //nolint:mnd
+
+		return int64(d.Sub(today) / (24 * time.Hour)), nil //nolint:mnd
+	}
+}
+
+// ipIsPrivate accepts a single string argument (IP address or a network in CIDR notation) and
+// returns true for a private address or a network that lies fully inside a private block, otherwise false.
+// It returns nil in case of an invalid argument.
 func ipIsPrivate(args ...any) (any, error) {
 	log := logrus.WithField("component", "checks")
 
@@ -127,15 +211,15 @@ func ipIsPrivate(args ...any) (any, error) {
 	ipAddress := net.ParseIP(ip)
 	if ipAddress == nil {
 		// check if string was in CIDR notation
-		_, net, err := net.ParseCIDR(ip)
+		_, ipNet, err := net.ParseCIDR(ip)
 		if err != nil {
 			log.Errorf("invalid ip/network address: %q", ip)
 			return nil, nil //nolint:nilnil,nilerr
 		}
+		ones, bits := ipNet.Mask.Size()
 		for _, network := range privateNetworks {
-			// check if the two networks intersect
-			// https://stackoverflow.com/questions/34729158/how-to-detect-if-two-golang-net-ipnet-objects-intersect/34729915#34729915
-			if net.Contains(network.IP) || network.Contains(net.IP) {
+			privateOnes, privateBits := network.Mask.Size()
+			if bits == privateBits && ones >= privateOnes && network.Contains(ipNet.IP) {
 				return true, nil
 			}
 		}

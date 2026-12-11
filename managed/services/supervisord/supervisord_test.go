@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/utils/secrets"
 )
 
 func TestConfig(t *testing.T) {
@@ -41,19 +43,20 @@ func TestConfig(t *testing.T) {
 		Addr:        "127.0.0.1:5432",
 		DBName:      "postgres",
 		DBUsername:  "db_username",
-		DBPassword:  "db_password",
 		SSLMode:     "verify",
 		SSLCAPath:   "path-to-CA-cert",
 		SSLKeyPath:  "path-to-key",
 		SSLCertPath: "path-to-cert",
 	}
-	s := New(configDir, &models.Params{VMParams: vmParams, PGParams: pgParams, HAParams: &models.HAParams{}})
+	s := New(configDir, &models.Params{VMParams: vmParams, PGParams: pgParams, HAParams: &models.HAParams{}}, nil)
+	s.secretExists = func(secrets.Name) bool { return false }
 	settings := &models.Settings{
 		DataRetention:    30 * 24 * time.Hour,
 		PMMPublicAddress: "192.168.0.42:8443",
 	}
 	settings.VictoriaMetrics.CacheEnabled = new(false)
 	settings.Nomad.Enabled = new(true)
+	settings.Otel.CollectorEnabled = new(false)
 
 	for _, tmpl := range templates.Templates() {
 		n := tmpl.Name()
@@ -71,6 +74,35 @@ func TestConfig(t *testing.T) {
 	}
 }
 
+func TestConfigCredentialFiles(t *testing.T) {
+	t.Parallel()
+
+	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
+	require.NoError(t, err)
+	pgParams := &models.PGParams{Addr: "127.0.0.1:5432", DBName: "postgres", DBUsername: "db_username"}
+	s := New(t.TempDir(), &models.Params{VMParams: vmParams, PGParams: pgParams, HAParams: &models.HAParams{}}, nil)
+	s.secretExists = func(secrets.Name) bool { return true }
+	settings := &models.Settings{DataRetention: 30 * 24 * time.Hour}
+
+	configs := make(map[string]string)
+	for _, tmpl := range templates.Templates() {
+		if tmpl.Name() == "" {
+			continue
+		}
+		b, err := s.marshalConfig(tmpl, settings)
+		require.NoError(t, err)
+		configs[tmpl.Name()] = string(b)
+	}
+
+	assert.Contains(t, configs["qan-api2"], `PMM_CLICKHOUSE_PASSWORD_FILE="/run/pmm/secrets/clickhouse-password",`)
+	assert.NotContains(t, configs["qan-api2"], "PMM_CLICKHOUSE_PASSWORD=")
+	assert.NotContains(t, configs["grafana"], "PMM_CLICKHOUSE_DATASOURCE_PASSWORD=")
+	// grafana.ini reads Grafana's database password from its file.
+	assert.NotContains(t, configs["grafana"], "GF_DATABASE_PASSWORD")
+	assert.Contains(t, configs["grafana"], `GF_SECURITY_ADMIN_PASSWORD="$__file{/run/pmm/secrets/admin-password}",`)
+	assert.Contains(t, configs["grafana"], `cfg:security.secret_key=$__file{/run/pmm/secrets/grafana-secret-key}`)
+}
+
 func TestConfigVictoriaMetricsEnvvars(t *testing.T) {
 	configDir := filepath.Join("..", "..", "testdata", "supervisord.d")
 	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
@@ -79,18 +111,19 @@ func TestConfigVictoriaMetricsEnvvars(t *testing.T) {
 		Addr:        "127.0.0.1:5432",
 		DBName:      "postgres",
 		DBUsername:  "db_username",
-		DBPassword:  "db_password",
 		SSLMode:     "verify",
 		SSLCAPath:   "path-to-CA-cert",
 		SSLKeyPath:  "path-to-key",
 		SSLCertPath: "path-to-cert",
 	}
-	s := New(configDir, &models.Params{VMParams: vmParams, PGParams: pgParams, HAParams: &models.HAParams{}})
+	s := New(configDir, &models.Params{VMParams: vmParams, PGParams: pgParams, HAParams: &models.HAParams{}}, nil)
+	s.secretExists = func(secrets.Name) bool { return false }
 	settings := &models.Settings{
 		DataRetention:    30 * 24 * time.Hour,
 		PMMPublicAddress: "192.168.0.42:8443",
 	}
 	settings.VictoriaMetrics.CacheEnabled = new(false)
+	settings.Otel.CollectorEnabled = new(false)
 
 	// Test environment variables being passed to VictoriaMetrics.
 	t.Setenv("VM_search_maxQueryLen", "2MB")
@@ -125,7 +158,7 @@ func TestDevContainer(t *testing.T) {
 		vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
 		require.NoError(t, err)
 
-		s := New("/etc/supervisord.d", &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{}})
+		s := New("/etc/supervisord.d", &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{}}, nil)
 
 		// This test rewrites /etc/supervisord.d and reloads supervisord, so it only runs
 		// where PMM's supervisord is present: the dev container or the PMM Server image.
@@ -182,7 +215,7 @@ func TestProgramRunning(t *testing.T) {
 	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
 	require.NoError(t, err)
 
-	s := New("/etc/supervisord.d", &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{}})
+	s := New("/etc/supervisord.d", &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{}}, nil)
 	if s.supervisorctlPath == "" {
 		t.Skip("supervisorctl not found")
 	}
@@ -230,9 +263,8 @@ func fakeSupervisorctl(t *testing.T, output string, exitCode int) string {
 	return path
 }
 
+// Not parallel: on Linux, exec of a fake script fails with ETXTBSY while another test is writing one.
 func TestProgramRunningStatuses(t *testing.T) {
-	t.Parallel()
-
 	// Output and exit codes below were captured from supervisorctl in a PMM Server container.
 	// UNKNOWN is the one state that cannot be induced on demand, so its line is synthetic.
 	for _, tc := range []struct {
@@ -253,8 +285,6 @@ func TestProgramRunningStatuses(t *testing.T) {
 		{"no output", "", 4, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
 			s := &Service{
 				supervisorctlPath: fakeSupervisorctl(t, tc.output, tc.exitCode),
 				l:                 logrus.WithField("component", "supervisord-test"),
@@ -262,4 +292,143 @@ func TestProgramRunningStatuses(t *testing.T) {
 			assert.Equal(t, tc.running, s.ProgramRunning(t.Context(), "program"))
 		})
 	}
+}
+
+func vmConfigs(t *testing.T, vmURL string, fileExists bool) map[string]string {
+	t.Helper()
+
+	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, vmURL)
+	require.NoError(t, err)
+	pgParams := &models.PGParams{Addr: "127.0.0.1:5432", DBName: "postgres", DBUsername: "db_username"}
+	settings := &models.Settings{DataRetention: 30 * 24 * time.Hour}
+	s := New(t.TempDir(), &models.Params{VMParams: vmParams, PGParams: pgParams, HAParams: &models.HAParams{}}, nil)
+	s.secretExists = func(name secrets.Name) bool { return fileExists && name == secrets.VMPassword }
+	m := make(map[string]string)
+	for _, tmpl := range templates.Templates() {
+		if tmpl.Name() == "" {
+			continue
+		}
+		b, err := s.marshalConfig(tmpl, settings)
+		require.NoError(t, err)
+		m[tmpl.Name()] = string(b)
+	}
+	return m
+}
+
+func TestConfigVictoriaMetricsPasswordFile(t *testing.T) {
+	t.Parallel()
+
+	const vmURL = "http://vmuser:q7v-secret@vmauth:8427/"
+	configs := func(fileExists bool) map[string]string { return vmConfigs(t, vmURL, fileExists) }
+
+	t.Run("with the password file", func(t *testing.T) {
+		t.Parallel()
+
+		c := configs(true)
+		for name, config := range c {
+			assert.NotContains(t, config, "q7v-secret", name)
+		}
+		for _, flag := range []string{
+			"--external.url=http://vmauth:8427/\n",
+			"--datasource.url=http://vmauth:8427/\n",
+			"--datasource.basicAuth.username=vmuser\n",
+			"--datasource.basicAuth.passwordFile=/run/pmm/secrets/vm-password\n",
+			"--remoteRead.basicAuth.passwordFile=/run/pmm/secrets/vm-password\n",
+			"--remoteWrite.basicAuth.username=vmuser\n",
+		} {
+			assert.Contains(t, c["vmalert"], flag)
+		}
+		assert.Contains(t, c["vmproxy"], "--target-url=http://vmauth:8427/\n")
+		assert.Contains(t, c["vmproxy"], "--target-username=vmuser\n")
+		assert.Contains(t, c["vmproxy"], "--target-password-file=/run/pmm/secrets/vm-password\n")
+	})
+
+	t.Run("without it, as in the development container", func(t *testing.T) {
+		t.Parallel()
+
+		c := configs(false)
+		assert.Contains(t, c["vmalert"], "--external.url=http://vmuser:q7v-secret@vmauth:8427/\n")
+		assert.Contains(t, c["vmalert"], "--datasource.url=http://vmuser:q7v-secret@vmauth:8427/\n")
+		assert.NotContains(t, c["vmalert"], "basicAuth")
+		assert.Contains(t, c["vmproxy"], "--target-url=http://vmuser:q7v-secret@vmauth:8427/\n")
+		assert.NotContains(t, c["vmproxy"], "--target-password-file")
+	})
+}
+
+func TestConfigVictoriaMetricsPercent(t *testing.T) {
+	t.Parallel()
+
+	// The username is vm@us%er and the path segment p/q, both percent-encoded in the URL.
+	const vmURL = "http://vm%40us%25er:q7v%25pw@vmauth:8427/p%2Fq/"
+	// supervisordValue undoes the doubling the way supervisord does before it starts a program.
+	supervisordValue := func(t *testing.T, config string) string {
+		t.Helper()
+		assert.NotRegexp(t, `%[^%]|%$`, strings.ReplaceAll(config, "%%", ""), "a single %% makes supervisord refuse the configuration")
+		return strings.ReplaceAll(config, "%%", "%")
+	}
+
+	t.Run("with the password file", func(t *testing.T) {
+		t.Parallel()
+
+		c := vmConfigs(t, vmURL, true)
+		vmalert, vmproxy := supervisordValue(t, c["vmalert"]), supervisordValue(t, c["vmproxy"])
+		assert.Contains(t, vmalert, "--external.url=http://vmauth:8427/p%2Fq/\n")
+		assert.Contains(t, vmalert, "--datasource.url=http://vmauth:8427/p%2Fq/\n")
+		assert.Contains(t, vmalert, "--datasource.basicAuth.username=vm@us%er\n")
+		assert.Contains(t, vmalert, "--remoteWrite.basicAuth.username=vm@us%er\n")
+		assert.Contains(t, vmproxy, "--target-url=http://vmauth:8427/p%2Fq/\n")
+		assert.Contains(t, vmproxy, "--target-username=vm@us%er\n")
+	})
+
+	t.Run("without it, as in the development container", func(t *testing.T) {
+		t.Parallel()
+
+		c := vmConfigs(t, vmURL, false)
+		assert.Contains(t, supervisordValue(t, c["vmalert"]), "--datasource.url=http://vm%40us%25er:q7v%25pw@vmauth:8427/p%2Fq/\n")
+		assert.Contains(t, supervisordValue(t, c["vmproxy"]), "--target-url=http://vm%40us%25er:q7v%25pw@vmauth:8427/p%2Fq/\n")
+	})
+
+	t.Run("leaves configurations without % unchanged", func(t *testing.T) {
+		t.Parallel()
+
+		for name, config := range vmConfigs(t, "http://vmuser:q7v-secret@vmauth:8427/", true) {
+			assert.NotContains(t, config, "%", name)
+		}
+	})
+}
+
+func TestConfigVictoriaMetricsQuoting(t *testing.T) {
+	t.Parallel()
+
+	// The username is vm'"\ us%er and the path p'q.
+	const vmURL = `http://vm'%22%5C%20us%25er@vmauth:8427/p'q/`
+
+	t.Run("with the password file", func(t *testing.T) {
+		t.Parallel()
+
+		c := vmConfigs(t, vmURL, true)
+		assert.Contains(t, c["vmalert"], `--datasource.url='http://vmauth:8427/p'"'"'q/'`+"\n")
+		assert.Contains(t, c["vmalert"], `--datasource.basicAuth.username='vm'"'"'"\ us%%er'`+"\n")
+		assert.Contains(t, c["vmalert"], `--remoteWrite.basicAuth.username='vm'"'"'"\ us%%er'`+"\n")
+		assert.Contains(t, c["vmproxy"], `--target-url='http://vmauth:8427/p'"'"'q/'`+"\n")
+		assert.Contains(t, c["vmproxy"], `--target-username='vm'"'"'"\ us%%er'`+"\n")
+	})
+
+	t.Run("without it, as in the development container", func(t *testing.T) {
+		t.Parallel()
+
+		c := vmConfigs(t, vmURL, false)
+		assert.Contains(t, c["vmalert"], `--datasource.url='http://vm%%27%%22%%5C%%20us%%25er@vmauth:8427/p'"'"'q/'`+"\n")
+		assert.Contains(t, c["vmproxy"], `--target-url='http://vm%%27%%22%%5C%%20us%%25er@vmauth:8427/p'"'"'q/'`+"\n")
+	})
+
+	t.Run("closes the quotes before a comment character after whitespace", func(t *testing.T) {
+		t.Parallel()
+
+		// The username is "my ;us #er<no-break space>;x".
+		c := vmConfigs(t, "http://my%20;us%20%23er%C2%A0;x@vmauth:8427/", true)
+		const want = "'my '';us ''#er '';x'\n"
+		assert.Contains(t, c["vmalert"], "--datasource.basicAuth.username="+want)
+		assert.Contains(t, c["vmproxy"], "--target-username="+want)
+	})
 }

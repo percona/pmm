@@ -31,16 +31,27 @@ import (
 	"strings"
 	"sync"
 	"text/template"
+	"time"
+	"unicode"
 
 	"github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/otel"
 	"github.com/percona/pmm/managed/utils/envvars"
+	"github.com/percona/pmm/managed/utils/secrets"
 	"github.com/percona/pmm/utils/pdeathsig"
 )
 
 const (
+	otelCollectorConfigPath             = "/srv/otelcol/config.yaml"
+	otelCollectorStorageDir             = "/srv/otelcol/storage"
+	otelCollectorBinary                 = "/usr/local/percona/pmm/tools/otelcol-contrib"
+	otelCollectorValidateTimeout        = 30 * time.Second
 	defaultClickhouseDatabase           = "pmm"
 	defaultClickhouseAddr               = "127.0.0.1:9000"
 	defaultClickhouseUser               = "default"
@@ -72,6 +83,14 @@ type Service struct {
 	vmParams *models.VictoriaMetricsParams
 	pgParams *models.PGParams
 	haParams *models.HAParams
+
+	// secretExists reports whether a credential was resolved; tests replace it.
+	secretExists func(secrets.Name) bool
+
+	// db is nil in tests; the collector config then has no PMM Server log receivers.
+	db *reform.DB
+	// otelRestartPending is set when a new collector config is on disk but the collector has not restarted with it.
+	otelRestartPending bool
 }
 
 // values from supervisord configuration.
@@ -80,7 +99,7 @@ const (
 )
 
 // New creates new service.
-func New(configDir string, params *models.Params) *Service {
+func New(configDir string, params *models.Params, db *reform.DB) *Service {
 	path, _ := exec.LookPath("supervisorctl")
 	return &Service{
 		configDir:         configDir,
@@ -89,6 +108,8 @@ func New(configDir string, params *models.Params) *Service {
 		vmParams:          params.VMParams,
 		pgParams:          params.PGParams,
 		haParams:          params.HAParams,
+		secretExists:      secrets.Exists,
+		db:                db,
 	}
 }
 
@@ -101,6 +122,15 @@ func (s *Service) UpdateConfiguration(settings *models.Settings) error {
 
 	s.supervisordConfigsM.Lock()
 	defer s.supervisordConfigsM.Unlock()
+
+	s.ensureOtelClickHouseSchemas(settings)
+	written, werr := s.writeOtelCollectorConfigFile(settings)
+	if werr != nil {
+		s.l.Warnf("Failed to write OTEL collector YAML: %s.", werr)
+	}
+	if written {
+		s.otelRestartPending = true
+	}
 
 	var err error
 
@@ -143,7 +173,24 @@ func (s *Service) UpdateConfiguration(settings *models.Settings) error {
 			continue
 		}
 	}
+
+	// After the templates, so a fresh install has the otel-collector program defined by now.
+	s.restartOtelCollectorIfPending(settings.IsOtelCollectorEnabled())
 	return err
+}
+
+// restartOtelCollectorIfPending restarts an enabled collector onto a new config; a failed restart is retried on the
+// next update.
+func (s *Service) restartOtelCollectorIfPending(enabled bool) {
+	if !s.otelRestartPending || !enabled {
+		return
+	}
+	_, err := s.supervisorctl(context.Background(), "restart", "otel-collector")
+	if err != nil {
+		s.l.Warnf("Failed to restart otel-collector: %s.", err)
+		return
+	}
+	s.otelRestartPending = false
 }
 
 // StartSupervisedService starts given service.
@@ -213,6 +260,108 @@ func (s *Service) RestartSupervisedService(ctx context.Context, serviceName stri
 	return err
 }
 
+func (s *Service) ensureOtelClickHouseSchemas(settings *models.Settings) {
+	ctx := context.Background()
+	addr := envvars.GetEnv("PMM_CLICKHOUSE_ADDR", defaultClickhouseAddr)
+	username := envvars.GetEnv("PMM_CLICKHOUSE_USER", defaultClickhouseUser)
+	password := envvars.GetEnv("PMM_CLICKHOUSE_PASSWORD", defaultClickhousePassword)
+	chURI := url.URL{
+		Scheme: "tcp",
+		User:   url.UserPassword(username, password),
+		Host:   addr,
+		Path:   "/default",
+	}
+	dsn := chURI.String()
+	err := otel.EnsureOtelSchema(ctx, dsn, settings.GetOtelLogsRetentionDays())
+	if err != nil {
+		s.l.Warnf("Failed to ensure OTEL logs ClickHouse schema: %s.", err)
+	}
+	err = otel.EnsureOtelTracesMetricsAndServiceMapTables(ctx, dsn, settings.GetOtelTracesRetentionDays(), settings.GetOtelMetricsRetentionDays())
+	if err != nil {
+		s.l.Warnf("Failed to ensure OTEL traces/metrics/service map ClickHouse schema: %s.", err)
+	}
+}
+
+// writeOtelCollectorConfigFile renders the collector config and writes it if it changed and the collector accepts it.
+func (s *Service) writeOtelCollectorConfigFile(settings *models.Settings) (bool, error) {
+	addr := envvars.GetEnv("PMM_CLICKHOUSE_ADDR", defaultClickhouseAddr)
+	username := envvars.GetEnv("PMM_CLICKHOUSE_USER", defaultClickhouseUser)
+	password := envvars.GetEnv("PMM_CLICKHOUSE_PASSWORD", defaultClickhousePassword)
+	serverLogs, err := s.serverLogs()
+	if err != nil {
+		return false, err
+	}
+	yaml := buildOtelCollectorConfigYAML(addr, username, password, settings.GetOtelLogsRetentionDays(), settings.GetOtelTracesRetentionDays(), settings.GetOtelMetricsRetentionDays(), serverLogs) //nolint:lll
+	// file_storage refuses to start without its directory.
+	err = os.MkdirAll(otelCollectorStorageDir, 0o755) //nolint:gosec,mnd
+	if err != nil {
+		return false, fmt.Errorf("mkdir otelcol storage: %w", err)
+	}
+	return writeOtelCollectorConfig(otelCollectorConfigPath, []byte(yaml), validateOtelCollectorConfig)
+}
+
+// serverLogs returns the filelog receivers for PMM Server's own logs.
+func (s *Service) serverLogs() (otel.ServerLogs, error) {
+	if s.db == nil {
+		return otel.ServerLogs{}, nil
+	}
+	presets, err := models.FindAllLogParserPresets(s.db.Querier)
+	if err != nil {
+		return otel.ServerLogs{}, fmt.Errorf("load log parser presets: %w", err)
+	}
+	node := otel.ServerNode{NodeID: models.PMMServerNodeID, NodeName: "pmm-server"}
+	n, err := models.FindNodeByID(s.db.Querier, models.PMMServerNodeID)
+	switch {
+	case err == nil:
+		node.NodeName = n.NodeName
+	case status.Code(err) != codes.NotFound:
+		return otel.ServerLogs{}, fmt.Errorf("load PMM Server node: %w", err)
+	}
+	if s.haParams.Enabled {
+		node.HANodeID = s.haParams.NodeID
+	}
+	return otel.BuildServerLogs(presets, node), nil
+}
+
+// writeOtelCollectorConfig writes the config when it changed and the validator accepts it; it reports whether it wrote.
+func writeOtelCollectorConfig(path string, data []byte, validate func(path string) error) (bool, error) {
+	current, err := os.ReadFile(path) //nolint:gosec
+	if err == nil && bytes.Equal(current, data) {
+		return false, nil
+	}
+
+	tmp := path + ".new"
+	err = os.WriteFile(tmp, data, 0o644) //nolint:gosec,mnd
+	if err != nil {
+		return false, err
+	}
+	err = validate(tmp)
+	if err != nil {
+		_ = os.Remove(tmp)
+		return false, fmt.Errorf("collector rejected the new config, keeping the old one: %w", err)
+	}
+	err = os.Rename(tmp, path)
+	if err != nil {
+		_ = os.Remove(tmp)
+		return false, err
+	}
+	return true, nil
+}
+
+// validateOtelCollectorConfig runs the collector's own config validation on the file at path.
+func validateOtelCollectorConfig(path string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), otelCollectorValidateTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, otelCollectorBinary, "validate", "--config="+path) //nolint:gosec
+	pdeathsig.Set(cmd, unix.SIGKILL)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s: %w", strings.TrimSpace(string(out)), err)
+	}
+	return nil
+}
+
 var templates = template.Must(template.New("").Option("missingkey=error").Parse(`
 
 {{define "victoriametrics"}}
@@ -258,6 +407,16 @@ command =
 		--datasource.url={{ .VMURL }}
 		--remoteRead.url={{ .VMURL }}
 		--remoteWrite.url={{ .VMURL }}
+{{- if .VMPasswordFile }}
+{{- if .VMUsername }}
+		--datasource.basicAuth.username={{ .VMUsername }}
+		--remoteRead.basicAuth.username={{ .VMUsername }}
+		--remoteWrite.basicAuth.username={{ .VMUsername }}
+{{- end }}
+		--datasource.basicAuth.passwordFile={{ .VMPasswordFile }}
+		--remoteRead.basicAuth.passwordFile={{ .VMPasswordFile }}
+		--remoteWrite.basicAuth.passwordFile={{ .VMPasswordFile }}
+{{- end }}
 		--rule=/srv/prometheus/rules/*.yml
 		--httpListenAddr={{ .InterfaceToBind }}:8880
 {{- range $index, $param := .VMAlertFlags }}
@@ -281,6 +440,12 @@ priority = 9
 command =
     /usr/sbin/vmproxy
       --target-url={{ .VMURL }}
+{{- if .VMPasswordFile }}
+{{- if .VMUsername }}
+      --target-username={{ .VMUsername }}
+{{- end }}
+      --target-password-file={{ .VMPasswordFile }}
+{{- end }}
       --listen-port=8430
       --listen-address={{ .InterfaceToBind }}
       --header-name=X-Proxy-Filter
@@ -306,7 +471,11 @@ environment =
 	PMM_CLICKHOUSE_ADDR="{{ .ClickhouseAddr }}",
 	PMM_CLICKHOUSE_DATABASE="{{ .ClickhouseDatabase }}",
 	PMM_CLICKHOUSE_USER="{{ .ClickhouseUser }}",
+{{- if .ClickhousePasswordFile }}
+	PMM_CLICKHOUSE_PASSWORD_FILE="{{ .ClickhousePasswordFile }}",
+{{- else }}
 	PMM_CLICKHOUSE_PASSWORD="{{ .ClickhousePassword }}",
+{{- end }}
 
 
 autorestart = true
@@ -328,11 +497,13 @@ command =
     /usr/sbin/grafana server
         --homepath=/usr/share/grafana
         --config=/etc/grafana/grafana.ini
+        {{- if .GrafanaSecretKeyFile }}
+        cfg:security.secret_key=$__file{{ "{" }}{{ .GrafanaSecretKeyFile }}{{ "}" }}
+        {{- end }}
 environment =
     PMM_POSTGRES_ADDR="{{ .PostgresAddr }}",
     PMM_POSTGRES_DBNAME="{{ .PostgresDBName }}",
     PMM_POSTGRES_USERNAME="{{ .PostgresDBUsername }}",
-    PMM_POSTGRES_DBPASSWORD="{{ .PostgresDBPassword }}",
     PMM_POSTGRES_SSL_MODE="{{ .PostgresSSLMode }}",
     PMM_POSTGRES_SSL_CA_PATH="{{ .PostgresSSLCAPath }}",
     PMM_POSTGRES_SSL_KEY_PATH="{{ .PostgresSSLKeyPath }}",
@@ -340,7 +511,12 @@ environment =
     PMM_CLICKHOUSE_HOST="{{ .ClickhouseHost }}",
     PMM_CLICKHOUSE_PORT="{{ .ClickhousePort }}",
     PMM_CLICKHOUSE_DATASOURCE_USER="{{ .ClickhouseDatasourceUser }}",
+    {{- if not .DatasourcePasswordFile }}
     PMM_CLICKHOUSE_DATASOURCE_PASSWORD="{{ .ClickhouseDatasourcePassword }}",
+    {{- end }}
+    {{- if .AdminPasswordFile }}
+    GF_SECURITY_ADMIN_PASSWORD="$__file{{ "{" }}{{ .AdminPasswordFile }}{{ "}" }}",
+    {{- end }}
     {{- if .PMMServerHost}}
     GF_SERVER_DOMAIN="{{ .PMMServerHost }}",
     {{- end}}
@@ -373,6 +549,22 @@ startsecs = 1
 stopsignal = INT
 stopwaitsecs = 10
 stdout_logfile = /srv/logs/nomad-server.log
+stdout_logfile_maxbytes = 10MB
+stdout_logfile_backups = 3
+redirect_stderr = true
+{{end}}
+
+{{define "otel-collector"}}
+[program:otel-collector]
+priority = 6
+command = /usr/local/percona/pmm/tools/otelcol-contrib --config=/srv/otelcol/config.yaml
+autorestart = true
+autostart = {{ .OtelCollectorAutostart }}
+startretries = 10
+startsecs = 1
+stopsignal = INT
+stopwaitsecs = 60
+stdout_logfile = /srv/logs/otel-collector.log
 stdout_logfile_maxbytes = 10MB
 stdout_logfile_backups = 3
 redirect_stderr = true
@@ -433,6 +625,14 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	vmPromscrapeStreamParse := envvars.GetEnv("VM_promscrape_streamParse", defaultVMPromscrapeStreamParse)
 	vmMaxIngestionRate := envvars.GetEnv("VM_maxIngestionRate", defaultVMMaxIngestionRate)
 
+	// With the password in its file, the programs get the URL without credentials, the username and the file.
+	vmURLWithoutCredentials, vmUsername := s.vmParams.URLWithoutCredentials()
+	vmPasswordFile := s.credentialFile(secrets.VMPassword)
+	vmURL := s.vmParams.URL()
+	if vmPasswordFile != "" {
+		vmURL = vmURLWithoutCredentials
+	}
+
 	templateParams := map[string]any{
 		"DataRetentionDays":            settings.DataRetentionDays(),
 		"VMAlertFlags":                 s.vmParams.VMAlertFlags,
@@ -446,7 +646,9 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		"VMSearchLogSlowQueryDuration": vmSearchLogSlowQueryDuration,
 		"VMPromscrapeStreamParse":      vmPromscrapeStreamParse,
 		"VMMaxIngestionRate":           vmMaxIngestionRate,
-		"VMURL":                        s.vmParams.URL(),
+		"VMURL":                        supervisordArg(vmURL),
+		"VMUsername":                   supervisordArg(vmUsername),
+		"VMPasswordFile":               vmPasswordFile,
 		"ExternalVM":                   s.vmParams.ExternalVM(),
 		"NomadEnabled":                 settings.IsNomadEnabled(),
 		"InterfaceToBind":              envvars.GetInterfaceToBind(),
@@ -456,13 +658,18 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		"ClickhousePort":               clickhouseAddrPair[1],
 		"ClickhouseUser":               clickhouseUser,
 		"ClickhousePassword":           clickhousePassword,
+		"ClickhousePasswordFile":       s.credentialFile(secrets.ClickHousePassword),
 		"ClickhouseDatasourceUser":     clickhouseDatasourceUser,
 		"ClickhouseDatasourcePassword": clickhouseDatasourcePassword,
+		"DatasourcePasswordFile":       s.credentialFile(secrets.ClickHouseDatasourcePassword),
+		"AdminPasswordFile":            s.credentialFile(secrets.AdminPassword),
+		"GrafanaSecretKeyFile":         s.credentialFile(secrets.GrafanaSecretKey),
 		"PMMServerHost":                "",
 	}
 
 	s.addPostgresParams(templateParams)
 	s.addClusterParams(templateParams)
+	templateParams["OtelCollectorAutostart"] = settings.IsOtelCollectorEnabled()
 
 	if settings.PMMPublicAddress != "" {
 		pmmPublicAddress := settings.PMMPublicAddress
@@ -485,6 +692,40 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	return b, nil
 }
 
+// supervisordArg returns s escaped as part of one argument in a supervisord command: quoted where the INI parser or
+// the shell-like split would cut it, and with every percent sign doubled.
+func supervisordArg(s string) string {
+	if strings.ContainsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(`'"\`, r) }) {
+		var b strings.Builder
+		b.WriteByte('\'')
+		var prev rune
+		for _, r := range s {
+			switch {
+			case r == '\'':
+				b.WriteString(`'"'"'`)
+			case (r == ';' || r == '#') && unicode.IsSpace(prev):
+				b.WriteString("''")
+				b.WriteRune(r)
+			default:
+				b.WriteRune(r)
+			}
+			prev = r
+		}
+		b.WriteByte('\'')
+		s = b.String()
+	}
+	return strings.ReplaceAll(s, "%", "%%")
+}
+
+// credentialFile returns the path of a resolved credential, or "" for one left unset or not resolved by the entrypoint
+// (the development container), in which case the program gets the value or nothing.
+func (s *Service) credentialFile(name secrets.Name) string {
+	if !s.secretExists(name) {
+		return ""
+	}
+	return secrets.Path(name)
+}
+
 // addPostgresParams adds pmm-server postgres database params to template config for grafana.
 func (s *Service) addPostgresParams(templateParams map[string]any) {
 	if s.pgParams == nil {
@@ -493,7 +734,6 @@ func (s *Service) addPostgresParams(templateParams map[string]any) {
 	templateParams["PostgresAddr"] = s.pgParams.Addr
 	templateParams["PostgresDBName"] = s.pgParams.DBName
 	templateParams["PostgresDBUsername"] = s.pgParams.DBUsername
-	templateParams["PostgresDBPassword"] = s.pgParams.DBPassword
 	templateParams["PostgresSSLMode"] = s.pgParams.SSLMode
 	templateParams["PostgresSSLCAPath"] = s.pgParams.SSLCAPath
 	templateParams["PostgresSSLKeyPath"] = s.pgParams.SSLKeyPath

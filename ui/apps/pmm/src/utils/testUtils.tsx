@@ -110,6 +110,7 @@ export const wrapWithSettings = (
         telemetryEnabled: false,
         advisorEnabled: false,
         alertingEnabled: false,
+        nativeQanEnabled: false,
         pmmPublicAddress: '',
         backupManagementEnabled: false,
         azurediscoverEnabled: false,
@@ -144,7 +145,7 @@ export const wrapWithSettings = (
 );
 
 export const wrapWithGrafana = (
-  children: ReactElement,
+  children: ReactNode,
   props: Partial<GrafanaContextProps> = {}
 ) => (
   <GrafanaContext.Provider
@@ -152,6 +153,8 @@ export const wrapWithGrafana = (
       isFrameLoaded: true,
       isFullScreen: false,
       isOnGrafanaPage: true,
+      grafanaReady: true,
+      grafanaDocumentTitle: null,
       ...props,
     }}
   >

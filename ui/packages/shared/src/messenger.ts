@@ -7,6 +7,7 @@ export class CrossFrameMessenger {
   private targetOrigin?: string;
   private targetWindow?: Window;
   private fallbackSelector?: string;
+  private sourceSelector?: string;
   private eventListener = (e: MessageEvent) => this.onMessageReceived(e);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,9 +27,15 @@ export class CrossFrameMessenger {
     return this;
   }
 
-  setTargetWindow(window: Window, fallbackSelector?: string) {
+  setTargetWindow(window?: Window, fallbackSelector?: string) {
     this.targetWindow = window;
     this.fallbackSelector = fallbackSelector;
+    return this;
+  }
+
+  /** Handle only messages sent by the iframe matching selector; other frames, such as embedded panels, are ignored. */
+  acceptOnlyFrom(selector: string) {
+    this.sourceSelector = selector;
     return this;
   }
 
@@ -56,6 +63,15 @@ export class CrossFrameMessenger {
 
     if (!message) {
       return;
+    }
+
+    if (this.sourceSelector) {
+      const frame = this.window.document.querySelector<HTMLIFrameElement>(
+        this.sourceSelector
+      );
+      if (!frame || e.source !== frame.contentWindow) {
+        return;
+      }
     }
 
     this.listeners.forEach((listener) => {

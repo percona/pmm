@@ -25,6 +25,36 @@ const setup = () => {
 };
 
 describe('CrossFrameMessenger', () => {
+  it('ignores messages from other frames when limited to one', () => {
+    const main = document.createElement('iframe');
+    main.id = 'main-frame';
+    const other = document.createElement('iframe');
+    document.body.append(main, other);
+    const listener: MessageListener = {
+      type: 'LOCATION_CHANGE',
+      onMessage: jest.fn(),
+    };
+    const messenger = new CrossFrameMessenger('document')
+      .acceptOnlyFrom('#main-frame')
+      .register();
+    messenger.addListener(listener);
+    const msg: Message = { type: 'LOCATION_CHANGE' };
+
+    window.dispatchEvent(
+      new MessageEvent('message', { data: msg, source: other.contentWindow })
+    );
+    expect(listener.onMessage).not.toHaveBeenCalled();
+
+    window.dispatchEvent(
+      new MessageEvent('message', { data: msg, source: main.contentWindow })
+    );
+    expect(listener.onMessage).toHaveBeenCalledWith(msg);
+
+    messenger.unregister();
+    main.remove();
+    other.remove();
+  });
+
   it('sends a message', (done) => {
     const { messenger, iframeMessenger } = setup();
 

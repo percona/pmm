@@ -31,6 +31,8 @@ import (
 
 	"github.com/percona/pmm/managed/models"
 	pkgenv "github.com/percona/pmm/managed/utils/env"
+	"github.com/percona/pmm/managed/utils/secrets"
+	"github.com/percona/pmm/managed/utils/validators"
 )
 
 const (
@@ -68,6 +70,7 @@ func (e InvalidDurationError) Error() string { return string(e) }
 //   - PMM_DATA_RETENTION is the duration of how long keep time-series data in ClickHouse;
 //   - PMM_ENABLE_AZURE_DISCOVER enables Azure Discover;
 //   - PMM_ENABLE_ACCESS_CONTROL enables Access control;
+//   - PMM_ADRE_URL sets the HolmesGPT (ADRE) base URL at startup and enables ADRE (e.g. http://holmesgpt:8080).
 //   - PMM_ENABLE_OM enables OpenManager;
 //   - the environment variables prefixed with GF_ are related to Grafana.
 //   - the environment variables prefixed with VMAGENT_ are forwarded to every vmagent PMM Server manages;
@@ -78,6 +81,10 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 	envSettings := &models.ChangeSettingsParams{}
 	var errs []error
 	var warns []string
+	credentialVars := secrets.EnvVarNames()
+
+	// Resolved up front so it applies regardless of where it sits relative to PMM_ADRE_URL in the list.
+	allowInsecureAdreURL := envFlagEnabled(envs, pkgenv.AdreAllowInsecureURL)
 
 	for _, env := range envs {
 		p := strings.SplitN(env, "=", 2) //nolint:mnd
@@ -146,8 +153,8 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PERCONA_TELEMETRY_DISABLE":
 			// skip the Pillars telemetry environment variable
 			continue
-		case "PMM_INTERNAL_NODE_NAME_PREFIXES":
-			// skip the env variable that is already handled by kingpin
+		case "PMM_INTERNAL_NODE_NAME_PREFIXES", "PMM_PROTECTED_NODE_NAME_PREFIXES":
+			// skip the env variables that are already handled by kingpin
 			continue
 		case "PMM_ENABLE_UPDATES":
 			b, err := strconv.ParseBool(v)
@@ -257,11 +264,41 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 				errs = append(errs, fmt.Errorf("invalid value for environment variable %s: %w", k, err))
 			}
 
+		case pkgenv.AdreURL:
+			trimmed := strings.TrimSpace(v)
+			if trimmed == "" {
+				envSettings.AdreURL = new("")
+				envSettings.EnableAdre = new(false)
+				continue
+			}
+			if _, err := validators.RequireSecureServiceURL(trimmed, allowInsecureAdreURL); err != nil { //nolint:noinlineerr
+				errs = append(errs, fmt.Errorf("environment variable %q: %w", k, err))
+				continue
+			}
+			envSettings.AdreURL = new(trimmed)
+			envSettings.EnableAdre = new(true)
+
+		case pkgenv.AdreTLSSkipVerify:
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("invalid value %q for environment variable %q", v, k))
+				continue
+			}
+			envSettings.AdreTLSSkipVerify = &b
+
+		case pkgenv.OrchestratorLLMProvider, pkgenv.OrchestratorLLMURL, pkgenv.OrchestratorLLMModel:
+			// Orchestrator (Ollama) settings removed; ignore these env vars.
+			continue
+
 		case "PMM_INSTALL_METHOD", "PMM_DISTRIBUTION_METHOD":
 			continue
 
 		// skip various HA-related variables
 		case "PMM_ENCRYPTION_KEY_PATH", "PMM_ADMIN_PASSWORD":
+			continue
+
+		// read when the encryption key is loaded, see models.SetupDB
+		case "PMM_ENCRYPTION_ACCEPT_KEY_LOSS":
 			continue
 
 		case pkgenv.EnableAccessControl:
@@ -283,6 +320,11 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 			continue
 
 		default:
+			// credential files are resolved by pmm-managed-init before this runs
+			if slices.Contains(credentialVars, k) {
+				continue
+			}
+
 			// handle prefixes
 
 			// skip Grafana's environment variables
@@ -397,6 +439,8 @@ const (
 	EnvVMAgentRemoteWriteURL      = "VMAGENT_remoteWrite_url"
 	EnvVMAgentRemoteWriteUsername = "VMAGENT_remoteWrite_basicAuth_username"
 	EnvVMAgentRemoteWritePassword = "VMAGENT_remoteWrite_basicAuth_password" //nolint:gosec
+	// EnvVMAgentRemoteWritePasswordFile names the file vmagent reads the remote-write password from.
+	EnvVMAgentRemoteWritePasswordFile = "VMAGENT_remoteWrite_basicAuth_passwordFile" //nolint:gosec
 )
 
 // VMAgentRemoteWriteAuth classifies the remote-write authentication an operator configured
@@ -417,7 +461,7 @@ const (
 // one of each.
 var (
 	remoteWriteUsernameEnvs = []string{EnvVMAgentRemoteWriteUsername, "VMAGENT_remoteWrite_basicAuth_usernameFile"}
-	remoteWritePasswordEnvs = []string{EnvVMAgentRemoteWritePassword, "VMAGENT_remoteWrite_basicAuth_passwordFile"}
+	remoteWritePasswordEnvs = []string{EnvVMAgentRemoteWritePassword, EnvVMAgentRemoteWritePasswordFile}
 )
 
 // remoteWriteExclusiveAuthEnvs are the vmagent authentication methods that take the place of a
@@ -639,4 +683,17 @@ func formatEnvVariableError(err error, env, value string) error {
 	default:
 		return fmt.Errorf("unknown error: %w", err)
 	}
+}
+
+// envFlagEnabled reports whether the named PMM_* boolean env var is set to a truthy value in envs.
+func envFlagEnabled(envs []string, name string) bool {
+	for _, env := range envs {
+		k, v, ok := strings.Cut(env, "=")
+		if !ok || strings.ToUpper(strings.TrimSpace(k)) != name {
+			continue
+		}
+		b, err := strconv.ParseBool(strings.TrimSpace(v))
+		return err == nil && b
+	}
+	return false
 }

@@ -164,7 +164,7 @@ func TestPGStatStatementsQAN(t *testing.T) {
 			selectAllCities:     "1563925687573067138",
 			selectAllCitiesLong: "-3196437048361615995",
 		}
-	case "18":
+	case "18", "19":
 		selectAllCitiesLong = "SELECT /* AllCitiesTruncated:pgstatstatements controller='test' */ * FROM city WHERE id IN ($1 /*, ... */)"
 		truncatedMSharedBlksHitSum = float32(8)
 		isTruncated = false
@@ -173,7 +173,7 @@ func TestPGStatStatementsQAN(t *testing.T) {
 		require.NoError(t, err)
 
 		switch {
-		case minor >= 2 && !isPercona || minor >= 3 && isPercona:
+		case majorVersion == "19" || minor >= 2 && !isPercona || minor >= 3 && isPercona:
 			digests = map[string]string{
 				selectAllCities:     "-7353212999726668504",
 				selectAllCitiesLong: "954639919948531541",
@@ -191,6 +191,28 @@ func TestPGStatStatementsQAN(t *testing.T) {
 			selectAllCitiesLong: "TODO-selectAllCitiesLong",
 		}
 	}
+
+	t.Run("HidesPasswords", func(t *testing.T) {
+		m := setup(t, db)
+
+		// The password the test user already has, so the statement changes nothing.
+		_, err := db.Exec(`ALTER ROLE "pmm-agent" PASSWORD 'pmm-agent-password'`)
+		require.NoError(t, err)
+
+		buckets, err := m.getNewBuckets(t.Context(), time.Date(2019, 4, 1, 10, 59, 0, 0, time.UTC), 60)
+		require.NoError(t, err)
+
+		var found bool
+		for _, b := range buckets {
+			assert.NotContains(t, b.Common.Fingerprint, "pmm-agent-password")
+			assert.NotContains(t, b.Common.Example, "pmm-agent-password")
+			found = found || strings.Contains(b.Common.Fingerprint, `ALTER ROLE "pmm-agent" PASSWORD '***'`)
+		}
+		if !found {
+			// Some distributions run pg_stat_statements with track_utility off, so it has nothing to hide.
+			t.Skipf("pg_stat_statements did not record the statement:\n%s", tests.FormatBuckets(buckets))
+		}
+	})
 
 	t.Run("AllCities", func(t *testing.T) {
 		m := setup(t, db)

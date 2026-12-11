@@ -17,7 +17,7 @@ import { useKioskMode } from 'hooks/utils/useKioskMode';
 import { useAuth } from 'contexts/auth';
 import { useColorMode } from 'hooks/theme';
 import { getLocationUrl, isMigratedPage } from './grafana.utils';
-import messenger from 'lib/messenger';
+import messenger, { registerGrafanaMessenger } from 'lib/messenger';
 import { useSettings, useFrontendSettings } from 'hooks/api/useSettings';
 import { useServiceTypes } from 'hooks/api/useServices';
 import { useQueryClient } from '@tanstack/react-query';
@@ -59,6 +59,10 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
   isGrafanaPageRef.current = isGrafanaPage;
 
   const [isLoaded, setIsLoaded] = useState(false);
+  const [grafanaDocumentTitle, setGrafanaDocumentTitle] = useState<
+    string | null
+  >(null);
+  const [grafanaReady, setGrafanaReady] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const kioskMode = useKioskMode();
 
@@ -71,15 +75,17 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
     setIsLoaded(isGrafanaPage && canLoadGrafanaIframe);
   }, [isGrafanaPage, isLoggedIn, frontendSettings?.anonymousEnabled]);
 
+  useEffect(() => {
+    if (!isGrafanaPage) {
+      setGrafanaDocumentTitle(null);
+    }
+  }, [isGrafanaPage]);
+
   // Register messenger, set iframe target, and add INCOMING listeners
   useEffect(() => {
     if (!isLoaded || !isBrowser()) return;
 
-    const target = frameRef.current?.contentWindow;
-    if (target) {
-      messenger.setTargetWindow(target, '#grafana-iframe');
-    }
-    messenger.register();
+    registerGrafanaMessenger();
 
     // -------- INCOMING FROM GRAFANA --------
 
@@ -94,6 +100,11 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
           console.warn('[GrafanaProvider] setFromGrafana failed:', err);
         });
       },
+    });
+
+    messenger.addListener({
+      type: 'GRAFANA_READY',
+      onMessage: () => setGrafanaReady(true),
     });
 
     // Location: navigate PMM when Grafana pushes/replace (skip POP/back)
@@ -119,11 +130,20 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
       },
     });
 
-    // Document title
+    // Document title (browser tab + ADRE chat context when on Grafana routes)
     messenger.addListener({
       type: 'DOCUMENT_TITLE_CHANGE',
       onMessage: ({ payload }: DocumentTitleUpdateMessage) => {
-        if (payload?.title) updateDocumentTitle(payload.title);
+        if (!payload?.title) {
+          return;
+        }
+        updateDocumentTitle(payload.title);
+        if (
+          typeof window !== 'undefined' &&
+          window.location.pathname.includes('/graph')
+        ) {
+          setGrafanaDocumentTitle(payload.title);
+        }
       },
     });
 
@@ -157,10 +177,13 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
     // Cleanup once provider unmounts
     return () => {
       messenger.unregister();
+      // The iframe unmounts with isLoaded, so the next one has to announce GRAFANA_READY again
+      setGrafanaReady(false);
     };
 
+    // setFromGrafana changes every render; as a dep, unregister() would drop every pending listener
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoaded, setFromGrafana, navigate]);
+  }, [isLoaded, navigate]);
 
   // -------- OUTGOING TO GRAFANA --------
 
@@ -200,9 +223,11 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
     <GrafanaContext.Provider
       value={{
         frameRef,
+        grafanaReady,
         isFrameLoaded: isLoaded,
         isOnGrafanaPage: isGrafanaPage,
         isFullScreen: kioskMode.active,
+        grafanaDocumentTitle,
       }}
     >
       {children}

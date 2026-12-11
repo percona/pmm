@@ -20,10 +20,10 @@ Query Analytics offers two ways to analyze queries:
 | **Purpose** | Live troubleshooting | Performance optimization |
 | **Time range** | Live data (updates every 1-5 seconds) | Historical data (configurable retention) |
 | **Use case** | Spot problematic operations during incidents | Analyze trends and optimize past performance |
-| **Database support** | MongoDB (Technical Preview) | MySQL, PostgreSQL, MongoDB |
+| **Database support** | MongoDB (Technical Preview), MySQL, PostgreSQL (Technical Preview) | MySQL, PostgreSQL, MongoDB |
 | **Data retention** | Temporary (refreshes with new data) | Persistent (stored for analysis) |
 | **Refresh rate** | Live updates (1-5 seconds, configurable) | Historical snapshots |
-| **Query details** | Raw operation data from `db.currentOp()` (no aggregation, grouping, or processing) | Aggregated metrics and query fingerprints |
+| **Query details** | One row per running operation, not aggregated. Read from `db.currentOp()` for MongoDB, the process list and Performance Schema for MySQL, and `pg_stat_activity` for PostgreSQL | Aggregated metrics and query fingerprints |
 | **Best for** | "What's slowing down my database right now?" | "Which queries should I optimize?" |
 
 ### Requirements for Profiler
@@ -68,5 +68,26 @@ If you experience Query Analytics performance issues in low-memory environments 
 
 ## Get started
 
+### Enable QAN for PMM Server
+To include PMM Server’s own queries in QAN, enable the feature in the settings:
+{.power-number}
+
+1. Go to **PMM Configuration > Settings > Advanced Settings**.
+2. Switch on the **QAN for PMM Server** option.
+3. Open **PMM Query Analytics (QAN)** from the main menu and filter by the `pmm-server-postgresql` service to view queries.
+
+When enabled, QAN displays queries related to PMM’s internal operations—such as inventory, settings, advisor checks, alerts, backups, and authentication. 
+
+These are usually lightweight, but unusual spikes in volume, latency, or unexpected queries may indicate performance issues or misuse of the database.
+
+!!! warning
+    Do not use the default PostgreSQL database for application workloads. PMM monitors it for visibility, but applications should always run on dedicated databases.
+
+## AI-assisted query tuning
+
+When ADRE and HolmesGPT are configured, you can use **[QAN AI Insights](../ai-features/qan-ai-insights.md)** for AI-guided query optimisation and tuning from QAN.
+
 - [Stored metrics QAN](../qan/QAN-stored-metrics.md) 
-- [Real-time analytics for MongoDB](../qan/QAN-realtime-analytics.md) 
+- [Real-time analytics for MongoDB](../qan/QAN-realtime-analytics.md)
+- [Real-time analytics for MySQL](../qan/QAN-realtime-analytics-mysql.md)
+- [Real-time analytics for PostgreSQL](../qan/QAN-realtime-analytics-postgresql.md)
