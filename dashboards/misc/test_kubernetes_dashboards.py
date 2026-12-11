@@ -243,6 +243,21 @@ class KubernetesDashboardsTest(unittest.TestCase):
             for t in problems['targets']:
                 self.assertTrue(t['expr'].endswith('or on () vector(0)'), t['legendFormat'])
 
+    def test_overview_problem_tiles_stay_one_per_problem(self):
+        # A series per cluster turns each tile into one tile per cluster, too narrow for its name.
+        for problems in (p for p in load('Kubernetes_Overview.json')['panels'] if p['type'] == 'stat'):
+            for t in problems['targets']:
+                e = t['expr']
+                self.assertIn('"k8s_cluster_id", "$$__all", "", ""', e, t['legendFormat'])
+                for m in re.finditer(r'label_replace\(label_replace\((?:sum|count) by \(k8s_cluster_id\) \(', e):
+                    depth = 0
+                    for end in range(m.end() - 1, len(e)):
+                        depth += {'(': 1, ')': -1}.get(e[end], 0)
+                        if depth == 0:
+                            break
+                    per_cluster = e[m.start() + len('label_replace(label_replace('):end + 1]
+                    self.assertIn(f'and on () (count({per_cluster}) == 1)', e, t['legendFormat'])
+
     def test_overview_is_tiles_and_one_attention_list(self):
         # The Overview lists only what needs attention, so it stays short at scale; full lists are separate dashboards.
         panels = sorted(load('Kubernetes_Overview.json')['panels'], key=lambda p: (p['gridPos']['y'], p['gridPos']['x']))
