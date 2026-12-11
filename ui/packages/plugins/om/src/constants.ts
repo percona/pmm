@@ -201,7 +201,7 @@ export const SCAN_ERROR_KIND: Record<
   },
   database_auth_failed: {
     label: 'Database authentication failed',
-    hint: "The database rejected the scan's credentials. Check the credentials file the scan uses on the node.",
+    hint: 'The database rejected the login of an earlier scan. Scans no longer log in, so the next scan clears this.',
   },
   database_error: {
     label: 'Database error',
@@ -264,7 +264,7 @@ export const SERVICE_SCAN_ERROR_KIND: Record<
   },
   database_auth_failed: {
     label: 'Database authentication failed',
-    hint: "This service rejected the scan's credentials. Check the credentials file the scan uses on this service's node.",
+    hint: 'This service rejected the login of an earlier scan. Scans no longer log in, so the next scan clears this.',
   },
   database_error: {
     label: 'Database error',
@@ -377,7 +377,7 @@ export const SETTING_HELP: Record<string, string> = {
   SCHEDULE__every:
     'How often every node is scanned. Each scan sends a job to every node.',
   PROBE_DATABASE:
-    "On also asks each mongod for its replica-set state and running version. It logs in with the URI in .mongodb_uri in the home directory of the user pmm-agent runs as (/root by default); without that file it connects unauthenticated, so a mongod that requires authentication doesn't report its replica-set state. Off collects process and OS facts only, which needs no credentials - and still yields the installed version.",
+    "Read each mongod's replica set state and running version without credentials, so a MongoDB 8.1 or later server that requires a login doesn't report its version. Turn off to collect only OS, process and installed version details.",
   REPO_URL:
     'The file each node fetches to prove it can install packages. Point it at a mirror on an air-gapped network, or every node reports as failing.',
   REPO_TIMEOUT:
