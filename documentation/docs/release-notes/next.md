@@ -8,16 +8,19 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✨ Release highlights
 
-### Real-time Query Analytics (RTA) for MySQL
+### Real-time Query Analytics (RTA) for MySQL and PostgreSQL
 
-In addition to MongoDB, RTA now works with MySQL, Percona Server for MySQL and MariaDB services. You get the same live view of running queries, with pause, filters and CSV export, so you can see what's happening on your database while a problem is still going on.
+When your database slows down, you want to know which queries are stuck right now, and what's holding them up. In addition to MongoDB, RTA now answers that for MySQL, Percona Server for MySQL, MariaDB and PostgreSQL services. PostgreSQL support is a Technical Preview.
 
-For MySQL, RTA also shows:
+RTA marks each query waiting for a lock and shows the transaction at the head of the chain, so you can end it. For MySQL, it also flags queries that examine many rows or scan full tables.
 
-- statements waiting for locks, the transactions holding those locks and how long they've been waiting, so you can end the transaction at the head of the chain
-- inefficient queries, based on row counts and full table scans, while they're still running
+RTA needs PMM Client 3.12.0 or later on the host that monitors the service.
 
-RTA for MySQL needs PMM Client 3.12.0 or later on the database host, and you can also control it through the [Real-time Analytics API](https://percona-pmm.readme.io/reference/real-time-analytics). To get started, go to **Query Analytics > Real-time** and [start a session for a MySQL service](../use/qan/QAN-realtime-analytics-mysql.md#start-an-rta-session).
+<video class="wn-shot" autoplay loop muted playsinline controls aria-label="Real-time Query Analytics: the sessions list with MongoDB, PostgreSQL and MySQL; a blocked PostgreSQL query and the transaction that holds its lock; then a MySQL query flagged for a full table scan">
+  <source src="../images/RTA_MySQL_PostgreSQL_demo.mp4" type="video/mp4">
+</video>
+
+[Read more about MySQL :material-arrow-right:](../use/qan/QAN-realtime-analytics-mysql.md#start-an-rta-session) · [Read more about PostgreSQL :material-arrow-right:](../use/qan/QAN-realtime-analytics-postgresql.md#start-an-rta-session)
 
 ### Spot the hot shard in your MongoDB cluster
 
@@ -40,8 +43,9 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 - [PMM-13270](https://perconadev.atlassian.net/browse/PMM-13270): Added the **MongoDB sharded cluster has no active mongos** alert template, which raises a critical alert when no mongos router of a sharded cluster responds. To use it, [add every mongos with the same cluster name](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
 - [PMM-15036](https://perconadev.atlassian.net/browse/PMM-15036): Added **Reads Per Shard**, **Writes Per Shard**, **Documents Scanned Per Shard** and **Query Targeting Per Shard** to the [MongoDB Sharded Cluster Summary](../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboard. **Operations Per Shard** now counts only `find`, `insert`, `update` and `delete` commands, so its values differ from earlier releases. The **Replica Set** filter is now named **Shard / Replica Set**.
+- [PMM-15167](https://perconadev.atlassian.net/browse/PMM-15167): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-postgresql.md) now works with PostgreSQL services, as a Technical Preview, so you can see the sessions running right now and find the session holding a lock they're waiting for. It needs PMM Client 3.12.0 or later on the host that monitors the service. RTA now also follows [access control](../admin/roles/access-control/intro.md) for every database type, MongoDB included: a user sees only the services that match their roles. RTA and Query Analytics for PostgreSQL hide the passwords in statements such as `ALTER ROLE ... PASSWORD`, and a session of any database type that stops collecting shows **Error** with the reason. See the [highlight](#real-time-query-analytics-rta-for-mysql-and-postgresql).
 - [PMM-15261](https://perconadev.atlassian.net/browse/PMM-15261): The [replica skipping errors or idempotent mode](../advisors/checks/replica_running_skipping_errors_or_idempotent_mode.md) Advisor check now works on MySQL 9.x, MySQL 26.x and MariaDB. It no longer raises the false error `_skip_error is configured as .` on these services, and it now flags `IDEMPOTENT` mode and skipped replication errors on them. On MySQL 8.0.26 and later, its insights name the `replica_skip_errors` and `replica_exec_mode` variables instead of the deprecated `slave_*` names.
-- [PMM-15283](https://perconadev.atlassian.net/browse/PMM-15283): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-mysql.md) now works with MySQL, Percona Server for MySQL and MariaDB services, so you can see the statements running right now and find the transaction that's holding a lock they're waiting for. For MongoDB services, RTA now shows elapsed times under 10 seconds with millisecond precision, for example `1.500 s`, and the sessions list has a new **Technology** column.
+- [PMM-15283](https://perconadev.atlassian.net/browse/PMM-15283): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-mysql.md) now works with MySQL, Percona Server for MySQL and MariaDB services, so you can see the statements running right now and find the transaction that's holding a lock they're waiting for. For MongoDB services, RTA now shows elapsed times under 10 seconds with millisecond precision, for example `1.500 s`, and the sessions list has a new **Technology** column. See the [highlight](#real-time-query-analytics-rta-for-mysql-and-postgresql).
 - [PMM-15948](https://perconadev.atlassian.net/browse/PMM-15948): The **Apps** menu now lists the apps that are enabled in PMM Extensions, so a new app can appear in PMM without a PMM upgrade, and an app you disable in PMM Extensions leaves the menu. Opening a disabled app's page tells you that it's disabled. For details, see [Database management apps](../apps/index.md).
 - [PMM-15899](https://perconadev.atlassian.net/browse/PMM-15899): PMM Server now also keeps the VictoriaMetrics password private. It copies the password from `PMM_VM_URL` to a file that only it can read, so the password is no longer in its service environments, configuration files or command lines. To also hide it from the container settings, for example in `docker inspect`, you can now [provide it in a file](../admin/security/credentials_as_files.md) instead, as with the other credentials since PMM 3.11.0.
 

@@ -169,7 +169,7 @@ describe('OverviewTable Elapsed time filter', () => {
 describe('OverviewTable empty state', () => {
   it('keeps a long message within the visible width of the table', () => {
     const message =
-      'Real-Time Analytics could not start for ps-1: the performance_schema processlist is not accessible';
+      'Real-Time Analytics failed for ps-1: the performance_schema processlist is not accessible';
     render(
       <TestWrapper>
         <OverviewTable
