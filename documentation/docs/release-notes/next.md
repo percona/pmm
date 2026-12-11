@@ -80,6 +80,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. [**MongoDB Configuration Write ticket Check**](../advisors/checks/mongodb-non-default-runtime-write-tickets.md) no longer warns on default 8.3 settings, and **MongoDB Replication Lag** now shows the lag in seconds.
 - [PMM-15641](https://perconadev.atlassian.net/browse/PMM-15641): Fixed an issue where PMM never collected the WAL file metrics of PostgreSQL, `pg_wal_segments` and `pg_wal_size_bytes`, although it treated the `wal` collector as on by default. The collector stays off by default. To collect these metrics, add `wal` to [`--enable-collectors`](../use/commands/pmm-admin/add.md#collector-options).
 
+- [PMM-15923](https://perconadev.atlassian.net/browse/PMM-15923): Fixed several issues in **MongoDB > Operations**. Search on **Nodes** and on the **Services** tab of **Fleet** now matches only node and service names, and addresses and endpoints while their columns are shown, so a search no longer returns unrelated rows. Scanning one node no longer disables **Scan** on every other node. A failed install now says why, under the install summary and when you hover over its status. A new scan no longer collapses a scan group that you have expanded on the **Scans** tab. An install on an Ubuntu node no longer leaves the downloaded packages on the node. For details, see [Operations for MongoDB](../use/mongodb-operations.md).
+
 ## 🔶 Known issues
 
 ### No WAL receiver metrics on replicas without a repmgr slot ([PMM-16143](https://perconadev.atlassian.net/browse/PMM-16143))

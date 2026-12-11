@@ -88,6 +88,7 @@ import {
   useTableUrlState,
   type TableUrlStateOptions,
 } from './useTableUrlState';
+import { substringSearch, useSearchedColumns } from './tableSearch';
 
 /** Label for an environment or cluster the services carry no name for. */
 const UNNAMED_ENVIRONMENT = 'Unassigned environment';
@@ -767,10 +768,11 @@ const ClustersTable = ({ rows }: { rows: OmClusterRow[] }) => {
   // filter hides it and brings it back.
   const { expanded, onExpandedChange } = useGroupedExpansion(rows, grouping);
   const columns = useColumns();
+  const searched = useSearchedColumns(rows, HIDDEN_BY_DEFAULT);
   const table = useMaterialReactTable({
     ...tableProps,
     columns,
-    data: rows,
+    data: searched.data,
     enablePagination: false,
     enableDensityToggle: false,
     enableExpanding: true,
@@ -793,15 +795,7 @@ const ClustersTable = ({ rows }: { rows: OmClusterRow[] }) => {
     // The toolbar carries Group by, the filters, the search and the column chooser;
     // everything else it can hold is off.
     enableColumnFilters: false,
-    globalFilterFn: 'contains',
-    defaultColumn: { enableGlobalFilter: false },
-    // TanStack only searches a column whose first row holds a string, and a cluster
-    // can lack a name.
-    getColumnCanGlobalFilter: () => true,
-    muiSearchTextFieldProps: {
-      placeholder: 'Search clusters',
-      inputProps: { 'aria-label': 'Search clusters' },
-    },
+    ...substringSearch<OmClusterRow>('Search clusters'),
     enableFullScreenToggle: false,
     enableHiding: true,
     // The opaque server-issued id, not the label: two clusters can share a label (a
@@ -876,11 +870,12 @@ const ClustersTable = ({ rows }: { rows: OmClusterRow[] }) => {
       ...tableProps.state,
       grouping: grouping === NO_GROUPING ? [] : [grouping],
       expanded,
+      columnVisibility: searched.columnVisibility,
     },
     onExpandedChange,
+    onColumnVisibilityChange: searched.onColumnVisibilityChange,
     initialState: {
       density: 'compact',
-      columnVisibility: HIDDEN_BY_DEFAULT,
     },
   });
 
