@@ -5,7 +5,6 @@ import {
 } from 'utils/testStubs';
 import {
   addAi,
-  addAiAgents,
   addAlerting,
   addSection,
   addExtensionsApps,
@@ -230,37 +229,40 @@ describe('addExtensionsApps', () => {
 });
 
 describe('addAi', () => {
-  it('groups the Assistant and Investigations', () => {
-    const ai = addAi();
+  it('lists the AI pages in the order of the design', () => {
+    const ai = addAi(TEST_USER_ADMIN);
 
     expect(ai.text).toBe('AI');
-    expect(childIds(ai)).toEqual(['assistant', 'investigations']);
-  });
-});
-
-describe('addAiAgents', () => {
-  it('adds the control page for an admin', () => {
-    const section = addAiAgents(TEST_USER_ADMIN);
-
-    expect(section.text).toBe('AI agents');
-    expect(childIds(section).at(-1)).toBe('ai-agents');
-  });
-
-  it('lists agent runs right after the overview, for everyone', () => {
-    for (const user of [TEST_USER_ADMIN, TEST_USER_VIEWER]) {
-      expect(childIds(addAiAgents(user)).slice(0, 2)).toEqual([
-        'ai-agents-overview',
-        'ai-agent-runs',
-      ]);
-    }
+    expect(childIds(ai)).toEqual([
+      'ai-overview',
+      'ai-agents',
+      'ai-agent-runs',
+      'ai-data-access',
+      'ai-alerts',
+      'ai-coding-agents',
+      'ai-audit',
+      'assistant',
+      'investigations',
+      'ai-settings',
+      'ai-dashboards',
+    ]);
   });
 
-  it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
-    'leaves the control page out for $orgRole',
-    (user) => {
-      expect(childIds(addAiAgents(user))).not.toContain('ai-agents');
-    }
-  );
+  it('links Dashboards to the AI dashboards in Grafana', () => {
+    const dashboards = addAi(TEST_USER_VIEWER).children?.at(-1);
+
+    expect(dashboards?.url).toContain('/dashboards?tag=ai-agents');
+  });
+
+  it('gives only admins the Assistant configuration pages', () => {
+    const settings = (user: typeof TEST_USER_ADMIN) =>
+      addAi(user).children?.find((c) => c.id === 'ai-settings');
+
+    expect(settings(TEST_USER_ADMIN)?.children?.map((c) => c.id)).toContain(
+      'assistant-configuration'
+    );
+    expect(settings(TEST_USER_VIEWER)?.children).toBeUndefined();
+  });
 });
 
 describe('addSection', () => {

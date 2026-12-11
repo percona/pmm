@@ -67,6 +67,10 @@ export interface Approval {
   createdAt: number;
   decidedAt: number | null;
   result: string | null;
+  /** The end user the agent worked for (OTel enduser.id); empty when it did not say. */
+  actingFor: string;
+  /** Who approved or rejected it; empty while it waits. */
+  decidedBy: string;
 }
 
 export type ApprovalDecision = 'approve' | 'reject';
@@ -202,34 +206,4 @@ export interface AgentSetup {
 export interface HarnessOptions {
   harnesses: { id: AgentHarness; name: string }[];
   models: string[];
-}
-
-export type GatewayMode = 'builtin' | 'external';
-
-/** The LLM gateway PMM governs; only one of the two gets agent keys. */
-export interface GatewayState {
-  mode: GatewayMode;
-  externalUrl: string;
-  externalPublicUrl: string;
-  hasMasterKey: boolean;
-  builtinUrl: string;
-  /** Where agents send model and MCP calls, from outside PMM. */
-  agentUrl: string;
-  reachable: boolean;
-  error?: string;
-  models: string[];
-  neededModels: string[];
-  changedAt: number | null;
-  /** Whether an admin turned the gateway built into PMM on; it runs only while PMM governs it. */
-  builtinEnabled: boolean;
-  /** The built-in gateway's process: running, starting, stopped, backoff, fatal or unknown. */
-  builtinState: string;
-}
-
-export interface GatewayUpdate {
-  mode: GatewayMode;
-  url?: string;
-  /** Empty keeps the saved key when the URL is unchanged. */
-  masterKey?: string;
-  publicUrl?: string;
 }

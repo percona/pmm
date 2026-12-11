@@ -13,7 +13,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import { Page } from 'components/page';
-import { format, formatDistanceToNowStrict, isToday } from 'date-fns';
+import { format, isToday } from 'date-fns';
 import { RUN_RANGES, RUNS_LIMIT, useAgentRuns } from 'hooks/api/useAgentRuns';
 import { agentRunUrl } from 'lib/constants';
 import { type FC, type KeyboardEvent, useMemo, useState } from 'react';
@@ -29,6 +29,8 @@ import {
   parseMcpToolName,
   toolChipName,
 } from './runs.utils';
+import { breakableEmail } from '../shared/components';
+import { formatAgoShort } from '../shared/format';
 import { AgentAvatar, hue, Pill } from './runs.styles';
 
 const PAGE_SIZE = 50;
@@ -37,15 +39,20 @@ const MAX_CHIPS = 4;
 const needsAttention = (run: AgentRunSummary) =>
   run.status !== 'ok' && run.status !== 'running';
 
+// The chat button floats over the bottom right corner, so the last column keeps clear of it.
 const COLUMNS =
-  '108px minmax(176px, 1.3fr) minmax(110px, 1fr) minmax(170px, 1.8fr) 112px 92px 140px';
+  '84px minmax(132px, 1.2fr) minmax(136px, 1.7fr) minmax(104px, 1.1fr) 112px 68px 132px';
+const ROW_PX = { pl: 2, pr: 7 };
+
+/** Who the run was for: the end user an agent acted for, or the developer driving a coding agent. */
+const runUser = (run: AgentRunSummary) => run.actingFor || run.person;
 
 export const AgentRunsPage: FC = () => {
   const [params, setParams] = useSearchParams();
   const requested = params.get('range') ?? '';
   const range = RUN_RANGES[requested] ? requested : '24h';
   const agent = params.get('agent') ?? '';
-  const person = params.get('person') ?? '';
+  const actingFor = params.get('for') ?? params.get('person') ?? '';
   const onlyProblems = params.get('problems') === '1';
   const [shown, setShown] = useState(PAGE_SIZE);
   const { data: runs = [], isLoading, isFetching, error } = useAgentRuns(range);
@@ -67,8 +74,8 @@ export const AgentRunsPage: FC = () => {
     () => [...new Set(runs.map((r) => r.agent))].sort(),
     [runs]
   );
-  const people = useMemo(
-    () => [...new Set(runs.map((r) => r.person).filter(Boolean))].sort(),
+  const users = useMemo(
+    () => [...new Set(runs.map(runUser).filter(Boolean))].sort(),
     [runs]
   );
   const filtered = useMemo(
@@ -76,10 +83,10 @@ export const AgentRunsPage: FC = () => {
       runs.filter(
         (r) =>
           (!agent || r.agent === agent) &&
-          (!person || r.person === person) &&
+          (!actingFor || runUser(r) === actingFor) &&
           (!onlyProblems || needsAttention(r))
       ),
-    [runs, agent, person, onlyProblems]
+    [runs, agent, actingFor, onlyProblems]
   );
   const maxDuration = Math.max(1, ...filtered.map((r) => r.durationMs));
   const priced = filtered.filter((r) => r.cost !== null);
@@ -104,7 +111,7 @@ export const AgentRunsPage: FC = () => {
             onChange={(e) =>
               setParam('range', e.target.value === '24h' ? '' : e.target.value)
             }
-            sx={{ width: 170 }}
+            sx={{ width: 150 }}
             data-testid="runs-range"
           >
             {Object.keys(RUN_RANGES).map((key) => (
@@ -119,7 +126,7 @@ export const AgentRunsPage: FC = () => {
             label={Messages.list.agent}
             value={agents.includes(agent) ? agent : ''}
             onChange={(e) => setParam('agent', e.target.value)}
-            sx={{ width: 220 }}
+            sx={{ width: 190 }}
             data-testid="runs-agent"
             slotProps={{
               select: { displayEmpty: true },
@@ -136,20 +143,30 @@ export const AgentRunsPage: FC = () => {
           <TextField
             select
             size="small"
-            label={Messages.list.person}
-            value={people.includes(person) ? person : ''}
-            onChange={(e) => setParam('person', e.target.value)}
-            sx={{ width: 260 }}
-            data-testid="runs-person"
+            label={Messages.list.actingFor}
+            value={users.includes(actingFor) ? actingFor : ''}
+            onChange={(e) => {
+              const next = new URLSearchParams(params);
+              next.delete('person');
+              if (e.target.value) {
+                next.set('for', e.target.value);
+              } else {
+                next.delete('for');
+              }
+              setParams(next, { replace: true });
+              setShown(PAGE_SIZE);
+            }}
+            sx={{ width: 240 }}
+            data-testid="runs-acting-for"
             slotProps={{
               select: { displayEmpty: true },
               inputLabel: { shrink: true },
             }}
           >
-            <MenuItem value="">{Messages.list.allPeople}</MenuItem>
-            {people.map((p) => (
-              <MenuItem key={p} value={p}>
-                {p}
+            <MenuItem value="">{Messages.list.allUsers}</MenuItem>
+            {users.map((u) => (
+              <MenuItem key={u} value={u}>
+                {u}
               </MenuItem>
             ))}
           </TextField>
@@ -167,7 +184,7 @@ export const AgentRunsPage: FC = () => {
           />
         </Stack>
 
-        <KpiRow>
+        <KpiRow min={128}>
           <Kpi
             label={Messages.list.kpis.runs}
             value={
@@ -252,21 +269,19 @@ export const AgentRunsPage: FC = () => {
             sx={{
               display: 'grid',
               gridTemplateColumns: COLUMNS,
-              gap: 1.5,
-              px: 2,
-              py: 1.25,
+              gap: 1,
+              ...ROW_PX,
+              py: 1.5,
               borderBottom: 1,
               borderColor: 'divider',
-              color: 'text.secondary',
-              fontSize: 12,
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: 0.4,
+              color: 'text.primary',
+              fontSize: 14,
+              fontWeight: 500,
             }}
           >
             <span>{Messages.list.columns.when}</span>
             <span>{Messages.list.columns.agent}</span>
-            <span>{Messages.list.columns.person}</span>
+            <span>{Messages.list.columns.actingFor}</span>
             <span>{Messages.list.columns.activity}</span>
             <span>{Messages.list.columns.model}</span>
             <span>{Messages.list.columns.duration}</span>
@@ -356,9 +371,9 @@ const RunRow: FC<{ run: AgentRunSummary; maxDuration: number }> = ({
       sx={{
         display: 'grid',
         gridTemplateColumns: COLUMNS,
-        gap: 1.5,
+        gap: 1,
         alignItems: 'center',
-        px: 2,
+        ...ROW_PX,
         py: 1.5,
         cursor: 'pointer',
         borderBottom: 1,
@@ -383,9 +398,13 @@ const RunRow: FC<{ run: AgentRunSummary; maxDuration: number }> = ({
         </Typography>
         <Typography
           variant="caption"
-          sx={{ color: 'text.secondary', ...ellipsis, display: 'block' }}
+          sx={{
+            color: 'text.secondary',
+            display: 'block',
+            whiteSpace: 'nowrap',
+          }}
         >
-          {formatDistanceToNowStrict(start, { addSuffix: true })}
+          {formatAgoShort(run.startMs)}
         </Typography>
       </Box>
 
@@ -411,14 +430,20 @@ const RunRow: FC<{ run: AgentRunSummary; maxDuration: number }> = ({
         </Box>
       </Stack>
 
-      <Box sx={{ minWidth: 0 }}>
-        <Typography variant="body2" sx={ellipsis} title={run.person}>
-          {run.person || '—'}
+      <Box sx={{ minWidth: 0 }} data-testid={`run-acting-for-${run.traceId}`}>
+        <Typography
+          variant="body2"
+          sx={{ color: runUser(run) ? undefined : 'text.secondary' }}
+          title={runUser(run)}
+        >
+          {breakableEmail(runUser(run)) || '—'}
         </Typography>
         <Typography
           variant="caption"
           sx={{ color: 'text.secondary', ...ellipsis, display: 'block' }}
-          title={run.repo}
+          title={[run.repo, run.team && `team ${run.team}`]
+            .filter(Boolean)
+            .join(' · ')}
         >
           {[run.repo, run.team && `team ${run.team}`]
             .filter(Boolean)
@@ -491,7 +516,11 @@ const RunRow: FC<{ run: AgentRunSummary; maxDuration: number }> = ({
         </Typography>
         <Typography
           variant="caption"
-          sx={{ color: 'text.secondary', ...ellipsis, display: 'block' }}
+          sx={{
+            color: 'text.secondary',
+            display: 'block',
+            fontVariantNumeric: 'tabular-nums',
+          }}
           title={run.models.join(', ')}
         >
           {[tokens ? `${formatTokens(tokens)} tok` : '', formatCost(run.cost)]

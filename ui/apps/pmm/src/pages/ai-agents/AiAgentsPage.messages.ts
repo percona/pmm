@@ -1,17 +1,8 @@
 export const Messages = {
-  title: 'AI Agents',
-  tabs: {
-    agents: 'Agents',
-    approvals: 'Approvals',
-    evals: 'Evals',
-    audit: 'Audit',
-    rca: 'Root cause',
-    gateway: 'Gateway',
-  },
   errors: {
     unreachable:
-      'The AI governance service is unreachable. Check that the governance container runs next to PMM Server.',
-    generic: 'The AI governance service returned an error.',
+      'PMM could not reach its AI agent service. Try again in a moment.',
+    generic: 'The AI agent service of PMM returned an error.',
   },
   agents: {
     empty: 'No agents are registered with the governance service',
@@ -123,18 +114,39 @@ export const Messages = {
   },
   approvals: {
     empty: 'No approval requests',
+    emptyHint:
+      'Risky writes and schema changes that agents ask for through PMM wait here for a person.',
     columns: {
-      id: '#',
-      agent: 'Agent',
+      agent: 'Agent · acting for',
       request: 'Request',
+      rows: 'Rows',
       status: 'Status',
-      createdAt: 'Created',
-      result: 'Result',
-      actions: 'Actions',
+      createdAt: 'Asked',
+      actions: 'Decision',
     },
+    forUser: (user: string) => `for ${user}`,
+    noUser: 'no user given',
+    via: (tool: string) => `via ${tool}`,
+    kind: { write: 'Write', ddl: 'Schema change', other: 'Statement' },
+    status: {
+      pending: 'Waiting',
+      approved: 'Approved',
+      executed: 'Approved and ran',
+      rejected: 'Rejected',
+      failed: 'Approved, failed to run',
+    } as Record<string, string>,
+    reasons: {
+      rows: (verb: string, rows: number, limit: number) =>
+        `Would ${verb} about ${rows.toLocaleString('en-US')} rows. Writes over ${limit.toLocaleString('en-US')} rows need approval.`,
+      index: (table: string, column: string) =>
+        `Wants an index on ${table || 'a table'}${column ? ` (${column})` : ''}. Schema changes need approval.`,
+      generic: 'Needs approval before it runs.',
+    },
+    decidedAt: (by: string, when: string) => (by ? `by ${by}, ${when}` : when),
     approve: 'Approve',
     reject: 'Reject',
-    decided: (id: number, status: string) => `Approval ${id} ${status}`,
+    viewer: 'Only admins can approve or reject a request.',
+    decided: (id: number, status: string) => `Request ${id}: ${status}`,
   },
   evals: {
     sqlTitle: 'Latest SQL scores',
@@ -162,18 +174,6 @@ export const Messages = {
       at: string
     ) =>
       `ef_search ${efSearch ?? 'default'}, HNSW index ${indexPresent ? 'present' : 'absent'}, ${questions} questions, at ${at}`,
-  },
-  audit: {
-    empty: 'No audit records yet',
-    columns: {
-      ts: 'Time',
-      actor: 'Actor',
-      agent: 'Agent',
-      action: 'Action',
-      tool: 'Tool',
-      result: 'Result',
-      detail: 'Detail',
-    },
   },
   rca: {
     description:
@@ -203,59 +203,5 @@ export const Messages = {
     evidence: 'Evidence',
     timeline: 'Timeline',
     event: { change: 'Change', anomaly: 'Anomaly', recovered: 'Recovered' },
-  },
-  gateway: {
-    intro:
-      'PMM governs one LLM gateway at a time: it holds every agent key, and all model and MCP calls go through it. Use the gateway built into PMM, or your own LiteLLM. The gateway that is not active gets no agent keys.',
-    active: (mode: string) =>
-      mode === 'external'
-        ? 'Active: your LiteLLM gateway'
-        : 'Active: the gateway built into PMM',
-    reachable: 'Reachable',
-    unreachable: 'Unreachable',
-    agentUrl: 'Agents send model and MCP calls to',
-    models: (models: string[]) =>
-      `Models it serves: ${models.join(', ') || 'none'}`,
-    missingModels: (models: string[]) =>
-      `This gateway does not serve ${models.join(', ')}, which agents use. Add these model names to it, or the agents that use them fail.`,
-    changedAt: (time: string) => `Changed ${time}`,
-    builtin: (url: string) => `Built into PMM (${url})`,
-    external: 'Your own LiteLLM gateway',
-    url: 'Gateway URL',
-    urlHelp:
-      'The URL PMM uses to manage keys, for example http://litellm:4000. PMM calls its admin API.',
-    masterKey: 'Admin (master) key',
-    masterKeyHelp:
-      'PMM uses it to create, limit and block agent keys. It is stored in PMM and never shown again.',
-    masterKeySaved: 'A key is saved. Leave empty to keep it.',
-    publicUrl: 'URL for agents (optional)',
-    publicUrlHelp:
-      'The URL agents outside PMM use, if it differs from the gateway URL.',
-    mcpNote:
-      'Agents get only the MCP servers that this gateway has. To give them the database tools of PMM, register the app_db server of PMM on your gateway.',
-    switchWarning:
-      'Saving moves every agent: PMM deletes their keys on the current gateway and creates new keys on the other one. Agents pick up the new gateway on their next token exchange. The PMM Assistant moves too.',
-    save: 'Save',
-    saved: (mode: string) =>
-      mode === 'external'
-        ? 'PMM now governs your LiteLLM gateway.'
-        : 'PMM now governs its built-in gateway.',
-    builtinSwitch: 'Built-in gateway',
-    builtinNote:
-      'Runs LiteLLM inside PMM Server, which uses about 0.9 GB of RAM while it is on. Choosing your own gateway stops it.',
-    builtinState: (state: string) =>
-      ({
-        running: 'Running',
-        starting: 'Starting',
-        stopped: 'Stopped',
-        backoff: 'Restarting',
-        fatal: 'Failed',
-      })[state] ?? 'Unknown',
-    builtinPending: (enabling: boolean) =>
-      enabling ? 'Starting, this can take a minute' : 'Stopping',
-    builtinSaved: (enabled: boolean) =>
-      enabled ? 'The built-in gateway is on.' : 'The built-in gateway is off.',
-    builtinOff:
-      'The built-in gateway is off. Turn it on above to let PMM govern it.',
   },
 };

@@ -5,9 +5,9 @@ export const Messages = {
       'Every run of every agent that sends traces to PMM: what it did, which tools and models it used, how long it took and what it cost. Open a run to follow it step by step.',
     range: 'Time range',
     agent: 'Agent',
-    person: 'Person',
+    actingFor: 'Acting for',
     allAgents: 'All agents',
-    allPeople: 'Everyone',
+    allUsers: 'Anyone',
     onlyProblems: 'Only runs that need attention',
     runs: (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`,
     empty: 'No agent runs in this time range.',
@@ -21,7 +21,7 @@ export const Messages = {
     columns: {
       when: 'When',
       agent: 'Agent',
-      person: 'Person and repo',
+      actingFor: 'Acting for',
       activity: 'What it did',
       model: 'Model use',
       duration: 'Duration',
@@ -59,6 +59,7 @@ export const Messages = {
   },
   run: {
     back: 'Agent runs',
+    actingFor: 'acting for',
     title: 'Agent run',
     notFound: 'This run is not in PMM.',
     notFoundHint:
@@ -68,7 +69,6 @@ export const Messages = {
     started: 'Started',
     traceId: 'Trace',
     copy: 'Copy trace ID',
-    rawTrace: 'Raw trace in Grafana',
     noRoot:
       'The run has not finished, or its root span has not arrived yet: these are the steps PMM has so far.',
     kpis: {
@@ -102,6 +102,7 @@ export const Messages = {
     },
     expandAll: 'Expand all',
     collapseAll: 'Collapse all',
+    showProtocol: (n: number) => `Show MCP protocol steps (${n})`,
     noSteps: 'No steps match this filter.',
     columns: {
       step: 'Step',

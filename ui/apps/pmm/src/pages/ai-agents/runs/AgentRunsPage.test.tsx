@@ -27,6 +27,7 @@ const RUNS = [
     agent: 'support-bot',
     kind: 'agent',
     person: '',
+    actingFor: 'noah@example.com',
     repo: '',
     team: '',
     tools: [{ name: 'search_help_center', count: 1 }],
@@ -62,6 +63,26 @@ describe('AgentRunsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listAgentRuns.mockResolvedValue(RUNS);
+  });
+
+  it('shows who each run was for: the end user, or the developer of a coding agent', async () => {
+    renderPage();
+
+    expect(
+      await screen.findByTestId(`run-acting-for-${SUPPORT_TRACE}`)
+    ).toHaveTextContent('noah@example.com');
+    expect(
+      screen.getByTestId(`run-acting-for-${CLAUDE_TRACE}`)
+    ).toHaveTextContent('dev@example.com');
+  });
+
+  it('filters by who the run was for', async () => {
+    renderPage('/ai-agents/runs?for=noah%40example.com');
+
+    await screen.findByTestId(`run-row-${SUPPORT_TRACE}`);
+    expect(
+      screen.queryByTestId(`run-row-${CLAUDE_TRACE}`)
+    ).not.toBeInTheDocument();
   });
 
   it('lists the runs of every agent with what they did', async () => {

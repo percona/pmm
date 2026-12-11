@@ -11,7 +11,16 @@ import {
   NAV_ADVISORS,
   NAV_AI,
   NAV_AI_AGENTS,
-  NAV_AI_AGENTS_SECTION,
+  NAV_AI_ALERTS,
+  NAV_AI_AUDIT,
+  NAV_AI_DASHBOARDS,
+  NAV_AI_DATA,
+  NAV_AI_OVERVIEW,
+  NAV_AI_RUNS,
+  NAV_AI_SETTINGS,
+  NAV_AI_SETTINGS_AGENTS,
+  NAV_AI_SETTINGS_ASSISTANT,
+  NAV_AI_USAGE,
   NAV_ASSISTANT,
   NAV_INVESTIGATIONS,
   NAV_ADVISORS_CHECKS,
@@ -155,10 +164,6 @@ export const addDashboardItems = (
   if (types.includes(ServiceType.valkey)) {
     addOtherDashboardsItem(NAV_VALKEY, folders);
     children.push(NAV_VALKEY);
-  }
-
-  if (user) {
-    children.push(addAiAgents(user));
   }
 
   addOtherDashboardsItem(NAV_OS, folders);
@@ -331,21 +336,28 @@ export const addHomePage = (preferences?: UserPreferences): NavItem => {
   return NAV_HOME_PAGE;
 };
 
-export const addAi = (): NavItem => ({
+// Every AI page, its settings included, lives in this one group; viewers see the pages read-only.
+export const addAi = (user?: User): NavItem => ({
   ...NAV_AI,
-  children: [NAV_ASSISTANT, NAV_INVESTIGATIONS],
+  children: [
+    NAV_AI_OVERVIEW,
+    NAV_AI_AGENTS,
+    NAV_AI_RUNS,
+    NAV_AI_DATA,
+    NAV_AI_ALERTS,
+    NAV_AI_USAGE,
+    NAV_AI_AUDIT,
+    NAV_ASSISTANT,
+    NAV_INVESTIGATIONS,
+    user?.isPMMAdmin
+      ? {
+          ...NAV_AI_SETTINGS,
+          children: [NAV_AI_SETTINGS_AGENTS, ...NAV_AI_SETTINGS_ASSISTANT],
+        }
+      : NAV_AI_SETTINGS,
+    NAV_AI_DASHBOARDS,
+  ],
 });
-
-export const addAiAgents = (user: User): NavItem => {
-  const children: NavItem[] = [...(NAV_AI_AGENTS_SECTION.children ?? [])];
-
-  // The control page blocks agents and sets budgets, so it is admin-only.
-  if (user.isPMMAdmin) {
-    children.push(NAV_AI_AGENTS);
-  }
-
-  return { ...NAV_AI_AGENTS_SECTION, children };
-};
 
 // A collapsible with no children renders as an expandable shell that opens on
 // nothing, so a section drops out with its last child rather than outliving it.

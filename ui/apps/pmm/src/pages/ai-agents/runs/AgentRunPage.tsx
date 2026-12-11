@@ -1,6 +1,5 @@
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import ContentCopy from '@mui/icons-material/ContentCopy';
-import OpenInNew from '@mui/icons-material/OpenInNew';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
@@ -14,7 +13,7 @@ import { isTraceId } from 'api/agentRuns';
 import { Page } from 'components/page';
 import { format } from 'date-fns';
 import { useAgentRunSpans } from 'hooks/api/useAgentRuns';
-import { agentTraceDashboardUrl, PMM_AI_AGENT_RUNS_PATH } from 'lib/constants';
+import { PMM_AI_AGENT_RUNS_PATH } from 'lib/constants';
 import { type FC, useMemo, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import type { RunDetail, RunStep } from 'types/agentRuns.types';
@@ -179,6 +178,7 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
             {[
               Messages.kinds[run.kind],
               run.person,
+              run.actingFor && `${Messages.run.actingFor} ${run.actingFor}`,
               run.repo,
               run.team && `team ${run.team}`,
               `${Messages.run.started} ${format(start, 'MMM d, HH:mm:ss')}`,
@@ -204,16 +204,6 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
               onClick={() => navigator.clipboard?.writeText(run.traceId)}
             >
               <ContentCopy sx={{ fontSize: 16 }} />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={Messages.run.rawTrace}>
-            <IconButton
-              size="small"
-              component={RouterLink}
-              to={agentTraceDashboardUrl(run.traceId)}
-              aria-label={Messages.run.rawTrace}
-            >
-              <OpenInNew sx={{ fontSize: 16 }} />
             </IconButton>
           </Tooltip>
         </Stack>

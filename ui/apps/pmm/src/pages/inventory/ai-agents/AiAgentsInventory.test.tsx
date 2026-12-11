@@ -83,11 +83,11 @@ describe('AiAgentsInventory', () => {
 
     expect(await screen.findByText('support-bot')).toHaveAttribute(
       'href',
-      '/graph/d/ai-agent-details?var-agent=support-bot'
+      '/ai-agents/agents/support-bot'
     );
     expect(screen.getByText('team-claude')).toHaveAttribute(
       'href',
-      '/graph/d/claude-code-usage?var-service=team-claude'
+      '/ai-agents/agents/team-claude'
     );
     fireEvent.click(screen.getByTestId('inventory-add-ai-agent'));
     expect(screen.getByTestId('ai-add-agent-dialog')).toBeInTheDocument();

@@ -15,6 +15,8 @@ export interface AgentRunSummary {
   /** "Claude Code" for coding agents, otherwise the agent framework's own run. */
   kind: 'claude-code' | 'agent';
   person: string;
+  /** The end user the agent worked for, from OTel enduser.id. */
+  actingFor: string;
   repo: string;
   team: string;
   tools: { name: string; count: number }[];
@@ -99,6 +101,7 @@ export interface RunDetail {
   agent: string;
   kind: AgentRunSummary['kind'];
   person: string;
+  actingFor: string;
   repo: string;
   team: string;
   startUs: number;

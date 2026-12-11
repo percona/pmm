@@ -7,18 +7,16 @@ import {
   removeAgent,
   setAgentBudget,
   setAgentPromptVersion,
-  setBuiltinGateway,
 } from './aiGovernance';
 
-const { get, post, put, del } = vi.hoisted(() => ({
+const { get, post, del } = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
-  put: vi.fn(),
   del: vi.fn(),
 }));
 
 vi.mock('./api', () => ({
-  aiGovernanceApi: { get, post, put, delete: del },
+  aiGovernanceApi: { get, post, put: vi.fn(), delete: del },
 }));
 
 describe('aiGovernance API', () => {
@@ -26,23 +24,21 @@ describe('aiGovernance API', () => {
     vi.clearAllMocks();
   });
 
-  it('turns the built-in gateway on and maps its state', async () => {
-    put.mockResolvedValue({
+  it('reads who an approval was for', async () => {
+    post.mockResolvedValue({
       data: {
-        mode: 'builtin',
-        builtin_url: 'https://pmm.example/llm',
-        builtin_enabled: true,
-        builtin_state: 'starting',
-        status: { reachable: false, error: 'LiteLLM unreachable' },
+        id: 7,
+        agent: 'dba-agent',
+        tool: 'run_sql',
+        status: 'approved',
+        created_at: 1,
+        acting_for: 'tom@example.com',
       },
     });
 
-    const g = await setBuiltinGateway(true);
+    const approval = await decideApproval(7, 'approve');
 
-    expect(put).toHaveBeenCalledWith('/gateway', { builtin_enabled: true });
-    expect(g.builtinEnabled).toBe(true);
-    expect(g.builtinState).toBe('starting');
-    expect(g.reachable).toBe(false);
+    expect(approval.actingFor).toBe('tom@example.com');
   });
 
   it('maps the snake_case agent list', async () => {

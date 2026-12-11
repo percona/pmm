@@ -38,6 +38,7 @@ export const SAFE_SPAN_ATTRIBUTES = [
   'effort',
   'attempt',
   // OpenTelemetry GenAI and database conventions
+  'enduser.id',
   'gen_ai.operation.name',
   'gen_ai.agent.name',
   'gen_ai.request.model',
@@ -133,6 +134,7 @@ SELECT
   anyIf(ResourceAttributes['user.email'], ResourceAttributes['user.email'] != '') AS person,
   anyIf(ResourceAttributes['repo'], ResourceAttributes['repo'] != '') AS repo,
   anyIf(ResourceAttributes['team'], ResourceAttributes['team'] != '') AS team,
+  anyIf(SpanAttributes['enduser.id'], SpanAttributes['enduser.id'] != '') AS acting_for,
   groupArrayIf(multiIf(SpanName = 'claude_code.tool', SpanAttributes['tool_name'], SpanAttributes['mcp.result'] != '', ${asMcpName("SpanAttributes['gen_ai.tool.name']")}, SpanAttributes['gen_ai.tool.name']), ${CLIENT_TOOL}) AS tools,
   groupArrayIf(${asMcpName("substring(SpanAttributes['gen_ai.request.model'], 6)")}, ${GATEWAY_MCP} AND SpanAttributes['gen_ai.request.model'] != 'MCP: list_tools') AS gateway_tools,
   groupUniqArrayIf(SpanAttributes['skill_name'], SpanAttributes['skill_name'] != '') AS skills,
@@ -305,6 +307,7 @@ export const toRunSummary = (row: Row): AgentRunSummary => {
     agent,
     kind: ccSpans > 0 ? 'claude-code' : 'agent',
     person: str(row.person),
+    actingFor: str(row.acting_for),
     repo: str(row.repo),
     team: str(row.team),
     tools: countNames(tools),
