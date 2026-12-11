@@ -51,13 +51,22 @@ const OM_BASE = '/v1/om';
  */
 export class OmApiError extends Error {
   readonly status: number;
+  /** The gRPC code from the gateway's body, when it sent one. */
+  readonly code?: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: number) {
     super(message);
     this.name = 'OmApiError';
     this.status = status;
+    this.code = code;
   }
 }
+
+const GRPC_FAILED_PRECONDITION = 9;
+
+/** Whether an inventory read was refused because PMM Extensions isn't set up to serve it. */
+export const isExtensionsUnavailable = (error: unknown) =>
+  error instanceof OmApiError && error.code === GRPC_FAILED_PRECONDITION;
 
 /**
  * One request against pmm-managed.
@@ -74,14 +83,16 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!response.ok) {
-    // The gateway reports failures as {code, message, details}; the message is the only
+    // The gateway reports failures as {code, message, details}; the message is the
     // part worth showing, and its absence should not mask the status.
     const body = (await response.json().catch(() => null)) as {
+      code?: number;
       message?: string;
     } | null;
     throw new OmApiError(
       response.status,
-      body?.message ?? `Request failed with ${response.status}`
+      body?.message ?? `Request failed with ${response.status}`,
+      body?.code
     );
   }
   return (await response.json()) as T;
