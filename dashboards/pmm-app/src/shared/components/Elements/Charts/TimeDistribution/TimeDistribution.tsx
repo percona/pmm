@@ -40,7 +40,7 @@ export const getMetricDistribution = (data) => {
     })
     .sort((a, b) => b.value - a.value);
 
-  if (currentPercent < PERCENT_COUNT || timeMetrics.length === 0) {
+  if (totalValue > 0 || timeMetrics.length === 0) {
     normalizedTimeMetrics.push({
       name: 'Other',
       value: currentPercent,

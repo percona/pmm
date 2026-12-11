@@ -4458,7 +4458,7 @@ describe('TimeDistributionChart chart test', () => {
   });
 
   describe('when the API omits zero sums', () => {
-    // The QAN API leaves out `sum` when it is 0 (see PMM-16125).
+    // The QAN API leaves out `sum` when it is 0.
     const ZERO_INNODB_WAITS = [
       { name: 'Innodb IO Read Wait', metricName: 'innodb_io_r_wait', metric: { cnt: 8 } },
       { name: 'Innodb Queue Wait', metricName: 'innodb_queue_wait', metric: { cnt: 8 } },
@@ -4496,6 +4496,23 @@ describe('TimeDistributionChart chart test', () => {
       const { container } = render(<TimeDistribution data={data} />);
 
       expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+      expect(container.querySelectorAll('rect')).toHaveLength(5);
+    });
+
+    it('shows all query time as Other when every activity sum is missing', () => {
+      const data = [
+        { name: 'Query Time', metricName: 'query_time', metric: { cnt: 8, sum: 10 } },
+        { name: 'Lock Time', metricName: 'lock_time', metric: { cnt: 8 } },
+        ...ZERO_INNODB_WAITS,
+      ];
+
+      const distribution = getMetricDistribution(data);
+
+      expectFiniteDistribution(distribution);
+      expect(distribution.find(({ name }) => name === 'Other')).toMatchObject({ value: 100 });
+
+      const { container } = render(<TimeDistribution data={data} />);
+
       expect(container.querySelectorAll('rect')).toHaveLength(5);
     });
 
