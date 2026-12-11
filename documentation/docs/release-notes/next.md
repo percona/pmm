@@ -86,6 +86,19 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 If you turn on the `stat_wal_receiver` collector with [`--enable-collectors`](../use/commands/pmm-admin/add.md#collector-options), a replica sends no `pg_stat_wal_receiver_*` metrics unless its replication slot is a repmgr slot named `repmgr_slot_<node>`. This affects replicas without a replication slot and replicas set up by other tools, such as Patroni. On a replica with a repmgr slot, `pg_stat_wal_receiver_flushed_lsn` and `pg_stat_wal_receiver_receive_start_tli` show each other's values.
 
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+Check these changes before you upgrade. Some need you to do something first, and others change how PMM works afterwards.
+
+### 🗓️ Plan ahead
+
+PMM 3.13.0 (expected January 2027) removes features that [PMM 3.11.0 deprecated](3.11.0.md). Check whether they affect you, so you can prepare before you upgrade to it:
+
+| What's removed | What to do |
+|----------------|------------|
+| VictoriaMetrics downsampling and reading Prometheus data files | [Prepare if you use downsampling](../reference/third-party/victoria.md#prepare-for-the-end-of-downsampling) |
+| PostgreSQL 14 in PMM Server. External PostgreSQL needs version 15 or later. | [Upgrade from PMM 3.9.1 or earlier before 3.13.0](../pmm-upgrade/prepare_postgresql_14_removal.md) |
+
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
 - [New installation](../quickstart/quickstart.md)

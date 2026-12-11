@@ -18,9 +18,9 @@ Choose your preferred upgrade method based on your setup:
 
 If your PMM Server runs PMM 3.9.1 or earlier, upgrading it also moves your data from PostgreSQL 14 to PostgreSQL 18, which takes a bit more time.
 
-This is because PMM 3.10.0 and later use PostgreSQL 18. Following the end of PostgreSQL support for version 14, PMM 3.11.0 deprecates it and will remove it completely in PMM 3.13.0 (expected January 2027).
+This is because PMM 3.10.0 and later use PostgreSQL 18. Following the end of PostgreSQL support for version 14, PMM 3.11.0 deprecated it, and PMM will remove it completely in PMM 3.13.0 (expected January 2027).
 
 Once PMM 3.13.0 removes PostgreSQL 14, PMM can no longer migrate that data, so it can't upgrade a PMM Server that runs PMM 3.9.1 or earlier directly. If your PMM Server runs PMM 3.9.1 or earlier:
 
-- before PMM 3.13.0: upgrade to PMM 3.11.0 or 3.12.x as usual. Your data moves to PostgreSQL 18 automatically.
+- before PMM 3.13.0: upgrade to PMM 3.12.0 as usual. Your data moves to PostgreSQL 18 automatically.
 - after PMM 3.13.0: [upgrade in two steps](prepare_postgresql_14_removal.md#if-you-upgrade-after-pmm-3130-is-out). First upgrade to a version from PMM 3.10.0 through 3.12.x, then to PMM 3.13.0 or later.
