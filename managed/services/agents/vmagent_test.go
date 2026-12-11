@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"text/template"
 
 	"github.com/sirupsen/logrus"
 	"github.com/sirupsen/logrus/hooks/test"
@@ -146,6 +147,16 @@ func assertNotAnywhere(t *testing.T, env, args []string, value string) {
 	for _, a := range args {
 		assert.NotContains(t, a, value)
 	}
+}
+
+// renderVMAgentTemplate renders text with the delimiters and options pmm-agent uses for vmagent.
+func renderVMAgentTemplate(t *testing.T, text string) string {
+	t.Helper()
+	tmpl, err := template.New("").Delims("{{", "}}").Option("missingkey=error").Parse(text)
+	require.NoError(t, err)
+	var b strings.Builder
+	require.NoError(t, tmpl.Execute(&b, map[string]any{}))
+	return b.String()
 }
 
 func TestVMAgentConfigSelectsPath(t *testing.T) {
@@ -475,114 +486,29 @@ func TestBuildVMAgentProcess(t *testing.T) {
 		assert.Equal(t, map[string]string{"vmagentscrapecfg": "scrape_configs: []"}, actual.TextFiles)
 	})
 
-	t.Run("default template delimiters", func(t *testing.T) {
-		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", pair)
-		assert.Equal(t, "{{", actual.TemplateLeftDelim)
-		assert.Equal(t, "}}", actual.TemplateRightDelim)
-	})
-
-	t.Run("template delimiters avoid the scrape config", func(t *testing.T) {
+	t.Run("an agent password with {{ in the scrape config renders as itself", func(t *testing.T) {
 		scrapeCfg := "basic_auth:\n  password: Agent{{Secret1\n"
 		actual := buildVMAgentProcess(testLogger(), scrapeCfg, pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Equal(t, "]]", actual.TemplateRightDelim)
-		assert.Equal(t, []string{
-			"-envflag.enable=true",
-			"-envflag.prefix=VMAGENT_",
-			"-httpListenAddr=127.0.0.1:[[.listen_port]]",
-			"-promscrape.config=[[.TextFiles.vmagentscrapecfg]]",
-			"-remoteWrite.tmpDataPath=[[.tmp_dir]]/vmagent-temp-dir",
-		}, actual.Args)
-		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_tlsInsecureSkipVerify=[[.server_insecure]]")
-		assert.Equal(t, map[string]string{"vmagentscrapecfg": scrapeCfg}, actual.TextFiles)
-	})
-
-	t.Run("server placeholders follow the chosen delimiters", func(t *testing.T) {
-		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", serverProxyRemoteWrite())
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_url=[[.server_url]]/victoriametrics/api/v1/write")
-		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_basicAuth_username=[[.server_username]]")
-		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_basicAuth_password=[[.server_password]]")
-	})
-
-	t.Run("injected server placeholders follow the chosen delimiters", func(t *testing.T) {
-		t.Setenv(envRemoteWriteURL, "{{.server_url}}/victoriametrics/api/v1/write,https://other.example/api/v1/write")
-		t.Setenv(envRemoteWriteUsername, "{{.server_username}}")
-		t.Setenv(envRemoteWritePassword, "{{.server_password}}")
-		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, envRemoteWriteURL+"=[[.server_url]]/victoriametrics/api/v1/write,https://other.example/api/v1/write")
-		assert.Contains(t, actual.Env, envRemoteWriteUsername+"=[[.server_username]]")
-		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[.server_password]]")
-	})
-
-	t.Run("injected server placeholders alone keep the default delimiters", func(t *testing.T) {
-		t.Setenv(envRemoteWriteUsername, "{{.server_username}}")
-		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", pair)
 		assert.Equal(t, "{{", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, envRemoteWriteUsername+"={{.server_username}}")
+		assert.Equal(t, "}}", actual.TemplateRightDelim)
+		assert.Equal(t, map[string]string{"vmagentscrapecfg": "basic_auth:\n  password: Agent{{\"{{\"}}Secret1\n"}, actual.TextFiles)
+		assert.Equal(t, scrapeCfg, renderVMAgentTemplate(t, actual.TextFiles["vmagentscrapecfg"]))
 	})
 
-	t.Run("text around an injected placeholder still counts", func(t *testing.T) {
-		t.Setenv("VMAGENT_PMM_TEST_VALUE", "{{.server_url}}{{x")
-		actual := buildVMAgentProcess(testLogger(), "", pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=[[.server_url]]{{x")
+	t.Run("PMM_VM_URL credentials with {{ render as themselves", func(t *testing.T) {
+		u, err := url.Parse("http://u%7B%7Bser:p%7B%7Bx%7D%7D@victoriametrics:8428")
+		require.NoError(t, err)
+		actual := buildVMAgentProcess(testLogger(), "", vmRemoteWrite(u))
+		username, _ := envValue(actual.Env, envRemoteWriteUsername)
+		password, _ := envValue(actual.Env, envRemoteWritePassword)
+		assert.Equal(t, "u{{ser", renderVMAgentTemplate(t, username))
+		assert.Equal(t, "p{{x}}", renderVMAgentTemplate(t, password))
 	})
 
-	t.Run("placeholder text in the scrape config is literal", func(t *testing.T) {
-		scrapeCfg := "password: prefix{{.server_password}}"
-		actual := buildVMAgentProcess(testLogger(), scrapeCfg, serverProxyRemoteWrite())
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Equal(t, map[string]string{"vmagentscrapecfg": scrapeCfg}, actual.TextFiles)
-		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[.server_password]]")
-	})
-
-	t.Run("an injected value that does not parse is left as it is", func(t *testing.T) {
-		t.Setenv(envRemoteWritePassword, "{{{.server_password}}")
-		actual := buildVMAgentProcess(testLogger(), "", pair)
-		assert.Equal(t, "{{", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, envRemoteWritePassword+"={{{.server_password}}")
-	})
-
-	t.Run("injected server placeholders with spaces", func(t *testing.T) {
-		t.Setenv(envRemoteWritePassword, "{{ .server_password }}")
-		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[ .server_password ]]")
-	})
-
-	t.Run("injected non-server placeholders", func(t *testing.T) {
-		t.Setenv("VMAGENT_PMM_TEST_VALUE", "/data/{{.tmp_dir}}")
-		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", pair)
-		assert.Equal(t, "{{", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=/data/{{.tmp_dir}}")
-
-		actual = buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=/data/[[.tmp_dir]]")
-	})
-
-	t.Run("injected actions with trim markers and control structures", func(t *testing.T) {
+	t.Run("injected values stay templates", func(t *testing.T) {
 		t.Setenv(envRemoteWritePassword, "{{- .server_password -}}")
-		t.Setenv("VMAGENT_PMM_TEST_VALUE", `{{if .server_insecure}}{{printf "%s}}" .server_url}}{{end}}`)
 		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[- .server_password -]]")
-		assert.Contains(t, actual.Env, `VMAGENT_PMM_TEST_VALUE=[[if .server_insecure]][[printf "%s}}" .server_url]][[end]]`)
-	})
-
-	t.Run("server placeholders keep the default delimiters", func(t *testing.T) {
-		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", serverProxyRemoteWrite())
-		assert.Equal(t, "{{", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_url={{.server_url}}/victoriametrics/api/v1/write")
-	})
-
-	t.Run("template delimiters avoid injected env", func(t *testing.T) {
-		t.Setenv("VMAGENT_PMM_TEST_VALUE", "a{{b")
-		actual := buildVMAgentProcess(testLogger(), "", pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=a{{b")
+		assertEnv(t, actual.Env, envRemoteWritePassword, "{{- .server_password -}}")
 	})
 }
 
@@ -628,6 +554,11 @@ func TestVMRemoteWrite(t *testing.T) {
 			want: remoteWrite{url: testExternalVMWrite, username: "us@er", password: "p@ss:1", source: credentialVMURL},
 		},
 		{
+			name: "credentials with {{ are escaped",
+			url:  "http://u%7B%7Bser:p%7B%7Bx%7D%7D@victoriametrics:8428",
+			want: remoteWrite{url: testExternalVMWrite, username: `u{{"{{"}}ser`, password: `p{{"{{"}}x}}`, source: credentialVMURL},
+		},
+		{
 			name: "the chart's vmauth URL",
 			url:  testVMAuth,
 			want: remoteWrite{url: testVMAuthWrite, username: "victoriametrics_pmm", password: "vm-password", source: credentialVMURL},
@@ -638,6 +569,30 @@ func TestVMRemoteWrite(t *testing.T) {
 			u, err := url.Parse(tc.url)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, vmRemoteWrite(u))
+		})
+	}
+}
+
+func TestEscapeTemplate(t *testing.T) {
+	for _, s := range []string{
+		"",
+		"scrape_configs: []",
+		"Agent{{Secret1",
+		"{",
+		"{{",
+		"{{{",
+		"{{{{",
+		"}}",
+		"{{}}",
+		"p{{x}}",
+		"{{.server_password}}",
+		"{{- .server_password -}}",
+		"{{/* x */}}",
+		`{{"`,
+		"a{{\n}}b",
+	} {
+		t.Run(s, func(t *testing.T) {
+			assert.Equal(t, s, renderVMAgentTemplate(t, escapeTemplate(s)))
 		})
 	}
 }
