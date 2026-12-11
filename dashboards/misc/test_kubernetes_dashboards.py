@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import unittest
+from urllib.parse import quote
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 DASH_DIR = os.path.join(REPO, 'dashboards', 'dashboards')
@@ -262,6 +263,31 @@ class KubernetesDashboardsTest(unittest.TestCase):
                 for m in re.finditer(r'label_replace\(label_replace\((?:sum|count) by \(k8s_cluster_id\) \(', e):
                     per_cluster = e[m.start() + len('label_replace(label_replace('):group_end(e, m.end() - 1) + 1]
                     self.assertIn(f'and on () (count({per_cluster}) == 1)', e, t['legendFormat'])
+
+    def test_problem_tiles_count_things_not_events(self):
+        # A tile counts the rows its click lists; a sum of events grows with the time range and matches no list.
+        for problems in (p for p in load('Kubernetes_Overview.json')['panels'] if p['type'] == 'stat'):
+            for t in problems['targets']:
+                self.assertIn(' * 0 + 1), "goto", "', t['expr'], t['legendFormat'])
+                self.assertNotIn('sum(sum by (k8s_cluster_id)', t['expr'], t['legendFormat'])
+
+    def test_attention_filter_follows_the_tiles(self):
+        ov = load('Kubernetes_Overview.json')
+        options = {o['text']: o['value'] for o in next(v for v in ov['templating']['list'] if v['name'] == 'problem')['options']}
+        self.assertEqual(next(iter(options.items())), ('All', '.*'))
+        q = next(p for p in ov['panels'] if p.get('title') == 'Needs attention')['targets'][0]['expr']
+        self.assertTrue(q.startswith('label_match(label_join(('), q[:80])
+        self.assertIn('"_f", ": ", "kind", "problem"), "_f", "$problem") or on () label_replace(vector(1), "problem", "✓ Nothing needs attention"', q)
+        rows = {f'{k}: {p}' for k, p in re.findall(r'"kind", "([^"]+)", "", ""\), "problem", "([^"]+)", "", ""\)', q)}
+        for text, value in options.items():
+            self.assertTrue(any(re.fullmatch(value, r) for r in rows), text)
+        # Each restart row says how often its pod restarted, since the tiles count pods.
+        self.assertEqual(q.count('count_values by (k8s_cluster_id, namespace, pod) ("restarts", '), 2)
+        for problems in (p for p in ov['panels'] if p['type'] == 'stat'):
+            for o in problems['fieldConfig']['overrides']:
+                name, url = o['matcher']['options'], o['properties'][0]['value'][0]['url']
+                if name != 'Clusters not ready':
+                    self.assertIn(f'&var-problem={quote(options[name], safe="")}&', url, name)
 
     def test_db_cluster_health_reads_the_pod_map_twice(self):
         # Every read of the pod map joins all pods, so the Overview took seconds when each health check read it nine times.
