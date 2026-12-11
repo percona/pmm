@@ -24,7 +24,6 @@ jobs:
     env:
       SHA: ${{ github.event.pull_request.merge_commit_sha }}
       PR: ${{ github.event.pull_request.number }}
-      COMMITS: ${{ github.event.pull_request.commits }}
       NEXT_MD: documentation/docs/release-notes/next.md
 
     steps:
@@ -74,16 +73,6 @@ jobs:
           if git diff --numstat "${SHA}^1" "$SHA" -- "$NEXT_MD" | awk '$1 > 0 {f=1} END {exit !f}'; then
             echo "notes=dropped" >> "$GITHUB_OUTPUT"
           fi
-          # A merge commit (not squash or rebase) is picked against its main-line parent.
-          mainline=()
-          if [ "$(git rev-list --parents -n 1 "$SHA" | wc -w)" -gt 2 ]; then
-            mainline=(-m 1)
-            echo "mainline=-m 1 " >> "$GITHUB_OUTPUT"
-          elif [ "$COMMITS" -gt 1 ] && ! git log -1 --format=%s "$SHA" | grep -qE "\(#${PR}\)$"; then
-            # A rebase merge: merge_commit_sha is only its last commit, so picking it would drop the rest.
-            echo "result=rebase" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
           # No concurrency group: GitHub keeps only one pending run per group and cancels the rest.
           # A push that loses the race re-applies on the new tip instead.
           for attempt in 1 2 3; do
@@ -94,7 +83,7 @@ jobs:
             # next.md holds unreleased notes; the release branch keeps its own, even when it conflicts.
             # Exit 1 is a conflict; anything else (a missing object, say) is an error, not "already present".
             pick=0
-            git cherry-pick --no-commit "${mainline[@]}" "$SHA" || pick=$?
+            git cherry-pick --no-commit "$SHA" || pick=$?
             if [ "$pick" -gt 1 ]; then
               echo "::error::cherry-pick failed (exit $pick)"
               exit 1
@@ -115,9 +104,14 @@ jobs:
               echo "result=present" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            git commit --author="$(git log -1 --format='%an <%ae>' "$SHA")" \
-              -m "$(git log -1 --format=%B "$SHA")" \
-              -m "(cherry picked from commit $SHA)"
+            # As git cherry-pick -x: the line joins the trailer block, so Co-authored-by stays a trailer.
+            msg=$(git log -1 --format=%B "$SHA")
+            if [ -n "$(git interpret-trailers --parse <<<"$msg")" ]; then
+              msg="${msg}"$'\n'"(cherry picked from commit $SHA)"
+            else
+              msg="${msg}"$'\n\n'"(cherry picked from commit $SHA)"
+            fi
+            git commit --author="$(git log -1 --format='%an <%ae>' "$SHA")" -m "$msg"
             if git push origin "HEAD:$BRANCH"; then
               echo "result=pushed" >> "$GITHUB_OUTPUT"
               echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
@@ -136,13 +130,12 @@ jobs:
           RESULT: ${{ steps.apply.outputs.result || steps.release.outputs.result }}
           COMMIT: ${{ steps.apply.outputs.commit }}
           NOTES: ${{ steps.apply.outputs.notes }}
-          MAINLINE: ${{ steps.apply.outputs.mainline }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
           retries: 3
           script: |
-            const { BRANCH, RESULT, COMMIT, SHA, MAINLINE, NOTES } = process.env;
-            const manual = `Open a PR against \`${BRANCH}\` by hand: \`git cherry-pick -x ${MAINLINE}${SHA}\` on a branch from \`${BRANCH}\`, `
+            const { BRANCH, RESULT, COMMIT, SHA, NOTES } = process.env;
+            const manual = `Open a PR against \`${BRANCH}\` by hand: \`git cherry-pick -x ${SHA}\` on a branch from \`${BRANCH}\`, `
               + `resolve the conflicts, and keep \`next.md\` as it is on \`${BRANCH}\`.`;
             const body = {
               pushed: `Cherry-picked to \`${BRANCH}\` as ${COMMIT}; the next RC build has it.`,
@@ -150,10 +143,8 @@ jobs:
               none: `No release is in progress (the newest release branch is already tagged), so nothing was picked.`,
               conflict: `The changes do not apply cleanly to \`${BRANCH}\`. ${manual}`,
               rejected: `The push to \`${BRANCH}\` was rejected. ${manual}`,
-              rebase: `This PR was rebase-merged, so its ${process.env.COMMITS} commits are not one commit on main. `
-                + `Open a PR against \`${BRANCH}\` by hand with all of them.`,
             }[RESULT] || `The job failed before it could pick this PR (${process.env.RUN_URL}). `
-              + `Pick it by hand onto the release branch: \`git cherry-pick -x ${SHA}\` (\`git cherry-pick -x -m 1 ${SHA}\` if it is a merge commit).`;
+              + `Pick it by hand onto the release branch: \`git cherry-pick -x ${SHA}\`.`;
             const notes = NOTES === 'dropped' && BRANCH
               ? `\n\nIts release-note line in \`next.md\` was not carried over. Move it to `
                 + `\`documentation/docs/release-notes/${BRANCH.replace(/^pmm-/, '')}.md\` on \`main\` in a PR labeled \`rc-hotfix\`, which picks it to \`${BRANCH}\`.`
