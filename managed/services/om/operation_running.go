@@ -71,12 +71,14 @@ type RunOutcome string
 
 // Running-phase outcomes.
 const (
-	RunStepSucceeded      RunOutcome = "step_succeeded"
-	RunStepFailed         RunOutcome = "step_failed"
-	RunFenced             RunOutcome = "fenced"
-	RunOperationSucceeded RunOutcome = "operation_succeeded"
-	RunOperationCancelled RunOutcome = "operation_cancelled"
-	RunCancelDeferred     RunOutcome = "cancel_deferred"
+	RunStepSucceeded       RunOutcome = "step_succeeded"
+	RunStepPending         RunOutcome = "step_pending"
+	RunStepFailed          RunOutcome = "step_failed"
+	RunFenced              RunOutcome = "fenced"
+	RunOperationSucceeded  RunOutcome = "operation_succeeded"
+	RunOperationCancelled  RunOutcome = "operation_cancelled"
+	RunCancelDeferred      RunOutcome = "cancel_deferred"
+	RunOperationRolledBack RunOutcome = "operation_rolled_back"
 )
 
 // driveRunning advances a running operation by one tick: it dispatches the next not-yet-succeeded
@@ -92,11 +94,22 @@ func driveRunning(ctx context.Context, db *reform.DB, operationID string, kind O
 		return "", err
 	}
 	done := succeededSteps(steps)
+	pending := nonTerminalStepByPlan(steps)
 	for _, plan := range plans {
-		if done[plan.stepKey()] {
+		key := plan.stepKey()
+		if done[key] {
 			continue
 		}
-		return driveStep(ctx, db, op, plan, steps, executor, cachedEpoch)
+		var outcome RunOutcome
+		if step := pending[key]; step != nil {
+			outcome, err = reprobeStep(ctx, db, op, plan, step, executor, kind, cachedEpoch)
+		} else {
+			outcome, err = driveStep(ctx, db, op, plan, steps, executor, kind, cachedEpoch)
+		}
+		if err != nil {
+			return "", err
+		}
+		return outcome, nil
 	}
 	err = finalizeSucceeded(ctx, db, op, kind)
 	if err != nil {
@@ -143,11 +156,79 @@ func nextAttempt(steps []*models.OmOperationStep, key StepKey) int32 {
 	return highest + 1
 }
 
+// nonTerminalStepByPlan indexes the in-flight steps (dispatched, running or unknown) by their step
+// key, so the driver re-probes an already-dispatched step rather than opening a second one.
+func nonTerminalStepByPlan(steps []*models.OmOperationStep) map[StepKey]*models.OmOperationStep {
+	pending := make(map[StepKey]*models.OmOperationStep)
+	for _, s := range steps {
+		if s.Status == models.OmStepSucceeded || s.Status == models.OmStepFailed {
+			continue
+		}
+		pending[recordedStepKey(s)] = s
+	}
+	return pending
+}
+
+// reprobeStep re-runs an in-flight step's executor under its own idempotency key and resolves it: an
+// inconclusive result leaves it pending for the next tick, Ok succeeds it, and a failure fails the run.
+func reprobeStep(ctx context.Context, db *reform.DB, op *models.OmOperation, plan StepPlan, step *models.OmOperationStep, executor StepExecutor, kind OperationKind, cachedEpoch int64) (RunOutcome, error) {
+	result, resultJSON, err := executor.Run(ctx, plan, step.IdempotencyKey)
+	if err != nil {
+		return "", err
+	}
+	if mapStepResult(result) == models.OmStepUnknown {
+		// Persist the run reference the executor just recorded so the next probe reuses the run
+		// instead of opening a second; an already-unknown step already carries it.
+		if step.Status != models.OmStepUnknown {
+			err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+				_, e := recordStepResult(tx.Querier, step.ID, step.Status, result, resultJSON)
+				return e
+			})
+			if err != nil {
+				return "", err
+			}
+		}
+		return RunStepPending, nil
+	}
+	moved := false
+	err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		var resolveErr error
+		if step.Status == models.OmStepUnknown {
+			moved, resolveErr = resolveUnknownStep(tx.Querier, step.ID, mapStepResult(result) == models.OmStepSucceeded)
+		} else {
+			moved, resolveErr = recordStepResult(tx.Querier, step.ID, step.Status, result, resultJSON)
+		}
+		if resolveErr != nil {
+			return resolveErr
+		}
+		if moved && mapStepResult(result) == models.OmStepFailed && result != StepResultRolledBack {
+			return failRunningOperation(tx, op.ID, *op.ClusterID, string(result), cachedEpoch)
+		}
+		if moved && result == StepResultRolledBack {
+			return rollBackRunningOperation(tx, op, kind)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if !moved {
+		return RunStepPending, nil
+	}
+	if mapStepResult(result) == models.OmStepSucceeded {
+		return RunStepSucceeded, nil
+	}
+	if result == StepResultRolledBack {
+		return RunOperationRolledBack, nil
+	}
+	return RunStepFailed, nil
+}
+
 // driveStep dispatches one step under the fence, runs it through the executor outside the transaction
 // (a PL/pgSQL commit cannot self-commit before the executor call), and records the mapped result.
 func driveStep(
 	ctx context.Context, db *reform.DB, op *models.OmOperation, plan StepPlan,
-	steps []*models.OmOperationStep, executor StepExecutor, cachedEpoch int64,
+	steps []*models.OmOperationStep, executor StepExecutor, kind OperationKind, cachedEpoch int64,
 ) (RunOutcome, error) {
 	attempt := nextAttempt(steps, plan.stepKey())
 	key := plan.idempotencyKey(op.ID, attempt)
@@ -171,14 +252,35 @@ func driveStep(
 	if err != nil {
 		return "", err
 	}
-	if mapStepResult(result) == models.OmStepSucceeded {
+	switch mapStepResult(result) {
+	case models.OmStepSucceeded:
 		_, err = recordStepResult(db.Querier, step.ID, models.OmStepDispatching, result, resultJSON)
 		if err != nil {
 			return "", err
 		}
 		return RunStepSucceeded, nil
+	case models.OmStepUnknown:
+		_, err = recordStepResult(db.Querier, step.ID, models.OmStepDispatching, result, resultJSON)
+		if err != nil {
+			return "", err
+		}
+		return RunStepPending, nil
+	default:
+		if result == StepResultRolledBack {
+			err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+				_, e := recordStepResult(tx.Querier, step.ID, models.OmStepDispatching, result, resultJSON)
+				if e != nil {
+					return e
+				}
+				return rollBackRunningOperation(tx, op, kind)
+			})
+			if err != nil {
+				return "", err
+			}
+			return RunOperationRolledBack, nil
+		}
+		return failStep(ctx, db, op, step.ID, result, resultJSON, cachedEpoch)
 	}
-	return failStep(ctx, db, op, step.ID, result, resultJSON, cachedEpoch)
 }
 
 // failStep records a step's non-success result and fails its operation in one transaction, so a step
@@ -278,6 +380,29 @@ func driveCancelling(ctx context.Context, db *reform.DB, op *models.OmOperation,
 		return RunCancelDeferred, nil
 	}
 	return RunOperationCancelled, nil
+}
+
+// rollBackRunningOperation moves a running operation to rolled_back with the shared terminal cleanup
+// and onTerminal in the caller's transaction, so the step record and the transition commit together.
+func rollBackRunningOperation(tx *reform.TX, op *models.OmOperation, kind OperationKind) error {
+	res, err := tx.Exec(
+		"UPDATE om_operations SET status = 'rolled_back', version = version + 1 WHERE id = $1 AND status = 'running'",
+		op.ID)
+	if err != nil {
+		return err
+	}
+	moved, err := res.RowsAffected()
+	if err != nil || moved == 0 {
+		return err
+	}
+	err = finalizeTerminal(tx.Querier, op.ID)
+	if err != nil {
+		return err
+	}
+	if kind.OnTerminal != nil {
+		return kind.OnTerminal(tx, op)
+	}
+	return nil
 }
 
 // failRunningOperation moves a running operation to failed and raises operation_failed on its cluster,

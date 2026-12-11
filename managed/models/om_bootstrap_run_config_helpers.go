@@ -22,9 +22,17 @@ import (
 	"gopkg.in/reform.v1"
 )
 
-// CreateOmBootstrapRunConfig stores one bootstrap run's environment and cluster, as given at trigger time.
+// CreateOmBootstrapRunConfig idempotently stores one bootstrap run's environment and cluster, leaving
+// an existing row for the same run id unchanged so a re-sent first probe does not collide on the key.
 func CreateOmBootstrapRunConfig(q *reform.Querier, config *OmBootstrapRunConfig) error {
-	err := q.Insert(config)
+	_, err := FindOmBootstrapRunConfigByRunID(q, config.RunID)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	err = q.Insert(config)
 	if err != nil {
 		return fmt.Errorf("failed to insert OM bootstrap run config: %w", err)
 	}

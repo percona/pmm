@@ -1916,6 +1916,13 @@ END $$`,
 		`ALTER TABLE om_operations ADD COLUMN confirm_phrase TEXT`,
 		`ALTER TABLE om_operations ADD COLUMN residual_hosts JSONB`,
 	},
+	{
+		// Operations for MongoDB (PMM-15859): install's durable automation user credential,
+		// delivered to the host the way the monitoring and admin user credentials are.
+		`ALTER TABLE om_bootstrap_secrets ADD COLUMN automation_username VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE om_bootstrap_secrets ADD COLUMN automation_password VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE om_bootstrap_secrets ALTER COLUMN automation_username DROP DEFAULT, ALTER COLUMN automation_password DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
