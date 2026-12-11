@@ -35851,6 +35851,53 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 7
+                      },
+                      "constraints": {
+                        "description": "InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.",
+                        "type": "object",
+                        "properties": {
+                          "ge": {
+                            "description": "The lowest value the app accepts, inclusive.",
+                            "x-order": 0
+                          },
+                          "gt": {
+                            "description": "A value the app accepts must be greater than this.",
+                            "x-order": 1
+                          },
+                          "le": {
+                            "description": "The highest value the app accepts, inclusive.",
+                            "x-order": 2
+                          },
+                          "lt": {
+                            "description": "A value the app accepts must be less than this.",
+                            "x-order": 3
+                          },
+                          "multiple_of": {
+                            "description": "A value the app accepts must be a multiple of this.",
+                            "x-order": 4
+                          },
+                          "min_length": {
+                            "description": "The shortest string or list the app accepts.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 5
+                          },
+                          "max_length": {
+                            "description": "The longest string or list the app accepts.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 6
+                          },
+                          "pattern": {
+                            "description": "The regular expression a string must match.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 7
+                          }
+                        },
+                        "x-order": 8
                       }
                     }
                   },
@@ -35969,6 +36016,53 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 7
+                      },
+                      "constraints": {
+                        "description": "InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.",
+                        "type": "object",
+                        "properties": {
+                          "ge": {
+                            "description": "The lowest value the app accepts, inclusive.",
+                            "x-order": 0
+                          },
+                          "gt": {
+                            "description": "A value the app accepts must be greater than this.",
+                            "x-order": 1
+                          },
+                          "le": {
+                            "description": "The highest value the app accepts, inclusive.",
+                            "x-order": 2
+                          },
+                          "lt": {
+                            "description": "A value the app accepts must be less than this.",
+                            "x-order": 3
+                          },
+                          "multiple_of": {
+                            "description": "A value the app accepts must be a multiple of this.",
+                            "x-order": 4
+                          },
+                          "min_length": {
+                            "description": "The shortest string or list the app accepts.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 5
+                          },
+                          "max_length": {
+                            "description": "The longest string or list the app accepts.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 6
+                          },
+                          "pattern": {
+                            "description": "The regular expression a string must match.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 7
+                          }
+                        },
+                        "x-order": 8
                       }
                     }
                   },
