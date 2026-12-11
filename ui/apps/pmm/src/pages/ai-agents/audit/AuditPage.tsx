@@ -9,7 +9,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { EmptyState, Table, type MRT_ColumnDef } from '@percona/peak-ui';
 import { auditExportUrl } from 'api/aiControlPlane';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import { useAuditRows } from 'hooks/api/useAiGovernance';
 import { format } from 'date-fns';
 import { type FC, useMemo } from 'react';
@@ -206,7 +206,7 @@ export const AuditPage: FC = () => {
   );
 
   return (
-    <Page title={Messages.title} maxWidth="full" surface="canvas">
+    <AiPage title={Messages.title}>
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-audit">
         <PageIntro>{Messages.intro}</PageIntro>
         <Stack
@@ -305,9 +305,11 @@ export const AuditPage: FC = () => {
                   maxHeight: 320,
                   overflow: 'auto',
                   bgcolor: 'action.hover',
+                  border: 1,
+                  borderColor: 'divider',
                   borderRadius: 1,
                   fontFamily: 'Roboto Mono, monospace',
-                  fontSize: 12,
+                  fontSize: 13.5,
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                 }}
@@ -326,6 +328,6 @@ export const AuditPage: FC = () => {
           }
         />
       </Stack>
-    </Page>
+    </AiPage>
   );
 };

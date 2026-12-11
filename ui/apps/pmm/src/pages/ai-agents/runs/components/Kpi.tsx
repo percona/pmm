@@ -36,7 +36,7 @@ export const Kpi: FC<{
     </Typography>
     <Typography
       sx={{
-        fontSize: 20,
+        fontSize: 22,
         fontWeight: 600,
         lineHeight: 1.3,
         fontVariantNumeric: 'tabular-nums',

@@ -184,7 +184,7 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
                 px: 0.5,
                 pb: 1,
                 color: 'text.secondary',
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: 600,
                 minWidth: 640,
               }}
@@ -236,7 +236,7 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
                         'aria-label': C.columns.pattern,
                         style: {
                           fontFamily: 'Roboto Mono, monospace',
-                          fontSize: 13,
+                          fontSize: 14,
                           height: '1.4375rem',
                         },
                       },
@@ -252,7 +252,7 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
                         'aria-label': C.columns.replacement,
                         style: {
                           fontFamily: 'Roboto Mono, monospace',
-                          fontSize: 13,
+                          fontSize: 14,
                           height: '1.4375rem',
                         },
                       },

@@ -41,7 +41,7 @@ const Code: FC<{ children: string }> = ({ children }) => (
       overflow: 'auto',
       borderRadius: 1.5,
       fontFamily: MONO,
-      fontSize: 12.5,
+      fontSize: 13.5,
       lineHeight: 1.55,
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',
@@ -241,7 +241,7 @@ export const StepPanel: FC<{
           <Box
             sx={{
               fontFamily: MONO,
-              fontSize: 12,
+              fontSize: 13,
               display: 'grid',
               gridTemplateColumns: 'minmax(0, 0.9fr) minmax(0, 1.1fr)',
               columnGap: 1.5,

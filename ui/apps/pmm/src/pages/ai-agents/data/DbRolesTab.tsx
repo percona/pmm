@@ -82,7 +82,8 @@ const FixDialog: FC<{ role: DbRole; onClose: () => void }> = ({
                       component="code"
                       sx={{
                         fontFamily: 'Roboto Mono, monospace',
-                        fontSize: 13,
+                        fontSize: 14,
+                        color: 'text.primary',
                       }}
                     >
                       {sql}
@@ -253,14 +254,14 @@ export const RoleCard: FC<{ role: DbRole }> = ({ role }) => {
               {
                 key: 'object',
                 header: Messages.roles.object,
-                width: '34%',
+                width: '28%',
                 render: (r) => (
                   <Box
                     component="span"
                     title={r.object}
                     sx={{
                       fontFamily: 'Roboto Mono, monospace',
-                      fontSize: 12.5,
+                      fontSize: 14,
                       whiteSpace: 'nowrap',
                     }}
                   >
@@ -271,6 +272,7 @@ export const RoleCard: FC<{ role: DbRole }> = ({ role }) => {
               {
                 key: 'grants',
                 header: Messages.roles.grants,
+                width: '42%',
                 render: (r) => (
                   <Stack
                     direction="row"

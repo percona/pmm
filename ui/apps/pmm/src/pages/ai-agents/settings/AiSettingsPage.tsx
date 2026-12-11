@@ -1,6 +1,6 @@
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import { useUser } from 'contexts/user';
 import { useControlPlaneSettings } from 'hooks/api/useAiControlPlane';
 import { PMM_AI_SETTINGS_PATH } from 'lib/constants';
@@ -32,7 +32,7 @@ export const AiSettingsPage: FC = () => {
     active === 'gateway' || active === 'content' || active === 'alerts';
 
   return (
-    <Page title={Messages.title} maxWidth="full" surface="canvas">
+    <AiPage title={Messages.title}>
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-settings">
         <PageIntro>{Messages.intro}</PageIntro>
         <PageTabs<SettingsTab>
@@ -58,6 +58,6 @@ export const AiSettingsPage: FC = () => {
         {active === 'identity' && <IdentitySettings isAdmin={isAdmin} />}
         {active === 'database' && <DbAccessSettings isAdmin={isAdmin} />}
       </Stack>
-    </Page>
+    </AiPage>
   );
 };

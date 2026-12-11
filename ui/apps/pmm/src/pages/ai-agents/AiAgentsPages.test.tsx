@@ -694,6 +694,17 @@ describe('Agent detail', () => {
     ).toBeInTheDocument();
   });
 
+  it('links to the Agent details dashboard for this agent', async () => {
+    renderAt('/ai-agents/agents/sql-analyst');
+
+    expect(
+      await screen.findByTestId('ai-agent-dashboard-link')
+    ).toHaveAttribute(
+      'href',
+      '/graph/d/ai-agent-details?var-agent=sql-analyst'
+    );
+  });
+
   it('updates the header status at once when the agent is blocked', async () => {
     cp.listInventory
       .mockResolvedValueOnce(INVENTORY)

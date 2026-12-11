@@ -1,7 +1,7 @@
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import { useDataActions, useInventory } from 'hooks/api/useAiControlPlane';
 import { PMM_AI_DATA_PATH } from 'lib/constants';
 import type { FC } from 'react';
@@ -155,7 +155,7 @@ export const DataAccessPage: FC = () => {
   const navigate = useNavigate();
 
   return (
-    <Page title={Messages.title} maxWidth="full" surface="canvas">
+    <AiPage title={Messages.title}>
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-data-access">
         <PageIntro>{Messages.intro}</PageIntro>
         <PageTabs<DataTab>
@@ -170,6 +170,6 @@ export const DataAccessPage: FC = () => {
         {active === 'quality' && <EvalsTab />}
         {active === 'rca' && <RcaTab />}
       </Stack>
-    </Page>
+    </AiPage>
   );
 };

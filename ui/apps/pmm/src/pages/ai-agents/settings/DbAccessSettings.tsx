@@ -158,7 +158,8 @@ export const DbAccessSettings: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                         component="code"
                         sx={{
                           fontFamily: 'Roboto Mono, monospace',
-                          fontSize: 13,
+                          fontSize: 14,
+                          color: 'text.primary',
                         }}
                       >
                         {r}

@@ -7,7 +7,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { Chip, EmptyState, Table, type MRT_ColumnDef } from '@percona/peak-ui';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import { useUser } from 'contexts/user';
 import { useAckAlert, useAlerts } from 'hooks/api/useAiControlPlane';
 import { aiAgentUrl, PMM_AI_SETTINGS_PATH } from 'lib/constants';
@@ -196,7 +196,7 @@ export const AlertsPage: FC = () => {
   );
 
   return (
-    <Page title={Messages.title} maxWidth="full" surface="canvas">
+    <AiPage title={Messages.title}>
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-alerts">
         <PageIntro>{Messages.intro}</PageIntro>
         <Stack
@@ -262,6 +262,6 @@ export const AlertsPage: FC = () => {
           }
         />
       </Stack>
-    </Page>
+    </AiPage>
   );
 };

@@ -10,7 +10,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { isTraceId } from 'api/agentRuns';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import { format } from 'date-fns';
 import { useAgentRunSpans } from 'hooks/api/useAgentRuns';
 import { PMM_AI_AGENT_RUNS_PATH } from 'lib/constants';
@@ -51,12 +51,7 @@ export const AgentRunPage: FC = () => {
   );
 
   return (
-    <Page
-      title={run ? `${run.agent} run` : Messages.run.title}
-      maxWidth="full"
-      surface="canvas"
-      hideTitle
-    >
+    <AiPage title={run ? `${run.agent} run` : Messages.run.title} hideTitle>
       <Stack sx={{ gap: 2, minWidth: 0 }}>
         <Link
           component={RouterLink}
@@ -67,7 +62,7 @@ export const AgentRunPage: FC = () => {
             alignItems: 'center',
             gap: 0.5,
             alignSelf: 'flex-start',
-            fontSize: 14,
+            fontSize: 15,
           }}
           data-testid="run-back"
         >
@@ -122,7 +117,7 @@ export const AgentRunPage: FC = () => {
           </>
         )}
       </Stack>
-    </Page>
+    </AiPage>
   );
 };
 

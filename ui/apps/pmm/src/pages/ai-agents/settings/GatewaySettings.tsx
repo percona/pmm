@@ -203,7 +203,7 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
                 variant="body2"
                 sx={{
                   fontFamily: 'Roboto Mono, monospace',
-                  fontSize: 13,
+                  fontSize: 14,
                   wordBreak: 'break-all',
                 }}
                 data-testid="ai-gateway-agent-url"

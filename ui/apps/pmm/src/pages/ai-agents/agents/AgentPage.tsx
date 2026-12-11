@@ -7,7 +7,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip, EmptyState, Tooltip } from '@percona/peak-ui';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import {
   useDataActions,
   useDbRoles,
@@ -268,7 +268,14 @@ const Identity: FC<{ agent: InventoryAgent }> = ({ agent }) => {
     <Stack sx={{ gap: 2.5 }} data-testid="ai-agent-identity">
       <Section>
         <Fact label={I.telemetry} help={I.telemetryHelp}>
-          <Box component="code" sx={{ fontFamily: 'Roboto Mono, monospace' }}>
+          <Box
+            component="code"
+            sx={{
+              fontFamily: 'Roboto Mono, monospace',
+              fontSize: 14,
+              color: 'text.primary',
+            }}
+          >
             {agent.name}
           </Box>
         </Fact>
@@ -408,12 +415,7 @@ export const AgentPage: FC = () => {
       : null;
 
   return (
-    <Page
-      title={agent?.name ?? name}
-      hideTitle
-      maxWidth="full"
-      surface="canvas"
-    >
+    <AiPage title={agent?.name ?? name} hideTitle>
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-agent-page">
         <Stack
           direction="row"
@@ -515,6 +517,6 @@ export const AgentPage: FC = () => {
           </>
         )}
       </Stack>
-    </Page>
+    </AiPage>
   );
 };

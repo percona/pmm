@@ -191,10 +191,10 @@ export const Pill: FC<{
       display: 'inline-flex',
       alignItems: 'center',
       gap: 0.5,
-      height: 22,
+      height: 24,
       px: 1,
       borderRadius: 999,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: 500,
       lineHeight: 1,
       whiteSpace: 'nowrap',
@@ -208,7 +208,7 @@ export const Pill: FC<{
       textOverflow: 'ellipsis',
     })}
   >
-    {Icon && <Icon sx={{ fontSize: 14, flexShrink: 0 }} />}
+    {Icon && <Icon sx={{ fontSize: 15, flexShrink: 0 }} />}
     <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
       {label}
     </Box>

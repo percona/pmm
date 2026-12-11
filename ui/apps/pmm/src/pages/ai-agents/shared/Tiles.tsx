@@ -61,14 +61,18 @@ export const KpiTile: FC<{
       </Typography>
       <Typography
         sx={{
-          fontSize: 20,
+          fontSize: 22,
           fontWeight: 600,
           lineHeight: 1.3,
           fontVariantNumeric: 'tabular-nums',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
-          color: tone ? `${tone}.main` : 'text.primary',
+          color: tone
+            ? theme.palette[tone][
+                theme.palette.mode === 'light' ? 'dark' : 'main'
+              ]
+            : 'text.primary',
         }}
       >
         {loading ? <Skeleton width="60%" /> : value}
@@ -137,7 +141,7 @@ export const SimpleTable = <T,>({
                 width: c.width,
                 color: 'text.secondary',
                 fontWeight: 600,
-                fontSize: 12,
+                fontSize: 14,
                 whiteSpace: 'nowrap',
               }}
             >

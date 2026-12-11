@@ -11,22 +11,27 @@ import { formatTime, recallColor, scoreColor } from '../aiAgents.utils';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
 
 const SQL_COLUMNS: MRT_ColumnDef<SqlScore>[] = [
-  { accessorKey: 'agent', header: Messages.evals.columns.agent },
+  { accessorKey: 'agent', header: Messages.evals.columns.agent, size: 140 },
   {
     accessorKey: 'promptVersion',
     header: Messages.evals.columns.promptVersion,
+    size: 110,
   },
-  { accessorKey: 'tool', header: Messages.evals.columns.tool },
+  { accessorKey: 'tool', header: Messages.evals.columns.tool, size: 150 },
   {
     accessorKey: 'queryid',
     header: Messages.evals.columns.queryid,
+    size: 180,
     Cell: ({ row: { original } }) => (
-      <Typography variant="caption">{original.queryid}</Typography>
+      <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+        {original.queryid}
+      </Typography>
     ),
   },
   {
     accessorKey: 'score',
     header: Messages.evals.columns.score,
+    size: 90,
     enableGlobalFilter: false,
     Cell: ({ row: { original } }) => (
       <Chip
@@ -40,17 +45,21 @@ const SQL_COLUMNS: MRT_ColumnDef<SqlScore>[] = [
   {
     accessorKey: 'meanMs',
     header: Messages.evals.columns.meanMs,
+    size: 110,
     enableGlobalFilter: false,
   },
   {
     accessorKey: 'calls',
     header: Messages.evals.columns.calls,
+    size: 76,
     enableGlobalFilter: false,
   },
   {
     id: 'reasons',
     accessorFn: ({ reasons }) => reasons.join('; '),
     header: Messages.evals.columns.reasons,
+    size: 180,
+    grow: true,
     Cell: ({ cell }) => (
       <Typography variant="body2" color="text.secondary">
         {cell.getValue<string>() || Messages.evals.noReasons}
@@ -64,7 +73,17 @@ const RecallSummary: FC<{ recall: RecallSample | null }> = ({ recall }) =>
     <Stack sx={{ gap: 0.5 }}>
       <Typography
         variant="h4"
-        color={`${recallColor(recall.recallAt10)}.main`}
+        sx={(theme) => {
+          const tone = recallColor(recall.recallAt10);
+          return {
+            color:
+              tone === 'default'
+                ? 'text.primary'
+                : theme.palette[tone][
+                    theme.palette.mode === 'light' ? 'dark' : 'light'
+                  ],
+          };
+        }}
         data-testid="ai-eval-recall"
       >
         {Messages.evals.recallValue(recall.recallAt10)}
@@ -109,6 +128,7 @@ export const EvalsTab: FC = () => {
           }
           noDataMessage={Messages.evals.sqlEmpty}
           enableColumnActions={false}
+          layoutMode="grid"
         />
       </Box>
       <Box component="section">

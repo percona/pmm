@@ -114,6 +114,15 @@ describe('AgentRunsPage', () => {
     expect(screen.getByTestId('runs-kpi-problems')).toHaveTextContent('1');
   });
 
+  it('links to the AI overview dashboard', async () => {
+    renderPage();
+
+    expect(await screen.findByTestId('runs-dashboard-link')).toHaveAttribute(
+      'href',
+      '/graph/d/ai-agents-overview'
+    );
+  });
+
   it('opens a run', async () => {
     renderPage();
 

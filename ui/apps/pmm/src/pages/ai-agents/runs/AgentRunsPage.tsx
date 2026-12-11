@@ -12,7 +12,7 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import { format, isToday } from 'date-fns';
 import { RUN_RANGES, RUNS_LIMIT, useAgentRuns } from 'hooks/api/useAgentRuns';
 import { AI_DASHBOARD_UIDS, agentRunUrl, aiDashboardUrl } from 'lib/constants';
@@ -42,7 +42,7 @@ const needsAttention = (run: AgentRunSummary) =>
 
 // The chat button floats over the bottom right corner, so the last column keeps clear of it.
 const COLUMNS =
-  '84px minmax(132px, 1.2fr) minmax(136px, 1.7fr) minmax(104px, 1.1fr) 112px 68px 132px';
+  '88px minmax(132px, 1.1fr) minmax(136px, 1.6fr) minmax(104px, 1.1fr) 136px 72px 140px';
 const ROW_PX = { pl: 2, pr: 7 };
 
 /** Who the run was for: the end user an agent acted for, or the developer driving a coding agent. */
@@ -94,7 +94,7 @@ export const AgentRunsPage: FC = () => {
   const theme = useTheme();
 
   return (
-    <Page title={Messages.list.title} maxWidth="full" surface="canvas">
+    <AiPage title={Messages.list.title}>
       <Stack sx={{ gap: 2.5, minWidth: 0 }}>
         <PageIntro
           links={
@@ -285,7 +285,7 @@ export const AgentRunsPage: FC = () => {
               borderBottom: 1,
               borderColor: 'divider',
               color: 'text.primary',
-              fontSize: 14,
+              fontSize: 15,
               fontWeight: 500,
             }}
           >
@@ -339,7 +339,7 @@ export const AgentRunsPage: FC = () => {
           )}
         </Box>
       </Stack>
-    </Page>
+    </AiPage>
   );
 };
 
@@ -514,7 +514,7 @@ const RunRow: FC<{ run: AgentRunSummary; maxDuration: number }> = ({
           />
         )}
         {!run.tools.length && !run.subagents.length && (
-          <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
             {Messages.list.noTools}
           </Typography>
         )}

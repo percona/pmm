@@ -57,8 +57,10 @@ const CopyBlock: FC<{ label: string; text: string; testId: string }> = ({
           maxHeight: 260,
           overflow: 'auto',
           bgcolor: 'action.hover',
+          border: 1,
+          borderColor: 'divider',
           borderRadius: 1,
-          fontSize: 12,
+          fontSize: 13.5,
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-all',
         }}

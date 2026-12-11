@@ -228,7 +228,7 @@ export const StepTimeline: FC<{
               textTransform: 'none',
               py: 0.25,
               px: 1.25,
-              fontSize: 13,
+              fontSize: 14,
             },
           }}
         >
@@ -266,7 +266,7 @@ export const StepTimeline: FC<{
           py: 1,
           alignItems: 'end',
           color: 'text.secondary',
-          fontSize: 12,
+          fontSize: 13,
           borderBottom: 1,
           borderColor: 'divider',
         }}
@@ -408,7 +408,7 @@ const StepRow: FC<{
       <Typography
         variant="caption"
         sx={{
-          color: 'text.disabled',
+          color: 'text.secondary',
           textAlign: 'right',
           fontVariantNumeric: 'tabular-nums',
         }}
@@ -602,7 +602,7 @@ const StepRow: FC<{
           variant="body2"
           sx={{
             fontVariantNumeric: 'tabular-nums',
-            color: tokens ? 'text.primary' : 'text.disabled',
+            color: tokens ? 'text.primary' : 'text.secondary',
           }}
         >
           {tokens ? formatTokens(tokens) : '—'}

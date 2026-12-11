@@ -83,7 +83,13 @@ export const PageIntro: FC<{ children: ReactNode; links?: ReactNode }> = ({
   links,
 }) => {
   const intro = (
-    <Typography sx={{ color: 'text.secondary', maxWidth: 900 }}>
+    <Typography
+      sx={{
+        color: 'text.secondary',
+        maxWidth: 900,
+        ...(links && { flex: '1 1 480px' }),
+      }}
+    >
       {children}
     </Typography>
   );
@@ -147,8 +153,7 @@ export const KindChip: FC<{
       sx={
         dense
           ? {
-              height: 20,
-              fontSize: 11,
+              height: 22,
               flexShrink: 0,
               '& .MuiChip-label': { px: 0.75 },
             }
@@ -174,8 +179,7 @@ export const DoorChip: FC<{
       sx={{
         ...(on ? {} : { color: 'text.secondary', borderStyle: 'dashed' }),
         ...(dense && {
-          height: 20,
-          fontSize: 11,
+          height: 22,
           '& .MuiChip-label': { px: 0.75 },
         }),
       }}
@@ -274,7 +278,7 @@ export const AdminOnly: FC<{ children?: ReactNode }> = ({ children }) => (
     sx={{ gap: 0.75, alignItems: 'center', color: 'text.secondary' }}
     data-testid="ai-admin-only"
   >
-    <LockOutlined sx={{ fontSize: 16 }} />
+    <LockOutlined sx={{ fontSize: 18 }} />
     <Typography variant="body2">{children ?? Shared.adminOnly}</Typography>
   </Stack>
 );
@@ -355,7 +359,8 @@ export const Mono: FC<{ children: ReactNode; wrap?: boolean }> = ({
     component="code"
     sx={{
       fontFamily: 'Roboto Mono, monospace',
-      fontSize: 12.5,
+      fontSize: 14,
+      color: 'text.primary',
       ...(wrap
         ? { wordBreak: 'break-word', whiteSpace: 'pre-wrap' }
         : {

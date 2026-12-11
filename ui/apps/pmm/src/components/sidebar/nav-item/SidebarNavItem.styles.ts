@@ -53,15 +53,17 @@ export const getStyles = (
   listItemButton: {
     px: 2,
   },
+  // A run of items under a heading reads as a group: the Figma list subheader, with room above it.
   textOnly: {
     m: 0,
     pl: 3,
+    pt: 2,
+    pb: 0.5,
 
     [`.${listItemTextClasses.primary}`]: {
+      ...theme.typography.overline,
       fontSize: 12,
-      fontWeight: 500,
       color: theme.palette.text.secondary,
-      fontFamily: theme.typography.body1.fontFamily,
     },
 
     [`.${listItemTextClasses.secondary}`]: {

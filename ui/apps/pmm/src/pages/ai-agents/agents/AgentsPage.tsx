@@ -12,7 +12,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { EmptyState, Table, type MRT_ColumnDef } from '@percona/peak-ui';
-import { Page } from 'components/page';
+import { AiPage } from '../shared/AiPage';
 import { useUser } from 'contexts/user';
 import { useInventory } from 'hooks/api/useAiControlPlane';
 import { useIdentities } from 'hooks/api/useAiGovernance';
@@ -119,7 +119,7 @@ export const AgentsPage: FC = () => {
       {
         accessorKey: 'name',
         header: Messages.columns.name,
-        size: 190,
+        size: 160,
         grow: true,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }} title={original.description || undefined}>
@@ -159,7 +159,7 @@ export const AgentsPage: FC = () => {
         id: 'doors',
         accessorFn: (a) => Number(a.doors.gateway) + Number(a.doors.database),
         header: Messages.columns.doors,
-        size: 162,
+        size: 174,
         grow: false,
         Cell: ({ row: { original } }) => (
           <Stack sx={{ gap: 0.5, alignItems: 'flex-start' }}>
@@ -182,7 +182,7 @@ export const AgentsPage: FC = () => {
         id: 'framework',
         accessorFn: (a) => a.framework,
         header: Messages.columns.framework,
-        size: 140,
+        size: 180,
         grow: true,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }}>
@@ -212,13 +212,13 @@ export const AgentsPage: FC = () => {
       numberColumn<InventoryAgent>({
         accessorKey: 'runs',
         header: Messages.columns.runs,
-        size: 76,
+        size: 70,
         Cell: ({ row: { original } }) => formatCount(original.runs),
       }),
       numberColumn<InventoryAgent>({
         accessorKey: 'errorRate',
         header: Messages.columns.errorRate,
-        size: 76,
+        size: 70,
         Cell: ({ row: { original } }) => (
           <Box
             component="span"
@@ -231,7 +231,7 @@ export const AgentsPage: FC = () => {
       numberColumn<InventoryAgent>({
         accessorKey: 'costUsd',
         header: Messages.columns.cost,
-        size: 84,
+        size: 100,
         Cell: ({ row: { original } }) => (
           <Box>
             {formatUsd(original.costUsd)}
@@ -279,7 +279,7 @@ export const AgentsPage: FC = () => {
   );
 
   return (
-    <Page title={Messages.title} maxWidth="full" surface="canvas">
+    <AiPage title={Messages.title}>
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-agents-inventory">
         <Stack
           direction="row"
@@ -487,6 +487,6 @@ export const AgentsPage: FC = () => {
       {claiming && (
         <ClaimDialog agent={claiming} onClose={() => setClaiming(null)} />
       )}
-    </Page>
+    </AiPage>
   );
 };
