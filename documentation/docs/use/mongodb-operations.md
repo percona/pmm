@@ -190,13 +190,14 @@ All nodes in one install must run the same OS, because PMM doesn't start an inst
 
 #### Reduce security exposure
 
-During the install, `mongod` runs without authentication until the final step, when PMM turns authentication on for each node. Until then, any host that can reach the MongoDB port on a node can connect without credentials, and any user it creates keeps working after authentication is on.
+Starting with PMM 3.12.0, PMM starts `mongod` on every node with authentication and the keyfile on from its first start. It forms the replica set and creates the users from one node, connecting to that node's `mongod` over `127.0.0.1` only.
 
-To reduce this risk:
+To reduce the exposure further:
 
 - Make sure the nodes aren't reachable from untrusted networks before you start the install.
 - Keep the default **Listen on** setting. By default, each member listens only on its own address and on `127.0.0.1`. Listen on all interfaces only if you need it.
-- Don't turn off Operations for MongoDB or restart PMM Server while an install is running. If the install stops, `mongod` stays without authentication until the install resumes.
+
+In PMM 3.11.0 and earlier, `mongod` runs without authentication until the last install step. While an install is running on those versions, don't turn off Operations for MongoDB or restart PMM Server. If the install stops, `mongod` stays without authentication until the install resumes.
 
 ### Run the install
 
@@ -222,7 +223,7 @@ Once your nodes pass the checks and you've reduced the security exposure, you're
     !!! warning "Save the generated password"
         PMM shows a generated password only once and deletes its copy after it creates the user. Save the password before you close the confirmation screen.
 
-5. Track progress in **MongoDB > Operations > Automations**. On the **Installs** tab, expand your install to see the status of each node. The newest installs are at the top. When all nodes finish, PMM forms the replica set, creates the users, and turns on authentication.
+5. Track progress in **MongoDB > Operations > Automations**. On the **Installs** tab, expand your install to see the status of each node. The newest installs are at the top. When all nodes finish, PMM forms the replica set and creates the users.
 
 PMM installs on all nodes in parallel, so the install takes a few minutes in total, mostly for downloading packages. When it finishes, the replica set appears on the **Fleet** page and PMM starts monitoring it.
 

@@ -546,8 +546,7 @@ type ListBootstrapRunsOKBodyRunsItems0 struct {
 	// Every host's progress, in the order the run was created with.
 	Hosts []*ListBootstrapRunsOKBodyRunsItems0HostsItems0 `json:"hosts"`
 
-	// The run-level steps (rs.initiate, creating PMM's monitoring user) -- see
-	// BootstrapStep's own doc comment for why these share its shape.
+	// The run-level steps, such as forming the replica set and creating its users.
 	RunSteps []*ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 `json:"run_steps"`
 
 	// Set when the run itself failed outside any single step -- e.g. PMM Extensions
@@ -799,16 +798,8 @@ type ListBootstrapRunsOKBodyRunsItems0HostsItems0 struct {
 	// "pending" unless the run actually rolls this host back.
 	RollbackSteps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 `json:"rollback_steps"`
 
-	// This host's post-install steps, dispatched only once every run-level step has
-	// succeeded -- e.g. enabling MongoDB authorization once the run's own
-	// create_pmm_monitoring_user step has created the first user. See
-	// om_bootstrap's own HostBootstrapState doc comment for why these are a
-	// distinct phase from `steps` rather than appended to them.
-	//
-	// The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
-	// dispatches it. It stays "pending" until the run itself has succeeded, then
-	// "running" until PMM's inventory app notices the registered service, then
-	// "succeeded".
+	// Post-install steps, run once every run-level step succeeds; the last, "confirm_monitoring",
+	// is PMM's own wait for the service to reach its inventory.
 	FinalizeSteps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 `json:"finalize_steps"`
 }
 
@@ -1050,9 +1041,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 BootstrapStep is
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1104,9 +1093,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 BootstrapStep is
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1158,9 +1145,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 BootstrapStep is one ste
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1212,9 +1197,7 @@ ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 BootstrapStep is one step's prog
 swagger:model ListBootstrapRunsOKBodyRunsItems0RunStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own

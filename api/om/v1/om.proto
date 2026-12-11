@@ -934,7 +934,8 @@ message TriggerHostBootstrapRequest {
   // named gets the same default, rather than its proto3 zero value; see
   // BootstrapMemberConfig.priority. A key outside node_ids is rejected.
   map<string, BootstrapMemberConfig> member_configs = 10;
-  // MongoDB administrator to create with the root role; empty creates none.
+  // MongoDB administrator to create with the root role and keep; empty uses a
+  // temporary one that the install drops.
   string admin_username = 11 [(validate.rules).string = {
     max_len: 64
     pattern: "^[A-Za-z0-9._@-]*$"
@@ -969,10 +970,8 @@ message BootstrapMemberConfig {
   // Whether this member is hidden from client read preference and
   // db.hello()'s own output.
   bool hidden = 3;
-  // Seconds this member's data intentionally lags the primary
-  // (secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and
-  // votes off whenever this is nonzero -- TriggerHostBootstrap rejects a
-  // request that sets this without also setting those.
+  // Seconds this member's data lags the primary (secondaryDelaySecs), 0 for
+  // none; a nonzero value needs priority 0 and votes off.
   uint32 delay_secs = 4;
   // The interface(s) this member's mongod listens on, overriding the run-level
   // bind_ip for this host alone. Unset keeps the run's value.
@@ -1000,9 +999,7 @@ message TriggerHostBootstrapResponse {
 // same way om_bootstrap's own StepRecord is (see its doc comment): none of
 // the three contexts needs a field the others don't.
 message BootstrapStep {
-  // The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-  // fixed enum -- the step list itself is per-strategy (only "packages" exists
-  // yet) and per-spec, so a reader renders whatever names actually came back.
+  // The step's name, such as "pre_check" or "initiate_replica_set".
   string name = 1;
   // "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
   // StepStatus values, passed through verbatim rather than re-enumerated here,
@@ -1025,16 +1022,8 @@ message BootstrapHost {
   // om_bootstrap's own HostBootstrapState doc comment. Every entry stays
   // "pending" unless the run actually rolls this host back.
   repeated BootstrapStep rollback_steps = 3;
-  // This host's post-install steps, dispatched only once every run-level step has
-  // succeeded -- e.g. enabling MongoDB authorization once the run's own
-  // create_pmm_monitoring_user step has created the first user. See
-  // om_bootstrap's own HostBootstrapState doc comment for why these are a
-  // distinct phase from `steps` rather than appended to them.
-  //
-  // The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
-  // dispatches it. It stays "pending" until the run itself has succeeded, then
-  // "running" until PMM's inventory app notices the registered service, then
-  // "succeeded".
+  // Post-install steps, run once every run-level step succeeds; the last, "confirm_monitoring",
+  // is PMM's own wait for the service to reach its inventory.
   repeated BootstrapStep finalize_steps = 4;
 }
 
@@ -1056,8 +1045,7 @@ message GetBootstrapRunResponse {
   string status = 2;
   // Every host's progress, in the order the run was created with.
   repeated BootstrapHost hosts = 3;
-  // The run-level steps (rs.initiate, creating PMM's monitoring user) -- see
-  // BootstrapStep's own doc comment for why these share its shape.
+  // The run-level steps, such as forming the replica set and creating its users.
   repeated BootstrapStep run_steps = 4;
   // Set when the run itself failed outside any single step -- e.g. PMM Extensions
   // rejected the request before planning anything.

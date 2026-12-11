@@ -401,17 +401,7 @@ export const BOOTSTRAP_STEP_LABEL: Record<OmBootstrapStepStatus, string> = {
   skipped: 'Skipped',
 };
 
-/**
- * What an install step does, keyed by the step's name on the wire.
- *
- * PMM Extensions owns the list (om_bootstrap's packages strategy plans the forward,
- * run-level, finalize and rollback steps), plus `confirm_monitoring`, which pmm-managed
- * synthesizes itself. A step this map does not know - one PMM Extensions added
- * since - shows its raw key through {@link bootstrapStepLabel} rather than nothing.
- *
- * Phrased as what is happening, so one label reads both as a matrix row and in
- * the running summary ("Step 3 of 11: Installing packages on 3 nodes").
- */
+/** What an install step does, keyed by its name on the wire. */
 export const BOOTSTRAP_STEP_NAME_LABEL: Record<string, string> = {
   pre_check: 'Checking the node',
   configure_repository: 'Configuring the Percona repository',
@@ -420,10 +410,7 @@ export const BOOTSTRAP_STEP_NAME_LABEL: Record<string, string> = {
   configure_mongod: 'Configuring mongod',
   start_service: 'Starting mongod',
   verify: 'Verifying mongod',
-  rs_initiate: 'Initiating the replica set',
-  create_admin_user: 'Creating the administrator user',
-  create_pmm_monitoring_user: 'Creating the PMM monitoring user',
-  enable_auth: 'Enabling authentication',
+  initiate_replica_set: 'Forming the replica set and creating users',
   confirm_monitoring: 'Confirming PMM monitoring',
   stop_service: 'Stopping mongod',
   remove_config: 'Removing the configuration',

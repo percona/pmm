@@ -92,7 +92,7 @@ func nextRollbackAction(host extensionsBootstrapHost) *stepAction {
 	return nil
 }
 
-// nextRunStepAction waits for every host to succeed: run-level steps such as rs.initiate need every member up.
+// nextRunStepAction waits for every host to succeed: forming the replica set needs every member up.
 func nextRunStepAction(run extensionsBootstrapRun) *stepAction {
 	for _, host := range run.Hosts {
 		if !hostSucceeded(host) {
@@ -133,8 +133,8 @@ func runStepsSucceeded(run extensionsBootstrapRun) bool {
 	return true
 }
 
-// hostExhaustedRetries counts finalize steps too: a host installed without authorization enabled is as
-// unusable as one that never finished installing.
+// hostExhaustedRetries counts finalize steps too: a host whose post-install steps failed is as unusable as
+// one that never finished installing.
 func hostExhaustedRetries(host extensionsBootstrapHost) bool {
 	return slices.ContainsFunc(host.Steps, exhausted) || slices.ContainsFunc(host.FinalizeSteps, exhausted)
 }
@@ -252,16 +252,13 @@ func runStep(run extensionsBootstrapRun, name string) (extensionsBootstrapStep, 
 	return run.RunSteps[i], true
 }
 
-// adminPasswordSpent reports whether a run that planned create_admin_user can no longer dispatch it.
+// adminPasswordSpent reports whether a run can no longer dispatch the step that uses its administrator password.
 func adminPasswordSpent(run extensionsBootstrapRun) bool {
-	step, ok := runStep(run, createAdminUserStep)
-	if !ok {
-		return false
-	}
 	if run.Status != bootstrapRunRunning || runIsRollingBack(run) {
 		return true
 	}
-	return step.Status == bootstrapStepSucceeded || step.Status == bootstrapStepSkipped
+	step, ok := runStep(run, initiateReplicaSetStep)
+	return ok && (step.Status == bootstrapStepSucceeded || step.Status == bootstrapStepSkipped)
 }
 
 func runRollbackDone(run extensionsBootstrapRun) bool {
