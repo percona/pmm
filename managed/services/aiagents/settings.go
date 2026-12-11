@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -33,6 +34,8 @@ import (
 const (
 	alertsSetting = "alerts"
 	exportSetting = "export"
+
+	errorDetailMax = 300
 
 	exportFormatJSON      = "json"
 	exportFormatSplunkHEC = "splunk_hec"
@@ -49,7 +52,7 @@ type AlertSettings struct {
 }
 
 func defaultAlertSettings() AlertSettings {
-	return AlertSettings{BudgetPercent: 80, ErrorRatePercent: 20, MinRuns: 5, WindowMinutes: 15, NewAgents: true, BlockedCalls: true}
+	return AlertSettings{BudgetPercent: 80, ErrorRatePercent: 20, MinRuns: 5, WindowMinutes: 15, NewAgents: true, BlockedCalls: true} //nolint:mnd
 }
 
 func (a AlertSettings) validate() error {
@@ -87,7 +90,8 @@ func defaultExportSettings() ExportSettings {
 // alertSettings returns the stored alert settings, or the defaults.
 func (s *Service) alertSettings() AlertSettings {
 	a := defaultAlertSettings()
-	if _, err := models.GetAIAgentSetting(s.db.Querier, alertsSetting, &a); err != nil {
+	_, err := models.GetAIAgentSetting(s.db.Querier, alertsSetting, &a)
+	if err != nil {
 		s.l.Warnf("Failed to read the alert settings: %v.", err)
 		return defaultAlertSettings()
 	}
@@ -103,7 +107,8 @@ func (s *Service) exportSettings() ExportSettings {
 		return *cached
 	}
 	e := defaultExportSettings()
-	if _, err := models.GetAIAgentSetting(s.db.Querier, exportSetting, &e); err != nil {
+	_, err := models.GetAIAgentSetting(s.db.Querier, exportSetting, &e)
+	if err != nil {
 		s.l.Warnf("Failed to read the export settings: %v.", err)
 		return ExportSettings{}
 	}
@@ -121,7 +126,8 @@ func (s *Service) storeExportSettings(e ExportSettings) error {
 		return err
 	}
 	stored.Token = enc
-	if err := models.SetAIAgentSetting(s.db.Querier, exportSetting, stored); err != nil {
+	err = models.SetAIAgentSetting(s.db.Querier, exportSetting, stored)
+	if err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -143,7 +149,8 @@ func validateMaskingRules(rules []models.AIMaskingRule) error {
 		if r.Pattern == "" {
 			return fmt.Errorf("content.masking_rules[%d] (%s): pattern is required", i, r.Name)
 		}
-		if _, err := regexp.Compile(r.Pattern); err != nil {
+		_, err := regexp.Compile(r.Pattern)
+		if err != nil {
 			return fmt.Errorf("content.masking_rules[%d] (%s): %w", i, r.Name, err)
 		}
 	}
@@ -175,10 +182,13 @@ func (s *Service) gatewaySection(ctx context.Context) map[string]any {
 	status := map[string]any{"reachable": false, "models": []string{}, "error": nil}
 	if url == "" {
 		status["error"] = "no gateway: set its URL and admin key"
-	} else if ms, err := s.gw.Models(ctx); err == nil {
-		status["reachable"], status["models"] = true, nonNilStrings(ms)
 	} else {
-		status["error"] = truncate(err.Error(), 300)
+		ms, err := s.gw.Models(ctx)
+		if err == nil {
+			status["reachable"], status["models"] = true, nonNilStrings(ms)
+		} else {
+			status["error"] = truncate(err.Error(), errorDetailMax)
+		}
 	}
 	view["status"] = status
 	return view
@@ -245,7 +255,7 @@ func (s *Service) getSettings(w http.ResponseWriter, r *http.Request, _ []string
 	writeJSON(w, http.StatusOK, v)
 }
 
-// gatewayUpdate changes the gateway; nil fields stay as they are. master_key is the old name of admin_key.
+// gatewayUpdate changes the gateway; nil fields stay as they are, and MasterKey is the old name of AdminKey.
 type gatewayUpdate struct {
 	URL       *string `json:"url"`
 	AdminKey  *string `json:"admin_key"`
@@ -279,8 +289,8 @@ type httpError struct {
 
 func (e *httpError) Error() string { return e.msg }
 
-func badRequest(format string, args ...any) error {
-	return &httpError{status: http.StatusBadRequest, msg: fmt.Sprintf(format, args...)}
+func badRequest(msg string) error {
+	return &httpError{status: http.StatusBadRequest, msg: msg}
 }
 
 func writeErr(w http.ResponseWriter, err error) {
@@ -291,105 +301,131 @@ func writeErr(w http.ResponseWriter, err error) {
 	writeError(w, http.StatusInternalServerError, err.Error())
 }
 
+// parsedSettings is a settings update checked and merged onto the stored settings, before anything is saved.
+type parsedSettings struct {
+	alerts     AlertSettings
+	content    models.AIContentPolicy
+	oldContent models.AIContentPolicy
+	export     ExportSettings
+}
+
+func (s *Service) parseSettingsUpdate(body *settingsUpdate) (*parsedSettings, error) {
+	p := &parsedSettings{alerts: s.alertSettings(), export: s.exportSettings()}
+	if len(body.Alerts) > 0 {
+		err := json.Unmarshal(body.Alerts, &p.alerts)
+		if err != nil {
+			return nil, badRequest("alerts: " + err.Error())
+		}
+		err = p.alerts.validate()
+		if err != nil {
+			return nil, badRequest(err.Error())
+		}
+	}
+	var err error
+	p.content, err = models.GetAIContentPolicy(s.db.Querier)
+	if err != nil {
+		return nil, err
+	}
+	p.oldContent = p.content
+	if len(body.Content) > 0 {
+		err = json.Unmarshal(body.Content, &p.content)
+		if err != nil {
+			return nil, badRequest("content: " + err.Error())
+		}
+		err = validateMaskingRules(p.content.MaskingRules)
+		if err != nil {
+			return nil, badRequest(err.Error())
+		}
+	}
+	if body.Export != nil {
+		p.export, err = applyExportUpdate(p.export, body.Export)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return p, nil
+}
+
 // putSettings applies a partial update: only the sections in the body change, and inside a section only its fields
 // in the body. Secrets are write-only: an empty admin_key or token keeps the stored one.
 func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, _ []string) {
 	var body settingsUpdate
-	if err := readJSON(r, &body); err != nil {
+	err := readJSON(r, &body)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
 	s.changeMu.Lock()
 	defer s.changeMu.Unlock()
-	actor := s.actor(r)
-
-	alerts := s.alertSettings()
-	if len(body.Alerts) > 0 {
-		if err := json.Unmarshal(body.Alerts, &alerts); err != nil {
-			writeError(w, http.StatusBadRequest, "alerts: "+err.Error())
-			return
-		}
-		if err := alerts.validate(); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-	}
-	content, err := models.GetAIContentPolicy(s.db.Querier)
+	err = s.saveSettings(context.WithoutCancel(r.Context()), r, &body)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	oldContent := content
-	if len(body.Content) > 0 {
-		if err := json.Unmarshal(body.Content, &content); err != nil {
-			writeError(w, http.StatusBadRequest, "content: "+err.Error())
-			return
-		}
-		if err := validateMaskingRules(content.MaskingRules); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-	}
-	export := s.exportSettings()
-	if body.Export != nil {
-		if export, err = applyExportUpdate(export, body.Export); err != nil {
-			writeErr(w, err)
-			return
-		}
-	}
-
-	if body.Gateway != nil {
-		if err := s.changeGateway(ctx, r, actor, body.Gateway); err != nil {
-			writeErr(w, err)
-			return
-		}
-	}
-	if len(body.Alerts) > 0 {
-		if err := models.SetAIAgentSetting(s.db.Querier, alertsSetting, alerts); err != nil {
-			writeErr(w, err)
-			return
-		}
-		s.audit(actor, "*", "settings.alerts", "", "ok", alerts) //nolint:contextcheck
-	}
-	if body.Export != nil {
-		if err := s.storeExportSettings(export); err != nil {
-			writeErr(w, err)
-			return
-		}
-		s.audit(actor, "*", "settings.export", "", "ok", map[string]any{ //nolint:contextcheck
-			"webhook_url": export.WebhookURL, "format": export.Format, "token_set": export.Token != "", "events": export.Events,
-		})
-	}
-	if len(body.Content) > 0 {
-		if err := models.SetAIAgentSetting(s.db.Querier, models.AIContentPolicySetting, content); err != nil {
-			writeErr(w, err)
-			return
-		}
-		result := "ok"
-		detail := map[string]any{"store_content": content.StoreContent, "masking_rules": len(content.MaskingRules)}
-		if contentChanged(oldContent, content) {
-			if err := s.applyContentPolicy(); err != nil {
-				result = "error"
-				detail["error"] = truncate(err.Error(), 300)
-			}
-		}
-		s.audit(actor, "*", "settings.content", "", result, detail) //nolint:contextcheck
-	}
-	if body.Database != nil {
-		if err := s.mergeDBAccess(body.Database); err != nil {
-			writeErr(w, err)
-			return
-		}
-		s.audit(actor, "*", "db_access", "", "ok", nil) //nolint:contextcheck
-	}
 	s.getSettings(w, r, nil)
 }
 
-func contentChanged(a, b models.AIContentPolicy) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return string(x) != string(y)
+func (s *Service) saveSettings(ctx context.Context, r *http.Request, body *settingsUpdate) error {
+	p, err := s.parseSettingsUpdate(body)
+	if err != nil {
+		return err
+	}
+	actor := s.actor(r)
+	if body.Gateway != nil {
+		err = s.changeGateway(ctx, r, actor, body.Gateway)
+		if err != nil {
+			return err
+		}
+	}
+	if len(body.Alerts) > 0 {
+		err = models.SetAIAgentSetting(s.db.Querier, alertsSetting, p.alerts)
+		if err != nil {
+			return err
+		}
+		s.audit(actor, "*", "settings.alerts", "", "ok", p.alerts) //nolint:contextcheck
+	}
+	if body.Export != nil {
+		err = s.storeExportSettings(p.export)
+		if err != nil {
+			return err
+		}
+		s.audit(actor, "*", "settings.export", "", "ok", map[string]any{ //nolint:contextcheck
+			"webhook_url": p.export.WebhookURL, "format": p.export.Format, "token_set": p.export.Token != "", "events": p.export.Events,
+		})
+	}
+	if len(body.Content) > 0 {
+		err = s.saveContentPolicy(actor, p.oldContent, p.content) //nolint:contextcheck
+		if err != nil {
+			return err
+		}
+	}
+	if body.Database != nil {
+		err = s.mergeDBAccess(body.Database)
+		if err != nil {
+			return err
+		}
+		s.audit(actor, "*", "db_access", "", "ok", nil) //nolint:contextcheck
+	}
+	return nil
+}
+
+// saveContentPolicy stores the policy and, when it changed, has the collector enforce it.
+func (s *Service) saveContentPolicy(actor string, old, content models.AIContentPolicy) error {
+	err := models.SetAIAgentSetting(s.db.Querier, models.AIContentPolicySetting, content)
+	if err != nil {
+		return err
+	}
+	result := "ok"
+	detail := map[string]any{"store_content": content.StoreContent, "masking_rules": len(content.MaskingRules)}
+	if !reflect.DeepEqual(old, content) {
+		err = s.applyContentPolicy()
+		if err != nil {
+			result = "error"
+			detail["error"] = truncate(err.Error(), errorDetailMax)
+		}
+	}
+	s.audit(actor, "*", "settings.content", "", result, detail)
+	return nil
 }
 
 // applyContentPolicy rewrites the OTEL collector's config, which carries the policy, and restarts the collector.
@@ -435,74 +471,112 @@ func applyExportUpdate(e ExportSettings, u *exportUpdate) (ExportSettings, error
 	return e, nil
 }
 
+// gatewayTarget is the gateway an update asks for.
+type gatewayTarget struct {
+	url, key, public string
+}
+
+// resolveGatewayUpdate merges an update onto the current gateway: a key left out stays when the URL stays.
+func resolveGatewayUpdate(oldURL, oldKey, oldPublic string, u *gatewayUpdate) (gatewayTarget, error) {
+	t := gatewayTarget{url: oldURL, public: oldPublic}
+	if u.URL != nil {
+		t.url = strings.TrimRight(strings.TrimSpace(*u.URL), "/")
+	}
+	for _, k := range []*string{u.AdminKey, u.MasterKey} {
+		if k != nil && *k != "" {
+			t.key = *k
+		}
+	}
+	if t.key == "" && t.url == oldURL {
+		t.key = oldKey
+	}
+	if u.PublicURL != nil {
+		t.public = strings.TrimRight(strings.TrimSpace(*u.PublicURL), "/")
+		if t.public != "" && !validHTTPURL(t.public) {
+			return t, badRequest("gateway.public_url must be an http or https URL")
+		}
+	}
+	if t.url != "" && (!validHTTPURL(t.url) || t.key == "") {
+		return t, badRequest("the gateway needs its URL and its admin (master) key")
+	}
+	return t, nil
+}
+
+// dropAgentKeys deletes the agents' keys on the gateway PMM leaves, and forgets them.
+func (s *Service) dropAgentKeys(ctx context.Context, oldURL string) error {
+	agents, err := models.ListAIAgents(s.db.Querier)
+	if err != nil {
+		return err
+	}
+	for _, a := range agents {
+		if oldURL != "" {
+			err = s.gw.DeleteKey(ctx, a.Name)
+			if err != nil {
+				s.l.Warnf("Could not delete %s's key on the old gateway: %v.", a.Name, err)
+			}
+		}
+		err = models.SetAIAgentLLMKey(s.db.Querier, a.Name, "")
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// moveAssistant points the PMM Assistant's models from the old gateway to the new one.
+func (s *Service) moveAssistant(ctx context.Context, r *http.Request, oldURL, url string) []string {
+	a, _ := models.FindAIAgent(s.db.Querier, "pmm-assistant")
+	if a == nil {
+		return nil
+	}
+	k, err := s.ensureKey(ctx, a.Name)
+	var moved []string
+	if err == nil {
+		moved, err = repointAssistant(ctx, authHeaders(r), []string{oldURL}, url, k)
+	}
+	if err != nil {
+		s.l.Warnf("Could not move the PMM Assistant's models: %v.", err)
+	}
+	return moved
+}
+
 // changeGateway points PMM at another gateway, or changes its key or public URL. A new URL or key is checked first;
 // agents then get keys on the new gateway, and the old one keeps none, so only one gateway serves the agents.
 func (s *Service) changeGateway(ctx context.Context, r *http.Request, actor string, u *gatewayUpdate) error {
 	s.mu.RLock()
-	old := s.settings
+	oldPublic := s.settings.PublicURL
 	s.mu.RUnlock()
 	oldURL, oldKey := s.activeGateway()
-
-	newURL := oldURL
-	if u.URL != nil {
-		newURL = strings.TrimRight(strings.TrimSpace(*u.URL), "/")
-	}
-	key := ""
-	for _, k := range []*string{u.AdminKey, u.MasterKey} {
-		if k != nil && *k != "" {
-			key = *k
-		}
-	}
-	if key == "" && newURL == oldURL {
-		key = oldKey
-	}
-	public := old.PublicURL
-	if u.PublicURL != nil {
-		public = strings.TrimRight(strings.TrimSpace(*u.PublicURL), "/")
-		if public != "" && !validHTTPURL(public) {
-			return badRequest("gateway.public_url must be an http or https URL")
-		}
-	}
-	if newURL != "" && (!validHTTPURL(newURL) || key == "") {
-		return badRequest("the gateway needs its URL and its admin (master) key")
+	t, err := resolveGatewayUpdate(oldURL, oldKey, oldPublic, u)
+	if err != nil {
+		return err
 	}
 
 	var ms []string
 	var mcp map[string]bool
-	if newURL != "" && (newURL != oldURL || key != oldKey) {
-		probe := NewGateway(newURL, key)
-		var err error
-		if ms, err = probe.Models(ctx); err != nil {
+	if t.url != "" && (t.url != oldURL || t.key != oldKey) {
+		probe := NewGateway(t.url, t.key)
+		ms, err = probe.Models(ctx)
+		if err != nil {
 			return &httpError{status: http.StatusBadGateway, msg: "cannot use that gateway: " + err.Error()}
 		}
 		mcp = probe.MCPServers(ctx)
 	}
-
-	if newURL != oldURL {
-		agents, err := models.ListAIAgents(s.db.Querier)
+	if t.url != oldURL {
+		err = s.dropAgentKeys(ctx, oldURL)
 		if err != nil {
 			return err
 		}
-		for _, a := range agents {
-			if oldURL != "" {
-				if err := s.gw.DeleteKey(ctx, a.Name); err != nil {
-					s.l.Warnf("Could not delete %s's key on the old gateway: %v.", a.Name, err)
-				}
-			}
-			if err := models.SetAIAgentLLMKey(s.db.Querier, a.Name, ""); err != nil {
-				return err
-			}
-		}
 	}
-	gs := GatewaySettings{URL: newURL, PublicURL: public, ChangedAt: epoch(time.Now())}
-	if newURL != "" {
-		enc, err := models.EncryptAIAgentSecret("gateway.master_key", key)
+	gs := GatewaySettings{URL: t.url, PublicURL: t.public, ChangedAt: epoch(time.Now())}
+	if t.url != "" {
+		gs.MasterKey, err = models.EncryptAIAgentSecret("gateway.master_key", t.key)
 		if err != nil {
 			return err
 		}
-		gs.MasterKey = enc
 	}
-	if err := models.SetAIAgentSetting(s.db.Querier, gatewaySetting, gs); err != nil {
+	err = models.SetAIAgentSetting(s.db.Querier, gatewaySetting, gs)
+	if err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -516,19 +590,11 @@ func (s *Service) changeGateway(ctx context.Context, r *http.Request, actor stri
 
 	var moved []string
 	if url != "" && url != oldURL {
-		if a, _ := models.FindAIAgent(s.db.Querier, "pmm-assistant"); a != nil {
-			k, err := s.ensureKey(ctx, a.Name)
-			if err == nil {
-				moved, err = repointAssistant(ctx, authHeaders(r), []string{oldURL}, url, k)
-			}
-			if err != nil {
-				s.l.Warnf("Could not move the PMM Assistant's models: %v.", err)
-			}
-		}
+		moved = s.moveAssistant(ctx, r, oldURL, url)
 	}
 	go s.ensureAllKeys(ctx)
 	s.audit(actor, "*", "gateway.change", "", "ok", map[string]any{ //nolint:contextcheck
-		"url": url, "public_url": public, "models": ms, "assistant_models": moved,
+		"url": url, "public_url": t.public, "models": ms, "assistant_models": moved,
 	})
 	return nil
 }
@@ -573,7 +639,7 @@ func (s *Service) testExport(w http.ResponseWriter, r *http.Request, _ []string)
 	})
 	res := map[string]any{"ok": err == nil, "status": status, "error": nil}
 	if err != nil {
-		res["error"] = truncate(err.Error(), 300)
+		res["error"] = truncate(err.Error(), errorDetailMax)
 	}
 	writeJSON(w, http.StatusOK, res)
 }
@@ -594,13 +660,15 @@ func (s *Service) gatewayAlias(ctx context.Context) map[string]any {
 
 func (s *Service) setGateway(w http.ResponseWriter, r *http.Request, _ []string) {
 	var body gatewayUpdate
-	if err := readJSON(r, &body); err != nil {
+	err := readJSON(r, &body)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 	s.changeMu.Lock()
 	defer s.changeMu.Unlock()
-	if err := s.changeGateway(context.WithoutCancel(r.Context()), r, s.actor(r), &body); err != nil {
+	err = s.changeGateway(context.WithoutCancel(r.Context()), r, s.actor(r), &body)
+	if err != nil {
 		writeErr(w, err)
 		return
 	}

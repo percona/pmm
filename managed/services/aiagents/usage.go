@@ -130,7 +130,8 @@ func (s *Service) Usage(ctx context.Context, days int) map[string]any {
 
 func (s *Service) usage(w http.ResponseWriter, r *http.Request, _ []string) {
 	days := 30
-	if v, err := strconv.Atoi(r.URL.Query().Get("days")); err == nil {
+	v, err := strconv.Atoi(r.URL.Query().Get("days"))
+	if err == nil {
 		days = max(1, min(v, maxUsageDays))
 	}
 	writeJSON(w, http.StatusOK, s.Usage(r.Context(), days))

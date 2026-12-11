@@ -37,8 +37,10 @@ func TestSQLCommentTags(t *testing.T) {
 		name, statement string
 		want            map[string]string
 	}{
-		{"sqlcommenter", "/* agent='data-assistant',tool='run_sql',user='alice%40example.com' */ SELECT 1",
-			map[string]string{"agent": "data-assistant", "tool": "run_sql", "user": "alice@example.com"}},
+		{
+			"sqlcommenter", "/* agent='data-assistant',tool='run_sql',user='alice%40example.com' */ SELECT 1",
+			map[string]string{"agent": "data-assistant", "tool": "run_sql", "user": "alice@example.com"},
+		},
 		{"leading space", "  /*user='bob'*/\nUPDATE t SET a = 1", map[string]string{"user": "bob"}},
 		{"no comment", "SELECT 1 /* user='x' */", map[string]string{}},
 		{"empty", "", map[string]string{}},
@@ -85,8 +87,10 @@ func TestFrameworkLabel(t *testing.T) {
 		{name: "claude code metrics", service: "team-claude", claude: true, want: "Claude Code"},
 		{name: "known harness by service name", service: "cursor", want: "Cursor"},
 		{name: "openai v2 instrumentation", service: "bot", lang: "python", scopes: []string{"opentelemetry.instrumentation.openai_v2"}, want: "OpenAI SDK (Python)"},
-		{name: "langgraph beats langchain", service: "bot", lang: "python",
-			scopes: []string{"openinference.instrumentation.langchain", "langgraph"}, want: "LangGraph (Python)"},
+		{
+			name: "langgraph beats langchain", service: "bot", lang: "python",
+			scopes: []string{"openinference.instrumentation.langchain", "langgraph"}, want: "LangGraph (Python)",
+		},
 		{name: "crewai", service: "crew", scopes: []string{"openinference.instrumentation.crewai"}, want: "CrewAI"},
 		{name: "node sdk only", service: "bot", sdk: "opentelemetry", lang: "nodejs", want: "OpenTelemetry (Node.js)"},
 		{name: "registered harness without telemetry", service: "bot", harness: "openai-sdk", want: "OpenAI-compatible SDK"},
@@ -108,8 +112,10 @@ func TestMergeTelemetry(t *testing.T) {
 			"first_seen": uint32(100), "last_seen": uint32(200), "sdk_language": "python",
 		}},
 		[]chRow{
-			{"name": "support-bot", "calls": uint64(30), "errors": uint64(1), "blocked": uint64(1), "cost": 1.5,
-				"models": []string{"mac-agent"}, "mcp_servers": []string{"app_db"}, "users": []string{"bob"}, "first_seen": uint32(50), "last_seen": uint32(150)},
+			{
+				"name": "support-bot", "calls": uint64(30), "errors": uint64(1), "blocked": uint64(1), "cost": 1.5,
+				"models": []string{"mac-agent"}, "mcp_servers": []string{"app_db"}, "users": []string{"bob"}, "first_seen": uint32(50), "last_seen": uint32(150),
+			},
 			{"name": "gw-only", "calls": uint64(4), "errors": uint64(1), "cost": 0.25, "first_seen": uint32(10), "last_seen": uint32(20)},
 		},
 		[]chRow{{"name": "team-claude", "cost": 3.0, "sessions": uint64(7), "models": []string{"claude-x"}, "team": "pmm", "first_seen": uint32(1), "last_seen": uint32(2)}},
@@ -189,7 +195,8 @@ func TestDataActions(t *testing.T) {
 	t.Parallel()
 	approvalID := int64(7)
 	detail := func(v map[string]any) string {
-		b, _ := json.Marshal(v)
+		b, err := json.Marshal(v)
+		require.NoError(t, err)
 		return string(b)
 	}
 	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -216,17 +223,21 @@ func TestDataActions(t *testing.T) {
 	assert.Equal(t, "erin", a.ActingFor)
 	assert.Equal(t, &approvalID, a.ApprovalID)
 
-	a, _ = dataActionFromAudit(&models.AIAgentAudit{TS: ts, Agent: "x", Action: "mcp.call", Tool: "create_index", Result: "blocked",
-		Detail: detail(map[string]any{"args": map[string]any{"table": "t", "column": "c"}})}, nil)
+	a, _ = dataActionFromAudit(&models.AIAgentAudit{
+		TS: ts, Agent: "x", Action: "mcp.call", Tool: "create_index", Result: "blocked",
+		Detail: detail(map[string]any{"args": map[string]any{"table": "t", "column": "c"}}),
+	}, nil)
 	assert.Equal(t, decisionBlocked, a.Decision)
 	assert.Equal(t, "CREATE INDEX ON t (c)", a.Statement)
 
 	_, ok = dataActionFromAudit(&models.AIAgentAudit{Action: "block"}, nil)
 	assert.False(t, ok)
 
-	q, ok := dataActionFromQAN(chRow{"agent": "support-bot", "acting_for": "bob", "tool": "search", "queryid": "Q1", "database": "shop",
+	q, ok := dataActionFromQAN(chRow{
+		"agent": "support-bot", "acting_for": "bob", "tool": "search", "queryid": "Q1", "database": "shop",
 		"statement": "INSERT INTO t VALUES ($1)", "traceparent": "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01",
-		"last": uint32(1000), "calls": uint64(4), "rows": uint64(4), "time_s": 0.02})
+		"last": uint32(1000), "calls": uint64(4), "rows": uint64(4), "time_s": 0.02,
+	})
 	require.True(t, ok)
 	assert.Equal(t, actionWrite, q.Kind)
 	assert.Equal(t, "0123456789abcdef0123456789abcdef", q.TraceID)
@@ -298,7 +309,7 @@ func TestRoleFindings(t *testing.T) {
 	for _, f := range got {
 		if f.FixSQL != "" {
 			_, err := allowedRoleStatement(f.FixSQL, "agent_dba")
-			assert.NoError(t, err, "every suggested fix passes the allow-list: %s", f.FixSQL)
+			require.NoError(t, err, "every suggested fix passes the allow-list: %s", f.FixSQL)
 		}
 	}
 	assert.Equal(t, []RoleFinding{}, roleFindings("r", &RoleFacts{Exists: true}, nil, false))
@@ -360,7 +371,7 @@ func TestAlertCandidates(t *testing.T) {
 		{Name: "gone", Seen: false},
 	})
 	type key struct{ rule, agent, severity string }
-	var keys []key
+	keys := make([]key, 0, len(got))
 	for _, c := range got {
 		keys = append(keys, key{c.Rule, c.Agent, c.Severity})
 	}
@@ -402,8 +413,10 @@ func TestWriteAuditCSV(t *testing.T) {
 	t.Parallel()
 	var b bytes.Buffer
 	require.NoError(t, writeAuditCSV(&b, []*models.AIAgentAudit{
-		{TS: time.Date(2026, 12, 1, 10, 0, 0, 0, time.FixedZone("x", 3600)), Actor: "admin", Agent: "bot", Action: "block", Result: "ok",
-			Detail: `{"gateway":"ok, done","note":"say \"hi\""}`},
+		{
+			TS: time.Date(2026, 12, 1, 10, 0, 0, 0, time.FixedZone("x", 3600)), Actor: "admin", Agent: "bot", Action: "block", Result: "ok",
+			Detail: `{"gateway":"ok, done","note":"say \"hi\""}`,
+		},
 		{TS: time.Date(2026, 12, 1, 11, 0, 0, 0, time.UTC), Actor: "bot", Agent: "bot", Action: "mcp.call", Tool: "run_sql", Result: "blocked", Detail: "line1\nline2"},
 	}))
 	assert.Equal(t, "time,actor,agent,action,tool,result,detail\n"+

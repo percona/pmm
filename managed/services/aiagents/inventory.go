@@ -38,6 +38,8 @@ const (
 	statusBlocked   = "blocked"
 	statusIdle      = "idle"
 	maxActingForLen = 200
+	maxClaimField   = 200
+	maxDescription  = 300
 )
 
 // pmmDatabaseMCPServers are the MCP servers whose tools reach databases through PMM.
@@ -54,7 +56,8 @@ type Claim struct {
 
 func (s *Service) claims() map[string]Claim {
 	c := map[string]Claim{}
-	if _, err := models.GetAIAgentSetting(s.db.Querier, claimsSetting, &c); err != nil {
+	_, err := models.GetAIAgentSetting(s.db.Querier, claimsSetting, &c)
+	if err != nil {
 		s.l.Warnf("Failed to read agent claims: %v.", err)
 	}
 	return c
@@ -117,6 +120,63 @@ func nonNilList(l []string) []string {
 	return l
 }
 
+func governedRow(a *models.AIAgent, in inventoryInput) InventoryAgent {
+	t := in.telemetry[a.Name]
+	if t == nil {
+		t = &agentTelemetry{Name: a.Name}
+	}
+	budget := a.MaxBudget
+	v := InventoryAgent{
+		Name: a.Name, Kind: kindGoverned, Team: a.Info.Team, Description: a.Info.Description,
+		Framework: frameworkLabel(a.Name, t.SDKName, t.SDKLanguage, t.Scopes, t.ClaudeCode, a.Info.Harness),
+		Models:    addUnique(slices.Clone(nonNilList(t.Models)), AgentModels(a.Info)...),
+		Tools:     addUnique(nonNilList(t.Tools), a.Permissions...), MCPServers: nonNilList(t.MCPServers),
+		Doors: Doors{
+			Gateway:  a.LLMKey != "" || t.GatewayCalls > 0,
+			Database: a.Info.DBRole != "" || in.dbTools[a.Name] > 0 || usesPMMDatabaseTools(t),
+		},
+		BudgetUSD: &budget, SpendUSD: in.spends[a.Name],
+		Verified: in.identities[a.Name] || t.GatewayCalls > 0,
+	}
+	for server := range a.Info.MCPGrants {
+		v.MCPServers = addUnique(v.MCPServers, server)
+	}
+	fill(&v, t, in.claims[a.Name])
+	switch {
+	case a.Blocked:
+		v.Status = statusBlocked
+	case t.Runs > 0 || t.GatewayCalls > 0 || in.dbTools[a.Name] > 0:
+		v.Status = statusActive
+	default:
+		v.Status = statusIdle
+	}
+	// A registered agent that uses neither door is seen, not controlled.
+	if !v.Doors.Gateway && !v.Doors.Database {
+		v.Kind = kindObserved
+	}
+	return v
+}
+
+func observedRow(name string, in inventoryInput) InventoryAgent {
+	t := in.telemetry[name]
+	if t == nil {
+		t = &agentTelemetry{Name: name}
+		for _, o := range in.observed {
+			if o.Name == name {
+				t.seen(unixTime(o.FirstSeen), unixTime(o.LastSeen))
+			}
+		}
+	}
+	v := InventoryAgent{
+		Name: name, Kind: kindObserved, Team: t.Team, Status: statusActive,
+		Framework: frameworkLabel(name, t.SDKName, t.SDKLanguage, t.Scopes, t.ClaudeCode, ""),
+		Models:    nonNilList(t.Models), Tools: nonNilList(t.Tools), MCPServers: nonNilList(t.MCPServers),
+		Doors: Doors{Database: in.dbTools[name] > 0 || usesPMMDatabaseTools(t)},
+	}
+	fill(&v, t, in.claims[name])
+	return v
+}
+
 // buildInventory joins registered agents with what telemetry shows: a registered agent is governed when it uses at
 // least one door; everything else that sends telemetry is observed.
 func buildInventory(in inventoryInput) []InventoryAgent {
@@ -124,49 +184,14 @@ func buildInventory(in inventoryInput) []InventoryAgent {
 	seen := map[string]bool{}
 	for _, a := range in.governed {
 		seen[a.Name] = true
-		t := in.telemetry[a.Name]
-		if t == nil {
-			t = &agentTelemetry{Name: a.Name}
-		}
-		budget := a.MaxBudget
-		v := InventoryAgent{
-			Name: a.Name, Kind: kindGoverned, Team: a.Info.Team, Description: a.Info.Description,
-			Framework: frameworkLabel(a.Name, t.SDKName, t.SDKLanguage, t.Scopes, t.ClaudeCode, a.Info.Harness),
-			Models:    addUnique(slices.Clone(nonNilList(t.Models)), AgentModels(a.Info)...),
-			Tools:     addUnique(nonNilList(t.Tools), a.Permissions...), MCPServers: nonNilList(t.MCPServers),
-			Doors: Doors{
-				Gateway:  a.LLMKey != "" || t.GatewayCalls > 0,
-				Database: a.Info.DBRole != "" || in.dbTools[a.Name] > 0 || usesPMMDatabaseTools(t),
-			},
-			BudgetUSD: &budget, SpendUSD: in.spends[a.Name],
-			Verified: in.identities[a.Name] || t.GatewayCalls > 0,
-		}
-		for server := range a.Info.MCPGrants {
-			v.MCPServers = addUnique(v.MCPServers, server)
-		}
-		fill(&v, t, in.claims[a.Name])
-		switch {
-		case a.Blocked:
-			v.Status = statusBlocked
-		case t.Runs > 0 || t.GatewayCalls > 0 || in.dbTools[a.Name] > 0:
-			v.Status = statusActive
-		default:
-			v.Status = statusIdle
-		}
-		// A registered agent that uses neither door is seen, not controlled.
-		if !v.Doors.Gateway && !v.Doors.Database {
-			v.Kind = kindObserved
-		}
-		out = append(out, v)
+		out = append(out, governedRow(a, in))
 	}
-	names := make([]string, 0, len(in.telemetry))
+	names := make([]string, 0, len(in.telemetry)+len(in.observed))
 	for name := range in.telemetry {
 		names = append(names, name)
 	}
 	for _, o := range in.observed {
-		if _, ok := in.telemetry[o.Name]; !ok {
-			names = append(names, o.Name)
-		}
+		names = append(names, o.Name)
 	}
 	sort.Strings(names)
 	for _, name := range names {
@@ -174,23 +199,7 @@ func buildInventory(in inventoryInput) []InventoryAgent {
 			continue
 		}
 		seen[name] = true
-		t := in.telemetry[name]
-		if t == nil {
-			t = &agentTelemetry{Name: name}
-			for _, o := range in.observed {
-				if o.Name == name {
-					t.seen(unixTime(o.FirstSeen), unixTime(o.LastSeen))
-				}
-			}
-		}
-		v := InventoryAgent{
-			Name: name, Kind: kindObserved, Team: t.Team, Status: statusActive,
-			Framework: frameworkLabel(name, t.SDKName, t.SDKLanguage, t.Scopes, t.ClaudeCode, ""),
-			Models:    nonNilList(t.Models), Tools: nonNilList(t.Tools), MCPServers: nonNilList(t.MCPServers),
-			Doors: Doors{Database: in.dbTools[name] > 0 || usesPMMDatabaseTools(t)},
-		}
-		fill(&v, t, in.claims[name])
-		out = append(out, v)
+		out = append(out, observedRow(name, in))
 	}
 	return out
 }
@@ -318,7 +327,8 @@ func (s *Service) inventoryWindow(ctx context.Context, from, to time.Time) ([]In
 
 func (s *Service) inventory(w http.ResponseWriter, r *http.Request, _ []string) {
 	days := 7
-	if v, err := strconv.Atoi(r.URL.Query().Get("days")); err == nil {
+	v, err := strconv.Atoi(r.URL.Query().Get("days"))
+	if err == nil {
 		days = v
 	}
 	res, err := s.Inventory(r.Context(), days)
@@ -337,7 +347,8 @@ func (s *Service) claim(w http.ResponseWriter, r *http.Request, p []string) {
 		Team        string `json:"team"`
 		Description string `json:"description"`
 	}
-	if err := readJSON(r, &body); err != nil {
+	err := readJSON(r, &body)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -347,13 +358,13 @@ func (s *Service) claim(w http.ResponseWriter, r *http.Request, p []string) {
 	}
 	actor := s.actor(r)
 	c := Claim{
-		Owner: truncate(strings.TrimSpace(body.Owner), 200), Team: truncate(strings.TrimSpace(body.Team), 200),
-		Description: truncate(strings.TrimSpace(body.Description), 300), ClaimedBy: actor, ClaimedAt: rfc3339(time.Now()),
+		Owner: truncate(strings.TrimSpace(body.Owner), maxClaimField), Team: truncate(strings.TrimSpace(body.Team), maxClaimField),
+		Description: truncate(strings.TrimSpace(body.Description), maxDescription), ClaimedBy: actor, ClaimedAt: rfc3339(time.Now()),
 	}
 	s.changeMu.Lock()
 	claims := s.claims()
 	claims[name] = c
-	err := models.SetAIAgentSetting(s.db.Querier, claimsSetting, claims)
+	err = models.SetAIAgentSetting(s.db.Querier, claimsSetting, claims)
 	s.changeMu.Unlock()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())

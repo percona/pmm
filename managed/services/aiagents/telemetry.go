@@ -143,91 +143,92 @@ func (t *agentTelemetry) seen(first, last time.Time) {
 	}
 }
 
+func (t *agentTelemetry) addSpans(r chRow) {
+	t.Runs += int64(r.f("runs"))
+	t.Errors += int64(r.f("errors"))
+	t.CostUSD += r.f("cost")
+	t.Models = addUnique(t.Models, r.list("models")...)
+	t.Tools = addUnique(t.Tools, r.list("tools")...)
+	t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
+	t.Users = addUnique(t.Users, r.list("users")...)
+	t.Scopes = addUnique(t.Scopes, r.list("scopes")...)
+	t.SDKName, t.SDKLanguage = r.str("sdk_name"), r.str("sdk_language")
+	if t.Team == "" {
+		t.Team = r.str("team")
+	}
+	for _, sc := range t.Scopes {
+		if strings.Contains(sc, "claude_code") {
+			t.ClaudeCode = true
+		}
+	}
+	t.seen(unixTime(r.f("first_seen")), unixTime(r.f("last_seen")))
+}
+
+func (t *agentTelemetry) addGateway(r chRow) {
+	t.GatewayCalls += int64(r.f("calls"))
+	t.GatewayBlocked += int64(r.f("blocked"))
+	t.CostUSD += r.f("cost")
+	t.Models = addUnique(t.Models, r.list("models")...)
+	t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
+	t.Users = addUnique(t.Users, r.list("users")...)
+	// An agent that writes no spans of its own still runs: each gateway call is one.
+	if t.Runs == 0 {
+		t.Runs = int64(r.f("calls"))
+		t.Errors = int64(r.f("errors"))
+	}
+	t.seen(unixTime(r.f("first_seen")), unixTime(r.f("last_seen")))
+}
+
+func (t *agentTelemetry) addClaudeCode(r chRow) {
+	t.ClaudeCode = true
+	t.CostUSD += r.f("cost")
+	t.Models = addUnique(t.Models, r.list("models")...)
+	if t.Runs == 0 {
+		t.Runs = int64(r.f("sessions"))
+	}
+	if t.Team == "" {
+		t.Team = r.str("team")
+	}
+	t.seen(unixTime(r.f("first_seen")), unixTime(r.f("last_seen")))
+}
+
+func (t *agentTelemetry) finish() {
+	for _, tool := range t.Tools {
+		// Claude Code names an MCP tool mcp__<server>__<tool>.
+		if rest, ok := strings.CutPrefix(tool, "mcp__"); ok {
+			if server, _, ok := strings.Cut(rest, "__"); ok {
+				t.MCPServers = addUnique(t.MCPServers, server)
+			}
+		}
+	}
+	sort.Strings(t.Models)
+	sort.Strings(t.Tools)
+	sort.Strings(t.MCPServers)
+	sort.Strings(t.Users)
+}
+
 // mergeTelemetry combines the rows of the three sources by agent name.
 func mergeTelemetry(spans, gateway, claude []chRow) map[string]*agentTelemetry {
 	res := map[string]*agentTelemetry{}
-	get := func(name string) *agentTelemetry {
-		t, ok := res[name]
-		if !ok {
-			t = &agentTelemetry{Name: name}
-			res[name] = t
-		}
-		return t
-	}
-	for _, r := range spans {
-		name := r.str("name")
-		if name == "" {
-			continue
-		}
-		t := get(name)
-		t.Runs += int64(r.f("runs"))
-		t.Errors += int64(r.f("errors"))
-		t.CostUSD += r.f("cost")
-		t.Models = addUnique(t.Models, r.list("models")...)
-		t.Tools = addUnique(t.Tools, r.list("tools")...)
-		t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
-		t.Users = addUnique(t.Users, r.list("users")...)
-		t.Scopes = addUnique(t.Scopes, r.list("scopes")...)
-		t.SDKName, t.SDKLanguage = r.str("sdk_name"), r.str("sdk_language")
-		if t.Team == "" {
-			t.Team = r.str("team")
-		}
-		for _, sc := range t.Scopes {
-			if strings.Contains(sc, "claude_code") || strings.Contains(sc, "com.anthropic.claude_code") {
-				t.ClaudeCode = true
+	add := func(rows []chRow, fn func(*agentTelemetry, chRow)) {
+		for _, r := range rows {
+			name := r.str("name")
+			if name == "" {
+				continue
 			}
+			t, ok := res[name]
+			if !ok {
+				t = &agentTelemetry{Name: name}
+				res[name] = t
+			}
+			fn(t, r)
 		}
-		t.seen(unixTime(r.f("first_seen")), unixTime(r.f("last_seen")))
 	}
-	for _, r := range gateway {
-		name := r.str("name")
-		if name == "" {
-			continue
-		}
-		t := get(name)
-		t.GatewayCalls += int64(r.f("calls"))
-		t.GatewayBlocked += int64(r.f("blocked"))
-		t.CostUSD += r.f("cost")
-		t.Models = addUnique(t.Models, r.list("models")...)
-		t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
-		t.Users = addUnique(t.Users, r.list("users")...)
-		// An agent that writes no spans of its own still runs: each gateway call is one.
-		if t.Runs == 0 {
-			t.Runs = int64(r.f("calls"))
-			t.Errors = int64(r.f("errors"))
-		}
-		t.seen(unixTime(r.f("first_seen")), unixTime(r.f("last_seen")))
-	}
-	for _, r := range claude {
-		name := r.str("name")
-		if name == "" {
-			continue
-		}
-		t := get(name)
-		t.ClaudeCode = true
-		t.CostUSD += r.f("cost")
-		t.Models = addUnique(t.Models, r.list("models")...)
-		if t.Runs == 0 {
-			t.Runs = int64(r.f("sessions"))
-		}
-		if t.Team == "" {
-			t.Team = r.str("team")
-		}
-		t.seen(unixTime(r.f("first_seen")), unixTime(r.f("last_seen")))
-	}
+	add(spans, (*agentTelemetry).addSpans)
+	add(gateway, (*agentTelemetry).addGateway)
+	add(claude, (*agentTelemetry).addClaudeCode)
 	for _, t := range res {
-		for _, tool := range t.Tools {
-			// Claude Code names an MCP tool mcp__<server>__<tool>.
-			if rest, ok := strings.CutPrefix(tool, "mcp__"); ok {
-				if server, _, ok := strings.Cut(rest, "__"); ok {
-					t.MCPServers = addUnique(t.MCPServers, server)
-				}
-			}
-		}
-		sort.Strings(t.Models)
-		sort.Strings(t.Tools)
-		sort.Strings(t.MCPServers)
-		sort.Strings(t.Users)
+		t.finish()
 	}
 	return res
 }

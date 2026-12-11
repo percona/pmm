@@ -46,7 +46,9 @@ const (
 // webhookExporter sends audit events and alerts to the configured webhook. Sending never blocks the caller: at most
 // webhookParallel events are in flight, and an event beyond that is dropped and logged.
 type webhookExporter struct {
-	l        *logrus.Entry
+	l *logrus.Entry
+	// base outlives the requests that export events: sending never waits for them.
+	base     context.Context //nolint:containedctx
 	settings func() ExportSettings
 	client   *http.Client
 	slots    chan struct{}
@@ -55,6 +57,7 @@ type webhookExporter struct {
 func newWebhookExporter(l *logrus.Entry, settings func() ExportSettings) *webhookExporter {
 	return &webhookExporter{
 		l:        l,
+		base:     context.Background(),
 		settings: settings,
 		client:   &http.Client{Timeout: webhookTimeout},
 		slots:    make(chan struct{}, webhookParallel),
@@ -75,9 +78,10 @@ func (w *webhookExporter) send(kind string, record map[string]any) {
 	}
 	go func() {
 		defer func() { <-w.slots }()
-		ctx, cancel := context.WithTimeout(context.Background(), webhookTimeout)
+		ctx, cancel := context.WithTimeout(w.base, webhookTimeout)
 		defer cancel()
-		if _, err := w.post(ctx, e, kind, record); err != nil {
+		_, err := w.post(ctx, e, kind, record)
+		if err != nil {
 			w.l.Warnf("Webhook export of a %s event failed: %v.", kind, err)
 		}
 	}()
@@ -105,7 +109,7 @@ func (w *webhookExporter) post(ctx context.Context, e ExportSettings, kind strin
 	}
 	defer resp.Body.Close()                             //nolint:errcheck
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1024)) //nolint:mnd
-	if resp.StatusCode >= 300 {
+	if resp.StatusCode >= http.StatusMultipleChoices {
 		return resp.StatusCode, fmt.Errorf("HTTP %d: %.200s", resp.StatusCode, b)
 	}
 	return resp.StatusCode, nil
@@ -152,11 +156,13 @@ var auditCSVHeader = []string{"time", "actor", "agent", "action", "tool", "resul
 
 func writeAuditCSV(w io.Writer, rows []*models.AIAgentAudit) error {
 	cw := csv.NewWriter(w)
-	if err := cw.Write(auditCSVHeader); err != nil {
+	err := cw.Write(auditCSVHeader)
+	if err != nil {
 		return err
 	}
 	for _, e := range rows {
-		if err := cw.Write([]string{rfc3339(e.TS), e.Actor, e.Agent, e.Action, e.Tool, e.Result, e.Detail}); err != nil {
+		err := cw.Write([]string{rfc3339(e.TS), e.Actor, e.Agent, e.Action, e.Tool, e.Result, e.Detail})
+		if err != nil {
 			return err
 		}
 	}
@@ -175,7 +181,8 @@ func (s *Service) exportAuditLog(w http.ResponseWriter, r *http.Request, _ []str
 		return
 	}
 	hours := defaultExportHours
-	if v, err := strconv.Atoi(r.URL.Query().Get("hours")); err == nil {
+	v, err := strconv.Atoi(r.URL.Query().Get("hours"))
+	if err == nil {
 		hours = max(1, min(v, maxExportHours))
 	}
 	to := time.Now()
@@ -198,7 +205,8 @@ func (s *Service) exportAuditLog(w http.ResponseWriter, r *http.Request, _ []str
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	if err := writeAuditCSV(w, rows); err != nil {
+	err = writeAuditCSV(w, rows)
+	if err != nil {
 		s.l.Warnf("Audit export interrupted: %v.", err)
 	}
 }

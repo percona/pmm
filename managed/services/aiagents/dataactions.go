@@ -128,7 +128,7 @@ func actionKind(statement string) string {
 
 func traceIDOf(traceparent string) string {
 	parts := strings.Split(traceparent, "-")
-	if len(parts) == 4 && len(parts[1]) == 32 { //nolint:mnd
+	if len(parts) == 4 && len(parts[1]) == 32 {
 		return parts[1]
 	}
 	return ""
@@ -293,7 +293,8 @@ func (s *Service) DataActions(ctx context.Context, hours int, agent, kind string
 
 func (s *Service) dataActions(w http.ResponseWriter, r *http.Request, _ []string) {
 	hours := 24
-	if v, err := strconv.Atoi(r.URL.Query().Get("hours")); err == nil {
+	v, err := strconv.Atoi(r.URL.Query().Get("hours"))
+	if err == nil {
 		hours = max(1, min(v, maxActionHours))
 	}
 	kind := r.URL.Query().Get("kind")

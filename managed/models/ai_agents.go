@@ -303,7 +303,8 @@ func scanAIApproval(row interface{ Scan(...any) error }) (*AIAgentApproval, erro
 	var a AIAgentApproval
 	var args []byte
 	var decided sql.NullTime
-	if err := row.Scan(&a.ID, &a.Agent, &a.Tool, &args, &a.Status, &a.CreatedAt, &decided, &a.Result, &a.ActingFor, &a.DecidedBy); err != nil {
+	err := row.Scan(&a.ID, &a.Agent, &a.Tool, &args, &a.Status, &a.CreatedAt, &decided, &a.Result, &a.ActingFor, &a.DecidedBy)
+	if err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal(args, &a.Args); err != nil {

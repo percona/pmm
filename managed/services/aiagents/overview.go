@@ -68,7 +68,7 @@ func bucketStep(hours int) time.Duration {
 	if hours <= hourBucketsUpTo {
 		return time.Hour
 	}
-	return 24 * time.Hour
+	return 24 * time.Hour //nolint:mnd
 }
 
 // mergeSeries adds up the rows of every source per bucket and fills the buckets without data with zeros.
@@ -152,7 +152,8 @@ func overviewTotals(inv []InventoryAgent) (map[string]int, int64, int64, float64
 
 func (s *Service) overview(w http.ResponseWriter, r *http.Request, _ []string) {
 	hours := 24
-	if v, err := strconv.Atoi(r.URL.Query().Get("hours")); err == nil {
+	v, err := strconv.Atoi(r.URL.Query().Get("hours"))
+	if err == nil {
 		hours = max(1, min(v, maxOverviewHours))
 	}
 	ctx := r.Context()

@@ -657,7 +657,8 @@ func (s *Service) decide(w http.ResponseWriter, r *http.Request, p []string) {
 		status = models.AIApprovalApproved
 	}
 	actor := s.actor(r)
-	if err := models.SetAIAgentApproval(s.db.Querier, id, status, "", actor); err != nil {
+	err = models.SetAIAgentApproval(s.db.Querier, id, status, "", actor)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -685,7 +686,7 @@ func (s *Service) executeApproval(id int64, actor string) {
 		res, err = ex.ExecuteApproval(ctx, ap)
 	}
 	if err != nil {
-		_ = models.SetAIAgentApproval(s.db.Querier, id, models.AIApprovalFailed, truncate(err.Error(), 500), "")
+		_ = models.SetAIAgentApproval(s.db.Querier, id, models.AIApprovalFailed, truncate(err.Error(), 500), "") //nolint:mnd
 		s.audit(actor, ap.Agent, "approval.execute", ap.Tool, "failed", map[string]any{"approval_id": id, "error": truncate(err.Error(), 500)})
 		return
 	}

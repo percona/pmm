@@ -95,7 +95,8 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 		if in.Limit != nil {
 			limit = max(1, min(*in.Limit, maxTopQueries))
 		}
-		return nil, s.guarded(req, secret, "top_queries", map[string]any{"limit": limit}, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
+		args := map[string]any{"limit": limit}
+		return nil, s.guarded(req, secret, "top_queries", args, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) { //nolint:contextcheck
 			return s.topQueries(ctx, a, limit)
 		}), nil
 	})
@@ -105,7 +106,8 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 		Description: "EXPLAIN (FORMAT JSON) a single SELECT; $n placeholders use GENERIC_PLAN. Returns the plan, " +
 			"seq-scanned relations and a suggested index.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in explainIn) (*mcp.CallToolResult, map[string]any, error) {
-		return nil, s.guarded(req, secret, "explain", map[string]any{"query": truncateRunes(in.Query, auditArgRunes)}, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
+		args := map[string]any{"query": truncateRunes(in.Query, auditArgRunes)}
+		return nil, s.guarded(req, secret, "explain", args, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) { //nolint:contextcheck
 			return s.explain(ctx, a, in.Query)
 		}), nil
 	})
@@ -116,7 +118,7 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 			"for a DBA and returns its id.",
 	}, func(_ context.Context, req *mcp.CallToolRequest, in createIndexIn) (*mcp.CallToolResult, map[string]any, error) {
 		args := map[string]any{"table": in.Table, "column": in.Column}
-		return nil, s.guarded(req, secret, "create_index", args, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
+		return nil, s.guarded(req, secret, "create_index", args, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) { //nolint:contextcheck
 			if !identRE.MatchString(in.Table) || !identRE.MatchString(in.Column) {
 				return nil, &refusal{"invalid_arguments", "invalid table or column identifier"}
 			}
@@ -140,7 +142,8 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 			"(DROP, TRUNCATE, ALTER ... DROP, DELETE or UPDATE without WHERE or touching many rows) never run directly: " +
 			"they become a pending approval for a human DBA and the tool returns its id.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in runSQLIn) (*mcp.CallToolResult, map[string]any, error) {
-		return nil, s.guarded(req, secret, "run_sql", map[string]any{"sql": truncateRunes(in.SQL, auditArgRunes)}, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
+		args := map[string]any{"sql": truncateRunes(in.SQL, auditArgRunes)}
+		return nil, s.guarded(req, secret, "run_sql", args, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) { //nolint:contextcheck
 			return s.runSQL(ctx, a, in.SQL, traceparent(req), actingForOf(in.ActingFor, in.SQL))
 		}), nil
 	})

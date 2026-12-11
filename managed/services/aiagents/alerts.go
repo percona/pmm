@@ -34,7 +34,7 @@ const (
 	ruleNewAgent    = "new_agent"
 	ruleBlockedCall = "blocked_call"
 
-	// newAgentWindow is how far back an agent counts as just appeared.
+	// How far back an agent counts as just appeared.
 	newAgentWindow = 24 * time.Hour
 	maxAlerts      = 500
 )
@@ -74,29 +74,37 @@ func alertCandidates(cfg AlertSettings, agents []alertAgent) []alertCandidate {
 				if pct >= 100 { //nolint:mnd
 					sev = severityCritical
 				}
-				res = append(res, alertCandidate{ruleBudget, sev, a.Name,
+				res = append(res, alertCandidate{
+					ruleBudget, sev, a.Name,
 					fmt.Sprintf("%s used %.0f%% of its budget", a.Name, pct),
-					fmt.Sprintf("$%.2f of $%.2f spent at the gateway; the alert threshold is %.0f%%.", *a.Spend, a.Budget, cfg.BudgetPercent)})
+					fmt.Sprintf("$%.2f of $%.2f spent at the gateway; the alert threshold is %.0f%%.", *a.Spend, a.Budget, cfg.BudgetPercent),
+				})
 			}
 		}
 		if a.Runs >= int64(cfg.MinRuns) && a.Runs > 0 {
 			rate := float64(a.Errors) / float64(a.Runs) * 100 //nolint:mnd
 			if rate >= cfg.ErrorRatePercent {
-				res = append(res, alertCandidate{ruleErrorRate, severityWarning, a.Name,
+				res = append(res, alertCandidate{
+					ruleErrorRate, severityWarning, a.Name,
 					fmt.Sprintf("%s fails %.0f%% of its runs", a.Name, rate),
 					fmt.Sprintf("%d of %d runs failed in the last %d minutes; the threshold is %.0f%%.", a.Errors, a.Runs,
-						cfg.WindowMinutes, cfg.ErrorRatePercent)})
+						cfg.WindowMinutes, cfg.ErrorRatePercent),
+				})
 			}
 		}
 		if cfg.BlockedCalls && a.BlockedCalls > 0 {
-			res = append(res, alertCandidate{ruleBlockedCall, severityWarning, a.Name,
+			res = append(res, alertCandidate{
+				ruleBlockedCall, severityWarning, a.Name,
 				a.Name + " made blocked calls",
-				fmt.Sprintf("%d call(s) were refused in the last %d minutes.", a.BlockedCalls, cfg.WindowMinutes)})
+				fmt.Sprintf("%d call(s) were refused in the last %d minutes.", a.BlockedCalls, cfg.WindowMinutes),
+			})
 		}
 		if cfg.NewAgents && !a.Governed && !a.Claimed && a.Seen && !a.Announced {
-			res = append(res, alertCandidate{ruleNewAgent, severityInfo, a.Name,
+			res = append(res, alertCandidate{
+				ruleNewAgent, severityInfo, a.Name,
 				"New agent " + a.Name,
-				"PMM sees telemetry of an agent nobody registered or claimed. Claim it to record who owns it."})
+				"PMM sees telemetry of an agent nobody registered or claimed. Claim it to record who owns it.",
+			})
 		}
 	}
 	return res
@@ -174,7 +182,8 @@ func (s *Service) alertInputs(ctx context.Context, cfg AlertSettings, now time.T
 	}
 	recent := window
 	if newAgentWindow > now.Sub(windowFrom) {
-		if recent, err = s.telemetry(ctx, now.Add(-newAgentWindow), now); err != nil {
+		recent, err = s.telemetry(ctx, now.Add(-newAgentWindow), now)
+		if err != nil {
 			s.l.Debugf("New agent alerts without telemetry: %v.", err)
 		}
 	}
@@ -218,7 +227,8 @@ func (s *Service) alertInputs(ctx context.Context, cfg AlertSettings, now time.T
 		}
 		unclaimed[name] = true
 		if aa.Seen {
-			if aa.Announced, err = models.HasAIAgentAlert(s.db.Querier, ruleNewAgent, name); err != nil {
+			aa.Announced, err = models.HasAIAgentAlert(s.db.Querier, ruleNewAgent, name)
+			if err != nil {
 				return nil, nil, err
 			}
 		}
@@ -248,24 +258,27 @@ func (s *Service) evaluateAlerts(ctx context.Context) {
 	ch := reconcileAlerts(firing, alertCandidates(cfg, agents), unclaimed)
 	for _, c := range ch.create {
 		a := &models.AIAgentAlert{Rule: c.Rule, Severity: c.Severity, Agent: c.Agent, Title: c.Title, Detail: c.Detail, StartedAt: now}
-		if err := models.CreateAIAgentAlert(s.db.Querier, a); err != nil {
+		err := models.CreateAIAgentAlert(s.db.Querier, a)
+		if err != nil {
 			s.l.Warnf("Failed to store an alert: %v.", err)
 			continue
 		}
-		s.webhook.send(exportAlert, alertRecord(a))
+		s.webhook.send(exportAlert, alertRecord(a)) //nolint:contextcheck
 	}
 	for id, c := range ch.update {
-		if err := models.UpdateAIAgentAlert(s.db.Querier, id, c.Severity, c.Title, c.Detail); err != nil {
+		err := models.UpdateAIAgentAlert(s.db.Querier, id, c.Severity, c.Title, c.Detail)
+		if err != nil {
 			s.l.Warnf("Failed to update alert %d: %v.", id, err)
 		}
 	}
 	for _, id := range ch.resolve {
-		if err := models.ResolveAIAgentAlert(s.db.Querier, id, now); err != nil {
+		err := models.ResolveAIAgentAlert(s.db.Querier, id, now)
+		if err != nil {
 			s.l.Warnf("Failed to resolve alert %d: %v.", id, err)
 			continue
 		}
 		if a, _ := models.FindAIAgentAlert(s.db.Querier, id); a != nil {
-			s.webhook.send(exportAlert, alertRecord(a))
+			s.webhook.send(exportAlert, alertRecord(a)) //nolint:contextcheck
 		}
 	}
 }
@@ -303,7 +316,8 @@ func (s *Service) ackAlert(w http.ResponseWriter, r *http.Request, p []string) {
 		return
 	}
 	actor := s.actor(r)
-	if err := models.AckAIAgentAlert(s.db.Querier, id, actor); err != nil {
+	err = models.AckAIAgentAlert(s.db.Querier, id, actor)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

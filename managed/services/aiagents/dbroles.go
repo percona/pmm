@@ -39,6 +39,7 @@ const (
 
 	roleUsageDays     = 7
 	maxRoleStatements = 20
+	ownedListed       = 5
 )
 
 // RoleGrant is a privilege set the role holds on an object: a table, "schema <name>" or "role <name>" (membership).
@@ -195,9 +196,10 @@ func roleFindings(role string, f *RoleFacts, used []RoleUse, blocked bool) []Rol
 		res = append(res, RoleFinding{Severity: severityInfo, Text: "The role can create databases (CREATEDB)."})
 	}
 	if len(f.Owned) > 0 {
+		owned := strings.Join(first(f.Owned, ownedListed), ", ")
 		res = append(res, RoleFinding{
 			Severity: severityWarning,
-			Text:     fmt.Sprintf("The role owns %d table(s) (%s), so it can alter or drop them whatever it is granted.", len(f.Owned), strings.Join(first(f.Owned, 5), ", ")), //nolint:mnd
+			Text:     fmt.Sprintf("The role owns %d table(s) (%s), so it can alter or drop them whatever it is granted.", len(f.Owned), owned),
 		})
 	}
 	for _, g := range f.Grants {
@@ -208,13 +210,17 @@ func roleFindings(role string, f *RoleFacts, used []RoleUse, blocked bool) []Rol
 			if !risky {
 				sev = severityInfo
 			}
-			res = append(res, RoleFinding{sev, fmt.Sprintf("The role is a member of %s and has all of its privileges.", member),
-				"REVOKE " + pq.QuoteIdentifier(member) + " FROM " + q})
+			res = append(res, RoleFinding{
+				sev, fmt.Sprintf("The role is a member of %s and has all of its privileges.", member),
+				"REVOKE " + pq.QuoteIdentifier(member) + " FROM " + q,
+			})
 		case strings.HasPrefix(g.Object, "schema "):
 			schema := strings.TrimPrefix(g.Object, "schema ")
 			if slices.Contains(g.Privileges, "CREATE") {
-				res = append(res, RoleFinding{severityWarning, fmt.Sprintf("The role can create objects in schema %s.", schema),
-					"REVOKE CREATE ON SCHEMA " + pq.QuoteIdentifier(schema) + " FROM " + q})
+				res = append(res, RoleFinding{
+					severityWarning, fmt.Sprintf("The role can create objects in schema %s.", schema),
+					"REVOKE CREATE ON SCHEMA " + pq.QuoteIdentifier(schema) + " FROM " + q,
+				})
 			}
 		default:
 			usedCmds := usedOn(used, g.Object)
@@ -232,12 +238,14 @@ func roleFindings(role string, f *RoleFacts, used []RoleUse, blocked bool) []Rol
 			if len(unused) == 0 {
 				continue
 			}
-			res = append(res, RoleFinding{sev,
+			res = append(res, RoleFinding{
+				sev,
 				fmt.Sprintf("%s on %s is granted but was not used in the last %d days.", strings.Join(unused, ", "), g.Object, roleUsageDays),
-				"REVOKE " + strings.Join(unused, ", ") + " ON " + quoteObject(g.Object) + " FROM " + q})
+				"REVOKE " + strings.Join(unused, ", ") + " ON " + quoteObject(g.Object) + " FROM " + q,
+			})
 		}
 	}
-	order := map[string]int{severityCritical: 0, severityWarning: 1, severityInfo: 2}
+	order := map[string]int{severityCritical: 0, severityWarning: 1, severityInfo: 2} //nolint:mnd
 	sort.SliceStable(res, func(i, j int) bool { return order[res[i].Severity] < order[res[j].Severity] })
 	return res
 }
@@ -336,7 +344,7 @@ func (s *Service) agentStatements(ctx context.Context, days int) map[string][]st
 	return res
 }
 
-func (s *Service) roleInspector() (roleInspector, error) {
+func (s *Service) roleInspector() (roleInspector, error) { //nolint:ireturn
 	ri, ok := s.dbExecutor().(roleInspector)
 	if !ok {
 		return nil, errors.New("no database executor is set up")
@@ -368,7 +376,7 @@ func (s *Service) DBRoles(ctx context.Context) ([]DBRole, error) {
 		}
 		switch {
 		case err != nil:
-			msg := truncate(firstLine(err.Error()), 300)
+			msg := truncate(firstLine(err.Error()), errorDetailMax)
 			v.Error = &msg
 		case !f.Exists:
 			msg := "role " + a.Info.DBRole + " does not exist"
@@ -408,7 +416,8 @@ func (s *Service) applyDBRole(w http.ResponseWriter, r *http.Request, p []string
 	var body struct {
 		Statements []string `json:"statements"`
 	}
-	if err := readJSON(r, &body); err != nil {
+	err := readJSON(r, &body)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -433,12 +442,12 @@ func (s *Service) applyDBRole(w http.ResponseWriter, r *http.Request, p []string
 	}
 	detail := map[string]any{"role": a.Info.DBRole, "statements": stmts, "applied": applied}
 	if err != nil {
-		detail["error"] = truncate(firstLine(err.Error()), 300)
-		s.audit(actor, a.Name, "dbrole.change", "", "failed", detail)
+		detail["error"] = truncate(firstLine(err.Error()), errorDetailMax)
+		s.audit(actor, a.Name, "dbrole.change", "", "failed", detail) //nolint:contextcheck
 		writeJSON(w, http.StatusBadGateway, map[string]any{"applied": nonNilList(applied), "detail": detail["error"]})
 		return
 	}
-	s.audit(actor, a.Name, "dbrole.change", "", "ok", detail)
+	s.audit(actor, a.Name, "dbrole.change", "", "ok", detail) //nolint:contextcheck
 	writeJSON(w, http.StatusOK, map[string]any{"applied": applied})
 }
 
@@ -500,13 +509,15 @@ func (e *Executor) InspectRole(ctx context.Context, role, database string) (*Rol
 	row := res.Rows[0]
 	f.Exists = true
 	f.CanLogin, f.Superuser, f.BypassRLS, f.CreateRole, f.CreateDB = cellBool(row, 0), cellBool(row, 1), cellBool(row, 2), cellBool(row, 3), cellBool(row, 4) //nolint:mnd
-	if res, err = run(roleGrantsSQL); err != nil {
+	res, err = run(roleGrantsSQL)
+	if err != nil {
 		return nil, err
 	}
 	for _, row := range res.Rows {
 		f.Grants = append(f.Grants, RoleGrant{Object: cellStr(row, 0), Privileges: strings.Split(cellStr(row, 1), ",")})
 	}
-	if res, err = run(roleOwnedSQL); err != nil {
+	res, err = run(roleOwnedSQL)
+	if err != nil {
 		return nil, err
 	}
 	for _, row := range res.Rows {
@@ -520,7 +531,8 @@ func (e *Executor) InspectRole(ctx context.Context, role, database string) (*Rol
 func (e *Executor) ApplyRoleStatements(ctx context.Context, _, database string, statements []string) ([]string, error) {
 	applied := []string{}
 	for _, st := range statements {
-		if _, err := e.Exec(ctx, ExecRequest{Database: database, Admin: true, Statement: st}); err != nil {
+		_, err := e.Exec(ctx, ExecRequest{Database: database, Admin: true, Statement: st})
+		if err != nil {
 			return applied, fmt.Errorf("%s: %w", st, err)
 		}
 		applied = append(applied, st)
