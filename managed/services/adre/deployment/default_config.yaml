@@ -717,7 +717,7 @@ toolsets:
       query_id is the pmm.metrics queryid hash (select any(queryid) when grouping by fingerprint) — never fingerprint or example text.
       database: for MySQL only the QAN schema column, and only when it came from pmm.metrics; otherwise omit it — never infer it from table, service or node names.
       PostgreSQL has SHOW actions only and MongoDB none: give the user the EXPLAIN (ANALYZE, BUFFERS) / explain("executionStats") command to run.
-      Settings and state that metrics do not collect (string settings such as binlog_format or sql_mode, the processlist, InnoDB status, plugins, the my.cnf contents): pt_mysql_summary, pt_postgres_summary or pt_mongodb_summary on the service, with match set to a case-insensitive regex of the report lines to keep (match="binlog_format|sql_mode"). The MySQL report is about 18 KB without match.
+      Settings and state that metrics do not collect (string settings such as binlog_format or sql_mode, the processlist, InnoDB status, plugins, the my.cnf contents): pt_mysql_summary, pt_postgres_summary or pt_mongodb_summary on the service, with match set to a case-insensitive regex of the report lines to keep (match="binlog_format|sql_mode"). The MySQL report is about 18 KB without match. In match, dashes and underscores match each other (my.cnf writes max-connections), and each line comes under its section and config-file name; match="^[a-z0-9_.-]+ *(=|$)" returns every option line of the MySQL config files.
     tags:
       - core
     transformers:
@@ -732,6 +732,32 @@ toolsets:
         command: |
           set -euo pipefail
           PMM_URL="${PMM_URL%/}"
+          # Prints the lines of $OUT that match $MATCH, each under its section and config-file header;
+          # dashes and underscores match each other because my.cnf writes max-connections for max_connections.
+          pt_filter() {
+            local rc=0 nums
+            printf 'x\n' | grep -E -- "$MATCH" >/dev/null 2>&1 || rc=$?
+            if [ "$rc" -gt 1 ]; then
+              echo "Error: match is not a valid extended regular expression (grep -E): $MATCH"
+              return 1
+            fi
+            nums=$( (printf '%s\n' "$OUT" | grep -niE -- "$MATCH" || true
+              printf '%s\n' "$OUT" | sed 's/-/_/g' | grep -niE -- "$MATCH" || true
+              printf '%s\n' "$OUT" | sed 's/_/-/g' | grep -niE -- "$MATCH" || true) | cut -d: -f1 | sort -un | tr '\n' ' ')
+            if [ -z "$nums" ]; then
+              echo "No line of the report matches $MATCH"
+              return 0
+            fi
+            printf '%s\n' "$OUT" | awk -v nums="$nums" '
+              BEGIN { n = split(nums, a, " "); for (i = 1; i <= n; i++) hit[a[i]] = 1 }
+              /#####$/ { sec = $0; file = ""; if (NR in hit) { print; shown = sec; fshown = "" } next }
+              /^# \// || /Config File [|]/ { file = $0 }
+              NR in hit {
+                if (sec != shown) { print sec; shown = sec; fshown = "" }
+                if (file != "" && file != fshown) { print file; fshown = file; if ($0 == file) next }
+                print
+              }'
+          }
           ACTION={{ action }}
           SID={{ service_id }}
           QID={{ query_id | default('') }}
@@ -773,12 +799,8 @@ toolsets:
                   OUT=$(printf '%s\n' "$OUT" | sed -E 's/^([[:space:]-]*[^=:|]*pass(word)?[0-9]*["'"'"']?[[:space:]]*[=:|][[:space:]]*).*/\1<redacted>/I')
                   if [ -z "$MATCH" ]; then
                     printf '%s\n' "$OUT"
-                  elif HITS=$(printf '%s\n' "$OUT" | grep -iE -- "$MATCH"); then
-                    printf '%s\n' "$HITS"
-                  elif [ $? -eq 1 ]; then
-                    echo "No line of the report matches $MATCH"
                   else
-                    echo "Error: match is not a valid extended regular expression (grep -E): $MATCH"; exit 1
+                    pt_filter
                   fi ;;
                 *) printf '%s\n' "$OUT" ;;
               esac
@@ -803,7 +825,7 @@ toolsets:
             description: "Database: MySQL = QAN schema column; PostgreSQL = database name. Omit when unknown."
             required: false
           match:
-            description: "For pt_*_summary: case-insensitive extended regex (grep -E, no \\d) of the report lines to return, e.g. binlog_format|sql_mode."
+            description: "For pt_*_summary: case-insensitive extended regex (grep -E, no \\d) of the report lines to return, e.g. binlog_format|sql_mode; dashes and underscores match each other."
             required: false
   pmm-nomad:
     enabled: true

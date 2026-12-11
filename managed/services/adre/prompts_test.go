@@ -210,6 +210,7 @@ func TestReviewRules(t *testing.T) {
 	assert.NotContains(t, InvestigationFormatPrompt, ReviewRules)
 	assert.Contains(t, ReviewRules, "in the last hour even if it recovered")
 	assert.Contains(t, ReviewRules, "mysqld-auto.cnf")
+	assert.Contains(t, ReviewRules, `match="^[a-z0-9_.-]+ *(=|$)"`, "the match that returns every option line of the MySQL config files")
 	assert.Contains(t, ReviewRules, "SLAVESIDE_DISABLED")
 
 	exprs := regexp.MustCompile(`(?:min|max)_over_time\([^)]*\)`).FindAllString(ReviewRules, -1)
