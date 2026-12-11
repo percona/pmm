@@ -46,6 +46,16 @@ def exprs(dash):
     return [d['expr'] for d in walk(dash) if isinstance(d.get('expr'), str)]
 
 
+def group_end(s, start):
+    """Index of the parenthesis that closes the one at s[start]."""
+    depth = 0
+    for i in range(start, len(s)):
+        depth += {'(': 1, ')': -1}.get(s[i], 0)
+        if depth == 0:
+            return i
+    raise ValueError('unbalanced parentheses')
+
+
 def all_uids():
     uids = set()
     for path in glob.glob(os.path.join(DASH_DIR, '**', '*.json'), recursive=True):
@@ -250,13 +260,24 @@ class KubernetesDashboardsTest(unittest.TestCase):
                 e = t['expr']
                 self.assertIn('"k8s_cluster_id", "$$__all", "", ""', e, t['legendFormat'])
                 for m in re.finditer(r'label_replace\(label_replace\((?:sum|count) by \(k8s_cluster_id\) \(', e):
-                    depth = 0
-                    for end in range(m.end() - 1, len(e)):
-                        depth += {'(': 1, ')': -1}.get(e[end], 0)
-                        if depth == 0:
-                            break
-                    per_cluster = e[m.start() + len('label_replace(label_replace('):end + 1]
+                    per_cluster = e[m.start() + len('label_replace(label_replace('):group_end(e, m.end() - 1) + 1]
                     self.assertIn(f'and on () (count({per_cluster}) == 1)', e, t['legendFormat'])
+
+    def test_db_cluster_health_reads_the_pod_map_twice(self):
+        # Every read of the pod map joins all pods, so the Overview took seconds when each health check read it nine times.
+        head = '(6 - max by (k8s_cluster_id, namespace, db_cluster) '
+        found = 0
+        for name in EXPECTED:
+            for e in exprs(load(name)):
+                self.assertNotIn('> 0 < 1) * 0 + 5', e, name)
+                for m in re.finditer(re.escape(head), e):
+                    ready = e[m.end():group_end(e, m.end()) + 1]
+                    self.assertTrue(e[m.end() + len(ready):].startswith(f' - 4 * min by (k8s_cluster_id, namespace, db_cluster) {ready})'), name)
+                    self.assertIn('kube_pod_info{', ready, name)
+                    found += 1
+        self.assertGreater(found, 0)
+        tile = next(t['expr'] for t in walk(load('Kubernetes_Overview.json')) if t.get('legendFormat') == 'Clusters not ready')
+        self.assertEqual(tile.count(head), 3)
 
     def test_overview_is_tiles_and_one_attention_list(self):
         # The Overview lists only what needs attention, so it stays short at scale; full lists are separate dashboards.
