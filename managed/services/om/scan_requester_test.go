@@ -155,7 +155,7 @@ func TestRequestClusterScanPostsMemberSubjects(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	err := requester.RequestClusterScan(t.Context(), clusterID, scanProfileManaged, clusterID+":managed:42")
+	err := requester.RequestClusterScan(t.Context(), clusterID, scanProfileManaged, clusterID+":managed:42", "")
 	require.NoError(t, err)
 	assert.Equal(t, scanProfileManaged, gotBody.Profile)
 	assert.Equal(t, clusterID, gotBody.ClusterID)
@@ -170,6 +170,28 @@ func TestRequestClusterScanPostsMemberSubjects(t *testing.T) {
 		require.NotNil(t, subject.Port)
 		assert.Equal(t, scanMemberPort, *subject.Port)
 	}
+}
+
+func TestRequestClusterScanPrependsPbmReaderSubject(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	memberA := scanMember(t, db, clusterID, uuid.New().String())
+
+	var gotBody scanRequest
+	requester := scanRequesterFor(t, db, func(w http.ResponseWriter, r *http.Request) {
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody))
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	err := requester.RequestClusterScan(t.Context(), clusterID, scanProfileManaged, clusterID+":managed:42", "reader-host")
+	require.NoError(t, err)
+	require.Len(t, gotBody.Subjects, 2)
+	cluster := gotBody.Subjects[0]
+	assert.Equal(t, subjectKindCluster, cluster.SubjectKind)
+	assert.Equal(t, clusterID, cluster.SubjectKey)
+	assert.Equal(t, "reader-host", cluster.Host)
+	assert.Equal(t, subjectKindMember, gotBody.Subjects[1].SubjectKind)
+	assert.Equal(t, memberA, gotBody.Subjects[1].SubjectKey)
 }
 
 func TestRequestScanSurfacesAnExtensionsFailure(t *testing.T) {

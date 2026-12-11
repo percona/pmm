@@ -207,6 +207,8 @@ message Cluster {
   // Whether Operations manages this cluster: at least one observed service is a live
   // member of a managed cluster record. A plain monitored cluster is false.
   bool managed = 6;
+  // The managed cluster's id (om_clusters.id), set only when managed; a managed-cluster read such as the backup summary keys off this, never off id.
+  optional string om_cluster_id = 7;
 }
 
 // Environment represents one monitoring environment.
@@ -1206,6 +1208,9 @@ message ImportReport {
   bool ready = 7;
   // Each member PMM discovered in the replica set.
   repeated ImportReportMember members = 8;
+  // Advisory lines about the replica set's backup readiness from the members' backup-agent host
+  // facts, advisory only and never blocking the import.
+  repeated string pbm_advisories = 9;
 }
 
 // ImportReportMember is one member in an import review report: the member PMM discovered and whether PMM
@@ -1230,6 +1235,127 @@ message ImportReportMember {
   AgentElevation agent_elevation = 8;
   // The OS user the member host's pmm-agent runs as, when measured -- the user a sudoers grant names.
   optional string agent_user = 9;
+  // Whether a backup agent (Percona Backup for MongoDB) is installed on this member's host.
+  bool pbm_installed = 10;
+  // The backup-agent package version on this member's host, when the scan saw one.
+  optional string pbm_package_version = 11;
+  // The backup-agent unit's active state on this member's host (e.g. "active"), when the scan saw it.
+  optional string pbm_unit_active = 12;
+  // Whether the member's backup-agent connection string is on the agent's command line, where any
+  // failure that prints the command could expose it.
+  bool pbm_uri_on_command_line = 13;
+  // Whether the member's backup-agent connection string names a database in its path, which narrows
+  // what a restore can reach.
+  optional bool pbm_uri_names_database = 14;
+}
+
+// PbmSummary is one managed cluster's Percona Backup for MongoDB posture, carrying no credential and
+// no storage location.
+message PbmSummary {
+  // The managed cluster this summarizes, by its cluster id.
+  string cluster_id = 1;
+  // The read outcome: "read", "not_configured", "unreadable", "not_installed" or "unknown".
+  string state = 2;
+  // Why the state is "unreadable", when it is (e.g. "auth_failed", "timeout", "bad_output").
+  string reason = 3;
+  // The configured storage backend's type (e.g. "s3"), empty until a read sees one.
+  string storage_type = 4;
+  // Each backup agent the read saw across the cluster's members.
+  repeated PbmAgent agents = 5;
+  // The backup or restore in progress, when one is running.
+  PbmRunningOp running = 6;
+  // Point-in-time recovery's configured and running state.
+  PbmPitr pitr = 7;
+  // The most recent backup the read saw, when there is one.
+  PbmBackup last_backup = 8;
+  // How many backups the read counted.
+  int32 backup_count = 9;
+  // When the latest successful read ran, unset until one has.
+  optional google.protobuf.Timestamp read_at = 10;
+  // When the latest read was attempted, successful or not, unset until one has.
+  optional google.protobuf.Timestamp attempted_at = 11;
+  // Whether the latest successful read is older than three read intervals and may be out of date.
+  bool stale = 12;
+  // Each data-bearing member's backup-agent host facts, so a missing agent shows even when the read ran elsewhere.
+  repeated PbmMemberHost members = 13;
+}
+
+// PbmAgent is one backup agent the cluster read saw, by the member it runs on.
+message PbmAgent {
+  // The host the agent runs on.
+  string host = 1;
+  // The agent's reported version.
+  string version = 2;
+  // The agent's role in the backup topology (e.g. "P" for primary), as the read reported it.
+  string role = 3;
+  // Whether the agent reported healthy.
+  bool ok = 4;
+  // Whether an agent error named a storage-check failure; the raw error text is withheld as it can quote the admin-only storage location.
+  bool storage_error = 5;
+}
+
+// PbmRunningOp is a backup or restore in progress.
+message PbmRunningOp {
+  // The operation type the read reported (e.g. "backup" or "restore").
+  string type = 1;
+  // The operation's reported status.
+  string status = 2;
+}
+
+// PbmPitr is point-in-time recovery's state.
+message PbmPitr {
+  // Whether point-in-time recovery is configured.
+  bool configured = 1;
+  // Whether point-in-time recovery is running.
+  bool running = 2;
+}
+
+// PbmBackup is one backup the cluster read saw.
+message PbmBackup {
+  // The backup's name.
+  string name = 1;
+  // The backup's type (e.g. "logical" or "physical"), as the read reported it.
+  string type = 2;
+  // The backup's reported status.
+  string status = 3;
+}
+
+// PbmMemberHost is one member's backup-agent host facts, folded into the cluster summary.
+message PbmMemberHost {
+  // The member this describes, by its member id.
+  string member_id = 1;
+  // The host the member runs on.
+  string host = 2;
+  // Whether a backup agent is installed on the host.
+  bool installed = 3;
+  // The backup-agent package version on the host, when the scan saw one.
+  optional string package_version = 4;
+  // The backup-agent CLI version on the host, when the scan saw one.
+  optional string cli_version = 5;
+  // The backup-agent unit's active state on the host (e.g. "active"), when the scan saw it.
+  optional string unit_active = 6;
+  // How many times the backup-agent unit has restarted, when the scan saw the count.
+  optional int32 unit_restarts = 7;
+  // Why no credentialed read ran from this member, when the host facts give a reason.
+  optional string read_reason = 8;
+  // Whether the agent's connection string is on its command line, an advisory concern.
+  bool uri_on_command_line = 9;
+  // Whether the agent's connection string names a database in its path, an advisory concern.
+  optional bool uri_names_database = 10;
+  // Whether this member's host facts were seen in the latest scan.
+  bool seen = 11;
+}
+
+// ListClusterPbmSummariesRequest is the request for ListClusterPbmSummaries.
+message ListClusterPbmSummariesRequest {
+  // When set, return only this cluster's summary; unset returns every managed cluster the caller may read.
+  optional string cluster_id = 1;
+}
+
+// ListClusterPbmSummariesResponse returns one backup summary per managed cluster.
+message ListClusterPbmSummariesResponse {
+  // The per-cluster summaries.
+  repeated PbmSummary summaries = 1;
 }
 
 // BootstrapStep is one step's progress -- a host's own, one of its rollback
@@ -2155,6 +2281,15 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get an import operation's review report"
       description: "Returns what an import will adopt -- the replica set, its members, and whether PMM already monitors each -- with the credential route, whether it is ready to confirm, and the reviewed report digest. The redacted review the operator confirms against; carries no secret."
+    };
+  }
+
+  // ListClusterPbmSummaries returns each managed cluster's Percona Backup for MongoDB state.
+  rpc ListClusterPbmSummaries(ListClusterPbmSummariesRequest) returns (ListClusterPbmSummariesResponse) {
+    option (google.api.http) = {get: "/v1/om/clusters/pbmSummaries"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List clusters' backup state"
+      description: "Returns each managed cluster's public Percona Backup for MongoDB state and members' backup-agent host facts, never the admin-only storage location."
     };
   }
 

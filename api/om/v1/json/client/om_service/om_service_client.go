@@ -99,6 +99,8 @@ type ClientService interface {
 
 	ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...ClientOption) (*ListBootstrapRunsOK, error)
 
+	ListClusterPbmSummaries(params *ListClusterPbmSummariesParams, opts ...ClientOption) (*ListClusterPbmSummariesOK, error)
+
 	ListInventoryHosts(params *ListInventoryHostsParams, opts ...ClientOption) (*ListInventoryHostsOK, error)
 
 	ListInventoryRuns(params *ListInventoryRunsParams, opts ...ClientOption) (*ListInventoryRunsOK, error)
@@ -1186,6 +1188,50 @@ func (a *Client) ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...Clie
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ListBootstrapRunsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ListClusterPbmSummaries lists clusters backup state
+
+Returns each managed cluster's public Percona Backup for MongoDB state and members' backup-agent host facts, never the admin-only storage location.
+*/
+func (a *Client) ListClusterPbmSummaries(params *ListClusterPbmSummariesParams, opts ...ClientOption) (*ListClusterPbmSummariesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListClusterPbmSummariesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListClusterPbmSummaries",
+		Method:             "GET",
+		PathPattern:        "/v1/om/clusters/pbmSummaries",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListClusterPbmSummariesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListClusterPbmSummariesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListClusterPbmSummariesDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

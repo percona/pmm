@@ -34682,6 +34682,287 @@
         }
       }
     },
+    "/v1/om/clusters/pbmSummaries": {
+      "get": {
+        "description": "Returns each managed cluster's public Percona Backup for MongoDB state and members' backup-agent host facts, never the admin-only storage location.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "List clusters' backup state",
+        "operationId": "ListClusterPbmSummaries",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "When set, return only this cluster's summary; unset returns every managed cluster the caller may read.",
+            "name": "cluster_id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ListClusterPbmSummariesResponse returns one backup summary per managed cluster.",
+              "type": "object",
+              "properties": {
+                "summaries": {
+                  "description": "The per-cluster summaries.",
+                  "type": "array",
+                  "items": {
+                    "description": "PbmSummary is one managed cluster's Percona Backup for MongoDB posture, carrying no credential and\nno storage location.",
+                    "type": "object",
+                    "properties": {
+                      "cluster_id": {
+                        "description": "The managed cluster this summarizes, by its cluster id.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "state": {
+                        "description": "The read outcome: \"read\", \"not_configured\", \"unreadable\", \"not_installed\" or \"unknown\".",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "reason": {
+                        "description": "Why the state is \"unreadable\", when it is (e.g. \"auth_failed\", \"timeout\", \"bad_output\").",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "storage_type": {
+                        "description": "The configured storage backend's type (e.g. \"s3\"), empty until a read sees one.",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "agents": {
+                        "description": "Each backup agent the read saw across the cluster's members.",
+                        "type": "array",
+                        "items": {
+                          "description": "PbmAgent is one backup agent the cluster read saw, by the member it runs on.",
+                          "type": "object",
+                          "properties": {
+                            "host": {
+                              "description": "The host the agent runs on.",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "version": {
+                              "description": "The agent's reported version.",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "role": {
+                              "description": "The agent's role in the backup topology (e.g. \"P\" for primary), as the read reported it.",
+                              "type": "string",
+                              "x-order": 2
+                            },
+                            "ok": {
+                              "description": "Whether the agent reported healthy.",
+                              "type": "boolean",
+                              "x-order": 3
+                            },
+                            "storage_error": {
+                              "description": "Whether an agent error named a storage-check failure; the raw error text is withheld as it can quote the admin-only storage location.",
+                              "type": "boolean",
+                              "x-order": 4
+                            }
+                          }
+                        },
+                        "x-order": 4
+                      },
+                      "running": {
+                        "description": "PbmRunningOp is a backup or restore in progress.",
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "description": "The operation type the read reported (e.g. \"backup\" or \"restore\").",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "status": {
+                            "description": "The operation's reported status.",
+                            "type": "string",
+                            "x-order": 1
+                          }
+                        },
+                        "x-order": 5
+                      },
+                      "pitr": {
+                        "description": "PbmPitr is point-in-time recovery's state.",
+                        "type": "object",
+                        "properties": {
+                          "configured": {
+                            "description": "Whether point-in-time recovery is configured.",
+                            "type": "boolean",
+                            "x-order": 0
+                          },
+                          "running": {
+                            "description": "Whether point-in-time recovery is running.",
+                            "type": "boolean",
+                            "x-order": 1
+                          }
+                        },
+                        "x-order": 6
+                      },
+                      "last_backup": {
+                        "description": "PbmBackup is one backup the cluster read saw.",
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "The backup's name.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "type": {
+                            "description": "The backup's type (e.g. \"logical\" or \"physical\"), as the read reported it.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "status": {
+                            "description": "The backup's reported status.",
+                            "type": "string",
+                            "x-order": 2
+                          }
+                        },
+                        "x-order": 7
+                      },
+                      "backup_count": {
+                        "description": "How many backups the read counted.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 8
+                      },
+                      "read_at": {
+                        "description": "When the latest successful read ran, unset until one has.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 9
+                      },
+                      "attempted_at": {
+                        "description": "When the latest read was attempted, successful or not, unset until one has.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 10
+                      },
+                      "stale": {
+                        "description": "Whether the latest successful read is older than three read intervals and may be out of date.",
+                        "type": "boolean",
+                        "x-order": 11
+                      },
+                      "members": {
+                        "description": "Each data-bearing member's backup-agent host facts, so a missing agent shows even when the read ran elsewhere.",
+                        "type": "array",
+                        "items": {
+                          "description": "PbmMemberHost is one member's backup-agent host facts, folded into the cluster summary.",
+                          "type": "object",
+                          "properties": {
+                            "member_id": {
+                              "description": "The member this describes, by its member id.",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "host": {
+                              "description": "The host the member runs on.",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "installed": {
+                              "description": "Whether a backup agent is installed on the host.",
+                              "type": "boolean",
+                              "x-order": 2
+                            },
+                            "package_version": {
+                              "description": "The backup-agent package version on the host, when the scan saw one.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 3
+                            },
+                            "cli_version": {
+                              "description": "The backup-agent CLI version on the host, when the scan saw one.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 4
+                            },
+                            "unit_active": {
+                              "description": "The backup-agent unit's active state on the host (e.g. \"active\"), when the scan saw it.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 5
+                            },
+                            "unit_restarts": {
+                              "description": "How many times the backup-agent unit has restarted, when the scan saw the count.",
+                              "type": "integer",
+                              "format": "int32",
+                              "x-nullable": true,
+                              "x-order": 6
+                            },
+                            "read_reason": {
+                              "description": "Why no credentialed read ran from this member, when the host facts give a reason.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 7
+                            },
+                            "uri_on_command_line": {
+                              "description": "Whether the agent's connection string is on its command line, an advisory concern.",
+                              "type": "boolean",
+                              "x-order": 8
+                            },
+                            "uri_names_database": {
+                              "description": "Whether the agent's connection string names a database in its path, an advisory concern.",
+                              "type": "boolean",
+                              "x-nullable": true,
+                              "x-order": 9
+                            },
+                            "seen": {
+                              "description": "Whether this member's host facts were seen in the latest scan.",
+                              "type": "boolean",
+                              "x-order": 10
+                            }
+                          }
+                        },
+                        "x-order": 12
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/clusters/{cluster_id}:release": {
       "post": {
         "description": "Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress.",
@@ -38979,10 +39260,46 @@
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 8
+                          },
+                          "pbm_installed": {
+                            "description": "Whether a backup agent (Percona Backup for MongoDB) is installed on this member's host.",
+                            "type": "boolean",
+                            "x-order": 9
+                          },
+                          "pbm_package_version": {
+                            "description": "The backup-agent package version on this member's host, when the scan saw one.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 10
+                          },
+                          "pbm_unit_active": {
+                            "description": "The backup-agent unit's active state on this member's host (e.g. \"active\"), when the scan saw it.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 11
+                          },
+                          "pbm_uri_on_command_line": {
+                            "description": "Whether the member's backup-agent connection string is on the agent's command line, where any\nfailure that prints the command could expose it.",
+                            "type": "boolean",
+                            "x-order": 12
+                          },
+                          "pbm_uri_names_database": {
+                            "description": "Whether the member's backup-agent connection string names a database in its path, which narrows\nwhat a restore can reach.",
+                            "type": "boolean",
+                            "x-nullable": true,
+                            "x-order": 13
                           }
                         }
                       },
                       "x-order": 7
+                    },
+                    "pbm_advisories": {
+                      "description": "Advisory lines about the replica set's backup readiness from the members' backup-agent host\nfacts, advisory only and never blocking the import.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 8
                     }
                   },
                   "x-order": 0
@@ -41396,6 +41713,12 @@
                               "description": "Whether Operations manages this cluster: at least one observed service is a live\nmember of a managed cluster record. A plain monitored cluster is false.",
                               "type": "boolean",
                               "x-order": 5
+                            },
+                            "om_cluster_id": {
+                              "description": "The managed cluster's id (om_clusters.id), set only when managed; a managed-cluster read such as the backup summary keys off this, never off id.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 6
                             }
                           }
                         },
