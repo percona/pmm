@@ -18,6 +18,7 @@ package agents
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -35,11 +36,20 @@ func IsRTAQuery(query string) bool {
 	return strings.Contains(query, RTAQueryTag)
 }
 
+// RTABatch is what one Real-Time Analytics collection found for a service.
+type RTABatch struct {
+	ServiceID string
+	// CollectTime orders batches whose collections finish out of order.
+	CollectTime time.Time
+	// Empty when nothing runs, so that PMM Server stops listing the previous batch's queries.
+	Queries []*rtav1.QueryData
+}
+
 // Change represents built-in Agent status change and/or QAN collect request.
 type Change struct {
-	Status           inventoryv1.AgentStatus
-	MetricsBucket    []*agentv1.MetricsBucket
-	RTAQueriesBucket []*rtav1.QueryData
+	Status        inventoryv1.AgentStatus
+	MetricsBucket []*agentv1.MetricsBucket
+	RTABatch      *RTABatch
 
 	// StatusMessage optionally explains Status to the user, e.g. why initialization failed.
 	StatusMessage string

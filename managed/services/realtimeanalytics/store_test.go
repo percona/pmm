@@ -178,13 +178,13 @@ func TestStore(t *testing.T) {
 		assert.Len(t, results, 1, "Fresh bucket should remain")
 	})
 
-	t.Run("Clear", func(t *testing.T) {
+	t.Run("Stop", func(t *testing.T) {
 		store := NewStore()
 
 		store.Set("service1", []*rtav1.QueryData{{QueryId: "q1", ServiceId: "service1", QueryCollectTime: timestamppb.Now()}})
 		store.Set("service2", []*rtav1.QueryData{{QueryId: "q2", ServiceId: "service2", QueryCollectTime: timestamppb.Now()}})
 
-		store.Clear("service1")
+		store.Stop("service1")
 
 		results := store.Get("service1")
 		assert.Empty(t, results, "service1 queries should be cleared")
@@ -192,10 +192,33 @@ func TestStore(t *testing.T) {
 		results = store.Get("service2")
 		assert.Len(t, results, 1, "service2 queries should remain")
 
-		// Test that clearing non-existent service doesn't panic
-		store.Clear("nonexistent")
+		// Test that stopping non-existent service doesn't panic
+		store.Stop("nonexistent")
 		results = store.Get("nonexistent")
 		assert.Empty(t, results, "non-existent service should return empty")
+	})
+
+	t.Run("SetAfterStopUntilStart", func(t *testing.T) {
+		store := NewStore()
+		queries := []*rtav1.QueryData{{QueryId: "q1", ServiceId: "service1", QueryCollectTime: timestamppb.Now()}}
+
+		store.Stop("service1")
+		// A batch pmm-agent collected before it applied the stop.
+		store.Set("service1", queries)
+		assert.Empty(t, store.Get("service1"))
+
+		store.Start("service1")
+		store.Set("service1", queries)
+		assert.Len(t, store.Get("service1"), 1)
+	})
+
+	t.Run("EmptySetReplacesQueries", func(t *testing.T) {
+		store := NewStore()
+
+		store.Set("service1", []*rtav1.QueryData{{QueryId: "q1", ServiceId: "service1", QueryCollectTime: timestamppb.Now()}})
+		store.Set("service1", nil)
+
+		assert.Empty(t, store.Get("service1"))
 	})
 
 	t.Run("Stats", func(t *testing.T) {

@@ -299,6 +299,9 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 		rtaAgent.Disabled = false
 		// Need to update CreatedAt to reflect the new session start time.
 		rtaAgent.CreatedAt = time.Now()
+		// As for a new agent: the stopped session's DONE would show the new one as Down.
+		rtaAgent.Status = models.AgentStatusUnknown
+		rtaAgent.StatusMessage = nil
 
 		err = models.UpdateAgent(tx.Querier, rtaAgent)
 		if err != nil {
@@ -316,6 +319,7 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 
 	// If RTA agent was found and enabled - return session info.
 	if pmmAgentIDToUpdate != "" {
+		s.store.Start(req.ServiceId)
 		// Request state update to pmm-agent
 		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentIDToUpdate)
 	}
@@ -419,6 +423,7 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 	}
 
 	if pmmAgentIDToUpdate != "" {
+		s.store.Start(req.ServiceId)
 		// Request state update to pmm-agent
 		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentIDToUpdate)
 	}
@@ -484,8 +489,8 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 	if pmmAgentIDToUpdate != "" {
 		// Request state update to pmm-agent
 		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentIDToUpdate)
-		// Clear query data from store
-		s.store.Clear(req.ServiceId)
+		// pmm-agent keeps collecting until it applies the state update.
+		s.store.Stop(req.ServiceId)
 	}
 
 	return &rtav1.StopSessionResponse{}, nil
@@ -597,13 +602,18 @@ func (s *Service) Collect(stream grpc.ClientStreamingServer[rtav1.CollectRequest
 			}
 		}
 
-		if len(msg.Queries) == 0 || msg.Queries[0].ServiceId == "" {
+		serviceID := msg.ServiceId
+		if serviceID == "" && len(msg.Queries) != 0 {
+			// pmm-agent before 3.12.0 names the service only in each query, and sends no empty batches.
+			serviceID = msg.Queries[0].ServiceId
+		}
+
+		if serviceID == "" {
 			continue
 		}
 
-		// Store received queries into the in-memory storage.
-		// All queries in the message belong to the same service.
-		s.store.Set(msg.Queries[0].ServiceId, msg.Queries)
+		// An empty batch replaces the previous one: nothing runs anymore.
+		s.store.Set(serviceID, msg.Queries)
 	}
 }
 

@@ -73,6 +73,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed the **Queued Operations** and **Reads & Writes** panels on the [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) dashboard showing no data for mongos routers on MongoDB 8.1 and later. On these versions, the panels now show the operations queued and running at the router's normal-priority ingress admission queue.
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. [**MongoDB Configuration Write ticket Check**](../advisors/checks/mongodb-non-default-runtime-write-tickets.md) no longer warns on default 8.3 settings, and **MongoDB Replication Lag** now shows the lag in seconds.
 
+- [PMM-16066](https://perconadev.atlassian.net/browse/PMM-16066): Fixed an issue where [Real-time Query Analytics](../use/qan/QAN-realtime-analytics.md) kept listing queries that were no longer running. For up to 30 seconds after you stopped a session, its last queries came back, and a session you started again in that time showed them as running instead of its own queries or its start error. A query that had just finished also stayed listed for up to 30 seconds when nothing else was running. RTA now clears a stopped session's queries for good, and with PMM Client 3.12.0 or later it removes a finished query at the next refresh. A restarted session no longer shows **Down** until PMM Client reports on it.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
