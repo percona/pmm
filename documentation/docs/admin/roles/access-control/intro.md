@@ -12,7 +12,7 @@ Here's how LBAC works:
 
 1. Create roles with label selectors. For example `environment=prod` for a specific environment or `service_type=mysql` for specific databases.
 2. Assign roles to users based on their responsibilities.
-3. Users see only the metrics and (Query Analytics) QAN data that match their role's label selectors.
+3. Users see only the metrics, Query Analytics (QAN) data and Real-Time Analytics (RTA) queries that match their role's label selectors.
 
 ## Key benefits
 
