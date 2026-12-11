@@ -36419,6 +36419,12 @@
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 17
+                            },
+                            "cluster_status": {
+                              "description": "The owning cluster's status, \"managed\", \"monitored\", \"importing\" or \"removing\". Unset when\nom_cluster_id is. A node-view action offers Release only on a managed cluster and Import only\non a monitored one, so it never offers what the backend would refuse.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 18
                             }
                           }
                         },
@@ -36860,6 +36866,12 @@
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 17
+                          },
+                          "cluster_status": {
+                            "description": "The owning cluster's status, \"managed\", \"monitored\", \"importing\" or \"removing\". Unset when\nom_cluster_id is. A node-view action offers Release only on a managed cluster and Import only\non a monitored one, so it never offers what the backend would refuse.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 18
                           }
                         }
                       },
@@ -37973,6 +37985,12 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 17
+                      },
+                      "cluster_status": {
+                        "description": "The owning cluster's status, \"managed\", \"monitored\", \"importing\" or \"removing\". Unset when\nom_cluster_id is. A node-view action offers Release only on a managed cluster and Import only\non a monitored one, so it never offers what the backend would refuse.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 18
                       }
                     }
                   },
@@ -38197,6 +38215,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 17
+                    },
+                    "cluster_status": {
+                      "description": "The owning cluster's status, \"managed\", \"monitored\", \"importing\" or \"removing\". Unset when\nom_cluster_id is. A node-view action offers Release only on a managed cluster and Import only\non a monitored one, so it never offers what the backend would refuse.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 18
                     }
                   },
                   "x-order": 0
