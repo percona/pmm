@@ -26,6 +26,7 @@ import (
 
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/utils/secrets"
 	"github.com/percona/pmm/version"
 )
 
@@ -103,20 +104,37 @@ func TestGroupRDSExporters(t *testing.T) {
 }
 
 func TestStateUpdaterVMAgentDeployment(t *testing.T) {
+	const clientAgentID = "00000000-0000-4000-8000-000000000001"
+	passwordFile := secrets.Path(secrets.VMPassword)
 	testCases := []struct {
-		name      string
-		haEnabled bool
-		agentID   string
-		want      vmAgentDeployment
+		name       string
+		haEnabled  bool
+		fileExists bool
+		agentID    string
+		want       vmAgentDeployment
 	}{
-		{name: "standalone, client agent", agentID: "00000000-0000-4000-8000-000000000001"},
+		{name: "standalone, client agent", agentID: clientAgentID},
 		{name: "standalone, server agent", agentID: models.PMMServerAgentID, want: vmAgentDeployment{isServerAgent: true}},
-		{name: "HA, client agent", haEnabled: true, agentID: "00000000-0000-4000-8000-000000000001", want: vmAgentDeployment{haEnabled: true}},
+		{name: "HA, client agent", haEnabled: true, agentID: clientAgentID, want: vmAgentDeployment{haEnabled: true}},
 		{name: "HA, server agent", haEnabled: true, agentID: models.PMMServerAgentID, want: vmAgentDeployment{haEnabled: true, isServerAgent: true}},
+		{
+			name: "HA, server agent, password file", haEnabled: true, fileExists: true, agentID: models.PMMServerAgentID,
+			want: vmAgentDeployment{haEnabled: true, isServerAgent: true, passwordFile: passwordFile},
+		},
+		{
+			name: "HA, client agent, password file", haEnabled: true, fileExists: true, agentID: clientAgentID,
+			want: vmAgentDeployment{haEnabled: true},
+		},
+		{
+			name: "standalone, client agent, password file", fileExists: true, agentID: clientAgentID,
+		},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			u := &StateUpdater{r: &Registry{haService: haServiceStub{params: &models.HAParams{Enabled: tc.haEnabled}}}}
+			u := &StateUpdater{
+				r:            &Registry{haService: haServiceStub{params: &models.HAParams{Enabled: tc.haEnabled}}},
+				secretExists: func(name secrets.Name) bool { return tc.fileExists && name == secrets.VMPassword },
+			}
 			assert.Equal(t, tc.want, u.vmAgentDeployment(tc.agentID))
 		})
 	}
@@ -125,8 +143,10 @@ func TestStateUpdaterVMAgentDeployment(t *testing.T) {
 func TestRTAAgentRunnable(t *testing.T) {
 	mysql := &models.Service{ServiceType: models.MySQLServiceType}
 	mongo := &models.Service{ServiceType: models.MongoDBServiceType}
+	postgres := &models.Service{ServiceType: models.PostgreSQLServiceType}
 	rtaMySQL := &models.Agent{AgentType: models.RTAMySQLAgentType}
 	rtaMongo := &models.Agent{AgentType: models.RTAMongoDBAgentType}
+	rtaPostgres := &models.Agent{AgentType: models.RTAPostgreSQLAgentType}
 	exporter := &models.Agent{AgentType: models.MySQLdExporterType}
 
 	for _, tc := range []struct {
@@ -142,6 +162,9 @@ func TestRTAAgentRunnable(t *testing.T) {
 		{name: "MySQL RTA on 3.12.0 is sent", row: rtaMySQL, service: mysql, version: "3.12.0", want: true},
 		{name: "MongoDB RTA on 3.6.0 is withheld", row: rtaMongo, service: mongo, version: "3.6.0"},
 		{name: "MongoDB RTA on 3.9.1 is sent", row: rtaMongo, service: mongo, version: "3.9.1", want: true},
+		{name: "PostgreSQL RTA on 3.10.1 is withheld", row: rtaPostgres, service: postgres, version: "3.10.1"},
+		{name: "PostgreSQL RTA on 3.11.0 is withheld", row: rtaPostgres, service: postgres, version: "3.11.0"},
+		{name: "PostgreSQL RTA on 3.12.0-rc is sent", row: rtaPostgres, service: postgres, version: "3.12.0-rc", want: true},
 		{name: "other agents on 3.9.1 are sent", row: exporter, service: mysql, version: "3.9.1", want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,6 +180,7 @@ func TestRTAAgentConfigChangesWithSession(t *testing.T) {
 	// session start time is what tells it to restart the agent, so that it reports a fresh status.
 	mysql := &models.Service{ServiceID: "service-mysql", ServiceType: models.MySQLServiceType, Address: new("127.0.0.1"), Port: new(uint16(3306))}
 	mongo := &models.Service{ServiceID: "service-mongo", ServiceType: models.MongoDBServiceType, Address: new("127.0.0.1"), Port: new(uint16(27017))}
+	postgres := &models.Service{ServiceID: "service-postgres", ServiceType: models.PostgreSQLServiceType, Address: new("127.0.0.1"), Port: new(uint16(5432))}
 	pmmAgentVersion := version.MustParse("3.12.0")
 	firstStart := time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC)
 	restart := firstStart.Add(500 * time.Millisecond)
@@ -169,6 +193,7 @@ func TestRTAAgentConfigChangesWithSession(t *testing.T) {
 	}{
 		{name: "MySQL", service: mysql, config: rtaMySQLAgentConfig, typ: models.RTAMySQLAgentType},
 		{name: "MongoDB", service: mongo, config: rtaMongoDBAgentConfig, typ: models.RTAMongoDBAgentType},
+		{name: "PostgreSQL", service: postgres, config: rtaPostgreSQLAgentConfig, typ: models.RTAPostgreSQLAgentType},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
