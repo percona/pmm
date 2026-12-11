@@ -1167,6 +1167,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	omService.WithBootstrapSource(extensionsURL, extensionsToken)
 	omService.WithAgentRegistry(agentsRegistry)
 	omService.WithStateUpdater(agentsStateUpdater)
+	omService.WithActions(actionsService)
 	omService.WithScanScheduler(extensionsURL, extensionsToken)
 	omService.WithOperationRunner(extensionsURL, extensionsToken)
 	prom.MustRegister(om.NewMetricsCollector(omService))

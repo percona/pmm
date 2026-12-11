@@ -176,6 +176,7 @@ type OmClusterMember struct {
 	Process            OmMemberProcess `reform:"process"`
 	Host               string          `reform:"host"`
 	RSMemberID         *int32          `reform:"rs_member_id"`
+	IsArbiter          bool            `reform:"is_arbiter"`
 	State              OmMemberState   `reform:"state"`
 	NodeID             *string         `reform:"node_id"`
 	ServiceID          *string         `reform:"service_id"`

@@ -88,8 +88,10 @@ type Service struct {
 	tick time.Duration
 
 	bootstrap    *bootstrapClient
+	dbops        *dbopsClient
 	agents       agentConnectionChecker
 	stateUpdater agentStateUpdater
+	actions      mongoActionStarter
 
 	// syncRequested debounces triggerInventorySync globally: one pull covers every run finishing in the same window.
 	syncRequested   time.Time
@@ -223,17 +225,22 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the uninstall operation kind")
 		return s
 	}
+	err = s.operationRegistry.Register(ImportKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the import operation kind")
+		return s
+	}
 	client := newExtensionsClient(extensionsURL, token)
 	l := s.l.WithField("component", "om-operations")
 	checks := newFactCheckProvider(newFactReader(client))
 	s.checks = checks
 	requester := newInventoryScanRequester(s.db, l, client)
 	forgetter := inventoryForgetter{app: client.app(probeAppModule)}
-	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
+	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, dbops: s.dbops, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
 		checks, executors, requester, s,
-	).WithLeader(s.ha, "")
+	).WithLeader(s.ha, "").WithVerifier(newImportVerifier(s.db, s.actions))
 	s.uninstallFactReader = newFactReader(client)
 	return s
 }
@@ -342,6 +349,7 @@ func (s *Service) WithBootstrapSource(extensionsURL, token string) *Service {
 		client = s.probe.app.client
 	}
 	s.bootstrap = &bootstrapClient{app: client.app(bootstrapAppModule)}
+	s.dbops = &dbopsClient{app: client.app(dbopsAppModule)}
 	return s
 }
 
@@ -356,6 +364,13 @@ func (s *Service) WithAgentRegistry(r agentConnectionChecker) *Service {
 // Without it, a bootstrapped host's exporter row exists but pmm-agent is never told to start it.
 func (s *Service) WithStateUpdater(u agentStateUpdater) *Service {
 	s.stateUpdater = u
+	return s
+}
+
+// WithActions attaches the pmm-agent action starter the import show-command route verifies the automation
+// user through. Without it, a show-command import cannot leave checking.
+func (s *Service) WithActions(a mongoActionStarter) *Service {
+	s.actions = a
 	return s
 }
 
