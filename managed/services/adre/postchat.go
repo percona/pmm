@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -396,11 +397,11 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 	wg.Wait()
 
 	switch {
-	case sse.err != nil:
-		l.Debugf("Chat stream to the browser ended: %v; assistant message not persisted", sse.err)
-		return
-	case errors.Is(err, context.Canceled):
-		l.Debug("Chat stream canceled; assistant message not persisted")
+	case sse.err != nil || errors.Is(err, context.Canceled):
+		l.Debugf("Chat stream ended before the answer reached the browser (browser: %v, stream: %v)", sse.err, err)
+		if strings.TrimSpace(out.Analysis) == "" {
+			h.saveStoppedAnswer(l, convID, req.Model)
+		}
 		return
 	case !sse.started:
 		l.Warnf("HolmesGPT chat stream: %v", err)
@@ -464,6 +465,24 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 		}
 	}
 	h.maybeAutotitleConversation(convID, login, ask)
+}
+
+// StoppedAnswer is the answer of a turn the user stopped; the UI shows the same text (STOPPED_ANSWER).
+const StoppedAnswer = "_Stopped before the answer was finished._"
+
+// saveStoppedAnswer closes a stopped turn, or the next turn's history would hold an unanswered question that the
+// model then answers.
+func (h *Handlers) saveStoppedAnswer(l *logrus.Entry, convID int64, model string) {
+	err := models.CreateAdreMessage(h.db, &models.AdreMessage{
+		ConversationID: convID,
+		Role:           "assistant",
+		Content:        StoppedAnswer,
+		Model:          model,
+	})
+	if err != nil {
+		// A conversation deleted while it answered is gone with its messages.
+		l.Debugf("Save the stopped answer: %v", err)
+	}
 }
 
 // webChatSystemPrompt is the chat prompt for the PMM web chat, which can draw chart blocks.

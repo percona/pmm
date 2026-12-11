@@ -16,6 +16,7 @@
 package adre
 
 import (
+	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -24,9 +25,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -100,8 +104,22 @@ func TestPostChatStreamDataResetsIdle(t *testing.T) {
 	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, errChatNoAnswer.Error())), body)
 }
 
+// stringArg matches one SQL argument exactly.
+type stringArg string
+
+func (a stringArg) Match(v driver.Value) bool { return v == string(a) }
+
 func TestPostChatStreamStopIsSilent(t *testing.T) {
 	h := streamTestHandlers(time.Hour)
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	h.db = reform.NewDB(sqlDB, postgresql.Dialect, nil)
+	// The stopped turn gets its answer, or the next turn's history would hold an unanswered question.
+	mock.ExpectQuery(`INSERT INTO "adre_messages"`).
+		WithArgs(int64(1), stringArg("assistant"), stringArg(StoppedAnswer), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(9))
 	c := fakeHolmes(t, 10*time.Second, 10*time.Second, func(w http.ResponseWriter, r *http.Request) {
 		sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"x"}`)
 		// Stop while the answer streams, after PMM has the response and the first event.
@@ -113,6 +131,7 @@ func TestPostChatStreamStopIsSilent(t *testing.T) {
 
 	assert.Contains(t, body, `"tool_name":"x"`)
 	assert.NotContains(t, body, "event: error")
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestPostChatStreamPausedIsSilent(t *testing.T) {
