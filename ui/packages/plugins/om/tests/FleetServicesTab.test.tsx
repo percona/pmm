@@ -34,6 +34,7 @@ import {
   FLEET_NOT_COLLECTED,
   OPERATIONS_DOC_URL,
   SERVICE_SCAN_ERROR_KIND,
+  UNAVAILABLE_PHRASE,
 } from '../src/constants';
 import type {
   OmInventoryService,
@@ -131,6 +132,16 @@ describe('FleetServicesTab', () => {
     expect(within(rows[0]).getByTestId('om-service-status')).toHaveTextContent(
       'Down'
     );
+  });
+
+  it("says why a primary's Repl. lag is a dash", () => {
+    renderTab();
+
+    expect(
+      within(rowFor('orders-1')).getByLabelText(
+        UNAVAILABLE_PHRASE.no_replication_lag
+      )
+    ).toBeInTheDocument();
   });
 
   it('labels the process type "Process", never "Role"', () => {

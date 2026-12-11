@@ -19,6 +19,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ServiceDetailDrawer } from '../src/components/ServiceDetailDrawer';
+import { UNAVAILABLE_PHRASE } from '../src/constants';
 import type { OmInventoryService, OmServiceInventoryRow } from '../src/types';
 import { service } from './fixtures';
 
@@ -97,6 +98,14 @@ describe('ServiceDetailDrawer', () => {
       screen.getByText(
         '/usr/bin/mongod --config /etc/mongod.conf --replSet rs0'
       )
+    ).toBeInTheDocument();
+  });
+
+  it("says why a primary's replication lag is a dash", () => {
+    renderDrawer();
+
+    expect(
+      screen.getByLabelText(UNAVAILABLE_PHRASE.no_replication_lag)
     ).toBeInTheDocument();
   });
 
