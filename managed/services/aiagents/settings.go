@@ -25,6 +25,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -222,7 +223,59 @@ func (s *Service) databaseSection() (map[string]any, error) {
 		roles = append(roles, role)
 	}
 	sort.Strings(roles)
-	return map[string]any{"admin": admin, "agent_roles": roles}, nil
+	return map[string]any{"admin": admin, "agent_roles": roles, "approval_tables": nonNilStrings(a.ApprovalTables)}, nil
+}
+
+// getDBAccess is the database section of the settings: which credentials governance has, never the passwords.
+func (s *Service) getDBAccess(w http.ResponseWriter, _ *http.Request, _ []string) {
+	v, err := s.databaseSection()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// setDBAccess changes the database section of the settings.
+func (s *Service) setDBAccess(w http.ResponseWriter, r *http.Request, _ []string) {
+	var body dbAccessUpdate
+	err := readJSON(r, &body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	s.changeMu.Lock()
+	err = s.mergeDBAccess(s.actor(r), &body)
+	s.changeMu.Unlock()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	s.getDBAccess(w, r, nil)
+}
+
+// dbAccessUpdate changes the database access: an empty password removes that entry, and approval_tables, when given,
+// replaces the list.
+type dbAccessUpdate struct {
+	Admin          map[string]DBCredential `json:"admin"`
+	AgentPasswords map[string]string       `json:"agent_passwords"`
+	ApprovalTables *[]string               `json:"approval_tables"`
+}
+
+var approvalTableRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?$`)
+
+// normalizeApprovalTables checks "schema.table" or "table" names and returns them lowercased, sorted and unique.
+func normalizeApprovalTables(tables []string) ([]string, error) {
+	res := []string{}
+	for _, t := range tables {
+		t = strings.ToLower(strings.TrimSpace(t))
+		if !approvalTableRE.MatchString(t) {
+			return nil, badRequest("database.approval_tables: " + strconv.Quote(t) + " is not a table name such as public.orders")
+		}
+		res = addUnique(res, t)
+	}
+	sort.Strings(res)
+	return res, nil
 }
 
 func (s *Service) settingsView(ctx context.Context) (map[string]any, error) {
@@ -278,7 +331,7 @@ type settingsUpdate struct {
 	Content  json.RawMessage `json:"content"`
 	Alerts   json.RawMessage `json:"alerts"`
 	Export   *exportUpdate   `json:"export"`
-	Database *DBAccess       `json:"database"`
+	Database *dbAccessUpdate `json:"database"`
 }
 
 // httpError is a failed change and the HTTP status that reports it.
@@ -400,11 +453,10 @@ func (s *Service) saveSettings(ctx context.Context, r *http.Request, body *setti
 		}
 	}
 	if body.Database != nil {
-		err = s.mergeDBAccess(body.Database)
+		err = s.mergeDBAccess(actor, body.Database) //nolint:contextcheck
 		if err != nil {
 			return err
 		}
-		s.audit(actor, "*", "db_access", "", "ok", nil) //nolint:contextcheck
 	}
 	return nil
 }
@@ -599,10 +651,16 @@ func (s *Service) changeGateway(ctx context.Context, r *http.Request, actor stri
 	return nil
 }
 
-func (s *Service) mergeDBAccess(body *DBAccess) error {
+func (s *Service) mergeDBAccess(actor string, body *dbAccessUpdate) error {
 	a, err := GetDBAccess(s.db.Querier)
 	if err != nil {
 		return err
+	}
+	if body.ApprovalTables != nil {
+		a.ApprovalTables, err = normalizeApprovalTables(*body.ApprovalTables)
+		if err != nil {
+			return err
+		}
 	}
 	if a.Admin == nil {
 		a.Admin = map[string]DBCredential{}
@@ -624,7 +682,14 @@ func (s *Service) mergeDBAccess(body *DBAccess) error {
 			a.AgentPasswords[role] = pw
 		}
 	}
-	return SetDBAccess(s.db.Querier, a)
+	err = SetDBAccess(s.db.Querier, a)
+	if err != nil {
+		return err
+	}
+	s.audit(actor, "*", "db_access", "", "ok", map[string]any{
+		"admin": len(a.Admin), "agent_roles": len(a.AgentPasswords), "approval_tables": a.ApprovalTables,
+	})
+	return nil
 }
 
 // testExport sends a test event to the webhook, waiting for its answer.

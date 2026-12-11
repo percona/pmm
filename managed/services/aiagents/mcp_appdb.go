@@ -139,7 +139,8 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 		Description: "Run one SQL statement on the development copy of the shop database " +
 			"(PostgreSQL 17, database shop_dev: customers, products, orders, schema_migrations). Reads return up to 100 " +
 			"rows. Inserts, small updates and deletes, CREATE and ALTER ... ADD run directly. Destructive statements " +
-			"(DROP, TRUNCATE, ALTER ... DROP, DELETE or UPDATE without WHERE or touching many rows) never run directly: " +
+			"(DROP, TRUNCATE, ALTER ... DROP, DELETE or UPDATE without WHERE or touching many rows) and writes to tables " +
+			"the DBA requires approval for never run directly: " +
 			"they become a pending approval for a human DBA and the tool returns its id.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in runSQLIn) (*mcp.CallToolResult, map[string]any, error) {
 		args := map[string]any{"sql": truncateRunes(in.SQL, auditArgRunes)}
@@ -196,7 +197,7 @@ func traceparent(req *mcp.CallToolRequest) string {
 // actingForOf is the end user a call is made for: the tool argument, else the user tag of the statement's comment.
 func actingForOf(arg, statement string) string {
 	if v := strings.TrimSpace(arg); v != "" {
-		return truncate(v, maxActingForLen)
+		return truncate(unquoteValue(v), maxActingForLen)
 	}
 	return truncate(sqlCommentTags(statement)["user"], maxActingForLen)
 }
@@ -468,6 +469,15 @@ func (s *Service) runSQL(ctx context.Context, a *models.AIAgent, statement, tp, 
 	}
 	if kind == sqlDestructive {
 		return s.holdSQL(a, q, database, "", reason, actingFor)
+	}
+	if kind == sqlWrite {
+		access, err := GetDBAccess(s.db.Querier)
+		if err != nil {
+			return nil, err
+		}
+		if table := heldTable(q, access.ApprovalTables); table != "" {
+			return s.holdSQL(a, q, database, "", "Writes to "+table+" need approval", actingFor)
+		}
 	}
 	var serviceID string
 	if kind == sqlWrite && deleteUpdateRE.MatchString(q) {

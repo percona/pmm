@@ -93,46 +93,12 @@ var riskyMemberships = map[string]string{
 	"pg_signal_backend":         severityWarning,
 }
 
-var (
-	tableRefRE  = regexp.MustCompile(`(?i)\b(from|join|into|update|table)\s+((?:"[^"]+"|[A-Za-z_][\w$]*)(?:\.(?:"[^"]+"|[A-Za-z_][\w$]*))?)`)
-	sqlKeywords = map[string]bool{"select": true, "lateral": true, "only": true, "unnest": true, "generate_series": true}
-)
-
-// usedObjects reads which tables statements touched and how: the target of INSERT, UPDATE or DELETE gets that command,
-// every other table read gets SELECT.
+// usedObjects reads which tables statements touched and how, for comparing with the role's grants.
 func usedObjects(statements []string) []RoleUse {
 	byObject := map[string][]string{}
 	for _, st := range statements {
-		q := maskLiterals(stripComments(st))
-		m := firstWordRE.FindStringSubmatch(q)
-		if m == nil {
-			continue
-		}
-		cmd := strings.ToUpper(m[1])
-		targetDone := false
-		for _, ref := range tableRefRE.FindAllStringSubmatch(q, -1) {
-			kw, obj := strings.ToLower(ref[1]), normalizeObject(ref[2])
-			if sqlKeywords[strings.ToLower(obj)] {
-				continue
-			}
-			c := "SELECT"
-			switch {
-			case !targetDone && cmd == "INSERT" && kw == "into",
-				!targetDone && cmd == "UPDATE" && kw == "update",
-				!targetDone && cmd == "DELETE" && kw == "from",
-				!targetDone && cmd == "TRUNCATE" && kw == "table":
-				c, targetDone = cmd, true
-			}
-			if !slices.Contains(byObject[obj], c) {
-				byObject[obj] = append(byObject[obj], c)
-			}
-		}
-		if cmd == "TRUNCATE" && !targetDone {
-			fields := strings.Fields(q)
-			if len(fields) > 1 {
-				obj := normalizeObject(strings.TrimSuffix(fields[1], ";"))
-				byObject[obj] = addUnique(byObject[obj], "TRUNCATE")
-			}
+		for _, u := range sqlTables(st) {
+			byObject[u.Table] = addUnique(byObject[u.Table], u.Command)
 		}
 	}
 	res := make([]RoleUse, 0, len(byObject))
@@ -144,24 +110,11 @@ func usedObjects(statements []string) []RoleUse {
 	return res
 }
 
-func normalizeObject(o string) string {
-	parts := strings.Split(o, ".")
-	for i, p := range parts {
-		if strings.HasPrefix(p, `"`) {
-			parts[i] = strings.Trim(p, `"`)
-		} else {
-			parts[i] = strings.ToLower(p)
-		}
-	}
-	return strings.Join(parts, ".")
-}
-
 // usedOn returns the commands used on a granted table; an unqualified use matches any schema's table of that name.
 func usedOn(used []RoleUse, object string) []string {
 	var res []string
-	_, table, _ := strings.Cut(object, ".")
 	for _, u := range used {
-		if u.Object == object || (!strings.Contains(u.Object, ".") && u.Object == table) {
+		if tableMatches(u.Object, object) {
 			res = addUnique(res, u.Commands...)
 		}
 	}
@@ -332,7 +285,8 @@ func (s *Service) agentStatements(ctx context.Context, days int) map[string][]st
 		s.l.Warnf("Role usage without QAN: %v.", err)
 	}
 	for _, r := range rows {
-		res[r.str("agent")] = append(res[r.str("agent")], r.str("statement"))
+		agent := unquoteValue(r.str("agent"))
+		res[agent] = append(res[agent], r.str("statement"))
 	}
 	for _, e := range s.auditSince(from) {
 		if e.Action == "mcp.call" && e.Tool == "run_sql" && e.Result == "ok" {

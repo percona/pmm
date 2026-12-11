@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -231,11 +230,7 @@ var (
 func parseComments(text string) map[string]string {
 	res := map[string]string{}
 	for _, m := range commentKVRE.FindAllStringSubmatch(text, -1) {
-		v, err := url.QueryUnescape(m[2])
-		if err != nil {
-			v = m[2]
-		}
-		res[m[1]] = v
+		res[m[1]] = unquoteValue(m[2])
 	}
 	return res
 }

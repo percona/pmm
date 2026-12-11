@@ -127,6 +127,13 @@ func TestSQLComment(t *testing.T) {
 	assert.Equal(t, "/* agent='coding-agent',tool='run_sql',prompt_version='v1' */ ",
 		sqlComment([2]string{"agent", "coding-agent"}, [2]string{"tool", "run_sql"}, [2]string{"prompt_version", "v1"}))
 	assert.Equal(t, "/* a='x%20y%2Bz%27%2A%2F~._-' */ ", sqlComment([2]string{"a", "x y+z'*/~._-"}))
+	assert.Equal(t, "/* user='grace.kim@pinecrest.example' */ ", sqlComment([2]string{"user", "grace.kim@pinecrest.example"}))
+	for _, v := range []string{"grace.kim@pinecrest.example", "a+b@x.example", "x y'*/~._-%"} {
+		assert.Equal(t, v, parseComments(sqlComment([2]string{"user", v}))["user"])
+	}
+	assert.Equal(t, "grace.kim@pinecrest.example", unquoteValue("grace.kim%40pinecrest.example"))
+	assert.Equal(t, "a+b", unquoteValue("a+b"))
+	assert.Equal(t, "100%", unquoteValue("100%"), "a value that is not encoded stays as it is")
 	assert.True(t, traceparentRE.MatchString("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"))
 	assert.False(t, traceparentRE.MatchString("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01' */ DROP"))
 }

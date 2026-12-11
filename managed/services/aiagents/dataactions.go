@@ -156,7 +156,7 @@ func dataActionFromAudit(e *models.AIAgentAudit, approvals map[int64]*models.AIA
 		return v
 	}
 	a := DataAction{
-		Time: rfc3339(e.TS), at: e.TS, Agent: e.Agent, Tool: e.Tool, ActingFor: d.ActingFor, Database: d.Database,
+		Time: rfc3339(e.TS), at: e.TS, Agent: e.Agent, Tool: e.Tool, ActingFor: unquoteValue(d.ActingFor), Database: d.Database,
 		DurationMS: d.DurationMS, TraceID: d.TraceID, Source: sourcePMMTools, ApprovalID: d.ApprovalID,
 	}
 	switch e.Tool {
@@ -189,7 +189,7 @@ func dataActionFromAudit(e *models.AIAgentAudit, approvals map[int64]*models.AIA
 				a.Decision = approvalDecision(ap.Status)
 				a.DecidedBy = ap.DecidedBy
 				if a.ActingFor == "" {
-					a.ActingFor = ap.ActingFor
+					a.ActingFor = unquoteValue(ap.ActingFor)
 				}
 			}
 		}
@@ -213,13 +213,13 @@ func approvalDecision(status string) string {
 // dataActionFromQAN turns a QAN row of an agent's tagged SQL into a data action; PMM's own tools are left to the
 // audit log, which knows more about them.
 func dataActionFromQAN(r chRow) (DataAction, bool) {
-	agent, tool := r.str("agent"), r.str("tool")
+	agent, tool := unquoteValue(r.str("agent")), unquoteValue(r.str("tool"))
 	if skipAgent(agent, "qan") || slices.Contains(MCPTools, tool) {
 		return DataAction{}, false
 	}
 	at := unixTime(r.f("last"))
 	a := DataAction{
-		Time: rfc3339(at), at: at, Agent: agent, ActingFor: r.str("acting_for"), Tool: tool, Database: r.str("database"),
+		Time: rfc3339(at), at: at, Agent: agent, ActingFor: unquoteValue(r.str("acting_for")), Tool: tool, Database: r.str("database"),
 		Statement: r.str("statement"), Rows: int64(r.f("rows")), Decision: decisionAuto, QueryID: r.str("queryid"),
 		TraceID: traceIDOf(r.str("traceparent")), Source: sourceQAN,
 	}

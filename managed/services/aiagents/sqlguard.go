@@ -278,9 +278,18 @@ func sqlComment(tags ...[2]string) string {
 	return "/* " + strings.Join(parts, ",") + " */ "
 }
 
-// quoteValue percent-encodes everything but unreserved characters, as Python's urllib.parse.quote(v, safe="") does.
+// quoteValue percent-encodes everything but unreserved characters and "@", so e-mail addresses stay readable in QAN.
 func quoteValue(v string) string {
-	return strings.ReplaceAll(url.QueryEscape(v), "+", "%20")
+	return strings.NewReplacer("+", "%20", "%40", "@").Replace(url.QueryEscape(v))
+}
+
+// unquoteValue decodes a percent-encoded tag value; "+" stays, as quoteValue and sqlcommenter encode a space as %20.
+func unquoteValue(v string) string {
+	d, err := url.PathUnescape(v)
+	if err != nil {
+		return v
+	}
+	return d
 }
 
 func indexName(table, column string) string {

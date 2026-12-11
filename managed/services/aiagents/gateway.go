@@ -369,3 +369,18 @@ func (g *Gateway) EnsureKey(ctx context.Context, a *models.AIAgent) (key string,
 	}
 	return key, true, nil
 }
+
+// KnownMCPServers lists the MCP servers the gateway has, or nil when PMM has not asked it yet.
+func (g *Gateway) KnownMCPServers() []string {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	if g.mcpKnown == nil {
+		return nil
+	}
+	res := make([]string, 0, len(g.mcpKnown))
+	for s := range g.mcpKnown {
+		res = append(res, s)
+	}
+	sort.Strings(res)
+	return res
+}

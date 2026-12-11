@@ -51,6 +51,8 @@ func (s *Service) extraRoutes() []route {
 		{http.MethodGet, "alerts", s.listAlerts},
 		{http.MethodPost, "alerts/*/ack", s.ackAlert},
 		{http.MethodGet, "usage", s.usage},
+		{http.MethodGet, "mcp-tools", s.mcpTools},
+		{http.MethodPut, "agents/*/mcp-grants", s.setMCPGrants},
 	}
 }
 

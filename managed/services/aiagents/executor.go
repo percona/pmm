@@ -66,6 +66,8 @@ type DBCredential struct {
 type DBAccess struct {
 	Admin          map[string]DBCredential `json:"admin,omitempty"`
 	AgentPasswords map[string]string       `json:"agent_passwords,omitempty"`
+	// ApprovalTables are the tables ("schema.table") whose writes by an agent wait for a person's approval.
+	ApprovalTables []string `json:"approval_tables,omitempty"`
 }
 
 // GetDBAccess returns the stored database access with its passwords decrypted.
@@ -87,7 +89,9 @@ func GetDBAccess(q reform.DBTX) (*DBAccess, error) {
 
 // SetDBAccess stores the database access, encrypting its passwords.
 func SetDBAccess(q reform.DBTX, a *DBAccess) error {
-	stored := DBAccess{Admin: make(map[string]DBCredential), AgentPasswords: make(map[string]string)}
+	stored := DBAccess{
+		Admin: make(map[string]DBCredential), AgentPasswords: make(map[string]string), ApprovalTables: a.ApprovalTables,
+	}
 	for k, c := range a.Admin {
 		enc, err := models.EncryptAIAgentSecret("db_access.admin", c.Password)
 		if err != nil {

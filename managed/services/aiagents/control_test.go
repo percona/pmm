@@ -512,3 +512,97 @@ func TestApplyExportUpdate(t *testing.T) {
 	require.NoError(t, validateMaskingRules(models.DefaultAIMaskingRules()))
 	require.Error(t, validateMaskingRules([]models.AIMaskingRule{{Name: "bad", Pattern: "("}}))
 }
+
+func TestSQLTables(t *testing.T) {
+	t.Parallel()
+	u := func(pairs ...string) []tableUse {
+		var res []tableUse
+		for i := 0; i < len(pairs); i += 2 {
+			res = append(res, tableUse{Table: pairs[i], Command: pairs[i+1]})
+		}
+		return res
+	}
+	for _, tc := range []struct {
+		stmt string
+		want []tableUse
+	}{
+		{"SELECT id FROM orders WHERE created_at > $1", u("orders", cmdSelect)},
+		{"select extract(year from created_at), substring(name from 1 for 3) from public.orders o", u("public.orders", cmdSelect)},
+		{
+			"SELECT * FROM a x, b AS y JOIN c ON c.id = y.id LEFT JOIN LATERAL (SELECT 1 FROM d) z ON true",
+			u("a", cmdSelect, "b", cmdSelect, "c", cmdSelect, "d", cmdSelect),
+		},
+		{"SELECT * FROM generate_series(1, 10) g, unnest($1::int[]) AS v(x)", nil},
+		{
+			"WITH recent AS (SELECT * FROM orders WHERE id > ?), totals AS MATERIALIZED (SELECT 1) SELECT * FROM recent JOIN totals ON true",
+			u("orders", cmdSelect),
+		},
+		{
+			"/* agent='x',user='a@b.c' */ UPDATE orders SET status = 'from x' FROM customers c WHERE orders.customer_id = c.id",
+			u("orders", cmdUpdate, "customers", cmdSelect),
+		},
+		{
+			"INSERT INTO shop.audit_log (a, b) SELECT a, b FROM orders ON CONFLICT (a) DO UPDATE SET b = EXCLUDED.b",
+			u("shop.audit_log", cmdInsert, "orders", cmdSelect),
+		},
+		{`DELETE FROM ONLY "Carts" USING sessions s WHERE "Carts".sid = s.id`, u("Carts", cmdDelete, "sessions", cmdSelect)},
+		{"SELECT * FROM orders FOR UPDATE", u("orders", cmdSelect)},
+		{"SELECT a IS DISTINCT FROM b FROM t", u("t", cmdSelect)},
+		{"CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_orders_created_at ON public.orders (created_at)", u("public.orders", cmdDDL)},
+		{"CREATE TABLE IF NOT EXISTS t2 (id int, created_at timestamptz)", u("t2", cmdDDL)},
+		{"ALTER TABLE orders ADD COLUMN note text", u("orders", cmdDDL)},
+		{"DROP TABLE IF EXISTS a, b", u("a", cmdDDL, "b", cmdDDL)},
+		{"TRUNCATE TABLE staging", u("staging", cmdTruncate)},
+		{"SELECT 'FROM fake' AS x -- FROM comment\n FROM real_t", u("real_t", cmdSelect)},
+		{"SELECT (SELECT max(id) FROM inner_t) FROM outer_t", u("inner_t", cmdSelect, "outer_t", cmdSelect)},
+		{
+			"MERGE INTO target t USING source s ON t.id = s.id WHEN MATCHED THEN UPDATE SET v = s.v",
+			u("target", cmdUpdate, "source", cmdSelect),
+		},
+		{"", nil},
+	} {
+		t.Run(tc.stmt, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.want, sqlTables(tc.stmt))
+		})
+	}
+}
+
+func TestHeldTable(t *testing.T) {
+	t.Parallel()
+	policy := []string{"public.orders"}
+	assert.Equal(t, "orders", heldTable("UPDATE orders SET status = 'refunded' WHERE id = 42", policy))
+	assert.Equal(t, "public.orders", heldTable("insert into public.orders (id) values (1)", policy))
+	assert.Equal(t, "ORDERS", heldTable(`DELETE FROM "ORDERS" WHERE id = 1`, []string{"public.ORDERS"}), "quoted names keep their case")
+	assert.Empty(t, heldTable("UPDATE customers SET name = 'x' FROM orders WHERE orders.id = 1", policy), "orders is only read")
+	assert.Empty(t, heldTable("UPDATE sales.orders SET a = 1", policy), "another schema's orders")
+	assert.Empty(t, heldTable("SELECT id FROM orders", policy))
+	assert.Empty(t, heldTable("UPDATE orders SET a = 1", nil))
+
+	got, err := normalizeApprovalTables([]string{" Public.Orders ", "refunds", "public.orders"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"public.orders", "refunds"}, got)
+	_, err = normalizeApprovalTables([]string{"orders; drop table x"})
+	require.Error(t, err)
+}
+
+func TestApplyMCPGrants(t *testing.T) {
+	t.Parallel()
+	a := &models.AIAgent{Name: "refund-assistant", Permissions: []string{"explain"}, Info: models.AIAgentInfo{
+		Depends: []string{"model:mac-agent", "db:shop"}, MCPGrants: map[string][]string{"pmm": {"list_services"}},
+	}}
+	info, perms := applyMCPGrants(a, []string{"run_sql", "top_queries"}, map[string][]string{"github": {"search", "read"}, appDBServer: {"x"}})
+	assert.Equal(t, []string{"top_queries", "run_sql"}, perms)
+	assert.Equal(t, map[string][]string{
+		"pmm": {"list_services"}, "github": {"read", "search"}, appDBServer: {"top_queries", "run_sql"},
+	}, info.MCPGrants)
+	assert.Equal(t, []string{"model:mac-agent", "db:shop", "mcp:app_db"}, info.Depends)
+	assert.Equal(t, map[string][]string{"pmm": {"list_services"}}, a.Info.MCPGrants, "the agent itself is not changed")
+
+	a.Info = info
+	info, perms = applyMCPGrants(a, nil, map[string][]string{"github": nil, "pmm": {}})
+	assert.Empty(t, perms)
+	assert.Nil(t, info.MCPGrants)
+	assert.Equal(t, []string{"model:mac-agent", "db:shop"}, info.Depends)
+	assert.Equal(t, []string{"nope"}, invalidTools([]string{"run_sql", "nope"}))
+}

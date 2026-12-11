@@ -287,6 +287,8 @@ type addAgentRequest struct {
 	DBRole      string   `json:"db_role"`
 	MaxBudget   *float64 `json:"max_budget"`
 	Databases   []string `json:"databases"`
+	// MCPTools are PMM's database tools the agent may call, as PUT agents/{name}/mcp-grants sets them later.
+	MCPTools []string `json:"mcp_tools"`
 }
 
 func (s *Service) addAgent(w http.ResponseWriter, r *http.Request, _ []string) {
@@ -305,6 +307,10 @@ func (s *Service) addAgent(w http.ResponseWriter, r *http.Request, _ []string) {
 	}
 	if _, ok := Harnesses[req.Harness]; !ok {
 		writeError(w, http.StatusBadRequest, "harness must be one of claude-code, openai-sdk, other")
+		return
+	}
+	if bad := invalidTools(req.MCPTools); len(bad) > 0 {
+		writeError(w, http.StatusBadRequest, "unknown mcp_tools: "+strings.Join(bad, ", "))
 		return
 	}
 	budget := defaultBudget
@@ -336,7 +342,10 @@ func (s *Service) addAgent(w http.ResponseWriter, r *http.Request, _ []string) {
 		Description: req.Description, Model: model, Harness: req.Harness, DBRole: req.DBRole,
 		Team: req.Team, Repo: req.Repo, Depends: depends, Databases: req.Databases,
 	}
-	if err := models.CreateAIAgent(s.db.Querier, &models.AIAgent{Name: req.Name, Info: info, MaxBudget: budget}); err != nil {
+	agent := &models.AIAgent{Name: req.Name, Info: info, MaxBudget: budget}
+	agent.Info, agent.Permissions = applyMCPGrants(agent, req.MCPTools, nil)
+	err := models.CreateAIAgent(s.db.Querier, agent)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -615,7 +624,7 @@ func approvalView(a *models.AIAgentApproval) map[string]any {
 	return map[string]any{
 		"id": a.ID, "agent": a.Agent, "tool": a.Tool, "args": a.Args, "status": a.Status,
 		"created_at": epoch(a.CreatedAt), "decided_at": epochPtr(a.DecidedAt), "result": result,
-		"acting_for": a.ActingFor, "decided_by": a.DecidedBy,
+		"acting_for": unquoteValue(a.ActingFor), "decided_by": a.DecidedBy,
 	}
 }
 
@@ -794,63 +803,4 @@ func repointAssistant(ctx context.Context, auth http.Header, oldURLs []string, n
 		return nil, err
 	}
 	return names, call(http.MethodPost, "/v1/adre/deployment/apply", map[string]any{}, nil)
-}
-
-// getDBAccess shows which database credentials governance has, never the passwords.
-func (s *Service) getDBAccess(w http.ResponseWriter, _ *http.Request, _ []string) {
-	a, err := GetDBAccess(s.db.Querier)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	admin := map[string]string{}
-	for svc, c := range a.Admin {
-		admin[svc] = c.Username
-	}
-	roles := []string{}
-	for role := range a.AgentPasswords {
-		roles = append(roles, role)
-	}
-	sort.Strings(roles)
-	writeJSON(w, http.StatusOK, map[string]any{"admin": admin, "agent_roles": roles})
-}
-
-// setDBAccess merges credentials into the stored ones; an empty password removes that entry.
-func (s *Service) setDBAccess(w http.ResponseWriter, r *http.Request, _ []string) {
-	var body DBAccess
-	if err := readJSON(r, &body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	a, err := GetDBAccess(s.db.Querier)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if a.Admin == nil {
-		a.Admin = map[string]DBCredential{}
-	}
-	if a.AgentPasswords == nil {
-		a.AgentPasswords = map[string]string{}
-	}
-	for svc, c := range body.Admin {
-		if c.Password == "" {
-			delete(a.Admin, svc)
-		} else {
-			a.Admin[svc] = c
-		}
-	}
-	for role, pw := range body.AgentPasswords {
-		if pw == "" {
-			delete(a.AgentPasswords, role)
-		} else {
-			a.AgentPasswords[role] = pw
-		}
-	}
-	if err := SetDBAccess(s.db.Querier, a); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	s.audit(s.actor(r), "*", "db_access", "", "ok", map[string]int{"admin": len(a.Admin), "agent_roles": len(a.AgentPasswords)})
-	s.getDBAccess(w, r, nil)
 }
