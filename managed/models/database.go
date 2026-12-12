@@ -1379,6 +1379,9 @@ var databaseSchema = [][]string{
 	130: {
 		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
+	131: {
+		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
@@ -1500,6 +1503,7 @@ func SetupDB(ctx context.Context, sqlDB *sql.DB, params SetupDBParams) (*reform.
 	generatedKey.set("")
 
 	removeStaleHANodes(ctx, db, params.HANodeID, params.HAPeers)
+	resetStaleConnections(ctx, db, params.HANodeID)
 
 	return db, nil
 }
@@ -1548,8 +1552,20 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 	// and append further statements, which run as the postgres superuser.
 	quotedUser := pq.QuoteIdentifier(params.Username)
 
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to start a transaction: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// The statements below carry the password, which pg_stat_statements must not record.
+	_, err = tx.ExecContext(ctx, `SET LOCAL pg_stat_statements.track_utility = off`)
+	if err != nil {
+		return fmt.Errorf("failed to stop pg_stat_statements from tracking the password: %w", err)
+	}
+
 	if roleCount == 0 {
-		_, err = db.ExecContext(ctx, fmt.Sprintf(`CREATE USER %s LOGIN PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
+		_, err = tx.ExecContext(ctx, fmt.Sprintf(`CREATE USER %s LOGIN PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to create user %s: %w", params.Username, err)
 		}
@@ -1558,10 +1574,15 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 		// scram-sha-256 during an upgrade, leaving the role with no usable password hash).
 		// initWithRoot is only ever called after a 28000/28P01 auth error, so resetting the
 		// password to the currently configured value is OK.
-		_, err = db.ExecContext(ctx, fmt.Sprintf(`ALTER USER %s WITH PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
+		_, err = tx.ExecContext(ctx, fmt.Sprintf(`ALTER USER %s WITH PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to update password for user %s: %w", params.Username, err)
 		}
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		return fmt.Errorf("failed to commit user %s: %w", params.Username, err)
 	}
 
 	var dbCount int
@@ -1802,6 +1823,26 @@ func removeStaleHANodes(ctx context.Context, db *reform.DB, localHANodeID string
 		default:
 			nodeL.WithError(err).Warn("Failed to remove a stale HA node, keeping it.")
 		}
+	}
+}
+
+// resetStaleConnections persists as disconnected the pmm-agent connections of this replica, see
+// ResetHANodeConnections. It runs at startup, before any connection is served and before the
+// replica joins the cluster.
+func resetStaleConnections(ctx context.Context, db *reform.DB, localHANodeID string) {
+	if localHANodeID == "" {
+		return
+	}
+
+	l := logrus.WithFields(logrus.Fields{"component": "ha", "ha_node_id": localHANodeID})
+
+	reset, err := ResetHANodeConnections(db.WithContext(ctx), localHANodeID)
+	if err != nil {
+		l.WithError(err).Warn("Failed to reset stale agent connections.")
+		return
+	}
+	if reset > 0 {
+		l.WithField("count", reset).Info("Reset stale agent connections.")
 	}
 }
 
