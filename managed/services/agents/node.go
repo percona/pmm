@@ -192,6 +192,11 @@ func nodeExporterConfig(node *models.Node, exporter *models.Agent, agentVersion 
 				"|pgpg(in|out)|pswp(in|out)|pgm?a?j?fault)$",
 		)
 
+		// bcachefs has no PMM consumer, and node_exporter 1.13 enables it on its own
+		if agentVersion.IsFeatureSupported(version.NodeExporterV1_13) {
+			args = append(args, "--no-collector.bcachefs")
+		}
+
 		// Dropping "--collector.<name>" is not enough for a collector node_exporter enables on its own,
 		// it takes "--no-collector.<name>". Older pmm-agents ship node_exporter builds that do not know
 		// all of those flags and would exit, hence the version gate.

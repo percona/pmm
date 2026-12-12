@@ -538,6 +538,31 @@ func TestNodeExporterConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("LinuxV1_13DisablesBcachefs", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			agentVersion string
+			want         bool
+		}{
+			{agentVersion: "3.12.0", want: false},
+			{agentVersion: "3.13.0", want: true},
+		} {
+			t.Run(tc.agentVersion, func(t *testing.T) {
+				t.Parallel()
+				exporter := &models.Agent{
+					AgentID:   "agent-id",
+					AgentType: models.NodeExporterType,
+				}
+
+				actual, err := nodeExporterConfig(&models.Node{}, exporter, version.MustParse(tc.agentVersion))
+				require.NoError(t, err, "Unable to build node exporter config")
+
+				requireNoDuplicateFlags(t, actual.Args)
+				require.Equal(t, tc.want, slices.Contains(actual.Args, "--no-collector.bcachefs"))
+			})
+		}
+	})
+
 	t.Run("MacOSDisabledCollectors", func(t *testing.T) {
 		t.Parallel()
 		node := &models.Node{
