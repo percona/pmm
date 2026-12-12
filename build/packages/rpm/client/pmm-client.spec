@@ -185,6 +185,7 @@ case "$1" in
 esac
 if [ $1 -eq 0 ]; then
   %systemd_postun_with_restart pmm-agent.service
+  rm -rf /usr/local/percona/pmm/tmp
   if /usr/bin/id -g pmm-agent > /dev/null 2>&1; then
     /usr/sbin/userdel pmm-agent > /dev/null 2>&1
     /usr/sbin/groupdel pmm-agent > /dev/null 2>&1 || true
