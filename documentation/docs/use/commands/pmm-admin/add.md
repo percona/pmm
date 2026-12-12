@@ -394,7 +394,7 @@ pmm-admin add mongodb \
   mongodb-prod 192.168.1.20:27017 \
   --username=pmm \
   --password=pass \
-  --agent-env-vars="KRB5_KTNAME,KRB5_CONFIG"
+  --agent-env-vars="KRB5_CLIENT_KTNAME,KRB5_CONFIG"
 ```
 
 ### Examples

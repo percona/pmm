@@ -307,7 +307,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--expose-exporter` | `mongodb-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `mongodb-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--connection-timeout` | `mongodb-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
-    | `--agent-env-vars` | `mongodb-exporter` | Comma-separated list of environment variable names that `pmm-agent` passes to the exporter, for example `KRB5_KTNAME,KRB5_CONFIG`. The names replace the stored list, and an empty value removes it. See [Pass environment variables to the exporter](#pass-environment-variables-to-the-exporter). |
+    | `--agent-env-vars` | `mongodb-exporter` | Comma-separated list of environment variable names that `pmm-agent` passes to the exporter, for example `KRB5_CLIENT_KTNAME,KRB5_CONFIG`. The names replace the stored list, and an empty value removes it. See [Pass environment variables to the exporter](#pass-environment-variables-to-the-exporter). |
     | `--max-query-length` | `qan-mongodb-profiler-agent`, `qan-mongodb-mongolog-agent` | Maximum length of queries in Query Analytics. `-1` means no limit. If you never set it, PMM Server decides. |
     | `--collect-interval` | `rta-mongodb-agent` | How often Real-Time Analytics collects running operations, for example `2s`. If you never set it, PMM Server uses 2 seconds. |
 
@@ -564,7 +564,7 @@ To pass Kerberos environment variables to the exporter:
 
 ```bash
 pmm-admin inventory change agent mongodb-exporter <agent-id> \
-  --agent-env-vars=KRB5_KTNAME,KRB5_CONFIG
+  --agent-env-vars=KRB5_CLIENT_KTNAME,KRB5_CONFIG
 ```
 
 To remove all environment variables from the exporter:
@@ -586,6 +586,8 @@ Before you can pass a variable name to the exporter, the value must already exis
 
 === "systemd"
 
+    For Kerberos, `KRB5_CLIENT_KTNAME` points to a keytab with the principal that you pass with `--username`. The service runs as the `pmm-agent` user, so that user must be able to read the keytab.
+
     Add the variable to the `pmm-agent` service, then restart the service:
 
     ```bash
@@ -594,7 +596,7 @@ Before you can pass a variable name to the exporter, the value must already exis
 
     ```ini
     [Service]
-    Environment="KRB5_KTNAME=/etc/krb5.keytab"
+    Environment="KRB5_CLIENT_KTNAME=/etc/pmm-agent.keytab"
     ```
 
     ```bash
@@ -608,9 +610,9 @@ Before you can pass a variable name to the exporter, the value must already exis
     For Kerberos, pass the variables and mount the keytab and configuration files:
 
     ```bash
-    -e KRB5_KTNAME=/etc/krb5.keytab \
+    -e KRB5_CLIENT_KTNAME=/etc/pmm-agent.keytab \
     -e KRB5_CONFIG=/etc/krb5.conf \
-    -v /etc/krb5.keytab:/etc/krb5.keytab:ro \
+    -v /etc/pmm-agent.keytab:/etc/pmm-agent.keytab:ro \
     -v /etc/krb5.conf:/etc/krb5.conf:ro
     ```
 
@@ -627,7 +629,7 @@ Each time you pass `--agent-env-vars`, the new list replaces the stored one:
 
 Names you pass with `--agent-env-vars` must follow these rules:
 
-- Use only letters, digits, and underscores. Names cannot start with a digit. Pass the name only, not the value — use `KRB5_KTNAME`, not `KRB5_KTNAME=/etc/krb5.keytab`.
+- Use only letters, digits, and underscores. Names cannot start with a digit. Pass the name only, not the value — use `KRB5_CLIENT_KTNAME`, not `KRB5_CLIENT_KTNAME=/etc/pmm-agent.keytab`.
 - The `PMM_AGENT_` prefix is reserved for `pmm-agent`'s own configuration and credentials, for example `PMM_AGENT_SERVER_PASSWORD`. PMM rejects any name with this prefix regardless of letter case. If you have `PMM_AGENT_` names stored from before PMM Client 3.10.0, they are no longer passed to the exporter. Run the command again with only the names you want to keep, or use `--agent-env-vars=""` to clear the list.
 - Don't use `MONGODB_URI` in any letter case. PMM sets this variable for the exporter itself.
 - Use at most 32 names, each at most 256 characters long.
