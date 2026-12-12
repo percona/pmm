@@ -16,6 +16,7 @@
 package agents
 
 import (
+	"slices"
 	"sort"
 
 	agentv1 "github.com/percona/pmm/api/agent/v1"
@@ -92,6 +93,14 @@ var defaultEnabledNodeExporterCollectors = []string{
 	"watchdog",
 	"xfs",
 	"zfs",
+}
+
+// defaultEnabledNodeExporterCollectorsV1_13 lists collectors that node_exporter 1.13 enables on Linux on its own
+// in addition to defaultEnabledNodeExporterCollectors. Only pmm-agents gated by NodeExporterV1_13 know them.
+var defaultEnabledNodeExporterCollectorsV1_13 = []string{
+	"bcachefs",
+	"dmmultipath",
+	"kernel_hung",
 }
 
 func nodeExporterConfig(node *models.Node, exporter *models.Agent, agentVersion *version.Parsed) (*agentv1.SetStateRequest_AgentProcess, error) {
@@ -192,9 +201,13 @@ func nodeExporterConfig(node *models.Node, exporter *models.Agent, agentVersion 
 				present[arg] = struct{}{}
 			}
 
+			defaultEnabled := defaultEnabledNodeExporterCollectors
+			if agentVersion.IsFeatureSupported(version.NodeExporterV1_13) {
+				defaultEnabled = slices.Concat(defaultEnabled, defaultEnabledNodeExporterCollectorsV1_13)
+			}
 			disableArgs := collectors.DisableDefaultEnabledCollectors(
 				"--no-collector.",
-				defaultEnabledNodeExporterCollectors,
+				defaultEnabled,
 				exporter.ExporterOptions.DisabledCollectors,
 			)
 			for _, arg := range disableArgs {
