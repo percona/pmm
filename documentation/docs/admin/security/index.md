@@ -22,7 +22,7 @@ If you run PMM Client in a container and pass the PMM Server credentials in envi
 A client token is scoped to the node it was issued for. It can:
 
 - connect its pmm-agent to PMM Server, and send metrics and query analytics data for that node;
-- run the operations `pmm-admin` performs on behalf of that node, such as adding, updating or removing a service, adding annotations, and reading that node's inventory. It can't move a service to another cluster, because that removes the scheduled backups of the services in both clusters, which can run on other nodes.
+- run the operations `pmm-admin` performs on behalf of that node, such as adding, updating or removing a service, and reading that node's inventory. It can't move a service to another cluster, because that removes the scheduled backups of the services in both clusters, which can run on other nodes. It can't add annotations yet, so [`pmm-admin annotate`](../../use/commands/pmm-admin/config.md#pmm-admin-annotate) needs the credentials of a user with the Admin role.
 
 It cannot do anything else. Specifically, a client token has no access to:
 

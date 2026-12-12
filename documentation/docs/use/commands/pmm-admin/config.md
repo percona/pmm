@@ -205,6 +205,9 @@ Annotations appear as vertical lines on Grafana dashboards, helping you correlat
 
 For more details, see [Annotate dashboards](../../../use/dashboards-panels/annotate/annotate.md).
 
+!!! note
+    The token that PMM Server issues to PMM Client can't add annotations. Pass the credentials of a user with the Admin role in `--server-url`, for example `--server-url=https://admin:<password>@<pmm-server-host>`.
+
 ### Syntax
 
 ```bash
