@@ -476,6 +476,7 @@ export const BOOTSTRAP_STEP_NAME_LABEL: Record<string, string> = {
   rs_initiate: 'Initiating the replica set',
   create_admin_user: 'Creating the administrator user',
   create_pmm_monitoring_user: 'Creating the PMM monitoring user',
+  create_pmm_automation_user: 'Creating the PMM automation user',
   enable_auth: 'Enabling authentication',
   confirm_monitoring: 'Confirming PMM monitoring',
   stop_service: 'Stopping mongod',
