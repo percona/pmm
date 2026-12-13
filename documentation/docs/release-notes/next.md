@@ -10,6 +10,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 🔒 Security updates
 
+## ⚠️ Breaking changes
+
 ## 📈 Improvements
 
 ## ✅ Fixed issues
