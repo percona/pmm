@@ -108,22 +108,6 @@ export interface DbRole {
   error: string;
 }
 
-export type AlertRule = 'budget' | 'error_rate' | 'new_agent' | 'blocked_call';
-
-export interface AgentAlert {
-  id: string;
-  rule: AlertRule;
-  severity: FindingSeverity;
-  agent: string;
-  title: string;
-  detail: string;
-  state: 'firing' | 'resolved';
-  startedAt: number;
-  resolvedAt: number | null;
-  acknowledgedBy: string;
-  acknowledgedAt: number | null;
-}
-
 export interface MaskingRule {
   name: string;
   pattern: string;
@@ -155,19 +139,11 @@ export interface ControlPlaneSettings {
     storeContent: boolean;
     maskingRules: MaskingRule[];
   };
-  alerts: {
-    budgetPercent: number;
-    errorRatePercent: number;
-    minRuns: number;
-    windowMinutes: number;
-    newAgents: boolean;
-    blockedCalls: boolean;
-  };
   export: {
     webhookUrl: string;
     format: ExportFormat;
     tokenSet: boolean;
-    events: { audit: boolean; alerts: boolean };
+    events: { audit: boolean };
   };
 }
 
@@ -175,7 +151,6 @@ export interface ControlPlaneSettings {
 export interface ControlPlaneSettingsUpdate {
   gateway?: { url?: string; adminKey?: string; publicUrl?: string };
   content?: Partial<ControlPlaneSettings['content']>;
-  alerts?: Partial<ControlPlaneSettings['alerts']>;
   export?: Partial<Omit<ControlPlaneSettings['export'], 'tokenSet'>> & {
     token?: string;
   };

@@ -1,9 +1,9 @@
 export const Messages = {
   intro:
-    'How PMM connects to the two doors it controls for AI agents, and where it sends their alerts and audit events. What PMM stores of prompts and answers is set on the OTEL tab.',
+    'How PMM connects to the two doors it controls for AI agents, and where it sends their audit events. What PMM stores of prompts and answers is set on the OTEL tab.',
   sections: {
     gateway: 'Gateway',
-    alerts: 'Alerts and export',
+    export: 'Export to SIEM',
     identity: 'Agent identity',
     database: 'Database access for agents',
   },
@@ -69,27 +69,14 @@ export const Messages = {
     badPattern: 'Not a valid regular expression',
     newRule: 'New rule',
   },
-  alerts: {
-    title: 'When to alert',
-    intro: 'PMM checks every agent once a minute.',
-    budget: 'Budget used',
-    budgetHelp: 'Alert when an agent has spent this share of its budget.',
-    errorRate: 'Failed runs',
-    errorRateHelp: 'Alert when this share of an agent’s runs fail…',
-    minRuns: 'Out of at least',
-    minRunsHelp: '…and it ran at least this many times…',
-    window: 'Within',
-    windowHelp: '…in this many minutes.',
-    percent: '%',
-    runs: 'runs',
-    minutes: 'min',
-    newAgents: 'Alert when a new agent shows up',
-    blockedCalls: 'Alert when a call is blocked',
-  },
   export: {
-    title: 'Send alerts and audit events',
+    title: 'Audit events',
     intro:
-      'PMM posts each event to this URL as it happens, for your SIEM or chat tool.',
+      'PMM posts each audit event to this URL as it happens, for your SIEM or chat tool.',
+    alertsBefore: 'Alerts on AI agents are Grafana alert rules in Alerts > ',
+    alertsLink: 'Alert rules',
+    alertsAfter:
+      ', folder “AI agents”. They reach your SIEM through the “SIEM” contact point.',
     url: 'Webhook URL',
     urlHelp: 'Leave empty to send nothing.',
     format: 'Format',
@@ -98,9 +85,6 @@ export const Messages = {
     tokenHelp:
       'Sent as the Authorization header. Stored encrypted and never shown again.',
     tokenSaved: 'A token is saved. Leave empty to keep it.',
-    events: 'Send',
-    audit: 'Audit events',
-    alertEvents: 'Alerts',
     test: 'Send a test event',
     testDirty: 'Save first: the test uses the saved webhook.',
     testOk: (status: number | null) =>

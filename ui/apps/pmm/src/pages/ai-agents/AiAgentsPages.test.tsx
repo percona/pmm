@@ -6,15 +6,15 @@ import {
   within,
 } from '@testing-library/react';
 import {
+  PMM_AI_ALERT_RULES_URL,
   PMM_AI_APPROVALS_PATH,
   PMM_AI_AUDIT_PATH,
   PMM_AI_ROLES_PATH,
   PMM_AI_SETTINGS_PATH,
 } from 'lib/constants';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { AgentRunSummary } from 'types/agentRuns.types';
 import type {
-  AgentAlert,
   ControlPlaneSettings,
   DataActions,
   DbRole,
@@ -43,7 +43,6 @@ import {
 import { AgentPage } from './agents/AgentPage';
 import { AgentsList } from './agents/AgentsList';
 import { Messages as AgentMessages } from './agents/agent.messages';
-import { AlertsPage } from './alerts/AlertsPage';
 import { AuditPage } from './audit/AuditPage';
 import { ApprovalsPage } from './governance/ApprovalsPage';
 import { RolesPage } from './governance/RolesPage';
@@ -78,8 +77,6 @@ const cp = vi.hoisted(() => ({
   listDataActions: vi.fn(),
   listDbRoles: vi.fn(),
   applyDbRoleFix: vi.fn(),
-  listAlerts: vi.fn(),
-  ackAlert: vi.fn(),
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
   testExport: vi.fn(),
@@ -295,22 +292,6 @@ const INVENTORY: InventoryAgent[] = [
   }),
 ];
 
-const ALERTS: AgentAlert[] = [
-  {
-    id: '17',
-    rule: 'error_rate',
-    severity: 'critical',
-    agent: 'sql-analyst',
-    title: 'Error rate is 18%',
-    detail: '74 of 412 runs failed',
-    state: 'firing',
-    startedAt: NOW - 600_000,
-    resolvedAt: null,
-    acknowledgedBy: '',
-    acknowledgedAt: null,
-  },
-];
-
 const DATA_ACTIONS: DataActions = {
   actions: [
     {
@@ -372,19 +353,11 @@ const SETTINGS: ControlPlaneSettings = {
     error: '',
   },
   content: { storeContent: false, maskingRules: [] },
-  alerts: {
-    budgetPercent: 80,
-    errorRatePercent: 20,
-    minRuns: 5,
-    windowMinutes: 15,
-    newAgents: true,
-    blockedCalls: true,
-  },
   export: {
     webhookUrl: 'https://siem.example/hook',
     format: 'json',
     tokenSet: false,
-    events: { audit: true, alerts: true },
+    events: { audit: true },
   },
 };
 
@@ -438,7 +411,10 @@ const renderAt = (path: string, user = TEST_USER_ADMIN) =>
           <Route path="ai-agents/data/:tab?" element={<AiDataRedirect />} />
           <Route path="ai-agents/approvals" element={<ApprovalsPage />} />
           <Route path="ai-agents/roles" element={<RolesPage />} />
-          <Route path="ai-agents/alerts" element={<AlertsPage />} />
+          <Route
+            path="ai-agents/alerts"
+            element={<Navigate to={PMM_AI_ALERT_RULES_URL} replace />}
+          />
           <Route path="ai-agents/audit" element={<AuditPage />} />
           <Route
             path="ai-agents/settings/:tab?"
@@ -485,8 +461,6 @@ beforeEach(() => {
   cp.applyDbRoleFix.mockImplementation(
     async (_: string, statements: string[]) => statements
   );
-  cp.listAlerts.mockResolvedValue(ALERTS);
-  cp.ackAlert.mockResolvedValue(undefined);
   cp.getSettings.mockResolvedValue(SETTINGS);
   cp.updateSettings.mockResolvedValue(SETTINGS);
   cp.testExport.mockResolvedValue({ ok: true, status: 200, error: '' });
@@ -527,7 +501,7 @@ describe('old AI agents URLs', () => {
     [undefined, '/settings/ai-agents'],
     ['gateway', '/settings/ai-agents#gateway'],
     ['content', '/settings/otel#content'],
-    ['alerts', '/settings/ai-agents#alerts'],
+    ['alerts', '/settings/ai-agents#export'],
     ['identity', '/settings/ai-agents#identity'],
     ['database', '/settings/ai-agents#database'],
   ])('sends the AI settings tab %s to %s', (tab, target) => {
@@ -541,7 +515,11 @@ describe('old AI agents URLs', () => {
     ['/ai-agents/agents?kind=observed', '/inventory/ai-agents?kind=observed'],
     ['/ai-agents/data/approvals', PMM_AI_APPROVALS_PATH],
     ['/ai-agents/data?agent=x', `${PMM_AI_AUDIT_PATH}?type=data`],
-    ['/ai-agents/settings/alerts', '/settings/ai-agents#alerts'],
+    ['/ai-agents/settings/alerts', '/settings/ai-agents#export'],
+    [
+      '/ai-agents/alerts?state=resolved',
+      '/graph/alerting/list?search=label%3Acategory%3Dai-agents',
+    ],
     ['/configuration/ai-agents/content', '/settings/otel#content'],
   ])('sends %s to %s', async (from, to) => {
     renderAt(from);
@@ -963,45 +941,6 @@ describe('Governance', () => {
   });
 });
 
-describe('Alerts', () => {
-  it('acknowledges a firing alert', async () => {
-    renderAt('/ai-agents/alerts');
-
-    fireEvent.click(await screen.findByTestId('ai-alert-ack-17'));
-    await waitFor(() => expect(cp.ackAlert).toHaveBeenCalledWith('17'));
-    expect(cp.listAlerts).toHaveBeenCalledWith('firing');
-  });
-
-  it('shows only resolved alerts in Resolved, and gives a viewer no acknowledge button', async () => {
-    cp.listAlerts.mockResolvedValue([
-      ...ALERTS,
-      {
-        ...ALERTS[0],
-        id: '18',
-        title: 'Budget used up',
-        state: 'resolved',
-        resolvedAt: NOW - 60_000,
-      },
-    ]);
-    renderAt('/ai-agents/alerts?state=resolved', TEST_USER_VIEWER);
-
-    expect(await screen.findByText('Budget used up')).toBeInTheDocument();
-    expect(screen.queryByText('Error rate is 18%')).not.toBeInTheDocument();
-    expect(cp.listAlerts).toHaveBeenCalledWith('all');
-    expect(screen.queryByTestId('ai-alert-ack-18')).not.toBeInTheDocument();
-  });
-
-  it('points to the alert settings in Settings', async () => {
-    renderAt('/ai-agents/alerts');
-
-    expect(
-      await screen.findByRole('link', {
-        name: 'Change thresholds and the webhook',
-      })
-    ).toHaveAttribute('href', '/settings/ai-agents#alerts');
-  });
-});
-
 describe('Audit trail', () => {
   const recentChange = { ...AUDIT[0], ts: Math.floor(NOW / 1000) - 60 };
 
@@ -1058,7 +997,7 @@ describe('Settings', () => {
     renderAt('/settings/ai-agents');
 
     expect(await screen.findByTestId('ai-gateway-url')).toBeInTheDocument();
-    for (const section of ['gateway', 'alerts', 'identity', 'database']) {
+    for (const section of ['gateway', 'export', 'identity', 'database']) {
       expect(
         screen.getByTestId(`ai-settings-${section}-section`)
       ).toBeInTheDocument();
@@ -1133,6 +1072,23 @@ describe('Settings', () => {
           ]),
         }),
       })
+    );
+  });
+
+  it('exports audit events only, and says alerts are Grafana alert rules', async () => {
+    renderAt('/settings/ai-agents');
+
+    expect(await screen.findByTestId('ai-export-url')).toBeInTheDocument();
+    expect(screen.queryByTestId('ai-alerts-budget')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', { name: 'Alerts' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('ai-settings-alert-rules')).toHaveTextContent(
+      'folder “AI agents”'
+    );
+    expect(screen.getByRole('link', { name: 'Alert rules' })).toHaveAttribute(
+      'href',
+      '/graph/alerting/list?search=label%3Acategory%3Dai-agents'
     );
   });
 

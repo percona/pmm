@@ -5,12 +5,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
-  ackAlert,
   applyDbRoleFix,
   claimAgent,
   getDbAccess,
   getSettings,
-  listAlerts,
   listDataActions,
   listDbRoles,
   listInventory,
@@ -32,7 +30,6 @@ export const CONTROL_PLANE_KEYS = {
   inventory: AGENT_VIEW_KEYS.inventory,
   dataActions: AGENT_VIEW_KEYS.dataActions,
   dbRoles: ['aiControlPlane:dbRoles'] as const,
-  alerts: ['aiControlPlane:alerts'] as const,
   settings: ['aiControlPlane:settings'] as const,
   dbAccess: ['aiControlPlane:dbAccess'] as const,
 };
@@ -69,14 +66,6 @@ export const useDbRoles = () =>
     refetchInterval: 60_000,
   });
 
-export const useAlerts = (state: 'firing' | 'all') =>
-  useQuery({
-    queryKey: [...CONTROL_PLANE_KEYS.alerts, { state }],
-    queryFn: () => listAlerts(state),
-    refetchInterval: REFRESH,
-    placeholderData: keepPreviousData,
-  });
-
 export const useControlPlaneSettings = () =>
   useQuery({
     queryKey: CONTROL_PLANE_KEYS.settings,
@@ -111,15 +100,6 @@ export const useApplyDbRoleFix = () => {
       statements: string[];
     }) => applyDbRoleFix(agent, statements),
     onSettled: () => invalidate(CONTROL_PLANE_KEYS.dbRoles),
-  });
-};
-
-export const useAckAlert = () => {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationKey: ['aiControlPlane:ackAlert'],
-    mutationFn: (id: string) => ackAlert(id),
-    onSettled: () => invalidate(CONTROL_PLANE_KEYS.alerts),
   });
 };
 
