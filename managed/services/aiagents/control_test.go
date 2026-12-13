@@ -367,63 +367,6 @@ func TestAllowedRoleStatement(t *testing.T) {
 	}
 }
 
-func TestAlertCandidates(t *testing.T) {
-	t.Parallel()
-	cfg := defaultAlertSettings()
-	f := func(v float64) *float64 { return &v }
-	got := alertCandidates(cfg, []alertAgent{
-		{Name: "near", Governed: true, Budget: 5, Spend: f(4.5)},
-		{Name: "over", Governed: true, Budget: 5, Spend: f(5)},
-		{Name: "fine", Governed: true, Budget: 5, Spend: f(1), Runs: 10, Errors: 1},
-		{Name: "unknown-spend", Governed: true, Budget: 5},
-		{Name: "flaky", Governed: true, Runs: 5, Errors: 1},
-		{Name: "few-runs", Governed: true, Runs: 4, Errors: 4},
-		{Name: "refused", Governed: true, BlockedCalls: 2},
-		{Name: "newcomer", Seen: true},
-		{Name: "announced", Seen: true, Announced: true},
-		{Name: "claimed", Seen: true, Claimed: true},
-		{Name: "gone", Seen: false},
-	})
-	type key struct{ rule, agent, severity string }
-	keys := make([]key, 0, len(got))
-	for _, c := range got {
-		keys = append(keys, key{c.Rule, c.Agent, c.Severity})
-	}
-	assert.Equal(t, []key{
-		{ruleBudget, "near", severityWarning},
-		{ruleBudget, "over", severityCritical},
-		{ruleErrorRate, "flaky", severityWarning},
-		{ruleBlockedCall, "refused", severityWarning},
-		{ruleNewAgent, "newcomer", severityInfo},
-	}, keys)
-	assert.Equal(t, "near used 90% of its budget", got[0].Title)
-	assert.Equal(t, "1 of 5 runs failed in the last 15 minutes; the threshold is 20%.", got[2].Detail)
-	assert.Equal(t, "flaky: 20% of runs failed in the last 15 minutes", got[2].Title)
-
-	cfg.NewAgents, cfg.BlockedCalls = false, false
-	assert.Empty(t, alertCandidates(cfg, []alertAgent{{Name: "refused", BlockedCalls: 1}, {Name: "newcomer", Seen: true}}))
-}
-
-func TestReconcileAlerts(t *testing.T) {
-	t.Parallel()
-	firing := []*models.AIAgentAlert{
-		{ID: 1, Rule: ruleBudget, Agent: "a", Severity: severityWarning, Title: "a used 85% of its budget"},
-		{ID: 2, Rule: ruleErrorRate, Agent: "b", Severity: severityWarning, Title: "t", Detail: "d"},
-		{ID: 3, Rule: ruleNewAgent, Agent: "quiet", Severity: severityInfo},
-		{ID: 4, Rule: ruleNewAgent, Agent: "claimed-now", Severity: severityInfo},
-		{ID: 5, Rule: ruleBlockedCall, Agent: "c", Severity: severityWarning, Title: "t", Detail: "d"},
-	}
-	ch := reconcileAlerts(firing, []alertCandidate{
-		{Rule: ruleBudget, Agent: "a", Severity: severityCritical, Title: "a used 100% of its budget"},
-		{Rule: ruleBlockedCall, Agent: "c", Severity: severityWarning, Title: "t", Detail: "d"},
-		{Rule: ruleErrorRate, Agent: "d", Severity: severityWarning, Title: "new"},
-		{Rule: ruleErrorRate, Agent: "d", Severity: severityWarning, Title: "duplicate"},
-	}, map[string]bool{"quiet": true})
-	assert.Equal(t, []alertCandidate{{Rule: ruleErrorRate, Agent: "d", Severity: severityWarning, Title: "new"}}, ch.create)
-	assert.Equal(t, map[int64]alertCandidate{1: {Rule: ruleBudget, Agent: "a", Severity: severityCritical, Title: "a used 100% of its budget"}}, ch.update)
-	assert.Equal(t, []int64{2, 4}, ch.resolve, "a new_agent alert stays until the agent is claimed")
-}
-
 func TestWriteAuditCSV(t *testing.T) {
 	t.Parallel()
 	var b bytes.Buffer
@@ -448,9 +391,9 @@ func TestWebhookPayload(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"source":"pmm-ai-agents","type":"audit","time":"2026-12-01T10:00:00Z","event":{"agent":"bot","action":"block"}}`, string(b))
 
-	b, err = webhookPayload(exportFormatSplunkHEC, exportAlert, rec, now)
+	b, err = webhookPayload(exportFormatSplunkHEC, exportAudit, rec, now)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"time":1796119200.5,"host":"pmm-server","source":"pmm-ai-agents","sourcetype":"pmm:ai-agents:alert",
+	assert.JSONEq(t, `{"time":1796119200.5,"host":"pmm-server","source":"pmm-ai-agents","sourcetype":"pmm:ai-agents:audit",
 		"event":{"agent":"bot","action":"block"}}`, string(b))
 
 	assert.Equal(t, "Splunk tok", webhookAuthorization(exportFormatSplunkHEC, "tok"))
@@ -472,20 +415,24 @@ func TestWebhookExporter(t *testing.T) {
 
 	cfg := ExportSettings{WebhookURL: srv.URL, Format: exportFormatSplunkHEC, Token: "hec", Events: ExportEvents{Audit: true}}
 	w := newWebhookExporter(logrus.WithField("test", t.Name()), func() ExportSettings { return cfg })
-	w.send(exportAlert, map[string]any{"rule": "budget"})
 	w.send(exportAudit, map[string]any{"action": "block"})
 	select {
 	case r := <-got:
 		assert.Equal(t, "Splunk hec", r.Header.Get("Authorization"))
 		var body map[string]any
 		require.NoError(t, json.Unmarshal(<-bodies, &body))
-		assert.Equal(t, "pmm:ai-agents:audit", body["sourcetype"], "alerts are off, so only the audit event arrives")
+		assert.Equal(t, "pmm:ai-agents:audit", body["sourcetype"])
 	case <-time.After(5 * time.Second):
 		t.Fatal("no webhook call")
 	}
+
+	off := newWebhookExporter(logrus.WithField("test", t.Name()), func() ExportSettings {
+		return ExportSettings{WebhookURL: srv.URL, Format: exportFormatJSON}
+	})
+	off.send(exportAudit, map[string]any{"action": "block"})
 	select {
 	case <-got:
-		t.Fatal("an alert was exported although alerts are off")
+		t.Fatal("an audit event was exported although audit export is off")
 	case <-time.After(200 * time.Millisecond):
 	}
 
@@ -789,4 +736,19 @@ ai_agent_spend_usd{agent="spender"} 1.25
 	n, err := promtestutil.GatherAndCount(func() *prom.Registry { r := prom.NewRegistry(); r.MustRegister(empty); return r }())
 	require.NoError(t, err)
 	assert.Zero(t, n, "nothing until the evaluator has read the gateway")
+}
+
+func TestSettingsUpdateIgnoresAlerts(t *testing.T) {
+	t.Parallel()
+	var body settingsUpdate
+	require.NoError(t, json.Unmarshal([]byte(`{"alerts":{"budget_percent":80},
+		"export":{"webhook_url":"https://siem.example/hook","events":{"audit":false,"alerts":true}}}`), &body),
+		"clients that still send the removed alert settings are not refused")
+	e, err := applyExportUpdate(defaultExportSettings(), body.Export)
+	require.NoError(t, err)
+	assert.Equal(t, ExportSettings{WebhookURL: "https://siem.example/hook", Format: exportFormatJSON, Events: ExportEvents{Audit: false}}, e)
+
+	var stored ExportSettings
+	require.NoError(t, json.Unmarshal([]byte(`{"webhook_url":"u","format":"json","events":{"audit":true,"alerts":true}}`), &stored))
+	assert.Equal(t, ExportEvents{Audit: true}, stored.Events, "settings stored before keep working")
 }

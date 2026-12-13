@@ -109,7 +109,7 @@ type Service struct {
 	ev       *evalState
 	// exportCache holds the export settings with the token decrypted; nil until read.
 	exportCache *ExportSettings
-	// money is each governed agent's gateway budget and spend, as the alert evaluator last read them.
+	// money is each governed agent's gateway budget and spend, as refreshMoney last read them.
 	money map[string]agentMoney
 }
 
@@ -144,7 +144,7 @@ func (s *Service) dbExecutor() DBExecutor {
 	return s.executor
 }
 
-// Run loads the gateway, keeps every agent's gateway key in place and evaluates the alert rules until ctx ends.
+// Run loads the gateway, keeps every agent's gateway key in place and refreshes the budget gauges until ctx ends.
 func (s *Service) Run(ctx context.Context) {
 	if err := s.loadGateway(ctx); err != nil {
 		s.l.Warnf("Failed to load the gateway: %v.", err)
@@ -153,16 +153,17 @@ func (s *Service) Run(ctx context.Context) {
 		s.l.Warnf("Failed to load the agent platforms: %v.", err)
 	}
 	s.runEvals(ctx)
-	alerts := time.NewTicker(alertsEvery)
-	defer alerts.Stop()
+	money := time.NewTimer(0)
+	defer money.Stop()
 	keys := time.NewTimer(0)
 	defer keys.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-alerts.C:
-			s.evaluateAlerts(ctx)
+		case <-money.C:
+			s.refreshMoney(ctx)
+			money.Reset(moneyEvery)
 		case <-keys.C:
 			next := reconcileEvery
 			if !s.ensureAllKeys(ctx) {

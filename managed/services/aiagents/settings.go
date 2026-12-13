@@ -33,7 +33,6 @@ import (
 )
 
 const (
-	alertsSetting = "alerts"
 	exportSetting = "export"
 
 	errorDetailMax = 300
@@ -42,41 +41,12 @@ const (
 	exportFormatSplunkHEC = "splunk_hec"
 )
 
-// AlertSettings are the thresholds of the alert rules.
-type AlertSettings struct {
-	BudgetPercent    float64 `json:"budget_percent"`
-	ErrorRatePercent float64 `json:"error_rate_percent"`
-	MinRuns          int     `json:"min_runs"`
-	WindowMinutes    int     `json:"window_minutes"`
-	NewAgents        bool    `json:"new_agents"`
-	BlockedCalls     bool    `json:"blocked_calls"`
-}
-
-func defaultAlertSettings() AlertSettings {
-	return AlertSettings{BudgetPercent: 80, ErrorRatePercent: 20, MinRuns: 5, WindowMinutes: 15, NewAgents: true, BlockedCalls: true} //nolint:mnd
-}
-
-func (a AlertSettings) validate() error {
-	switch {
-	case a.BudgetPercent <= 0 || a.BudgetPercent > 1000:
-		return errors.New("alerts.budget_percent must be between 0 and 1000")
-	case a.ErrorRatePercent <= 0 || a.ErrorRatePercent > 100:
-		return errors.New("alerts.error_rate_percent must be between 0 and 100")
-	case a.MinRuns < 1:
-		return errors.New("alerts.min_runs must be at least 1")
-	case a.WindowMinutes < 1 || a.WindowMinutes > 24*60:
-		return errors.New("alerts.window_minutes must be between 1 and 1440")
-	}
-	return nil
-}
-
 // ExportEvents chooses what the webhook receives.
 type ExportEvents struct {
-	Audit  bool `json:"audit"`
-	Alerts bool `json:"alerts"`
+	Audit bool `json:"audit"`
 }
 
-// ExportSettings is where audit events and alerts are sent; Token is encrypted when stored.
+// ExportSettings is where audit events are sent; Token is encrypted when stored.
 type ExportSettings struct {
 	WebhookURL string       `json:"webhook_url"`
 	Format     string       `json:"format"`
@@ -85,18 +55,7 @@ type ExportSettings struct {
 }
 
 func defaultExportSettings() ExportSettings {
-	return ExportSettings{Format: exportFormatJSON, Events: ExportEvents{Audit: true, Alerts: true}}
-}
-
-// alertSettings returns the stored alert settings, or the defaults.
-func (s *Service) alertSettings() AlertSettings {
-	a := defaultAlertSettings()
-	_, err := models.GetAIAgentSetting(s.db.Querier, alertsSetting, &a)
-	if err != nil {
-		s.l.Warnf("Failed to read the alert settings: %v.", err)
-		return defaultAlertSettings()
-	}
-	return a
+	return ExportSettings{Format: exportFormatJSON, Events: ExportEvents{Audit: true}}
 }
 
 // exportSettings returns the export settings with the token decrypted; they are cached until a change.
@@ -291,7 +250,6 @@ func (s *Service) settingsView(ctx context.Context) (map[string]any, error) {
 	return map[string]any{
 		"gateway": s.gatewaySection(ctx),
 		"content": content,
-		"alerts":  s.alertSettings(),
 		"export": map[string]any{
 			"webhook_url": e.WebhookURL, "format": e.Format, "token_set": e.Token != "", "events": e.Events,
 		},
@@ -321,15 +279,13 @@ type exportUpdate struct {
 	Format     *string `json:"format"`
 	Token      *string `json:"token"`
 	Events     *struct {
-		Audit  *bool `json:"audit"`
-		Alerts *bool `json:"alerts"`
+		Audit *bool `json:"audit"`
 	} `json:"events"`
 }
 
 type settingsUpdate struct {
 	Gateway  *gatewayUpdate  `json:"gateway"`
 	Content  json.RawMessage `json:"content"`
-	Alerts   json.RawMessage `json:"alerts"`
 	Export   *exportUpdate   `json:"export"`
 	Database *dbAccessUpdate `json:"database"`
 }
@@ -356,24 +312,13 @@ func writeErr(w http.ResponseWriter, err error) {
 
 // parsedSettings is a settings update checked and merged onto the stored settings, before anything is saved.
 type parsedSettings struct {
-	alerts     AlertSettings
 	content    models.AIContentPolicy
 	oldContent models.AIContentPolicy
 	export     ExportSettings
 }
 
 func (s *Service) parseSettingsUpdate(body *settingsUpdate) (*parsedSettings, error) {
-	p := &parsedSettings{alerts: s.alertSettings(), export: s.exportSettings()}
-	if len(body.Alerts) > 0 {
-		err := json.Unmarshal(body.Alerts, &p.alerts)
-		if err != nil {
-			return nil, badRequest("alerts: " + err.Error())
-		}
-		err = p.alerts.validate()
-		if err != nil {
-			return nil, badRequest(err.Error())
-		}
-	}
+	p := &parsedSettings{export: s.exportSettings()}
 	var err error
 	p.content, err = models.GetAIContentPolicy(s.db.Querier)
 	if err != nil {
@@ -429,13 +374,6 @@ func (s *Service) saveSettings(ctx context.Context, r *http.Request, body *setti
 		if err != nil {
 			return err
 		}
-	}
-	if len(body.Alerts) > 0 {
-		err = models.SetAIAgentSetting(s.db.Querier, alertsSetting, p.alerts)
-		if err != nil {
-			return err
-		}
-		s.audit(actor, "*", "settings.alerts", "", "ok", p.alerts) //nolint:contextcheck
 	}
 	if body.Export != nil {
 		err = s.storeExportSettings(p.export)
@@ -512,9 +450,6 @@ func applyExportUpdate(e ExportSettings, u *exportUpdate) (ExportSettings, error
 	if u.Events != nil {
 		if u.Events.Audit != nil {
 			e.Events.Audit = *u.Events.Audit
-		}
-		if u.Events.Alerts != nil {
-			e.Events.Alerts = *u.Events.Alerts
 		}
 	}
 	if e.Format == "" {

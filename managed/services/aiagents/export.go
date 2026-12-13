@@ -33,7 +33,6 @@ import (
 
 const (
 	exportAudit = "audit"
-	exportAlert = "alert"
 	exportTest  = "test"
 
 	webhookTimeout     = 10 * time.Second
@@ -43,7 +42,7 @@ const (
 	maxExportHours     = 24 * 90
 )
 
-// webhookExporter sends audit events and alerts to the configured webhook. Sending never blocks the caller: at most
+// webhookExporter sends audit events to the configured webhook. Sending never blocks the caller: at most
 // webhookParallel events are in flight, and an event beyond that is dropped and logged.
 type webhookExporter struct {
 	l *logrus.Entry
@@ -67,7 +66,7 @@ func newWebhookExporter(l *logrus.Entry, settings func() ExportSettings) *webhoo
 // send exports an event of the given kind when the settings ask for it.
 func (w *webhookExporter) send(kind string, record map[string]any) {
 	e := w.settings()
-	if e.WebhookURL == "" || (kind == exportAudit && !e.Events.Audit) || (kind == exportAlert && !e.Events.Alerts) {
+	if e.WebhookURL == "" || (kind == exportAudit && !e.Events.Audit) {
 		return
 	}
 	select {

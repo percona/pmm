@@ -173,11 +173,6 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, _ []string) {
 		return
 	}
 	tot := sumInventory(inv)
-	firing, err := models.ListAIAgentAlerts(s.db.Querier, true, maxAlerts)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
 	pending, err := models.PendingAIAgentApprovals(s.db.Querier)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -199,9 +194,9 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, _ []string) {
 		},
 		"runs": tot.runs, "errors": tot.errors, "cost_usd": tot.cost,
 		"cost_gateway_usd": tot.gateway, "cost_reported_usd": tot.reported,
-		"firing_alerts": len(firing), "pending_approvals": pendingTotal,
-		"data_actions": map[string]int{"reads": totals.Reads, "writes": totals.Writes + totals.DDL},
-		"series":       s.series(ctx, from, to, bucketStep(hours)),
-		"top_agents":   tot.top,
+		"pending_approvals": pendingTotal,
+		"data_actions":      map[string]int{"reads": totals.Reads, "writes": totals.Writes + totals.DDL},
+		"series":            s.series(ctx, from, to, bucketStep(hours)),
+		"top_agents":        tot.top,
 	})
 }

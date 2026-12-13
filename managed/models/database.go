@@ -2404,6 +2404,10 @@ $old$`,
 		)`,
 		`CREATE INDEX ai_agent_alerts_state_idx ON ai_agent_alerts (state)`,
 	},
+	158: {
+		`DROP TABLE IF EXISTS ai_agent_alerts`,
+		`DELETE FROM ai_agent_settings WHERE key = 'alerts'`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

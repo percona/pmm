@@ -306,7 +306,7 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodGet, "/v1/ai-agents/inventory", viewer},
 		{http.MethodGet, "/v1/ai-agents/settings", viewer},
 		{http.MethodPut, "/v1/ai-agents/settings", admin},
-		{http.MethodPost, "/v1/ai-agents/alerts/3/ack", admin},
+		{http.MethodPost, "/v1/ai-agents/inventory/bot/claim", admin},
 		{http.MethodPost, "/v1/ai-agents/db-roles/dba-agent/apply", admin},
 		{http.MethodDelete, "/v1/ai-agents/agents/bot", admin},
 		{http.MethodPost, "/v1/ai-agents/oauth/token", none},

@@ -16,6 +16,9 @@
 package aiagents
 
 import (
+	"context"
+	"time"
+
 	prom "github.com/prometheus/client_golang/prometheus"
 
 	"github.com/percona/pmm/managed/models"
@@ -53,6 +56,27 @@ func agentMoneyOf(agents []*models.AIAgent, spends map[string]*float64, window m
 	return res
 }
 
+const (
+	moneyEvery = 60 * time.Second
+	// How far back gateway calls make an agent with no spend yet governed.
+	moneyWindow = 15 * time.Minute
+)
+
+// refreshMoney reads every agent's spend from the gateway for the gauges; the leader runs it every moneyEvery.
+func (s *Service) refreshMoney(ctx context.Context) {
+	agents, err := models.ListAIAgents(s.db.Querier)
+	if err != nil {
+		s.l.Warnf("Budget gauges not refreshed: %v.", err)
+		return
+	}
+	now := time.Now()
+	window, err := s.telemetry(ctx, now.Add(-moneyWindow), now)
+	if err != nil {
+		s.l.Debugf("Budget gauges without recent gateway calls: %v.", err)
+	}
+	s.setMoney(agentMoneyOf(agents, s.spends(ctx, agents), window))
+}
+
 func (s *Service) setMoney(m map[string]agentMoney) {
 	s.mu.Lock()
 	s.money = m
@@ -65,8 +89,7 @@ func (s *Service) Describe(ch chan<- *prom.Desc) {
 	ch <- spendDesc
 }
 
-// Collect implements prom.Collector with what the alert evaluator last read from the gateway, so a scrape never
-// calls it.
+// Collect implements prom.Collector with what refreshMoney last read from the gateway, so a scrape never calls it.
 func (s *Service) Collect(ch chan<- prom.Metric) {
 	s.mu.RLock()
 	money := s.money

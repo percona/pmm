@@ -23,7 +23,7 @@ import (
 )
 
 // extraRoutes are the API parts that live in other files: RCA, discovery, identities, the token endpoint, evals, and
-// the control plane: settings, overview, inventory, data access, database roles, alerts, usage and exports.
+// the control plane: settings, overview, inventory, data access, database roles, usage and exports.
 func (s *Service) extraRoutes() []route {
 	return []route{
 		{http.MethodGet, "evals", s.evalsView},
@@ -48,8 +48,6 @@ func (s *Service) extraRoutes() []route {
 		{http.MethodGet, "data-actions", s.dataActions},
 		{http.MethodGet, "db-roles", s.dbRoles},
 		{http.MethodPost, "db-roles/*/apply", s.applyDBRole},
-		{http.MethodGet, "alerts", s.listAlerts},
-		{http.MethodPost, "alerts/*/ack", s.ackAlert},
 		{http.MethodGet, "usage", s.usage},
 		{http.MethodGet, "mcp-tools", s.mcpTools},
 		{http.MethodPut, "agents/*/mcp-grants", s.setMCPGrants},
