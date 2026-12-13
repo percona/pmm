@@ -18,7 +18,6 @@ package models
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"strings"
@@ -67,7 +66,7 @@ func CreateAgentToken(q *reform.Querier, nodeID string) (*AgentToken, string, er
 	if err != nil {
 		return nil, "", err
 	}
-	token := AgentTokenPrefix + base64.RawURLEncoding.EncodeToString(buf)
+	token := AgentTokenPrefix + hex.EncodeToString(buf)
 
 	row := &AgentToken{
 		TokenHash: HashAgentToken(token),

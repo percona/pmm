@@ -16,7 +16,6 @@
 package models_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -45,7 +44,7 @@ func TestAgentTokens(t *testing.T) {
 	t.Run("a token resolves to its node and is stored only as a hash", func(t *testing.T) {
 		row, token, err := models.CreateAgentToken(db.Querier, nodeA.NodeID)
 		require.NoError(t, err)
-		require.True(t, strings.HasPrefix(token, models.AgentTokenPrefix), "token must be identifiable without a round-trip")
+		require.Regexp(t, "^"+models.AgentTokenPrefix+"[0-9a-f]{64}$", token, "token must be identifiable without a round-trip")
 		assert.NotContains(t, row.TokenHash, token)
 		assert.Equal(t, models.HashAgentToken(token), row.TokenHash)
 

@@ -17,7 +17,7 @@ package models
 
 import (
 	"crypto/rand"
-	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -85,7 +85,7 @@ func CreateEnrollmentToken(q *reform.Querier, params *CreateEnrollmentTokenParam
 	if err != nil {
 		return nil, "", err
 	}
-	token := EnrollmentTokenPrefix + base64.RawURLEncoding.EncodeToString(buf)
+	token := EnrollmentTokenPrefix + hex.EncodeToString(buf)
 
 	row := &EnrollmentToken{
 		TokenHash:   HashAgentToken(token),

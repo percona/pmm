@@ -60,7 +60,7 @@ func TestEnrollmentTokens(t *testing.T) {
 			Description: "ops team",
 		})
 		require.NoError(t, err)
-		assert.True(t, strings.HasPrefix(token, models.EnrollmentTokenPrefix))
+		assert.Regexp(t, "^"+models.EnrollmentTokenPrefix+"[0-9a-f]{64}$", token)
 		assert.NotContains(t, row.TokenHash, token)
 		assert.Equal(t, "ops team", row.Description)
 		assert.True(t, row.Usable())
