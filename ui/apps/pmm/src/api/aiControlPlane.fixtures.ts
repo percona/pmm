@@ -410,70 +410,6 @@ const DB_ROLES = [
   },
 ];
 
-const ALERTS = [
-  {
-    id: 17,
-    rule: 'error_rate',
-    severity: 'critical',
-    agent: 'support-bot',
-    title: 'Error rate is 18%',
-    detail:
-      '74 of 412 runs failed in the last 15 minutes; the threshold is 20% of at least 5 runs.',
-    state: 'firing',
-    started_at: iso(38 * 60_000),
-    resolved_at: null,
-    acknowledged_by: '',
-  },
-  {
-    id: 16,
-    rule: 'budget',
-    severity: 'warning',
-    agent: 'data-assistant',
-    title: 'Spent 74% of its budget',
-    detail: '$18.42 of $25.00.',
-    state: 'firing',
-    started_at: iso(2 * HOUR),
-    resolved_at: null,
-    acknowledged_by: 'admin',
-  },
-  {
-    id: 15,
-    rule: 'new_agent',
-    severity: 'info',
-    agent: 'crm-vendor-agent',
-    title: 'New agent seen',
-    detail: 'First telemetry from crm-vendor-agent. It is observed only.',
-    state: 'firing',
-    started_at: iso(5 * HOUR),
-    resolved_at: null,
-    acknowledged_by: '',
-  },
-  {
-    id: 12,
-    rule: 'blocked_call',
-    severity: 'warning',
-    agent: 'dba-agent',
-    title: 'Blocked a DROP TABLE',
-    detail: 'The statement was refused by the approval policy.',
-    state: 'resolved',
-    started_at: iso(26 * HOUR),
-    resolved_at: iso(25 * HOUR),
-    acknowledged_by: 'admin',
-  },
-  {
-    id: 9,
-    rule: 'budget',
-    severity: 'critical',
-    agent: 'refund-assistant',
-    title: 'Budget used up',
-    detail: '$5.00 of $5.00. The gateway refuses its calls.',
-    state: 'resolved',
-    started_at: iso(3 * 24 * HOUR),
-    resolved_at: iso(30 * HOUR),
-    acknowledged_by: '',
-  },
-];
-
 const SETTINGS = {
   gateway: {
     kind: 'litellm',
@@ -527,19 +463,11 @@ const SETTINGS = {
       },
     ],
   },
-  alerts: {
-    budget_percent: 80,
-    error_rate_percent: 20,
-    min_runs: 5,
-    window_minutes: 15,
-    new_agents: true,
-    blocked_calls: true,
-  },
   export: {
     webhook_url: '',
     format: 'json',
     token_set: false,
-    events: { audit: true, alerts: true },
+    events: { audit: true },
   },
 };
 
@@ -582,12 +510,6 @@ const fixture = (path: string, params: unknown, empty: boolean): unknown => {
     }
     case 'db-roles':
       return { roles: empty ? [] : DB_ROLES };
-    case 'alerts':
-      return {
-        alerts: empty
-          ? []
-          : ALERTS.filter((a) => p.state !== 'firing' || a.state === 'firing'),
-      };
     case 'settings':
       return SETTINGS;
     case 'db-access':

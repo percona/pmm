@@ -37,7 +37,7 @@ const DATA_TABS: Record<string, string> = {
 const SETTINGS_TABS: Record<string, string> = {
   gateway: `${PMM_AI_SETTINGS_PATH}#gateway`,
   content: `${PMM_AI_CONTENT_SETTINGS_PATH}#content`,
-  alerts: `${PMM_AI_SETTINGS_PATH}#alerts`,
+  alerts: `${PMM_AI_SETTINGS_PATH}#export`,
   identity: `${PMM_AI_SETTINGS_PATH}#identity`,
   database: `${PMM_AI_SETTINGS_PATH}#database`,
 };

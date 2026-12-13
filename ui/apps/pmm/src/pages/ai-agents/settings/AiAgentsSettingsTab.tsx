@@ -8,7 +8,7 @@ import { useLocation } from 'react-router-dom';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import { AiThemeScope } from '../shared/AiPage';
 import { AdminOnly } from '../shared/components';
-import { AlertsExportSettings } from './AlertsExportSettings';
+import { ExportSettings } from './ExportSettings';
 import { ContentSettings } from './ContentSettings';
 import { DbAccessSettings } from './DbAccessSettings';
 import { GatewaySettings } from './GatewaySettings';
@@ -17,7 +17,7 @@ import { Messages } from './settings.messages';
 
 export const AI_SETTINGS_SECTIONS = [
   'gateway',
-  'alerts',
+  'export',
   'identity',
   'database',
 ] as const;
@@ -39,14 +39,14 @@ const Group: FC<{
   </Stack>
 );
 
-/** The AI agents tab of Settings: every setting of the two doors and the alerts, on one page. */
+/** The AI agents tab of Settings: every setting of the two doors and the audit export, on one page. */
 export const AiAgentsSettingsTab: FC = () => {
   const { user } = useUser();
   const isAdmin = !!user?.isPMMAdmin;
   const { data, isLoading, error } = useControlPlaneSettings();
   const { hash } = useLocation();
 
-  // Links into a section (#alerts) land on it once the settings have loaded.
+  // Links into a section (#export) land on it once the settings have loaded.
   useEffect(() => {
     if (hash && data) {
       document
@@ -69,8 +69,8 @@ export const AiAgentsSettingsTab: FC = () => {
             <Group id="gateway">
               <GatewaySettings settings={data} isAdmin={isAdmin} />
             </Group>
-            <Group id="alerts">
-              <AlertsExportSettings settings={data} isAdmin={isAdmin} />
+            <Group id="export">
+              <ExportSettings settings={data} isAdmin={isAdmin} />
             </Group>
           </>
         )}

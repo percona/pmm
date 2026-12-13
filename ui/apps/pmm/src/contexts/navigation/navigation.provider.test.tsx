@@ -452,7 +452,6 @@ describe('NavigationProvider AI entries', () => {
       'ai-approvals',
       'ai-db-roles',
       'ai-audit',
-      'ai-alerts',
     ]);
     expect(childIds(navTree, 'inventory')).toEqual([
       'add-instance',
@@ -506,7 +505,6 @@ describe('NavigationProvider AI entries', () => {
     ['ai-approvals', 'governance', `${PMM_AI_AGENTS_PATH}/approvals`],
     ['ai-db-roles', 'governance', `${PMM_AI_AGENTS_PATH}/roles`],
     ['ai-audit', 'governance', `${PMM_AI_AGENTS_PATH}/audit`],
-    ['ai-alerts', 'governance', `${PMM_AI_AGENTS_PATH}/alerts`],
   ])('marks %s active inside %s for %s', (childId, sectionId, path) => {
     const navTree = renderNavTree(TEST_USER_ADMIN, {
       initialEntries: [path],

@@ -32,7 +32,8 @@ export const aiAgentUrl = (name: string) =>
   `${PMM_AI_INVENTORY_PATH}/${encodeURIComponent(name)}`;
 export const PMM_AI_APPROVALS_PATH = `${PMM_AI_AGENTS_PATH}/approvals`;
 export const PMM_AI_ROLES_PATH = `${PMM_AI_AGENTS_PATH}/roles`;
-export const PMM_AI_ALERTS_PATH = `${PMM_AI_AGENTS_PATH}/alerts`;
+// AI agent alerts are Grafana alert rules labelled category=ai-agents, in the folder AI agents.
+export const PMM_AI_ALERT_RULES_URL = `${PMM_NEW_NAV_GRAFANA_PATH}/alerting/list?${new URLSearchParams({ search: 'label:category=ai-agents' })}`;
 export const PMM_AI_AUDIT_PATH = `${PMM_AI_AGENTS_PATH}/audit`;
 // AI agent settings are a tab of Settings; the content switch sits with the OTEL collector that strips content.
 export const PMM_AI_SETTINGS_PATH = `${PMM_NEW_NAV_PATH}/settings/ai-agents`;

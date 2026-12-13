@@ -1,5 +1,4 @@
 import type {
-  AgentAlert,
   AgentClaim,
   AuditExportFormat,
   ControlPlaneSettings,
@@ -81,20 +80,6 @@ interface RawDbRole {
   error?: string | null;
 }
 
-interface RawAlert {
-  id: string | number;
-  rule: AgentAlert['rule'];
-  severity: AgentAlert['severity'];
-  agent?: string;
-  title: string;
-  detail?: string;
-  state: AgentAlert['state'];
-  started_at: string;
-  resolved_at?: string | null;
-  acknowledged_by?: string | null;
-  acknowledged_at?: string | null;
-}
-
 interface RawSettings {
   gateway?: {
     kind?: string;
@@ -120,19 +105,11 @@ interface RawSettings {
       enabled?: boolean;
     }[];
   };
-  alerts?: {
-    budget_percent?: number;
-    error_rate_percent?: number;
-    min_runs?: number;
-    window_minutes?: number;
-    new_agents?: boolean;
-    blocked_calls?: boolean;
-  };
   export?: {
     webhook_url?: string;
     format?: ControlPlaneSettings['export']['format'];
     token_set?: boolean;
-    events?: { audit?: boolean; alerts?: boolean };
+    events?: { audit?: boolean };
   };
 }
 
@@ -228,20 +205,6 @@ export const toDbRole = (r: RawDbRole): DbRole => ({
   error: r.error ?? '',
 });
 
-export const toAlert = (a: RawAlert): AgentAlert => ({
-  id: String(a.id),
-  rule: a.rule,
-  severity: a.severity,
-  agent: a.agent ?? '',
-  title: a.title,
-  detail: a.detail ?? '',
-  state: a.state,
-  startedAt: ms(a.started_at) ?? 0,
-  resolvedAt: ms(a.resolved_at),
-  acknowledgedBy: a.acknowledged_by ?? '',
-  acknowledgedAt: ms(a.acknowledged_at),
-});
-
 export const toSettings = (s: RawSettings): ControlPlaneSettings => ({
   gateway: {
     kind: s.gateway?.kind ?? 'litellm',
@@ -266,21 +229,12 @@ export const toSettings = (s: RawSettings): ControlPlaneSettings => ({
       enabled: r.enabled ?? true,
     })),
   },
-  alerts: {
-    budgetPercent: s.alerts?.budget_percent ?? 80,
-    errorRatePercent: s.alerts?.error_rate_percent ?? 20,
-    minRuns: s.alerts?.min_runs ?? 5,
-    windowMinutes: s.alerts?.window_minutes ?? 15,
-    newAgents: s.alerts?.new_agents ?? true,
-    blockedCalls: s.alerts?.blocked_calls ?? true,
-  },
   export: {
     webhookUrl: s.export?.webhook_url ?? '',
     format: s.export?.format ?? 'json',
     tokenSet: !!s.export?.token_set,
     events: {
       audit: s.export?.events?.audit ?? true,
-      alerts: s.export?.events?.alerts ?? true,
     },
   },
 });
@@ -303,16 +257,6 @@ export const toRawSettingsUpdate = (u: ControlPlaneSettingsUpdate) =>
       ? defined({
           store_content: u.content.storeContent,
           masking_rules: u.content.maskingRules,
-        })
-      : undefined,
-    alerts: u.alerts
-      ? defined({
-          budget_percent: u.alerts.budgetPercent,
-          error_rate_percent: u.alerts.errorRatePercent,
-          min_runs: u.alerts.minRuns,
-          window_minutes: u.alerts.windowMinutes,
-          new_agents: u.alerts.newAgents,
-          blocked_calls: u.alerts.blockedCalls,
         })
       : undefined,
     export: u.export
@@ -408,17 +352,6 @@ export const applyDbRoleFix = async (
       { statements }
     )
   ).applied ?? [];
-
-export const listAlerts = async (
-  state: 'firing' | 'all'
-): Promise<AgentAlert[]> =>
-  ((await get<{ alerts?: RawAlert[] }>('alerts', { state })).alerts ?? []).map(
-    toAlert
-  );
-
-export const ackAlert = async (id: string) => {
-  await post(`alerts/${encodeURIComponent(id)}/ack`);
-};
 
 export const getSettings = async (): Promise<ControlPlaneSettings> =>
   toSettings(await get<RawSettings>('settings'));

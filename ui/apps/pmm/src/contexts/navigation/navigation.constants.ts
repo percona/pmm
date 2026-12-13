@@ -1,5 +1,4 @@
 import {
-  PMM_AI_ALERTS_PATH,
   PMM_AI_APPROVALS_PATH,
   PMM_AI_AUDIT_PATH,
   PMM_AI_AGENT_RUNS_PATH,
@@ -639,12 +638,6 @@ export const NAV_GOVERNANCE: NavItem = {
       AdminPanelSettingsOutlined
     ),
     aiPage('ai-audit', 'Audit trail', PMM_AI_AUDIT_PATH, FactCheckOutlined),
-    aiPage(
-      'ai-alerts',
-      'Agent alerts',
-      PMM_AI_ALERTS_PATH,
-      NotificationsOutlined
-    ),
   ],
 };
 

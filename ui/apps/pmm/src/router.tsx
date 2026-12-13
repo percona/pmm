@@ -10,6 +10,7 @@ import { RealtimeSelection } from 'pages/rta/selection';
 import Providers from 'Providers';
 import {
   PMM_NEW_NAV_PATH,
+  PMM_AI_ALERT_RULES_URL,
   PMM_SERVICENOW_SETTINGS_PATH,
   EXTENSIONS_ATW_PATH,
   EXTENSIONS_MYSQL_BACKUPS_PATH,
@@ -59,7 +60,6 @@ import {
   AiSettingsRedirect,
 } from 'pages/ai-agents/AiAgentsRedirect';
 import { AgentPage } from 'pages/ai-agents/agents/AgentPage';
-import { AlertsPage as AiAlertsPage } from 'pages/ai-agents/alerts/AlertsPage';
 import { AuditPage as AiAuditPage } from 'pages/ai-agents/audit/AuditPage';
 import { ApprovalsPage as AiApprovalsPage } from 'pages/ai-agents/governance/ApprovalsPage';
 import { RolesPage as AiRolesPage } from 'pages/ai-agents/governance/RolesPage';
@@ -208,7 +208,7 @@ const router = createBrowserRouter(
             },
             {
               path: 'ai-agents/alerts',
-              element: <AiAlertsPage />,
+              element: <Navigate to={PMM_AI_ALERT_RULES_URL} replace />,
             },
             {
               path: 'ai-agents/audit',

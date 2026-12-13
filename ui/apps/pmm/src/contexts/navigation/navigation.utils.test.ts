@@ -269,13 +269,11 @@ describe('the Governance section', () => {
       'ai-approvals',
       'ai-db-roles',
       'ai-audit',
-      'ai-alerts',
     ]);
     expect(NAV_GOVERNANCE.children?.map((c) => c.text)).toEqual([
       'Approvals',
       'Database roles',
       'Audit trail',
-      'Agent alerts',
     ]);
   });
 });
