@@ -51,7 +51,15 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 
 	// The Nodes this registration replaces whose pmm-agents authenticate with a Grafana service account.
 	var serviceAccounts []string
+	// Re-registration replaces the Node, taking its Services along. A protected Node's pmm-agent
+	// is not connected when its own pod registers again, which is how the chart recovers a pod
+	// that lost its volume, so only replacing a live one is rejected.
 	replace := func(q *reform.Querier, node *models.Node) error {
+		err := services.CheckNodeRemovable(q, s.r, node, s.protectedNodePrefixes)
+		if err != nil {
+			return err
+		}
+
 		hasServiceAccount, err := services.HasServiceAccount(q, node)
 		if err != nil {
 			return err
@@ -190,6 +198,11 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 
 	var hasServiceAccount bool
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := services.CheckNodeRemovable(tx.Querier, s.r, node, s.protectedNodePrefixes)
+		if err != nil {
+			return err
+		}
+
 		mode := models.RemoveRestrict
 		if req.Force {
 			mode = models.RemoveCascade
@@ -221,7 +234,6 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 			}
 		}
 
-		var err error
 		hasServiceAccount, err = services.HasServiceAccount(tx.Querier, node)
 		if err != nil {
 			return err
@@ -363,25 +375,30 @@ func (s *ManagementService) ListNodes(ctx context.Context, req *managementv1.Lis
 		if err != nil {
 			return nil, err
 		}
+		protected, err := s.isProtectedNode(ctx, node)
+		if err != nil {
+			return nil, err
+		}
 
 		uNode := &managementv1.UniversalNode{
-			Address:           node.Address,
-			CustomLabels:      labels,
-			NodeId:            node.NodeID,
-			NodeName:          node.NodeName,
-			NodeType:          string(node.NodeType),
-			Az:                node.AZ,
-			CreatedAt:         timestamppb.New(node.CreatedAt),
-			ContainerId:       pointer.GetString(node.ContainerID),
-			ContainerName:     pointer.GetString(node.ContainerName),
-			Distro:            node.Distro,
-			MachineId:         pointer.GetString(node.MachineID),
-			NodeModel:         node.NodeModel,
-			Region:            pointer.GetString(node.Region),
-			UpdatedAt:         timestamppb.New(node.UpdatedAt),
-			InstanceId:        node.InstanceID,
-			IsPmmServerNode:   node.IsPMMServerNode,
-			IsPmmInternalNode: s.isInternalNode(node),
+			Address:            node.Address,
+			CustomLabels:       labels,
+			NodeId:             node.NodeID,
+			NodeName:           node.NodeName,
+			NodeType:           string(node.NodeType),
+			Az:                 node.AZ,
+			CreatedAt:          timestamppb.New(node.CreatedAt),
+			ContainerId:        pointer.GetString(node.ContainerID),
+			ContainerName:      pointer.GetString(node.ContainerName),
+			Distro:             node.Distro,
+			MachineId:          pointer.GetString(node.MachineID),
+			NodeModel:          node.NodeModel,
+			Region:             pointer.GetString(node.Region),
+			UpdatedAt:          timestamppb.New(node.UpdatedAt),
+			InstanceId:         node.InstanceID,
+			IsPmmServerNode:    node.IsPMMServerNode,
+			IsPmmInternalNode:  s.isInternalNode(node),
+			IsPmmProtectedNode: protected,
 		}
 
 		freshUp, hasFresh := metrics[node.NodeID]
@@ -450,24 +467,29 @@ func (s *ManagementService) GetNode(ctx context.Context, req *managementv1.GetNo
 	if err != nil {
 		return nil, err
 	}
+	protected, err := s.isProtectedNode(ctx, node)
+	if err != nil {
+		return nil, err
+	}
 
 	uNode := &managementv1.UniversalNode{
-		Address:           node.Address,
-		Az:                node.AZ,
-		CreatedAt:         timestamppb.New(node.CreatedAt),
-		ContainerId:       pointer.GetString(node.ContainerID),
-		ContainerName:     pointer.GetString(node.ContainerName),
-		CustomLabels:      labels,
-		Distro:            node.Distro,
-		MachineId:         pointer.GetString(node.MachineID),
-		NodeId:            node.NodeID,
-		NodeName:          node.NodeName,
-		NodeType:          string(node.NodeType),
-		NodeModel:         node.NodeModel,
-		Region:            pointer.GetString(node.Region),
-		UpdatedAt:         timestamppb.New(node.UpdatedAt),
-		IsPmmServerNode:   node.IsPMMServerNode,
-		IsPmmInternalNode: s.isInternalNode(node),
+		Address:            node.Address,
+		Az:                 node.AZ,
+		CreatedAt:          timestamppb.New(node.CreatedAt),
+		ContainerId:        pointer.GetString(node.ContainerID),
+		ContainerName:      pointer.GetString(node.ContainerName),
+		CustomLabels:       labels,
+		Distro:             node.Distro,
+		MachineId:          pointer.GetString(node.MachineID),
+		NodeId:             node.NodeID,
+		NodeName:           node.NodeName,
+		NodeType:           string(node.NodeType),
+		NodeModel:          node.NodeModel,
+		Region:             pointer.GetString(node.Region),
+		UpdatedAt:          timestamppb.New(node.UpdatedAt),
+		IsPmmServerNode:    node.IsPMMServerNode,
+		IsPmmInternalNode:  s.isInternalNode(node),
+		IsPmmProtectedNode: protected,
 	}
 
 	freshUp, hasFresh := metrics[node.NodeID]

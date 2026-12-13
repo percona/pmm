@@ -67,7 +67,7 @@ func TestAnnotations(t *testing.T) {
 		vmClient := &mockVictoriaMetricsClient{}
 		vmClient.Test(t)
 
-		s := NewManagementService(db, ar, state, cc, sib, vmdb, vc, grafanaClient, vmClient, nil, nil, false)
+		s := NewManagementService(db, ar, state, cc, sib, vmdb, vc, grafanaClient, vmClient, nil, nil, nil, false)
 
 		teardown := func(t *testing.T) {
 			t.Helper()
