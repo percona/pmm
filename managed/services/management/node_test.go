@@ -176,9 +176,7 @@ func TestNodeService(t *testing.T) {
 		t.Run("Register/Unregister", func(t *testing.T) {
 			nodeName := getTestNodeName()
 
-			// The node is registered with a PMM-issued token, so neither registering nor
-			// unregistering it may reach Grafana. The mock has no expectations set: any call
-			// to it fails the test.
+			// A PMM-issued token never reaches Grafana: the mock has no expectations, so any call fails the test.
 			authProvider := &mockGrafanaClient{}
 			authProvider.Test(t)
 			s.grafanaClient = authProvider
@@ -213,10 +211,7 @@ func TestNodeService(t *testing.T) {
 			assert.Empty(t, res.Warning)
 		})
 
-		// Registration used to hand the caller's own token back, so one admin token ended up
-		// on every node registered with it. Each node must get its own, resolvable to that
-		// node and to no other - and it must be issued without touching Grafana, which is
-		// what lets a node be enrolled where Grafana has no local users.
+		// Each node gets its own token, issued without Grafana and resolving to that node only.
 		t.Run("MintsNodeSpecificToken", func(t *testing.T) {
 			// No expectations: any call to Grafana fails the test.
 			authProvider := &mockGrafanaClient{}
@@ -252,9 +247,7 @@ func TestNodeService(t *testing.T) {
 			}
 		})
 
-		// An enrollment token exists to add hosts. Re-registering removes the existing node
-		// and cascades to everything on it, so a token issued to bring a new host into
-		// monitoring must not be able to destroy an existing one and take over its name.
+		// Re-registering cascades to everything on the existing node, so an enrollment token may not do it.
 		t.Run("EnrollmentTokenCannotReregister", func(t *testing.T) {
 			authProvider := &mockGrafanaClient{}
 			authProvider.Test(t)

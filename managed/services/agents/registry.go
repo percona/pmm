@@ -693,23 +693,8 @@ var (
 	_ prom.Collector = (*Registry)(nil)
 )
 
-// checkAgentIdentity confirms that whoever opened this stream is entitled to act as this
-// agent. Until PMM issued agent tokens of its own there was nothing to check an agent
-// against: the ID is asserted by the caller, so any credential that got past the auth layer
-// could act as any agent.
-//
-// Two rules, matching the two ways a connection can arrive:
-//
-//   - With a PMM-issued token: the token resolves to a node, and that node must be the one
-//     the agent runs on. A node's token can therefore only ever act as its own agents.
-//   - With no credential at all: the connection was admitted by the loopback exception for
-//     PMM Server's built-in agent, which holds no credentials. Confine it to an agent
-//     running on the PMM Server node so that exception cannot be used to impersonate a
-//     remote node's agent.
-//
-// Agents registered before PMM issued its own tokens present a Grafana service token. Those
-// are resolved by the auth layer against Grafana and are left alone here, so upgrading a
-// server does not disconnect the fleet.
+// checkAgentIdentity confines a PMM-issued token to agents on its own node, and a connection
+// without credentials to agents on the PMM Server node; Grafana tokens are left to the auth layer.
 func (r *Registry) checkAgentIdentity(ctx context.Context, q *reform.Querier, agentID, runsOnNodeID string) error {
 	authHeaders, err := auth.GetHeadersFromContext(ctx)
 	if err != nil {

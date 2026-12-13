@@ -31,10 +31,8 @@ import (
 // tell an enrollment token from an agent token without a database lookup.
 const EnrollmentTokenPrefix = "pmmet_"
 
-// DefaultEnrollmentTokenTTL bounds a token that was minted without an explicit expiry.
-// A token that never expires is a standing credential to enrol nodes, which is the shape of
-// thing agent tokens were just changed to stop being. Long-lived tokens remain possible, but
-// only by asking for one.
+// DefaultEnrollmentTokenTTL bounds a token minted without an expiry, so that a standing
+// credential to enroll nodes is never the default.
 const DefaultEnrollmentTokenTTL = 30 * time.Minute
 
 // ErrInvalidEnrollmentToken is returned when a token is malformed or matches nothing issued.
@@ -119,9 +117,8 @@ func FindEnrollmentToken(q *reform.Querier, token string) (*EnrollmentToken, err
 	return &row, nil
 }
 
-// UseEnrollmentToken checks that a token may still enroll a node and records the use.
-// Call it inside the same transaction as the registration it authorizes, so a failed
-// registration does not consume a use.
+// UseEnrollmentToken checks that a token may still enroll a node and records the use;
+// call it in the registration's transaction, so a failed registration costs no use.
 func UseEnrollmentToken(q *reform.Querier, token string) error {
 	row, err := FindEnrollmentToken(q, token)
 	if err != nil {

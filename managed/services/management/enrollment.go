@@ -43,11 +43,7 @@ func toAPIEnrollmentToken(token *models.EnrollmentToken) *managementv1.Enrollmen
 	return res
 }
 
-// CreateEnrollmentToken mints a token that authorizes enrolling Nodes.
-//
-// The token is returned once, here, and only its hash is kept. Managing these tokens is an
-// administrative act and stays behind the admin rule, so that handing an ops team the
-// ability to enroll nodes does not mean handing them the ability to mint that ability.
+// CreateEnrollmentToken mints a token that authorizes enrolling Nodes and returns it once.
 func (s *ManagementService) CreateEnrollmentToken(ctx context.Context, req *managementv1.CreateEnrollmentTokenRequest) (*managementv1.CreateEnrollmentTokenResponse, error) { //nolint:lll
 	err := s.requireUnscopedCaller(ctx)
 	if err != nil {
@@ -125,9 +121,7 @@ func (s *ManagementService) DeleteEnrollmentToken(ctx context.Context, req *mana
 	return &managementv1.DeleteEnrollmentTokenResponse{}, nil
 }
 
-// requireUnscopedCaller refuses callers that are confined to a node. The rule table already
-// gates these operations at admin, but a node's own token reaches some management paths
-// through the binding, and minting enrollment tokens must never be one of them.
+// requireUnscopedCaller refuses callers confined to a node, so no node grant can reach token management.
 func (s *ManagementService) requireUnscopedCaller(ctx context.Context) error {
 	if _, scoped := auth.NodeScope(ctx); scoped {
 		return status.Error(codes.PermissionDenied, "This token may not manage enrollment tokens.")

@@ -159,20 +159,14 @@ var rules = map[string]role{
 	// "/" is a special case in this code
 }
 
-// boundGrant is one operation a node's own token may perform.
-// An empty method matches any method. A path ending in "/" matches by prefix, so operations
-// that carry an ID in the path are covered; any other path must match exactly.
+// boundGrant is one operation a node's own token may perform: an empty method matches any method,
+// and a path ending in "/" matches by prefix.
 type boundGrant struct {
 	method string
 	path   string
 }
 
-// boundGrants is what a node's own token, issued by PMM, may do. Agents still holding
-// Grafana Admin tokens authenticate by role instead, and nothing here widens what a user
-// account can reach.
-//
-// Everything outside this set stays denied - backups, dumps, server settings, access
-// control, server logs, the platform APIs and the bulk metrics endpoints.
+// boundGrants is everything a PMM-issued node token may do; whatever isn't listed stays denied.
 var boundGrants = []boundGrant{
 	// The pmm-agent daemon.
 	{"", connectionEndpointV2},
@@ -180,9 +174,8 @@ var boundGrants = []boundGrant{
 	{"", rtaCollectEndpoint},
 	{http.MethodPost, "/victoriametrics/api/v1/write"},
 
-	// The operations pmm-admin performs on behalf of its node. RegisterNode
-	// (POST /v1/management/nodes) is absent: it creates a node, which takes Grafana Org Admin
-	// or an enrollment token.
+	// The operations pmm-admin performs for its node. RegisterNode is absent: creating a node takes
+	// Grafana Org Admin or an enrollment token.
 	{http.MethodDelete, "/v1/management/nodes/"},
 	{http.MethodGet, "/v1/management/nodes"},
 	{http.MethodGet, "/v1/management/nodes/"},
@@ -701,16 +694,8 @@ func resolveRule(method, cleanedPath string, l *logrus.Entry) (role, string) {
 	}
 }
 
-// isLocalAgentConnection reports whether this is PMM Server's own built-in pmm-agent
-// connecting over loopback. That agent holds no credentials at all, so it is the one caller
-// on these paths that cannot authenticate.
-//
-// The address must come from X-Real-IP, which nginx sets from the original client. Every
-// auth_request subrequest reaches pmm-managed from nginx on loopback, so req.RemoteAddr is
-// always 127.0.0.1 and testing it admitted every caller on the network.
-//
-// This only opens the door. Registry.authenticate then confines an uncredentialed
-// connection to an agent running on the PMM Server node.
+// isLocalAgentConnection reports whether the caller is PMM Server's own pmm-agent, which holds no
+// credentials, judged by X-Real-IP since every auth_request subrequest comes from nginx on loopback.
 func isLocalAgentConnection(req *http.Request) bool {
 	path := req.Header.Get("X-Original-Uri")
 	if path != connectionEndpoint && path != rtaCollectEndpoint {
@@ -765,9 +750,7 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 		return nil, nil, &authError{code: codes.PermissionDenied, message: "Access denied"}
 	}
 
-	// A token pmm-managed issued itself is resolved against PMM's own database. Grafana is
-	// never consulted, so an agent keeps working when Grafana is down, and enrolling a node
-	// needs no Grafana credentials at all.
+	// PMM-issued tokens never reach Grafana, so agents keep working while Grafana is down.
 	if user, ok := s.authenticateAgentToken(req, l); ok {
 		if isGrantedByBinding(req.Method, cleanedPath) {
 			l.WithField("node_id", user.nodeID).Debugf("Agent token, granting access.")
@@ -818,10 +801,8 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 	return nil, newCookies, &authError{code: codes.PermissionDenied, message: "Access denied"}
 }
 
-// authenticateAgentToken resolves a PMM-issued agent token to the node it belongs to.
-// The second result is false when the request carries no such token, in which case the
-// caller falls through to Grafana. An unrecognised PMM token also returns false and is
-// then refused by the Grafana path, so a revoked token cannot be replayed.
+// authenticateAgentToken resolves a PMM-issued agent token to its node; false sends the request
+// on to the Grafana path, which refuses an unknown PMM token too.
 func (s *AuthServer) authenticateAgentToken(req *http.Request, l *logrus.Entry) (*authUser, bool) {
 	if s.db == nil {
 		return nil, false
@@ -843,12 +824,8 @@ func (s *AuthServer) authenticateAgentToken(req *http.Request, l *logrus.Entry) 
 	return &authUser{role: none, nodeID: nodeID}, true
 }
 
-// authenticateEnrollmentToken reports whether the request carries an enrollment token that
-// is still usable. An expired, exhausted or unknown one returns false and is then refused by
-// the paths below, so a revoked token cannot be replayed.
-//
-// The use is not counted here. Registration counts it, inside the transaction that creates
-// the node, so a registration that fails does not burn a use.
+// authenticateEnrollmentToken reports whether the request carries a usable enrollment token;
+// registration counts the use, in its own transaction.
 func (s *AuthServer) authenticateEnrollmentToken(req *http.Request, l *logrus.Entry) bool {
 	if s.db == nil {
 		return false

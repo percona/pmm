@@ -38,10 +38,7 @@ import (
 
 // RegisterNode performs the registration of a new node.
 func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.RegisterNodeRequest) (*managementv1.RegisterNodeResponse, error) { //nolint:gocognit
-	// An enrollment token may add a Node, not replace one. Re-registering removes the
-	// existing Node and cascades to every Service and Agent on it, so a token handed out to
-	// bring new hosts into monitoring could otherwise be used to destroy an existing host's
-	// configuration and take over its name.
+	// Re-registering cascades to everything on the existing Node, so an enrollment token may only add Nodes.
 	_, enrolling := enrollmentTokenFromContext(ctx)
 	if enrolling && req.Reregister {
 		return nil, status.Error(codes.PermissionDenied, "An enrollment token may not re-register an existing Node.")
@@ -151,12 +148,8 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			return err
 		}
 
-		// The node's credential comes from PMM's own store, so enrolling needs no Grafana credentials,
-		// which Grafana without local users (LDAP with disable_initial_admin_creation) cannot provide.
-		// It is issued inside the transaction, so that a registration which cannot complete registers
-		// nothing: pmm-agent stores no ID until it succeeds, and every retry would meet the name a
-		// failed one left behind. An enrollment token's use is counted here too, not at
-		// authentication, so that a failed registration does not burn one.
+		// Issued in the transaction, so a failed registration leaves no Node to block the retry, and an
+		// enrollment token's use counts only when registration succeeds.
 		err = s.useEnrollmentToken(ctx, tx.Querier)
 		if err != nil {
 			return err

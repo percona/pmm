@@ -215,9 +215,8 @@ func (s *agentsServer) GetAgentLogs(ctx context.Context, req *inventoryv1.GetAge
 	}, nil
 }
 
-// addAgentTargets returns the pmm-agent, service and node IDs carried by whichever agent
-// params the request sets. It reads them reflectively so that an agent type added later is
-// scoped like the rest instead of silently skipping the check.
+// addAgentTargets returns the pmm-agent, service and node IDs of whichever agent params the request
+// sets, read reflectively so that a new agent type can't skip the scope check.
 func addAgentTargets(req *inventoryv1.AddAgentRequest) (string, string, string) {
 	m := req.ProtoReflect()
 	oneof := m.Descriptor().Oneofs().ByName("agent")

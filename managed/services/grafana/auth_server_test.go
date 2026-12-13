@@ -975,9 +975,7 @@ func TestIsGrantedByBinding(t *testing.T) {
 	}
 }
 
-// A PMM-issued agent token is resolved against PMM's own database, so it must authenticate
-// with no Grafana involvement whatsoever. NewClient points at a dead address here: if any of
-// this reached Grafana the test would fail rather than silently pass.
+// The Grafana client points at a dead address, so a token that reached Grafana fails the test.
 func TestAuthServerAgentToken(t *testing.T) {
 	ctx := logger.Set(t.Context(), t.Name())
 
@@ -1078,9 +1076,7 @@ func TestAuthServerAgentToken(t *testing.T) {
 	})
 }
 
-// The loopback exception used to admit every caller: nginx makes every auth_request
-// subrequest from 127.0.0.1, so testing req.RemoteAddr matched unconditionally and left
-// Connect and RTA Collect reachable without credentials from anywhere on the network.
+// nginx makes every auth_request subrequest from loopback, so only X-Real-IP may decide.
 func TestIsLocalAgentConnection(t *testing.T) {
 	t.Parallel()
 

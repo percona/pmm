@@ -34,9 +34,7 @@ const (
 	// AuthServer uses it to decide, with no round-trip, which credential store to consult.
 	AgentTokenPrefix = agenttoken.Prefix
 
-	// Entropy behind a token, in bytes. Tokens are random secrets rather than passwords, so
-	// they are hashed with SHA-256: a slow KDF would only add latency to a check that runs on
-	// every agent request, and buys nothing against 256 bits of entropy.
+	// Entropy behind a token, in bytes; 256 random bits need no slow KDF, so plain SHA-256 hashes them.
 	agentTokenBytes = 32
 )
 

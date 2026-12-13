@@ -19,14 +19,7 @@ import "time"
 
 //go:generate go tool reform
 
-// AgentToken is a credential pmm-managed issued for a Node's pmm-agent.
-//
-// Agent credentials used to be Grafana service accounts, which meant enrolling a node
-// required Grafana Org Admin and did not work at all where Grafana has no local users, as
-// with LDAP plus disable_initial_admin_creation. These are PMM's own: Grafana never sees
-// them and never needs to.
-//
-// Only TokenHash is stored. The token itself is returned once, when it is created.
+// AgentToken is a credential PMM issues to a Node's pmm-agent; only its hash is stored.
 //
 //reform:agent_tokens
 type AgentToken struct {

@@ -19,14 +19,7 @@ import "time"
 
 //go:generate go tool reform
 
-// EnrollmentToken authorizes enrolling a Node and nothing else.
-//
-// Registering a node requires Grafana Org Admin, which means handing an ops team full
-// administrative access to PMM just so they can add hosts to monitoring. An enrollment token
-// is the narrower grant: it may create a node and obtain that node's agent token, and it can
-// do nothing else at all.
-//
-// Only TokenHash is stored. The token itself is returned once, when it is minted.
+// EnrollmentToken authorizes enrolling a Node and nothing else; only its hash is stored.
 //
 //reform:enrollment_tokens
 type EnrollmentToken struct {

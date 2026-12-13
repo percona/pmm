@@ -34,9 +34,8 @@ func FindNodeIDForService(q *reform.Querier, serviceID string) (string, error) {
 	return service.NodeID, nil
 }
 
-// FindNodeIDForAgent returns the Node an Agent belongs to: the node it runs on, the node it
-// monitors, the node of the service it monitors, or the node of its parent pmm-agent.
-// It returns an empty string for agents tied to no node at all, such as an external exporter.
+// FindNodeIDForAgent returns the Node an Agent runs on or monitors, directly or through its
+// Service or parent pmm-agent, or an empty string for an Agent tied to no Node.
 func FindNodeIDForAgent(q *reform.Querier, agentID string) (string, error) {
 	for range maxAgentParentDepth {
 		agent, err := FindAgentByID(q, agentID)

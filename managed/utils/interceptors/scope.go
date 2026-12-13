@@ -28,9 +28,7 @@ type nodeScopeResolver interface {
 	BoundNodeID(ctx context.Context) string
 }
 
-// UnaryNodeScopeInterceptor resolves the caller's node scope once per request and puts it in
-// the context, so handlers can confine a node's own token to that node. Other callers, users
-// and Grafana service account tokens among them, are left unconfined.
+// UnaryNodeScopeInterceptor puts the node a PMM-issued token is confined to into the context.
 func UnaryNodeScopeInterceptor(r nodeScopeResolver) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		return handler(auth.WithNodeScope(ctx, r.BoundNodeID(ctx)), req)

@@ -132,10 +132,7 @@ func TestNodeHelpers(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			// Index by ID rather than relying on the order. The fixture node's ID is the
-			// literal "GenericNode" and the created one is a random UUID, so ORDER BY node_id
-			// put them either way round depending on whether the UUID happened to start with
-			// a digit or a letter.
+			// Index by ID: ORDER BY node_id puts the literal "GenericNode" and a random UUID either way round.
 			structs, err := q.SelectAllFrom(models.NodeTable, "WHERE machine_id = $1", machineID)
 			require.NoError(t, err)
 			require.Len(t, structs, 2)
