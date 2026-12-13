@@ -607,14 +607,7 @@ Before you can pass a variable name to the exporter, the value must already exis
 
     Pass the variable to the PMM Client container with `-e`, then recreate the container. The container runs as the `pmm-agent` user (UID 1002), so that user must be able to read any files you mount.
 
-    For Kerberos, pass the variables and mount the keytab and configuration files:
-
-    ```bash
-    -e KRB5_CLIENT_KTNAME=/etc/pmm-agent.keytab \
-    -e KRB5_CONFIG=/etc/krb5.conf \
-    -v /etc/pmm-agent.keytab:/etc/pmm-agent.keytab:ro \
-    -v /etc/krb5.conf:/etc/krb5.conf:ro
-    ```
+    The PMM Client Docker image doesn't support Kerberos authentication.
 
 #### How the list works
 
