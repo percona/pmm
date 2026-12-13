@@ -360,9 +360,7 @@ func addPprofData(ctx context.Context, zipW *zip.Writer, skipServer bool, global
 // SummaryCommand is used by Kong for CLI flags and commands.
 type SummaryCommand struct {
 	Filename string `help:"Summary archive filename"`
-	// Server logs are server-wide and are not reachable from a node's own token, which is
-	// all a pmm-agent holds. Fetching them needs admin credentials, so it is opt-in via
-	// --no-skip-server; client-side data is always collected.
+	// A node's own token can't fetch server-wide logs, so including them is opt-in.
 	SkipServer bool `negatable:"" default:"true" help:"Skip fetching logs.zip from PMM Server (use --no-skip-server with admin credentials to include them)"`
 	Pprof      bool `name:"pprof" help:"Include performance profiling data"`
 }
