@@ -26,6 +26,7 @@ fi
 
 if [ "$1" = "purge" ]; then
     userdel pmm-agent || true
+    rm -rf /usr/local/percona/pmm/data
     if [ -f /usr/local/percona/pmm/config/pmm-agent.yaml ]; then
         rm -f /usr/local/percona/pmm/config/pmm-agent.yaml
     fi
