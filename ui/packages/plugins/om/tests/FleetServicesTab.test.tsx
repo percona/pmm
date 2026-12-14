@@ -148,7 +148,7 @@ describe('FleetServicesTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show/Hide search' }));
     const search = screen.getByRole('textbox', {
-      name: 'Search service, node or endpoint',
+      name: 'Search service or node',
     });
     fireEvent.change(search, { target: { value: 'shard01' } });
     await waitFor(() =>
