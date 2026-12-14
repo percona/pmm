@@ -44,8 +44,8 @@ const urlDelimiters = " \t\n\f\r\"'<>"
 // schemePattern matches the start of a URL.
 var schemePattern = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://`)
 
-// SetDebug makes rt log its requests and responses to l, secrets redacted, if debug is set.
-// It wraps rt.Transport, so call it after Configure or ConfigureLocal.
+// SetDebug makes rt, already set up by Configure or ConfigureLocal, log its requests and responses
+// to l with secrets redacted, if debug is set.
 func SetDebug(rt *httptransport.Runtime, l logger.Logger, debug bool) {
 	// go-openapi's own dump is not redacted, and DEBUG or SWAGGER_DEBUG in the environment enables it.
 	// rt.SetDebug would also write the package-level flag of its server middleware.
@@ -99,8 +99,8 @@ func (t *debugTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-// readBody returns the loggable form of a JSON or text body and a copy for its reader to read instead.
-// A body of any other type is left unread and reported as omitted.
+// readBody returns the loggable form of a JSON or text body with a copy for its reader to read instead,
+// and reports a body of any other type as omitted without reading it.
 func readBody(contentType string, body io.ReadCloser, hasBody bool) (string, io.ReadCloser, error) {
 	if !hasBody {
 		return "", nil, nil
@@ -283,7 +283,7 @@ func redactURLCredentials(s string) string {
 	for i, scheme := range schemes {
 		start, end := scheme[1], len(s)
 		if i+1 < len(schemes) {
-			// A URL ends where the next one starts, so a password holding "://" is not found in full.
+			// A URL ends where the next one starts, so a password holding "://" is found only up to an "@" before it.
 			end = schemes[i+1][0]
 		}
 		length := strings.IndexAny(s[start:end], urlDelimiters)
