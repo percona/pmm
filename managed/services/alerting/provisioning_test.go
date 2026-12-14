@@ -95,6 +95,8 @@ func newProvisionerFixture(t *testing.T, haEnabled bool) *provisionerFixture {
 	// which has its own suite. The conflict query still runs, queued by expectSettings.
 	provisioner.grafanaDB.uid = deriveMetricsDatasourceUID()
 	provisioner.grafanaDB.checkedAt = time.Now()
+	// TestProvisionerBoundsGrafanaIdleSessions covers the role setting; the rest start with it in place.
+	provisioner.idleSessionsBounded = true
 	// Keep a failed restart from holding the test for the real two-minute timeout.
 	provisioner.readyTimeout = 50 * time.Millisecond
 	provisioner.readyPollInterval = 10 * time.Millisecond
@@ -287,6 +289,37 @@ func TestProvisionerDoesNothingWhenNothingChanged(t *testing.T) {
 	// case, and a reconcile that touched Grafana every five minutes would be a liability.
 	f.provisioner.reconcile(t.Context(), triggerTick)
 	assert.Equal(t, first, f.fileContent(t))
+}
+
+// TestProvisionerBoundsGrafanaIdleSessions checks that the role setting is retried on every reconcile until
+// Grafana's database accepts it, and not sent again after that.
+func TestProvisionerBoundsGrafanaIdleSessions(t *testing.T) {
+	t.Parallel()
+
+	f := newProvisionerFixture(t, true)
+	f.provisioner.idleSessionsBounded = false
+	f.supervisord.On("ProgramState", mock.Anything, grafanaProgramName).Return(nil).Once()
+	f.grafana.On("IsReady", mock.Anything).Return(errors.New("connection refused")).Once()
+
+	f.gfMock.ExpectExec("ALTER ROLE CURRENT_USER SET idle_session_timeout").WillReturnError(errors.New("connection refused"))
+	f.expectSettings(1, true)
+	f.provisioner.reconcile(t.Context(), triggerTick)
+	assert.False(t, f.provisioner.idleSessionsBounded)
+	require.EqualError(t, f.provisioner.idleSessionsErr, "connection refused")
+	// A failed role setting must not hold back the alert rules.
+	assert.Contains(t, f.fileContent(t), "PMM Server")
+
+	f.gfMock.ExpectExec("ALTER ROLE CURRENT_USER SET idle_session_timeout").WillReturnResult(sqlmock.NewResult(0, 0))
+	f.expectSettings(1, true)
+	f.provisioner.reconcile(t.Context(), triggerTick)
+	assert.True(t, f.provisioner.idleSessionsBounded)
+	require.NoError(t, f.provisioner.idleSessionsErr)
+
+	// Another statement here would find no expectation, fail, and set idleSessionsErr.
+	f.expectSettings(1, true)
+	f.provisioner.reconcile(t.Context(), triggerTick)
+	require.NoError(t, f.provisioner.idleSessionsErr)
+	require.NoError(t, f.gfMock.ExpectationsWereMet())
 }
 
 // TestProvisionerRestartsGrafanaWhenRequested is the leader's side of a change at runtime: once a

@@ -358,8 +358,6 @@ command =
         cfg:security.secret_key=$__file{{ "{" }}{{ .GrafanaSecretKeyFile }}{{ "}" }}
         {{- end }}
 environment =
-    {{- /* PostgreSQL closes a session left idle by a lost reply, which lib/pq cannot interrupt. */}}
-    PGOPTIONS="-c idle_session_timeout=15min",
     PMM_POSTGRES_ADDR="{{ .PostgresAddr }}",
     PMM_POSTGRES_DBNAME="{{ .PostgresDBName }}",
     PMM_POSTGRES_USERNAME="{{ .PostgresDBUsername }}",

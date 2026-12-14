@@ -70,6 +70,10 @@ const (
 	// Postgres undefined_table. Grafana creates its own tables when it first starts, so this is the
 	// error a query gets on a database Grafana has never run against.
 	undefinedTableCode = "42P01"
+
+	// A read whose reply was lost leaves its session idle, and lib/pq cannot interrupt it, so only PostgreSQL ending
+	// the session frees Grafana's alert scheduler. Grafana's pool recycles healthy connections after 5 minutes.
+	boundIdleSessionsQuery = "ALTER ROLE CURRENT_USER SET idle_session_timeout = '15min'"
 )
 
 // grafanaDBFallback describes where Grafana's database lives when the deployment has not said.
@@ -195,7 +199,7 @@ var errDatasourceUnresolved = errors.New("could not determine the Metrics dataso
 
 // grafanaReader answers the two questions PMM has to ask Grafana's own database before it can write
 // a provisioning file: what the Metrics datasource UID is, and whether the rule UIDs PMM claims are
-// still PMM's to claim.
+// still PMM's to claim. It also sets the idle session timeout of Grafana's role.
 type grafanaReader struct {
 	dsn string
 	l   *logrus.Entry
@@ -356,6 +360,24 @@ func (r *grafanaReader) ConflictingRules(ctx context.Context, uids []string) (ma
 	}
 
 	return conflicts, nil
+}
+
+// BoundIdleSessions makes idle_session_timeout a default of Grafana's database role, so it applies to every session
+// Grafana opens afterwards.
+func (r *grafanaReader) BoundIdleSessions(ctx context.Context) error {
+	r.m.Lock()
+	defer r.m.Unlock()
+
+	db, err := r.openLocked()
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, datasourceQueryTimeout)
+	defer cancel()
+
+	_, err = db.ExecContext(ctx, boundIdleSessionsQuery)
+	return err
 }
 
 // openLocked returns the connection, opening it on first use. Called with m held.
