@@ -497,7 +497,7 @@ After adding MongoDB service to PMM, verify that it's properly configured and co
             - your Query Analytics agent, **QAN MongoDB Profiler agent** or **QAN MongoDB Mongo Log agent**: **Running**
             - **Real-Time Analytics MongoDB agent**: **Running** during a Real-Time Analytics session, and **Done** otherwise
 
-            If the **QAN MongoDB Mongo Log agent** shows **Waiting**, PMM Client can't start it yet. For example, MongoDB isn't accepting connections, or it doesn't log to a file. The agent retries automatically and switches to **Running** when MongoDB responds. To see why the agent is waiting, check the `pmm-agent` log.
+    If the Mongo Log agent shows **Waiting**, PMM Client can't start it yet. For example, MongoDB isn't accepting connections, or it doesn't log to a file. The agent retries automatically and switches to **Running** once it can read the MongoDB log file. To see why the agent is waiting, check the `pmm-agent` log.
 
 2. Verify data collection:
 
