@@ -2350,7 +2350,7 @@
                     "value": ""
                 },
                 "datasource": "Metrics",
-                "definition": "label_values({__name__=~\"pg_custom_aurora_replica_status_replica_lag_seconds|pg_settings_aurora_compute_plan_id\"}, service_name)",
+                "definition": "query_result(max by (service_name) (max_over_time(pg_up{node_type=\"remote_rds\"}[$__range]) and on (node_id) max_over_time(aws_rds_instance_info{aws_engine=\"aurora-postgresql\"}[$__range])) or max by (service_name) (max_over_time(pg_settings_aurora_compute_plan_id[$__range])) or max by (service_name) (max_over_time(pg_custom_aurora_replica_status_replica_lag_seconds[$__range])))",
                 "hide": 0,
                 "includeAll": false,
                 "label": "Service Name",
@@ -2358,11 +2358,11 @@
                 "name": "service_name",
                 "options": [],
                 "query": {
-                    "query": "label_values({__name__=~\"pg_custom_aurora_replica_status_replica_lag_seconds|pg_settings_aurora_compute_plan_id\"}, service_name)",
+                    "query": "query_result(max by (service_name) (max_over_time(pg_up{node_type=\"remote_rds\"}[$__range]) and on (node_id) max_over_time(aws_rds_instance_info{aws_engine=\"aurora-postgresql\"}[$__range])) or max by (service_name) (max_over_time(pg_settings_aurora_compute_plan_id[$__range])) or max by (service_name) (max_over_time(pg_custom_aurora_replica_status_replica_lag_seconds[$__range])))",
                     "refId": "Metrics-service_name-Variable-Query"
                 },
                 "refresh": 2,
-                "regex": "",
+                "regex": "/service_name=\"([^\"]+)\"/",
                 "skipUrlSync": false,
                 "sort": 5,
                 "tagValuesQuery": "",
@@ -2379,7 +2379,7 @@
                     "value": ""
                 },
                 "datasource": "Metrics",
-                "definition": "label_values({__name__=~\"pg_custom_aurora_replica_status_replica_lag_seconds|pg_settings_aurora_compute_plan_id\",service_name=~\"$service_name\"}, node_name)",
+                "definition": "label_values(pg_up{service_name=~\"$service_name\"}, node_name)",
                 "hide": 2,
                 "includeAll": false,
                 "label": "Node Name",
@@ -2388,7 +2388,7 @@
                 "name": "node_name",
                 "options": [],
                 "query": {
-                    "query": "label_values({__name__=~\"pg_custom_aurora_replica_status_replica_lag_seconds|pg_settings_aurora_compute_plan_id\",service_name=~\"$service_name\"}, node_name)",
+                    "query": "label_values(pg_up{service_name=~\"$service_name\"}, node_name)",
                     "refId": "Metrics-node_name-Variable-Query"
                 },
                 "refresh": 2,
