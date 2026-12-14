@@ -61,8 +61,7 @@ export const getServiceOptions = (
     return [];
   }
 
-  // MUI needs options sorted by group or a header repeats for every run;
-  // services of unknown technology sort into one trailing group.
+  // MUI needs options sorted by group or a header repeats for every run.
   const byTechnology = new Map<
     string,
     (AvailableService | RealtimeSession)[]
@@ -84,13 +83,7 @@ export const getServiceOptions = (
   const clusterTechnologies = getClusterTechnologies(services);
 
   return Array.from(byTechnology.keys())
-    .sort((a, b) => {
-      if (!a || !b) {
-        return a ? -1 : 1;
-      }
-
-      return a.localeCompare(b);
-    })
+    .sort((a, b) => a.localeCompare(b))
     .flatMap((label) =>
       getClusterOptions(
         byTechnology.get(label) ?? [],
