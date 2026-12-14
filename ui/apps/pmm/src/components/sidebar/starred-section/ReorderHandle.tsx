@@ -4,6 +4,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import { Tooltip } from '@percona/peak-ui';
 import { type FC, type KeyboardEvent, useState } from 'react';
+import { Messages } from './ReorderHandle.messages';
 
 interface Props {
   id: string;
@@ -56,7 +57,7 @@ const ReorderHandle: FC<Props> = ({
       {/* Shut once the handle is pressed, so it never trails a dragged row,
           and while its menu is open. */}
       <Tooltip
-        title="Drag or click to reorder"
+        title={Messages.tooltip}
         placement="right"
         arrow
         open={tooltipOpen && !menuAnchor}
@@ -67,7 +68,7 @@ const ReorderHandle: FC<Props> = ({
           id={id}
           size="small"
           color="secondary"
-          aria-label={`Reorder ${text}`}
+          aria-label={Messages.reorder(text)}
           aria-describedby={describedBy}
           aria-haspopup="menu"
           aria-expanded={!!menuAnchor}
@@ -90,13 +91,13 @@ const ReorderHandle: FC<Props> = ({
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
         <MenuItem disabled={index === 0} onClick={() => move(index - 1)}>
-          Move up
+          {Messages.moveUp}
         </MenuItem>
         <MenuItem
           disabled={index === count - 1}
           onClick={() => move(index + 1)}
         >
-          Move down
+          {Messages.moveDown}
         </MenuItem>
       </Menu>
     </>

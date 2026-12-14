@@ -30,6 +30,7 @@ import { drawerTransition } from '../drawer/Drawer.styles';
 import SidebarNavItem from '../nav-item/SidebarNavItem';
 import ReorderHandle from './ReorderHandle';
 import SortableNavItem from './SortableNavItem';
+import { Messages } from './StarredSection.messages';
 import { getStyles } from './StarredSection.styles';
 import { useStarredOrder } from './useStarredOrder';
 
@@ -95,7 +96,7 @@ const StarredSection: FC<Props> = ({
   const move = (from: number, to: number) => {
     reorder(from, to);
     setAnnouncement(
-      `${ordered[from].text} moved to position ${to + 1} of ${ordered.length}.`
+      Messages.moved(ordered[from].text ?? '', to + 1, ordered.length)
     );
   };
 
@@ -170,7 +171,7 @@ const StarredSection: FC<Props> = ({
     const next = ordered[index + 1] ?? ordered[index - 1];
 
     onRemove(item.id);
-    setAnnouncement(`${item.text} removed from ${HEADING.text}.`);
+    setAnnouncement(Messages.removed(item.text ?? ''));
 
     if (next) {
       requestAnimationFrame(() =>
@@ -181,7 +182,7 @@ const StarredSection: FC<Props> = ({
     }
   };
 
-  const toggleLabel = editing ? 'Done editing' : 'Edit starred dashboards';
+  const toggleLabel = editing ? Messages.doneEditing : Messages.edit;
 
   const toggle = (
     <Tooltip title={toggleLabel} placement="right" arrow>
@@ -251,7 +252,7 @@ const StarredSection: FC<Props> = ({
                   color="text.secondary"
                   sx={styles.emptyText}
                 >
-                  Click the star on a dashboard to add it here.
+                  {Messages.empty}
                 </Typography>
               </Paper>
             </Box>
@@ -292,7 +293,7 @@ const StarredSection: FC<Props> = ({
                           />
                         )}
                         <Tooltip
-                          title={`Remove from ${HEADING.text}`}
+                          title={Messages.removeTooltip}
                           placement="right"
                           arrow
                         >
@@ -300,7 +301,7 @@ const StarredSection: FC<Props> = ({
                             id={removeId(item)}
                             size="small"
                             color="secondary"
-                            aria-label={`Remove ${item.text} from ${HEADING.text}`}
+                            aria-label={Messages.remove(item.text ?? '')}
                             onClick={() => remove(index)}
                             data-testid={`navitem-${item.id}-remove`}
                           >
@@ -317,7 +318,7 @@ const StarredSection: FC<Props> = ({
         </List>
       </Collapse>
       <Box id={INSTRUCTIONS_ID} sx={visuallyHidden}>
-        Drag to move, or use the arrow keys. Press Enter for more options.
+        {Messages.reorderHelp}
       </Box>
       <Box aria-live="polite" sx={visuallyHidden}>
         {announcement}
