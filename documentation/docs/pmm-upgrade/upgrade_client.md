@@ -125,3 +125,9 @@ After the switch, features that depended on `root` stop until you give the `pmm-
 ### Use the unit file from the tarball
 
 The tarball includes `config/pmm-agent.service`, the systemd unit file of the RPM and DEB packages, which runs `pmm-agent` as the `pmm-agent` user. If you copy it to your system, the service doesn't start until that user exists and can write to the `config`, `tmp` and `data` directories. Switch the installation to the `pmm-agent` user first, or keep your current unit file.
+
+The unit file runs `/usr/sbin/pmm-agent`, a link that only the RPM and DEB packages create. In your copy, change `ExecStart` to run `pmm-agent` from the installation directory, or the service fails with `status=203/EXEC`. If you installed PMM Client in a directory other than `/usr/local/percona/pmm`, use that directory in both paths:
+
+```ini
+ExecStart=/usr/local/percona/pmm/bin/pmm-agent --config-file=/usr/local/percona/pmm/config/pmm-agent.yaml
+```

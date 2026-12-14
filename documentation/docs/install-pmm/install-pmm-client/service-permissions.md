@@ -10,7 +10,7 @@ PMM Client that you install from a [binary package](binary_package.md) has no se
 
 Most monitoring only connects to the database and needs no extra steps. This includes metrics for the operating system, MySQL, MongoDB and PostgreSQL, and Query Analytics that reads from the database, such as PostgreSQL `pg_stat_statements` or the MongoDB profiler.
 
-The following table lists the features that need more. They read files that belong to the database, manage database services, or connect to MySQL as the operating system user:
+The following table lists the features that need more. They read files that belong to the database or to `root`, manage database services, or connect to MySQL as the operating system user:
 
 | Feature | What to do |
 |---------|------------|
@@ -18,9 +18,18 @@ The following table lists the features that need more. They read files that belo
 | MySQL monitoring with an account that uses socket authentication | [Connect with a MySQL account that has a password](#connect-with-a-mysql-account-that-has-a-password). |
 | MongoDB monitoring over a Unix socket | [Give the service access to the MongoDB socket](#give-access-to-the-mongodb-socket-and-log-file). |
 | MongoDB Query Analytics from the log file (`mongolog`) | [Give the service access to the MongoDB log file](#give-access-to-the-mongodb-socket-and-log-file). |
+| MongoDB monitoring with Kerberos (GSSAPI) authentication | [Give the `pmm-agent` user a keytab that it can read](../../use/commands/pmm-admin/inventory.md#set-the-variable-in-the-pmm-agent-environment). |
+| Valkey monitoring over a Unix socket | [Give the service access to the Valkey socket](#give-access-to-the-valkey-socket). |
 | MySQL backup and restore in Backup Management | [Run the service as root](#run-the-service-as-root) on the host. |
 | MongoDB physical restore in Backup Management | [Run the service as root](#run-the-service-as-root) on the host. |
 | [MongoDB Operations](../../use/mongodb-operations.md) | [Run the service as root](#run-the-service-as-root) on the host. |
+
+PMM Client also runs `pt-summary` and `pt-mysql-summary` as the `pmm-agent` user, so two reports show less than before:
+
+- The **System Summary** panel on the [Node Summary](../../reference/dashboards/dashboard-node-summary.md) dashboard leaves out what only `root` can read, such as the system and memory module details from `dmidecode`, LVM volumes and hardware RAID controllers.
+- The **Service Summary** panel on the [MySQL Instance Summary](../../reference/dashboards/dashboard-mysql-instance-summary.md) dashboard shows `(does not exist)` for MySQL log files in directories that the `pmm-agent` user can't access.
+
+To get the full reports on a host, [run the service as root](#run-the-service-as-root).
 
 All the steps on this page use systemd drop-in files in `/etc/systemd/system/pmm-agent.service.d/`. A drop-in file stays in place when you upgrade PMM Client.
 
@@ -55,7 +64,7 @@ To give the `pmm-agent` service access, move the slow query log to a directory t
 
     The query returns `1` and the new location. If MySQL can't write to the new location, MySQL turns the slow query log off, and the query returns `0`. In that case, fix the cause, repeat step 2, and turn the slow query log on again with `SET GLOBAL slow_query_log = ON;`.
 
-5. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`. If the file already lists the `mongod` group, put both groups on the same line: `SupplementaryGroups=mysql mongod`.
+5. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`. If the file already lists another group, put both groups on the same line, for example `SupplementaryGroups=mysql mongod`.
 
     ```ini
     [Service]
@@ -171,19 +180,27 @@ For all the options of the command, see [pmm-admin inventory change agent](../..
 
 ## Give access to the MongoDB socket and log file
 
-PMM Client needs access to MongoDB files in two cases: when you add the MongoDB service with a Unix socket, and when you use the `mongolog` query source. With the Percona Server for MongoDB packages, only the `mongod` user can use the socket and read the log file, so membership in the `mongod` group is not enough on its own.
+PMM Client needs access to MongoDB files in two cases: when you add the MongoDB service with a Unix socket, and when you use the `mongolog` query source. MongoDB creates the socket and the log file so that only the user that runs MongoDB can use them, so membership in the MongoDB group is not enough on its own.
 
 To give the `pmm-agent` service access:
 {.power-number}
 
-1. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`. If the file already lists the `mysql` group, put both groups on the same line: `SupplementaryGroups=mysql mongod`.
+1. Find the group of the MongoDB log file. Use the path from `systemLog.path` in the MongoDB configuration file. With the Percona Server for MongoDB packages, the path is `/var/log/mongo/mongod.log` on RHEL-based systems and `/var/log/mongodb/mongod.log` on Debian-based systems:
+
+    ```sh
+    sudo stat -c %G /var/log/mongo/mongod.log
+    ```
+
+    The command prints `mongod` for Percona Server for MongoDB and the MongoDB Community RPM packages, and `mongodb` for the MongoDB Community DEB packages. If MongoDB doesn't write a log file, run the command on the socket instead, which is `/tmp/mongodb-27017.sock` by default.
+
+2. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content, and replace `mongod` with the group from the previous step. If the group doesn't exist, the service doesn't start at all (`status=216/GROUP`), and PMM Client stops monitoring the host. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`. If the file already lists another group, put both groups on the same line, for example `SupplementaryGroups=mysql mongod`.
 
     ```ini
     [Service]
     SupplementaryGroups=mongod
     ```
 
-2. To open the socket to the `mongod` group, add the following setting to the `net` section of the MongoDB configuration file:
+3. To open the socket to the group, add the following setting to the `net` section of the MongoDB configuration file:
 
     ```yaml
     net:
@@ -191,13 +208,13 @@ To give the `pmm-agent` service access:
         filePermissions: 0770
     ```
 
-3. To open the log file to the `mongod` group, change its mode. Use the path from `systemLog.path` in the MongoDB configuration file. With the Percona Server for MongoDB packages, the path is `/var/log/mongo/mongod.log` on RHEL-based systems and `/var/log/mongodb/mongod.log` on Debian-based systems:
+4. To open the log file to the group, change its mode:
 
     ```sh
     sudo chmod 640 /var/log/mongo/mongod.log
     ```
 
-4. Restart MongoDB, then reload systemd and restart the service:
+5. Restart MongoDB, then reload systemd and restart the service:
 
     ```sh
     sudo systemctl restart mongod
@@ -205,9 +222,9 @@ To give the `pmm-agent` service access:
     sudo systemctl restart pmm-agent
     ```
 
-5. [Check that the service has access](#check-that-the-service-has-access).
+6. [Check that the service has access](#check-that-the-service-has-access).
 
-When MongoDB rotates its log with the default `rename` behavior, it creates a new log file that only the `mongod` user can read, and `mongolog` stops. To keep the file and its mode, rotate the log with `logrotate` and the `copytruncate` option instead. This example uses the schedule from the global `logrotate` configuration. Replace the path with the path of your log file:
+When MongoDB rotates its log with the default `rename` behavior, it creates a new log file that only the user that runs MongoDB can read, and `mongolog` stops. To keep the file and its mode, rotate the log with `logrotate` and the `copytruncate` option instead. This example uses the schedule from the global `logrotate` configuration. Replace the path with the path of your log file:
 
 ```txt
 /var/log/mongo/mongod.log {
@@ -219,6 +236,41 @@ When MongoDB rotates its log with the default `rename` behavior, it creates a ne
 ```
 
 With `copytruncate`, the lines that MongoDB writes between the copy and the truncation are lost.
+
+## Give access to the Valkey socket
+
+PMM Client needs access to the Valkey socket when you add the Valkey service with `--socket`. Valkey sets the mode of the socket from `unixsocketperm` in the Valkey configuration file, or from its umask when the setting is missing. With `700`, the example value in that file, only the user that runs Valkey can connect.
+
+To give the `pmm-agent` service access:
+{.power-number}
+
+1. Find the group of the socket. Use the path from `unixsocket` in the Valkey configuration file:
+
+    ```sh
+    sudo stat -c %G /run/valkey.sock
+    ```
+
+2. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content, and replace `valkey` with the group from the previous step. If the group doesn't exist, the service doesn't start at all (`status=216/GROUP`), and PMM Client stops monitoring the host. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`. If the file already lists another group, put both groups on the same line, for example `SupplementaryGroups=mysql valkey`.
+
+    ```ini
+    [Service]
+    SupplementaryGroups=valkey
+    ```
+
+3. To open the socket to the group, set the following in the Valkey configuration file:
+
+    ```txt
+    unixsocketperm 770
+    ```
+
+4. Restart Valkey to apply the setting. Then reload systemd and restart the service:
+
+    ```sh
+    sudo systemctl daemon-reload
+    sudo systemctl restart pmm-agent
+    ```
+
+5. [Check that the service has access](#check-that-the-service-has-access).
 
 ## Run the service as root
 
@@ -248,14 +300,42 @@ Restoring a MySQL backup or a MongoDB physical backup stops and starts the datab
 
     The command prints `User=root`.
 
-To return to the `pmm-agent` user, delete the file, then reload systemd and restart the service.
+### Return to the pmm-agent user
+
+While the service runs as `root`, the files and directories that PMM Client creates belong to `root`, and the `pmm-agent` user can't replace them. If you only delete the drop-in file, the exporters and `vmagent` don't start.
+
+To return to the `pmm-agent` user:
+{.power-number}
+
+1. Stop the service:
+
+    ```sh
+    sudo systemctl stop pmm-agent
+    ```
+
+2. Delete the file `/etc/systemd/system/pmm-agent.service.d/99-root.conf`.
+
+3. Make the `pmm-agent` user the owner of the directories that the service writes to. If `paths.tempdir` in `pmm-agent.yaml` sets a temporary directory other than the default `tmp`, add that directory to the command:
+
+    ```sh
+    sudo chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/collectors /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+    ```
+
+4. Reload systemd and start the service:
+
+    ```sh
+    sudo systemctl daemon-reload
+    sudo systemctl start pmm-agent
+    ```
+
+5. [Check that the service has access](#check-that-the-service-has-access). The first check prints `User=pmm-agent`.
 
 ## Check that the service has access
 
 Run these checks after you upgrade PMM Client from a version that ran the service as `root`, and after each change that you make on this page:
 {.power-number}
 
-1. Check which user runs the service. The command prints `User=pmm-agent`, or `User=root` if you created the drop-in file from the previous section. An empty `User=` means that the unit file sets no user, and the service runs as `root`:
+1. Check which user runs the service. The command prints `User=pmm-agent`, or `User=root` if you [run the service as root](#run-the-service-as-root). An empty `User=` means that the unit file sets no user, and the service runs as `root`:
 
     ```sh
     systemctl show pmm-agent -p User
@@ -280,6 +360,12 @@ Run these checks after you upgrade PMM Client from a version that ran the servic
 Make your changes in drop-in files, as the steps on this page do. The upgrade replaces a modified `/usr/lib/systemd/system/pmm-agent.service`. On RPM-based systems, it saves your version as `pmm-agent.service.rpmsave`. On Debian-based systems, it keeps no copy. A unit file that you created as `/etc/systemd/system/pmm-agent.service` takes precedence over the packaged one, so the service keeps the user that your file sets.
 
 The service must be able to read and write `/usr/local/percona/pmm/config/pmm-agent.yaml`. If you replace this file, keep `pmm-agent` as its owner.
+
+If you [encrypt the configuration file](../../admin/security/client_config_encryption.md), the service must also be able to read the key file, and the upgrade doesn't change its owner. Before you upgrade, make the `pmm-agent` user the owner of the key file. Otherwise, the service exits with `unable to get RSA key from KeyFile` and restarts in a loop, and PMM Client stops monitoring the host. Replace the path with the path of your key file:
+
+```sh
+sudo chown pmm-agent:pmm-agent /etc/pmm-agent-key.pem
+```
 
 The upgrade changes the owner of the default temporary directory, `/usr/local/percona/pmm/tmp`, and of no other temporary directory. If `paths.tempdir` in `pmm-agent.yaml` sets another directory, the exporters don't start after the upgrade. The `pmm-agent` log shows `Failed to start Agent` with `permission denied`. Make the `pmm-agent` user the owner of that directory, then restart the service. Replace `<tempdir>` with the path of the directory:
 
