@@ -29,7 +29,12 @@ import {
   topology,
 } from '../../tests/fixtures';
 import { clusterEvents, pendingRestarts } from './clusterEvents';
-import { inventoryById, memberInventory } from './members';
+import {
+  inventoryById,
+  memberInventory,
+  servicesByNode,
+  sharedNodes,
+} from './members';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 
@@ -53,6 +58,10 @@ const events = ({
   clusterEvents({
     cluster,
     members: members(inventoryServices, cluster),
+    sharedNodes: sharedNodes(
+      members(inventoryServices, cluster),
+      servicesByNode(inventoryServices)
+    ),
     installs: [],
     scans: [],
     now: NOW,
@@ -153,6 +162,20 @@ describe('clusterEvents', () => {
     ]);
   });
 
+  it('matches an install without a cluster label by its replica set', () => {
+    const listed = events({
+      cluster: rs({ name: 'rs-reporting' }),
+      installs: [
+        run({ cluster: null }),
+        run({ run_id: 'labelled', cluster: 'billing' }),
+      ],
+    });
+
+    expect(listed.map((event) => event.text)).toEqual([
+      'MongoDB 8.0 install succeeded',
+    ]);
+  });
+
   describe('failed inventory scans', () => {
     const scan = (
       hour: number,
@@ -225,15 +248,68 @@ describe('clusterEvents', () => {
       ).toEqual([['n1-name', 'Inventory']]);
     });
 
-    it('drops a node’s ongoing failure when no member of this cluster fails itself', () => {
+    it('keeps an ongoing failure on a node only this cluster uses', () => {
       expect(
         events({
-          scans: [scan(10, failingOn('n1')), scan(5), scan(4, failingOn('n1'))],
+          scans: [scan(10, failingOn('n1'))],
           inventoryServices: [
             inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
           ],
         }).map((event) => [event.at, event.text])
-      ).toEqual([['2026-11-30T04:05:00Z', 'Inventory scan failed']]);
+      ).toEqual([['2026-11-30T10:05:00Z', 'Inventory scan failed']]);
+    });
+
+    it('on a shared node, keeps only an ongoing failure of a member’s own', () => {
+      const failures = (memberFreshness = {}) =>
+        events({
+          scans: [scan(10, failingOn('n1')), scan(5), scan(4, failingOn('n1'))],
+          inventoryServices: [
+            inventory({
+              service_id: 'rpt-1-id',
+              node_id: 'n1',
+              ...memberFreshness,
+            }),
+            inventory({ service_id: 'billing-id', node_id: 'n1' }),
+          ],
+        }).map((event) => [event.at, event.text]);
+
+      expect(failures()).toEqual([]);
+      expect(failures({ freshness: failingNow })).toEqual([
+        ['2026-11-30T10:05:00Z', 'Inventory scan failed: Scan timed out'],
+      ]);
+    });
+
+    it('keeps a streak ongoing past a newer failed run that never reached the node', () => {
+      expect(
+        events({
+          scans: [
+            scan(11, { status: 'RUN_STATUS_FAILED', error: 'nomad down' }),
+            scan(10, failingOn('n1')),
+          ],
+          inventoryServices: [
+            inventory({
+              service_id: 'rpt-1-id',
+              node_id: 'n1',
+              freshness: failingNow,
+            }),
+            inventory({ service_id: 'billing-id', node_id: 'n1' }),
+          ],
+        }).map((event) => [event.at, event.text])
+      ).toEqual([
+        ['2026-11-30T10:05:00Z', 'Inventory scan failed: Scan timed out'],
+      ]);
+    });
+
+    it('drops a finished streak on a node that runs another cluster’s service', () => {
+      expect(
+        events({
+          scans: [scan(10), scan(9, failingOn('n1'))],
+          inventoryServices: [
+            inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
+            inventory({ service_id: 'billing-id', node_id: 'n1' }),
+          ],
+        })
+      ).toEqual([]);
     });
 
     it('leaves out other clusters’ nodes and scans older than a week', () => {
@@ -344,6 +420,15 @@ describe('pendingRestarts', () => {
     expect(
       pending({ installed_version: '8.0.4-2.el9', running_version: '8.0.4-1' })
     ).toEqual([['rpt-1-id', '8.0.4-2.el9', '8.0.4-1']]);
+  });
+
+  it('ignores a Debian epoch on the installed package', () => {
+    expect(
+      pending({
+        installed_version: '1:8.0.4-1.noble',
+        running_version: '8.0.4-1',
+      })
+    ).toEqual([]);
   });
 
   it('ignores a package suffix, a stopped server and other clusters', () => {

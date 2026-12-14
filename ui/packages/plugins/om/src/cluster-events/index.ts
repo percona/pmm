@@ -18,4 +18,10 @@
 export { CATEGORY_COLOR } from './clusterEvents.constants';
 export { clusterEvents, pendingRestarts } from './clusterEvents';
 export type { ClusterEvent, EventCategory } from './clusterEvents.types';
-export { inventoryById, memberHost, memberInventory } from './members';
+export {
+  inventoryById,
+  memberHost,
+  memberInventory,
+  servicesByNode,
+  sharedNodes,
+} from './members';

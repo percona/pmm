@@ -133,7 +133,7 @@ export const FleetEventsCard = ({ rows }: { rows: OmClusterRow[] }) => {
       </Line>
     );
   } else if (summary) {
-    const { latest, scansCutShortAt } = summary;
+    const { latest, scansCutShortAt, installsCutShortAt } = summary;
     body = (
       <>
         <Stack direction="row" alignItems="baseline" gap={1}>
@@ -168,6 +168,14 @@ export const FleetEventsCard = ({ rows }: { rows: OmClusterRow[] }) => {
           {installs.isLoadingError && (
             <Typography variant="caption" color="text.secondary">
               {eventsCard.installsUnavailable}
+            </Typography>
+          )}
+          {installsCutShortAt && (
+            <Typography variant="caption" color="text.secondary">
+              {eventsCard.installsCutShort(
+                INSTALL_RUN_LIMIT,
+                formatAge(installsCutShortAt, now)
+              )}
             </Typography>
           )}
           {scansCutShortAt && (

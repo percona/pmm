@@ -64,6 +64,7 @@ const SCANNED: OmTopologyRunStatus[] = [
  */
 const scanFailureEvents = (
   members: OmInventoryService[],
+  sharedNodes: Set<string>,
   scans: OmInventoryRun[]
 ): ClusterEvent[] =>
   [...new Set(members.map((member) => member.node_id))].flatMap((nodeId) => {
@@ -80,40 +81,42 @@ const scanFailureEvents = (
       const failed = !!scan.failing_nodes?.some(
         (node) => node.node_id === nodeId
       );
+      if (!failed && scan.status === 'RUN_STATUS_FAILED') {
+        continue;
+      }
       open ??= failed;
-      if (failed) {
-        if (streak) {
-          streak.count++;
-        } else {
-          streak = { latest: scan, count: 1 };
-          streaks.push(streak);
-        }
-      } else if (scan.status !== 'RUN_STATUS_FAILED') {
+      if (!failed) {
         streak = undefined;
+      } else if (streak) {
+        streak.count++;
+      } else {
+        streak = { latest: scan, count: 1 };
+        streaks.push(streak);
       }
     }
-    // A run lists a node when any service on it failed; while that is still the case,
-    // only a member that fails itself ties the failure to this cluster.
     const failing = members.find(
       (member) => member.node_id === nodeId && isFailing(member)
     );
-    if (open && !failing) {
-      streaks.shift();
-    }
     const reason =
       open && failing
         ? describeServiceScanFailure(failing.freshness)?.shortReason
         : undefined;
-    return streaks.map(({ latest, count }, index) => ({
-      id: `scan-${latest.run_id}-${nodeId}`,
-      at: latest.end_time ?? latest.start_time,
-      category: 'operation' as const,
-      entity:
-        latest.failing_nodes?.find((node) => node.node_id === nodeId)?.name ||
-        nodeId,
-      text: Messages.scanFailed(count, index === 0 ? reason : undefined),
-      source: sources.inventory,
-    }));
+    // A run lists a node when any service on it failed, so on a shared node only a
+    // member failing now ties a streak to this cluster.
+    return streaks
+      .filter(
+        (_, i) => !sharedNodes.has(nodeId) || (i === 0 && open && !!failing)
+      )
+      .map(({ latest, count }, index) => ({
+        id: `scan-${latest.run_id}-${nodeId}`,
+        at: latest.end_time ?? latest.start_time,
+        category: 'operation' as const,
+        entity:
+          latest.failing_nodes?.find((node) => node.node_id === nodeId)?.name ||
+          nodeId,
+        text: Messages.scanFailed(count, index === 0 ? reason : undefined),
+        source: sources.inventory,
+      }));
   });
 
 /**
@@ -165,6 +168,7 @@ const restartEvents = (
 export const clusterEvents = ({
   cluster,
   members,
+  sharedNodes,
   installs,
   scans,
   alerts = [],
@@ -174,6 +178,8 @@ export const clusterEvents = ({
   cluster: OmClusterRow;
   /** The cluster's members' inventory rows, from {@link memberInventory}. */
   members: OmInventoryService[];
+  /** Its members' nodes that run other services too, from {@link sharedNodes}. */
+  sharedNodes: Set<string>;
   installs: OmGetBootstrapRunResponse[];
   /** Newest first. */
   scans: OmInventoryRun[];
@@ -195,11 +201,12 @@ export const clusterEvents = ({
       .filter(
         (run) =>
           !!cluster.cluster_name &&
-          run.cluster === cluster.cluster_name &&
+          // Services installed without a cluster label are grouped under their replica set.
+          (run.cluster || run.replica_set_name) === cluster.cluster_name &&
           (run.environment ?? '') === (cluster.env_name ?? '')
       )
       .map(installEvent),
-    ...scanFailureEvents(members, scans),
+    ...scanFailureEvents(members, sharedNodes, scans),
     ...cluster.services
       .filter(
         (service) =>
@@ -233,12 +240,12 @@ export const clusterEvents = ({
 };
 
 /**
- * Whether two versions name one build: `8.0.4-1.el9` matches `8.0.4-1`, and
- * `7.0.14-1.el9` matches `7.0.14`.
+ * Whether two versions name one build: `8.0.4-1.el9` and `1:8.0.4-1.noble` match
+ * `8.0.4-1`, and `7.0.14-1.el9` matches `7.0.14`.
  */
 const sameVersion = (installed: string, running: string) => {
   const [a, b] = [installed, running].map((version) =>
-    /^(\d+\.\d+\.\d+)(?:-(\d+))?/.exec(version)
+    /^(?:\d+:)?(\d+\.\d+\.\d+)(?:-(\d+))?/.exec(version)
   );
   if (!a || !b) {
     return installed === running;

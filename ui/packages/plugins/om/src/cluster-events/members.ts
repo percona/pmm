@@ -38,3 +38,27 @@ export const memberInventory = (
     const inventory = service.service_id && byId.get(service.service_id);
     return inventory ? [inventory] : [];
   });
+
+/** Each node's inventory service ids, built once for {@link sharedNodes}. */
+export const servicesByNode = (inventoryServices: OmInventoryService[]) => {
+  const byNode = new Map<string, string[]>();
+  for (const { node_id, service_id } of inventoryServices) {
+    byNode.set(node_id, [...(byNode.get(node_id) ?? []), service_id]);
+  }
+  return byNode;
+};
+
+/** The members' nodes that also run a service outside them. */
+export const sharedNodes = (
+  members: OmInventoryService[],
+  byNode: Map<string, string[]>
+) => {
+  const memberIds = new Set(members.map((member) => member.service_id));
+  return new Set(
+    members
+      .map((member) => member.node_id)
+      .filter((nodeId) =>
+        byNode.get(nodeId)?.some((serviceId) => !memberIds.has(serviceId))
+      )
+  );
+};

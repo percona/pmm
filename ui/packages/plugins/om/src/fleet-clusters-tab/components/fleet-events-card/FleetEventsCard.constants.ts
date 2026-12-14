@@ -24,7 +24,7 @@ export const CATEGORY_ORDER = [
   'stateChange',
 ] as const satisfies EventCategory[];
 
-/** pmm-managed's maximum, so a busy week's installs are all there. */
+/** pmm-managed's maximum; the card says when a busy week has more. */
 export const INSTALL_RUN_LIMIT = 100;
 
 export const NO_INSTALLS: OmGetBootstrapRunResponse[] = [];

@@ -50,7 +50,7 @@ const STATUS_RED: Record<string, number> = {
   'fleet-clusters-tab/components/cluster-members-cell/ClusterMembersCell.tsx': 1,
   // "Mixed" when a cluster's members run different versions
   'fleet-clusters-tab/components/cluster-version-cell/ClusterVersionCell.tsx': 1,
-  // the members failing scans now, and the ones waiting for a restart
+  // the members failing scans now, and those waiting for a restart
   'fleet-clusters-tab/components/fleet-events-card/FleetEventsCard.tsx': 2,
   // "N down", a service's "failing 3h", and its failure's short reason
   'FleetServicesTab.tsx': 3,

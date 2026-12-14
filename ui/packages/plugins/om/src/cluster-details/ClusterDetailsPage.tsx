@@ -24,6 +24,8 @@ import {
   clusterEvents,
   inventoryById,
   memberInventory,
+  servicesByNode,
+  sharedNodes,
 } from '../cluster-events';
 import { EmptyState } from '../components/EmptyState';
 import { OmError } from '../components/OmError';
@@ -80,6 +82,10 @@ const ClusterDetails = ({
       clusterEvents({
         cluster,
         members,
+        sharedNodes: sharedNodes(
+          members,
+          servicesByNode(inventoryServices.data ?? [])
+        ),
         installs: installs.data ?? [],
         scans: scans.data ?? [],
         alerts: alerts.data,
@@ -88,6 +94,7 @@ const ClusterDetails = ({
     [
       cluster,
       members,
+      inventoryServices.data,
       installs.data,
       scans.data,
       alerts.data,
