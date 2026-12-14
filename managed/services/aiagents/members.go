@@ -236,6 +236,32 @@ func (s *Service) ensureMemberKey(ctx context.Context, a *models.AIAgent, email 
 	return key, blocked, nil
 }
 
+// rotateKey replaces the agent's gateway key and shows the new one once, for hosts that ask PMM for person keys.
+func (s *Service) rotateKey(w http.ResponseWriter, r *http.Request, p []string) {
+	w.Header().Set("Cache-Control", "no-store")
+	a := s.agentOr404(w, p[0])
+	if a == nil {
+		return
+	}
+	actor := s.actor(r)
+	if err := s.gw.DeleteKey(r.Context(), a.Name); err != nil {
+		writeError(w, http.StatusBadGateway, "gateway: "+err.Error())
+		return
+	}
+	if err := models.SetAIAgentLLMKey(s.db.Querier, a.Name, ""); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	key, err := s.ensureKey(r.Context(), a.Name)
+	if err != nil {
+		s.audit(actor, a.Name, "agent.key_rotate", "", "failed", map[string]string{"error": truncate(err.Error(), 300)})
+		writeError(w, http.StatusBadGateway, "gateway: "+err.Error())
+		return
+	}
+	s.audit(actor, a.Name, "agent.key_rotate", "", "ok", nil)
+	writeJSON(w, http.StatusOK, map[string]string{"agent": a.Name, "key": key})
+}
+
 // setMembersBlocked follows an agent block on its people's keys; an unblock leaves blocked people blocked.
 func (s *Service) setMembersBlocked(ctx context.Context, a *models.AIAgent, blocked bool) string {
 	ms, err := models.ListAIAgentMembers(s.db.Querier, a.Name)

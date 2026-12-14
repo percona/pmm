@@ -55,6 +55,7 @@ func (s *Service) extraRoutes() []route {
 		{http.MethodPost, "agents/*/members/*/block", s.blockMember},
 		{http.MethodPost, "agents/*/members/*/unblock", s.unblockMember},
 		{http.MethodPost, "self/members", s.memberKey},
+		{http.MethodPost, "agents/*/key/rotate", s.rotateKey},
 	}
 }
 
