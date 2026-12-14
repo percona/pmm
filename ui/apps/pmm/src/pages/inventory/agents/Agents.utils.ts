@@ -1,4 +1,5 @@
-import { type AgentType, AgentStatus } from 'types/agent.types';
+import { type ManagedAgent, AgentStatus, AgentType } from 'types/agent.types';
+import type { ManagedNode } from 'types/nodes.types';
 import { capitalize } from 'utils/text.utils';
 import { Messages } from './Agents.messages';
 
@@ -21,3 +22,9 @@ export const getAgentStatusColor = (status: AgentStatus) => {
 
 export const getAgentTypeName = (type: AgentType) =>
   Messages.agentTypes[type] ?? capitalize(type.replace(/[_-]/g, ' '));
+
+// PMM Server refuses to remove the pmm-agent of a node it protects
+export const canRemoveAgent = (
+  agent: ManagedAgent,
+  node?: ManagedNode | null
+) => !(node?.isPmmProtectedNode && agent.agentType === AgentType.pmmAgent);

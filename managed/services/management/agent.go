@@ -157,8 +157,8 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 		CustomLabels:             labels,
 		Disabled:                 agent.Disabled,
 		IsConnected:              s.r.IsConnected(agent.AgentID),
-		IsAgentPasswordSet:       pointer.GetString(agent.AgentPassword) != "",
-		IsPasswordSet:            pointer.GetString(agent.Password) != "",
+		IsAgentPasswordSet:       agent.AgentPassword.Reveal() != "",
+		IsPasswordSet:            agent.Password.Reveal() != "",
 		ListenPort:               uint32(pointer.GetUint16(agent.ListenPort)),
 		LogLevel:                 inventoryv1.LogLevelAPIValue(agent.LogLevel),
 		NodeId:                   pointer.GetString(agent.NodeID),
@@ -169,13 +169,14 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 		Status:                   agent.Status,
 		Tls:                      agent.TLS,
 		TlsSkipVerify:            agent.TLSSkipVerify,
-		Username:                 pointer.GetString(agent.Username),
+		Username:                 agent.Username.Reveal(),
 		UpdatedAt:                timestamppb.New(agent.UpdatedAt),
 		Version:                  pointer.GetString(agent.Version),
 	}
 
 	// Exporter options
 	ua.DisabledCollectors = agent.ExporterOptions.DisabledCollectors
+	ua.EnabledCollectors = agent.ExporterOptions.EnabledCollectors
 	ua.MetricsPath = agent.ExporterOptions.MetricsPath
 	ua.MetricsScheme = agent.ExporterOptions.MetricsScheme
 	ua.PushMetrics = agent.ExporterOptions.PushMetrics
@@ -217,7 +218,7 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 			IsTlsCertificateKeySet:             agent.MongoDBOptions.TLSCertificateKey != "",
 			IsTlsCertificateKeyFilePasswordSet: agent.MongoDBOptions.TLSCertificateKeyFilePassword != "",
 		}
-	case models.MySQLdExporterType, models.QANMySQLSlowlogAgentType, models.QANMySQLPerfSchemaAgentType:
+	case models.MySQLdExporterType, models.QANMySQLSlowlogAgentType, models.QANMySQLPerfSchemaAgentType, models.RTAMySQLAgentType:
 		ua.MysqlOptions = &managementv1.UniversalAgent_MySQLOptions{
 			IsTlsKeySet: agent.MySQLOptions.TLSKey != "",
 		}
@@ -226,7 +227,7 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 		if len(agent.MySQLOptions.ExtraDSNParams) != 0 {
 			ua.MysqlOptions.ExtraDsnParams = agent.MySQLOptions.ExtraDSNParams
 		}
-	case models.PostgresExporterType, models.QANPostgreSQLPgStatementsAgentType, models.QANPostgreSQLPgStatMonitorAgentType:
+	case models.PostgresExporterType, models.QANPostgreSQLPgStatementsAgentType, models.QANPostgreSQLPgStatMonitorAgentType, models.RTAPostgreSQLAgentType:
 		ua.PostgresqlOptions = &managementv1.UniversalAgent_PostgreSQLOptions{
 			IsSslKeySet:            agent.PostgreSQLOptions.SSLKey != "",
 			AutoDiscoveryLimit:     pointer.GetInt32(agent.PostgreSQLOptions.AutoDiscoveryLimit),

@@ -32,7 +32,11 @@ A count lower than expected means a member may be offline or removed. Fewer memb
 
 ### DBs
 
-Shows the total number of user-created databases in the replica set.
+Shows the number of user-created databases in the replica set. The system databases `admin`, `config`, and `local` aren't counted.
+
+Use this to track database growth over time.
+
+If the panel shows **No data**, add the replica set members with [`--enable-all-collectors`](../../use/commands/pmm-admin/add.md#collector-options) so that PMM collects database statistics. If the members are already registered, [update each one](../../use/commands/pmm-admin/update.md) with `pmm-admin update mongodb <service_name> --enable-all-collectors`.
 
 ### Last Election
 
@@ -85,7 +89,7 @@ Shows the percentage of total host memory currently in use. Turns orange at 80% 
 
 ### Disk IO Utilization
 
-Shows the percentage of elapsed time the disk was busy servicing read or write requests.
+Shows the percentage of elapsed time the disk was busy servicing read or write requests. On a host with more than one disk, it shows the busiest disk.
 
 A value approaching 100% over sustained periods suggests disk saturation. 
 

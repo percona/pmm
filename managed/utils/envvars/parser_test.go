@@ -150,6 +150,7 @@ func TestEnvVarValidator(t *testing.T) {
 			"HTTP_PROXY=http://localhost",
 			"HTTPS_PROXY=http://localhost",
 			"PMM_INSTALL_METHOD=Helm",
+			"PMM_ENCRYPTION_ACCEPT_KEY_LOSS=1234567890",
 		}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 
@@ -185,10 +186,13 @@ func TestEnvVarValidator(t *testing.T) {
 		assert.Nil(t, gotWarns)
 	})
 
-	t.Run("Skipped internal node name prefixes env var", func(t *testing.T) {
+	t.Run("Skipped node name prefixes env vars", func(t *testing.T) {
 		t.Parallel()
 
-		envs := []string{"PMM_INTERNAL_NODE_NAME_PREFIXES=pmm-pmm-ha-pg-db-"}
+		envs := []string{
+			"PMM_INTERNAL_NODE_NAME_PREFIXES=pmm-pmm-ha-pg-db-",
+			"PMM_PROTECTED_NODE_NAME_PREFIXES=pmm-pmm-ha-client-",
+		}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 
 		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)

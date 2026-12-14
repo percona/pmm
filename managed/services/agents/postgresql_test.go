@@ -54,9 +54,9 @@ func (s *PostgresExporterConfigTestSuite) SetupTest() {
 	s.exporter = &models.Agent{
 		AgentID:       "agent-id",
 		AgentType:     models.PostgresExporterType,
-		Username:      new("username"),
-		Password:      new("s3cur3 p@$$w0r4."),
-		AgentPassword: new("agent-password"),
+		Username:      new(models.AgentUsername("username")),
+		Password:      new(models.AgentPassword("s3cur3 p@$$w0r4.")),
+		AgentPassword: new(models.AgentAgentPassword("agent-password")),
 	}
 	s.expected = &agentv1.SetStateRequest_AgentProcess{
 		Type:               inventoryv1.AgentType_AGENT_TYPE_POSTGRES_EXPORTER,
@@ -206,6 +206,46 @@ func (s *PostgresExporterConfigTestSuite) TestDisabledCollectors() {
 	s.Require().Equal(expected.Args, actual.Args)
 }
 
+func (s *PostgresExporterConfigTestSuite) TestEnabledCollectors() {
+	s.pmmAgentVersion = version.MustParse("3.5.0")
+	s.postgresql.Address = nil
+	s.postgresql.Port = nil
+	s.postgresql.Socket = new("/var/run/postgres")
+	s.exporter.ExporterOptions = models.ExporterOptions{
+		// locks runs by default, and the exporter of pmm-agent 3.5.0 has no stat_io.
+		EnabledCollectors:  []string{"long_running_transactions", "locks", "stat_io", "postmaster"},
+		DisabledCollectors: []string{"postmaster", "replication"},
+	}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
+
+	expected := []string{
+		"--auto-discover-databases",
+		"--collect.custom_query.hr",
+		"--collect.custom_query.hr.directory={{ .paths_base }}/collectors/custom-queries/postgresql/high-resolution",
+		"--collect.custom_query.lr",
+		"--collect.custom_query.lr.directory={{ .paths_base }}/collectors/custom-queries/postgresql/low-resolution",
+		"--collect.custom_query.mr",
+		"--collect.custom_query.mr.directory={{ .paths_base }}/collectors/custom-queries/postgresql/medium-resolution",
+		"--collector.long_running_transactions",
+		"--exclude-databases=template0,template1,cloudsqladmin,pmm-managed-dev,azure_maintenance,rdsadmin",
+		"--no-collector.replication",
+		"--web.listen-address=0.0.0.0:{{ .listen_port }}",
+		"--web.config={{ .TextFiles.webConfig }}",
+	}
+	requireNoDuplicateFlags(s.T(), actual.Args)
+	s.Require().Equal(expected, actual.Args)
+
+	// The exporter of pmm-agent 3.6.0 has stat_io.
+	actual, err = postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, version.MustParse("3.6.0"), "")
+	s.Require().NoError(err, "Failed to create exporter config")
+	s.Require().Contains(actual.Args, "--collector.stat_io")
+	requireNoDuplicateFlags(s.T(), actual.Args)
+}
+
 func (s *PostgresExporterConfigTestSuite) TestDialTimeoutRemoteRDSDefault() {
 	s.exporter.ExporterOptions = models.ExporterOptions{}
 	s.exporter.AzureOptions = models.AzureOptions{}
@@ -293,8 +333,8 @@ func TestAutoDiscovery(t *testing.T) {
 	exporter := &models.Agent{
 		AgentID:           "agent-id",
 		AgentType:         models.PostgresExporterType,
-		Username:          new("username"),
-		Password:          new("s3cur3 p@$$w0r4."),
+		Username:          new(models.AgentUsername("username")),
+		Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		ExporterOptions:   models.ExporterOptions{},
 		AzureOptions:      models.AzureOptions{},
 		PostgreSQLOptions: models.PostgreSQLOptions{},
@@ -408,8 +448,8 @@ func TestMaxConnections(t *testing.T) {
 	exporter := &models.Agent{
 		AgentID:         "agent-id",
 		AgentType:       models.PostgresExporterType,
-		Username:        new("username"),
-		Password:        new("s3cur3 p@$$w0r4."),
+		Username:        new(models.AgentUsername("username")),
+		Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		ExporterOptions: models.ExporterOptions{},
 		AzureOptions:    models.AzureOptions{},
 		PostgreSQLOptions: models.PostgreSQLOptions{
@@ -483,8 +523,8 @@ func (s *PostgresExporterConfigTestSuite) TestAzureTimeout() {
 	s.exporter = &models.Agent{
 		AgentID:         "agent-id",
 		AgentType:       models.PostgresExporterType,
-		Username:        new("username"),
-		Password:        new("s3cur3 p@$$w0r4."),
+		Username:        new(models.AgentUsername("username")),
+		Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		ExporterOptions: models.ExporterOptions{},
 		AzureOptions: models.AzureOptions{
 			SubscriptionID: "subscription_id",
@@ -537,8 +577,8 @@ func (s *PostgresExporterConfigTestSuite) TestPrometheusWebConfig() {
 	s.exporter = &models.Agent{
 		AgentID:           "agent-id",
 		AgentType:         models.PostgresExporterType,
-		Username:          new("username"),
-		Password:          new("s3cur3 p@$$w0r4."),
+		Username:          new(models.AgentUsername("username")),
+		Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		TLS:               true,
 		ExporterOptions:   models.ExporterOptions{},
 		AzureOptions:      models.AzureOptions{},
@@ -589,8 +629,8 @@ func (s *PostgresExporterConfigTestSuite) TestSSLSni() {
 	s.exporter = &models.Agent{
 		AgentID:           "agent-id",
 		AgentType:         models.PostgresExporterType,
-		Username:          new("username"),
-		Password:          new("s3cur3 p@$$w0r4."),
+		Username:          new(models.AgentUsername("username")),
+		Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		TLS:               true,
 		ExporterOptions:   models.ExporterOptions{},
 		AzureOptions:      models.AzureOptions{},
@@ -654,8 +694,8 @@ func TestPMMServerPostgreSQLPasswordFile(t *testing.T) {
 			AgentID:    "agent-id",
 			AgentType:  models.PostgresExporterType,
 			PMMAgentID: new(pmmAgentID),
-			Username:   new("username"),
-			Password:   new(password),
+			Username:   new(models.AgentUsername("username")),
+			Password:   new(models.AgentPassword(password)),
 		}
 	}
 	requireNoPassword := func(t *testing.T, env []string) {
@@ -679,7 +719,7 @@ func TestPMMServerPostgreSQLPasswordFile(t *testing.T) {
 
 	t.Run("TLS references keep the delimiters of the process", func(t *testing.T) {
 		e := exporter(models.PMMServerAgentID)
-		e.Password = new("pa{{ss")
+		e.Password = new(models.AgentPassword("pa{{ss"))
 		e.TLS = true
 		e.PostgreSQLOptions = models.PostgreSQLOptions{SSLCa: "ca", SSLCert: "cert", SSLKey: "key"}
 

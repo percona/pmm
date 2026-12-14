@@ -251,6 +251,7 @@ func (h *Handler) stateChanged(ctx context.Context, req *agentv1.StateChangedReq
 				req.ListenPort,
 				pointer.ToStringOrNil(req.ProcessExecPath),
 				pointer.ToStringOrNil(req.Version),
+				pointer.ToStringOrNil(req.StatusMessage),
 			)
 			if err != nil {
 				return err
@@ -327,6 +328,8 @@ func shouldForceConfigurationUpdate(portsChanged, enteredRunning bool, status in
 // first (one port is used for every status of a process - see the Supervisor's forwarder), and
 // updateAgentStatus stores it for every status, so by the time RUNNING arrives the stored port
 // already matches the reported one.
+//
+// Only an Agent PMM Server scrapes counts (see scrapedByServer).
 func checkEnteredRunning(q *reform.Querier, agentID string, newStatus inventoryv1.AgentStatus) bool {
 	if newStatus != inventoryv1.AgentStatus_AGENT_STATUS_RUNNING {
 		return false
@@ -337,21 +340,32 @@ func checkEnteredRunning(q *reform.Querier, agentID string, newStatus inventoryv
 		// Can't determine, assume no change
 		return false
 	}
+	if !scrapedByServer(agent) {
+		return false
+	}
 
 	return agent.Status != inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String()
 }
 
-// checkPortChanged checks if the agent's listen port is changing.
+// checkPortChanged checks if the listen port of an Agent that PMM Server scrapes is changing.
 func checkPortChanged(q *reform.Querier, agentID string, newPort uint32) bool {
 	agent, err := models.FindAgentByID(q, agentID)
 	if err != nil {
 		// Can't determine, assume no change
 		return false
 	}
+	if !scrapedByServer(agent) {
+		return false
+	}
 	oldPort := pointer.GetUint16(agent.ListenPort)
 	newPort16 := uint16(newPort) //nolint:gosec
-	// Port changed if old port exists and is different from new port
-	return oldPort != 0 && oldPort != newPort16
+	return oldPort != newPort16
+}
+
+// scrapedByServer reports whether PMM Server's own VictoriaMetrics may scrape the Agent: FindAgentsForScrapeConfig's
+// filter plus a non-zero port (built-in Agents are stored with 0), without AddScrapeConfigs' HA skips.
+func scrapedByServer(agent *models.Agent) bool {
+	return !agent.Disabled && pointer.GetUint16(agent.ListenPort) != 0 && !agent.ExporterOptions.PushMetrics
 }
 
 func updateAgentStatus(
@@ -362,6 +376,7 @@ func updateAgentStatus(
 	listenPort uint32,
 	processExecPath *string,
 	version *string,
+	statusMessage *string,
 ) error {
 	l := logger.Get(ctx).WithField("component", "agents/handler")
 	l.Debugf("updateAgentStatus: %s %s %d", agentID, status, listenPort)
@@ -385,8 +400,14 @@ func updateAgentStatus(
 			l.Debugf("Agent %s is disabled, but status is %s. Setting status to DONE.", agentID, status)
 		}
 		status = inventoryv1.AgentStatus_AGENT_STATUS_DONE
+		statusMessage = nil
 	}
 
+	// A status change replaces the message, so an explanation never outlives the status it explained.
+	// The same status without one is a re-send (SendActualStatuses on reconnect), so keep the stored one.
+	if statusMessage != nil || agent.Status != status.String() {
+		agent.StatusMessage = statusMessage
+	}
 	agent.Status = status.String()
 	agent.ProcessExecPath = processExecPath
 	agent.ListenPort = new(uint16(listenPort)) //nolint:gosec // port is uint16

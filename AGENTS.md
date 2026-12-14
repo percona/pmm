@@ -32,7 +32,7 @@ A component guide covers only what is specific to its area. Global conventions �
 Keep them accurate. Update this file, and the matching component guide, when you:
 
 - Add, remove, or rename a top-level directory or component
-- Add or remove a component `AGENTS.md` — every directory with one also carries a `CLAUDE.md` whose only line is `@AGENTS.md`; add or remove both together
+- Add or remove a component `AGENTS.md` — every directory with one also carries a `CLAUDE.md` whose only line is `@AGENTS.md`; add or remove both together. The exception is `ui/packages/peak-ui`: its `AGENTS.md` is the consumer guide published to npm, so its `CLAUDE.md` imports the contributor guide, `CONTRIBUTING.md`
 - Change the tech stack, the build targets in `Makefile` / `Makefile.include`, global conventions, architecture or data flow, or the development environment (`docker-compose*.yml`, `.devcontainer/`)
 
 Don't update them for routine code changes. This file summarizes and links the process docs; copy a rule here only when agents routinely get it wrong.
@@ -183,7 +183,7 @@ Full rules: [`dev/docs/process/GIT_AND_GITHUB.md`](dev/docs/process/GIT_AND_GITH
 
 User-facing docs are Markdown under [`documentation/docs/`](documentation/docs/). The rules for writing them — voice, page structure, Markdown conventions, release-note entries — are in [`documentation/AGENTS.md`](documentation/AGENTS.md); read it before editing anything under `documentation/`. It links out to [`WRITERS-NOTES.md`](documentation/WRITERS-NOTES.md) (admonition colours, icons, symbols) and [`documentation/CONTRIBUTING.md`](documentation/CONTRIBUTING.md) (contributor workflow + local preview) for the parts those files own. MkDocs config lives in [`documentation/`](documentation/); this is separate from the developer process docs in [`dev/docs/process/`](dev/docs/process/).
 
-Documentation is published from the release branch of the latest GA version, not from `main`, so docs merged with an unreleased feature are not published until it ships. When you write the code for a user-facing feature or fix, write or update its docs in the same PR and add its ticket to `documentation/docs/release-notes/next.md`, or, for a fix for a version in RC, to that version's `X.Y.Z.md` ([Release notes](documentation/AGENTS.md#release-notes)). A separate documentation PR is for filling gaps in the docs and for ad-hoc fixes. A fix to the live docs merges to `main` with the `doc-hotfix` label, which copies it to that release branch; a docs fix for a version in RC is cherry-picked like code, without the label ([Publishing](documentation/AGENTS.md#publishing)).
+Documentation is published from the release branch of the latest GA version, not from `main`, so docs merged with an unreleased feature are not published until it ships. When you write the code for a user-facing feature or fix, write or update its docs in the same PR and add its ticket to `documentation/docs/release-notes/next.md`, or, for a fix for a version in RC, to that version's `X.Y.Z.md` ([Release notes](documentation/AGENTS.md#release-notes)). A separate documentation PR is for filling gaps in the docs and for ad-hoc fixes. A fix to the live docs merges to `main` with the `doc-hotfix` label, which copies it to that release branch; a code or docs fix for a version in RC merges to `main` with the `rc-hotfix` label, which cherry-picks it to `pmm-X.Y.Z` ([Publishing](documentation/AGENTS.md#publishing)).
 
 ---
 
@@ -377,7 +377,7 @@ PMM Server talks to pmm-agents and API clients already deployed in the field, so
 ### Dependencies and new files
 - Prefer the standard library and deps already in `go.mod` / `ui/package.json`; a new dependency needs justification and an AGPL-3-compatible license (CI runs a license check).
 - Go: `go get`, then `go mod tidy`. UI: `pnpm add` from `ui/` (or `pnpm --filter <pkg> add` for one workspace package).
-- New Go source files need the AGPL-3 Percona license header — copy it from an existing `.go` file or run `go tool license-eye -c .licenserc.yaml header fix`. Enforced by `make check-license` (exemptions: `agent/`, `admin/`, `utils/`, mocks).
+- New Go source files need the Percona license header that `.licenserc.yaml` assigns to their path (Apache-2.0 for the paths in its second rule, AGPL-3 elsewhere) — copy it from a neighboring `.go` file or run `go tool license-eye -c .licenserc.yaml header fix`. Enforced by `make check-license`; each rule's `paths-ignore` in `.licenserc.yaml` lists the files it skips.
 
 ### Graceful Shutdown
 - Handle `SIGTERM` and `SIGINT` by canceling parent context
