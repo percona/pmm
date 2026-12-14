@@ -73,7 +73,7 @@ To successfully use an external PostgreSQL database with PMM:
 - Do not specify `GF_DATABASE_TYPE`as PMM uses PostgreSQL for external database connection
 
 !!! note ""
-    PMM Server sets `idle_session_timeout` to `15min` for Grafana's database user, with `ALTER ROLE CURRENT_USER SET`. If a reply from PostgreSQL to Grafana is lost, PostgreSQL closes that session after 15 minutes, and Grafana's alert evaluation continues on a new connection instead of stopping.
+    PMM Server sets `idle_session_timeout` to `15min` for Grafana's database user, with `ALTER ROLE CURRENT_USER SET`, so the user must be one that only Grafana connects as. If a reply from PostgreSQL to Grafana is lost, PostgreSQL closes that session after 15 minutes, and Grafana's alert evaluation continues on a new connection instead of stopping. To remove the setting, for example after you stop using PMM, run `ALTER ROLE <YOUR_GF_USERNAME> RESET idle_session_timeout;`.
 
 ## Set up PostgreSQL for PMM 
 

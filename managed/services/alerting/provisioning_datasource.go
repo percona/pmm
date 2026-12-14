@@ -71,8 +71,8 @@ const (
 	// error a query gets on a database Grafana has never run against.
 	undefinedTableCode = "42P01"
 
-	// A read whose reply was lost leaves its session idle, and lib/pq cannot interrupt it, so only PostgreSQL ending
-	// the session frees Grafana's alert scheduler. Grafana's pool recycles healthy connections after 5 minutes.
+	// Only PostgreSQL ending the session frees a Grafana read whose reply was lost, which lib/pq cannot interrupt;
+	// Grafana's pool recycles healthy connections after 5 minutes.
 	boundIdleSessionsQuery = "ALTER ROLE CURRENT_USER SET idle_session_timeout = '15min'"
 )
 
