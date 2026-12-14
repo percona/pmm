@@ -35,6 +35,9 @@ import (
 // redacted is what a secret is replaced with in the log.
 const redacted = "***"
 
+// maxIndentedNesting is how deep the objects and arrays of a JSON document may be nested for it to be logged indented.
+const maxIndentedNesting = 16
+
 // urlDelimiters are the characters a URL in a text ends at, so a password holding one unencoded is not found.
 const urlDelimiters = " \t\n\f\r\"'<>"
 
@@ -157,7 +160,7 @@ func redactHeader(name, value string) string {
 	return redactURLCredentials(value)
 }
 
-// redactJSON returns a JSON document indented and with its secrets redacted.
+// redactJSON returns a JSON document with its secrets redacted, indented unless it is deeply nested.
 // A document that does not parse is reported as omitted.
 func redactJSON(body []byte) string {
 	omitted := fmt.Sprintf("(%d bytes of invalid JSON omitted)", len(body))
@@ -178,13 +181,35 @@ func redactJSON(body []byte) string {
 	var b bytes.Buffer
 	encoder := json.NewEncoder(&b)
 	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
+	if nesting(document) <= maxIndentedNesting {
+		// Indentation adds its nesting to every line, which makes a small, deeply nested document huge.
+		encoder.SetIndent("", "  ")
+	}
 	err = encoder.Encode(redactValue(document))
 	if err != nil {
 		return omitted
 	}
 
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// nesting returns how deep the objects and arrays of value are nested.
+func nesting(value any) int {
+	deepest := 0
+	switch value := value.(type) {
+	case map[string]any:
+		deepest = 1
+		for _, field := range value {
+			deepest = max(deepest, nesting(field)+1)
+		}
+	case []any:
+		deepest = 1
+		for _, item := range value {
+			deepest = max(deepest, nesting(item)+1)
+		}
+	}
+
+	return deepest
 }
 
 // redactValue redacts everything under a field with a secret name, and URL passwords in any other string.

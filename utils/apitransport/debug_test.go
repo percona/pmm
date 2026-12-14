@@ -216,6 +216,44 @@ func TestSetDebugRedactsEverythingUnderASecretField(t *testing.T) {
 	assert.NotContains(t, got.log, secret)
 }
 
+// TestSetDebugLogsDeeplyNestedJSONCompact checks that indentation, which adds its nesting to every line,
+// cannot make a small body a huge log message.
+func TestSetDebugLogsDeeplyNestedJSONCompact(t *testing.T) {
+	t.Parallel()
+
+	nested := func(nesting int, innermost string) string {
+		return strings.Repeat("[", nesting-1) + innermost + strings.Repeat("]", nesting-1)
+	}
+
+	for name, tc := range map[string]struct {
+		body     string
+		expected string
+	}{
+		"at the limit": {
+			body:     nested(maxIndentedNesting, `{"password":"`+secret+`"}`),
+			expected: `"password": "***"`,
+		},
+		"past the limit": {
+			body:     nested(maxIndentedNesting+1, `{"password":"`+secret+`"}`),
+			expected: nested(maxIndentedNesting+1, `{"password":"***"}`),
+		},
+		"far past the limit": {
+			body:     nested(5000, "["+strings.TrimSuffix(strings.Repeat("1,", 5000), ",")+"]"),
+			expected: nested(5000, "["+strings.TrimSuffix(strings.Repeat("1,", 5000), ",")+"]"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := exchange{responseBody: tc.body}.run(t)
+
+			assert.Contains(t, got.log, tc.expected)
+			assert.NotContains(t, got.log, secret)
+			assert.Less(t, len(got.log), 2*len(tc.body)+maxIndentedNesting*len(tc.body))
+		})
+	}
+}
+
 // TestSetDebugRedactsURLCredentials covers a URL with a password under a field whose name is not secret.
 func TestSetDebugRedactsURLCredentials(t *testing.T) {
 	t.Parallel()
