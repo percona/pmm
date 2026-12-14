@@ -33,7 +33,7 @@ Until you upgrade, allow connections to PMM Server only from trusted networks. A
 
 ### ClickHouse remote code execution ([CVE-2026-116366](https://nvd.nist.gov/vuln/detail/CVE-2026-116366))
 
-CRITICAL severity. An unauthenticated attacker who can reach ClickHouse Server over the network can execute arbitrary code on the server.
+[PMM-15917](https://perconadev.atlassian.net/browse/PMM-15917): Critical severity. An unauthenticated attacker who can reach ClickHouse Server over the network can execute arbitrary code on the server.
 
 #### Affected installations
 
@@ -43,9 +43,9 @@ The risk depends on how you deploy PMM:
 - **PMM HA**: Affected. Other pods in the cluster can reach ClickHouse. Upgrade as soon as possible.
 - **PMM with an external ClickHouse**: Affected if your ClickHouse version doesn't include the fix.
 
-#### Mitigation options
+#### How to fix
 
-To fix the vulnerability, upgrade to a ClickHouse version that includes the fix. Upgrading keeps your Query Analytics data, but you can't go back to the older ClickHouse version afterwards. To upgrade safely:
+Upgrade to a ClickHouse version that includes the fix. Upgrading keeps your Query Analytics data, but you can't go back to the older ClickHouse version afterwards. To upgrade safely:
 {.power-number}
 
 1. Back up PMM Server on [Docker](../../install-pmm/install-pmm-server/deployment-options/docker/backup_container.md), [Podman](../../install-pmm/install-pmm-server/deployment-options/podman/backup_container_podman.md), [Helm](../../install-pmm/install-pmm-server/deployment-options/helm/backup_container_helm.md) or a [PMM HA cluster](../../install-pmm/backup-restore-HA-clustered.md#back-up-pmm-ha-cluster).
@@ -129,7 +129,7 @@ The PMM Extensions image includes Debian packages with these findings:
 
 #### How this affects PMM
 
-The image doesn't include `systemd-homed` or `infocmp`, so CVE-2026-16742 and CVE-2025-69720 don't apply to the image as shipped. If you customize the image and add either tool, reassess these findings. 
+The image doesn't include `systemd-homed` or `infocmp`, so CVE-2026-16742 and CVE-2025-69720 don't apply to the image as shipped. If you customize the image and add either tool, reassess these findings.
 
 PMM Extensions runs as the non-root `extensions` user by default, which limits CVE-2026-54369. The other findings need PMM Extensions to use QUIC, open untrusted SQLite databases, or decompress untrusted data, which Percona hasn't confirmed.
 
