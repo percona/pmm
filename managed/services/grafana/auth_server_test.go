@@ -312,6 +312,9 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/v1/ai-agents/oauth/token", none},
 		{http.MethodPost, "/v1/ai-agents/mcp", none},
 		{http.MethodGet, "/v1/ai-agents/self", none},
+		{http.MethodPost, "/v1/ai-agents/self/members", none},
+		{http.MethodGet, "/v1/ai-agents/agents/bot/members", viewer},
+		{http.MethodPost, "/v1/ai-agents/agents/bot/members/dev@percona.com/block", admin},
 		// No matching rule falls back to grafanaAdmin.
 		{http.MethodGet, "/v1/unknown", grafanaAdmin},
 	} {

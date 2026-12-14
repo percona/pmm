@@ -35,6 +35,9 @@ import (
 const (
 	defaultRPMLimit    = 12
 	defaultMaxParallel = 2
+	// A person's coding sessions run subagents side by side, far above what one scripted agent needs.
+	memberRPMLimit    = 120
+	memberMaxParallel = 10
 )
 
 // GatewayError is a failed call to the LLM gateway's admin API.
@@ -209,7 +212,7 @@ func (g *Gateway) Block(ctx context.Context, a *models.AIAgent) error {
 	if err != nil {
 		return err
 	}
-	return g.call(ctx, http.MethodPost, "/key/block", nil, map[string]any{"key": k}, nil)
+	return g.BlockKey(ctx, k)
 }
 
 // Unblock accepts the agent's key again.
@@ -218,7 +221,80 @@ func (g *Gateway) Unblock(ctx context.Context, a *models.AIAgent) error {
 	if err != nil {
 		return err
 	}
-	return g.call(ctx, http.MethodPost, "/key/unblock", nil, map[string]any{"key": k}, nil)
+	return g.UnblockKey(ctx, k)
+}
+
+// BlockKey refuses every call made with the key.
+func (g *Gateway) BlockKey(ctx context.Context, key string) error {
+	return g.call(ctx, http.MethodPost, "/key/block", nil, map[string]any{"key": key}, nil)
+}
+
+// UnblockKey accepts the key again.
+func (g *Gateway) UnblockKey(ctx context.Context, key string) error {
+	return g.call(ctx, http.MethodPost, "/key/unblock", nil, map[string]any{"key": key}, nil)
+}
+
+// MemberAlias is the gateway key alias of a person who works through an agent.
+func MemberAlias(agent, email string) string {
+	return agent + ":" + email
+}
+
+// EnsureMemberKey returns a working key for a person who works through the agent, with the agent's policy, creating
+// one when key is empty or the gateway lost it. The key is blocked when blocked is true and unblocked otherwise.
+func (g *Gateway) EnsureMemberKey(ctx context.Context, a *models.AIAgent, email, key string, blocked bool) (string, bool, error) {
+	created := false
+	err := errors.New("no key yet")
+	if key != "" {
+		err = g.call(ctx, http.MethodGet, "/key/info", url.Values{"key": {key}}, nil, nil)
+		if err == nil {
+			body := g.memberPolicy(a)
+			body["key"] = key
+			err = g.call(ctx, http.MethodPost, "/key/update", nil, body, nil)
+		}
+		var ge *GatewayError
+		if errors.As(err, &ge) && ge.Unreachable {
+			return "", false, err
+		}
+	}
+	if err != nil {
+		alias := MemberAlias(a.Name, email)
+		body := g.memberPolicy(a)
+		body["key_alias"] = alias
+		body["user_id"] = email
+		body["metadata"] = map[string]any{"agent": a.Name, "person": email}
+		var res struct {
+			Key string `json:"key"`
+		}
+		err = g.call(ctx, http.MethodPost, "/key/generate", nil, body, &res)
+		if err != nil && strings.Contains(strings.ToLower(err.Error()), "alias") {
+			if err = g.call(ctx, http.MethodPost, "/key/delete", nil, map[string]any{"key_aliases": []string{alias}}, nil); err != nil {
+				return "", false, err
+			}
+			err = g.call(ctx, http.MethodPost, "/key/generate", nil, body, &res)
+		}
+		if err != nil {
+			return "", false, err
+		}
+		key, created = res.Key, true
+	}
+	if blocked {
+		err = g.BlockKey(ctx, key)
+	} else {
+		err = g.UnblockKey(ctx, key)
+	}
+	return key, created, err
+}
+
+// DeleteMemberKeys deletes the keys of people who work through the agent.
+func (g *Gateway) DeleteMemberKeys(ctx context.Context, agent string, emails []string) error {
+	if len(emails) == 0 {
+		return nil
+	}
+	aliases := make([]string, 0, len(emails))
+	for _, e := range emails {
+		aliases = append(aliases, MemberAlias(agent, e))
+	}
+	return g.call(ctx, http.MethodPost, "/key/delete", nil, map[string]any{"key_aliases": aliases}, nil)
 }
 
 // SetBudget sets the most the agent's key may spend, in USD at the gateway's prices.
@@ -301,6 +377,16 @@ func (g *Gateway) policy(a *models.AIAgent) map[string]any {
 		"max_parallel_requests": defaultMaxParallel,
 		"object_permission":     map[string]any{"mcp_servers": servers, "mcp_tool_permissions": grants},
 	}
+}
+
+// memberPolicy is the agent's policy for one person's key, with limits for one person when the agent sets none.
+func (g *Gateway) memberPolicy(a *models.AIAgent) map[string]any {
+	p := g.policy(a)
+	if a.Info.RPMLimit == 0 {
+		p["rpm_limit"] = memberRPMLimit
+	}
+	p["max_parallel_requests"] = memberMaxParallel
+	return p
 }
 
 // SyncPolicy applies the agent's models, limits and MCP grants to its key.

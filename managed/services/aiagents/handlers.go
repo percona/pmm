@@ -415,6 +415,9 @@ func (s *Service) removeAgent(w http.ResponseWriter, r *http.Request, p []string
 		return
 	}
 	res := s.gwResult(s.gw.DeleteKey(r.Context(), a.Name), "delete_key")
+	if err := s.gw.DeleteMemberKeys(r.Context(), a.Name, s.memberEmails(a.Name)); err != nil {
+		res += "; person keys: " + s.gwResult(err, "delete_member_keys")
+	}
 	if err := models.DeleteAIAgent(s.db.Querier, a.Name); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -571,7 +574,9 @@ func (s *Service) setBlocked(w http.ResponseWriter, r *http.Request, name string
 	if blocked {
 		mcp = "ok: governance MCP tools refuse this agent"
 	}
-	enforcement := map[string]string{"gateway": gw, "mcp": mcp, "database": s.dbEnforce(r.Context(), a, !blocked)}
+	enforcement := map[string]string{
+		"gateway": gw, "mcp": mcp, "database": s.dbEnforce(r.Context(), a, !blocked), "people": s.setMembersBlocked(r.Context(), a, blocked),
+	}
 	result := "ok"
 	for _, v := range enforcement {
 		if !strings.HasPrefix(v, "ok") && !strings.HasPrefix(v, "n/a") {

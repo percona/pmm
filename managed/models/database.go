@@ -2408,6 +2408,19 @@ $old$`,
 		`DROP TABLE IF EXISTS ai_agent_alerts`,
 		`DELETE FROM ai_agent_settings WHERE key = 'alerts'`,
 	},
+	159: {
+		`CREATE TABLE ai_agent_members (
+			agent VARCHAR NOT NULL REFERENCES ai_agents (name) ON DELETE CASCADE,
+			email VARCHAR NOT NULL,
+			llm_key VARCHAR,
+			blocked BOOLEAN NOT NULL,
+			changed_by VARCHAR NOT NULL,
+			changed_at TIMESTAMP,
+			created_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (agent, email)
+		)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
