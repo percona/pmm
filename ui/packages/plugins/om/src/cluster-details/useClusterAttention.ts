@@ -18,11 +18,11 @@
 import { useCallback } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { OmApiError, fetchJson } from '../api';
+import { periodSince } from '../inventory';
 import type { OmClusterRow } from '../types';
 import {
   type AdvisorInsight,
   type AlertmanagerAlert,
-  EVENTS_WINDOW_DAYS,
   clusterAlerts,
   currentRecommendations,
 } from './ClusterDetails.attention';
@@ -51,9 +51,7 @@ export const useClusterAlerts = (cluster: OmClusterRow) =>
 const fetchInsights = async (serviceId: string) => {
   const params = new URLSearchParams({
     service_id: serviceId,
-    from: new Date(
-      Date.now() - EVENTS_WINDOW_DAYS * 24 * 60 * 60 * 1000
-    ).toISOString(),
+    from: periodSince('week') ?? '',
     page_size: String(INSIGHTS_PAGE_SIZE),
   });
   const { results } = await fetchJson<{ results?: AdvisorInsight[] }>(

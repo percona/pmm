@@ -20,8 +20,14 @@ import { useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import LinearProgress from '@mui/material/LinearProgress';
 import Stack from '@mui/material/Stack';
+import {
+  clusterEvents,
+  inventoryById,
+  memberInventory,
+} from '../cluster-events';
 import { EmptyState } from '../components/EmptyState';
 import { OmError } from '../components/OmError';
+import { ReadableTheme } from '../components/ReadableTheme';
 import { SnapshotBar } from '../components/SnapshotBar';
 import { WINDOWED_RUN_LIMIT } from '../inventory';
 import {
@@ -33,10 +39,11 @@ import { toClusterRows } from '../topology';
 import { useOmTopology } from '../topologyHooks';
 import type { OmClusterRow, OmTopologySnapshotEnvelope } from '../types';
 import { useOmBase } from '../useOmBase';
-import { clusterEvents } from './ClusterDetails.attention';
+import { restartPendingFindings } from './ClusterDetails.attention';
 import { Messages } from './ClusterDetails.messages';
 import { AtAGlance } from './components/at-a-glance';
 import { ClusterHeader } from './components/cluster-header';
+import { ClusterTrends } from './components/cluster-trends';
 import { EventsTable } from './components/events-table';
 import { MembersTable } from './components/members-table';
 import { NeedsAttention } from './components/needs-attention';
@@ -64,29 +71,43 @@ const ClusterDetails = ({
     limit: WINDOWED_RUN_LIMIT,
   });
   const inventoryServices = useOmInventoryServices();
+  const members = useMemo(
+    () => memberInventory(cluster, inventoryById(inventoryServices.data ?? [])),
+    [cluster, inventoryServices.data]
+  );
   const events = useMemo(
     () =>
       clusterEvents({
         cluster,
-        alerts: alerts.data ?? [],
+        members,
         installs: installs.data ?? [],
         scans: scans.data ?? [],
-        inventoryServices: inventoryServices.data ?? [],
+        alerts: alerts.data,
         lastBackupAt: metrics.data?.lastBackupAt,
       }),
     [
       cluster,
-      alerts.data,
+      members,
       installs.data,
       scans.data,
-      inventoryServices.data,
+      alerts.data,
       metrics.data?.lastBackupAt,
     ]
+  );
+  const findings = useMemo(
+    () => restartPendingFindings(cluster, members),
+    [cluster, members]
   );
   const replicaSetLike = cluster.type !== 'CLUSTER_TYPE_SHARDED';
 
   return (
-    <Stack gap={3} data-testid="om-cluster-details">
+    <Stack
+      gap={3}
+      data-testid="om-cluster-details"
+      sx={{
+        scrollBehavior: 'smooth',
+      }}
+    >
       <ClusterHeader
         cluster={cluster}
         clusters={clusters}
@@ -97,7 +118,6 @@ const ClusterDetails = ({
         {metrics.error && (
           <OmError
             placement="load"
-            severity="warning"
             title={Messages.metricsError}
             messages={[Messages.metricsErrorDetail, metrics.error.message]}
           />
@@ -123,6 +143,7 @@ const ClusterDetails = ({
         )}
         <NeedsAttention
           alerts={alerts}
+          findings={findings}
           events={events.filter((event) => event.category !== 'alert')}
           recommendations={recommendations}
         />
@@ -132,6 +153,7 @@ const ClusterDetails = ({
         metrics={metrics.data?.members}
         metricsStatus={metrics.status}
       />
+      {replicaSetLike && <ClusterTrends cluster={cluster} />}
       <EventsTable events={events} />
     </Stack>
   );
@@ -171,10 +193,12 @@ export const ClusterDetailsPage = () => {
   }
 
   return (
-    <ClusterDetails
-      cluster={cluster}
-      clusters={clusters}
-      snapshot={data.snapshot}
-    />
+    <ReadableTheme>
+      <ClusterDetails
+        cluster={cluster}
+        clusters={clusters}
+        snapshot={data.snapshot}
+      />
+    </ReadableTheme>
   );
 };

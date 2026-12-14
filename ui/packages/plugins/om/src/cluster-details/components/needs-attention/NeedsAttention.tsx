@@ -27,29 +27,25 @@ import Typography from '@mui/material/Typography';
 import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
 import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
 import { StatusIcon } from '@percona/peak-ui';
+import type { ClusterEvent } from '../../../cluster-events';
 import { Age } from '../../../components/Age';
 import { OmError } from '../../../components/OmError';
+import { EVENTS_SECTION_ID } from '../../ClusterDetails.constants';
+import {
+  SHOWN,
+  ALERT_ICON,
+  ALERTS_PAGE,
+  ADVISORS_PAGE,
+} from './NeedsAttention.constants';
 import { Messages } from '../../ClusterDetails.messages';
 import type {
-  AttentionSeverity,
   ClusterAlert,
-  ClusterEvent,
+  HostFinding,
   Recommendation,
 } from '../../ClusterDetails.types';
+import { focusEventsHeading } from './NeedsAttention.utils';
 
 const { attention } = Messages;
-
-/** How many of each a reader sees here; the rest are a link away. */
-const SHOWN = 3;
-
-const ALERT_ICON: Record<AttentionSeverity, 'error' | 'warning' | 'info'> = {
-  critical: 'error',
-  warning: 'warning',
-  info: 'info',
-};
-
-const ALERTS_PAGE = '/alerting/status';
-const ADVISORS_PAGE = '/advisors/insights';
 
 const Section = ({
   title,
@@ -59,7 +55,9 @@ const Section = ({
 }: {
   title: string;
   count?: number;
-  link?: { label: string; to: string };
+  link?:
+    | { label: string; to: string }
+    | { label: string; href: string; onClick?: () => void };
   children: ReactNode;
 }) => (
   <Box component="section" sx={{ minWidth: 0 }}>
@@ -75,8 +73,10 @@ const Section = ({
       {count !== undefined && <Chip size="small" label={count} />}
       {link && (
         <Link
-          component={RouterLink}
-          to={link.to}
+          component={'href' in link ? 'a' : RouterLink}
+          {...('href' in link
+            ? { href: link.href, onClick: link.onClick }
+            : { to: link.to })}
           underline="hover"
           variant="body2"
           sx={{ ml: 'auto' }}
@@ -119,10 +119,12 @@ const Empty = ({ children }: { children: ReactNode }) => (
 
 export const NeedsAttention = ({
   alerts,
+  findings,
   events,
   recommendations,
 }: {
   alerts: { data?: ClusterAlert[]; isPending: boolean; error: Error | null };
+  findings: HostFinding[];
   /** Without alerts: those are listed above them. */
   events: ClusterEvent[];
   recommendations: {
@@ -185,7 +187,33 @@ export const NeedsAttention = ({
             <Empty>{attention.noAlerts}</Empty>
           )}
         </Section>
-        <Section title={attention.events} count={events.length}>
+        {findings.length > 0 && (
+          <Section title={attention.findings} count={findings.length}>
+            {findings.slice(0, SHOWN).map((finding) => (
+              <Item
+                key={finding.id}
+                icon={
+                  <StatusIcon
+                    size="small"
+                    severity={ALERT_ICON[finding.severity]}
+                  />
+                }
+                title={finding.title}
+              >
+                {finding.detail}
+              </Item>
+            ))}
+          </Section>
+        )}
+        <Section
+          title={attention.events}
+          count={events.length}
+          link={{
+            label: attention.allEvents,
+            href: `#${EVENTS_SECTION_ID}`,
+            onClick: focusEventsHeading,
+          }}
+        >
           {events.length ? (
             events.slice(0, SHOWN).map((event) => (
               <Item

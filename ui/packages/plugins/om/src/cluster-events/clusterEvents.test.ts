@@ -76,7 +76,7 @@ describe('clusterEvents', () => {
       ...overrides,
     }) as OmGetBootstrapRunResponse;
 
-  it('lists this week’s installs and outages, newest first', () => {
+  it('lists this week’s alerts, installs, outages and backup, newest first', () => {
     const cluster = rs({
       services: [
         ...replicaSetCluster().services,
@@ -91,16 +91,44 @@ describe('clusterEvents', () => {
 
     const listed = events({
       cluster,
+      alerts: [
+        {
+          id: 'lag',
+          startsAt: '2026-11-30T10:00:00Z',
+          entity: 'rpt-3',
+          title: 'Replication lag is high',
+        },
+      ],
       installs: [
         run({}),
         run({ run_id: 'other', cluster: 'billing' }),
         run({ run_id: 'old', finished_at: '2026-11-01T00:00:00Z' }),
       ],
+      lastBackupAt: '2026-11-30T06:00:00Z',
     });
 
-    expect(listed.map((event) => [event.category, event.text])).toEqual([
-      ['stateChange', 'Stopped reporting; last seen up'],
-      ['operation', 'MongoDB 8.0 install succeeded'],
+    expect(
+      listed.map((event) => [
+        event.category,
+        event.entity,
+        event.text,
+        event.source,
+      ])
+    ).toEqual([
+      [
+        'stateChange',
+        'rpt-4.eu',
+        'Stopped reporting; last seen up',
+        'Monitoring',
+      ],
+      ['alert', 'rpt-3', 'Replication lag is high', 'Alerting'],
+      ['backup', 'reporting', 'Backup completed', 'PBM'],
+      [
+        'operation',
+        'rs-reporting',
+        'MongoDB 8.0 install succeeded',
+        'Operations',
+      ],
     ]);
   });
 
@@ -151,6 +179,7 @@ describe('clusterEvents', () => {
       last_success_at: '2026-11-30T05:05:00Z',
       failing_since: '2026-11-30T06:05:00Z',
       consecutive_failures: 1,
+      last_error_code: 'timed_out',
     };
     const inventoryServices = [
       inventory({
@@ -167,7 +196,7 @@ describe('clusterEvents', () => {
         event.text,
       ]);
 
-    it('folds consecutive failures on a member’s node into one event', () => {
+    it('folds consecutive failures on a member’s node into one event, and says why the ongoing one fails', () => {
       expect(
         scanEvents([
           scan(11, { status: 'RUN_STATUS_RUNNING' }),
@@ -180,9 +209,20 @@ describe('clusterEvents', () => {
           scan(4, failingOn('n1')),
         ])
       ).toEqual([
-        ['2026-11-30T10:05:00Z', 'Inventory scan failed 2 times in a row'],
+        [
+          '2026-11-30T10:05:00Z',
+          'Inventory scan failed 2 times in a row: Scan timed out',
+        ],
         ['2026-11-30T04:05:00Z', 'Inventory scan failed'],
       ]);
+    });
+
+    it('names the failing node', () => {
+      expect(
+        events({ scans: [scan(10, failingOn('n1'))], inventoryServices }).map(
+          (event) => [event.entity, event.source]
+        )
+      ).toEqual([['n1-name', 'Inventory']]);
     });
 
     it('drops a node’s ongoing failure when no member of this cluster fails itself', () => {
@@ -221,16 +261,43 @@ describe('clusterEvents', () => {
             ...overrides,
           }),
         ],
-      }).map((event) => [event.at, event.category, event.text]);
+      }).map((event) => [event.at, event.category, event.entity, event.text]);
 
     it('dates a restart from the uptime the last scan read', () => {
       expect(restarted({})).toEqual([
         [
           '2026-11-30T10:00:00.000Z',
           'stateChange',
+          'rpt-1.eu',
           'mongod restarted, running 8.0.4',
         ],
       ]);
+    });
+
+    it('names a router’s process mongos', () => {
+      const cluster = rs({
+        services: [
+          service({
+            service_name: 'mongos-1',
+            service_id: 'rpt-1-id',
+            host: 'mongos-1',
+            process_role: 'PROCESS_ROLE_MONGOS',
+          }),
+        ],
+      });
+
+      expect(
+        events({
+          cluster,
+          inventoryServices: [
+            inventory({
+              server_running: true,
+              uptime_seconds: 3600,
+              running_version: '8.0.4',
+            }),
+          ],
+        }).map((event) => [event.entity, event.text])
+      ).toEqual([['mongos-1', 'mongos restarted, running 8.0.4']]);
     });
 
     it('skips the first start, a stopped server and a missing uptime', () => {

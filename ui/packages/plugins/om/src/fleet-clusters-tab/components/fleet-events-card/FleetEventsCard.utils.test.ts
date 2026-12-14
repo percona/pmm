@@ -109,7 +109,7 @@ describe('summarizeFleetEvents', () => {
   });
 
   it('picks the newest event across clusters', () => {
-    expect(summarize().latest).toEqual({
+    expect(summarize().latest).toMatchObject({
       at: '2026-11-30T10:00:00.000Z',
       category: 'stateChange',
       text: 'mongod restarted, running 8.0.3-1',

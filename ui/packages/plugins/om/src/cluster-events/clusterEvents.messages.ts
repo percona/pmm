@@ -18,11 +18,24 @@
 export const Messages = {
   install: (version: string, status: string) =>
     `MongoDB ${version} install ${status.toLowerCase()}`,
-  scanFailed: (count: number) =>
-    count === 1
-      ? 'Inventory scan failed'
-      : `Inventory scan failed ${count} times in a row`,
+  scanFailed: (count: number, reason?: string) => {
+    const text =
+      count === 1
+        ? 'Inventory scan failed'
+        : `Inventory scan failed ${count} times in a row`;
+    return reason ? `${text}: ${reason}` : text;
+  },
   memberDown: 'Stopped reporting; last seen up',
-  restarted: (version?: string | null) =>
-    version ? `mongod restarted, running ${version}` : 'mongod restarted',
+  backupCompleted: 'Backup completed',
+  restarted: (process: 'mongod' | 'mongos', version?: string | null) =>
+    version
+      ? `${process} restarted, running ${version}`
+      : `${process} restarted`,
+  sources: {
+    alerting: 'Alerting',
+    operations: 'Operations',
+    monitoring: 'Monitoring',
+    pbm: 'PBM',
+    inventory: 'Inventory',
+  },
 };

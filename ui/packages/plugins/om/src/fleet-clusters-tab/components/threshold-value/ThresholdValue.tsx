@@ -84,7 +84,7 @@ export const OplogWindowValue = ({ seconds }: Seconds) => (
   <ThresholdValue
     seconds={seconds}
     crossed={seconds != null && seconds < OPLOG_WARN_SECONDS}
-    level="warning"
+    level="error"
     reason={Messages.thresholds.oplogBelow(
       formatCompactDuration(OPLOG_WARN_SECONDS)
     )}

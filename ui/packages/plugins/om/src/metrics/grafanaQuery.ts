@@ -130,6 +130,9 @@ export async function queryInstant<Key extends string>(
   ) as Partial<Record<Key, Series[]>>;
 }
 
+/** Prometheus' limit per series; without it Grafana caps the points and widens the step. */
+const MAX_DATA_POINTS = 11_000;
+
 /** Each query's series from `from` (such as `now-7d`) until now, one point per step. */
 export function queryRange<Key extends string>(
   datasourceUid: string,
@@ -141,5 +144,6 @@ export function queryRange<Key extends string>(
     range: true,
     interval: `${stepSeconds}s`,
     intervalMs: stepSeconds * 1000,
+    maxDataPoints: MAX_DATA_POINTS,
   });
 }

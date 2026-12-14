@@ -18,5 +18,4 @@
 /** The colour of a value past its threshold; StatusIcon draws the matching glyph. */
 export const THRESHOLDS_VALUE_CUE = {
   error: { color: 'error.main' },
-  warning: { color: 'warning.main' },
 } as const;

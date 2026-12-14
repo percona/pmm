@@ -24,8 +24,7 @@ import { PmmTheme } from '../../../../tests/testUtils';
 describe('ClusterHealthBadge', () => {
   it.each([
     ['healthy', 'Healthy'],
-    ['degraded', 'Degraded'],
-    ['down', 'Down'],
+    ['critical', 'Critical'],
     ['unknown', 'Unknown'],
   ] as const)(
     'reads %s as "%s" with the status icon used across the tab',

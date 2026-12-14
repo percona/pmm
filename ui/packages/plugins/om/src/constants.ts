@@ -103,8 +103,7 @@ export const UNMEASURED = -1;
 
 export const CLUSTER_HEALTH_LABEL: Record<OmClusterHealth, string> = {
   healthy: 'Healthy',
-  degraded: 'Degraded',
-  down: 'Down',
+  critical: 'Critical',
   unknown: 'Unknown',
 };
 
@@ -118,8 +117,7 @@ export const CLUSTER_TYPE_LABEL: Partial<Record<OmClusterType, string>> = {
 export const CLUSTER_HEALTH_COLOR: Record<OmClusterHealth, ChipProps['color']> =
   {
     healthy: 'success',
-    degraded: 'warning',
-    down: 'error',
+    critical: 'error',
     unknown: 'default',
   };
 

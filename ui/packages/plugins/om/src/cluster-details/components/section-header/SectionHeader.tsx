@@ -23,12 +23,20 @@ import Typography from '@mui/material/Typography';
 export const SectionHeader = ({
   title,
   caption,
+  titleId,
 }: {
   title: ReactNode;
   caption?: ReactNode;
+  /** Makes the title a focus target for links that jump to the section. */
+  titleId?: string;
 }) => (
   <Stack direction="row" alignItems="baseline" gap={1.5} sx={{ mb: 2 }}>
-    <Typography variant="h6" component="h2">
+    <Typography
+      variant="h6"
+      component="h2"
+      id={titleId}
+      tabIndex={titleId ? -1 : undefined}
+    >
       {title}
     </Typography>
     {caption && (

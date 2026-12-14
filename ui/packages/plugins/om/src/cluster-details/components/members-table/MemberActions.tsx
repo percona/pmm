@@ -17,12 +17,13 @@
 
 import { Link as RouterLink } from 'react-router-dom';
 import MenuItem from '@mui/material/MenuItem';
+import { memberHost } from '../../../cluster-events';
 import { RowOverflowMenu } from '../../../components/RowOverflowMenu';
 import { serviceDashboardPath } from '../../../components/ServiceLink';
 import type { OmService } from '../../../types';
 import { availableMemberActions } from '../../ClusterDetails.actions';
 import { Messages } from '../../ClusterDetails.messages';
-import { memberHost, memberRole } from '../../ClusterDetails.utils';
+import { memberRole } from '../../ClusterDetails.utils';
 
 export const MemberActions = ({ service }: { service: OmService }) => (
   <RowOverflowMenu label={Messages.members.actions(memberHost(service))}>

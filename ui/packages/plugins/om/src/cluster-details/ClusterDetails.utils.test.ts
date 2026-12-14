@@ -16,6 +16,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { memberHost } from '../cluster-events';
 import { toClusterRows } from '../topology';
 import type { OmCluster } from '../types';
 import {
@@ -34,10 +35,10 @@ import {
   memberQuorum,
   minOplogWindow,
   memberGroup,
-  memberHost,
   memberServiceIds,
   memberLag,
   memberRole,
+  qanPath,
   shardCount,
 } from './ClusterDetails.utils';
 
@@ -122,6 +123,14 @@ describe('clusterDashboardPath', () => {
       )
     ).toBe(
       '/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=solo'
+    );
+  });
+});
+
+describe('qanPath', () => {
+  it('opens the last hour of Query Analytics on every member', () => {
+    expect(qanPath(row(replicaSetCluster()))).toBe(
+      '/graph/d/pmm-qan/pmm-query-analytics?from=now-1h&to=now&var-service_name=rpt-1&var-service_name=rpt-3&var-service_name=rpt-2'
     );
   });
 });

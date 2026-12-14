@@ -234,11 +234,11 @@ To view fleet health:
 {.power-number}
 
 1. Go to **MongoDB > Operations > Fleet**.
-2. On the **Clusters** tab, check the **Fleet health** card: how many clusters are healthy, out of all clusters. If any cluster isn't healthy, the card also shows how many are **Down**, **Degraded**, **Unknown** or **Healthy**. To list only the clusters that are not healthy, click **Show unhealthy clusters**. The page title shows how many clusters and members PMM monitors.
+2. On the **Clusters** tab, check the **Fleet health** card: how many clusters are healthy, out of all clusters. If any cluster isn't healthy, the card also shows how many are **Critical**, **Unknown** or **Healthy**. A cluster is **Critical** when any of its members is down, and **Unknown** when a member hasn't reported its status. To list only the clusters that are not healthy, click **Show unhealthy clusters**. The page title shows how many clusters and members PMM monitors.
 
     Beside the **Fleet health** card, the **Alerts** card shows how many alerts are firing on cluster members and on how many clusters. Silenced alerts aren't counted. When none are firing, it shows how many MongoDB alert rules watch your clusters. PMM creates no MongoDB alert rules on its own, so until you [create rules from the MongoDB templates](../alert/alert_rules.md), the card shows **No MongoDB alert rules**.
 
-    The **Events** card shows what happened to your clusters in the last 7 days: MongoDB installs, failed PMM Extensions scans, mongod restarts that the scans detected, and members that stopped reporting to PMM. It also shows how many members fail their own scans now, how many wait for a restart after an upgrade, and the latest event. To see each scan, click **Open scan history**. If PMM Extensions isn't set up, the card shows **Scan history needs PMM Extensions**.
+    The **Events** card shows what happened to your clusters in the last 7 days: MongoDB installs, failed PMM Extensions scans, `mongod` and `mongos` restarts that the scans detected, and members that stopped reporting to PMM. It also shows how many members fail their own scans now, how many wait for a restart after an upgrade, and the latest event. To see each scan, click **Open scan history**. If PMM Extensions isn't set up, the card shows **Scan history needs PMM Extensions**.
 3. To narrow the list, type part of a cluster name in **Filter clusters by name**, or select values in the **Health**, **Type**, **Environment**, and **Version** filters. Each option shows how many clusters it matches with the other filters and the search applied. A cluster must match the search and every filter that you set. Within one filter, any selected value matches. The search and filters are saved in the page URL, so you can share the filtered view. To reset them, click **Clear all**.
 4. In **Group by**, select how to group the clusters: **Health status**, **Environment**, **Type**, **Version**, or **None**. If PMM monitors more than one environment, clusters are grouped by environment by default, and otherwise by health status. The table keeps your choice for the browser session. Next to **Group by**, the page shows how many groups and clusters match, and how long ago the data was refreshed.
 5. For each cluster, check the following columns:
@@ -249,9 +249,9 @@ To view fleet health:
     - **Version**: the version that the cluster runs. **Mixed** means that a replica set runs more than one version among the members that hold data. **N versions** means that the cluster's members, routers and arbiters included, run N different versions. To see the versions, hover over the cell.
     - **Last seen**: when PMM last observed the least recently observed member. A clock icon marks a time more than 5 minutes ago.
 
-    To add the **Max repl. lag**, **Oplog window**, **Services**, **Process**, **Max CPU**, and **Min conn. free** columns, click **Show/Hide columns** at the end of the **Group by** row. **Process** shows the member types in the cluster, for example routers, shards and arbiters. The table keeps the columns that you choose in this browser. In **Max repl. lag**, a lag of 30 seconds or more is marked in red, with an icon. In **Oplog window**, a window shorter than 1 hour is marked in amber, with an icon.
+    To add the **Max repl. lag**, **Oplog window**, **Services**, **Process**, **Max CPU**, and **Min conn. free** columns, click **Show/Hide columns** at the end of the **Group by** row. **Process** shows the member types in the cluster, for example routers, shards and arbiters. The table keeps the columns that you choose in this browser. In **Max repl. lag**, a lag of 30 seconds or more is marked in red, with an icon. In **Oplog window**, a window shorter than 1 hour is marked in red, with an icon.
 
-6. Expand a cluster's row to see its members.
+6. To see a cluster's members, click the cluster's name. The [cluster details](#view-cluster-details) page opens.
 7. Select the **Services** tab to check whether a specific service is up or down.
 
 The page shows when its data was last refreshed and when the nodes were last scanned. To load the latest data, click **Refresh**.
@@ -264,7 +264,7 @@ To open a cluster's details:
 {.power-number}
 
 1. Go to **MongoDB > Operations > Fleet**.
-2. On the **Clusters** tab, click the cluster's name. To switch to another cluster, click the cluster name in the breadcrumb at the top of the page and search for it.
+2. On the **Clusters** tab, click the cluster's name. To switch to another cluster, click the cluster name at the end of the breadcrumb at the top of the page and search for it. To go back to the list, click **Fleet** in the breadcrumb.
 
 The header shows the cluster's health, type, replica set name, number of members, MongoDB version, feature compatibility version (FCV), environment and region. To open the cluster's dashboard, click **Monitoring dashboard**. To copy the hosts and the replica set name in a MongoDB connection string, click **Copy**. The connection string contains no credentials.
 
@@ -272,7 +272,7 @@ The header shows the cluster's health, type, replica set name, number of members
 
 For a replica set or a standalone instance, the **at a glance** section shows the following tiles:
 
-- **Min oplog window**: the shortest oplog window among the members, and which member has it. A window shorter than 1 hour is marked in amber.
+- **Min oplog window**: the shortest oplog window among the members, and which member has it. A window shorter than 1 hour is marked in red.
 - **Last successful backup**: the time of the newest completed Percona Backup for MongoDB (PBM) backup, and whether point-in-time recovery (PITR) is on.
 - **Lowest free disk**: the least free space on any member's data directory, and how many days it lasts if it keeps shrinking at the rate of the last 6 hours.
 - **Write latency (avg)**: the average write latency of the slowest member over the last 5 minutes, next to its 7-day average.
@@ -286,6 +286,7 @@ PMM doesn't collect latency percentiles or the replica set configuration yet. Th
 The **Needs attention** section lists the three most important items of each kind, with a link to the full list:
 
 - **Firing alerts**: alerts that fire for one of the cluster's members, or for the cluster itself, most severe first. To see all alerts, click **All alerts**.
+- **Host findings**: members that run a different MongoDB version from the one installed on their host, so they need a restart to finish an upgrade. This list appears only when there are findings.
 - **Important events**: the newest events from the last 7 days, except alerts.
 - **Recommendations**: advisor checks that fail on one of the members, most severe first. To see all advisor results, click **All advisors**.
 
@@ -298,7 +299,7 @@ The **Members** table lists each member with its role, health, oplog window and 
 - **Database metrics**: operations per second, errors, and current connections. **Errors** is regular and user assertions as a share of all operations, commands included, over the last 5 minutes.
 - **Infrastructure metrics**: CPU, memory, disk used and free on the data directory's filesystem, and network traffic of the node that the member runs on.
 
-**Priority** and **Votes** show **Not collected**, because PMM doesn't collect the replica set configuration yet. To open a member's dashboards, click **⋮** at the end of its row and select **Open in PMM dashboards**.
+**Priority** and **Votes** show **Not collected**, because PMM doesn't collect the replica set configuration yet. To open a member's dashboard, click its hostname, or click **⋮** at the end of its row and select **Open in PMM dashboards**.
 
 For a sharded cluster, the table groups members into routers, config servers, and one group per shard, and the page doesn't show the replica set sections.
 
@@ -319,8 +320,9 @@ The **Events** table lists what happened to the cluster in the last 7 days, newe
 
 - Alerts that fire for the cluster or its members
 - Installs that **Operations** ran for the cluster
-- Inventory scans that failed on a member's host, with consecutive failures on one host shown as one event
+- Inventory scans that failed on a member's host, shown as one event per run of consecutive failures, with the reason while the failures continue
 - Members that stopped reporting, at the time they were last seen up
+- `mongod` and `mongos` restarts that inventory scans detected, with the version that runs after the restart
 - The newest completed PBM backup
 
 ## Troubleshoot

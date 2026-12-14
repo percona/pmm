@@ -15,11 +15,21 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
+import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import DnsOutlinedIcon from '@mui/icons-material/DnsOutlined';
+import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { toClusterRows } from '../../../topology';
 import { useOmTopology } from '../../../topologyHooks';
 import { Messages } from '../../FleetClustersTab.messages';
+
+const Count = ({ icon, label }: { icon: ReactElement; label: string }) => (
+  <Stack direction="row" alignItems="center" gap={0.5}>
+    {icon}
+    <span>{label}</span>
+  </Stack>
+);
 
 export const FleetClustersSummary = ({
   fallback,
@@ -37,10 +47,23 @@ export const FleetClustersSummary = ({
     <Typography
       variant="body2"
       color="text.secondary"
+      component="div"
       data-testid="om-fleet-summary"
+      sx={{
+        display: 'flex',
+        gap: 2,
+        flexWrap: 'wrap',
+        '& .MuiSvgIcon-root': { fontSize: 16 },
+      }}
     >
-      {Messages.summary.clusters(rows.length)} ·{' '}
-      {Messages.summary.members(members)}
+      <Count
+        icon={<HubOutlinedIcon />}
+        label={Messages.summary.clusters(rows.length)}
+      />
+      <Count
+        icon={<DnsOutlinedIcon />}
+        label={Messages.summary.members(members)}
+      />
     </Typography>
   );
 };

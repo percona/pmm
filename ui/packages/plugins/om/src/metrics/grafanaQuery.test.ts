@@ -178,6 +178,7 @@ describe('queryRange', () => {
       instant: false,
       interval: '3600s',
       intervalMs: 3_600_000,
+      maxDataPoints: 11_000,
     });
   });
 });

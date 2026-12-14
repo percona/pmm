@@ -17,12 +17,15 @@
 
 import { bootstrapRunDisplayStatus } from '../api';
 import { BOOTSTRAP_RUN_LABEL } from '../constants';
+import { clusterDisplayName } from '../fleet-clusters-tab/FleetClustersTab.utils';
 import {
+  describeServiceScanFailure,
   isFailing,
   periodSince,
   processReadAt,
   serverRunning,
 } from '../inventory';
+import { isRouter } from '../topology';
 import type {
   OmClusterRow,
   OmGetBootstrapRunResponse,
@@ -32,14 +35,20 @@ import type {
 } from '../types';
 import { Messages } from './clusterEvents.messages';
 import type { ClusterEvent } from './clusterEvents.types';
+import { memberHost } from './members';
+
+const { sources } = Messages;
 
 const installEvent = (run: OmGetBootstrapRunResponse): ClusterEvent => ({
+  id: `install-${run.run_id}`,
   at: run.finished_at ?? run.started_at,
   category: 'operation',
+  entity: run.replica_set_name,
   text: Messages.install(
     run.mongodb_version,
     BOOTSTRAP_RUN_LABEL[bootstrapRunDisplayStatus(run)]
   ),
+  source: sources.operations,
 });
 
 /** Finished scans that reached their nodes; the others say nothing about one node. */
@@ -51,7 +60,7 @@ const SCANNED: OmTopologyRunStatus[] = [
 
 /**
  * One event per streak of scans that failed on a member's node, ended by a scan that
- * covered the node and passed it.
+ * covered the node and passed it. The ongoing streak says why it is failing.
  */
 const scanFailureEvents = (
   members: OmInventoryService[],
@@ -85,16 +94,25 @@ const scanFailureEvents = (
     }
     // A run lists a node when any service on it failed; while that is still the case,
     // only a member that fails itself ties the failure to this cluster.
-    if (
-      open &&
-      !members.some((member) => member.node_id === nodeId && isFailing(member))
-    ) {
+    const failing = members.find(
+      (member) => member.node_id === nodeId && isFailing(member)
+    );
+    if (open && !failing) {
       streaks.shift();
     }
-    return streaks.map(({ latest, count }) => ({
+    const reason =
+      open && failing
+        ? describeServiceScanFailure(failing.freshness)?.shortReason
+        : undefined;
+    return streaks.map(({ latest, count }, index) => ({
+      id: `scan-${latest.run_id}-${nodeId}`,
       at: latest.end_time ?? latest.start_time,
       category: 'operation' as const,
-      text: Messages.scanFailed(count),
+      entity:
+        latest.failing_nodes?.find((node) => node.node_id === nodeId)?.name ||
+        nodeId,
+      text: Messages.scanFailed(count, index === 0 ? reason : undefined),
+      source: sources.inventory,
     }));
   });
 
@@ -102,7 +120,10 @@ const scanFailureEvents = (
  * Each running member's last restart, from its uptime, skipping a start from before
  * PMM Extensions first saw the member.
  */
-const restartEvents = (members: OmInventoryService[]): ClusterEvent[] =>
+const restartEvents = (
+  cluster: OmClusterRow,
+  members: OmInventoryService[]
+): ClusterEvent[] =>
   members.flatMap((member) => {
     const readAt = Date.parse(processReadAt(member) ?? '');
     const uptime = member.uptime_seconds;
@@ -117,24 +138,37 @@ const restartEvents = (members: OmInventoryService[]): ClusterEvent[] =>
     if (Date.parse(member.freshness.first_seen_at ?? '') > startedAt) {
       return [];
     }
+    const service = cluster.services.find(
+      ({ service_id }) => service_id === member.service_id
+    );
     return [
       {
+        // Per minute: the derived start moves by seconds between scans.
+        id: `restart-${member.service_id}-${Math.floor(startedAt / 60_000)}`,
         at: new Date(startedAt).toISOString(),
         category: 'stateChange' as const,
-        text: Messages.restarted(member.running_version),
+        entity: service ? memberHost(service) : member.service_id,
+        text: Messages.restarted(
+          service && isRouter(service) ? 'mongos' : 'mongod',
+          member.running_version
+        ),
+        source: sources.inventory,
       },
     ];
   });
 
 /**
- * What happened to this cluster in the last week, newest first, from the om inventory:
- * installs, failed scans of its nodes, members that went down, and restarts.
+ * What happened to this cluster in the last week, newest first: installs, failed scans
+ * of its nodes, members that went down and restarts, plus the firing alerts and last
+ * backup when the caller reads them.
  */
 export const clusterEvents = ({
   cluster,
   members,
   installs,
   scans,
+  alerts = [],
+  lastBackupAt,
   now = Date.now(),
 }: {
   cluster: OmClusterRow;
@@ -143,10 +177,20 @@ export const clusterEvents = ({
   installs: OmGetBootstrapRunResponse[];
   /** Newest first. */
   scans: OmInventoryRun[];
+  alerts?: { id: string; startsAt: string; entity: string; title: string }[];
+  lastBackupAt?: string | null;
   now?: number;
 }): ClusterEvent[] => {
   const since = Date.parse(periodSince('week', new Date(now)) ?? '');
   const events: ClusterEvent[] = [
+    ...alerts.map((alert) => ({
+      id: `alert-${alert.id}`,
+      at: alert.startsAt,
+      category: 'alert' as const,
+      entity: alert.entity,
+      text: alert.title,
+      source: sources.alerting,
+    })),
     ...installs
       .filter(
         (run) =>
@@ -162,11 +206,26 @@ export const clusterEvents = ({
           service.status === 'SERVICE_STATUS_DOWN' && service.last_up_at
       )
       .map((service) => ({
+        id: `down-${service.service_name}`,
         at: service.last_up_at ?? '',
         category: 'stateChange' as const,
+        entity: memberHost(service),
         text: Messages.memberDown,
+        source: sources.monitoring,
       })),
-    ...restartEvents(members),
+    ...restartEvents(cluster, members),
+    ...(lastBackupAt
+      ? [
+          {
+            id: `backup-${lastBackupAt}`,
+            at: lastBackupAt,
+            category: 'backup' as const,
+            entity: clusterDisplayName(cluster),
+            text: Messages.backupCompleted,
+            source: sources.pbm,
+          },
+        ]
+      : []),
   ];
   return events
     .filter((event) => Date.parse(event.at) >= since)

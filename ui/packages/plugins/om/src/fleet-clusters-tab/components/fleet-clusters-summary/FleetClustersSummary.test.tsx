@@ -62,7 +62,7 @@ describe('FleetClustersSummary', () => {
     renderSummary();
 
     expect(screen.getByTestId('om-fleet-summary')).toHaveTextContent(
-      '3 clusters · 4 members'
+      '3 clusters4 members'
     );
   });
 
@@ -70,7 +70,7 @@ describe('FleetClustersSummary', () => {
     renderSummary();
 
     expect(screen.getByTestId('om-fleet-summary')).toHaveTextContent(
-      /^2 clusters ·/
+      /^2 clusters\d+ members$/
     );
   });
 

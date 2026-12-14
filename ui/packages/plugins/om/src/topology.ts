@@ -65,10 +65,9 @@ export function downFirst<T extends Pick<OmService, 'status'>>(
 
 /** Worst first, as {@link SERVICE_STATUS_RANK} is. */
 const CLUSTER_HEALTH_RANK: Record<OmClusterHealth, number> = {
-  down: 0,
-  degraded: 1,
-  unknown: 2,
-  healthy: 3,
+  critical: 0,
+  unknown: 1,
+  healthy: 2,
 };
 
 /** Rank of a cluster's health for sorting, worst first. */
@@ -79,9 +78,9 @@ export function clusterHealthRank(health: OmClusterHealth): number {
 /**
  * Name a cluster's state from how many of its members are up and down.
  *
- * Down needs every member down; one up member still serves, which is what a DBA
- * means by degraded. Healthy needs every member up, so a member whose status was not
- * reported holds the cluster at unknown rather than letting it read as fine.
+ * Any member down makes it critical: a cluster is either fine or it is not. Healthy
+ * needs every member up, so a member whose status was not reported holds the cluster
+ * at unknown rather than letting it read as fine.
  */
 export function clusterHealth(
   total: number,
@@ -91,11 +90,8 @@ export function clusterHealth(
   if (total === 0) {
     return 'unknown';
   }
-  if (down === total) {
-    return 'down';
-  }
   if (down > 0) {
-    return 'degraded';
+    return 'critical';
   }
   return up === total ? 'healthy' : 'unknown';
 }

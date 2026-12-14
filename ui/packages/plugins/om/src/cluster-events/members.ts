@@ -15,7 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { OmClusterRow, OmInventoryService } from '../types';
+import type { OmClusterRow, OmInventoryService, OmService } from '../types';
+
+/** The host the member runs on, as the design names it, else where it listens. */
+export const memberHost = (service: OmService) =>
+  service.host ||
+  service.endpoint?.replace(/:\d+$/, '') ||
+  service.service_name;
 
 /** The inventory rows by service id, built once for {@link memberInventory}. */
 export const inventoryById = (inventoryServices: OmInventoryService[]) =>

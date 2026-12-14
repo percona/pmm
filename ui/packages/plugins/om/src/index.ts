@@ -30,6 +30,10 @@ export { ConfigForm } from './components/ConfigForm';
 export { SnapshotBar } from './components/SnapshotBar';
 export { SyncButton } from './components/SyncButton';
 export { OmHeader } from './components/OmHeader';
+export {
+  OmBreadcrumbBar,
+  OmBreadcrumbProvider,
+} from './components/OmBreadcrumbs';
 export { Unavailable } from './components/Unavailable';
 export { OmApiError, isRunActive, request } from './api';
 export {
