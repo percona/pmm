@@ -23,11 +23,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	httptransport "github.com/go-openapi/runtime/client"
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,26 +40,20 @@ const (
 	noContentType = "none"
 )
 
-// logRecorder is a logger which keeps what it is given.
-type logRecorder struct {
-	mu       sync.Mutex
-	messages []string
-}
+// debugLogger returns a logger at debug level and a function which returns what it has logged.
+func debugLogger() (*logrus.Logger, func() string) {
+	l, hook := logrustest.NewNullLogger()
+	l.SetLevel(logrus.DebugLevel)
 
-func (r *logRecorder) Printf(format string, args ...any) { r.Debugf(format, args...) }
+	return l, func() string {
+		entries := hook.AllEntries()
+		messages := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			messages = append(messages, entry.Message)
+		}
 
-func (r *logRecorder) Debugf(format string, args ...any) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	r.messages = append(r.messages, fmt.Sprintf(format, args...))
-}
-
-func (r *logRecorder) String() string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	return strings.Join(r.messages, "\n")
+		return strings.Join(messages, "\n")
+	}
 }
 
 // exchange describes one request and the response a test server gives to it.
@@ -110,8 +105,8 @@ func (e exchange) run(t *testing.T) outcome {
 	require.NoError(t, err)
 	rt := httptransport.New(u.Host, "/", []string{"http"})
 	ConfigureLocal(rt)
-	log := &logRecorder{}
-	SetDebug(rt, log, true)
+	l, logged := debugLogger()
+	SetDebug(rt, l, true)
 
 	var body io.Reader
 	if e.requestBody != "" {
@@ -136,7 +131,7 @@ func (e exchange) run(t *testing.T) outcome {
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 
-	return outcome{log: log.String(), serverReceived: <-received, clientReceived: string(clientReceived)}
+	return outcome{log: logged(), serverReceived: <-received, clientReceived: string(clientReceived)}
 }
 
 // TestSetDebugRedactsSecretFields covers every secret the generated API clients can carry.
@@ -574,8 +569,8 @@ func TestSetDebugLeavesOtherRequestBodiesAlone(t *testing.T) {
 	require.NoError(t, err)
 	rt := httptransport.New(u.Host, "/", []string{"http"})
 	ConfigureLocal(rt)
-	log := &logRecorder{}
-	SetDebug(rt, log, true)
+	l, logged := debugLogger()
+	SetDebug(rt, l, true)
 
 	body := uncomparableBody{Reader: strings.NewReader("PK\x03\x04" + secret)}
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/v1/dump", body)
@@ -587,9 +582,9 @@ func TestSetDebugLeavesOtherRequestBodiesAlone(t *testing.T) {
 	require.NoError(t, resp.Body.Close())
 
 	assert.Equal(t, "PK\x03\x04"+secret, <-received, "logging must not change what is sent")
-	assert.Contains(t, log.String(), "POST /v1/dump HTTP/1.1\n")
-	assert.Contains(t, log.String(), "(application/zip body omitted)")
-	assert.NotContains(t, log.String(), secret)
+	assert.Contains(t, logged(), "POST /v1/dump HTTP/1.1\n")
+	assert.Contains(t, logged(), "(application/zip body omitted)")
+	assert.NotContains(t, logged(), secret)
 }
 
 // closeRecorder is a body which records that it was closed.
@@ -611,7 +606,8 @@ func roundTripOver(t *testing.T, next roundTripperFunc, body io.Reader) *http.Re
 
 	rt := httptransport.New("pmm-server:8443", "/", []string{"https"})
 	rt.Transport = next
-	SetDebug(rt, &logRecorder{}, true)
+	l, _ := debugLogger()
+	SetDebug(rt, l, true)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://pmm-server:8443/v1/inventory/services", body)
 	require.NoError(t, err)
@@ -667,8 +663,8 @@ func TestSetDebugLogsAFailedRequest(t *testing.T) {
 
 	rt := httptransport.New(address, "/", []string{"http"})
 	ConfigureLocal(rt)
-	log := &logRecorder{}
-	SetDebug(rt, log, true)
+	l, logged := debugLogger()
+	SetDebug(rt, l, true)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address+"/v1/server/version", nil)
 	require.NoError(t, err)
@@ -678,7 +674,7 @@ func TestSetDebugLogsAFailedRequest(t *testing.T) {
 		require.NoError(t, resp.Body.Close())
 	}
 	require.Error(t, err)
-	assert.Contains(t, log.String(), "GET /v1/server/version HTTP/1.1\n")
+	assert.Contains(t, logged(), "GET /v1/server/version HTTP/1.1\n")
 }
 
 // failingBody is a body which cannot be read.
@@ -698,7 +694,8 @@ func TestSetDebugFailsOnAnUnreadableBody(t *testing.T) {
 
 		rt := httptransport.New(address, "/", []string{"http"})
 		ConfigureLocal(rt)
-		SetDebug(rt, &logRecorder{}, true)
+		l, _ := debugLogger()
+		SetDebug(rt, l, true)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+address+"/v1/inventory/services", failingBody{})
 		require.NoError(t, err)
@@ -725,7 +722,8 @@ func TestSetDebugFailsOnAnUnreadableBody(t *testing.T) {
 		require.NoError(t, err)
 		rt := httptransport.New(u.Host, "/", []string{"http"})
 		ConfigureLocal(rt)
-		SetDebug(rt, &logRecorder{}, true)
+		l, _ := debugLogger()
+		SetDebug(rt, l, true)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/v1/server/version", nil)
 		require.NoError(t, err)
@@ -751,8 +749,8 @@ func TestSetDebugDisabled(t *testing.T) {
 	require.NoError(t, err)
 	rt := httptransport.New(u.Host, "/", []string{"http"})
 	ConfigureLocal(rt)
-	log := &logRecorder{}
-	SetDebug(rt, log, false)
+	l, logged := debugLogger()
+	SetDebug(rt, l, false)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/v1/server/version", nil)
 	require.NoError(t, err)
@@ -760,7 +758,7 @@ func TestSetDebugDisabled(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 
-	assert.Empty(t, log.String())
+	assert.Empty(t, logged())
 }
 
 // TestSetDebugOverridesTheEnvironment checks that go-openapi's own, unredacted dump stays off
@@ -775,7 +773,8 @@ func TestSetDebugOverridesTheEnvironment(t *testing.T) {
 				require.True(t, rt.Debug, "go-openapi is expected to take its debug mode from the environment")
 				ConfigureLocal(rt)
 
-				SetDebug(rt, &logRecorder{}, debug)
+				l, _ := debugLogger()
+				SetDebug(rt, l, debug)
 
 				assert.False(t, rt.Debug)
 			})
