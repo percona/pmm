@@ -1,0 +1,410 @@
+syntax = "proto3";
+
+package scripts.v1beta1;
+
+import "extensions/v1/redact.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
+import "validate/validate.proto";
+
+// RunState is the state of a run. Every state after RUN_STATE_RUNNING is final: it never changes again.
+enum RunState {
+  RUN_STATE_UNSPECIFIED = 0;
+  // From the record's creation to the start of the process. Run.queued_at is set once pmm-agent has
+  // accepted the run, which then waits for a free slot; Run.reason says what it waits for.
+  RUN_STATE_PENDING = 1;
+  // The process is running.
+  RUN_STATE_RUNNING = 2;
+  // The process exited with code 0.
+  RUN_STATE_SUCCEEDED = 3;
+  // The process exited with another code than 0, was killed, or reached its timeout. Run.reason
+  // says which.
+  RUN_STATE_FAILED = 4;
+  // The run was stopped on request.
+  RUN_STATE_STOPPED = 5;
+  // No slot became free within start_within, so the run never started.
+  RUN_STATE_EXPIRED = 6;
+  // A file could not be written, or the program was not found.
+  RUN_STATE_PREPARE_FAILED = 7;
+  // The host cannot take the run, or refused it.
+  RUN_STATE_NOT_STARTED = 8;
+  // The outcome is not known: the start got no answer and pmm-agent does not know the run,
+  // pmm-agent no longer has it, or pmm-agent was stopping when it ended.
+  RUN_STATE_LOST = 9;
+}
+
+// LogStream is the output stream a chunk of output was read from.
+enum LogStream {
+  LOG_STREAM_UNSPECIFIED = 0;
+  LOG_STREAM_STDOUT = 1;
+  LOG_STREAM_STDERR = 2;
+}
+
+// RunFile is a file written into the run directory before the start.
+message RunFile {
+  // A name without a path.
+  string name = 1 [(validate.rules).string = {
+    min_len: 1
+    max_len: 255
+    not_contains: "/"
+  }];
+  // Text. Never stored on PMM Server.
+  string content = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Owner bits only: 0400, 0500, 0600 or 0700 (decimal 256, 320, 384, 448). 0 means 0600.
+  uint32 mode = 3 [(validate.rules).uint32 = {
+    in: [
+      0,
+      256,
+      320,
+      384,
+      448
+    ]
+  }];
+}
+
+// EnvVar is a variable added to the fixed environment of a run.
+message EnvVar {
+  // The variable's name.
+  string name = 1 [(validate.rules).string = {pattern: "^[A-Za-z_][A-Za-z0-9_]*$"}];
+  // The variable's value. Never stored on PMM Server.
+  string value = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+}
+
+// RunFileSummary is what a record keeps of a file: never its content, and no hash of it.
+message RunFileSummary {
+  // The file's name.
+  string name = 1;
+  // The size of the file's content in bytes.
+  int64 size = 2;
+  // The file's mode, as it was written on the host.
+  uint32 mode = 3;
+}
+
+// Run is the record of one execution of one program on one host.
+message Run {
+  // The run's id, chosen by the caller.
+  string run_id = 1;
+  // The pmm-agent that runs it.
+  string pmm_agent_id = 2;
+  // The node that pmm-agent runs on.
+  string node_id = 3;
+  // The name of that node when the run was created.
+  string node_name = 4;
+  // The run's state.
+  RunState state = 5;
+  // Why the run is in this state, for a person to read.
+  string reason = 6;
+  // The exit code of the process: -1 when it did not exit by itself, or never started.
+  // Not set when pmm-agent reported no result for the run.
+  optional int32 exit_code = 7;
+  // What the record keeps of the run's files.
+  repeated RunFileSummary files = 8;
+  // The program and its arguments.
+  repeated string command = 9;
+  // The names of the variables the caller added to the environment. Their values are not kept.
+  repeated string env_names = 10;
+  // The time limit of the process.
+  google.protobuf.Duration timeout = 11;
+  // How long the run may wait for a free slot before it expires.
+  google.protobuf.Duration start_within = 12;
+  // How much output the run may produce before the rest is dropped.
+  int64 max_output_bytes = 13;
+  // How long the files of the run's output directory are kept on the host after its end.
+  google.protobuf.Duration keep_files_for = 14;
+  // Bytes of output stored for the run.
+  int64 stored_bytes = 15;
+  // Bytes of output that were dropped and are not stored.
+  int64 dropped_bytes = 16;
+  // When the record was created.
+  google.protobuf.Timestamp created_at = 17;
+  // When pmm-agent accepted the run.
+  google.protobuf.Timestamp queued_at = 18;
+  // When the process started.
+  google.protobuf.Timestamp started_at = 19;
+  // When the run ended, as pmm-agent reported it, by the host's clock.
+  google.protobuf.Timestamp finished_at = 20;
+  // When pmm-managed stored the final state, by the server's clock. Retention counts from it.
+  google.protobuf.Timestamp final_at = 21;
+  // When a stop was asked for. Set on an open run: the stop is sent, or held for the host.
+  google.protobuf.Timestamp stop_requested_at = 22;
+  // Whether this replica holds the pmm-agent's stream now. Nothing records since when it does not.
+  bool agent_connected = 23;
+  // The cleaner removed the stored output to keep the total bound.
+  bool output_deleted = 24;
+}
+
+message StartRunRequest {
+  // Chosen by the caller. A second call with an id that exists returns that record and starts nothing.
+  string run_id = 1 [(validate.rules).string.uuid = true];
+  // The pmm-agent to run on. ListHosts gives the id of a host.
+  string pmm_agent_id = 2 [(validate.rules).string.min_len = 1];
+  // Files to write into the run directory, which is the program's working directory.
+  repeated RunFile files = 3;
+  // The program and its arguments. They are never passed through a shell.
+  repeated string command = 4 [(validate.rules).repeated = {
+    min_items: 1
+    items: {
+      string: {min_len: 1}
+    }
+  }];
+  // Variables added to the fixed environment of the run.
+  repeated EnvVar env = 5;
+  // The time limit of the process: at most 7 days. Not set or 0 means 24 hours.
+  google.protobuf.Duration timeout = 6 [(validate.rules).duration = {
+    lte: {seconds: 604800}
+    gte: {}
+  }];
+  // How long the run may wait for a free slot: at most 24 hours. Not set or 0 means 1 hour.
+  google.protobuf.Duration start_within = 7 [(validate.rules).duration = {
+    lte: {seconds: 86400}
+    gte: {}
+  }];
+  // How much output the run may produce: at most 100 MiB. 0 means 16 MiB.
+  int64 max_output_bytes = 8 [(validate.rules).int64 = {
+    gte: 0
+    lte: 104857600
+  }];
+  // How long the files of the output directory are kept after the end: at most 24 hours. Not set or 0 means 1 hour.
+  google.protobuf.Duration keep_files_for = 9 [(validate.rules).duration = {
+    lte: {seconds: 86400}
+    gte: {}
+  }];
+}
+
+message StartRunResponse {
+  // The record of the run.
+  Run run = 1;
+}
+
+message GetRunRequest {
+  // The run's id.
+  string run_id = 1 [(validate.rules).string.uuid = true];
+}
+
+message GetRunResponse {
+  // The record of the run.
+  Run run = 1;
+}
+
+message ListRunsRequest {
+  // Only runs of this pmm-agent.
+  string pmm_agent_id = 1;
+  // Only runs in a final state, or only runs that are not.
+  optional bool final = 2;
+  // How many runs a page holds.
+  optional int32 page_size = 3 [(validate.rules).int32 = {
+    gte: 1
+    lte: 1000
+  }];
+  // The page to return, counted from 0.
+  optional int32 page_index = 4 [(validate.rules).int32.gte = 0];
+  // Only these runs. An id that does not exist is absent from the answer. This is how a caller asks
+  // about the runs it has open. A call with run_ids is not paged: it answers every match, and
+  // page_size and page_index must be unset.
+  repeated string run_ids = 5 [(validate.rules).repeated = {
+    max_items: 1000
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+
+message ListRunsResponse {
+  // The runs, newest first.
+  repeated Run runs = 1;
+  // How many runs match the request.
+  int32 total_items = 2;
+  // How many pages they fill.
+  int32 total_pages = 3;
+}
+
+// LogChunk is one piece of a run's output.
+message LogChunk {
+  // Counts up from 0 per run, over both streams.
+  uint32 chunk_id = 1;
+  // The stream the data was read from.
+  LogStream stream = 2;
+  // The output.
+  string data = 3;
+  // Bytes of the run's output that were dropped between the previous chunk and this one.
+  int64 dropped_before = 4;
+}
+
+message GetRunLogsRequest {
+  // The run's id.
+  string run_id = 1 [(validate.rules).string.uuid = true];
+  // The first chunk to return, counted from 0.
+  uint32 offset = 2;
+  // The most chunks to return.
+  uint32 limit = 3 [(validate.rules).uint32.lte = 1000];
+}
+
+message GetRunLogsResponse {
+  // The chunks, in the order pmm-agent read them.
+  repeated LogChunk logs = 1;
+  // True when the run is final and no chunk is left after the last one returned.
+  bool end = 2;
+}
+
+message StopRunRequest {
+  // The run's id.
+  string run_id = 1 [(validate.rules).string.uuid = true];
+}
+
+message StopRunResponse {
+  // False: the stop is held until pmm-agent reconnects, or the run was already final.
+  bool sent = 1;
+  // The record; unchanged when the run was already final.
+  Run run = 2;
+}
+
+// RunFileInfo is one file of a run's output directory.
+message RunFileInfo {
+  // The file's name.
+  string name = 1;
+  // The file's size in bytes.
+  int64 size = 2;
+}
+
+message ListRunFilesRequest {
+  // The run's id.
+  string run_id = 1 [(validate.rules).string.uuid = true];
+}
+
+// A run that wrote nothing to its output directory answers an empty list. A run pmm-agent no longer
+// knows (its keep_files_for has passed) answers NotFound.
+message ListRunFilesResponse {
+  // The files of the output directory.
+  repeated RunFileInfo files = 1;
+}
+
+message ReadRunFileRequest {
+  // The run's id.
+  string run_id = 1 [(validate.rules).string.uuid = true];
+  // The file's name, without a path.
+  string name = 2 [(validate.rules).string = {
+    min_len: 1
+    not_contains: "/"
+  }];
+  // Where in the file to start reading.
+  int64 offset = 3 [(validate.rules).int64.gte = 0];
+  // How many bytes to read: at most 2 MiB.
+  int64 length = 4 [(validate.rules).int64 = {
+    gte: 1
+    lte: 2097152
+  }];
+}
+
+message ReadRunFileResponse {
+  // The bytes read. Base64 in the gateway's JSON.
+  bytes data = 1;
+  // True when data reaches the end of the file.
+  bool eof = 2;
+}
+
+// Host is a PMM node with a pmm-agent on it.
+message Host {
+  // The node's name.
+  string node_name = 1;
+  // The node's id.
+  string node_id = 2;
+  // The id of the pmm-agent on the node.
+  string pmm_agent_id = 3;
+  // The node's address.
+  string address = 4;
+  // Whether this replica holds the pmm-agent's stream now.
+  bool connected = 5;
+  // A message from pmm-agent arrived in the last 30 seconds, or this replica is too busy to read them.
+  bool responsive = 6;
+  // A run can be started on the host now.
+  bool can_run = 7;
+  // Why a run cannot be started. Empty when it can.
+  string reason = 8;
+  // The OS user pmm-agent runs as, and so the user of every run.
+  string user = 9;
+  // Script runs are enabled on the host, by its owner.
+  bool enabled = 10;
+}
+
+message ListHostsRequest {}
+
+message ListHostsResponse {
+  // Every host with a pmm-agent.
+  repeated Host hosts = 1;
+}
+
+// ScriptsService runs programs on hosts through pmm-agent, each run at most once, and keeps a record of every run.
+service ScriptsService {
+  // StartRun creates the record of a run and hands the run to pmm-agent.
+  rpc StartRun(StartRunRequest) returns (StartRunResponse) {
+    option (google.api.http) = {
+      post: "/v1/scripts/runs"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Start a Run"
+      description: "Creates the record of a run and hands the run to pmm-agent, which executes it at most once. A second call with a run id that exists returns that record and starts nothing."
+    };
+  }
+  // GetRun returns the record of a run.
+  rpc GetRun(GetRunRequest) returns (GetRunResponse) {
+    option (google.api.http) = {get: "/v1/scripts/runs/{run_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a Run"
+      description: "Returns the record of a run. An unknown run answers NotFound with the text \"script run <id> not found\"."
+    };
+  }
+  // ListRuns returns the records of runs.
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse) {
+    option (google.api.http) = {get: "/v1/scripts/runs"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List Runs"
+      description: "Returns the records of runs, newest first, in pages. A call with run ids is not paged and returns every one of them that exists."
+    };
+  }
+  // GetRunLogs returns the stored output of a run.
+  rpc GetRunLogs(GetRunLogsRequest) returns (GetRunLogsResponse) {
+    option (google.api.http) = {get: "/v1/scripts/runs/{run_id}/logs"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get the Output of a Run"
+      description: "Returns the stored output of a run in chunks. An unknown run answers NotFound with the text \"script run <id> not found\"."
+    };
+  }
+  // StopRun asks pmm-agent to stop a run.
+  rpc StopRun(StopRunRequest) returns (StopRunResponse) {
+    option (google.api.http) = {
+      post: "/v1/scripts/runs/{run_id}:stop"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Stop a Run"
+      description: "Asks pmm-agent to stop a run. The stop is held when pmm-agent is not connected, and sent when it reconnects. An unknown run answers NotFound with the text \"script run <id> not found\"."
+    };
+  }
+  // ListRunFiles lists the files of a run's output directory.
+  rpc ListRunFiles(ListRunFilesRequest) returns (ListRunFilesResponse) {
+    option (google.api.http) = {get: "/v1/scripts/runs/{run_id}/files"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List the Files of a Run"
+      description: "Lists the files a run wrote to its output directory on the host. An unknown run answers NotFound with the text \"script run <id> not found\"."
+    };
+  }
+  // ReadRunFile reads a part of one file of a run's output directory.
+  rpc ReadRunFile(ReadRunFileRequest) returns (ReadRunFileResponse) {
+    option (google.api.http) = {get: "/v1/scripts/runs/{run_id}/files/{name}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Read a File of a Run"
+      description: "Reads at most 2 MiB of one file of a run's output directory on the host. An unknown run answers NotFound with the text \"script run <id> not found\"."
+    };
+  }
+  // ListHosts returns every host with a pmm-agent, and whether a run can be started on it.
+  rpc ListHosts(ListHostsRequest) returns (ListHostsResponse) {
+    option (google.api.http) = {get: "/v1/scripts/hosts"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List Hosts"
+      description: "Returns every host with a pmm-agent, whether a run can be started on it, and why not when it cannot."
+    };
+  }
+}

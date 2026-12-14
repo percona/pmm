@@ -1,0 +1,1536 @@
+{
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "schemes": [
+    "https",
+    "http"
+  ],
+  "swagger": "2.0",
+  "info": {
+    "title": "PMM Scripts API",
+    "version": "v1beta1"
+  },
+  "paths": {
+    "/v1/scripts/hosts": {
+      "get": {
+        "description": "Returns every host with a pmm-agent, whether a run can be started on it, and why not when it cannot.",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "List Hosts",
+        "operationId": "ListHosts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "hosts": {
+                  "description": "Every host with a pmm-agent.",
+                  "type": "array",
+                  "items": {
+                    "description": "Host is a PMM node with a pmm-agent on it.",
+                    "type": "object",
+                    "properties": {
+                      "node_name": {
+                        "description": "The node's name.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "node_id": {
+                        "description": "The node's id.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "pmm_agent_id": {
+                        "description": "The id of the pmm-agent on the node.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "address": {
+                        "description": "The node's address.",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "connected": {
+                        "description": "Whether this replica holds the pmm-agent's stream now.",
+                        "type": "boolean",
+                        "x-order": 4
+                      },
+                      "responsive": {
+                        "description": "A message from pmm-agent arrived in the last 30 seconds, or this replica is too busy to read them.",
+                        "type": "boolean",
+                        "x-order": 5
+                      },
+                      "can_run": {
+                        "description": "A run can be started on the host now.",
+                        "type": "boolean",
+                        "x-order": 6
+                      },
+                      "reason": {
+                        "description": "Why a run cannot be started. Empty when it can.",
+                        "type": "string",
+                        "x-order": 7
+                      },
+                      "user": {
+                        "description": "The OS user pmm-agent runs as, and so the user of every run.",
+                        "type": "string",
+                        "x-order": 8
+                      },
+                      "enabled": {
+                        "description": "Script runs are enabled on the host, by its owner.",
+                        "type": "boolean",
+                        "x-order": 9
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scripts/runs": {
+      "get": {
+        "description": "Returns the records of runs, newest first, in pages. A call with run ids is not paged and returns every one of them that exists.",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "List Runs",
+        "operationId": "ListRuns",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "Only runs of this pmm-agent.",
+            "name": "pmm_agent_id",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "description": "Only runs in a final state, or only runs that are not.",
+            "name": "final",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many runs a page holds.",
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "The page to return, counted from 0.",
+            "name": "page_index",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Only these runs. An id that does not exist is absent from the answer. This is how a caller asks\nabout the runs it has open. A call with run_ids is not paged: it answers every match, and\npage_size and page_index must be unset.",
+            "name": "run_ids",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "runs": {
+                  "description": "The runs, newest first.",
+                  "type": "array",
+                  "items": {
+                    "description": "Run is the record of one execution of one program on one host.",
+                    "type": "object",
+                    "properties": {
+                      "run_id": {
+                        "description": "The run's id, chosen by the caller.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "pmm_agent_id": {
+                        "description": "The pmm-agent that runs it.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "node_id": {
+                        "description": "The node that pmm-agent runs on.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "node_name": {
+                        "description": "The name of that node when the run was created.",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "state": {
+                        "description": "RunState is the state of a run. Every state after RUN_STATE_RUNNING is final: it never changes again.\n\n - RUN_STATE_PENDING: From the record's creation to the start of the process. Run.queued_at is set once pmm-agent has\naccepted the run, which then waits for a free slot; Run.reason says what it waits for.\n - RUN_STATE_RUNNING: The process is running.\n - RUN_STATE_SUCCEEDED: The process exited with code 0.\n - RUN_STATE_FAILED: The process exited with another code than 0, was killed, or reached its timeout. Run.reason\nsays which.\n - RUN_STATE_STOPPED: The run was stopped on request.\n - RUN_STATE_EXPIRED: No slot became free within start_within, so the run never started.\n - RUN_STATE_PREPARE_FAILED: A file could not be written, or the program was not found.\n - RUN_STATE_NOT_STARTED: The host cannot take the run, or refused it.\n - RUN_STATE_LOST: The outcome is not known: the start got no answer and pmm-agent does not know the run,\npmm-agent no longer has it, or pmm-agent was stopping when it ended.",
+                        "type": "string",
+                        "default": "RUN_STATE_UNSPECIFIED",
+                        "enum": [
+                          "RUN_STATE_UNSPECIFIED",
+                          "RUN_STATE_PENDING",
+                          "RUN_STATE_RUNNING",
+                          "RUN_STATE_SUCCEEDED",
+                          "RUN_STATE_FAILED",
+                          "RUN_STATE_STOPPED",
+                          "RUN_STATE_EXPIRED",
+                          "RUN_STATE_PREPARE_FAILED",
+                          "RUN_STATE_NOT_STARTED",
+                          "RUN_STATE_LOST"
+                        ],
+                        "x-order": 4
+                      },
+                      "reason": {
+                        "description": "Why the run is in this state, for a person to read.",
+                        "type": "string",
+                        "x-order": 5
+                      },
+                      "exit_code": {
+                        "description": "The exit code of the process: -1 when it did not exit by itself, or never started.\nNot set when pmm-agent reported no result for the run.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-nullable": true,
+                        "x-order": 6
+                      },
+                      "files": {
+                        "description": "What the record keeps of the run's files.",
+                        "type": "array",
+                        "items": {
+                          "description": "RunFileSummary is what a record keeps of a file: never its content, and no hash of it.",
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "description": "The file's name.",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "size": {
+                              "description": "The size of the file's content in bytes.",
+                              "type": "string",
+                              "format": "int64",
+                              "x-order": 1
+                            },
+                            "mode": {
+                              "description": "The file's mode, as it was written on the host.",
+                              "type": "integer",
+                              "format": "int64",
+                              "x-order": 2
+                            }
+                          }
+                        },
+                        "x-order": 7
+                      },
+                      "command": {
+                        "description": "The program and its arguments.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 8
+                      },
+                      "env_names": {
+                        "description": "The names of the variables the caller added to the environment. Their values are not kept.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 9
+                      },
+                      "timeout": {
+                        "description": "The time limit of the process.",
+                        "type": "string",
+                        "x-order": 10
+                      },
+                      "start_within": {
+                        "description": "How long the run may wait for a free slot before it expires.",
+                        "type": "string",
+                        "x-order": 11
+                      },
+                      "max_output_bytes": {
+                        "description": "How much output the run may produce before the rest is dropped.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 12
+                      },
+                      "keep_files_for": {
+                        "description": "How long the files of the run's output directory are kept on the host after its end.",
+                        "type": "string",
+                        "x-order": 13
+                      },
+                      "stored_bytes": {
+                        "description": "Bytes of output stored for the run.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 14
+                      },
+                      "dropped_bytes": {
+                        "description": "Bytes of output that were dropped and are not stored.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 15
+                      },
+                      "created_at": {
+                        "description": "When the record was created.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 16
+                      },
+                      "queued_at": {
+                        "description": "When pmm-agent accepted the run.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 17
+                      },
+                      "started_at": {
+                        "description": "When the process started.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 18
+                      },
+                      "finished_at": {
+                        "description": "When the run ended, as pmm-agent reported it, by the host's clock.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 19
+                      },
+                      "final_at": {
+                        "description": "When pmm-managed stored the final state, by the server's clock. Retention counts from it.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 20
+                      },
+                      "stop_requested_at": {
+                        "description": "When a stop was asked for. Set on an open run: the stop is sent, or held for the host.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 21
+                      },
+                      "agent_connected": {
+                        "description": "Whether this replica holds the pmm-agent's stream now. Nothing records since when it does not.",
+                        "type": "boolean",
+                        "x-order": 22
+                      },
+                      "output_deleted": {
+                        "description": "The cleaner removed the stored output to keep the total bound.",
+                        "type": "boolean",
+                        "x-order": 23
+                      }
+                    }
+                  },
+                  "x-order": 0
+                },
+                "total_items": {
+                  "description": "How many runs match the request.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 1
+                },
+                "total_pages": {
+                  "description": "How many pages they fill.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 2
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "description": "Creates the record of a run and hands the run to pmm-agent, which executes it at most once. A second call with a run id that exists returns that record and starts nothing.",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "Start a Run",
+        "operationId": "StartRun",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "description": "Chosen by the caller. A second call with an id that exists returns that record and starts nothing.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "pmm_agent_id": {
+                  "description": "The pmm-agent to run on. ListHosts gives the id of a host.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "files": {
+                  "description": "Files to write into the run directory, which is the program's working directory.",
+                  "type": "array",
+                  "items": {
+                    "description": "RunFile is a file written into the run directory before the start.",
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "A name without a path.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "content": {
+                        "description": "Text. Never stored on PMM Server.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "mode": {
+                        "description": "Owner bits only: 0400, 0500, 0600 or 0700 (decimal 256, 320, 384, 448). 0 means 0600.",
+                        "type": "integer",
+                        "format": "int64",
+                        "x-order": 2
+                      }
+                    }
+                  },
+                  "x-order": 2
+                },
+                "command": {
+                  "description": "The program and its arguments. They are never passed through a shell.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 3
+                },
+                "env": {
+                  "description": "Variables added to the fixed environment of the run.",
+                  "type": "array",
+                  "items": {
+                    "description": "EnvVar is a variable added to the fixed environment of a run.",
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "The variable's name.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "value": {
+                        "description": "The variable's value. Never stored on PMM Server.",
+                        "type": "string",
+                        "x-order": 1
+                      }
+                    }
+                  },
+                  "x-order": 4
+                },
+                "timeout": {
+                  "description": "The time limit of the process: at most 7 days. Not set or 0 means 24 hours.",
+                  "type": "string",
+                  "x-order": 5
+                },
+                "start_within": {
+                  "description": "How long the run may wait for a free slot: at most 24 hours. Not set or 0 means 1 hour.",
+                  "type": "string",
+                  "x-order": 6
+                },
+                "max_output_bytes": {
+                  "description": "How much output the run may produce: at most 100 MiB. 0 means 16 MiB.",
+                  "type": "string",
+                  "format": "int64",
+                  "x-order": 7
+                },
+                "keep_files_for": {
+                  "description": "How long the files of the output directory are kept after the end: at most 24 hours. Not set or 0 means 1 hour.",
+                  "type": "string",
+                  "x-order": 8
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "description": "Run is the record of one execution of one program on one host.",
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "description": "The run's id, chosen by the caller.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "pmm_agent_id": {
+                      "description": "The pmm-agent that runs it.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "node_id": {
+                      "description": "The node that pmm-agent runs on.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "node_name": {
+                      "description": "The name of that node when the run was created.",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "state": {
+                      "description": "RunState is the state of a run. Every state after RUN_STATE_RUNNING is final: it never changes again.\n\n - RUN_STATE_PENDING: From the record's creation to the start of the process. Run.queued_at is set once pmm-agent has\naccepted the run, which then waits for a free slot; Run.reason says what it waits for.\n - RUN_STATE_RUNNING: The process is running.\n - RUN_STATE_SUCCEEDED: The process exited with code 0.\n - RUN_STATE_FAILED: The process exited with another code than 0, was killed, or reached its timeout. Run.reason\nsays which.\n - RUN_STATE_STOPPED: The run was stopped on request.\n - RUN_STATE_EXPIRED: No slot became free within start_within, so the run never started.\n - RUN_STATE_PREPARE_FAILED: A file could not be written, or the program was not found.\n - RUN_STATE_NOT_STARTED: The host cannot take the run, or refused it.\n - RUN_STATE_LOST: The outcome is not known: the start got no answer and pmm-agent does not know the run,\npmm-agent no longer has it, or pmm-agent was stopping when it ended.",
+                      "type": "string",
+                      "default": "RUN_STATE_UNSPECIFIED",
+                      "enum": [
+                        "RUN_STATE_UNSPECIFIED",
+                        "RUN_STATE_PENDING",
+                        "RUN_STATE_RUNNING",
+                        "RUN_STATE_SUCCEEDED",
+                        "RUN_STATE_FAILED",
+                        "RUN_STATE_STOPPED",
+                        "RUN_STATE_EXPIRED",
+                        "RUN_STATE_PREPARE_FAILED",
+                        "RUN_STATE_NOT_STARTED",
+                        "RUN_STATE_LOST"
+                      ],
+                      "x-order": 4
+                    },
+                    "reason": {
+                      "description": "Why the run is in this state, for a person to read.",
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "exit_code": {
+                      "description": "The exit code of the process: -1 when it did not exit by itself, or never started.\nNot set when pmm-agent reported no result for the run.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-nullable": true,
+                      "x-order": 6
+                    },
+                    "files": {
+                      "description": "What the record keeps of the run's files.",
+                      "type": "array",
+                      "items": {
+                        "description": "RunFileSummary is what a record keeps of a file: never its content, and no hash of it.",
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "The file's name.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "size": {
+                            "description": "The size of the file's content in bytes.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 1
+                          },
+                          "mode": {
+                            "description": "The file's mode, as it was written on the host.",
+                            "type": "integer",
+                            "format": "int64",
+                            "x-order": 2
+                          }
+                        }
+                      },
+                      "x-order": 7
+                    },
+                    "command": {
+                      "description": "The program and its arguments.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 8
+                    },
+                    "env_names": {
+                      "description": "The names of the variables the caller added to the environment. Their values are not kept.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 9
+                    },
+                    "timeout": {
+                      "description": "The time limit of the process.",
+                      "type": "string",
+                      "x-order": 10
+                    },
+                    "start_within": {
+                      "description": "How long the run may wait for a free slot before it expires.",
+                      "type": "string",
+                      "x-order": 11
+                    },
+                    "max_output_bytes": {
+                      "description": "How much output the run may produce before the rest is dropped.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 12
+                    },
+                    "keep_files_for": {
+                      "description": "How long the files of the run's output directory are kept on the host after its end.",
+                      "type": "string",
+                      "x-order": 13
+                    },
+                    "stored_bytes": {
+                      "description": "Bytes of output stored for the run.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 14
+                    },
+                    "dropped_bytes": {
+                      "description": "Bytes of output that were dropped and are not stored.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 15
+                    },
+                    "created_at": {
+                      "description": "When the record was created.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 16
+                    },
+                    "queued_at": {
+                      "description": "When pmm-agent accepted the run.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 17
+                    },
+                    "started_at": {
+                      "description": "When the process started.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 18
+                    },
+                    "finished_at": {
+                      "description": "When the run ended, as pmm-agent reported it, by the host's clock.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 19
+                    },
+                    "final_at": {
+                      "description": "When pmm-managed stored the final state, by the server's clock. Retention counts from it.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 20
+                    },
+                    "stop_requested_at": {
+                      "description": "When a stop was asked for. Set on an open run: the stop is sent, or held for the host.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 21
+                    },
+                    "agent_connected": {
+                      "description": "Whether this replica holds the pmm-agent's stream now. Nothing records since when it does not.",
+                      "type": "boolean",
+                      "x-order": 22
+                    },
+                    "output_deleted": {
+                      "description": "The cleaner removed the stored output to keep the total bound.",
+                      "type": "boolean",
+                      "x-order": 23
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scripts/runs/{run_id}": {
+      "get": {
+        "description": "Returns the record of a run. An unknown run answers NotFound with the text \"script run \u003cid\u003e not found\".",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "Get a Run",
+        "operationId": "GetRun",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The run's id.",
+            "name": "run_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "description": "Run is the record of one execution of one program on one host.",
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "description": "The run's id, chosen by the caller.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "pmm_agent_id": {
+                      "description": "The pmm-agent that runs it.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "node_id": {
+                      "description": "The node that pmm-agent runs on.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "node_name": {
+                      "description": "The name of that node when the run was created.",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "state": {
+                      "description": "RunState is the state of a run. Every state after RUN_STATE_RUNNING is final: it never changes again.\n\n - RUN_STATE_PENDING: From the record's creation to the start of the process. Run.queued_at is set once pmm-agent has\naccepted the run, which then waits for a free slot; Run.reason says what it waits for.\n - RUN_STATE_RUNNING: The process is running.\n - RUN_STATE_SUCCEEDED: The process exited with code 0.\n - RUN_STATE_FAILED: The process exited with another code than 0, was killed, or reached its timeout. Run.reason\nsays which.\n - RUN_STATE_STOPPED: The run was stopped on request.\n - RUN_STATE_EXPIRED: No slot became free within start_within, so the run never started.\n - RUN_STATE_PREPARE_FAILED: A file could not be written, or the program was not found.\n - RUN_STATE_NOT_STARTED: The host cannot take the run, or refused it.\n - RUN_STATE_LOST: The outcome is not known: the start got no answer and pmm-agent does not know the run,\npmm-agent no longer has it, or pmm-agent was stopping when it ended.",
+                      "type": "string",
+                      "default": "RUN_STATE_UNSPECIFIED",
+                      "enum": [
+                        "RUN_STATE_UNSPECIFIED",
+                        "RUN_STATE_PENDING",
+                        "RUN_STATE_RUNNING",
+                        "RUN_STATE_SUCCEEDED",
+                        "RUN_STATE_FAILED",
+                        "RUN_STATE_STOPPED",
+                        "RUN_STATE_EXPIRED",
+                        "RUN_STATE_PREPARE_FAILED",
+                        "RUN_STATE_NOT_STARTED",
+                        "RUN_STATE_LOST"
+                      ],
+                      "x-order": 4
+                    },
+                    "reason": {
+                      "description": "Why the run is in this state, for a person to read.",
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "exit_code": {
+                      "description": "The exit code of the process: -1 when it did not exit by itself, or never started.\nNot set when pmm-agent reported no result for the run.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-nullable": true,
+                      "x-order": 6
+                    },
+                    "files": {
+                      "description": "What the record keeps of the run's files.",
+                      "type": "array",
+                      "items": {
+                        "description": "RunFileSummary is what a record keeps of a file: never its content, and no hash of it.",
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "The file's name.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "size": {
+                            "description": "The size of the file's content in bytes.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 1
+                          },
+                          "mode": {
+                            "description": "The file's mode, as it was written on the host.",
+                            "type": "integer",
+                            "format": "int64",
+                            "x-order": 2
+                          }
+                        }
+                      },
+                      "x-order": 7
+                    },
+                    "command": {
+                      "description": "The program and its arguments.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 8
+                    },
+                    "env_names": {
+                      "description": "The names of the variables the caller added to the environment. Their values are not kept.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 9
+                    },
+                    "timeout": {
+                      "description": "The time limit of the process.",
+                      "type": "string",
+                      "x-order": 10
+                    },
+                    "start_within": {
+                      "description": "How long the run may wait for a free slot before it expires.",
+                      "type": "string",
+                      "x-order": 11
+                    },
+                    "max_output_bytes": {
+                      "description": "How much output the run may produce before the rest is dropped.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 12
+                    },
+                    "keep_files_for": {
+                      "description": "How long the files of the run's output directory are kept on the host after its end.",
+                      "type": "string",
+                      "x-order": 13
+                    },
+                    "stored_bytes": {
+                      "description": "Bytes of output stored for the run.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 14
+                    },
+                    "dropped_bytes": {
+                      "description": "Bytes of output that were dropped and are not stored.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 15
+                    },
+                    "created_at": {
+                      "description": "When the record was created.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 16
+                    },
+                    "queued_at": {
+                      "description": "When pmm-agent accepted the run.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 17
+                    },
+                    "started_at": {
+                      "description": "When the process started.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 18
+                    },
+                    "finished_at": {
+                      "description": "When the run ended, as pmm-agent reported it, by the host's clock.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 19
+                    },
+                    "final_at": {
+                      "description": "When pmm-managed stored the final state, by the server's clock. Retention counts from it.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 20
+                    },
+                    "stop_requested_at": {
+                      "description": "When a stop was asked for. Set on an open run: the stop is sent, or held for the host.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 21
+                    },
+                    "agent_connected": {
+                      "description": "Whether this replica holds the pmm-agent's stream now. Nothing records since when it does not.",
+                      "type": "boolean",
+                      "x-order": 22
+                    },
+                    "output_deleted": {
+                      "description": "The cleaner removed the stored output to keep the total bound.",
+                      "type": "boolean",
+                      "x-order": 23
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scripts/runs/{run_id}/files": {
+      "get": {
+        "description": "Lists the files a run wrote to its output directory on the host. An unknown run answers NotFound with the text \"script run \u003cid\u003e not found\".",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "List the Files of a Run",
+        "operationId": "ListRunFiles",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The run's id.",
+            "name": "run_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "A run that wrote nothing to its output directory answers an empty list. A run pmm-agent no longer\nknows (its keep_files_for has passed) answers NotFound.",
+              "type": "object",
+              "properties": {
+                "files": {
+                  "description": "The files of the output directory.",
+                  "type": "array",
+                  "items": {
+                    "description": "RunFileInfo is one file of a run's output directory.",
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "The file's name.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "size": {
+                        "description": "The file's size in bytes.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 1
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scripts/runs/{run_id}/files/{name}": {
+      "get": {
+        "description": "Reads at most 2 MiB of one file of a run's output directory on the host. An unknown run answers NotFound with the text \"script run \u003cid\u003e not found\".",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "Read a File of a Run",
+        "operationId": "ReadRunFile",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The run's id.",
+            "name": "run_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "The file's name, without a path.",
+            "name": "name",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Where in the file to start reading.",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "How many bytes to read: at most 2 MiB.",
+            "name": "length",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "description": "The bytes read. Base64 in the gateway's JSON.",
+                  "type": "string",
+                  "format": "byte",
+                  "x-order": 0
+                },
+                "eof": {
+                  "description": "True when data reaches the end of the file.",
+                  "type": "boolean",
+                  "x-order": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scripts/runs/{run_id}/logs": {
+      "get": {
+        "description": "Returns the stored output of a run in chunks. An unknown run answers NotFound with the text \"script run \u003cid\u003e not found\".",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "Get the Output of a Run",
+        "operationId": "GetRunLogs",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The run's id.",
+            "name": "run_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "The first chunk to return, counted from 0.",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "The most chunks to return.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "logs": {
+                  "description": "The chunks, in the order pmm-agent read them.",
+                  "type": "array",
+                  "items": {
+                    "description": "LogChunk is one piece of a run's output.",
+                    "type": "object",
+                    "properties": {
+                      "chunk_id": {
+                        "description": "Counts up from 0 per run, over both streams.",
+                        "type": "integer",
+                        "format": "int64",
+                        "x-order": 0
+                      },
+                      "stream": {
+                        "description": "LogStream is the output stream a chunk of output was read from.",
+                        "type": "string",
+                        "default": "LOG_STREAM_UNSPECIFIED",
+                        "enum": [
+                          "LOG_STREAM_UNSPECIFIED",
+                          "LOG_STREAM_STDOUT",
+                          "LOG_STREAM_STDERR"
+                        ],
+                        "x-order": 1
+                      },
+                      "data": {
+                        "description": "The output.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "dropped_before": {
+                        "description": "Bytes of the run's output that were dropped between the previous chunk and this one.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 0
+                },
+                "end": {
+                  "description": "True when the run is final and no chunk is left after the last one returned.",
+                  "type": "boolean",
+                  "x-order": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scripts/runs/{run_id}:stop": {
+      "post": {
+        "description": "Asks pmm-agent to stop a run. The stop is held when pmm-agent is not connected, and sent when it reconnects. An unknown run answers NotFound with the text \"script run \u003cid\u003e not found\".",
+        "tags": [
+          "ScriptsService"
+        ],
+        "summary": "Stop a Run",
+        "operationId": "StopRun",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The run's id.",
+            "name": "run_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "sent": {
+                  "description": "False: the stop is held until pmm-agent reconnects, or the run was already final.",
+                  "type": "boolean",
+                  "x-order": 0
+                },
+                "run": {
+                  "description": "Run is the record of one execution of one program on one host.",
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "description": "The run's id, chosen by the caller.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "pmm_agent_id": {
+                      "description": "The pmm-agent that runs it.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "node_id": {
+                      "description": "The node that pmm-agent runs on.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "node_name": {
+                      "description": "The name of that node when the run was created.",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "state": {
+                      "description": "RunState is the state of a run. Every state after RUN_STATE_RUNNING is final: it never changes again.\n\n - RUN_STATE_PENDING: From the record's creation to the start of the process. Run.queued_at is set once pmm-agent has\naccepted the run, which then waits for a free slot; Run.reason says what it waits for.\n - RUN_STATE_RUNNING: The process is running.\n - RUN_STATE_SUCCEEDED: The process exited with code 0.\n - RUN_STATE_FAILED: The process exited with another code than 0, was killed, or reached its timeout. Run.reason\nsays which.\n - RUN_STATE_STOPPED: The run was stopped on request.\n - RUN_STATE_EXPIRED: No slot became free within start_within, so the run never started.\n - RUN_STATE_PREPARE_FAILED: A file could not be written, or the program was not found.\n - RUN_STATE_NOT_STARTED: The host cannot take the run, or refused it.\n - RUN_STATE_LOST: The outcome is not known: the start got no answer and pmm-agent does not know the run,\npmm-agent no longer has it, or pmm-agent was stopping when it ended.",
+                      "type": "string",
+                      "default": "RUN_STATE_UNSPECIFIED",
+                      "enum": [
+                        "RUN_STATE_UNSPECIFIED",
+                        "RUN_STATE_PENDING",
+                        "RUN_STATE_RUNNING",
+                        "RUN_STATE_SUCCEEDED",
+                        "RUN_STATE_FAILED",
+                        "RUN_STATE_STOPPED",
+                        "RUN_STATE_EXPIRED",
+                        "RUN_STATE_PREPARE_FAILED",
+                        "RUN_STATE_NOT_STARTED",
+                        "RUN_STATE_LOST"
+                      ],
+                      "x-order": 4
+                    },
+                    "reason": {
+                      "description": "Why the run is in this state, for a person to read.",
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "exit_code": {
+                      "description": "The exit code of the process: -1 when it did not exit by itself, or never started.\nNot set when pmm-agent reported no result for the run.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-nullable": true,
+                      "x-order": 6
+                    },
+                    "files": {
+                      "description": "What the record keeps of the run's files.",
+                      "type": "array",
+                      "items": {
+                        "description": "RunFileSummary is what a record keeps of a file: never its content, and no hash of it.",
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "The file's name.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "size": {
+                            "description": "The size of the file's content in bytes.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 1
+                          },
+                          "mode": {
+                            "description": "The file's mode, as it was written on the host.",
+                            "type": "integer",
+                            "format": "int64",
+                            "x-order": 2
+                          }
+                        }
+                      },
+                      "x-order": 7
+                    },
+                    "command": {
+                      "description": "The program and its arguments.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 8
+                    },
+                    "env_names": {
+                      "description": "The names of the variables the caller added to the environment. Their values are not kept.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 9
+                    },
+                    "timeout": {
+                      "description": "The time limit of the process.",
+                      "type": "string",
+                      "x-order": 10
+                    },
+                    "start_within": {
+                      "description": "How long the run may wait for a free slot before it expires.",
+                      "type": "string",
+                      "x-order": 11
+                    },
+                    "max_output_bytes": {
+                      "description": "How much output the run may produce before the rest is dropped.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 12
+                    },
+                    "keep_files_for": {
+                      "description": "How long the files of the run's output directory are kept on the host after its end.",
+                      "type": "string",
+                      "x-order": 13
+                    },
+                    "stored_bytes": {
+                      "description": "Bytes of output stored for the run.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 14
+                    },
+                    "dropped_bytes": {
+                      "description": "Bytes of output that were dropped and are not stored.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 15
+                    },
+                    "created_at": {
+                      "description": "When the record was created.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 16
+                    },
+                    "queued_at": {
+                      "description": "When pmm-agent accepted the run.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 17
+                    },
+                    "started_at": {
+                      "description": "When the process started.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 18
+                    },
+                    "finished_at": {
+                      "description": "When the run ended, as pmm-agent reported it, by the host's clock.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 19
+                    },
+                    "final_at": {
+                      "description": "When pmm-managed stored the final state, by the server's clock. Retention counts from it.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 20
+                    },
+                    "stop_requested_at": {
+                      "description": "When a stop was asked for. Set on an open run: the stop is sent, or held for the host.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 21
+                    },
+                    "agent_connected": {
+                      "description": "Whether this replica holds the pmm-agent's stream now. Nothing records since when it does not.",
+                      "type": "boolean",
+                      "x-order": 22
+                    },
+                    "output_deleted": {
+                      "description": "The cleaner removed the stored output to keep the total bound.",
+                      "type": "boolean",
+                      "x-order": 23
+                    }
+                  },
+                  "x-order": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "description": "ScriptsService runs programs on hosts through pmm-agent, each run at most once, and keeps a record of every run.",
+      "name": "ScriptsService"
+    }
+  ]
+}
