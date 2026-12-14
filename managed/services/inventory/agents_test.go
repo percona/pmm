@@ -2249,3 +2249,67 @@ func TestAddAgentConnectionCheck(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+func TestChangeAgentRTACredentials(t *testing.T) {
+	// Adds a PostgreSQL service with a postgres_exporter and an RTA agent with the given credentials,
+	// changes the exporter's password and returns the RTA agent afterwards.
+	run := func(t *testing.T, rtaUsername, rtaPassword string) *models.Agent {
+		t.Helper()
+
+		ss, as, _, teardown, ctx, _ := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000005").Return(true)
+		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, "00000000-0000-4000-8000-000000000005").Times(2)
+
+		pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{RunsOnNodeId: models.PMMServerNodeID})
+		require.NoError(t, err)
+		service, err := ss.AddPostgreSQL(ctx, &models.AddDBMSServiceParams{
+			ServiceName: "test-postgres",
+			NodeID:      models.PMMServerNodeID,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(5432)),
+		})
+		require.NoError(t, err)
+		exporter, err := as.AddPostgresExporter(ctx, &inventoryv1.AddPostgresExporterParams{
+			PmmAgentId:          pmmAgent.GetPmmAgent().AgentId,
+			ServiceId:           service.ServiceId,
+			Username:            "username",
+			Password:            "old-password",
+			SkipConnectionCheck: true,
+		})
+		require.NoError(t, err)
+		rta, err := models.CreateAgent(as.db.Querier, models.RTAPostgreSQLAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.GetPmmAgent().AgentId,
+			ServiceID:  service.ServiceId,
+			Username:   rtaUsername,
+			Password:   rtaPassword,
+			Disabled:   true,
+		})
+		require.NoError(t, err)
+
+		_, err = as.ChangePostgresExporter(ctx, exporter.GetPostgresExporter().AgentId, &inventoryv1.ChangePostgresExporterParams{
+			Password:            new("new-password"),
+			SkipConnectionCheck: new(true),
+		})
+		require.NoError(t, err)
+
+		rta, err = models.FindAgentByID(as.db.Querier, rta.AgentID)
+		require.NoError(t, err)
+
+		return rta
+	}
+
+	t.Run("CopiedCredentialsFollow", func(t *testing.T) {
+		// Starting a session copied the exporter's credentials into the RTA agent.
+		rta := run(t, "username", "old-password")
+		assert.Equal(t, "new-password", rta.Password.Reveal())
+	})
+
+	t.Run("OwnCredentialsStay", func(t *testing.T) {
+		// Added with pmm-admin inventory add agent and a user of its own.
+		rta := run(t, "rta", "rta-password")
+		assert.Equal(t, "rta", rta.Username.Reveal())
+		assert.Equal(t, "rta-password", rta.Password.Reveal())
+	})
+}
