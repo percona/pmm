@@ -424,6 +424,26 @@ func TestSetDebugRedactsAnAuthorizationWithoutAScheme(t *testing.T) {
 	assert.NotContains(t, got.log, secret)
 }
 
+// TestSetDebugRedactsHeadersInAnyCase covers a header which was not set through http.Header.Set.
+func TestSetDebugRedactsHeadersInAnyCase(t *testing.T) {
+	t.Parallel()
+
+	got := exchange{requestHeader: http.Header{"authorization": {"Bearer " + secret}}, responseBody: `{}`}.run(t)
+
+	assert.Contains(t, got.log, "authorization: Bearer ***\n")
+	assert.NotContains(t, got.log, secret)
+}
+
+func TestSetDebugLogsAnEmptyJSONBody(t *testing.T) {
+	t.Parallel()
+
+	got := exchange{responseChunked: true}.run(t)
+
+	require.NotContains(t, got.log, "Content-Length:", "the test server is expected to send no length")
+	assert.Contains(t, got.log, "HTTP/1.1 200 OK\n")
+	assert.NotContains(t, got.log, "omitted", "an empty body is not an invalid one")
+}
+
 // TestSetDebugLogsAResponseOfUnknownLength covers a chunked response, which is what nginx makes
 // of one it compresses.
 func TestSetDebugLogsAResponseOfUnknownLength(t *testing.T) {
@@ -570,6 +590,73 @@ func TestSetDebugLeavesOtherRequestBodiesAlone(t *testing.T) {
 	assert.Contains(t, log.String(), "POST /v1/dump HTTP/1.1\n")
 	assert.Contains(t, log.String(), "(application/zip body omitted)")
 	assert.NotContains(t, log.String(), secret)
+}
+
+// closeRecorder is a body which records that it was closed.
+type closeRecorder struct {
+	io.ReadCloser
+
+	closed bool
+}
+
+func (r *closeRecorder) Close() error {
+	r.closed = true
+
+	return r.ReadCloser.Close()
+}
+
+// roundTripOver sends a JSON request with body through a debug transport put over next.
+func roundTripOver(t *testing.T, next roundTripperFunc, body io.Reader) *http.Request {
+	t.Helper()
+
+	rt := httptransport.New("pmm-server:8443", "/", []string{"https"})
+	rt.Transport = next
+	SetDebug(rt, &logRecorder{}, true)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://pmm-server:8443/v1/inventory/services", body)
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := rt.Transport.RoundTrip(req)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+
+	return req
+}
+
+// noContent answers a request the way a server with nothing to say does.
+func noContent(*http.Request) (*http.Response, error) {
+	return &http.Response{Status: "204 No Content", StatusCode: http.StatusNoContent, Proto: "HTTP/1.1", Body: http.NoBody}, nil
+}
+
+// TestSetDebugClosesTheRequestBodyItReplaces checks the body the transport below never gets to see.
+func TestSetDebugClosesTheRequestBodyItReplaces(t *testing.T) {
+	t.Parallel()
+
+	body := &closeRecorder{ReadCloser: io.NopCloser(strings.NewReader(`{"password":"` + secret + `"}`))}
+
+	roundTripOver(t, noContent, body)
+
+	assert.True(t, body.closed, "a transport has to close the request body")
+}
+
+func TestSetDebugPassesOnARequestWithoutABody(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]io.Reader{"no body": nil, "http.NoBody": http.NoBody} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var passedOn *http.Request
+			req := roundTripOver(t, func(req *http.Request) (*http.Response, error) {
+				passedOn = req
+
+				return noContent(req)
+			}, body)
+
+			assert.Same(t, req, passedOn, "a request with nothing to log has to be passed on as it is")
+		})
+	}
 }
 
 func TestSetDebugLogsAFailedRequest(t *testing.T) {
