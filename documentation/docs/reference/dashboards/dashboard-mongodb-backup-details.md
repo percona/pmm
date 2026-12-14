@@ -121,7 +121,7 @@ Tracking duration trends also helps you schedule maintenance windows accurately.
 
 ## PBM agent versions
 
-Shows which version of the PBM agent each node runs, across the environments and clusters that you select in the filters. Available starting with PMM 3.12.0.
+Shows which version of the PBM agent each node runs, across the environments and clusters that you select in the filters. Available starting with PMM 3.13.0.
 
 The section is collapsed when you open the dashboard. Expand it to find the agents that are behind and the nodes to upgrade.
 
