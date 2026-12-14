@@ -20,7 +20,7 @@ import { governanceErrorMessage } from '../aiAgents.utils';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import { AdminOnly, Section } from '../shared/components';
 import {
-  formatAgo,
+  formatAgoShort,
   formatCount,
   formatDateTime,
   formatUsd,
@@ -104,7 +104,9 @@ export const AgentPeople: FC<{ agent: InventoryAgent }> = ({ agent }) => {
       header: M.columns.lastSeen,
       render: (m) =>
         m.lastSeen ? (
-          formatAgo(m.lastSeen)
+          <Tooltip title={formatDateTime(m.lastSeen)}>
+            <span>{formatAgoShort(m.lastSeen)}</span>
+          </Tooltip>
         ) : (
           <Tooltip title={M.notSeen}>
             <span>—</span>
