@@ -533,6 +533,7 @@ If you need to remove MongoDB service from PMM, follow these steps:
 
 - [`pmm-admin add mongodb`](../../../use/commands/pmm-admin/add.md)
 - [Troubleshooting connection difficulties]
+- [Monitor Percona Search for MongoDB](mongodb-search.md)
 
 [MongoDB]: https://www.mongodb.com/
 [Percona Server for MongoDB]: https://docs.percona.com/percona-server-for-mongodb/

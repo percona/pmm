@@ -200,7 +200,9 @@ nav:
                   - MySQL:
                       - Connect MySQL: install-pmm/install-pmm-client/connect-database/mysql/mysql.md
                       - Running custom queries: install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md
-                  - MongoDB: install-pmm/install-pmm-client/connect-database/mongodb.md
+                  - MongoDB:
+                      - Connect MongoDB: install-pmm/install-pmm-client/connect-database/mongodb.md
+                      - Monitor Percona Search for MongoDB: install-pmm/install-pmm-client/connect-database/mongodb-search.md
                   - PostgreSQL: install-pmm/install-pmm-client/connect-database/postgresql.md
                   - Valkey/Redis: install-pmm/install-pmm-client/connect-database/valkey-redis.md
               - Cloud services monitoring:
@@ -581,6 +583,8 @@ nav:
               - reference/dashboards/dashboard-mongodb-wiredtiger-details.md
               - reference/dashboards/dashboard-mongodb-backup-details.md
               - reference/dashboards/dashboard-mongodb-clustersync-details.md
+              - reference/dashboards/dashboard-mongodb-search-health.md
+              - reference/dashboards/dashboard-mongodb-search-details.md
           - PostgreSQL dashboards:
               - reference/dashboards/dashboard-postgresql-instance-summary.md
               - reference/dashboards/dashboard-postgresql-instances-compare.md
