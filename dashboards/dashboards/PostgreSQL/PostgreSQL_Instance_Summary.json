@@ -5736,22 +5736,19 @@
         "type": "query"
       },
       {
-        "current": {
-          "text": "4d31b650-081a-44d6-88fd-33cf3e10b3b6",
-          "value": "4d31b650-081a-44d6-88fd-33cf3e10b3b6"
-        },
-        "definition": "label_values(pg_up{service_name=\"$service_name\"},service_id)",
+        "current": {},
+        "definition": "query_result(topk(1, max by (service_id) (tlast_over_time(up{service_name=\"$service_name\"}[1d] @ now()))))",
         "hide": 2,
         "label": "Service ID",
         "name": "service_id",
         "options": [],
         "query": {
-          "qryType": 1,
-          "query": "label_values(pg_up{service_name=\"$service_name\"},service_id)",
+          "query": "query_result(topk(1, max by (service_id) (tlast_over_time(up{service_name=\"$service_name\"}[1d] @ now()))))",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "refresh": 1,
-        "regex": "",
+        "refresh": 2,
+        "regex": "/service_id=\"([^\"]+)\"/",
+        "skipUrlSync": true,
         "type": "query"
       }
     ]
