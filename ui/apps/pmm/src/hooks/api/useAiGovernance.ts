@@ -9,11 +9,13 @@ import {
   listGovernedAgents,
   getHarnessOptions,
   getIncidents,
+  listAgentMembers,
   removeAgent,
   listIdentities,
   rejectIdentity,
   setAgentBudget,
   setAgentPromptVersion,
+  setMemberBlocked,
   unblockAgent,
 } from 'api/aiGovernance';
 import type {
@@ -30,6 +32,7 @@ export const AI_GOVERNANCE_KEYS = {
   allAudit: ['aiGovernance:listAudit'] as const,
   audit: (limit: number) => ['aiGovernance:listAudit', { limit }] as const,
   identities: ['aiGovernance:listIdentities'] as const,
+  members: (name: string) => ['aiGovernance:listMembers', { name }] as const,
 };
 
 export const useGovernedAgents = () =>
@@ -97,6 +100,24 @@ export const useAgentAction = () => {
       }
     },
     onSettled: () => invalidate(AI_GOVERNANCE_KEYS.agents),
+  });
+};
+
+export const useAgentMembers = (name: string) =>
+  useQuery({
+    queryKey: AI_GOVERNANCE_KEYS.members(name),
+    queryFn: () => listAgentMembers(name),
+    refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
+  });
+
+export const useMemberAction = (name: string) => {
+  const invalidate = useInvalidate();
+
+  return useMutation({
+    mutationKey: ['aiGovernance:memberAction'],
+    mutationFn: (vars: { email: string; blocked: boolean }) =>
+      setMemberBlocked(name, vars.email, vars.blocked),
+    onSettled: () => invalidate(AI_GOVERNANCE_KEYS.members(name)),
   });
 };
 

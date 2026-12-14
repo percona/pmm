@@ -128,6 +128,27 @@ export interface IncidentReport {
   notes: string[];
 }
 
+/** A person who works through a shared agent with a gateway key of their own. */
+export interface AgentMember {
+  email: string;
+  blocked: boolean;
+  hasKey: boolean;
+  /** Epoch ms of their last telemetry, or null when PMM has none from the last `days`. */
+  lastSeen: number | null;
+  sessions: number;
+  costUsd: number | null;
+  changedBy: string;
+  changedAt: number | null;
+}
+
+export interface AgentMembers {
+  agentBlocked: boolean;
+  days: number;
+  people: AgentMember[];
+  /** Set when part of the list could not be read. */
+  note: string;
+}
+
 export interface AgentChangeResult {
   /** "ok", or the LLM gateway's error when it did not apply the change. */
   gateway: string;

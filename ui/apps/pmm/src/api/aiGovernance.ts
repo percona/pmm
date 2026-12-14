@@ -1,5 +1,6 @@
 import type {
   AgentChangeResult,
+  AgentMembers,
   AgentRemoveResult,
   Approval,
   ApprovalDecision,
@@ -167,6 +168,53 @@ const postAgentChange = async (
 export const blockAgent = (name: string) => postAgentChange(name, 'block');
 
 export const unblockAgent = (name: string) => postAgentChange(name, 'unblock');
+
+interface RawMember {
+  email: string;
+  blocked?: boolean;
+  has_key?: boolean;
+  last_seen?: string | null;
+  sessions?: number;
+  cost_usd?: number | null;
+  changed_by?: string;
+  changed_at?: string | null;
+}
+
+const toMs = (t?: string | null): number | null => (t ? Date.parse(t) : null);
+
+export const listAgentMembers = async (name: string): Promise<AgentMembers> => {
+  const res = await aiGovernanceApi.get<{
+    agent_blocked?: boolean;
+    days?: number;
+    people?: RawMember[];
+    note?: string;
+  }>(agentUrl(name, 'members'));
+  return {
+    agentBlocked: !!res.data.agent_blocked,
+    days: res.data.days ?? 30,
+    note: res.data.note ?? '',
+    people: (res.data.people ?? []).map((m) => ({
+      email: m.email,
+      blocked: !!m.blocked,
+      hasKey: !!m.has_key,
+      lastSeen: toMs(m.last_seen),
+      sessions: m.sessions ?? 0,
+      costUsd: m.cost_usd ?? null,
+      changedBy: m.changed_by ?? '',
+      changedAt: toMs(m.changed_at),
+    })),
+  };
+};
+
+export const setMemberBlocked = (
+  name: string,
+  email: string,
+  blocked: boolean
+) =>
+  postAgentChange(
+    name,
+    `members/${encodeURIComponent(email)}/${blocked ? 'block' : 'unblock'}`
+  );
 
 export const setAgentBudget = (name: string, maxBudget: number) =>
   postAgentChange(name, 'budget', { max_budget: maxBudget });

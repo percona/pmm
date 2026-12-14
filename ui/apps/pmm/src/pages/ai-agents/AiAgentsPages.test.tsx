@@ -69,6 +69,8 @@ const api = vi.hoisted(() => ({
   removeAgent: vi.fn(),
   adoptIdentity: vi.fn(),
   rejectIdentity: vi.fn(),
+  listAgentMembers: vi.fn(),
+  setMemberBlocked: vi.fn(),
 }));
 
 const cp = vi.hoisted(() => ({
@@ -454,6 +456,34 @@ beforeEach(() => {
     harnesses: [{ id: 'openai-sdk', name: 'OpenAI-compatible SDK' }],
     models: [],
   });
+  api.listAgentMembers.mockResolvedValue({
+    agentBlocked: false,
+    days: 30,
+    note: '',
+    people: [
+      {
+        email: 'maria@example.com',
+        blocked: false,
+        hasKey: true,
+        lastSeen: Date.now() - 60_000,
+        sessions: 3,
+        costUsd: 1.5,
+        changedBy: '',
+        changedAt: null,
+      },
+      {
+        email: 'joe@example.com',
+        blocked: true,
+        hasKey: false,
+        lastSeen: null,
+        sessions: 0,
+        costUsd: null,
+        changedBy: 'admin',
+        changedAt: Date.now(),
+      },
+    ],
+  });
+  api.setMemberBlocked.mockResolvedValue({ gateway: 'ok' });
   cp.listInventory.mockResolvedValue(INVENTORY);
   cp.claimAgent.mockResolvedValue(undefined);
   cp.listDataActions.mockResolvedValue(DATA_ACTIONS);
@@ -737,6 +767,52 @@ describe('Agent detail', () => {
     await waitFor(() =>
       expect(api.setAgentBudget).toHaveBeenCalledWith('sql-analyst', 30)
     );
+  });
+
+  it('lists the people of an agent and blocks or unblocks one of them', async () => {
+    renderAt('/ai-agents/agents/sql-analyst?tab=people');
+
+    const table = await screen.findByTestId('ai-people-table');
+    expect(
+      await within(table).findByText('maria@example.com')
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByText(AgentMessages.people.status.active)
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByText(AgentMessages.people.status.blocked)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('ai-people-block-maria@example.com'));
+    await waitFor(() =>
+      expect(api.setMemberBlocked).toHaveBeenCalledWith(
+        'sql-analyst',
+        'maria@example.com',
+        true
+      )
+    );
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      AgentMessages.people.blockedDone('maria@example.com'),
+      { variant: 'success' }
+    );
+
+    fireEvent.click(screen.getByTestId('ai-people-unblock-joe@example.com'));
+    await waitFor(() =>
+      expect(api.setMemberBlocked).toHaveBeenCalledWith(
+        'sql-analyst',
+        'joe@example.com',
+        false
+      )
+    );
+  });
+
+  it('asks to add an observed agent before people can be blocked', async () => {
+    api.listGovernedAgents.mockResolvedValue([]);
+    renderAt('/ai-agents/agents/sql-analyst?tab=people');
+
+    expect(
+      await screen.findByTestId('ai-people-not-governed')
+    ).toBeInTheDocument();
   });
 
   it('grants database tools to a governed agent', async () => {

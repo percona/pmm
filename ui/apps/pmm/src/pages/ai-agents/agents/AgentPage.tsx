@@ -57,8 +57,16 @@ import { Shared } from '../shared/shared.messages';
 import { KpiGrid, KpiTile, SimpleTable } from '../shared/Tiles';
 import { Messages } from './agent.messages';
 import { AgentControls } from './AgentControls';
+import { AgentPeople } from './AgentPeople';
 
-const TABS = ['activity', 'controls', 'data', 'rca', 'identity'] as const;
+const TABS = [
+  'activity',
+  'controls',
+  'people',
+  'data',
+  'rca',
+  'identity',
+] as const;
 
 type AgentTab = (typeof TABS)[number];
 
@@ -513,6 +521,7 @@ export const AgentPage: FC = () => {
             />
             {tab === 'activity' && <Activity agent={agent} />}
             {tab === 'controls' && <AgentControls agent={agent} />}
+            {tab === 'people' && <AgentPeople agent={agent} />}
             {tab === 'data' && <DataAccess agent={agent} />}
             {tab === 'rca' && <RcaTab agent={agent.name} />}
             {tab === 'identity' && <Identity agent={agent} />}

@@ -31,6 +31,7 @@ export const Messages = {
   tabs: {
     activity: 'Activity',
     controls: 'Controls',
+    people: 'People',
     data: 'Data access',
     rca: 'Root cause',
     identity: 'Identity',
@@ -96,6 +97,39 @@ export const Messages = {
     remove: 'Remove agent',
     notInGovernance:
       'PMM has no gateway or database settings for this agent yet.',
+  },
+  people: {
+    title: 'People',
+    subtitle: (days: number) =>
+      `Everyone who worked through this agent in the last ${days} days. Each person has their own gateway key, so you can block one person and leave the agent and everyone else working.`,
+    columns: {
+      person: 'Person',
+      lastSeen: 'Last seen',
+      sessions: 'Sessions',
+      cost: 'Cost',
+      status: 'Status',
+    },
+    status: {
+      active: 'Active',
+      noKey: 'No key yet',
+      blocked: 'Blocked',
+      agentBlocked: 'Agent blocked',
+    },
+    notSeen: 'No telemetry from this person in this period',
+    block: 'Block',
+    unblock: 'Unblock',
+    blockedBy: (who: string, when: string) => `Blocked by ${who}, ${when}`,
+    blockedDone: (email: string) =>
+      `${email} is blocked: the gateway refuses their calls`,
+    unblockedDone: (email: string) => `${email} is unblocked`,
+    gatewayFailed: (gateway: string) =>
+      `Saved, but the gateway did not apply it: ${gateway}`,
+    agentBlocked:
+      'The agent is blocked, so the gateway refuses every person’s calls. Unblocking the agent keeps blocked people blocked.',
+    empty: 'Nobody has worked through this agent yet.',
+    notGoverned:
+      'Add this agent to PMM to give each person their own gateway key and block people one by one.',
+    how: 'A person gets their key when their session starts: the agent asks PMM for it. A block takes effect on their next model call; a session that started before the gateway was set up calls the model directly until it restarts.',
   },
   data: {
     actions: 'Its data actions, last 7 days',
