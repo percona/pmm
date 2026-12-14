@@ -168,7 +168,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Displays whether the IO Thread is in the running state or not. Applies only to a Replica host. The IO Thread connects to the Source host and reads binary log events, and then copies them locally to a file called the relay log.\n\nPossible values:\n\n**Yes** – IO Thread is running and is connected to a Source\n\n**No** – The IO Thread is not running because it is not yet started, or because an error occured while connecting to the Source\n\n**Connecting** – The IO Thread is running but is not fully connected to a Source\n\n**No value** – The host is not configured to be a Replica.\n\nIO Thread Running is one of the parameters returned by **SHOW REPLICA(SLAVE) STATUS** command.\n\nWith several replication channels, shows **No** if the thread of any channel is not running. **Replication channels** below shows which one.\n\nSee also:",
+            "description": "Shows whether the IO thread is running and copying events from the source. **Connecting** means it isn't connected to the source yet. On a multi-source replica, **No** means a channel's IO thread stopped, so check the **Replication channels** panel. Find out [what each IO thread status means](https://per.co.na/pmm/mysql-io-thread).\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -282,7 +282,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Displays whether the SQL Thread is in the running state or not. Applies only to a Replica host. The SQL Thread reads the events from the local relay log file and applies them to the Replica host.  Depending on the format of the binary log it can read query statements (STATEMENT format) and re-executes them, or by reading row changes (ROW format) and applying only the changes.\n\nPossible values:\n\n**Yes** – The SQL Thread is running and is applying events from the relay log to the local Replica host\n\n**No** – The SQL Thread is not running because it is not yet started, or because of an error\n\nWith several replication channels, shows **No** if the thread of any channel is not running. **Replication channels** below shows which one.\n\nSee also:",
+            "description": "Shows whether the SQL thread is running and applying events from the relay log. **No** means it never started or hit an error. On a multi-source replica, **No** means a channel's SQL thread stopped, so check the **Replication channels** panel. Find out [what each SQL thread status means](https://per.co.na/pmm/mysql-sql-thread).\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -681,7 +681,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Shows the number of seconds the Replica host is delayed in replication applying events compared to when the Source host applied them, denoted by the **Seconds_Behind_Source** value, and only applies to a Replica host. The most common reasons for Replicas to lag their Source are:\n\n* Network round trip time - High latency links will lead to non-zero replication lag values\n\n* Single threaded nature of replication channels - Source servers have the advantage of applying changes in parallel, whereas Replicas are only able to apply changes in serial, thus limiting their throughput.  In some cases Group Commit can help but is not always applicable.\n\n* High number of changed rows or computationally expensive SQL - Depending on the replication format (ROW vs STATEMENT), significant changes to the database through high volume of rows modified, or expensive CPU will all contribute to Replicas lagging behind their Source\n\nGenerally adding more CPU or Disk resources can alleviate replication lag issues, up to a point.\n\nWith several replication channels (multi-source replication), this graph shows the channel with the highest lag. **Replication lag by channel** below shows each channel.\n\nSee also:",
+            "description": "Shows how many seconds the replica is behind the source, from Seconds_Behind_Source. Network latency, a slow replica or large row changes cause most lag. On a multi-source replica, shows the highest channel lag, so check **Replication lag by channel**. Find out [what causes replication lag](https://per.co.na/pmm/mysql-replication-lag).\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1295,7 +1295,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Shows the overall size of the relay log files (the sum across all replication channels), and applies only to Replicas. The relay log consists of a set of numbered files containing the events to be executed on a Replica in order to replicate database changes.  As soon as the SQL Thread completes execution of all events in a relay log file, the relay log file is then deleted by MySQL.\n\nSee also:",
+            "description": "Shows the total relay log size on the replica, across all channels. If it keeps growing, the replica can't apply events as fast as it receives them. To find which channel, check the **Relay log space by channel** panel. Find out [when relay log growth is a problem](https://per.co.na/pmm/mysql-relay-log-space).\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1548,7 +1548,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "One row per replication channel (MySQL multi-source replication) or per named connection (MariaDB multi-source replication), from **SHOW REPLICA STATUS** / **SHOW ALL SLAVES STATUS**. A replica with a single, unnamed channel shows one row named **(default)**. Each cell shows the current value. Channels with a thread that is not running are listed first. The **Channel** filter at the top limits this row to the selected channels.\n\n* **Threads** – state of the IO and SQL threads. Not running covers a stopped thread and an IO thread that is still connecting.\n* **Lag** – Seconds_Behind_Source minus SQL_Delay, not below 0. **NULL** when MySQL reports no value, for example while the SQL thread is not running.\n* **Last IO errno** / **Last SQL errno** – the last error each thread hit; 0 means none.\n* **Relay log space** – total size of this channel's relay log files.\n\nSee also:",
+            "description": "Shows one row for each replication channel, with channels that have a stopped thread first. **Lag** is Seconds_Behind_Source minus SQL_Delay. If a thread stopped, check its **Last IO errno** or **Last SQL errno** column.\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1909,7 +1909,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Lag of the 10 replication channels with the highest lag in the selected time range: Seconds_Behind_Source (Seconds_Behind_Master) minus SQL_Delay, not below 0. A channel reports no lag (NULL) when its SQL thread is not running, or when its IO thread is not running and its relay log is fully applied, so its line stops; check **Replication threads by channel**.\n\nSee also:",
+            "description": "Shows the lag of the 10 channels with the highest lag, in seconds. A line that stops usually means the channel's SQL thread stopped. To see which thread stopped, check the **Replication threads by channel** panel.\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -2029,7 +2029,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "State of the IO and SQL threads over time, for the replication channels where a thread was not running at some point in the selected time range. **Running** means both threads run. A thread that is stopped, failed, or (IO thread) still connecting to its source counts as not running. A single **All channels** row means that every channel ran without interruption; **No replication channels** means that the selected services do not replicate (for example a source).\n\nSee also:",
+            "description": "Shows when the IO and SQL threads stopped, for channels with a stopped thread in the selected time range. An IO thread still connecting counts as stopped. **All channels** means every channel ran without interruption.\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -2171,7 +2171,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Size of the relay log files of the 10 replication channels with the largest relay logs in the selected time range.\n\nSee also:",
+            "description": "Shows the relay log size of the 10 channels with the largest relay logs. A relay log that keeps growing means the replica can't apply that channel's changes fast enough.\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -2291,7 +2291,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "For the 10 replication channels with the highest applier lag in the selected time range: time since the transaction that a channel's applier workers are applying was committed on the **original** source, from performance_schema.replication_applier_status_by_worker (maximum across workers; 0 when the channel is idle). In a replication chain this is the lag behind the original source, while Seconds_Behind_Source measures the lag behind the immediate source. Unlike Seconds_Behind_Source, it keeps growing while the channel's SQL thread is stopped by an error.\n\nMySQL 8.0 and later with GTID-based replication only, for channels whose IO thread is running. Not available for MariaDB. Group Replication channels are shown on the MySQL Group Replication Summary dashboard.\n\nSee also:",
+            "description": "Shows how long ago the original source committed each channel's current transaction, for the top 10 channels. Unlike **Lag**, it keeps growing while an error stops the SQL thread. Needs MySQL 8.0 or later with GTIDs.\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -5369,7 +5369,7 @@
                 },
                 "datasource": "Metrics",
                 "definition": "query_result(count by (channel) (label_replace(label_join(max by (service_name, channel_name, connection_name) (last_over_time(mysql_slave_status_slave_io_running{service_name=~\"$service_name\", channel_name!~\"group_replication_(applier|recovery)\"}[1h] @ end()) or last_over_time(mysql_slave_status_replica_io_running{service_name=~\"$service_name\", channel_name!~\"group_replication_(applier|recovery)\"}[1h] @ end())), \"channel\", \"\", \"channel_name\", \"connection_name\"), \"channel\", \"(default)\", \"channel\", \"\")))",
-                "description": "Replication channels (MariaDB: named connections) of the selected services in the last hour of the time range. Filters the Replication channels row.",
+                "description": "Filters the Replication channels row. Lists each channel, or MariaDB named connection, that the selected services reported in the last hour of the time range.",
                 "includeAll": true,
                 "label": "Channel",
                 "multi": true,
