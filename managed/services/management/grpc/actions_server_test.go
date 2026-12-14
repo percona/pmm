@@ -23,6 +23,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -32,6 +33,7 @@ import (
 	actionsv1 "github.com/percona/pmm/api/actions/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
+	"github.com/percona/pmm/managed/utils/tests"
 )
 
 const (
@@ -62,34 +64,34 @@ func setupActionsServer(t *testing.T, serviceType models.ServiceType, nodeType m
 	// Agent rows encrypt and decrypt their credentials with the default cipher.
 	testdb.SetupEncryption(t)
 
-	sqlDB, mock, err := sqlmock.New()
+	sqlDB, sqlMock, err := sqlmock.New()
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		_ = mock.ExpectClose()
+		_ = sqlMock.ExpectClose()
 		assert.NoError(t, sqlDB.Close())
 	})
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 
 	service := &models.Service{ServiceID: testServiceID, ServiceType: serviceType, ServiceName: "service", NodeID: testNodeID}
 	node := &models.Node{NodeID: testNodeID, NodeType: nodeType, NodeName: "node"}
-	mock.ExpectQuery(`SELECT .+ FROM "services" WHERE .+ LIMIT 1`).
+	sqlMock.ExpectQuery(`SELECT .+ FROM "services" WHERE .+ LIMIT 1`).
 		WithArgs(testServiceID).
 		WillReturnRows(sqlmock.NewRows(models.ServiceTable.Columns()).AddRow(rowValues(t, service)...))
-	mock.ExpectQuery(`SELECT .+ FROM "nodes" WHERE .+ LIMIT 1`).
+	sqlMock.ExpectQuery(`SELECT .+ FROM "nodes" WHERE .+ LIMIT 1`).
 		WithArgs(testNodeID).
 		WillReturnRows(sqlmock.NewRows(models.NodeTable.Columns()).AddRow(rowValues(t, node)...))
 
-	return &actionsServer{db: db, l: logrus.WithField("test", t.Name())}, mock
+	return &actionsServer{db: db, l: logrus.WithField("test", t.Name())}, sqlMock
 }
 
-func expectNoPMMAgentsOnNode(mock sqlmock.Sqlmock) {
-	mock.ExpectQuery(`SELECT .+ FROM "agents" WHERE runs_on_node_id = \$1 AND agent_type = \$2`).
+func expectNoPMMAgentsOnNode(sqlMock sqlmock.Sqlmock) {
+	sqlMock.ExpectQuery(`SELECT .+ FROM "agents" WHERE runs_on_node_id = \$1 AND agent_type = \$2`).
 		WithArgs(testNodeID, models.PMMAgentType).
 		WillReturnRows(sqlmock.NewRows(models.AgentTable.Columns()))
 }
 
 // expectPostgresExporter mocks the lookup of the postgres_exporter of the test Service, run by the given pmm-agent.
-func expectPostgresExporter(t *testing.T, mock sqlmock.Sqlmock, pmmAgentID *string) {
+func expectPostgresExporter(t *testing.T, sqlMock sqlmock.Sqlmock, pmmAgentID *string) {
 	t.Helper()
 
 	service := &models.Service{ServiceID: testServiceID, ServiceType: models.PostgreSQLServiceType, ServiceName: "service", NodeID: testNodeID}
@@ -99,10 +101,10 @@ func expectPostgresExporter(t *testing.T, mock sqlmock.Sqlmock, pmmAgentID *stri
 		PMMAgentID: pmmAgentID,
 		ServiceID:  new(testServiceID),
 	}
-	mock.ExpectQuery(`SELECT .+ FROM "services" WHERE .+ LIMIT 1`).
+	sqlMock.ExpectQuery(`SELECT .+ FROM "services" WHERE .+ LIMIT 1`).
 		WithArgs(testServiceID).
 		WillReturnRows(sqlmock.NewRows(models.ServiceTable.Columns()).AddRow(rowValues(t, service)...))
-	mock.ExpectQuery(`SELECT .+ FROM "agents" WHERE service_id = \$1 AND agent_type = \$2`).
+	sqlMock.ExpectQuery(`SELECT .+ FROM "agents" WHERE service_id = \$1 AND agent_type = \$2`).
 		WithArgs(testServiceID, models.PostgresExporterType).
 		WillReturnRows(sqlmock.NewRows(models.AgentTable.Columns()).AddRow(rowValues(t, exporter)...))
 }
@@ -122,23 +124,23 @@ func TestStartPTMySQLSummaryAction(t *testing.T) {
 		t.Run(string(nodeType), func(t *testing.T) {
 			t.Parallel()
 
-			s, mock := setupActionsServer(t, models.MySQLServiceType, nodeType)
+			s, sqlMock := setupActionsServer(t, models.MySQLServiceType, nodeType)
 
 			_, err := s.StartPTMySQLSummaryAction(t.Context(), req)
 			assertFailedPrecondition(t, err, "PTMySQL Summary doesn't work with remote instances yet")
-			require.NoError(t, mock.ExpectationsWereMet())
+			require.NoError(t, sqlMock.ExpectationsWereMet())
 		})
 	}
 
 	t.Run("no pmm-agent on node", func(t *testing.T) {
 		t.Parallel()
 
-		s, mock := setupActionsServer(t, models.MySQLServiceType, models.GenericNodeType)
-		expectNoPMMAgentsOnNode(mock)
+		s, sqlMock := setupActionsServer(t, models.MySQLServiceType, models.GenericNodeType)
+		expectNoPMMAgentsOnNode(sqlMock)
 
 		_, err := s.StartPTMySQLSummaryAction(t.Context(), req)
 		assertFailedPrecondition(t, err, "No pmm-agent running on node node-id")
-		require.NoError(t, mock.ExpectationsWereMet())
+		require.NoError(t, sqlMock.ExpectationsWereMet())
 	})
 }
 
@@ -148,9 +150,9 @@ func TestStartPTPgSummaryAction(t *testing.T) {
 	req := &actionsv1.StartPTPgSummaryActionParams{ServiceId: testServiceID}
 
 	// expectActionResult mocks the action result insert and fails it, so the test stops before the action is sent to a pmm-agent.
-	expectActionResult := func(mock sqlmock.Sqlmock, pmmAgentID string) error {
+	expectActionResult := func(sqlMock sqlmock.Sqlmock, pmmAgentID string) error {
 		errStop := errors.New("stop after the pmm-agent is chosen")
-		mock.ExpectQuery(`INSERT INTO "action_results"`).
+		sqlMock.ExpectQuery(`INSERT INTO "action_results"`).
 			WithArgs(sqlmock.AnyArg(), pmmAgentID, false, "", "", sqlmock.AnyArg(), sqlmock.AnyArg()).
 			WillReturnError(errStop)
 		return errStop
@@ -161,13 +163,13 @@ func TestStartPTPgSummaryAction(t *testing.T) {
 			t.Run(string(nodeType)+"/"+pmmAgentID, func(t *testing.T) {
 				t.Parallel()
 
-				s, mock := setupActionsServer(t, models.PostgreSQLServiceType, nodeType)
-				expectPostgresExporter(t, mock, new(pmmAgentID))
-				errStop := expectActionResult(mock, pmmAgentID)
+				s, sqlMock := setupActionsServer(t, models.PostgreSQLServiceType, nodeType)
+				expectPostgresExporter(t, sqlMock, new(pmmAgentID))
+				errStop := expectActionResult(sqlMock, pmmAgentID)
 
 				_, err := s.StartPTPgSummaryAction(t.Context(), req)
 				require.ErrorIs(t, err, errStop)
-				require.NoError(t, mock.ExpectationsWereMet())
+				require.NoError(t, sqlMock.ExpectationsWereMet())
 			})
 		}
 	}
@@ -175,60 +177,148 @@ func TestStartPTPgSummaryAction(t *testing.T) {
 	t.Run("requested pmm-agent runs the exporter", func(t *testing.T) {
 		t.Parallel()
 
-		s, mock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
-		expectPostgresExporter(t, mock, new("pmm-agent-id"))
-		errStop := expectActionResult(mock, "pmm-agent-id")
+		s, sqlMock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
+		expectPostgresExporter(t, sqlMock, new("pmm-agent-id"))
+		errStop := expectActionResult(sqlMock, "pmm-agent-id")
 
 		_, err := s.StartPTPgSummaryAction(t.Context(), &actionsv1.StartPTPgSummaryActionParams{ServiceId: testServiceID, PmmAgentId: "pmm-agent-id"})
 		require.ErrorIs(t, err, errStop)
-		require.NoError(t, mock.ExpectationsWereMet())
+		require.NoError(t, sqlMock.ExpectationsWereMet())
 	})
 
 	t.Run("requested pmm-agent does not run the exporter", func(t *testing.T) {
 		t.Parallel()
 
-		s, mock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
-		expectPostgresExporter(t, mock, new(models.PMMServerAgentID))
+		s, sqlMock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
+		expectPostgresExporter(t, sqlMock, new(models.PMMServerAgentID))
 
 		_, err := s.StartPTPgSummaryAction(t.Context(), &actionsv1.StartPTPgSummaryActionParams{ServiceId: testServiceID, PmmAgentId: "pmm-agent-id"})
 		assertFailedPrecondition(t, err, "Couldn't find pmm-agent-id to run action")
-		require.NoError(t, mock.ExpectationsWereMet())
+		require.NoError(t, sqlMock.ExpectationsWereMet())
 	})
 
 	t.Run("no pmm-agent for remote service", func(t *testing.T) {
 		t.Parallel()
 
-		s, mock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
-		expectPostgresExporter(t, mock, nil)
+		s, sqlMock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
+		expectPostgresExporter(t, sqlMock, nil)
 
 		_, err := s.StartPTPgSummaryAction(t.Context(), req)
 		assertFailedPrecondition(t, err, "No pmm-agent found for service service-id")
-		require.NoError(t, mock.ExpectationsWereMet())
+		require.NoError(t, sqlMock.ExpectationsWereMet())
 	})
 
 	t.Run("exporter lookup fails", func(t *testing.T) {
 		t.Parallel()
 
-		s, mock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
+		s, sqlMock := setupActionsServer(t, models.PostgreSQLServiceType, models.RemoteRDSNodeType)
 		errLookup := errors.New("lookup failed")
-		mock.ExpectQuery(`SELECT .+ FROM "services" WHERE .+ LIMIT 1`).
+		sqlMock.ExpectQuery(`SELECT .+ FROM "services" WHERE .+ LIMIT 1`).
 			WithArgs(testServiceID).
 			WillReturnError(errLookup)
 
 		_, err := s.StartPTPgSummaryAction(t.Context(), req)
 		require.ErrorIs(t, err, errLookup)
-		require.NoError(t, mock.ExpectationsWereMet())
+		require.NoError(t, sqlMock.ExpectationsWereMet())
 	})
 
 	t.Run("no pmm-agent on node", func(t *testing.T) {
 		t.Parallel()
 
-		s, mock := setupActionsServer(t, models.PostgreSQLServiceType, models.GenericNodeType)
-		expectPostgresExporter(t, mock, new("pmm-agent-id"))
-		expectNoPMMAgentsOnNode(mock)
+		s, sqlMock := setupActionsServer(t, models.PostgreSQLServiceType, models.GenericNodeType)
+		expectPostgresExporter(t, sqlMock, new("pmm-agent-id"))
+		expectNoPMMAgentsOnNode(sqlMock)
 
 		_, err := s.StartPTPgSummaryAction(t.Context(), req)
 		assertFailedPrecondition(t, err, "No pmm-agent running on node node-id")
-		require.NoError(t, mock.ExpectationsWereMet())
+		require.NoError(t, sqlMock.ExpectationsWereMet())
+	})
+}
+
+func newTestActionsServer(t *testing.T, gc grafanaClient) (actionsv1.ActionsServiceServer, sqlmock.Sqlmock) {
+	t.Helper()
+
+	sqlDB, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		sqlMock.ExpectClose()
+		require.NoError(t, sqlDB.Close())
+		require.NoError(t, sqlMock.ExpectationsWereMet())
+	})
+
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	return NewActionsServer(nil, db, gc), sqlMock
+}
+
+func TestStartServiceActionRole(t *testing.T) {
+	t.Parallel()
+
+	// An empty service ID fails right after the role check, before any query.
+	ptSummaries := map[string]*actionsv1.StartServiceActionRequest{
+		"pt-mysql-summary": {Action: &actionsv1.StartServiceActionRequest_PtMysqlSummary{
+			PtMysqlSummary: &actionsv1.StartPTMySQLSummaryActionParams{},
+		}},
+		"pt-mongodb-summary": {Action: &actionsv1.StartServiceActionRequest_PtMongodbSummary{
+			PtMongodbSummary: &actionsv1.StartPTMongoDBSummaryActionParams{},
+		}},
+		"pt-pg-summary": {Action: &actionsv1.StartServiceActionRequest_PtPostgresSummary{
+			PtPostgresSummary: &actionsv1.StartPTPgSummaryActionParams{},
+		}},
+	}
+
+	for name, req := range ptSummaries {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			t.Run("Viewer", func(t *testing.T) {
+				t.Parallel()
+
+				gc := newMockGrafanaClient(t)
+				gc.On("IsEditor", mock.Anything).Return(false, nil).Once()
+				s, _ := newTestActionsServer(t, gc)
+
+				_, err := s.StartServiceAction(t.Context(), req)
+				tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "Access denied"), err)
+			})
+
+			t.Run("Editor", func(t *testing.T) {
+				t.Parallel()
+
+				gc := newMockGrafanaClient(t)
+				gc.On("IsEditor", mock.Anything).Return(true, nil).Once()
+				s, _ := newTestActionsServer(t, gc)
+
+				_, err := s.StartServiceAction(t.Context(), req)
+				tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Empty Service ID."), err)
+			})
+
+			t.Run("GrafanaError", func(t *testing.T) {
+				t.Parallel()
+
+				gc := newMockGrafanaClient(t)
+				gc.On("IsEditor", mock.Anything).Return(false, errors.New("grafana is down")).Once()
+				s, _ := newTestActionsServer(t, gc)
+
+				_, err := s.StartServiceAction(t.Context(), req)
+				tests.AssertGRPCError(t, status.New(codes.Internal, "Failed to get the user's role"), err)
+			})
+		})
+	}
+
+	t.Run("QAN actions skip the role check", func(t *testing.T) {
+		t.Parallel()
+
+		// No expectations: a call to IsEditor fails the test.
+		gc := newMockGrafanaClient(t)
+		s, sqlMock := newTestActionsServer(t, gc)
+		sqlMock.ExpectBegin()
+		sqlMock.ExpectRollback()
+
+		_, err := s.StartServiceAction(t.Context(), &actionsv1.StartServiceActionRequest{
+			Action: &actionsv1.StartServiceActionRequest_MysqlExplain{
+				MysqlExplain: &actionsv1.StartMySQLExplainActionParams{},
+			},
+		})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Empty Service ID."), err)
 	})
 }

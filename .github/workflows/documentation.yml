@@ -121,6 +121,35 @@ jobs:
             exit 1
           fi
 
+      # The version and the GA dates in the published docs come from the release tags, so nobody edits
+      # variables.yml or the release notes menu for a release. The PDF is not built here: mkdocs-pdf.yml
+      # keeps its own version and date.
+      - name: Set the release version and date
+        working-directory: documentation
+        run: |
+          date=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/v$VERSION")
+          if [ -z "$date" ]; then
+            echo "::error::Tag v$VERSION not found"
+            exit 1
+          fi
+          sed -i -E "s/^release: .*/release: '$VERSION'/; s/^version: .*/version: '$VERSION'/; s/^release_date: .*/release_date: $date/" variables.yml
+          # Every undated menu entry gets the date of its own tag: main never gets the dated line back, so
+          # the next release branch starts with this release undated.
+          while read -r v; do
+            d=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/v$v")
+            [ -n "$d" ] || { echo "::error::Tag v$v not found"; exit 1; }
+            sed -i "s|\"PMM $v\": release-notes/$v.md|\"PMM $v ($d)\": release-notes/$v.md|" mkdocs-base.yml
+          done < <(sed -nE 's/^ *- "PMM ([0-9]+\.[0-9]+\.[0-9]+)": release-notes\/\1\.md$/\1/p' mkdocs-base.yml)
+          # A sed that matches nothing exits 0, so check every value it sets: a changed file format fails here.
+          need() { grep -Fq -- "$1" "$2" || { echo "::error::$2 has no line with: $1"; exit 1; }; }
+          need "release: '$VERSION'" variables.yml
+          need "version: '$VERSION'" variables.yml
+          need "release_date: $date" variables.yml
+          # An entry dated before (by hand, or a first run) is kept as it is, so accept any date there.
+          v=${VERSION//./\\.}
+          grep -Eq "\"PMM $v \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\": release-notes/$v\.md" mkdocs-base.yml ||
+            { echo "::error::mkdocs-base.yml has no dated \"PMM $VERSION (YYYY-MM-DD)\" release notes entry"; exit 1; }
+
       # Builds Material-themed static web site in 'publish' branch
       - name: Build a themed site (3.x)
         working-directory: documentation

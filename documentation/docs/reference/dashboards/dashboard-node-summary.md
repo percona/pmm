@@ -10,7 +10,7 @@ The average number of processes that are running or waiting for CPU. The value t
 
 ## System Summary
 
-The output from ``pt-summary``, one of the [Percona Toolkit utilities](https://www.percona.com/doc/percona-toolkit/LATEST/pt-summary.html). It shows the report for the node that you select in the **Node Name** list.
+The output from ``pt-summary``, one of the [Percona Toolkit utilities](https://www.percona.com/doc/percona-toolkit/LATEST/pt-summary.html). It shows the report for the node that you select in the **Node Name** list. This panel needs the [Editor or Admin role](../../admin/roles/index.md) and shows **Access denied** to Viewers.
 
 ## Service Types
 
