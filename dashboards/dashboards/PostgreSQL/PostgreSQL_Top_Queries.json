@@ -980,7 +980,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -991,8 +991,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -1004,7 +1004,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -1015,11 +1015,27 @@
                         },
                         "properties": [
                             {
+                                "id": "custom.width",
+                                "value": 180
+                            },
+                            {
                                 "id": "custom.cellOptions",
                                 "value": {
                                     "mode": "basic",
                                     "type": "gauge"
                                 }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Avg CPU / Query (s)"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 160
                             }
                         ]
                     }
@@ -1111,7 +1127,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -1122,8 +1138,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -1135,7 +1151,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -1146,11 +1162,39 @@
                         },
                         "properties": [
                             {
+                                "id": "custom.width",
+                                "value": 180
+                            },
+                            {
                                 "id": "custom.cellOptions",
                                 "value": {
                                     "mode": "basic",
                                     "type": "gauge"
                                 }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Shared Blocks Read"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 160
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Executions"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 100
                             }
                         ]
                     }
@@ -1242,7 +1286,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -1253,8 +1297,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -1266,7 +1310,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -1277,11 +1321,39 @@
                         },
                         "properties": [
                             {
+                                "id": "custom.width",
+                                "value": 180
+                            },
+                            {
                                 "id": "custom.cellOptions",
                                 "value": {
                                     "mode": "basic",
                                     "type": "gauge"
                                 }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Avg I/O Wait / Query (ms)"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 190
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Executions"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 100
                             }
                         ]
                     }
@@ -1373,7 +1445,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -1384,8 +1456,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -1397,7 +1469,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -1408,11 +1480,39 @@
                         },
                         "properties": [
                             {
+                                "id": "custom.width",
+                                "value": 180
+                            },
+                            {
                                 "id": "custom.cellOptions",
                                 "value": {
                                     "mode": "basic",
                                     "type": "gauge"
                                 }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Total Shared Blocks Read"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 190
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Executions"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 100
                             }
                         ]
                     }

@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-15500](https://perconadev.atlassian.net/browse/PMM-15500): The **Top 10 CPU Intensive Queries**, **Top 10 Memory Intensive Queries**, **Top 10 Queries by I/O Wait** and **Top 10 Queries by Shared Block Reads** tables on the [PostgreSQL Top Queries](../reference/dashboards/dashboard-postgresql-topqueries.md) dashboard now fit every column on screen. Per-query averages and execution counts were previously cut off or hidden, even on wide screens.
+
 ## ✅ Fixed issues
 
 ## 🔶 Known issues
