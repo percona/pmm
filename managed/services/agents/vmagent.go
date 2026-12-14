@@ -135,12 +135,18 @@ func vmRemoteWrite(vmURL *url.URL) remoteWrite {
 		source = credentialNone
 	}
 
+	// pmm-agent renders the pair as templates, but PMM_VM_URL is literal text.
 	return remoteWrite{
-		url:      base.JoinPath("api/v1/write").String(),
-		username: username,
-		password: password,
+		url:      escapeTemplate(base.JoinPath("api/v1/write").String()),
+		username: escapeTemplate(username),
+		password: escapeTemplate(password),
 		source:   source,
 	}
+}
+
+// escapeTemplate returns s with each {{ written as an action that renders to {{, so that pmm-agent renders s as itself.
+func escapeTemplate(s string) string {
+	return strings.ReplaceAll(s, "{{", `{{"{{"}}`)
 }
 
 // splitUserinfo returns a copy of u without its userinfo, and the username and password the
@@ -261,7 +267,8 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 		Args:               args,
 		Env:                envs,
 		TextFiles: map[string]string{
-			"vmagentscrapecfg": scrapeCfg,
+			// The scrape config carries agent passwords, which can contain {{.
+			"vmagentscrapecfg": escapeTemplate(scrapeCfg),
 		},
 	}
 }
