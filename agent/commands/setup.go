@@ -530,7 +530,7 @@ func registerErrorMessage(err error, host string, insecureTLS bool) string {
 	if ok {
 		msg = e.Payload.Message
 		if e.Code() == http.StatusConflict {
-			msg += " If you want override node, use --force option"
+			msg += " Use --force with Admin credentials to replace it, which removes it together with every Service on it."
 		}
 		// The HTTP status alone cannot tell an authentication failure apart from an
 		// internal one, since PMM Server maps several gRPC codes onto HTTP 401.

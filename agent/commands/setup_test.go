@@ -907,7 +907,8 @@ func TestRegisterErrorMessage(t *testing.T) {
 			registerDefault(http.StatusConflict, grpcAlreadyExists, "Node with name \"node\" already exists."),
 			"pmm-server", false,
 		)
-		assert.Equal(t, "Node with name \"node\" already exists. If you want override node, use --force option", msg)
+		assert.Equal(t, "Node with name \"node\" already exists. Use --force with Admin credentials to replace it,"+
+			" which removes it together with every Service on it.", msg)
 	})
 
 	t.Run("certificate cannot be verified", func(t *testing.T) {
