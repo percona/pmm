@@ -50,13 +50,14 @@ func isBootstrapService(service *models.Service, nodeID string, port uint32) boo
 // hasBootstrapService reports whether PMM holds the install's service on the host and the inventory app lists it.
 func hasBootstrapService(q *reform.Querier, host extensionsHost, executorHost string, port uint32) bool {
 	name := bootstrapServiceName(executorHost)
-	service, err := models.FindServiceByName(q, name)
-	if err != nil || !isBootstrapService(service, host.NodeID, port) {
-		return false
-	}
-	return slices.ContainsFunc(host.Services, func(listed extensionsService) bool {
+	listed := slices.ContainsFunc(host.Services, func(listed extensionsService) bool {
 		return listed.Name == name && listed.Port != nil && int64(*listed.Port) == int64(port)
 	})
+	if !listed {
+		return false
+	}
+	service, err := models.FindServiceByName(q, name)
+	return err == nil && isBootstrapService(service, host.NodeID, port)
 }
 
 // registerBootstrapHost is idempotent: it adds the install's service unless it exists, then its exporter unless it has one.
