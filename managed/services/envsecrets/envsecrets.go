@@ -19,6 +19,7 @@ package envsecrets
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -46,7 +47,6 @@ type actions interface {
 	installTLS(cert, key, ca string) error
 	applyClickHousePasswords(getenv func(string) string) error
 	setRolePassword(ctx context.Context, role, password string) error
-	saveVMCredentials(vmURL string) error
 	publishExtensions(ctx context.Context, getenv func(string) string) error
 	restart(ctx context.Context, program string) error
 	reloadNginx(ctx context.Context) error
@@ -61,7 +61,7 @@ const (
 	installTLS
 	applyClickHousePasswords
 	setGrafanaDatabasePassword
-	saveVMCredentials
+	rotateVMPassword
 	publishExtensions
 )
 
@@ -101,7 +101,7 @@ func changeOf(name string) (change, bool) {
 		// restarts the exporter of that PostgreSQL, which reads the file only when it starts.
 		return change{secret: secrets.PostgresPassword, restart: []string{"pmm-agent", pmmManaged}}, true
 	case "PMM_VM_URL":
-		return change{env: true, step: saveVMCredentials, restart: []string{"vmproxy", pmmManaged}}, true
+		return change{env: true, step: rotateVMPassword, restart: []string{"vmproxy", pmmManaged}}, true
 	case "PMM_EXTENSIONS_POSTGRES_PASSWORD", "PMM_EXTENSIONS_SECRET_KEY":
 		return change{step: publishExtensions, note: "Restart the PMM Extensions side-car to apply it."}, true
 	}
@@ -310,24 +310,9 @@ func (w *Watcher) check(ctx context.Context) {
 
 // apply applies the changed variables: their values go to the programs, which are restarted, pmm-managed last.
 func (w *Watcher) apply(ctx context.Context, changed map[string]change) error {
-	envChanged := false
-	for name, c := range changed {
-		if c.env {
-			w.rotated[name] = w.known[name]
-			envChanged = true
-		}
-		if c.secret != "" {
-			err := w.a.rotateSecret(c.secret, w.known[name])
-			if err != nil {
-				return err
-			}
-		}
-	}
-	if envChanged {
-		err := w.a.writeRotatedEnv(w.rotated)
-		if err != nil {
-			return err
-		}
+	err := w.rotate(changed)
+	if err != nil {
+		return err
 	}
 
 	steps := make(map[step]struct{})
@@ -371,6 +356,44 @@ func (w *Watcher) apply(ctx context.Context, changed map[string]change) error {
 		w.a.restartSelf()
 	}
 	return nil
+}
+
+// rotate writes the new values of the changed variables to the rotated environment and the credential files.
+func (w *Watcher) rotate(changed map[string]change) error {
+	envChanged := false
+	for name, c := range changed {
+		if c.env {
+			value, err := rotatedValue(name, w.known[name])
+			if err != nil {
+				return err
+			}
+			w.rotated[name] = value
+			envChanged = true
+		}
+		if c.secret != "" {
+			err := w.a.rotateSecret(c.secret, w.known[name])
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if !envChanged {
+		return nil
+	}
+	return w.a.writeRotatedEnv(w.rotated)
+}
+
+// rotatedValue returns the value of the variable name that the programs start with: the VictoriaMetrics URL comes
+// without its password, which they read from its credential file.
+func rotatedValue(name, value string) (string, error) {
+	if name != secrets.VMURLEnvVar {
+		return value, nil
+	}
+	stripped, err := secrets.URLWithoutPassword(value)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", name, err)
+	}
+	return stripped, nil
 }
 
 // getenv returns the value of the variable name that PMM Server has now: rotated in Vault, or the one it started with.

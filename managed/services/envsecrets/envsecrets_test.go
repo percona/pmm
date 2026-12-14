@@ -37,7 +37,6 @@ type fakeActions struct {
 	tls        []string
 	clickHouse []string
 	roles      map[string]string
-	vmURL      string
 	extensions int
 	restarted  []string
 	nginx      int
@@ -76,11 +75,6 @@ func (f *fakeActions) setRolePassword(_ context.Context, role, password string) 
 		f.roles = make(map[string]string)
 	}
 	f.roles[role] = password
-	return nil
-}
-
-func (f *fakeActions) saveVMCredentials(vmURL string) error {
-	f.vmURL = vmURL
 	return nil
 }
 
@@ -228,10 +222,9 @@ func TestWatcher(t *testing.T) {
 		vault["vault:pmm#pg"] = "p2"
 		vault["vault:pmm#ext"] = "e2"
 		w.check(t.Context())
-		assert.Equal(t, "http://u:p2@vm:8428/", f.vmURL)
 		assert.Equal(t, 1, f.extensions)
-		assert.Equal(t, map[string]string{"PMM_VM_URL": "http://u:p2@vm:8428/"}, f.rotatedEnv)
-		assert.Equal(t, map[secrets.Name]string{secrets.PostgresPassword: "p2"}, f.files)
+		assert.Equal(t, map[string]string{"PMM_VM_URL": "http://u@vm:8428/"}, f.rotatedEnv, "without the password")
+		assert.Equal(t, map[secrets.Name]string{secrets.PostgresPassword: "p2", secrets.VMPassword: "p2"}, f.files)
 		assert.Equal(t, []string{"pmm-agent", "vmproxy"}, f.restarted, "each once")
 		assert.Equal(t, 1, f.self)
 	})

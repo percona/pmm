@@ -2359,7 +2359,7 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 		}
 
 		// The secrets that went to Vault are off changeParams, and agents that share the Vault path read them there.
-		err = changeRTACredentials(tx.Querier, updatedAgent, oldUsername, oldPassword, changeParams)
+		err = changeRTACredentials(tx.Querier, updatedAgent, oldUsername, oldPassword, changeParams) //nolint:contextcheck
 		if err != nil {
 			return err
 		}

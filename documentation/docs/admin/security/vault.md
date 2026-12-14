@@ -209,7 +209,7 @@ Every variable whose name starts with `PMM_`, `GF_`, `VM_`, or `VMAGENT_` can be
 
 The `PMM_AGENT_*` variables of PMM Server's own PMM Client are not read at startup: PMM Client reads the references it is given itself, such as `PMM_AGENT_SERVER_PASSWORD`, so that their values are not saved to its configuration file.
 
-If PMM Server cannot read a secret, it does not start, and its log names the variable. PMM Server keeps reading the [other secrets it stores](#read-the-other-secrets-pmm-server-stores-from-vault) from Vault while it runs. The passwords that you set in the environment are not written to the configuration files of PMM Server's components. The username and password that `PMM_VM_URL` may carry reach vmalert and vmproxy in files outside `/srv` that only PMM Server can read, and are neither in their configuration nor on their command line.
+If PMM Server cannot read a secret, it does not start, and its log names the variable. PMM Server keeps reading the [other secrets it stores](#read-the-other-secrets-pmm-server-stores-from-vault) from Vault while it runs. The passwords that you set in the environment are not written to the configuration files of PMM Server's components. The password that `PMM_VM_URL` may carry reaches vmalert and vmproxy in a file that only PMM Server can read, and is neither in their configuration nor on their command line.
 
 PMM Server reads these secrets when it starts, and checks them for changes in Vault at the interval of `PMM_VAULT_CACHE_TTL` while it runs. A changed secret is applied without a restart of PMM Server, by restarting the components that use it, for a few seconds each:
 
@@ -220,7 +220,7 @@ PMM Server reads these secrets when it starts, and checks them for changes in Va
 | `PMM_CLICKHOUSE_DATASOURCE_PASSWORD` | Changing the password in the built-in ClickHouse, and restarting Grafana |
 | `GF_DATABASE_PASSWORD` | Changing the password in the built-in PostgreSQL, and restarting Grafana and pmm-managed |
 | `PMM_POSTGRES_DBPASSWORD` | Restarting Grafana and pmm-managed, which changes the password in the built-in PostgreSQL |
-| `PMM_VM_URL` | Restarting vmproxy and pmm-managed; vmalert reads the new credentials by itself |
+| `PMM_VM_URL` | Restarting vmproxy and pmm-managed; vmalert reads the new password by itself |
 | `PMM_EXTENSIONS_SECRET_KEY`, `PMM_EXTENSIONS_POSTGRES_PASSWORD` | Publishing them to the side-car, and changing the password in the built-in PostgreSQL. Restart the side-car to apply them. |
 | `GF_SECURITY_ADMIN_PASSWORD` | Changing the password of the admin user, see below |
 | Other `GF_*` | Restarting Grafana |

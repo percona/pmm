@@ -21,6 +21,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,8 +88,17 @@ func (w *Watcher) runStep(ctx context.Context, st step) error {
 		}
 		return w.a.setRolePassword(ctx, cmp.Or(w.getenv("GF_DATABASE_USER"), "grafana"), w.getenv("GF_DATABASE_PASSWORD"))
 
-	case saveVMCredentials:
-		return w.a.saveVMCredentials(cmp.Or(w.getenv("PMM_VM_URL"), models.VMBaseURL))
+	case rotateVMPassword:
+		u, err := url.Parse(w.known[secrets.VMURLEnvVar])
+		if err != nil {
+			// The error would quote the URL with its password; rotatedValue reports why it is not valid.
+			return fmt.Errorf("%s is not a valid URL", secrets.VMURLEnvVar)
+		}
+		password, ok := u.User.Password()
+		if !ok {
+			return nil
+		}
+		return w.a.rotateSecret(secrets.VMPassword, password)
 
 	case publishExtensions:
 		return w.a.publishExtensions(ctx, w.getenv)
@@ -160,14 +170,6 @@ func (systemActions) setRolePassword(ctx context.Context, role, password string)
 		return fmt.Errorf("cannot set the password of the role %s: %w", role, err)
 	}
 	return nil
-}
-
-func (systemActions) saveVMCredentials(vmURL string) error {
-	u, err := models.ParseVictoriaMetricsURL(vmURL)
-	if err != nil {
-		return err
-	}
-	return supervisord.SaveVMCredentials(u)
 }
 
 // publishExtensions sets the password of the role of PMM Extensions, and publishes it and the secret key to the
