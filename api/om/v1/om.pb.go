@@ -36,10 +36,8 @@ type ServiceStatus int32
 
 const (
 	ServiceStatus_SERVICE_STATUS_UNSPECIFIED ServiceStatus = 0
-	// The exporter reached the service.
-	ServiceStatus_SERVICE_STATUS_UP ServiceStatus = 1
-	// It did not.
-	ServiceStatus_SERVICE_STATUS_DOWN ServiceStatus = 2
+	ServiceStatus_SERVICE_STATUS_UP          ServiceStatus = 1
+	ServiceStatus_SERVICE_STATUS_DOWN        ServiceStatus = 2
 )
 
 // Enum value maps for ServiceStatus.
@@ -88,16 +86,11 @@ type ProcessRole int32
 
 const (
 	ProcessRole_PROCESS_ROLE_UNSPECIFIED ProcessRole = 0
-	// A standalone or replica-set member with no sharding role.
-	ProcessRole_PROCESS_ROLE_MONGOD ProcessRole = 1
-	// A router.
-	ProcessRole_PROCESS_ROLE_MONGOS ProcessRole = 2
-	// A config-server member.
-	ProcessRole_PROCESS_ROLE_CONFIGSVR ProcessRole = 3
-	// A shard member.
-	ProcessRole_PROCESS_ROLE_SHARDSVR ProcessRole = 4
-	// An arbiter, in a shard or a plain replica set: it votes but holds no data.
-	ProcessRole_PROCESS_ROLE_ARBITER ProcessRole = 5
+	ProcessRole_PROCESS_ROLE_MONGOD      ProcessRole = 1
+	ProcessRole_PROCESS_ROLE_MONGOS      ProcessRole = 2
+	ProcessRole_PROCESS_ROLE_CONFIGSVR   ProcessRole = 3
+	ProcessRole_PROCESS_ROLE_SHARDSVR    ProcessRole = 4
+	ProcessRole_PROCESS_ROLE_ARBITER     ProcessRole = 5
 )
 
 // Enum value maps for ProcessRole.
@@ -152,17 +145,11 @@ type RunStatus int32
 
 const (
 	RunStatus_RUN_STATUS_UNSPECIFIED RunStatus = 0
-	// Still going, which is not a terminal status.
-	RunStatus_RUN_STATUS_RUNNING RunStatus = 1
-	// Everything it attempted answered.
-	RunStatus_RUN_STATUS_SUCCESS RunStatus = 2
-	// Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
-	RunStatus_RUN_STATUS_PARTIAL RunStatus = 3
-	// Nothing it attempted answered, or the run itself failed.
-	RunStatus_RUN_STATUS_FAILED RunStatus = 4
-	// Refused without doing any work, because another refresh held its hosts or scanning was
-	// switched off; only an inventory refresh reports it.
-	RunStatus_RUN_STATUS_SKIPPED RunStatus = 5
+	RunStatus_RUN_STATUS_RUNNING     RunStatus = 1
+	RunStatus_RUN_STATUS_SUCCESS     RunStatus = 2
+	RunStatus_RUN_STATUS_PARTIAL     RunStatus = 3
+	RunStatus_RUN_STATUS_FAILED      RunStatus = 4
+	RunStatus_RUN_STATUS_SKIPPED     RunStatus = 5
 )
 
 // Enum value maps for RunStatus.
@@ -217,14 +204,10 @@ type SourceStatus int32
 
 const (
 	SourceStatus_SOURCE_STATUS_UNSPECIFIED SourceStatus = 0
-	// Answered everything asked of it.
-	SourceStatus_SOURCE_STATUS_OK SourceStatus = 1
-	// Answered some of it.
-	SourceStatus_SOURCE_STATUS_PARTIAL SourceStatus = 2
-	// Did not answer.
-	SourceStatus_SOURCE_STATUS_FAILED SourceStatus = 3
-	// Switched off in configuration, so it was never asked.
-	SourceStatus_SOURCE_STATUS_DISABLED SourceStatus = 4
+	SourceStatus_SOURCE_STATUS_OK          SourceStatus = 1
+	SourceStatus_SOURCE_STATUS_PARTIAL     SourceStatus = 2
+	SourceStatus_SOURCE_STATUS_FAILED      SourceStatus = 3
+	SourceStatus_SOURCE_STATUS_DISABLED    SourceStatus = 4
 )
 
 // Enum value maps for SourceStatus.
@@ -278,13 +261,9 @@ type ClusterType int32
 
 const (
 	ClusterType_CLUSTER_TYPE_UNSPECIFIED ClusterType = 0
-	// Exactly one replication_set label under this cluster, and no mongos.
 	ClusterType_CLUSTER_TYPE_REPLICA_SET ClusterType = 1
-	// A mongos is present, or more than one replication_set label shares this cluster
-	// label.
-	ClusterType_CLUSTER_TYPE_SHARDED ClusterType = 2
-	// Neither: services grouped under one label with no replica-set identity at all.
-	ClusterType_CLUSTER_TYPE_STANDALONE ClusterType = 3
+	ClusterType_CLUSTER_TYPE_SHARDED     ClusterType = 2
+	ClusterType_CLUSTER_TYPE_STANDALONE  ClusterType = 3
 )
 
 // Enum value maps for ClusterType.
@@ -379,12 +358,9 @@ type ExecutorResolution int32
 
 const (
 	ExecutorResolution_EXECUTOR_RESOLUTION_UNSPECIFIED ExecutorResolution = 0
-	// Matched on the node's registered name.
-	ExecutorResolution_EXECUTOR_RESOLUTION_NAME ExecutorResolution = 1
-	// Matched on the node's address.
-	ExecutorResolution_EXECUTOR_RESOLUTION_ADDRESS ExecutorResolution = 2
-	// Not matched, so nothing was dispatched.
-	ExecutorResolution_EXECUTOR_RESOLUTION_ORPHANED ExecutorResolution = 3
+	ExecutorResolution_EXECUTOR_RESOLUTION_NAME        ExecutorResolution = 1
+	ExecutorResolution_EXECUTOR_RESOLUTION_ADDRESS     ExecutorResolution = 2
+	ExecutorResolution_EXECUTOR_RESOLUTION_ORPHANED    ExecutorResolution = 3
 )
 
 // Enum value maps for ExecutorResolution.
@@ -434,13 +410,9 @@ func (ExecutorResolution) EnumDescriptor() ([]byte, []int) {
 type SettingReload int32
 
 const (
-	SettingReload_SETTING_RELOAD_UNSPECIFIED SettingReload = 0
-	// Overridable at runtime; the new value takes effect on the next snapshot refresh.
-	SettingReload_SETTING_RELOAD_HOT SettingReload = 1
-	// A nested object whose children are overridable, but which rejects being written
-	// whole.
-	SettingReload_SETTING_RELOAD_NESTED_ONLY SettingReload = 2
-	// Not overridable at all: YAML and environment variables remain the only sources.
+	SettingReload_SETTING_RELOAD_UNSPECIFIED     SettingReload = 0
+	SettingReload_SETTING_RELOAD_HOT             SettingReload = 1
+	SettingReload_SETTING_RELOAD_NESTED_ONLY     SettingReload = 2
 	SettingReload_SETTING_RELOAD_NOT_OVERRIDABLE SettingReload = 3
 )
 
@@ -1234,7 +1206,7 @@ func (x *TopologyRunCounts) GetStaleServices() int32 {
 // SourceReport says how completely one collection source answered, and what it saw.
 type SourceReport struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The source key from an open set, e.g. "inventory", "metrics" or "probe".
+	// The source key from an open set, e.g. "inventory" or "probe".
 	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
 	// How completely it answered.
 	Status SourceStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.SourceStatus" json:"status,omitempty"`
@@ -1934,10 +1906,7 @@ type InventoryFreshness struct {
 	ConsecutiveFailures int32 `protobuf:"varint,5,opt,name=consecutive_failures,json=consecutiveFailures,proto3" json:"consecutive_failures,omitempty"`
 	// The most recent failure detail.
 	LastError *string `protobuf:"bytes,6,opt,name=last_error,json=lastError,proto3,oneof" json:"last_error,omitempty"`
-	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
-	// timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-	// database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
-	// unknown.
+	// The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.
 	LastErrorCode *string `protobuf:"bytes,7,opt,name=last_error_code,json=lastErrorCode,proto3,oneof" json:"last_error_code,omitempty"`
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.
 	LastRunId     *string `protobuf:"bytes,8,opt,name=last_run_id,json=lastRunId,proto3,oneof" json:"last_run_id,omitempty"`
@@ -4176,9 +4145,9 @@ func (x *TriggerHostBootstrapResponse) GetGeneratedAdminPassword() string {
 // run-level steps.
 type BootstrapStep struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// A human-readable outcome, set once the step reaches a terminal status.
 	Detail *string `protobuf:"bytes,3,opt,name=detail,proto3,oneof" json:"detail,omitempty"`
@@ -4381,7 +4350,7 @@ type GetBootstrapRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run's ID, as TriggerHostBootstrapResponse.run_id returned it.
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// The run's status: "running", "succeeded", "failed" or "rolled_back".
+	// The run's status.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// Every host's progress, in the order the run was created with.
 	Hosts []*BootstrapHost `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`

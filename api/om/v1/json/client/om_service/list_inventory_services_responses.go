@@ -697,10 +697,7 @@ type ListInventoryServicesOKBodyServicesItems0Freshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
-	// timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-	// database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
-	// unknown.
+	// The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.

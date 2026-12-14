@@ -14,53 +14,36 @@ import "validate/validate.proto";
 // server health; UNSPECIFIED is never returned.
 enum ServiceStatus {
   SERVICE_STATUS_UNSPECIFIED = 0;
-  // The exporter reached the service.
   SERVICE_STATUS_UP = 1;
-  // It did not.
   SERVICE_STATUS_DOWN = 2;
 }
 
 // ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.
 enum ProcessRole {
   PROCESS_ROLE_UNSPECIFIED = 0;
-  // A standalone or replica-set member with no sharding role.
   PROCESS_ROLE_MONGOD = 1;
-  // A router.
   PROCESS_ROLE_MONGOS = 2;
-  // A config-server member.
   PROCESS_ROLE_CONFIGSVR = 3;
-  // A shard member.
   PROCESS_ROLE_SHARDSVR = 4;
-  // An arbiter, in a shard or a plain replica set: it votes but holds no data.
   PROCESS_ROLE_ARBITER = 5;
 }
 
 // RunStatus is how a topology collection run or an inventory refresh ended.
 enum RunStatus {
   RUN_STATUS_UNSPECIFIED = 0;
-  // Still going, which is not a terminal status.
   RUN_STATUS_RUNNING = 1;
-  // Everything it attempted answered.
   RUN_STATUS_SUCCESS = 2;
-  // Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
   RUN_STATUS_PARTIAL = 3;
-  // Nothing it attempted answered, or the run itself failed.
   RUN_STATUS_FAILED = 4;
-  // Refused without doing any work, because another refresh held its hosts or scanning was
-  // switched off; only an inventory refresh reports it.
   RUN_STATUS_SKIPPED = 5;
 }
 
 // SourceStatus is how completely one collection source answered.
 enum SourceStatus {
   SOURCE_STATUS_UNSPECIFIED = 0;
-  // Answered everything asked of it.
   SOURCE_STATUS_OK = 1;
-  // Answered some of it.
   SOURCE_STATUS_PARTIAL = 2;
-  // Did not answer.
   SOURCE_STATUS_FAILED = 3;
-  // Switched off in configuration, so it was never asked.
   SOURCE_STATUS_DISABLED = 4;
 }
 
@@ -120,12 +103,8 @@ message TopologyService {
 // the replica-set configuration.
 enum ClusterType {
   CLUSTER_TYPE_UNSPECIFIED = 0;
-  // Exactly one replication_set label under this cluster, and no mongos.
   CLUSTER_TYPE_REPLICA_SET = 1;
-  // A mongos is present, or more than one replication_set label shares this cluster
-  // label.
   CLUSTER_TYPE_SHARDED = 2;
-  // Neither: services grouped under one label with no replica-set identity at all.
   CLUSTER_TYPE_STANDALONE = 3;
 }
 
@@ -223,7 +202,7 @@ message TopologyRunCounts {
 
 // SourceReport says how completely one collection source answered, and what it saw.
 message SourceReport {
-  // The source key from an open set, e.g. "inventory", "metrics" or "probe".
+  // The source key from an open set, e.g. "inventory" or "probe".
   string source = 1;
   // How completely it answered.
   SourceStatus status = 2;
@@ -334,23 +313,16 @@ message UnregisteredMongod {
 // ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.
 enum ExecutorResolution {
   EXECUTOR_RESOLUTION_UNSPECIFIED = 0;
-  // Matched on the node's registered name.
   EXECUTOR_RESOLUTION_NAME = 1;
-  // Matched on the node's address.
   EXECUTOR_RESOLUTION_ADDRESS = 2;
-  // Not matched, so nothing was dispatched.
   EXECUTOR_RESOLUTION_ORPHANED = 3;
 }
 
 // SettingReload is how a configuration field may be overridden, if at all.
 enum SettingReload {
   SETTING_RELOAD_UNSPECIFIED = 0;
-  // Overridable at runtime; the new value takes effect on the next snapshot refresh.
   SETTING_RELOAD_HOT = 1;
-  // A nested object whose children are overridable, but which rejects being written
-  // whole.
   SETTING_RELOAD_NESTED_ONLY = 2;
-  // Not overridable at all: YAML and environment variables remain the only sources.
   SETTING_RELOAD_NOT_OVERRIDABLE = 3;
 }
 
@@ -368,10 +340,7 @@ message InventoryFreshness {
   int32 consecutive_failures = 5;
   // The most recent failure detail.
   optional string last_error = 6;
-  // The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
-  // timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-  // database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
-  // unknown.
+  // The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.
   optional string last_error_code = 7;
   // The PMM Extensions scan run that last attempted this entity, unset until one has.
   optional string last_run_id = 8;
@@ -784,9 +753,9 @@ message TriggerHostBootstrapResponse {
 // BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
 // run-level steps.
 message BootstrapStep {
-  // The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+  // The step's name from an open set, e.g. "pre_check" or "stop_service".
   string name = 1;
-  // The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+  // The step's status.
   string status = 2;
   // A human-readable outcome, set once the step reaches a terminal status.
   optional string detail = 3;
@@ -827,7 +796,7 @@ message GetBootstrapRunRequest {
 message GetBootstrapRunResponse {
   // The run's ID, as TriggerHostBootstrapResponse.run_id returned it.
   string run_id = 1;
-  // The run's status: "running", "succeeded", "failed" or "rolled_back".
+  // The run's status.
   string status = 2;
   // Every host's progress, in the order the run was created with.
   repeated BootstrapHost hosts = 3;

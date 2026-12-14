@@ -421,7 +421,7 @@ type GetBootstrapRunOKBody struct {
 	// The run's ID, as TriggerHostBootstrapResponse.run_id returned it.
 	RunID string `json:"run_id,omitempty"`
 
-	// The run's status: "running", "succeeded", "failed" or "rolled_back".
+	// The run's status.
 	Status string `json:"status,omitempty"`
 
 	// Every host's progress, in the order the run was created with.
@@ -923,10 +923,10 @@ GetBootstrapRunOKBodyHostsItems0FinalizeStepsItems0 BootstrapStep is one step's 
 swagger:model GetBootstrapRunOKBodyHostsItems0FinalizeStepsItems0
 */
 type GetBootstrapRunOKBodyHostsItems0FinalizeStepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status.
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -971,10 +971,10 @@ GetBootstrapRunOKBodyHostsItems0RollbackStepsItems0 BootstrapStep is one step's 
 swagger:model GetBootstrapRunOKBodyHostsItems0RollbackStepsItems0
 */
 type GetBootstrapRunOKBodyHostsItems0RollbackStepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status.
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1019,10 +1019,10 @@ GetBootstrapRunOKBodyHostsItems0StepsItems0 BootstrapStep is one step's progress
 swagger:model GetBootstrapRunOKBodyHostsItems0StepsItems0
 */
 type GetBootstrapRunOKBodyHostsItems0StepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status.
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1067,10 +1067,10 @@ GetBootstrapRunOKBodyRunStepsItems0 BootstrapStep is one step's progress, for a 
 swagger:model GetBootstrapRunOKBodyRunStepsItems0
 */
 type GetBootstrapRunOKBodyRunStepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status.
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.

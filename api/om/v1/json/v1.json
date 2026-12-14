@@ -52,7 +52,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "The run's status: \"running\", \"succeeded\", \"failed\" or \"rolled_back\".",
+                        "description": "The run's status.",
                         "type": "string",
                         "x-order": 1
                       },
@@ -76,12 +76,12 @@
                                 "type": "object",
                                 "properties": {
                                   "name": {
-                                    "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                                    "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                                     "type": "string",
                                     "x-order": 0
                                   },
                                   "status": {
-                                    "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                                    "description": "The step's status.",
                                     "type": "string",
                                     "x-order": 1
                                   },
@@ -109,12 +109,12 @@
                                 "type": "object",
                                 "properties": {
                                   "name": {
-                                    "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                                    "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                                     "type": "string",
                                     "x-order": 0
                                   },
                                   "status": {
-                                    "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                                    "description": "The step's status.",
                                     "type": "string",
                                     "x-order": 1
                                   },
@@ -142,12 +142,12 @@
                                 "type": "object",
                                 "properties": {
                                   "name": {
-                                    "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                                    "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                                     "type": "string",
                                     "x-order": 0
                                   },
                                   "status": {
-                                    "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                                    "description": "The step's status.",
                                     "type": "string",
                                     "x-order": 1
                                   },
@@ -179,12 +179,12 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                              "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                               "type": "string",
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                              "description": "The step's status.",
                               "type": "string",
                               "x-order": 1
                             },
@@ -321,7 +321,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "The run's status: \"running\", \"succeeded\", \"failed\" or \"rolled_back\".",
+                  "description": "The run's status.",
                   "type": "string",
                   "x-order": 1
                 },
@@ -345,12 +345,12 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                              "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                               "type": "string",
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                              "description": "The step's status.",
                               "type": "string",
                               "x-order": 1
                             },
@@ -378,12 +378,12 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                              "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                               "type": "string",
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                              "description": "The step's status.",
                               "type": "string",
                               "x-order": 1
                             },
@@ -411,12 +411,12 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                              "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                               "type": "string",
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                              "description": "The step's status.",
                               "type": "string",
                               "x-order": 1
                             },
@@ -448,12 +448,12 @@
                     "type": "object",
                     "properties": {
                       "name": {
-                        "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                        "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                         "type": "string",
                         "x-order": 0
                       },
                       "status": {
-                        "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                        "description": "The step's status.",
                         "type": "string",
                         "x-order": 1
                       },
@@ -590,7 +590,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "The run's status: \"running\", \"succeeded\", \"failed\" or \"rolled_back\".",
+                      "description": "The run's status.",
                       "type": "string",
                       "x-order": 1
                     },
@@ -614,12 +614,12 @@
                               "type": "object",
                               "properties": {
                                 "name": {
-                                  "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                                  "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                                   "type": "string",
                                   "x-order": 0
                                 },
                                 "status": {
-                                  "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                                  "description": "The step's status.",
                                   "type": "string",
                                   "x-order": 1
                                 },
@@ -647,12 +647,12 @@
                               "type": "object",
                               "properties": {
                                 "name": {
-                                  "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                                  "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                                   "type": "string",
                                   "x-order": 0
                                 },
                                 "status": {
-                                  "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                                  "description": "The step's status.",
                                   "type": "string",
                                   "x-order": 1
                                 },
@@ -680,12 +680,12 @@
                               "type": "object",
                               "properties": {
                                 "name": {
-                                  "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                                  "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                                   "type": "string",
                                   "x-order": 0
                                 },
                                 "status": {
-                                  "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                                  "description": "The step's status.",
                                   "type": "string",
                                   "x-order": 1
                                 },
@@ -717,12 +717,12 @@
                         "type": "object",
                         "properties": {
                           "name": {
-                            "description": "The step's name from an open set, e.g. \"pre_check\", \"rs_initiate\" or \"stop_service\".",
+                            "description": "The step's name from an open set, e.g. \"pre_check\" or \"stop_service\".",
                             "type": "string",
                             "x-order": 0
                           },
                           "status": {
-                            "description": "The step's status: \"pending\", \"running\", \"succeeded\", \"failed\" or \"skipped\".",
+                            "description": "The step's status.",
                             "type": "string",
                             "x-order": 1
                           },
@@ -869,7 +869,7 @@
                         "x-order": 3
                       },
                       "reload": {
-                        "description": "SettingReload is how a configuration field may be overridden, if at all.\n\n - SETTING_RELOAD_HOT: Overridable at runtime; the new value takes effect on the next snapshot refresh.\n - SETTING_RELOAD_NESTED_ONLY: A nested object whose children are overridable, but which rejects being written\nwhole.\n - SETTING_RELOAD_NOT_OVERRIDABLE: Not overridable at all: YAML and environment variables remain the only sources.",
+                        "description": "SettingReload is how a configuration field may be overridden, if at all.",
                         "type": "string",
                         "default": "SETTING_RELOAD_UNSPECIFIED",
                         "enum": [
@@ -987,7 +987,7 @@
                         "x-order": 3
                       },
                       "reload": {
-                        "description": "SettingReload is how a configuration field may be overridden, if at all.\n\n - SETTING_RELOAD_HOT: Overridable at runtime; the new value takes effect on the next snapshot refresh.\n - SETTING_RELOAD_NESTED_ONLY: A nested object whose children are overridable, but which rejects being written\nwhole.\n - SETTING_RELOAD_NOT_OVERRIDABLE: Not overridable at all: YAML and environment variables remain the only sources.",
+                        "description": "SettingReload is how a configuration field may be overridden, if at all.",
                         "type": "string",
                         "default": "SETTING_RELOAD_UNSPECIFIED",
                         "enum": [
@@ -1313,7 +1313,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
+                            "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -1457,7 +1457,7 @@
                                   "x-order": 5
                                 },
                                 "last_error_code": {
-                                  "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
+                                  "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
                                   "type": "string",
                                   "x-nullable": true,
                                   "x-order": 6
@@ -1731,7 +1731,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
+                          "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6
@@ -1875,7 +1875,7 @@
                                 "x-order": 5
                               },
                               "last_error_code": {
-                                "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
+                                "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
                                 "type": "string",
                                 "x-nullable": true,
                                 "x-order": 6
@@ -2255,7 +2255,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
+                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
                         "type": "string",
                         "default": "RUN_STATUS_UNSPECIFIED",
                         "enum": [
@@ -2445,7 +2445,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
+                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
                       "type": "string",
                       "default": "RUN_STATUS_UNSPECIFIED",
                       "enum": [
@@ -2588,7 +2588,7 @@
                         "x-order": 2
                       },
                       "resolution": {
-                        "description": "ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.\n\n - EXECUTOR_RESOLUTION_NAME: Matched on the node's registered name.\n - EXECUTOR_RESOLUTION_ADDRESS: Matched on the node's address.\n - EXECUTOR_RESOLUTION_ORPHANED: Not matched, so nothing was dispatched.",
+                        "description": "ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.",
                         "type": "string",
                         "default": "EXECUTOR_RESOLUTION_UNSPECIFIED",
                         "enum": [
@@ -2742,7 +2742,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
+                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
                   "type": "string",
                   "default": "RUN_STATUS_UNSPECIFIED",
                   "enum": [
@@ -2965,7 +2965,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
+                            "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -3171,7 +3171,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
+                          "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6
@@ -3485,7 +3485,7 @@
                                     "x-order": 9
                                   },
                                   "status": {
-                                    "description": "ServiceStatus is whether the exporter reached a service, which is reachability rather than\nserver health; UNSPECIFIED is never returned.\n\n - SERVICE_STATUS_UP: The exporter reached the service.\n - SERVICE_STATUS_DOWN: It did not.",
+                                    "description": "ServiceStatus is whether the exporter reached a service, which is reachability rather than\nserver health; UNSPECIFIED is never returned.",
                                     "type": "string",
                                     "default": "SERVICE_STATUS_UNSPECIFIED",
                                     "enum": [
@@ -3508,7 +3508,7 @@
                                     "x-order": 12
                                   },
                                   "process_role": {
-                                    "description": "ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.\n\n - PROCESS_ROLE_MONGOD: A standalone or replica-set member with no sharding role.\n - PROCESS_ROLE_MONGOS: A router.\n - PROCESS_ROLE_CONFIGSVR: A config-server member.\n - PROCESS_ROLE_SHARDSVR: A shard member.\n - PROCESS_ROLE_ARBITER: An arbiter, in a shard or a plain replica set: it votes but holds no data.",
+                                    "description": "ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.",
                                     "type": "string",
                                     "default": "PROCESS_ROLE_UNSPECIFIED",
                                     "enum": [
@@ -3577,7 +3577,7 @@
                               "x-order": 2
                             },
                             "type": {
-                              "description": "ClusterType is the shape inferred from a group of services that share a label, not read from\nthe replica-set configuration.\n\n - CLUSTER_TYPE_REPLICA_SET: Exactly one replication_set label under this cluster, and no mongos.\n - CLUSTER_TYPE_SHARDED: A mongos is present, or more than one replication_set label shares this cluster\nlabel.\n - CLUSTER_TYPE_STANDALONE: Neither: services grouped under one label with no replica-set identity at all.",
+                              "description": "ClusterType is the shape inferred from a group of services that share a label, not read from\nthe replica-set configuration.",
                               "type": "string",
                               "default": "CLUSTER_TYPE_UNSPECIFIED",
                               "enum": [
@@ -3679,7 +3679,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
+                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
                         "type": "string",
                         "default": "RUN_STATUS_UNSPECIFIED",
                         "enum": [
@@ -3781,12 +3781,12 @@
                           "type": "object",
                           "properties": {
                             "source": {
-                              "description": "The source key from an open set, e.g. \"inventory\", \"metrics\" or \"probe\".",
+                              "description": "The source key from an open set, e.g. \"inventory\" or \"probe\".",
                               "type": "string",
                               "x-order": 0
                             },
                             "status": {
-                              "description": "SourceStatus is how completely one collection source answered.\n\n - SOURCE_STATUS_OK: Answered everything asked of it.\n - SOURCE_STATUS_PARTIAL: Answered some of it.\n - SOURCE_STATUS_FAILED: Did not answer.\n - SOURCE_STATUS_DISABLED: Switched off in configuration, so it was never asked.",
+                              "description": "SourceStatus is how completely one collection source answered.",
                               "type": "string",
                               "default": "SOURCE_STATUS_UNSPECIFIED",
                               "enum": [
@@ -3891,7 +3891,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
+                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
                       "type": "string",
                       "default": "RUN_STATUS_UNSPECIFIED",
                       "enum": [
@@ -3993,12 +3993,12 @@
                         "type": "object",
                         "properties": {
                           "source": {
-                            "description": "The source key from an open set, e.g. \"inventory\", \"metrics\" or \"probe\".",
+                            "description": "The source key from an open set, e.g. \"inventory\" or \"probe\".",
                             "type": "string",
                             "x-order": 0
                           },
                           "status": {
-                            "description": "SourceStatus is how completely one collection source answered.\n\n - SOURCE_STATUS_OK: Answered everything asked of it.\n - SOURCE_STATUS_PARTIAL: Answered some of it.\n - SOURCE_STATUS_FAILED: Did not answer.\n - SOURCE_STATUS_DISABLED: Switched off in configuration, so it was never asked.",
+                            "description": "SourceStatus is how completely one collection source answered.",
                             "type": "string",
                             "default": "SOURCE_STATUS_UNSPECIFIED",
                             "enum": [
@@ -4101,7 +4101,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
+                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
                   "type": "string",
                   "default": "RUN_STATUS_UNSPECIFIED",
                   "enum": [

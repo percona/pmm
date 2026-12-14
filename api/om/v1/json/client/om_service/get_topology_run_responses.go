@@ -524,13 +524,6 @@ type GetTopologyRunOKBodyRun struct {
 	RunID string `json:"run_id,omitempty"`
 
 	// RunStatus is how a topology collection run or an inventory refresh ended.
-	//
-	//  - RUN_STATUS_RUNNING: Still going, which is not a terminal status.
-	//  - RUN_STATUS_SUCCESS: Everything it attempted answered.
-	//  - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
-	//  - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.
-	//  - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was
-	// switched off; only an inventory refresh reports it.
 	// Enum: ["RUN_STATUS_UNSPECIFIED","RUN_STATUS_RUNNING","RUN_STATUS_SUCCESS","RUN_STATUS_PARTIAL","RUN_STATUS_FAILED","RUN_STATUS_SKIPPED"]
 	Status *string `json:"status,omitempty"`
 
@@ -963,15 +956,10 @@ GetTopologyRunOKBodyRunSourcesItems0 SourceReport says how completely one collec
 swagger:model GetTopologyRunOKBodyRunSourcesItems0
 */
 type GetTopologyRunOKBodyRunSourcesItems0 struct {
-	// The source key from an open set, e.g. "inventory", "metrics" or "probe".
+	// The source key from an open set, e.g. "inventory" or "probe".
 	Source string `json:"source,omitempty"`
 
 	// SourceStatus is how completely one collection source answered.
-	//
-	//  - SOURCE_STATUS_OK: Answered everything asked of it.
-	//  - SOURCE_STATUS_PARTIAL: Answered some of it.
-	//  - SOURCE_STATUS_FAILED: Did not answer.
-	//  - SOURCE_STATUS_DISABLED: Switched off in configuration, so it was never asked.
 	// Enum: ["SOURCE_STATUS_UNSPECIFIED","SOURCE_STATUS_OK","SOURCE_STATUS_PARTIAL","SOURCE_STATUS_FAILED","SOURCE_STATUS_DISABLED"]
 	Status *string `json:"status,omitempty"`
 

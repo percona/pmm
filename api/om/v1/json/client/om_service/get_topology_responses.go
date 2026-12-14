@@ -779,11 +779,6 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
 
 	// ClusterType is the shape inferred from a group of services that share a label, not read from
 	// the replica-set configuration.
-	//
-	//  - CLUSTER_TYPE_REPLICA_SET: Exactly one replication_set label under this cluster, and no mongos.
-	//  - CLUSTER_TYPE_SHARDED: A mongos is present, or more than one replication_set label shares this cluster
-	// label.
-	//  - CLUSTER_TYPE_STANDALONE: Neither: services grouped under one label with no replica-set identity at all.
 	// Enum: ["CLUSTER_TYPE_UNSPECIFIED","CLUSTER_TYPE_REPLICA_SET","CLUSTER_TYPE_SHARDED","CLUSTER_TYPE_STANDALONE"]
 	Type *string `json:"type,omitempty"`
 
@@ -1026,9 +1021,6 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 
 	// ServiceStatus is whether the exporter reached a service, which is reachability rather than
 	// server health; UNSPECIFIED is never returned.
-	//
-	//  - SERVICE_STATUS_UP: The exporter reached the service.
-	//  - SERVICE_STATUS_DOWN: It did not.
 	// Enum: ["SERVICE_STATUS_UNSPECIFIED","SERVICE_STATUS_UP","SERVICE_STATUS_DOWN"]
 	Status *string `json:"status,omitempty"`
 
@@ -1039,12 +1031,6 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	ConnectionsFreePercent float64 `json:"connections_free_percent,omitempty"`
 
 	// ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.
-	//
-	//  - PROCESS_ROLE_MONGOD: A standalone or replica-set member with no sharding role.
-	//  - PROCESS_ROLE_MONGOS: A router.
-	//  - PROCESS_ROLE_CONFIGSVR: A config-server member.
-	//  - PROCESS_ROLE_SHARDSVR: A shard member.
-	//  - PROCESS_ROLE_ARBITER: An arbiter, in a shard or a plain replica set: it votes but holds no data.
 	// Enum: ["PROCESS_ROLE_UNSPECIFIED","PROCESS_ROLE_MONGOD","PROCESS_ROLE_MONGOS","PROCESS_ROLE_CONFIGSVR","PROCESS_ROLE_SHARDSVR","PROCESS_ROLE_ARBITER"]
 	ProcessRole *string `json:"process_role,omitempty"`
 
