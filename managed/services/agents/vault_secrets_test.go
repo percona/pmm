@@ -126,7 +126,7 @@ func TestWatchServerSecretsUpdatesVictoriaMetricsAtOnce(t *testing.T) {
 	require.NoError(t, err)
 
 	vmdb := &fakeVictoriaMetrics{forced: make(chan struct{}, 1)}
-	u := &StateUpdater{db: db, r: &Registry{}, vmdb: vmdb}
+	u := &StateUpdater{db: db, r: newTestRegistry(), vmdb: vmdb}
 	ctx, cancel := context.WithCancel(logger.Set(t.Context(), t.Name()))
 	done := make(chan struct{})
 	go func() {
