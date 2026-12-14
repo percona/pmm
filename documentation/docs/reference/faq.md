@@ -139,9 +139,9 @@ See [Troubleshoot update](../troubleshoot/upgrade_issues.md).
 ## What are my login credentials when I try to connect to a Prometheus Exporter?
 
 - User name: `pmm`
-- Password: Agent ID
+- Password: the agent password if you set one, otherwise the Agent ID
 
-PMM protects an exporter's output from unauthorized access by adding an authorization layer. To access an exporter, you can use `pmm` as a user name and the Agent ID as a password. You can find the Agent ID corresponding to a given exporter by running `pmm-admin list`.
+PMM protects an exporter's output from unauthorized access by adding an authorization layer. To access an exporter, use `pmm` as the user name. If you set an agent password, for example with `--agent-password`, use it as the password. Otherwise, use the Agent ID. You can find the Agent ID corresponding to a given exporter by running `pmm-admin list`.
 
 !!! seealso alert alert-info "See also"
     [`pmm-admin list`](../use/commands/pmm-admin/status.md#pmm-admin-list)

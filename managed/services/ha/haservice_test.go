@@ -211,6 +211,37 @@ func TestService_IsLeader(t *testing.T) {
 	})
 }
 
+func TestService_IsMember(t *testing.T) {
+	t.Parallel()
+
+	// Before memberlist starts, nothing is known to be gone.
+	t.Run("reports every node before memberlist starts", func(t *testing.T) {
+		t.Parallel()
+
+		s := &Service{params: &models.HAParams{Enabled: true}}
+		assert.True(t, s.IsMember("pmm-ha-2"))
+	})
+
+	t.Run("reports the nodes memberlist knows", func(t *testing.T) {
+		t.Parallel()
+
+		config := memberlist.DefaultLocalConfig()
+		config.Name = "pmm-ha-0"
+		config.BindAddr = "127.0.0.1"
+		config.BindPort = 0
+		config.LogOutput = io.Discard
+		ml, err := memberlist.Create(config)
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			assert.NoError(t, ml.Shutdown())
+		})
+
+		s := &Service{params: &models.HAParams{Enabled: true}, memberlist: ml}
+		assert.True(t, s.IsMember("pmm-ha-0"))
+		assert.False(t, s.IsMember("pmm-ha-2"))
+	})
+}
+
 func TestService_Params(t *testing.T) {
 	t.Parallel()
 
