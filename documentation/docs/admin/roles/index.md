@@ -28,7 +28,7 @@ If an Admin has not configured a custom default role, PMM assigns:
 Dashboard creators in PMM automatically get Admin permissions for the dashboards they create. Folder permissions cascade to all dashboards within that folder.
 
 ## Permission matrix
-Use the matrix below to check which permissions users have based on their assigned role:
+Use the following matrix to check which permissions users have based on their assigned role:
 
 === "Dashboard & Monitoring"
     Permission | Viewer | Editor | Admin
@@ -41,6 +41,8 @@ Use the matrix below to check which permissions users have based on their assign
     Access Explore | ✗ | ✓ | ✓
     Query data sources | ✓ | ✓ | ✓
     View Query Analytics (QAN)| ✓ | ✓ | ✓
+    Run `EXPLAIN` and view table details in QAN | ✓ | ✓ | ✓
+    View Percona Toolkit summaries, such as `pt-summary`, on summary dashboards | ✗ | ✓ | ✓
     View Insights | ✓ | ✓ | ✓
 
 === "Alerting & Advisors"
@@ -66,7 +68,6 @@ Use the matrix below to check which permissions users have based on their assign
     :--- | :---: | :---: | :---:
     View inventory | ✗ | ✗ | ✓
     Add, edit, delete services | ✗ | ✗ | ✓
-    View and run system actions | ✗ | ✗ | ✓
     View server settings | ✗ | ✗ | ✓
     Modify server settings | ✗ | ✗ | ✓
     Add, edit, delete users | ✗ | ✗ | ✓
@@ -90,7 +91,9 @@ Use the matrix below to check which permissions users have based on their assign
     `/v1/advisors/checks:` | Editor | Run, enable and disable Advisor checks
     `/v1/advisors/checks` (`POST`), `/v1/advisors/checks/{name}` (`PUT`, `DELETE`) | Admin | Create, edit and delete custom Advisor checks
     `/v1/advisors/checks:test` | Admin | Test Advisor checks
-    `/v1/actions/` | Viewer | View and execute actions
+    `/v1/actions` | Viewer | View, run and cancel actions, such as `EXPLAIN` and `SHOW CREATE TABLE`
+    `/v1/actions:startNodeAction` | Editor | Run `pt-summary` on a node
+    `/v1/actions:startServiceAction` with `pt_mysql_summary`, `pt_mongodb_summary` or `pt_postgres_summary` | Editor | Run Percona Toolkit database summaries
     `/v1/backups` | Admin | Manage backups
     `/v1/inventory/` | Admin | Manage inventory items
     `/v1/inventory/services:getTypes` | Viewer | View service types

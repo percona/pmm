@@ -15,7 +15,7 @@ Every rule below was checked against the published pages under `docs/` rather th
 | `documentation/docs/release-notes/` | One page per released version | Entries go to `next.md` on `main`; the RC job turns it into `X.Y.Z.md` |
 | `documentation/api/` | Public API reference, synced to a separate product by `.github/workflows/api-docs.yml` | Update when endpoints change; not governed by the style rules below |
 | `documentation/mkdocs-base.yml` | Site config **and the `nav:` tree** | Anyone adding or moving a page |
-| `documentation/variables.yml` | `{{release}}`, `{{version}}`, `{{release_date}}` macros | Release process only |
+| `documentation/variables.yml` | `{{release}}`, `{{version}}`, `{{release_date}}` macros | Nobody: the publish job sets them from the `vX.Y.Z` tag; the committed values only show in local previews |
 | `dev/docs/` | Developer process docs | Not user documentation — different audience, no rules here |
 
 Dashboard panel `description` strings and PMM UI strings are in-product copy, not documentation. They live in `dashboards/` and `ui/` and are covered by those guides.
@@ -26,7 +26,9 @@ Dashboard panel `description` strings and PMM UI strings are in-product copy, no
 
 To fix a live page, merge the fix to `main` with the `doc-hotfix` label (added before or after the merge). `.github/workflows/doc-hotfix.yml` copies the PR's `documentation/` changes to `pmm-<latest GA>`, which republishes the site, and comments on the PR with the result; on a conflict, open a PR against that branch by hand. A documentation commit made directly on the release branch must reach `main` with `git cherry-pick -x <sha>`: the `Documentation fixes reached main` job fails, on each release-branch push and every weekday, until every such commit since GA is on `main`.
 
-The release branch is cut at RC, before GA. Pushes to it do not publish until its `v<version>` tag exists, so a fix during RC is cherry-picked to that branch like any code fix.
+The release branch is cut at RC, before GA. Pushes to it do not publish until its `v<version>` tag exists, so a fix during RC goes there like any code fix: merge it to `main` with the `rc-hotfix` label (added before or after the merge). `.github/workflows/rc-hotfix.yml` cherry-picks it to the newest `pmm-X.Y.Z` that has no `vX.Y.Z` tag yet and comments on the PR with the result; on a conflict, the comment gives the `git cherry-pick -x` command to open a PR against that branch by hand. It never carries `next.md`.
+
+Before it builds, the publish job sets `release`, `version` and `release_date` in `variables.yml` from the `v<version>` tag, and dates every undated release notes entry in the `mkdocs-base.yml` menu from its own tag. Do not edit them for a release. It does not build the PDF, so `output_path` and `cover_subtitle` in `mkdocs-pdf.yml`, and the `**Release date**` line of `X.Y.Z.md`, are still set in the release notes PR.
 
 CI on a documentation PR:
 
@@ -190,7 +192,7 @@ Rules for the entry:
 - Write the user-visible effect, not the implementation. If the fix changes something the reader already did, say what they have to redo.
 - Link to the documentation page that covers it, relative from `release-notes/` (`../reference/nomad.md`).
 
-Put the entry in `documentation/docs/release-notes/next.md` on `main`: it holds the next release, whatever its number, and is never published. A fix for a version in RC goes in that version's `X.Y.Z.md` instead, and its cherry-pick to `pmm-X.Y.Z` carries the entry. Merge to `main` first, then cherry-pick.
+Put the entry in `documentation/docs/release-notes/next.md` on `main`: it holds the next release, whatever its number, and is never published. A fix for a version in RC goes in that version's `X.Y.Z.md` instead, and its `rc-hotfix` cherry-pick to `pmm-X.Y.Z` carries the entry. An entry left in `next.md` does not reach the release branch: the PR comment asks to move it to `X.Y.Z.md` in another `rc-hotfix` PR.
 
 Right before the RC job (`pmm3-release-candidate` in Jenkins) creates `pmm-X.Y.Z`, it turns `next.md` into `X.Y.Z.md` on `main`, lists it in the index and nav, and starts `next.md` over from `documentation/resources/release-notes-template.md`. It does nothing when `X.Y.Z.md` already exists. The version comes from `VERSION` in [Percona-Lab/pmm-submodules](https://github.com/Percona-Lab/pmm-submodules/blob/main/VERSION). The doc team writes the release summary, highlights, security updates and release date in `X.Y.Z.md`, on `main` and cherry-picked to `pmm-X.Y.Z`. An entry whose code is reverted on the release branch, as features are on a patch, comes out of `X.Y.Z.md` on both and goes back to `next.md`.
 
