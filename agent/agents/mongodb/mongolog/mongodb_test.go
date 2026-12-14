@@ -18,10 +18,12 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -77,23 +79,18 @@ func TestMongoRun(t *testing.T) {
 }
 
 func TestMongoRunUnreachable(t *testing.T) {
+	goroutines := runtime.NumGoroutine()
+
 	m, err := New(&Params{
-		DSN:     "mongodb://127.0.0.1:1/admin?serverSelectionTimeoutMS=100",
+		DSN:     "mongodb://127.0.0.1:1/admin?serverSelectionTimeoutMS=10",
 		AgentID: "test",
 	}, logrus.WithField("test", t.Name()))
 	require.NoError(t, err)
+	m.backoff = backoff.New(time.Millisecond, time.Millisecond)
 
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	go m.Run(ctx)
-
-	var actual []inventoryv1.AgentStatus
-	for c := range m.Changes() {
-		actual = append(actual, c.Status)
-		if c.Status == inventoryv1.AgentStatus_AGENT_STATUS_WAITING {
-			cancel()
-		}
-	}
 
 	expected := []inventoryv1.AgentStatus{
 		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
@@ -101,7 +98,13 @@ func TestMongoRunUnreachable(t *testing.T) {
 		inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
 		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
 	}
-	assert.Equal(t, expected, actual)
+	assert.Equal(t, expected, collectStatuses(t, m, func(inventoryv1.AgentStatus) {}))
+
+	// Each failed attempt must leave no MongoDB client behind.
+	for deadline := time.Now().Add(5 * time.Second); runtime.NumGoroutine() > goroutines && time.Now().Before(deadline); {
+		time.Sleep(50 * time.Millisecond)
+	}
+	assert.LessOrEqual(t, runtime.NumGoroutine(), goroutines)
 }
 
 func TestMongoRunRetriesStart(t *testing.T) {
@@ -110,26 +113,67 @@ func TestMongoRunRetriesStart(t *testing.T) {
 
 	ml := newMockMongolog(t)
 	ml.On("Start", ctx).Return(errors.New("connection refused")).Twice()
+	ml.On("Start", ctx).Return(errors.New("auth error")).Once()
 	ml.On("Start", ctx).Return(nil).Once()
 	ml.On("Stop").Once()
 
-	m := newMongo("mongodb://127.0.0.1:27017/admin", logrus.WithField("test", t.Name()), &Params{AgentID: "test"})
+	logger, hook := logrustest.NewNullLogger()
+	logger.SetLevel(logrus.DebugLevel)
+	m := newMongo("mongodb://127.0.0.1:27017/admin", logrus.NewEntry(logger), &Params{AgentID: "test"})
 	m.mongolog = ml
 	m.backoff = backoff.New(time.Millisecond, time.Millisecond)
 	go m.Run(ctx)
 
-	var actual []inventoryv1.AgentStatus
-	for c := range m.Changes() {
-		actual = append(actual, c.Status)
-		if c.Status == inventoryv1.AgentStatus_AGENT_STATUS_RUNNING {
+	actual := collectStatuses(t, m, func(s inventoryv1.AgentStatus) {
+		if s == inventoryv1.AgentStatus_AGENT_STATUS_RUNNING {
 			cancel()
 		}
-	}
+	})
 
 	expected := []inventoryv1.AgentStatus{
 		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
 		inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
 		inventoryv1.AgentStatus_AGENT_STATUS_RUNNING,
+		inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
+		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
+	}
+	assert.Equal(t, expected, actual)
+
+	entries := hook.AllEntries()
+	logs := make([]string, 0, len(entries))
+	for _, e := range entries {
+		logs = append(logs, e.Level.String()+": "+e.Message)
+	}
+	expectedLogs := []string{
+		"warning: Can't start mongolog, retrying: connection refused",
+		"warning: Can't start mongolog, retrying: auth error",
+		"info: Mongolog started.",
+	}
+	assert.Equal(t, expectedLogs, logs)
+}
+
+func TestMongoRunStopsWhileWaiting(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	ml := newMockMongolog(t)
+	ml.On("Start", ctx).Return(errors.New("connection refused")).Once()
+	ml.On("Stop").Once()
+
+	m := newMongo("mongodb://127.0.0.1:27017/admin", logrus.WithField("test", t.Name()), &Params{AgentID: "test"})
+	m.mongolog = ml
+	m.backoff = backoff.New(time.Hour, time.Hour)
+	go m.Run(ctx)
+
+	actual := collectStatuses(t, m, func(s inventoryv1.AgentStatus) {
+		if s == inventoryv1.AgentStatus_AGENT_STATUS_WAITING {
+			cancel()
+		}
+	})
+
+	expected := []inventoryv1.AgentStatus{
+		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
+		inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
 		inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
 		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
 	}
@@ -148,15 +192,30 @@ func TestMongoRunCanceledWhileStarting(t *testing.T) {
 	m.mongolog = ml
 	go m.Run(ctx)
 
-	var actual []inventoryv1.AgentStatus
-	for c := range m.Changes() {
-		actual = append(actual, c.Status)
-	}
-
 	expected := []inventoryv1.AgentStatus{
 		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
 		inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
 		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
 	}
-	assert.Equal(t, expected, actual)
+	assert.Equal(t, expected, collectStatuses(t, m, func(inventoryv1.AgentStatus) {}))
+}
+
+// collectStatuses returns the statuses m reports until it is done, passing each to onStatus as it arrives.
+func collectStatuses(t *testing.T, m *MongoDB, onStatus func(inventoryv1.AgentStatus)) []inventoryv1.AgentStatus {
+	t.Helper()
+
+	var actual []inventoryv1.AgentStatus
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case c, ok := <-m.Changes():
+			if !ok {
+				return actual
+			}
+			actual = append(actual, c.Status)
+			onStatus(c.Status)
+		case <-timeout:
+			require.FailNow(t, "agent did not finish", "statuses so far: %v", actual)
+		}
+	}
 }

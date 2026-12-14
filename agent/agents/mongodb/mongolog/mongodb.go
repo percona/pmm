@@ -96,11 +96,11 @@ func (m *MongoDB) Run(ctx context.Context) {
 
 // start starts mongolog, retrying with backoff until it starts or ctx is canceled, and reports whether it started.
 func (m *MongoDB) start(ctx context.Context) bool {
-	var failed bool
+	var lastErr string
 	for {
 		err := m.mongolog.Start(ctx)
 		if err == nil {
-			if failed {
+			if lastErr != "" {
 				m.l.Info("Mongolog started.")
 			}
 			return true
@@ -110,12 +110,12 @@ func (m *MongoDB) start(ctx context.Context) bool {
 			return false
 		}
 
-		if failed {
-			m.l.Debugf("Can't start mongolog: %s", err)
-		} else {
-			m.l.Warnf("Can't start mongolog, retrying: %s", err)
+		if lastErr == "" {
 			m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_WAITING}
-			failed = true
+		}
+		if err.Error() != lastErr {
+			m.l.Warnf("Can't start mongolog, retrying: %s", err)
+			lastErr = err.Error()
 		}
 
 		t := time.NewTimer(m.backoff.Delay())
