@@ -36,10 +36,27 @@ import (
 
 	agentlocalClient "github.com/percona/pmm/api/agentlocal/v1/json/client"
 	inventoryClient "github.com/percona/pmm/api/inventory/v1/json/client"
+	managementClient "github.com/percona/pmm/api/management/v1/json/client"
 )
+
+// keepTransports puts the transports of the package level API clients back when the test ends.
+func keepTransports(t *testing.T) {
+	t.Helper()
+
+	management := managementClient.Default.Transport
+	inventory := inventoryClient.Default.Transport
+	local := agentlocalClient.Default.Transport
+	t.Cleanup(func() {
+		managementClient.Default.SetTransport(management)
+		inventoryClient.Default.SetTransport(inventory)
+		agentlocalClient.Default.SetTransport(local)
+	})
+}
 
 // The subtests share the package level API clients, so they cannot run in parallel.
 func TestServerNodeOfAgent(t *testing.T) {
+	keepTransports(t)
+
 	const (
 		agentID     = "5a2b8a4b-2b9d-4a5f-9a11-2b6a3f6f9a11"
 		nodeID      = "8c1e0d3a-6f2b-4c8e-9a0d-3b7f2e1c5d44"
@@ -308,6 +325,8 @@ func TestServerNodeOfAgent(t *testing.T) {
 // dump, which is not redacted, do not do so, at any log level.
 func TestTransportsIgnoreTheDebugEnvironment(t *testing.T) {
 	// Not parallel: the subtests configure the package level API clients.
+	keepTransports(t)
+
 	for _, env := range []string{"DEBUG", "SWAGGER_DEBUG"} {
 		for _, level := range []logrus.Level{logrus.InfoLevel, logrus.DebugLevel} {
 			t.Run(env+" at "+level.String()+" level", func(t *testing.T) {
@@ -335,6 +354,8 @@ func TestTransportsIgnoreTheDebugEnvironment(t *testing.T) {
 // level do not carry the PMM Server credentials.
 func TestDebugLogRedactsServerCredentials(t *testing.T) {
 	// Not parallel: the subtests configure the package level API clients.
+	keepTransports(t)
+
 	const serverPassword = "Dummy-SrvPw-42"
 
 	debugLogger := func() (*logrus.Entry, func() string) {
