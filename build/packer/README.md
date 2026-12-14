@@ -26,7 +26,8 @@ The AWS AMIs are built by GitHub Actions, not by hand:
    then hangs until the Session Manager idle timeout tears the tunnel down.
    Then `smoke/smoke.pkr.hcl` boots the candidate on a fresh instance and
    asserts Java 21 as the only JVM, the AppStream `ansible-playbook` on PATH,
-   Docker usable by `ec2-user`, sshd and the cloud-init launch key (the consumers
+   Docker usable by `ec2-user`, rootless Podman and Buildah for `ec2-user`, sshd
+   and the cloud-init launch key (the consumers
    connect over SSH), SSM agent enabled, the dnf-makecache timer disabled, the
    tool set the pipelines call, `repo.ci.percona.com` pinned in `/etc/hosts`,
    a fresh machine-id. A failed smoke
