@@ -486,15 +486,25 @@ func TestSetDebugBodiesItCannotRedact(t *testing.T) {
 		body        string
 		expected    string
 	}{
-		"invalid JSON": {
+		"truncated JSON": {
 			contentType: "application/json",
 			body:        `{"password":"` + secret + `"`,
-			expected:    "(21 bytes of invalid JSON omitted)",
+			expected:    "(21 bytes of truncated JSON omitted)",
+		},
+		"invalid JSON": {
+			contentType: "application/json",
+			body:        `{"password":"` + secret + `",}`,
+			expected:    "(23 bytes of invalid JSON omitted)",
+		},
+		"a page served as JSON": {
+			contentType: "application/json",
+			body:        "<html>502 Bad Gateway " + secret + "</html>",
+			expected:    "(36 bytes of invalid JSON omitted)",
 		},
 		"JSON followed by something else": {
 			contentType: "application/json",
 			body:        `{} {"password":"` + secret + `"}`,
-			expected:    "(25 bytes of invalid JSON omitted)",
+			expected:    "(25 bytes of JSON followed by other data omitted)",
 		},
 		"binary": {
 			contentType: "application/zip",

@@ -160,22 +160,27 @@ func redactHeader(name, value string) string {
 	return redactURLCredentials(value)
 }
 
-// redactJSON returns a JSON document with its secrets redacted, indented unless it is deeply nested.
-// A document that does not parse is reported as omitted.
+// redactJSON returns a JSON document with its secrets redacted, indented unless it is deeply nested,
+// or a note on what is wrong with one that does not parse.
 func redactJSON(body []byte) string {
-	omitted := fmt.Sprintf("(%d bytes of invalid JSON omitted)", len(body))
+	omitted := func(what string) string {
+		return fmt.Sprintf("(%d bytes of %s omitted)", len(body), what)
+	}
 
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	// Numbers are logged the way they were written.
 	decoder.UseNumber()
 	var document any
 	err := decoder.Decode(&document)
-	if err != nil {
-		return omitted
+	switch {
+	case errors.Is(err, io.ErrUnexpectedEOF):
+		return omitted("truncated JSON")
+	case err != nil:
+		return omitted("invalid JSON")
 	}
 	_, err = decoder.Token()
 	if !errors.Is(err, io.EOF) {
-		return omitted
+		return omitted("JSON followed by other data")
 	}
 
 	var b bytes.Buffer
@@ -187,7 +192,7 @@ func redactJSON(body []byte) string {
 	}
 	err = encoder.Encode(redactValue(document))
 	if err != nil {
-		return omitted
+		return omitted("invalid JSON")
 	}
 
 	return strings.TrimSuffix(b.String(), "\n")
