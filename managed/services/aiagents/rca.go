@@ -64,7 +64,7 @@ const refusedSQL = `(positionCaseInsensitive(StatusMessage, 'budget') > 0 OR pos
 
 const keysSQL = `
 SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {b} SECOND)) AS t,
-       SpanAttributes['metadata.user_api_key_alias'] AS ent, count() AS n,
+       ` + gatewayAgentSQL + ` AS ent, count() AS n,
        countIf(StatusCode = 'Error' AND {refused}) AS refused,
        countIf(StatusCode = 'Error' AND positionCaseInsensitive(StatusMessage, 'budget') > 0) AS budget,
        topKIf(1)(substring(StatusMessage, 1, 160), StatusCode = 'Error' AND {refused}) AS top_err

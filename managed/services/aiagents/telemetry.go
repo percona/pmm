@@ -54,9 +54,12 @@ WHERE {range} AND ` + genAISpans + `
   AND ServiceName NOT IN {exclude} AND NOT startsWith(ServiceName, 'llm-gateway')
 GROUP BY name`
 
+// gatewayAgentSQL is the agent of a gateway call: a person's key of a shared agent has the alias "<agent>:<email>".
+const gatewayAgentSQL = `splitByChar(':', SpanAttributes['metadata.user_api_key_alias'])[1]`
+
 // LiteLLM writes one litellm_request span per call it forwards, with the key's alias, the cost and the end user.
 const gatewaySpansSQL = `
-SELECT SpanAttributes['metadata.user_api_key_alias'] AS name,
+SELECT ` + gatewayAgentSQL + ` AS name,
        count() AS calls,
        countIf(StatusCode = 'Error') AS errors,
        countIf(StatusCode = 'Error' AND positionCaseInsensitive(StatusMessage, 'blocked') > 0) AS blocked,
@@ -66,8 +69,11 @@ SELECT SpanAttributes['metadata.user_api_key_alias'] AS name,
        groupUniqArrayIf(20)(splitByChar('-', substring(SpanAttributes['gen_ai.request.model'], 6))[1],
          startsWith(SpanAttributes['gen_ai.request.model'], 'MCP: ')) AS mcp_servers,
        groupUniqArrayIf(100)(multiIf(SpanAttributes['enduser.id'] != '', SpanAttributes['enduser.id'],
-         SpanAttributes['gen_ai.request.user'] != '', SpanAttributes['gen_ai.request.user'], SpanAttributes['metadata.user_api_key_end_user_id']),
-         SpanAttributes['enduser.id'] != '' OR SpanAttributes['gen_ai.request.user'] != '' OR SpanAttributes['metadata.user_api_key_end_user_id'] != '') AS users,
+         SpanAttributes['gen_ai.request.user'] != '', SpanAttributes['gen_ai.request.user'],
+         position(SpanAttributes['metadata.user_api_key_alias'], ':') > 0, SpanAttributes['metadata.user_api_key_user_id'],
+         SpanAttributes['metadata.user_api_key_end_user_id']),
+         SpanAttributes['enduser.id'] != '' OR SpanAttributes['gen_ai.request.user'] != ''
+         OR position(SpanAttributes['metadata.user_api_key_alias'], ':') > 0 OR SpanAttributes['metadata.user_api_key_end_user_id'] != '') AS users,
        toUnixTimestamp(min(Timestamp)) AS first_seen, toUnixTimestamp(max(Timestamp)) AS last_seen
 FROM otel.otel_traces
 WHERE {range} AND startsWith(ServiceName, 'llm-gateway') AND SpanName = 'litellm_request'
