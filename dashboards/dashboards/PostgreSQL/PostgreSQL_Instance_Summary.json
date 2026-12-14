@@ -1766,23 +1766,14 @@
           "pluginVersion": "11.6.1",
           "targets": [
             {
-              "datasource": {
-                "0": "P",
-                "1": "T",
-                "2": "S",
-                "3": "u",
-                "4": "m",
-                "5": "m",
-                "6": "a",
-                "7": "r",
-                "8": "y"
-              },
+              "datasource": "PTSummary",
               "queryType": {
                 "queryType": "postgresql",
                 "type": "postgresql",
                 "variableName": "service_id"
               },
-              "refId": "A"
+              "refId": "A",
+              "serviceId": "$service_id"
             }
           ],
           "title": "Service Summary",

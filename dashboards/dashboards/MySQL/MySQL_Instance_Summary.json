@@ -458,7 +458,8 @@
                                 "type": "mysql",
                                 "variableName": "service_id"
                             },
-                            "refId": "A"
+                            "refId": "A",
+                            "serviceId": "$service_id"
                         }
                     ],
                     "title": "Service Summary",

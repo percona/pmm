@@ -677,7 +677,8 @@
                                 "type": "mongodb",
                                 "variableName": "service_id"
                             },
-                            "refId": "A"
+                            "refId": "A",
+                            "serviceId": "$service_id"
                         }
                     ],
                     "title": "Service Summary",
