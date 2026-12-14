@@ -35,6 +35,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -83,6 +84,11 @@ var rules = map[string]role{
 	"/advisors.v1.AdvisorService/UpdateAdvisorCheck": admin,
 	"/advisors.v1.AdvisorService/DeleteAdvisorCheck": admin,
 	"/advisors.v1.AdvisorService/TestAdvisorCheck":   admin,
+
+	// pt-summary output describes the host. The pt-*-summary service actions share
+	// StartServiceAction with the QAN ones, so the actions server checks their role.
+	"/actions.v1.ActionsService/StartPTSummaryAction": editor,
+	"/v1/actions:startNodeAction":                     editor,
 
 	"/v1/alerting":                    viewer,
 	"/v1/alerting/rules":              editor,
@@ -182,6 +188,14 @@ var lbacPrefixes = []string{
 	"/v1/qan/",
 	// Query details sit at /v1/qan:<method>, beside the /v1/qan/ tree; see PMM-15697.
 	"/v1/qan:",
+	// Real-Time Analytics reads; starting and stopping a session returns nothing of other services.
+	"/v1/realtimeanalytics/services",
+	"/v1/realtimeanalytics/queries:search",
+	// The trailing slash keeps sessions:start and sessions:stop out; the list itself matches exactly.
+	"/v1/realtimeanalytics/sessions/",
+	"/realtimeanalytics.v1.RealtimeAnalyticsService/ListServices",
+	"/realtimeanalytics.v1.RealtimeAnalyticsService/ListSessions",
+	"/realtimeanalytics.v1.RealtimeAnalyticsService/SearchQueries",
 	// Grafana reaches the same data source under four route shapes -- proxy/<id>/,
 	// proxy/uid/<uid>/, <id>/resources/ and uid/<uid>/resources/ -- so match the whole
 	// tree instead of enumerating them: every shape left out is served unfiltered, and
@@ -194,7 +208,8 @@ var lbacPrefixes = []string{
 	"/graph/api/v1/rule/",
 }
 
-const lbacHeaderName = "X-Proxy-Filter"
+// LBACHeaderName is the header that carries the LBAC filters of the user, as LBACFilters reads them.
+const LBACHeaderName = "X-Proxy-Filter"
 
 // adminHeaderName marks a request whose caller was authenticated here as an admin, letting
 // vmproxy allow the admin-only diagnostics it otherwise refuses. The nginx config sets it
@@ -471,9 +486,31 @@ func (s *AuthServer) maybeAddLBACFilters(ctx context.Context, rw http.ResponseWr
 		return fmt.Errorf("failed to marshal LBAC filters: %w", err)
 	}
 
-	rw.Header().Set(lbacHeaderName, base64.StdEncoding.EncodeToString(jsonFilters))
+	rw.Header().Set(LBACHeaderName, base64.StdEncoding.EncodeToString(jsonFilters))
 
 	return nil
+}
+
+// LBACFilters returns the LBAC filters that maybeAddLBACFilters set for the request, or nil for a user with full access.
+func LBACFilters(ctx context.Context) ([]string, error) {
+	md, _ := metadata.FromIncomingContext(ctx)
+	values := md.Get(LBACHeaderName)
+	if len(values) == 0 || values[0] == "" {
+		return nil, nil
+	}
+
+	decoded, err := base64.StdEncoding.DecodeString(values[0])
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode LBAC filters: %w", err)
+	}
+
+	var filters []string
+	err = json.Unmarshal(decoded, &filters)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse LBAC filters: %w", err)
+	}
+
+	return filters, nil
 }
 
 // shallAddLBACFilters decides if LBAC filters must be added to the outgoing request.
