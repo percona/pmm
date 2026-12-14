@@ -161,22 +161,15 @@ To restore monitoring, switch the MySQL service to an account that has a passwor
 
 1. [Create a database account for PMM](connect-database/mysql/mysql.md#create-a-database-account-for-pmm).
 
-2. List the agents, and note the agent ID of `mysqld_exporter` and of the Query Analytics agent of the MySQL service, which is `mysql_perfschema_agent` or `mysql_slowlog_agent`:
+2. Set the account on the MySQL service. Replace `<service-name>` with the name that `pmm-admin list` shows for the service. PMM sets the account on `mysqld_exporter` and on the Query Analytics agent, and saves it only if it can connect to MySQL with it:
 
     ```sh
-    pmm-admin list
+    pmm-admin update mysql <service-name> --username=pmm --password=<password>
     ```
 
-3. Set the account on both agents. If the Query Analytics agent is `mysql_slowlog_agent`, use `qan-mysql-slowlog-agent` in the second command:
+3. [Check that the service has access](#check-that-the-service-has-access). The MySQL metrics return within a minute.
 
-    ```sh
-    pmm-admin inventory change agent mysqld-exporter <exporter-agent-id> --username=pmm --password=<password>
-    pmm-admin inventory change agent qan-mysql-perfschema-agent <qan-agent-id> --username=pmm --password=<password>
-    ```
-
-4. [Check that the service has access](#check-that-the-service-has-access). The MySQL metrics return within a minute.
-
-For all the options of the command, see [pmm-admin inventory change agent](../../use/commands/pmm-admin/inventory.md#pmm-admin-inventory-change-agent).
+For all the options of the command, see [Update monitored services with pmm-admin](../../use/commands/pmm-admin/update.md).
 
 ## Give access to the MongoDB socket and log file
 

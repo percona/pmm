@@ -14,7 +14,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
-- [PMM-12362](https://perconadev.atlassian.net/browse/PMM-12362): PMM Client from RPM or DEB packages no longer runs as `root`, so a security flaw in PMM Client can't give an attacker full control of your hosts. Some features need more access after the upgrade, see [Breaking changes](#breaking-changes).
+- [PMM-12362](https://perconadev.atlassian.net/browse/PMM-12362): PMM Client from RPM or DEB packages no longer runs as `root`, so a security flaw in PMM Client can't give an attacker full control of your hosts. Some features need more access after the upgrade. See [Breaking changes](#breaking-changes).
 
 ## ✅ Fixed issues
 
