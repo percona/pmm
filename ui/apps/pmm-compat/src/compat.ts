@@ -40,7 +40,8 @@ import {
   TimeZoneUpdatedEvent,
 } from 'lib/events';
 import { handleExternalLinks } from 'compat/links';
-import { watchDashboardStars } from 'compat/stars';
+import { watchRequests } from 'compat/requests';
+import { DASHBOARD_STAR_REQUESTS } from 'compat/stars';
 
 export const initialize = () => {
   // Image renderer (headless Chrome) loads the panel URL directly. Skip all compat logic so the dashboard renders normally.
@@ -224,7 +225,7 @@ export const initialize = () => {
     });
   });
 
-  watchDashboardStars(() =>
+  watchRequests(DASHBOARD_STAR_REQUESTS, () =>
     messenger.sendMessage({
       type: 'DASHBOARD_STARS_CHANGED',
     })

@@ -1,27 +1,26 @@
-import { watchDashboardStars } from './stars';
+import { watchRequests } from './requests';
+import { DASHBOARD_STAR_REQUESTS } from './stars';
 
-describe('watchDashboardStars', () => {
+describe('DASHBOARD_STAR_REQUESTS', () => {
   const originalFetch = window.fetch;
-  let ok: boolean;
+  let onChange: jest.Mock;
 
   beforeEach(() => {
-    ok = true;
-    window.fetch = jest.fn(async () => ({ ok }) as Response);
+    window.fetch = jest.fn(async () => ({ ok: true }) as Response);
+    onChange = jest.fn();
+    watchRequests(DASHBOARD_STAR_REQUESTS, onChange);
   });
 
   afterEach(() => {
     window.fetch = originalFetch;
   });
 
-  it('reports a dashboard starred or unstarred through the user stars API', async () => {
-    const onChange = jest.fn();
-    watchDashboardStars(onChange);
-
+  it('matches a dashboard starred or unstarred through the user stars API', async () => {
     await window.fetch('/graph/api/user/stars/dashboard/uid/abc', {
       method: 'POST',
     });
     await window.fetch('/graph/api/user/stars/dashboard/uid/abc', {
-      method: 'delete',
+      method: 'DELETE',
     });
     await window.fetch('/graph/api/user/stars/dashboard/42', {
       method: 'POST',
@@ -30,10 +29,7 @@ describe('watchDashboardStars', () => {
     expect(onChange).toHaveBeenCalledTimes(3);
   });
 
-  it('reports a star saved through the collections API', async () => {
-    const onChange = jest.fn();
-    watchDashboardStars(onChange);
-
+  it('matches a star saved through the collections API', async () => {
     await window.fetch(
       new URL(
         '/graph/apis/collections.grafana.app/v1alpha1/namespaces/default/stars/user-1/update/dashboard.grafana.app/Dashboard/abc',
@@ -45,25 +41,10 @@ describe('watchDashboardStars', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('ignores reading the stars, other requests and failed saves', async () => {
-    const onChange = jest.fn();
-    watchDashboardStars(onChange);
-
+  it('ignores reading the stars and other requests', async () => {
     await window.fetch('/graph/api/user/stars');
     await window.fetch('/graph/api/dashboards/uid/abc', { method: 'POST' });
-    ok = false;
-    await window.fetch('/graph/api/user/stars/dashboard/uid/abc', {
-      method: 'POST',
-    });
 
     expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it('hands back the response it got', async () => {
-    watchDashboardStars(jest.fn());
-
-    const response = await window.fetch('/graph/api/search');
-
-    expect(response).toEqual({ ok: true });
   });
 });
