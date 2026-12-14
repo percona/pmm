@@ -295,18 +295,24 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		}
 		return
 	}
+	// A host the previous check confirmed stays confirmed, whatever this tick read.
+	maps.DeleteFunc(problems, func(host, _ string) bool {
+		_, missed := config.RegistrationErrors[host]
+		return !missed
+	})
 	s.markRunRegistered(run.ID, problems)
 }
 
 // markRunRegistered takes the run out of the sweep, recording what PMM could not register or confirm.
 func (s *Service) markRunRegistered(runID string, problems models.OmRegistrationErrors) {
-	s.clearRegistrationFailure(runID)
-	for _, host := range slices.Sorted(maps.Keys(problems)) {
-		s.l.Warnf("bootstrap run %s: gave up registering %s with PMM: %s", runID, host, problems[host])
-	}
 	err := models.MarkOmBootstrapRunRegistered(s.db.Querier, runID, problems)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to record its registration: %s", runID, err)
+		return
+	}
+	s.clearRegistrationFailure(runID)
+	for _, host := range slices.Sorted(maps.Keys(problems)) {
+		s.l.Warnf("bootstrap run %s: gave up registering %s with PMM: %s", runID, host, problems[host])
 	}
 }
 

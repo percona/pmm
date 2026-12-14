@@ -932,6 +932,10 @@ func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootst
 	if err != nil {
 		return nil, err
 	}
+	config, err := s.bootstrapRunConfig(run.ID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	// PMM Extensions stops every running step on each cancel, rollback steps included, so only the first one reaches it.
 	if !run.CancelRequested {
 		if run.Status == bootstrapRunRunning && runIsRollingBack(*run) {
@@ -943,11 +947,8 @@ func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootst
 		}
 	}
 
-	response, err := s.bootstrapRunResponse(ctx, run)
-	if err != nil {
-		return nil, err
-	}
-	return &omv1.CancelBootstrapRunResponse{Run: response}, nil
+	hostsByExecutor := s.confirmMonitoringLookup(ctx, confirmsAgainstInventory(run, config))
+	return &omv1.CancelBootstrapRunResponse{Run: s.bootstrapRunToProto(run, config, hostsByExecutor)}, nil
 }
 
 // ListBootstrapRuns returns the bootstrap run history in every status, newest first.

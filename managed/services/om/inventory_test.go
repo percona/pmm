@@ -2452,6 +2452,36 @@ func TestBootstrapRunRegistered(t *testing.T) {
 		assert.Equal(t, codes.Internal, status.Code(err))
 		assert.Equal(t, "failed to load the stored configuration of bootstrap run run-abc: failed to select OM bootstrap run config: sql: database is closed", status.Convert(err).Message())
 	})
+
+	t.Run("ListBootstrapRuns fails the request when a stored configuration cannot be read", func(t *testing.T) {
+		stub := newSEPStub(t, http.StatusOK, "["+run+"]")
+		svc := stub.bootstrapService(t)
+		sqlDB, ok := svc.db.DBInterface().(*sql.DB)
+		require.True(t, ok)
+		require.NoError(t, sqlDB.Close())
+
+		_, err := svc.ListBootstrapRuns(callerContext(t), &omv1.ListBootstrapRunsRequest{})
+
+		require.Error(t, err)
+		assert.Equal(t, codes.Internal, status.Code(err))
+		assert.Equal(t, "failed to load the stored configuration of bootstrap run run-abc: failed to select OM bootstrap run config: sql: database is closed", status.Convert(err).Message())
+	})
+
+	t.Run("CancelBootstrapRun fails before PMM Extensions' :cancel when the stored configuration cannot be read", func(t *testing.T) {
+		stub := newSEPStub(t, http.StatusOK, `{"id": "run-abc", "status": "running", "hosts": [], "run_steps": []}`)
+		svc := stub.bootstrapService(t)
+		sqlDB, ok := svc.db.DBInterface().(*sql.DB)
+		require.True(t, ok)
+		require.NoError(t, sqlDB.Close())
+
+		_, err := svc.CancelBootstrapRun(callerContext(t), &omv1.CancelBootstrapRunRequest{RunId: "run-abc"})
+
+		require.Error(t, err)
+		assert.Equal(t, codes.Internal, status.Code(err))
+		assert.Equal(t, "failed to load the stored configuration of bootstrap run run-abc: failed to select OM bootstrap run config: sql: database is closed", status.Convert(err).Message())
+		require.Len(t, stub.calls, 1)
+		assert.Equal(t, http.MethodGet, stub.calls[0].method)
+	})
 }
 
 func TestListBootstrapRunsProjectsEveryRun(t *testing.T) {
