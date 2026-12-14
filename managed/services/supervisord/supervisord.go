@@ -31,6 +31,7 @@ import (
 	"strings"
 	"sync"
 	"text/template"
+	"unicode"
 
 	"github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
@@ -270,11 +271,13 @@ command =
 		--remoteRead.url={{ .VMURL }}
 		--remoteWrite.url={{ .VMURL }}
 {{- if .VMPasswordFile }}
-		--datasource.basicAuth.usernameFile={{ .VMUsernameFile }}
+{{- if .VMUsername }}
+		--datasource.basicAuth.username={{ .VMUsername }}
+		--remoteRead.basicAuth.username={{ .VMUsername }}
+		--remoteWrite.basicAuth.username={{ .VMUsername }}
+{{- end }}
 		--datasource.basicAuth.passwordFile={{ .VMPasswordFile }}
-		--remoteRead.basicAuth.usernameFile={{ .VMUsernameFile }}
 		--remoteRead.basicAuth.passwordFile={{ .VMPasswordFile }}
-		--remoteWrite.basicAuth.usernameFile={{ .VMUsernameFile }}
 		--remoteWrite.basicAuth.passwordFile={{ .VMPasswordFile }}
 {{- end }}
 		--rule=/srv/prometheus/rules/*.yml
@@ -301,7 +304,9 @@ command =
     /usr/sbin/vmproxy
       --target-url={{ .VMURL }}
 {{- if .VMPasswordFile }}
-      --target-username-file={{ .VMUsernameFile }}
+{{- if .VMUsername }}
+      --target-username={{ .VMUsername }}
+{{- end }}
       --target-password-file={{ .VMPasswordFile }}
 {{- end }}
       --listen-port=8430
@@ -478,7 +483,14 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	vmSearchLogSlowQueryDuration := envvars.GetEnv("VM_search_logSlowQueryDuration", defaultVMSearchLogSlowQueryDuration)
 	vmPromscrapeStreamParse := envvars.GetEnv("VM_promscrape_streamParse", defaultVMPromscrapeStreamParse)
 	vmMaxIngestionRate := envvars.GetEnv("VM_maxIngestionRate", defaultVMMaxIngestionRate)
-	vmURL, vmUsernameFile, vmPasswordFile := vmURLWithoutCredentials(s.vmParams.ParsedURL())
+
+	// With the password in its file, the programs get the URL without credentials, the username and the file.
+	vmURLWithoutCredentials, vmUsername := s.vmParams.URLWithoutCredentials()
+	vmPasswordFile := s.credentialFile(secrets.VMPassword)
+	vmURL := s.vmParams.URL()
+	if vmPasswordFile != "" {
+		vmURL = vmURLWithoutCredentials
+	}
 
 	templateParams := map[string]any{
 		"DataRetentionDays":            settings.DataRetentionDays(),
@@ -493,8 +505,8 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		"VMSearchLogSlowQueryDuration": vmSearchLogSlowQueryDuration,
 		"VMPromscrapeStreamParse":      vmPromscrapeStreamParse,
 		"VMMaxIngestionRate":           vmMaxIngestionRate,
-		"VMURL":                        vmURL,
-		"VMUsernameFile":               vmUsernameFile,
+		"VMURL":                        supervisordArg(vmURL),
+		"VMUsername":                   supervisordArg(vmUsername),
 		"VMPasswordFile":               vmPasswordFile,
 		"ExternalVM":                   s.vmParams.ExternalVM(),
 		"NomadEnabled":                 settings.IsNomadEnabled(),
@@ -536,6 +548,31 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	}
 	b := append([]byte("; Managed by pmm-managed. DO NOT EDIT.\n"), buf.Bytes()...)
 	return b, nil
+}
+
+// supervisordArg returns s escaped as part of one argument in a supervisord command: quoted where the INI parser or
+// the shell-like split would cut it, and with every percent sign doubled.
+func supervisordArg(s string) string {
+	if strings.ContainsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(`'"\`, r) }) {
+		var b strings.Builder
+		b.WriteByte('\'')
+		var prev rune
+		for _, r := range s {
+			switch {
+			case r == '\'':
+				b.WriteString(`'"'"'`)
+			case (r == ';' || r == '#') && unicode.IsSpace(prev):
+				b.WriteString("''")
+				b.WriteRune(r)
+			default:
+				b.WriteRune(r)
+			}
+			prev = r
+		}
+		b.WriteByte('\'')
+		s = b.String()
+	}
+	return strings.ReplaceAll(s, "%", "%%")
 }
 
 // credentialFile returns the path of a resolved credential, or "" for one left unset or not resolved by the entrypoint

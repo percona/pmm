@@ -22,13 +22,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
-	"strings"
 
 	"github.com/alecthomas/kong"
 	"github.com/sirupsen/logrus"
 
+	"github.com/percona/pmm/utils/secretfile"
 	"github.com/percona/pmm/version"
 	"github.com/percona/pmm/vmproxy/proxy"
 )
@@ -38,8 +37,8 @@ type flags struct {
 	Debug bool `help:"Enable debug logging"`
 
 	TargetURL          *url.URL `default:"http://127.0.0.1:9090" help:"Target URL where to proxy requests"`
-	TargetUsernameFile string   `help:"File with the username to authenticate to the target with, instead of the target URL"`
-	TargetPasswordFile string   `help:"File with the password to authenticate to the target with, instead of the target URL"`
+	TargetUsername     string   `help:"Username for the target with --target-password-file, in place of the one in the target URL"`
+	TargetPasswordFile string   `help:"File with the password for the target, in place of the one in the target URL"`
 	ListenPort         int      `default:"1280" help:"Listen port for proxy"`
 	ListenAddress      string   `default:"127.0.0.1" help:"Listen address for proxy"`
 	HeaderName         string   `default:"X-Proxy-Filter" help:"Header name to read filter configuration from. The content of the header shall be a base64 encoded JSON array with strings. Each string is a filter. Multiple filters are joined with a logical OR."`
@@ -70,7 +69,7 @@ func runProxy(opts flags, proxyFn func(cfg proxy.Config) error) error {
 		logrus.SetLevel(logrus.DebugLevel)
 	}
 
-	targetURL, err := withCredentialsFromFiles(opts.TargetURL, opts.TargetUsernameFile, opts.TargetPasswordFile)
+	target, err := targetWithCredentials(opts.TargetURL, opts.TargetUsername, opts.TargetPasswordFile)
 	if err != nil {
 		return err
 	}
@@ -79,7 +78,7 @@ func runProxy(opts flags, proxyFn func(cfg proxy.Config) error) error {
 		HeaderName:      opts.HeaderName,
 		AdminHeaderName: opts.AdminHeaderName,
 		ListenAddress:   net.JoinHostPort(opts.ListenAddress, strconv.Itoa(opts.ListenPort)),
-		TargetURL:       targetURL,
+		TargetURL:       target,
 	})
 
 	if !errors.Is(err, http.ErrServerClosed) {
@@ -91,36 +90,19 @@ func runProxy(opts flags, proxyFn func(cfg proxy.Config) error) error {
 	return nil
 }
 
-// withCredentialsFromFiles returns a copy of target with the credentials that the given files hold,
-// or target itself if no file is given. Kept in files, the credentials are neither on the command
-// line nor in the configuration that runs vmproxy.
-func withCredentialsFromFiles(target *url.URL, usernameFile, passwordFile string) (*url.URL, error) {
-	if usernameFile == "" && passwordFile == "" {
+// targetWithCredentials returns the target URL with the username and the password from passwordFile, when that is set.
+func targetWithCredentials(target *url.URL, username, passwordFile string) (*url.URL, error) {
+	if passwordFile == "" {
 		return target, nil
 	}
-	if target.User != nil {
-		return nil, errors.New("the target URL carries credentials, and files with credentials are given too")
+	password, err := secretfile.Read(passwordFile)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the target password: %w", err)
 	}
-
-	var username, password string
-	for _, f := range []struct {
-		path  string
-		value *string
-	}{
-		{usernameFile, &username},
-		{passwordFile, &password},
-	} {
-		if f.path == "" {
-			continue
-		}
-		b, err := os.ReadFile(f.path)
-		if err != nil {
-			return nil, fmt.Errorf("cannot read the credentials of the target: %w", err)
-		}
-		*f.value = strings.TrimRight(string(b), "\r\n")
+	if username == "" {
+		username = target.User.Username()
 	}
-
-	withCredentials := *target
-	withCredentials.User = url.UserPassword(username, password)
-	return &withCredentials, nil
+	u := *target
+	u.User = url.UserPassword(username, password)
+	return &u, nil
 }

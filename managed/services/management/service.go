@@ -55,6 +55,9 @@ type ManagementService struct { //nolint:revive
 	// internalNodePrefixes holds the Node name prefixes reserved for the internal
 	// infrastructure of this PMM deployment, e.g. its HA persistence layer.
 	internalNodePrefixes []string
+	// protectedNodePrefixes holds the Node name prefixes of the Nodes this PMM deployment
+	// provisioned for itself, which users cannot remove, see services.CheckNodeRemovable.
+	protectedNodePrefixes []string
 	// haEnabled indicates whether this PMM Server is a node of an HA cluster.
 	haEnabled bool
 }
@@ -90,22 +93,24 @@ func NewManagementService(
 	vmClient victoriaMetricsClient,
 	stm scheduledTasksRemover,
 	internalNodePrefixes []string,
+	protectedNodePrefixes []string,
 	haEnabled bool,
 ) *ManagementService {
 	return &ManagementService{
-		db:                   db,
-		r:                    r,
-		state:                state,
-		cc:                   cc,
-		sib:                  sib,
-		vmdb:                 vmdb,
-		vc:                   vc,
-		grafanaClient:        grafanaClient,
-		vmClient:             vmClient,
-		stm:                  stm,
-		l:                    logrus.WithField("service", "management"),
-		internalNodePrefixes: internalNodePrefixes,
-		haEnabled:            haEnabled,
+		db:                    db,
+		r:                     r,
+		state:                 state,
+		cc:                    cc,
+		sib:                   sib,
+		vmdb:                  vmdb,
+		vc:                    vc,
+		grafanaClient:         grafanaClient,
+		vmClient:              vmClient,
+		stm:                   stm,
+		l:                     logrus.WithField("service", "management"),
+		internalNodePrefixes:  internalNodePrefixes,
+		protectedNodePrefixes: protectedNodePrefixes,
+		haEnabled:             haEnabled,
 	}
 }
 
@@ -127,6 +132,11 @@ func (s *ManagementService) isInternalNode(node *models.Node) bool {
 	}
 
 	return false
+}
+
+// isProtectedNode reports whether users cannot remove the Node, see services.IsNodeProtected.
+func (s *ManagementService) isProtectedNode(ctx context.Context, node *models.Node) (bool, error) {
+	return services.IsNodeProtected(s.db.WithContext(ctx), s.r, node, s.protectedNodePrefixes)
 }
 
 // A map to check if the service is supported.
@@ -470,6 +480,12 @@ func (s *ManagementService) RemoveService(ctx context.Context, req *managementv1
 			if err != nil {
 				return err
 			}
+		}
+
+		// Locked before its Agents, in the order that changing a Service and its Agents locks them, so they cannot deadlock.
+		_, err = models.FindServiceByIDForUpdate(tx.Querier, service.ServiceID)
+		if err != nil {
+			return err
 		}
 
 		agents, err := models.FindAgents(tx.Querier, models.AgentFilters{ServiceID: service.ServiceID})

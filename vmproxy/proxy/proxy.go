@@ -251,7 +251,6 @@ func prepareRequest(req *http.Request, target *url.URL, headerName string) {
 		req.Header.Set("Host", hostHeader)
 	}
 	if target.User != nil {
-		// The username and password as they are: Userinfo.String would escape them for a URL.
 		password, _ := target.User.Password()
 		req.SetBasicAuth(target.User.Username(), password)
 	}

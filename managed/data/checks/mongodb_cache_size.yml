@@ -8,15 +8,19 @@ checks:
     category: Resources
     queries:
       - type: METRICS_INSTANT
-        query: mongodb_sys_memory_MemTotal_kb{node_name="{{.NodeName}}"}
+        query: mongodb_sys_memory_MemTotal_kb{service_id="{{.ServiceID}}"}
       - type: METRICS_INSTANT
-        query: mongodb_ss_wt_cache_maximum_bytes_configured{node_name=~"{{.NodeName}}"}
+        query: mongodb_ss_wt_cache_maximum_bytes_configured{service_id="{{.ServiceID}}"}
     script: |
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
       def check_context(docs, context):
 
           results = []
+
+          # mongos has no WiredTiger cache
+          if not docs[0] or not docs[1]:
+              return results
 
           for row in docs[0]:
               state1 = row["metric"].get("rs_state", "")

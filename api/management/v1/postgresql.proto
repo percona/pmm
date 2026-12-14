@@ -73,6 +73,9 @@ message AddPostgreSQLServiceParams {
   MetricsMode metrics_mode = 24;
   // List of collector names to disable in this exporter.
   repeated string disable_collectors = 25;
+  // List of postgres_exporter collector names to enable in this exporter, e.g. long_running_transactions; one that the
+  // exporter runs by default needs no entry, and a name can't also be in disable_collectors.
+  repeated string enable_collectors = 35;
   // TLS CA certificate.
   string tls_ca = 26;
   // TLS Certifcate.
@@ -96,7 +99,7 @@ message AddPostgreSQLServiceParams {
   // Path of the Vault secret with the password and, optionally, the username, which then wins over the given one.
   // pmm-agent reads the credentials from Vault. A password given as well is stored in the secret through
   // pmm-agent, once the Agent connects with it, instead of in PMM Server.
-  string vault_path = 35;
+  string vault_path = 36;
 }
 
 // Update PostgreSQL
@@ -156,6 +159,8 @@ message UpdatePostgreSQLServiceParams {
   optional MetricsMode metrics_mode = 22;
   // Replace the list of collector names to disable in this exporter.
   common.StringArray disable_collectors = 23;
+  // Replace the list of postgres_exporter collector names to enable in this exporter.
+  common.StringArray enable_collectors = 30;
   // Limit for auto discovery.
   optional int32 auto_discovery_limit = 24;
   // Maximum number of connections that exporter can open to the database instance.

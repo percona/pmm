@@ -141,53 +141,7 @@ func (s *Service) StartDump(params *Params) (string, error) {
 		instances = append(instances, nodeName)
 	}
 
-	pmmDumpCmd := exec.CommandContext(ctx, //nolint:gosec
-		pmmDumpBin,
-		"export",
-		"--pmm-url=http://127.0.0.1:8080",
-		"--dump-path="+getDumpFilePath(dump.ID, false))
-
-	// The URLs carry credentials, so they and the other secrets go to pmm-dump in variables, which its flags take
-	// their values from too, rather than on its command line, which every process can read.
-	secrets := map[string]string{
-		"PMM_DUMP_CLICK_HOUSE_URL":      s.urls.ClickhouseURL,
-		"PMM_DUMP_VICTORIA_METRICS_URL": s.urls.VMURL,
-		"PMM_TOKEN":                     params.Token,
-		"PMM_COOKIE":                    params.Cookie,
-	}
-	if params.User != "" {
-		secrets["PMM_USER"] = params.User
-		secrets["PMM_PASS"] = params.Password
-	}
-
-	for _, instance := range instances {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--instance="+instance)
-	}
-
-	if params.StartTime != nil {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--start-ts="+params.StartTime.Format(time.RFC3339))
-	}
-
-	if params.EndTime != nil {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--end-ts="+params.EndTime.Format(time.RFC3339))
-	}
-
-	if params.ExportQAN {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--dump-qan")
-	}
-
-	if params.IgnoreLoad {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--ignore-load")
-	}
-
-	if params.EnableEncryption {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--encryption")
-		secrets["PMM_DUMP_PASS"] = params.EncryptionPassword
-	} else {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--no-encryption")
-	}
-
-	pmmDumpCmd.Env = pmmDumpEnv(os.Environ(), secrets)
+	pmmDumpCmd := pmmDumpCommand(ctx, s.urls, dump.ID, instances, params)
 
 	pReader, pWriter := io.Pipe()
 	pmmDumpCmd.Stdout = pWriter
@@ -223,6 +177,59 @@ func (s *Service) StartDump(params *Params) (string, error) {
 	}()
 
 	return dump.ID, nil
+}
+
+// pmmDumpCommand returns the pmm-dump command that exports the given instances.
+func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []string, params *Params) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, //nolint:gosec
+		pmmDumpBin,
+		"export",
+		"--pmm-url=http://127.0.0.1:8080",
+		"--dump-path="+getDumpFilePath(dumpID, false))
+
+	// The URLs carry credentials, so they and the other secrets go to pmm-dump in variables, which its flags take
+	// their values from too, rather than on its command line, which every process can read.
+	secrets := map[string]string{
+		"PMM_DUMP_CLICK_HOUSE_URL":      urls.ClickhouseURL,
+		"PMM_DUMP_VICTORIA_METRICS_URL": urls.VMURL,
+		"PMM_TOKEN":                     params.Token,
+		"PMM_COOKIE":                    params.Cookie,
+	}
+	if params.User != "" {
+		secrets["PMM_USER"] = params.User
+		secrets["PMM_PASS"] = params.Password
+	}
+
+	for _, instance := range instances {
+		cmd.Args = append(cmd.Args, "--instance="+instance)
+	}
+
+	if params.StartTime != nil {
+		cmd.Args = append(cmd.Args, "--start-ts="+params.StartTime.Format(time.RFC3339))
+	}
+
+	if params.EndTime != nil {
+		cmd.Args = append(cmd.Args, "--end-ts="+params.EndTime.Format(time.RFC3339))
+	}
+
+	if params.ExportQAN {
+		cmd.Args = append(cmd.Args, "--dump-qan")
+	}
+
+	if params.IgnoreLoad {
+		cmd.Args = append(cmd.Args, "--ignore-load")
+	}
+
+	if params.EnableEncryption {
+		cmd.Args = append(cmd.Args, "--encryption")
+		secrets["PMM_DUMP_PASS"] = params.EncryptionPassword
+	} else {
+		cmd.Args = append(cmd.Args, "--no-encryption")
+	}
+
+	cmd.Env = pmmDumpEnv(os.Environ(), secrets)
+
+	return cmd
 }
 
 // DeleteDump removes a specific dump associated with the dump service.
