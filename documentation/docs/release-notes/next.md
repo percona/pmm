@@ -16,6 +16,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-16161](https://perconadev.atlassian.net/browse/PMM-16161): Fixed an issue where Grafana could stop evaluating every alert rule, with nothing logged and its health check still passing, after a reply from its PostgreSQL database was lost. Alert evaluation now resumes on its own within about 15 minutes.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
