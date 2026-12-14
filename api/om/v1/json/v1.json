@@ -3749,7 +3749,7 @@
                           "type": "object",
                           "properties": {
                             "scope": {
-                              "description": "What the error is about, e.g. \"run\" or \"query\".",
+                              "description": "What the error is about, e.g. \"query\" or \"source\".",
                               "type": "string",
                               "x-order": 0
                             },
@@ -3961,7 +3961,7 @@
                         "type": "object",
                         "properties": {
                           "scope": {
-                            "description": "What the error is about, e.g. \"run\" or \"query\".",
+                            "description": "What the error is about, e.g. \"query\" or \"source\".",
                             "type": "string",
                             "x-order": 0
                           },
