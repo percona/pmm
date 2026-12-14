@@ -24,6 +24,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -216,6 +217,7 @@ func TestBasicAuthPermissions(t *testing.T) {
 		name     string
 		url      string
 		method   string
+		body     string
 		userCase []userCase
 	}{
 		{name: "settings", url: "/v1/server/settings", method: "GET", userCase: []userCase{
@@ -257,6 +259,27 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 400},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		// pt-summary needs editor; the node doesn't exist, so an editor's request fails after passing auth and runs nothing
+		{name: "pt-summary", url: "/v1/actions:startNodeAction", method: "POST", body: `{"node_id":"pmm-auth-test-missing"}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 404},
+			{userType: "admin", login: admin, statusCode: 404},
+		}},
+		// pt-mysql-summary needs editor; the service doesn't exist, so an editor's request fails after passing auth
+		{name: "pt-mysql-summary", url: "/v1/actions:startServiceAction", method: "POST", body: `{"pt_mysql_summary":{"service_id":"pmm-auth-test-missing"}}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 404},
+			{userType: "admin", login: admin, statusCode: 404},
+		}},
+		// QAN's actions need viewer, the role Grafana gives a new user; the service doesn't exist, so the request fails after passing auth
+		{name: "show create table", url: "/v1/actions:startServiceAction", method: "POST", body: `{"mysql_show_create_table":{"service_id":"pmm-auth-test-missing","table_name":"t"}}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 404},
+			{userType: "viewer", login: viewer, statusCode: 404},
+			{userType: "editor", login: editor, statusCode: 404},
+			{userType: "admin", login: admin, statusCode: 404},
+		}},
 	}
 
 	for _, test := range tests {
@@ -273,8 +296,11 @@ func TestBasicAuthPermissions(t *testing.T) {
 					u.User = url.UserPassword(user.login, userPassword)
 					u.Path = test.url
 
-					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), nil)
+					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), strings.NewReader(test.body))
 					require.NoError(t, err)
+					if test.body != "" {
+						req.Header.Set("Content-Type", "application/json")
+					}
 
 					resp, err := pmmapitests.HTTPClient.Do(req)
 					require.NoError(t, err)
@@ -400,6 +426,7 @@ func TestServiceAccountPermissions(t *testing.T) {
 		name     string
 		url      string
 		method   string
+		body     string
 		userCase []userCase
 	}{
 		{name: "settings", url: "/v1/server/settings", method: "GET", userCase: []userCase{
@@ -421,6 +448,27 @@ func TestServiceAccountPermissions(t *testing.T) {
 			{userType: "editor", serviceToken: editorToken, statusCode: 400},
 			{userType: "admin", serviceToken: adminToken, statusCode: 400},
 		}},
+		// pt-summary needs editor; the node doesn't exist, so an editor's request fails after passing auth and runs nothing
+		{name: "pt-summary", url: "/v1/actions:startNodeAction", method: "POST", body: `{"node_id":"pmm-auth-test-missing"}`, userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 403},
+			{userType: "editor", serviceToken: editorToken, statusCode: 404},
+			{userType: "admin", serviceToken: adminToken, statusCode: 404},
+		}},
+		// pt-mysql-summary needs editor; the service doesn't exist, so an editor's request fails after passing auth
+		{name: "pt-mysql-summary", url: "/v1/actions:startServiceAction", method: "POST", body: `{"pt_mysql_summary":{"service_id":"pmm-auth-test-missing"}}`, userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 403},
+			{userType: "editor", serviceToken: editorToken, statusCode: 404},
+			{userType: "admin", serviceToken: adminToken, statusCode: 404},
+		}},
+		// QAN's actions need viewer; the service doesn't exist, so the request fails after passing auth
+		{name: "show create table", url: "/v1/actions:startServiceAction", method: "POST", body: `{"mysql_show_create_table":{"service_id":"pmm-auth-test-missing","table_name":"t"}}`, userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 404},
+			{userType: "editor", serviceToken: editorToken, statusCode: 404},
+			{userType: "admin", serviceToken: adminToken, statusCode: 404},
+		}},
 	}
 
 	for _, test := range tests {
@@ -437,8 +485,11 @@ func TestServiceAccountPermissions(t *testing.T) {
 					u.User = nil
 					u.Path = test.url
 
-					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), nil)
+					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), strings.NewReader(test.body))
 					require.NoError(t, err)
+					if test.body != "" {
+						req.Header.Set("Content-Type", "application/json")
+					}
 
 					req.Header.Set("Authorization", "Bearer "+user.serviceToken)
 
@@ -459,8 +510,11 @@ func TestServiceAccountPermissions(t *testing.T) {
 					u.User = url.UserPassword("service_token", user.serviceToken)
 					u.Path = test.url
 
-					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), nil)
+					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), strings.NewReader(test.body))
 					require.NoError(t, err)
+					if test.body != "" {
+						req.Header.Set("Content-Type", "application/json")
+					}
 
 					resp, err := pmmapitests.HTTPClient.Do(req)
 					require.NoError(t, err)

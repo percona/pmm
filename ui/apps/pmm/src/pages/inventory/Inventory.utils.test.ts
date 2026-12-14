@@ -103,6 +103,14 @@ describe('getAgentsMonitoringStatus', () => {
       MonitoringStatus.ok,
     ],
     [
+      'only the RTA PostgreSQL agent disabled',
+      [
+        agent(AgentType.postgresExporter, AgentStatus.running),
+        agent(AgentType.rtaPostgresqlAgent, AgentStatus.done, true),
+      ],
+      MonitoringStatus.ok,
+    ],
+    [
       'an exporter failing next to a running RTA agent',
       [
         agent(AgentType.mysqldExporter, AgentStatus.waiting),
