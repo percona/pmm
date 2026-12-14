@@ -394,3 +394,49 @@ func TestDaysUntil(t *testing.T) {
 		assert.Contains(t, err.Error(), "expected 1 argument, got 2")
 	})
 }
+
+func TestFlattenDiagnosticData(t *testing.T) {
+	t.Parallel()
+
+	t.Run("8.0 sharded-cluster member", func(t *testing.T) {
+		t.Parallel()
+
+		res, err := flattenDiagnosticData(map[string]any{
+			"start":  int64(1),
+			"router": map[string]any{"serverStatus": "router", "connPoolStats": "router"},
+			"common": map[string]any{"serverStatus": "common", "systemMetrics": "common"},
+			"shard":  map[string]any{"serverStatus": "shard", "replSetGetStatus": "shard"},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{
+			"start":            int64(1),
+			"serverStatus":     "shard",
+			"connPoolStats":    "router",
+			"systemMetrics":    "common",
+			"replSetGetStatus": "shard",
+		}, res)
+	})
+
+	t.Run("flat document", func(t *testing.T) {
+		t.Parallel()
+
+		data := map[string]any{"serverStatus": map[string]any{"host": "rs101"}, "shard": "rs1"}
+		res, err := flattenDiagnosticData(data)
+		require.NoError(t, err)
+		assert.Equal(t, data, res)
+	})
+
+	t.Run("not a dict", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := flattenDiagnosticData("data")
+		require.EqualError(t, err, "expected dict argument, got string (data)")
+	})
+
+	t.Run("wrong number of arguments", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := flattenDiagnosticData()
+		require.EqualError(t, err, "expected 1 argument, got 0")
+	})
+}

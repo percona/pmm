@@ -16,6 +16,7 @@ checks:
           """
           This check returns warnings if the number of CPU cores does not meet the minimum requirements according to best practices.
           """
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
 
           format_version_num = context.get("format_version_num", fail)
           parse_version = context.get("parse_version", fail)
@@ -25,7 +26,7 @@ checks:
               return "unexpected number of documents: {}".format(len(rows))
 
           print(repr(rows[0]))
-          data = rows[0]["data"]
+          data = flatten_diagnostic_data(rows[0]["data"])
           results = []
 
           # Checking MongoDB version

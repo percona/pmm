@@ -20,6 +20,7 @@ import (
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/version"
 )
@@ -32,6 +33,8 @@ func RTAMinAgentVersion(serviceType ServiceType) (version.FeatureVersion, bool) 
 		return version.MongoDBRtaAgentSupportVersion, true
 	case MySQLServiceType:
 		return version.MySQLRtaAgentSupportVersion, true
+	case PostgreSQLServiceType:
+		return version.PostgreSQLRtaAgentSupportVersion, true
 	default:
 		return nil, false
 	}
@@ -70,4 +73,18 @@ func RTANotSupportedMessage(serviceName, serviceID, pmmAgentVersion string, serv
 // RTANotSupportedError is the FailedPrecondition error for RTANotSupportedMessage.
 func RTANotSupportedError(serviceName, serviceID, pmmAgentVersion string, serviceType ServiceType) error {
 	return status.Error(codes.FailedPrecondition, RTANotSupportedMessage(serviceName, serviceID, pmmAgentVersion, serviceType))
+}
+
+// rtaSessionsLockClass is the first key of the advisory locks that LockRTASessions takes, "RTA" in ASCII.
+const rtaSessionsLockClass = 0x525441
+
+// LockRTASessions makes the changes to the Real-Time Analytics agents of the Service wait for each other until the
+// transaction ends; unlike a lock on a row, it cannot deadlock with removing the Service or its Node.
+func LockRTASessions(q *reform.Querier, serviceID string) error {
+	_, err := q.Exec("SELECT pg_advisory_xact_lock($1, hashtext($2))", rtaSessionsLockClass, serviceID)
+	if err != nil {
+		return fmt.Errorf("failed to lock the Real-Time Analytics agents of service %s: %w", serviceID, err)
+	}
+
+	return nil
 }
