@@ -27,6 +27,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/mongo/writeconcern"
 
 	"github.com/percona/pmm/agent/agents/mongodb/shared/aggregator"
 	"github.com/percona/pmm/agent/agents/mongodb/shared/report"
@@ -191,6 +193,75 @@ func testProfiler(t *testing.T, url string) {
 	require.NotNil(t, findBucket)
 	assert.Equal(t, `db.people.find({"name_00\ufffd":"?"})`, findBucket.Common.Fingerprint)
 	assert.InDelta(t, docsCount, findBucket.Mongodb.MDocsReturnedSum, 0.0001)
+}
+
+// TestProfilerSecondaryWithoutSystemProfile checks that the profiler collects queries on a secondary whose database has no system.profile yet.
+func TestProfilerSecondaryWithoutSystemProfile(t *testing.T) {
+	defaultInterval := aggregator.DefaultInterval
+	aggregator.DefaultInterval = time.Second
+	t.Cleanup(func() {
+		aggregator.DefaultInterval = defaultInterval
+	})
+
+	dbName := "test_secondary_without_system_profile"
+	secondaryDSN := tests.GetTestMongoDBReplicatedSecondaryDSN(t)
+
+	primary := tests.OpenTestMongoDB(t, tests.GetTestMongoDBReplicatedDSN(t))
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		assert.NoError(t, primary.Database(dbName).Drop(cleanupCtx))
+		assert.NoError(t, primary.Disconnect(cleanupCtx))
+	})
+	require.NoError(t, primary.Database(dbName).Drop(t.Context()))
+
+	replicated := primary.Database(dbName, options.Database().SetWriteConcern(&writeconcern.WriteConcern{W: 2}))
+	_, err := replicated.Collection("people").InsertOne(t.Context(), bson.M{"name": "zapp"})
+	require.NoError(t, err)
+
+	secondary, err := createSession(secondaryDSN, "pmm-agent-test")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		assert.NoError(t, secondary.Disconnect(cleanupCtx))
+	})
+	names, err := secondary.Database(dbName).ListCollectionNames(t.Context(), bson.M{})
+	require.NoError(t, err)
+	require.Equal(t, []string{"people"}, names)
+
+	ms := &testWriter{
+		t:       t,
+		reports: []*report.Report{},
+	}
+	prof := New(secondaryDSN, logrus.WithField("component", "profiler-test"), ms, "test-id", truncate.GetMongoDBDefaultMaxQueryLength())
+	require.NoError(t, prof.Start(t.Context()))
+	t.Cleanup(func() {
+		assert.NoError(t, prof.Stop())
+	})
+
+	// The first query profiled on the secondary creates system.profile there.
+	findsCount := 5
+	for range findsCount {
+		cursor, err := secondary.Database(dbName).Collection("people").Find(t.Context(), bson.M{"name": "zapp"})
+		require.NoError(t, err)
+		require.NoError(t, cursor.Close(t.Context()))
+	}
+
+	// Give it some time to catch all metrics
+	<-time.After(aggregator.DefaultInterval * 6)
+
+	require.NoError(t, prof.Stop())
+
+	var finds float32
+	for _, r := range ms.reports {
+		for _, bucket := range r.Buckets {
+			if bucket.Common.Database == dbName && bucket.Common.Fingerprint == `db.people.find({"name":"?"})` {
+				finds += bucket.Common.NumQueries
+			}
+		}
+	}
+	assert.InDelta(t, findsCount, finds, 0.0001)
 }
 
 func cleanUpDBs(ctx context.Context, t *testing.T, sess *mongo.Client) error {

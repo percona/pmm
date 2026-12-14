@@ -16,6 +16,7 @@ checks:
           """
           This check returns a warning if the number of connections is above a default threshold - currently set to 5000. While not necessarily a high number, it can highlight potential configuration issues with connection or driver settings that may lead to increased memory usage if unintended.
           """
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
 
           format_version_num = context.get("format_version_num", fail)
           parse_version = context.get("parse_version", fail)
@@ -25,8 +26,9 @@ checks:
 
           for row in rows:
               # Checking no. of connections
-              connections = row["data"]["serverStatus"]["connections"]["current"]
-              host = row["data"]["serverStatus"]["host"]
+              data = flatten_diagnostic_data(row["data"])
+              connections = data["serverStatus"]["connections"]["current"]
+              host = data["serverStatus"]["host"]
               if connections > 5000:
                   results.append({
                       "summary": "The current number of connections for this MongoDB node are - {} ".format(connections),
