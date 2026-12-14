@@ -31,15 +31,16 @@ import (
 	_ "github.com/percona/pmm/api/server/v1"
 )
 
-// sensitiveFieldNames adds the names of the fields annotated as sensitive in messages and the ones nested in them.
-func sensitiveFieldNames(messages protoreflect.MessageDescriptors, names map[string]struct{}) {
+// sensitiveFieldNames adds the fields annotated as sensitive in messages and the ones nested in them,
+// as their JSON names by their proto names.
+func sensitiveFieldNames(messages protoreflect.MessageDescriptors, names map[string]string) {
 	for i := range messages.Len() {
 		message := messages.Get(i)
 		fields := message.Fields()
 		for j := range fields.Len() {
 			field := fields.Get(j)
 			if proto.HasExtension(field.Options(), extensionsv1.E_Sensitive) {
-				names[string(field.Name())] = struct{}{}
+				names[string(field.Name())] = field.JSONName()
 			}
 		}
 		sensitiveFieldNames(message.Messages(), names)
@@ -56,6 +57,7 @@ func TestIsSecretName(t *testing.T) {
 		"auth_token":     true,
 		"client_secret":  true,
 		"tls_key":        true,
+		"tlsKey":         true,
 		"key":            true,
 		"valkey":         false,
 		"keys":           false,
@@ -73,7 +75,7 @@ func TestIsSecretNameCoversSensitiveAPIFields(t *testing.T) {
 	// Annotated as sensitive, but an identifier or a public certificate rather than a secret.
 	shown := []string{"azure_client_id", "tls_cert", "username"}
 
-	names := make(map[string]struct{})
+	names := make(map[string]string)
 	for _, pkg := range []protoreflect.FullName{"inventory.v1", "management.v1", "server.v1", "agentlocal.v1"} {
 		files := 0
 		protoregistry.GlobalFiles.RangeFilesByPackage(pkg, func(file protoreflect.FileDescriptor) bool {
@@ -86,12 +88,17 @@ func TestIsSecretNameCoversSensitiveAPIFields(t *testing.T) {
 	}
 	require.Contains(t, names, "password", "the sensitive annotation is expected to be found")
 
-	for name := range names {
-		assert.True(t, isSecretName(name) || slices.Contains(shown, name),
-			"field %s is annotated as sensitive: redact it, or list it as shown", name)
+	for name, jsonName := range names {
+		if slices.Contains(shown, name) {
+			continue
+		}
+		assert.True(t, isSecretName(name), "field %s is annotated as sensitive: redact it, or list it as shown", name)
+		// The name a server which does not marshal with proto names would send.
+		assert.True(t, isSecretName(jsonName), "field %s is not redacted under its JSON name %s", name, jsonName)
 	}
 	for _, name := range shown {
 		assert.Contains(t, names, name, "field %s is listed as shown, but no longer annotated as sensitive", name)
 		assert.False(t, isSecretName(name), "field %s is listed as shown, but redacted", name)
+		assert.False(t, isSecretName(names[name]), "field %s is listed as shown, but redacted as %s", name, names[name])
 	}
 }

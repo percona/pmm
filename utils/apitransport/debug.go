@@ -256,14 +256,14 @@ func redactStrings(value any) any {
 
 // isSecretName tells whether an API field of this name holds a secret.
 func isSecretName(name string) bool {
-	name = strings.ToLower(name)
+	lower := strings.ToLower(name)
 	for _, part := range []string{"password", "secret", "token"} {
-		if strings.Contains(name, part) {
+		if strings.Contains(lower, part) {
 			return true
 		}
 	}
 
-	return name == "key" || strings.HasSuffix(name, "_key")
+	return lower == "key" || strings.HasSuffix(lower, "_key") || strings.HasSuffix(name, "Key")
 }
 
 // redactURLCredentials redacts the password of every URL in s.
