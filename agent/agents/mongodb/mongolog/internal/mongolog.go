@@ -92,12 +92,12 @@ func (l *Mongolog) Start(ctx context.Context) error {
 		return err
 	}
 	logsPath, err := getLogFilePath(ctx, client)
+	disconnectErr := client.Disconnect(ctx)
+	if disconnectErr != nil {
+		l.logger.Warningln(disconnectErr)
+	}
 	if err != nil {
 		return err
-	}
-	err = client.Disconnect(ctx)
-	if err != nil {
-		l.logger.Warningln(err)
 	}
 
 	logsPathWithPrefix := path.Join(l.logFilePrefix, logsPath)

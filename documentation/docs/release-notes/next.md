@@ -16,6 +16,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-16159](https://perconadev.atlassian.net/browse/PMM-16159): Fixed an issue where the QAN MongoDB Mongo Log agent stayed in **Done** status and stopped collecting Query Analytics data when PMM Client started before MongoDB was ready, for example after a host reboot or in a Kubernetes pod. The agent now shows **Waiting** and keeps retrying until MongoDB responds, then starts collecting. For details, see [Connect MongoDB databases to PMM](../install-pmm/install-pmm-client/connect-database/mongodb.md).
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?

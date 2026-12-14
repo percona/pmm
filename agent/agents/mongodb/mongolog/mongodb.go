@@ -17,6 +17,7 @@ package mongolog
 
 import (
 	"context"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/sirupsen/logrus"
@@ -25,18 +26,22 @@ import (
 	"github.com/percona/pmm/agent/agents"
 	mongolog "github.com/percona/pmm/agent/agents/mongodb/mongolog/internal"
 	"github.com/percona/pmm/agent/agents/mongodb/shared/report"
+	"github.com/percona/pmm/agent/utils/backoff"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
+)
+
+const (
+	startBackoffMinDelay = 1 * time.Second
+	startBackoffMaxDelay = 30 * time.Second
 )
 
 // MongoDB extracts performance data from Mongo op log.
 type MongoDB struct {
-	agentID string
 	l       *logrus.Entry
 	changes chan agents.Change
 
-	mongoDSN       string
-	logFilePrefix  string
-	maxQueryLength int32
+	mongolog Mongolog
+	backoff  *backoff.Backoff
 }
 
 // Params represent Agent parameters.
@@ -59,33 +64,26 @@ func New(params *Params, l *logrus.Entry) (*MongoDB, error) {
 }
 
 func newMongo(mongoDSN string, l *logrus.Entry, params *Params) *MongoDB {
-	return &MongoDB{
-		agentID:        params.AgentID,
-		mongoDSN:       mongoDSN,
-		logFilePrefix:  params.LogFilePrefix,
-		maxQueryLength: params.MaxQueryLength,
-		l:              l,
-		changes:        make(chan agents.Change, 10), //nolint:mnd
+	m := &MongoDB{
+		l:       l,
+		changes: make(chan agents.Change, 10), //nolint:mnd
+		backoff: backoff.New(startBackoffMinDelay, startBackoffMaxDelay),
 	}
+	m.mongolog = mongolog.New(mongoDSN, l, m, params.AgentID, params.LogFilePrefix, params.MaxQueryLength)
+	return m
 }
 
 // Run extracts performance data and sends it to the channel until ctx is canceled.
 func (m *MongoDB) Run(ctx context.Context) {
-	var log Mongolog
-
 	defer func() {
-		log.Stop()
-		log = nil
+		m.mongolog.Stop()
 		m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE}
 		close(m.changes)
 	}()
 
 	m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING}
 
-	log = mongolog.New(m.mongoDSN, m.l, m, m.agentID, m.logFilePrefix, m.maxQueryLength)
-	err := log.Start(ctx)
-	if err != nil {
-		m.l.Errorf("can't run mongolog, reason: %v", err)
+	if !m.start(ctx) {
 		m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING}
 		return
 	}
@@ -94,6 +92,40 @@ func (m *MongoDB) Run(ctx context.Context) {
 
 	<-ctx.Done()
 	m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING}
+}
+
+// start starts mongolog, retrying with backoff until it starts or ctx is canceled, and reports whether it started.
+func (m *MongoDB) start(ctx context.Context) bool {
+	var failed bool
+	for {
+		err := m.mongolog.Start(ctx)
+		if err == nil {
+			if failed {
+				m.l.Info("Mongolog started.")
+			}
+			return true
+		}
+
+		if ctx.Err() != nil {
+			return false
+		}
+
+		if failed {
+			m.l.Debugf("Can't start mongolog: %s", err)
+		} else {
+			m.l.Warnf("Can't start mongolog, retrying: %s", err)
+			m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_WAITING}
+			failed = true
+		}
+
+		t := time.NewTimer(m.backoff.Delay())
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return false
+		case <-t.C:
+		}
+	}
 }
 
 // Changes returns channel that should be read until it is closed.

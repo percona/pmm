@@ -16,14 +16,17 @@ package mongolog
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/percona/pmm/agent/utils/backoff"
 	"github.com/percona/pmm/agent/utils/templates"
 	"github.com/percona/pmm/agent/utils/tests"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
@@ -71,4 +74,89 @@ func TestMongoRun(t *testing.T) {
 		}
 		assert.Equal(t, expected, actual)
 	}
+}
+
+func TestMongoRunUnreachable(t *testing.T) {
+	m, err := New(&Params{
+		DSN:     "mongodb://127.0.0.1:1/admin?serverSelectionTimeoutMS=100",
+		AgentID: "test",
+	}, logrus.WithField("test", t.Name()))
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go m.Run(ctx)
+
+	var actual []inventoryv1.AgentStatus
+	for c := range m.Changes() {
+		actual = append(actual, c.Status)
+		if c.Status == inventoryv1.AgentStatus_AGENT_STATUS_WAITING {
+			cancel()
+		}
+	}
+
+	expected := []inventoryv1.AgentStatus{
+		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
+		inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
+		inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
+		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
+	}
+	assert.Equal(t, expected, actual)
+}
+
+func TestMongoRunRetriesStart(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	ml := newMockMongolog(t)
+	ml.On("Start", ctx).Return(errors.New("connection refused")).Twice()
+	ml.On("Start", ctx).Return(nil).Once()
+	ml.On("Stop").Once()
+
+	m := newMongo("mongodb://127.0.0.1:27017/admin", logrus.WithField("test", t.Name()), &Params{AgentID: "test"})
+	m.mongolog = ml
+	m.backoff = backoff.New(time.Millisecond, time.Millisecond)
+	go m.Run(ctx)
+
+	var actual []inventoryv1.AgentStatus
+	for c := range m.Changes() {
+		actual = append(actual, c.Status)
+		if c.Status == inventoryv1.AgentStatus_AGENT_STATUS_RUNNING {
+			cancel()
+		}
+	}
+
+	expected := []inventoryv1.AgentStatus{
+		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
+		inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
+		inventoryv1.AgentStatus_AGENT_STATUS_RUNNING,
+		inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
+		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
+	}
+	assert.Equal(t, expected, actual)
+}
+
+func TestMongoRunCanceledWhileStarting(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	ml := newMockMongolog(t)
+	ml.On("Start", ctx).Run(func(mock.Arguments) { cancel() }).Return(context.Canceled).Once()
+	ml.On("Stop").Once()
+
+	m := newMongo("mongodb://127.0.0.1:27017/admin", logrus.WithField("test", t.Name()), &Params{AgentID: "test"})
+	m.mongolog = ml
+	go m.Run(ctx)
+
+	var actual []inventoryv1.AgentStatus
+	for c := range m.Changes() {
+		actual = append(actual, c.Status)
+	}
+
+	expected := []inventoryv1.AgentStatus{
+		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
+		inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
+		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
+	}
+	assert.Equal(t, expected, actual)
 }
