@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-9884](https://perconadev.atlassian.net/browse/PMM-9884): Fixed an issue where the **Service Summary** panel on the [MySQL](../reference/dashboards/dashboard-mysql-instance-summary.md), [MongoDB](../reference/dashboards/dashboard-mongodb-instance-summary.md) and [PostgreSQL](../reference/dashboards/dashboard-postgresql-instance-summary.md) Instance Summary dashboards kept showing the previous service's report after you picked another **Service Name**, until you refreshed the dashboard. The panel now follows the selected service, including a service that was removed and added again under the same name.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
