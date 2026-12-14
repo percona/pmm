@@ -263,3 +263,14 @@ func TestParseNodeNamePrefixes(t *testing.T) {
 		assert.Equal(t, tc.expected, parseNodeNamePrefixes(tc.value), tc.value)
 	}
 }
+
+func TestHeaderMatcher(t *testing.T) {
+	t.Parallel()
+
+	key, ok := headerMatcher("X-Proxy-Filter")
+	assert.True(t, ok)
+	assert.Equal(t, "X-Proxy-Filter", key)
+
+	_, ok = headerMatcher("X-Custom")
+	assert.False(t, ok)
+}

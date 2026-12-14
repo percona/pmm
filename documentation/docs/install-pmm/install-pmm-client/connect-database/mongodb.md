@@ -9,7 +9,7 @@ Before you start, ensure you have:
 - [PMM Server installed](../../install-pmm-server/index.md) and running with a known IP address or hostname accessible from the Client node.
 - [PMM Client installed](../../install-pmm-client/index.md) and the nodes are registered with PMM Server.
 - admin privileges to install and configure PMM Client on the host.
-- MongoDB server version 6.0 or higher. PMM may work with MongoDB versions as old as 4.4, but we recommend using MongoDB 6.0+ for complete feature support.
+- MongoDB 6.0 or later, including 8.3. PMM may work with MongoDB 4.4 and 5.0, but we recommend MongoDB 6.0 or later for full feature support.
 
 | Query source | Database QAN permissions | Host file access |
 | :--- | :--- | :--- |
@@ -330,10 +330,9 @@ Complete the section for your query source before [adding the service](#step-2-a
       
 ## Step 2: Add MongoDB service to PMM
 
-After completing [Prerequisites](#prerequisites) and [Step 1](#step-1-configure-query-analytics) for your chosen query source, add a MongoDB service using either the user interface or the command line. Select the query source that matches your Step 1 configuration (`profiler` or `mongolog`).
+After completing [Prerequisites](#prerequisites) and [Step 1](#step-1-configure-query-analytics) for your chosen query source, add a MongoDB service with one of the methods below. Select the query source that matches your Step 1 configuration (`profiler` or `mongolog`).
 
-!!! caution alert alert-warning "Important"
-    To monitor MongoDB sharded clusters, PMM requires access to all cluster components. Make sure to add all config servers, all shards, and at least one or two mongos routers. Otherwise, PMM will not be able to correctly collect metrics and populate dashboards.
+If the database is part of a replica set or sharded cluster, [add every member with the same cluster name](#add-replica-sets-and-sharded-clusters).
 
 === "Via CLI"
 
@@ -422,12 +421,10 @@ After completing [Prerequisites](#prerequisites) and [Step 1](#step-1-configure-
     
     When successful, PMM Client will print `MongoDB Service added` with the service's ID and name. Use the `--environment` and `--custom-labels` options to set tags for the service to help identify them.
 
-    !!! hint alert alert-success "Tips"
-        - When adding members of a replica set or sharded cluster, add each node using the same `--cluster my_cluster_or_rs_name`. This allows the [MongoDB Cluster Summary](../../../reference/dashboards/dashboard-mongodb-cluster-summary.md) and [MongoDB ReplSetSummary](../../../reference/dashboards/dashboard-mongodb-replset-summary.md) dashboards to populate correctly. 
+    !!! hint alert alert-success "Choose which metrics to collect"
         - Some dashboard panels, such as **Total data size** on the [MongoDB ReplSet Summary](../../../reference/dashboards/dashboard-mongodb-replset-summary.md) and [MongoDB Sharded Cluster Summary](../../../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboards, require the `dbstats` collector. Pass [`--enable-all-collectors`](../../../use/commands/pmm-admin/add.md#collector-options) when adding the service to enable it.
         - To collect histogram metrics from MongoDB's diagnostic data, pass [`--enable-diagnostic-data-histograms`](../../../use/commands/pmm-admin/add.md#collector-options). `--enable-all-collectors` doesn't include this option, so pass it explicitly, even when you use `--enable-all-collectors`. It can significantly increase `mongodb_exporter` memory usage.
-        - PMM does not gather collection and index metrics if it detects you have more than 200 collections, in order to limit the resource consumption. Check the [advanced options](../../../use/commands/pmm-admin/add.md#collector-options) section if you want to modify this behaviour. 
-        - When running mongos routers in containers, specify the `diagnosticDataCollectionDirectoryPath` to ensure that pmm-agent can properly capture mongos metrics. For example: `mongos --setParameter diagnosticDataCollectionDirectoryPath=/var/log/mongo/mongos.diagnostic.data/`
+        - PMM does not gather collection and index metrics if it detects you have more than 200 collections, in order to limit the resource consumption. Check the [advanced options](../../../use/commands/pmm-admin/add.md#collector-options) section if you want to modify this behavior. 
         
 
 === "Via web UI"
@@ -456,6 +453,22 @@ After completing [Prerequisites](#prerequisites) and [Step 1](#step-1-configure-
     ```
     
     PMM passes only variables that are already set in the `pmm-agent` environment to the exporter. To change the list later without re-adding the service, see [Pass environment variables to the exporter](../../../use/commands/pmm-admin/inventory.md#pass-environment-variables-to-the-exporter).
+
+### Add replica sets and sharded clusters
+
+Add every member of a replica set or sharded cluster with the same cluster name: `--cluster` on the command line, or **Cluster** in the web UI. PMM uses it to show the members together on the [MongoDB ReplSet Summary](../../../reference/dashboards/dashboard-mongodb-replset-summary.md) and [MongoDB Sharded Cluster Summary](../../../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboards.
+
+For a sharded cluster, add all config servers and all shards, or PMM can't collect correct metrics. Add all mongos routers too. The dashboards need only one mongos, but the [**MongoDB sharded cluster has no active mongos**](../../../alert/templates_list.md#mongodb_alerts) alert knows only the mongos routers you add. If some are missing, it fires when the added ones are down, even if others are up.
+
+Also give all mongos routers the same environment, or leave it empty on all of them: `--environment` on the command line, or **Environment** in the web UI. The [**MongoDB sharded cluster has no active mongos**](../../../alert/templates_list.md#mongodb_alerts) alert template groups mongos routers by cluster and environment, so it treats mongos with different environments as separate clusters.
+
+You can also set the cluster or environment with a custom label named `cluster` or `environment`. On the service or the agent, the label overrides the option. On the node, it applies when the option isn't set.
+
+If you run mongos routers in containers, set `diagnosticDataCollectionDirectoryPath` so that PMM can collect mongos metrics:
+
+```sh
+mongos --setParameter diagnosticDataCollectionDirectoryPath=/var/log/mongo/mongos.diagnostic.data/
+```
 
 ## Step 3: Verify MongoDB service configuration
 
