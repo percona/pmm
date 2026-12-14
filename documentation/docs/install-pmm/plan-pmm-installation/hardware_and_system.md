@@ -48,6 +48,7 @@ Adjust storage calculations based on your data retention period and the number o
 - **Base formula**: `nodes × retention_period_in_weeks × 1 GB`
 - **Quick estimate**: for the default 30-day retention period, use the formula `number_of_nodes x 4 GB`
 - **High-precision monitoring**: increase estimates by 20-50% when using 1-second collection intervals
+- **MongoDB 8.3**: increase estimates by about 20-25% for each MongoDB 8.3 service, because 8.3 reports more metrics than 8.0
 
 ### Storage optimization
 
@@ -58,7 +59,7 @@ To reduce storage usage, consider [disable table statistics](../install-pmm-clie
 ### PMM Server 
 
 - **CPU**: must support the [`SSE4.2`](https://wikipedia.org/wiki/SSE4#SSE4.2), which is required for Query Analytics (QAN).
-- **ARM64**: ensure your system uses a supported ARM64 architecture (such as ARMv8 or later). PMM Server is not currently available as a native ARM64 build. For ARM-based systems, use Docker or Podman to run x86_64 images via emulation. To explicitly force Docker to use the x86_64 image on an ARM system, use: `docker run --platform linux/amd64 ... <your_pmm_server_image>`. 
+- **ARM64**: starting with PMM 3.10.0, the PMM Server container image includes a native ARM64 build for ARMv8 or later. Docker automatically pulls the build that matches your host, so you don't need to run the x86_64 image through emulation with `--platform linux/amd64`. The PMM Server AMI is available for x86_64 only.
 
 ### PMM Client 
 

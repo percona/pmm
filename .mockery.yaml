@@ -23,12 +23,14 @@ packages:
   github.com/percona/pmm/managed/services/checks:
     interfaces:
       agentsRegistry:
+      victoriaMetricsClient:
   github.com/percona/pmm/managed/services/inventory:
     interfaces:
       agentService:
       agentsRegistry:
       agentsStateUpdater:
       connectionChecker:
+      grafanaClient:
       inventoryMetrics:
       prometheusService:
       serviceInfoBroker:
@@ -42,12 +44,16 @@ packages:
       grafanaClient:
       jobsService:
       prometheusService:
+      scheduledTasksRemover:
       serviceInfoBroker:
       versionCache:
       victoriaMetricsClient:
   github.com/percona/pmm/managed/services/alerting:
     interfaces:
       grafanaClient:
+      grafanaProvisioningClient:
+      supervisordService:
+      leaderService:
   github.com/percona/pmm/managed/services/management/backup:
     interfaces:
       awsS3:
@@ -58,6 +64,9 @@ packages:
   github.com/percona/pmm/managed/services/management/dump:
     interfaces:
       dumpService:
+  github.com/percona/pmm/managed/services/management/grpc:
+    interfaces:
+      grafanaClient:
   github.com/percona/pmm/managed/services/qan:
     interfaces:
       qanCollectorClient:
@@ -80,6 +89,7 @@ packages:
       templatesService:
       vmAlertExternalRules:
       nomadService:
+      omService:
   github.com/percona/pmm/managed/services/versioncache:
     interfaces:
       Versioner:

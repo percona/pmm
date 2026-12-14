@@ -1,4 +1,7 @@
-import { useContext, useEffect, useState } from 'react';
+import {
+  useContext, useEffect, useMemo, useState,
+} from 'react';
+import axios from 'axios';
 import { QueryAnalyticsProvider } from 'pmm-qan/panel/provider/provider';
 import OverviewService from './Overview.service';
 import { DataInterface } from './Overview.types';
@@ -13,8 +16,12 @@ export const useOverviewTable = (setTotal): [DataInterface, boolean] => {
   } = useContext(QueryAnalyticsProvider);
   const [data, setData] = useState<DataInterface>({ rows: [], columns: [] });
   const [loading, setLoading] = useState(false);
+  const defaultColumns = useMemo(() => getDefaultColumns(), []);
 
   useEffect(() => {
+    // Cancel this request once a newer one supersedes it, see PMM-15883.
+    const source = axios.CancelToken.source();
+
     const updateInstances = async () => {
       try {
         setLoading(true);
@@ -28,10 +35,9 @@ export const useOverviewTable = (setTotal): [DataInterface, boolean] => {
           to,
           groupBy,
           dimensionSearchText,
-        });
+        }, source.token);
 
         setTotal(result.total_rows);
-        const defaultColumns = getDefaultColumns();
 
         const mainMetric = columns[0];
         // eslint-disable-next-line max-len
@@ -42,11 +48,17 @@ export const useOverviewTable = (setTotal): [DataInterface, boolean] => {
         setData({ rows: result.rows, columns: allColumns });
         setLoading(false);
       } catch (e) {
-        setLoading(false);
+        if (!axios.isCancel(e)) {
+          setLoading(false);
+        }
       }
     };
 
     updateInstances().then(() => {});
+
+    return () => {
+      source.cancel();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columns, pageNumber, pageSize, groupBy, labels, orderBy, from, to, dimensionSearchText]);
 

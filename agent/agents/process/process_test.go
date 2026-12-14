@@ -16,7 +16,7 @@ package process
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"os/exec"
 	"runtime"
@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 
+	"github.com/percona/pmm/agent/utils/backoff"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 )
 
@@ -44,7 +45,7 @@ func assertStates(t *testing.T, sa *Process, expected ...inventoryv1.AgentStatus
 }
 
 // builds helper app.
-func build(t *testing.T, tag string, fileName string, outputFile string) *exec.Cmd { //nolint:unparam
+func build(t *testing.T, tag string, fileName string, outputFile string) {
 	t.Helper()
 
 	t.Logf("building to %s", outputFile)
@@ -53,11 +54,10 @@ func build(t *testing.T, tag string, fileName string, outputFile string) *exec.C
 		args = append(args, "-tags", tag)
 	}
 	args = append(args, "-o", outputFile, fileName)
-	cmd := exec.Command("go", args...)
+	cmd := exec.CommandContext(t.Context(), "go", args...)
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	require.NoError(t, cmd.Run(), "failed to build %s", fileName)
-	return cmd
 }
 
 func setup(t *testing.T) (context.Context, context.CancelFunc, *logrus.Entry) {
@@ -66,6 +66,47 @@ func setup(t *testing.T) (context.Context, context.CancelFunc, *logrus.Entry) {
 	ctx, cancel := context.WithCancel(context.Background())
 	l := logrus.WithField("test", t.Name())
 	return ctx, cancel, l
+}
+
+func TestParamsString(t *testing.T) {
+	t.Parallel()
+
+	t.Run("DSN-shaped values are masked by shape", func(t *testing.T) {
+		t.Parallel()
+
+		p := &Params{
+			Path: "/path/to/exporter",
+			Env:  []string{"MONGODB_URI=mongodb://user:pass@host:27017/"},
+		}
+		assert.Contains(t, p.String(), "MONGODB_URI=mongodb://***REDACTED***:***REDACTED***@host:27017/")
+	})
+
+	t.Run("values resolved from pmm-agent's own environment are always fully redacted", func(t *testing.T) {
+		t.Parallel()
+
+		p := &Params{
+			Path:             "/path/to/exporter",
+			Env:              []string{"PMM_TEST_SECRET=s3cret"},
+			ResolvedEnvNames: []string{"PMM_TEST_SECRET"},
+		}
+		s := p.String()
+		assert.Contains(t, s, "PMM_TEST_SECRET=***REDACTED***")
+		assert.NotContains(t, s, "s3cret")
+	})
+
+	t.Run("resolved values that happen to be DSN-shaped are still fully redacted, not partially", func(t *testing.T) {
+		t.Parallel()
+
+		p := &Params{
+			Path:             "/path/to/exporter",
+			Env:              []string{"PMM_TEST_URI=mongodb://user:pass@host:27017/"},
+			ResolvedEnvNames: []string{"PMM_TEST_URI"},
+		}
+		s := p.String()
+		assert.Contains(t, s, "PMM_TEST_URI=***REDACTED***")
+		assert.NotContains(t, s, "user")
+		assert.NotContains(t, s, "host:27017")
+	})
 }
 
 func TestProcess(t *testing.T) {
@@ -80,22 +121,65 @@ func TestProcess(t *testing.T) {
 	})
 
 	t.Run("FailedToStart", func(t *testing.T) {
-		ctx, _, l := setup(t)
+		ctx, cancel, l := setup(t)
 		p := New(&Params{Path: "no_such_command"}, nil, l)
+		p.backoff = backoff.New(time.Hour, time.Hour)
 		go p.Run(ctx)
 
 		assertStates(t, p, inventoryv1.AgentStatus_AGENT_STATUS_STARTING, inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR,
-			inventoryv1.AgentStatus_AGENT_STATUS_DONE, inventoryv1.AgentStatus_AGENT_STATUS_UNSPECIFIED)
+			inventoryv1.AgentStatus_AGENT_STATUS_WAITING)
+		assert.False(t, <-p.IsInitialized())
+		require.Error(t, p.GetError())
+		cancel()
+		assertStates(t, p, inventoryv1.AgentStatus_AGENT_STATUS_DONE, inventoryv1.AgentStatus_AGENT_STATUS_UNSPECIFIED)
 	})
 
 	t.Run("ExitedEarly", func(t *testing.T) {
 		sleep := strconv.FormatFloat(runningT.Seconds()-0.5, 'f', -1, 64)
-		ctx, _, l := setup(t)
+		ctx, cancel, l := setup(t)
 		p := New(&Params{Path: "sleep", Args: []string{sleep}}, nil, l)
+		p.backoff = backoff.New(time.Millisecond, time.Millisecond)
+		go p.Run(ctx)
+
+		for range 3 {
+			assertStates(t, p, inventoryv1.AgentStatus_AGENT_STATUS_STARTING, inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR,
+				inventoryv1.AgentStatus_AGENT_STATUS_WAITING)
+		}
+		assert.False(t, <-p.IsInitialized())
+		require.Error(t, p.GetError())
+		require.NotErrorIs(t, p.GetError(), ErrPortInUse)
+		select {
+		case <-p.IsInitialized():
+			assert.Fail(t, "a later start reported its outcome too")
+		default:
+		}
+
+		cancel()
+		var last inventoryv1.AgentStatus
+		for status := range p.Changes() {
+			last = status
+		}
+		assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_DONE, last)
+	})
+
+	t.Run("PortInUse", func(t *testing.T) {
+		ctx, cancel, l := setup(t)
+		t.Cleanup(cancel)
+		params := &Params{
+			Path:       "sh",
+			Args:       []string{"-c", "echo 'listen tcp :42000: bind: address already in use' >&2; exit 1"},
+			ListenPort: 42000,
+		}
+		// The redact word masks part of the port in the output, as a password of 4200 would.
+		p := New(params, []string{"4200"}, l)
+		p.backoff = backoff.New(time.Hour, time.Hour)
 		go p.Run(ctx)
 
 		assertStates(t, p, inventoryv1.AgentStatus_AGENT_STATUS_STARTING, inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR,
-			inventoryv1.AgentStatus_AGENT_STATUS_DONE, inventoryv1.AgentStatus_AGENT_STATUS_UNSPECIFIED)
+			inventoryv1.AgentStatus_AGENT_STATUS_WAITING)
+		assert.False(t, <-p.IsInitialized())
+		require.ErrorIs(t, p.GetError(), ErrPortInUse)
+		assert.Equal(t, []string{"listen tcp :***0: bind: address already in use"}, p.Logs())
 	})
 
 	t.Run("Exited", func(t *testing.T) {
@@ -110,12 +194,9 @@ func TestProcess(t *testing.T) {
 	})
 
 	t.Run("Killed", func(t *testing.T) {
-		f, err := os.CreateTemp("", "pmm-agent-process-test-noterm")
+		f, err := os.CreateTemp(t.TempDir(), "pmm-agent-process-test-noterm")
 		require.NoError(t, err)
 		require.NoError(t, f.Close())
-		defer func() {
-			require.NoError(t, os.Remove(f.Name()))
-		}()
 
 		build(t, "", "process_noterm.go", f.Name())
 
@@ -133,21 +214,18 @@ func TestProcess(t *testing.T) {
 			t.Skip("Pdeathsig is implemented only on Linux")
 		}
 
-		f, err := os.CreateTemp("", "pmm-agent-process-test-child")
+		f, err := os.CreateTemp(t.TempDir(), "pmm-agent-process-test-child")
 		require.NoError(t, err)
 		require.NoError(t, f.Close())
-		defer func() {
-			require.NoError(t, os.Remove(f.Name()))
-		}()
 
 		build(t, "child", "process_child.go", f.Name())
 
 		ctx, cancel, l := setup(t)
 		defer cancel()
 
-		logger := newProcessLogger(l, 2, nil)
+		logger := newProcessLogger(l, 2, nil, 0)
 
-		pCmd := exec.CommandContext(ctx, f.Name()) //nolint:gosec
+		pCmd := exec.CommandContext(ctx, f.Name())
 		pCmd.Stdout = logger
 		err = pCmd.Start()
 		require.NoError(t, err)
@@ -190,7 +268,7 @@ func TestExtractLogLevel(t *testing.T) {
 		{"duplicate level key", `ts=2022-06-14T21:43:42.984Z caller=mysqld_exporter.go:492 level=warn msg="Starting mysqld_exporter" duplicate=" level=debug "`, logrus.WarnLevel, true, nil},
 		{"missing level key", `ts=2022-06-14T21:43:42.984Z caller=mysqld_exporter.go:492             msg="Starting mysqld_exporter"`, 0, false, nil},
 		{"level key with empty value", `ts=2022-06-14T21:43:42.984Z caller=mysqld_exporter.go:492 level= msg="Starting mysqld_exporter"`, 0, false, nil},
-		{"level key with incorrect value", `ts=2022-06-14T21:43:42.984Z caller=mysqld_exporter.go:492 level=info123 msg="Starting mysqld_exporter"`, 0, false, fmt.Errorf(`not a valid logrus Level: "info123"`)},
+		{"level key with incorrect value", `ts=2022-06-14T21:43:42.984Z caller=mysqld_exporter.go:492 level=info123 msg="Starting mysqld_exporter"`, 0, false, errors.New(`not a valid logrus Level: "info123"`)},
 	}
 
 	for _, tt := range tests {

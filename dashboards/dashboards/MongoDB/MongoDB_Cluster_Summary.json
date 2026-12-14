@@ -178,7 +178,7 @@
                         "h": 5,
                         "w": 12,
                         "x": 0,
-                        "y": 41
+                        "y": 47
                     },
                     "id": 1306,
                     "options": {
@@ -332,7 +332,7 @@
                         "h": 5,
                         "w": 12,
                         "x": 12,
-                        "y": 41
+                        "y": 47
                     },
                     "id": 1308,
                     "options": {
@@ -429,7 +429,7 @@
                     "type": "grafana-polystat-panel"
                 },
                 {
-                    "description": "A shard contains a subset of sharded data for a sharded cluster. Together, the cluster’s shards hold the entire data set for the cluster.",
+                    "description": "A shard contains a subset of sharded data for a sharded cluster. Together, the cluster\u2019s shards hold the entire data set for the cluster.",
                     "fieldConfig": {
                         "defaults": {
                             "mappings": [
@@ -539,7 +539,7 @@
                         "h": 5,
                         "w": 11,
                         "x": 7,
-                        "y": 92
+                        "y": 98
                     },
                     "id": 1310,
                     "options": {
@@ -794,7 +794,7 @@
             "type": "stat"
         },
         {
-            "description": "A shard contains a subset of sharded data for a sharded cluster. Together, the cluster’s shards hold the entire data set for the cluster.",
+            "description": "A shard contains a subset of sharded data for a sharded cluster. Together, the cluster\u2019s shards hold the entire data set for the cluster.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -938,7 +938,7 @@
             "type": "stat"
         },
         {
-            "description": "When you run removeShard, MongoDB drains the shard by using the balancer to move the shard’s chunks to other shards in the cluster. Once the shard is drained, MongoDB removes the shard from the cluster.",
+            "description": "When you run removeShard, MongoDB drains the shard by using the balancer to move the shard\u2019s chunks to other shards in the cluster. Once the shard is drained, MongoDB removes the shard from the cluster.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1010,7 +1010,7 @@
             "type": "stat"
         },
         {
-            "description": "Total number of user-created databases",
+            "description": "Number of distinct user-created databases per selected cluster, excluding admin, config, and local. Includes sharded and unsharded databases. Requires database statistics collection from mongos",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1068,10 +1068,10 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum(mongodb_mongos_sharding_databases_total{environment=~\"$environment\",cluster=~\"$cluster\"})",
+                    "expr": "count(count by(environment, cluster, database)(mongodb_dbstats_collections{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"mongos\", database!~\"admin|config|local\"})) or (0 * count(mongodb_dbstats_collections{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"mongos\"}))",
                     "interval": "5m",
                     "intervalFactor": 1,
-                    "legendFormat": "Shards",
+                    "legendFormat": "DBs",
                     "range": true,
                     "refId": "A",
                     "step": 300
@@ -1313,6 +1313,172 @@
             "type": "stat"
         },
         {
+            "description": "Shows how much space your data and indexes currently occupy across all shard primaries in the cluster, excluding system databases (admin, local, config) and config server metadata. Requires the dbstats collector on the MongoDB exporter. To enable it, see [Add database services](https://per.co.na/pmm/pmm-admin-add).",
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "fixedColor": "rgb(31, 120, 193)",
+                        "mode": "fixed"
+                    },
+                    "decimals": 2,
+                    "mappings": [],
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green"
+                            },
+                            {
+                                "color": "red",
+                                "value": 80
+                            }
+                        ]
+                    },
+                    "unit": "bytes"
+                },
+                "overrides": []
+            },
+            "gridPos": {
+                "h": 6,
+                "w": 6,
+                "x": 0,
+                "y": 10
+            },
+            "hideTimeOverride": true,
+            "id": 1703,
+            "maxDataPoints": 100,
+            "options": {
+                "colorMode": "none",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "orientation": "horizontal",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                },
+                "showPercentChange": false,
+                "text": {
+                    "valueSize": 28
+                },
+                "textMode": "auto",
+                "wideLayout": true
+            },
+            "pluginVersion": "11.6.4",
+            "targets": [
+                {
+                    "editorMode": "code",
+                    "expr": "sum(mongodb_dbstats_dataSize{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_state=\"1\", database!~\"^(admin|local|config)$\"}) + sum(mongodb_dbstats_indexSize{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_state=\"1\", database!~\"^(admin|local|config)$\"})",
+                    "interval": "5m",
+                    "intervalFactor": 1,
+                    "legendFormat": "Total",
+                    "range": false,
+                    "refId": "A",
+                    "step": 300
+                }
+            ],
+            "title": "Total Data Size",
+            "type": "stat"
+        },
+        {
+            "description": "Plots the total size of data and indexes across all shard primaries over the selected time range. Use this to spot growth trends and plan capacity.",
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "axisBorderShow": false,
+                        "axisCenteredZero": false,
+                        "axisColorMode": "text",
+                        "axisLabel": "",
+                        "axisPlacement": "auto",
+                        "barAlignment": 0,
+                        "drawStyle": "line",
+                        "fillOpacity": 20,
+                        "gradientMode": "none",
+                        "hideFrom": {
+                            "legend": false,
+                            "tooltip": false,
+                            "viz": false
+                        },
+                        "insertNulls": false,
+                        "lineInterpolation": "linear",
+                        "lineWidth": 2,
+                        "pointSize": 5,
+                        "scaleDistribution": {
+                            "type": "linear"
+                        },
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "stacking": {
+                            "group": "A",
+                            "mode": "none"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "off"
+                        }
+                    },
+                    "decimals": 2,
+                    "mappings": [],
+                    "min": 0,
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green"
+                            },
+                            {
+                                "color": "red",
+                                "value": 80
+                            }
+                        ]
+                    },
+                    "unit": "bytes"
+                },
+                "overrides": []
+            },
+            "gridPos": {
+                "h": 6,
+                "w": 18,
+                "x": 6,
+                "y": 10
+            },
+            "id": 1704,
+            "options": {
+                "legend": {
+                    "calcs": [
+                        "mean",
+                        "max",
+                        "min"
+                    ],
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "none"
+                }
+            },
+            "pluginVersion": "11.6.4",
+            "targets": [
+                {
+                    "editorMode": "code",
+                    "expr": "sum(mongodb_dbstats_dataSize{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_state=\"1\", database!~\"^(admin|local|config)$\"}) + sum(mongodb_dbstats_indexSize{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_state=\"1\", database!~\"^(admin|local|config)$\"})",
+                    "interval": "$interval",
+                    "legendFormat": "Total Data Size",
+                    "range": true,
+                    "refId": "A"
+                }
+            ],
+            "title": "Data Size Over Time",
+            "type": "timeseries"
+        },
+        {
             "description": "Show the data distribution between all the shards involved (only user-created collections)",
             "fieldConfig": {
                 "defaults": {
@@ -1339,7 +1505,7 @@
                 "h": 7,
                 "w": 24,
                 "x": 0,
-                "y": 10
+                "y": 16
             },
             "id": 1312,
             "options": {
@@ -1370,7 +1536,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by(shard) (mongodb_collstats_storageStats_totalSize{environment=~\"$environment\", cluster=~\"$cluster\", db!~\"admin|config|local\", rs_state=\"1\"})",
+                    "expr": "sum by(shard) (mongodb_collstats_storageStats_totalSize{environment=~\"$environment\", cluster=~\"$cluster\", database!~\"admin|config|local\", rs_state=\"1\"})",
                     "hide": false,
                     "instant": false,
                     "legendFormat": "__auto",
@@ -1453,7 +1619,7 @@
                 "h": 8,
                 "w": 12,
                 "x": 0,
-                "y": 17
+                "y": 23
             },
             "id": 1269,
             "options": {
@@ -1535,7 +1701,7 @@
                             }
                         ]
                     },
-                    "unit": "ops"
+                    "unit": "ops/sec"
                 },
                 "overrides": []
             },
@@ -1543,7 +1709,7 @@
                 "h": 8,
                 "w": 12,
                 "x": 12,
-                "y": 17
+                "y": 23
             },
             "id": 1271,
             "options": {
@@ -1557,7 +1723,7 @@
                 "maxVizHeight": 300,
                 "minVizHeight": 10,
                 "minVizWidth": 0,
-                "namePlacement": "auto",
+                "namePlacement": "left",
                 "orientation": "horizontal",
                 "reduceOptions": {
                     "calcs": [
@@ -1576,17 +1742,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "topk (5,sum by (environment, cluster,database,collection) (irate(mongodb_top_queries_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[5s]) or irate(mongodb_top_queries_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"})[$interval]))",
-                    "hide": true,
-                    "instant": true,
-                    "legendFormat": "{{database}}.{{collection}}",
-                    "range": false,
-                    "refId": "B"
-                },
-                {
-                    "editorMode": "code",
-                    "exemplar": false,
-                    "expr": "topk (5,sum by (environment, cluster,database,collection) ((rate(mongodb_top_queries_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"})[$interval]) or irate(mongodb_top_queries_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"})[5s]))",
+                    "expr": "topk(5, sum by (environment, cluster, database, collection) (rate(mongodb_top_queries_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$__rate_interval])))",
                     "hide": false,
                     "instant": true,
                     "interval": "",
@@ -1649,7 +1805,7 @@
                             }
                         ]
                     },
-                    "unit": "µs"
+                    "unit": "\u00b5s"
                 },
                 "overrides": []
             },
@@ -1657,7 +1813,7 @@
                 "h": 8,
                 "w": 12,
                 "x": 0,
-                "y": 25
+                "y": 31
             },
             "id": 1297,
             "options": {
@@ -1711,7 +1867,7 @@
                             }
                         ]
                     },
-                    "unit": "ops"
+                    "unit": "ops/sec"
                 },
                 "overrides": []
             },
@@ -1719,7 +1875,7 @@
                 "h": 8,
                 "w": 12,
                 "x": 12,
-                "y": 25
+                "y": 31
             },
             "id": 1273,
             "options": {
@@ -1733,7 +1889,7 @@
                 "maxVizHeight": 300,
                 "minVizHeight": 10,
                 "minVizWidth": 0,
-                "namePlacement": "auto",
+                "namePlacement": "left",
                 "orientation": "horizontal",
                 "reduceOptions": {
                     "calcs": [
@@ -1751,18 +1907,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "topk (5,sum by (environment,cluster,database,collection) (irate(mongodb_top_insert_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}+mongodb_top_remove_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}+mongodb_top_update_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"})[5m]))",
-                    "hide": true,
-                    "instant": true,
-                    "key": "Q-bf62f68c-ad8e-4fb5-83bb-df50324b416b-0",
-                    "legendFormat": "{{database}}.{{collection}}",
-                    "range": false,
-                    "refId": "A"
-                },
-                {
-                    "editorMode": "code",
-                    "exemplar": false,
-                    "expr": "topk (5,sum by (environment,cluster,database,collection) ((rate(mongodb_top_insert_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}+mongodb_top_remove_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}+mongodb_top_update_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"})[$interval]) or irate(mongodb_top_insert_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}+mongodb_top_remove_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}+mongodb_top_update_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"})[5m]))",
+                    "expr": "topk(5, sum by (environment, cluster, database, collection) (rate(mongodb_top_insert_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$__rate_interval]) + rate(mongodb_top_remove_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$__rate_interval]) + rate(mongodb_top_update_count{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$__rate_interval])))",
                     "hide": false,
                     "instant": true,
                     "legendFormat": "{{database}}.{{collection}}",
@@ -1774,7 +1919,7 @@
             "type": "bargauge"
         },
         {
-            "description": "Ops/sec, classified by legacy wire protocol type (query, insert, update, delete, getmore).",
+            "description": "Client commands per second on each shard (find, insert, update and delete), summed over all members. Equals Reads Per Shard plus Writes Per Shard. Config servers, replicated writes and getmore commands are excluded.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1789,7 +1934,7 @@
                         "barAlignment": 0,
                         "barWidthFactor": 0.6,
                         "drawStyle": "line",
-                        "fillOpacity": 60,
+                        "fillOpacity": 10,
                         "gradientMode": "none",
                         "hideFrom": {
                             "legend": false,
@@ -1807,7 +1952,7 @@
                         "spanNulls": false,
                         "stacking": {
                             "group": "A",
-                            "mode": "normal"
+                            "mode": "none"
                         },
                         "thresholdsStyle": {
                             "mode": "off"
@@ -1816,8 +1961,8 @@
                     "links": [
                         {
                             "targetBlank": true,
-                            "title": "MongoDB ReplSet Summary - ${__series.name}",
-                            "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?var-replset=${__series.name}&$__url_time_range"
+                            "title": "MongoDB ReplSet Summary - ${__field.labels.rs_nm}",
+                            "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?${cluster:queryparam}&var-rs_nm=${__field.labels.rs_nm}&${interval:queryparam}&${__url_time_range}&${environment:queryparam}"
                         }
                     ],
                     "mappings": [],
@@ -1838,7 +1983,7 @@
                 "h": 8,
                 "w": 12,
                 "x": 0,
-                "y": 33
+                "y": 39
             },
             "id": 30,
             "options": {
@@ -1864,15 +2009,14 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum(sum(rate(mongodb_op_counters_total{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\", type!=\"command\"}[$interval]) or \nirate(mongodb_op_counters_total{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$set\", service_name=~\"$service_name\", type!=\"command\"}[5m])) by (instance) * on (instance) \ngroup_right mongodb_mongod_replset_my_state{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$set\", service_name=~\"$service_name\"} / mongodb_mongod_replset_my_state{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$set\", service_name=~\"$service_name\"}) by (set)",
+                    "expr": "sum by (rs_nm) (rate(mongodb_ss_metrics_commands_find_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval])) + sum by (rs_nm) (rate(mongodb_ss_metrics_commands_insert_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval])) + sum by (rs_nm) (rate(mongodb_ss_metrics_commands_update_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval])) + sum by (rs_nm) (rate(mongodb_ss_metrics_commands_delete_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval]))",
                     "format": "time_series",
                     "hide": false,
                     "interval": "$interval",
                     "intervalFactor": 1,
-                    "legendFormat": "{{set}}",
+                    "legendFormat": "{{rs_nm}}",
                     "range": true,
-                    "refId": "A",
-                    "step": 300
+                    "refId": "A"
                 }
             ],
             "title": "Operations Per Shard",
@@ -1938,7 +2082,7 @@
                 "h": 8,
                 "w": 12,
                 "x": 12,
-                "y": 33
+                "y": 39
             },
             "hideTimeOverride": true,
             "id": 1289,
@@ -1962,7 +2106,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "min by (service_name,mongodb) ((mongodb_mongos_sharding_shards_total) * on (service_name) group_left (mongodb) (mongodb_version_info))",
+                    "expr": "min by (service_name,mongodb) ((mongodb_mongos_sharding_shards_total{environment=~\"$environment\",cluster=~\"$cluster\"}) * on (service_name) group_left (mongodb) (mongodb_version_info))",
                     "format": "time_series",
                     "hide": false,
                     "instant": true,
@@ -1974,7 +2118,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "min by (member_idx,mongodb) ((mongodb_rs_members_configVersion) * on (service_name) group_left (mongodb) (mongodb_version_info))",
+                    "expr": "min by (member_idx,mongodb) ((mongodb_rs_members_configVersion{environment=~\"$environment\",cluster=~\"$cluster\"}) * on (service_name) group_left (mongodb) (mongodb_version_info))",
                     "format": "time_series",
                     "hide": false,
                     "instant": true,
@@ -2044,12 +2188,437 @@
             "type": "table"
         },
         {
+            "description": "Find commands per second on each shard, summed over all members so reads served by secondaries are included. Getmore commands are excluded: most of them come from replication and Query Analytics, not from clients.",
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "axisBorderShow": false,
+                        "axisCenteredZero": false,
+                        "axisColorMode": "text",
+                        "axisLabel": "",
+                        "axisPlacement": "auto",
+                        "barAlignment": 0,
+                        "barWidthFactor": 0.6,
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideFrom": {
+                            "legend": false,
+                            "tooltip": false,
+                            "viz": false
+                        },
+                        "insertNulls": false,
+                        "lineInterpolation": "linear",
+                        "lineWidth": 2,
+                        "pointSize": 5,
+                        "scaleDistribution": {
+                            "type": "linear"
+                        },
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "stacking": {
+                            "group": "A",
+                            "mode": "none"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "off"
+                        }
+                    },
+                    "links": [
+                        {
+                            "targetBlank": true,
+                            "title": "MongoDB ReplSet Summary - ${__field.labels.rs_nm}",
+                            "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?${cluster:queryparam}&var-rs_nm=${__field.labels.rs_nm}&${interval:queryparam}&${__url_time_range}&${environment:queryparam}"
+                        }
+                    ],
+                    "mappings": [],
+                    "min": 0,
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green"
+                            }
+                        ]
+                    },
+                    "unit": "ops"
+                },
+                "overrides": []
+            },
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 47
+            },
+            "id": 1705,
+            "options": {
+                "legend": {
+                    "calcs": [
+                        "mean",
+                        "max",
+                        "min"
+                    ],
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "sortBy": "Mean",
+                    "sortDesc": true
+                },
+                "tooltip": {
+                    "hideZeros": false,
+                    "mode": "multi",
+                    "sort": "none"
+                }
+            },
+            "pluginVersion": "11.6.4",
+            "targets": [
+                {
+                    "editorMode": "code",
+                    "expr": "sum by (rs_nm) (rate(mongodb_ss_metrics_commands_find_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval]))",
+                    "format": "time_series",
+                    "hide": false,
+                    "interval": "$interval",
+                    "intervalFactor": 1,
+                    "legendFormat": "{{rs_nm}}",
+                    "range": true,
+                    "refId": "A"
+                }
+            ],
+            "title": "Reads Per Shard",
+            "type": "timeseries"
+        },
+        {
+            "description": "Write commands per second on each shard (insert, update and delete). Only client writes are counted: replicated writes on secondaries and internal deletes are excluded. A bulk write counts as one command.",
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "axisBorderShow": false,
+                        "axisCenteredZero": false,
+                        "axisColorMode": "text",
+                        "axisLabel": "",
+                        "axisPlacement": "auto",
+                        "barAlignment": 0,
+                        "barWidthFactor": 0.6,
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideFrom": {
+                            "legend": false,
+                            "tooltip": false,
+                            "viz": false
+                        },
+                        "insertNulls": false,
+                        "lineInterpolation": "linear",
+                        "lineWidth": 2,
+                        "pointSize": 5,
+                        "scaleDistribution": {
+                            "type": "linear"
+                        },
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "stacking": {
+                            "group": "A",
+                            "mode": "none"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "off"
+                        }
+                    },
+                    "links": [
+                        {
+                            "targetBlank": true,
+                            "title": "MongoDB ReplSet Summary - ${__field.labels.rs_nm}",
+                            "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?${cluster:queryparam}&var-rs_nm=${__field.labels.rs_nm}&${interval:queryparam}&${__url_time_range}&${environment:queryparam}"
+                        }
+                    ],
+                    "mappings": [],
+                    "min": 0,
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green"
+                            }
+                        ]
+                    },
+                    "unit": "ops"
+                },
+                "overrides": []
+            },
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 47
+            },
+            "id": 1706,
+            "options": {
+                "legend": {
+                    "calcs": [
+                        "mean",
+                        "max",
+                        "min"
+                    ],
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "sortBy": "Mean",
+                    "sortDesc": true
+                },
+                "tooltip": {
+                    "hideZeros": false,
+                    "mode": "multi",
+                    "sort": "none"
+                }
+            },
+            "pluginVersion": "11.6.4",
+            "targets": [
+                {
+                    "editorMode": "code",
+                    "expr": "sum by (rs_nm) (rate(mongodb_ss_metrics_commands_insert_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval])) + sum by (rs_nm) (rate(mongodb_ss_metrics_commands_update_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval])) + sum by (rs_nm) (rate(mongodb_ss_metrics_commands_delete_total{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval]))",
+                    "format": "time_series",
+                    "hide": false,
+                    "interval": "$interval",
+                    "intervalFactor": 1,
+                    "legendFormat": "{{rs_nm}}",
+                    "range": true,
+                    "refId": "A"
+                }
+            ],
+            "title": "Writes Per Shard",
+            "type": "timeseries"
+        },
+        {
+            "description": "Documents examined per second on each shard by queries, updates and deletes, summed over all members. A shard scanning far more documents than the others points to missing indexes or a hot range.",
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "axisBorderShow": false,
+                        "axisCenteredZero": false,
+                        "axisColorMode": "text",
+                        "axisLabel": "",
+                        "axisPlacement": "auto",
+                        "barAlignment": 0,
+                        "barWidthFactor": 0.6,
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideFrom": {
+                            "legend": false,
+                            "tooltip": false,
+                            "viz": false
+                        },
+                        "insertNulls": false,
+                        "lineInterpolation": "linear",
+                        "lineWidth": 2,
+                        "pointSize": 5,
+                        "scaleDistribution": {
+                            "type": "linear"
+                        },
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "stacking": {
+                            "group": "A",
+                            "mode": "none"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "off"
+                        }
+                    },
+                    "links": [
+                        {
+                            "targetBlank": true,
+                            "title": "MongoDB ReplSet Summary - ${__field.labels.rs_nm}",
+                            "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?${cluster:queryparam}&var-rs_nm=${__field.labels.rs_nm}&${interval:queryparam}&${__url_time_range}&${environment:queryparam}"
+                        }
+                    ],
+                    "mappings": [],
+                    "min": 0,
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green"
+                            }
+                        ]
+                    },
+                    "unit": "ops"
+                },
+                "overrides": []
+            },
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 55
+            },
+            "id": 1707,
+            "options": {
+                "legend": {
+                    "calcs": [
+                        "mean",
+                        "max",
+                        "min"
+                    ],
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "sortBy": "Mean",
+                    "sortDesc": true
+                },
+                "tooltip": {
+                    "hideZeros": false,
+                    "mode": "multi",
+                    "sort": "none"
+                }
+            },
+            "pluginVersion": "11.6.4",
+            "targets": [
+                {
+                    "editorMode": "code",
+                    "expr": "sum by (rs_nm) (rate(mongodb_ss_metrics_queryExecutor_scannedObjects{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval]))",
+                    "format": "time_series",
+                    "hide": false,
+                    "interval": "$interval",
+                    "intervalFactor": 1,
+                    "legendFormat": "{{rs_nm}}",
+                    "range": true,
+                    "refId": "A"
+                }
+            ],
+            "title": "Documents Scanned Per Shard",
+            "type": "timeseries"
+        },
+        {
+            "description": "Documents examined per document returned on each shard, the same ratio MongoDB Ops Manager calls Query Targeting. 1 is ideal; values in the hundreds or more mean operations examine many documents they do not return, usually because of a missing or unselective index. Documents examined by updates and deletes count too, so write-heavy shards read higher.",
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "axisBorderShow": false,
+                        "axisCenteredZero": false,
+                        "axisColorMode": "text",
+                        "axisLabel": "",
+                        "axisPlacement": "auto",
+                        "barAlignment": 0,
+                        "barWidthFactor": 0.6,
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideFrom": {
+                            "legend": false,
+                            "tooltip": false,
+                            "viz": false
+                        },
+                        "insertNulls": false,
+                        "lineInterpolation": "linear",
+                        "lineWidth": 2,
+                        "pointSize": 5,
+                        "scaleDistribution": {
+                            "type": "linear"
+                        },
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "stacking": {
+                            "group": "A",
+                            "mode": "none"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "dashed"
+                        }
+                    },
+                    "decimals": 1,
+                    "links": [
+                        {
+                            "targetBlank": true,
+                            "title": "MongoDB ReplSet Summary - ${__field.labels.rs_nm}",
+                            "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?${cluster:queryparam}&var-rs_nm=${__field.labels.rs_nm}&${interval:queryparam}&${__url_time_range}&${environment:queryparam}"
+                        }
+                    ],
+                    "mappings": [],
+                    "min": 0,
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green"
+                            },
+                            {
+                                "color": "orange",
+                                "value": 100
+                            },
+                            {
+                                "color": "red",
+                                "value": 1000
+                            }
+                        ]
+                    },
+                    "unit": "none"
+                },
+                "overrides": []
+            },
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 55
+            },
+            "id": 1708,
+            "options": {
+                "legend": {
+                    "calcs": [
+                        "mean",
+                        "max",
+                        "min"
+                    ],
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "sortBy": "Mean",
+                    "sortDesc": true
+                },
+                "tooltip": {
+                    "hideZeros": false,
+                    "mode": "multi",
+                    "sort": "none"
+                }
+            },
+            "pluginVersion": "11.6.4",
+            "targets": [
+                {
+                    "editorMode": "code",
+                    "expr": "sum by (rs_nm) (rate(mongodb_ss_metrics_queryExecutor_scannedObjects{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\"}[$interval])) / (sum by (rs_nm) (rate(mongodb_ss_metrics_document{environment=~\"$environment\", cluster=~\"$cluster\", cl_role=\"shardsvr\", rs_nm=~\"$set\", service_name=~\"$service_name\", doc_op_type=\"returned\"}[$interval])) > 0)",
+                    "format": "time_series",
+                    "hide": false,
+                    "interval": "$interval",
+                    "intervalFactor": 1,
+                    "legendFormat": "{{rs_nm}}",
+                    "range": true,
+                    "refId": "A"
+                }
+            ],
+            "title": "Query Targeting Per Shard",
+            "type": "timeseries"
+        },
+        {
             "collapsed": true,
             "gridPos": {
                 "h": 1,
                 "w": 24,
                 "x": 0,
-                "y": 41
+                "y": 63
             },
             "id": 1285,
             "panels": [
@@ -2162,7 +2731,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 42
+                        "y": 48
                     },
                     "id": 1281,
                     "options": {
@@ -2207,7 +2776,7 @@
                 "h": 1,
                 "w": 24,
                 "x": 0,
-                "y": 42
+                "y": 64
             },
             "id": 81,
             "panels": [
@@ -2307,7 +2876,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 43
+                        "y": 49
                     },
                     "id": 37,
                     "options": {
@@ -2412,7 +2981,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 82
+                        "y": 88
                     },
                     "id": 1177,
                     "options": {
@@ -2459,7 +3028,7 @@
                 "h": 1,
                 "w": 24,
                 "x": 0,
-                "y": 43
+                "y": 65
             },
             "id": 1279,
             "panels": [
@@ -2506,7 +3075,7 @@
                         "h": 8,
                         "w": 24,
                         "x": 0,
-                        "y": 44
+                        "y": 50
                     },
                     "id": 1043,
                     "options": {
@@ -2627,7 +3196,7 @@
                         "h": 8,
                         "w": 24,
                         "x": 0,
-                        "y": 52
+                        "y": 58
                     },
                     "id": 1030,
                     "options": {
@@ -2650,7 +3219,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_storageSize{environment=~\"$environment\", cluster=~\"$cluster\", db!~\"admin|config|local\", rs_nm=~\"$shard\"})",
+                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_storageSize{environment=~\"$environment\", cluster=~\"$cluster\", database!~\"admin|config|local\", rs_nm=~\"$shard\"})",
                             "format": "table",
                             "hide": true,
                             "instant": true,
@@ -2662,7 +3231,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_storageSize{environment=~\"$environment\", cluster=~\"$cluster\", db!~\"admin|config|local\", rs_nm=~\"$set\"})",
+                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_storageSize{environment=~\"$environment\", cluster=~\"$cluster\", database!~\"admin|config|local\", rs_nm=~\"$set\"})",
                             "format": "table",
                             "hide": false,
                             "instant": true,
@@ -2808,7 +3377,7 @@
                                         "value": [
                                             {
                                                 "title": "",
-                                                "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?${__data.fields.Node}﻿&﻿${__url_time_range}﻿&﻿${interval:queryparam}﻿&﻿${cluster:queryparam}"
+                                                "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?${__data.fields.Node}&${__url_time_range}&${interval:queryparam}&${cluster:queryparam}"
                                             }
                                         ]
                                     }
@@ -2820,7 +3389,7 @@
                         "h": 8,
                         "w": 24,
                         "x": 0,
-                        "y": 60
+                        "y": 66
                     },
                     "id": 1327,
                     "options": {
@@ -2848,7 +3417,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "max by (environment,cluster,rs_nm,database,collection,service_name) (mongodb_collstats_storageStats_freeStorageSize{environment=~\"$environment\", cluster=~\"$cluster\",rs_nm=~\"$shard\", service_name=~\"$service_name\", db !~\"admin|config\"} /\nmongodb_collstats_storageStats_storageSize{environment=~\"$environment\", cluster=~\"$cluster\",rs_nm=~\"$shard\", service_name=~\"$service_name\", db !~\"admin|config\"}\n)",
+                            "expr": "max by (environment,cluster,rs_nm,database,collection,service_name) (mongodb_collstats_storageStats_freeStorageSize{environment=~\"$environment\", cluster=~\"$cluster\",rs_nm=~\"$shard\", service_name=~\"$service_name\", database!~\"admin|config\"} /\nmongodb_collstats_storageStats_storageSize{environment=~\"$environment\", cluster=~\"$cluster\",rs_nm=~\"$shard\", service_name=~\"$service_name\", database!~\"admin|config\"}\n)",
                             "format": "table",
                             "hide": false,
                             "instant": true,
@@ -2980,7 +3549,7 @@
                         "h": 8,
                         "w": 24,
                         "x": 0,
-                        "y": 68
+                        "y": 74
                     },
                     "id": 1305,
                     "options": {
@@ -3003,7 +3572,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_count{cluster=~\"$cluster\", db!~\"admin|config|local\", rs_nm=~\"$shard\"})",
+                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_count{cluster=~\"$cluster\", database!~\"admin|config|local\", rs_nm=~\"$shard\"})",
                             "format": "table",
                             "hide": true,
                             "instant": true,
@@ -3015,7 +3584,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_count{cluster=~\"$cluster\", db!~\"admin|config|local\", rs_nm=~\"$set\"})",
+                            "expr": "max by(rs_nm, collection, database) (mongodb_collstats_storageStats_count{cluster=~\"$cluster\", database!~\"admin|config|local\", rs_nm=~\"$set\"})",
                             "format": "table",
                             "hide": false,
                             "instant": true,
@@ -3105,7 +3674,7 @@
                 "h": 1,
                 "w": 24,
                 "x": 0,
-                "y": 76
+                "y": 98
             },
             "id": 1199,
             "panels": [
@@ -3136,7 +3705,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 112
+                        "y": 118
                     },
                     "id": 1313,
                     "options": {
@@ -3168,7 +3737,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "max by (shard) (last_over_time(mongodb_mongos_sharding_shard_chunks_total{cluster=\"$cluster\"}[1m])) / sum(mongodb_mongos_sharding_shard_chunks_total{cluster=\"$cluster\"})",
+                            "expr": "max by (shard) (last_over_time(mongodb_mongos_sharding_shard_chunks_total{environment=~\"$environment\", cluster=\"$cluster\"}[10m])) / on() group_left() sum(max by (shard) (last_over_time(mongodb_mongos_sharding_shard_chunks_total{environment=~\"$environment\", cluster=\"$cluster\"}[10m])))",
                             "format": "time_series",
                             "hide": false,
                             "instant": true,
@@ -3232,7 +3801,7 @@
                         "h": 8,
                         "w": 6,
                         "x": 0,
-                        "y": 119
+                        "y": 125
                     },
                     "id": 1200,
                     "options": {
@@ -3252,7 +3821,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "avg by (shard) (mongodb_mongos_sharding_shard_chunks_total{cluster=\"$cluster\",db!~\"admin|config\"})",
+                            "expr": "avg by (shard) (mongodb_mongos_sharding_shard_chunks_total{environment=~\"$environment\", cluster=\"$cluster\"})",
                             "format": "table",
                             "hide": false,
                             "instant": true,
@@ -3350,7 +3919,7 @@
                         "h": 8,
                         "w": 18,
                         "x": 6,
-                        "y": 119
+                        "y": 125
                     },
                     "id": 1201,
                     "options": {
@@ -3374,7 +3943,7 @@
                     "targets": [
                         {
                             "exemplar": true,
-                            "expr": "avg by (shard) (rate(mongodb_mongos_sharding_shard_chunks_total{cluster=\"$cluster\"}[$interval]) or irate(mongodb_mongos_sharding_shard_chunks_total{cluster=\"$cluster\"}[5m]))",
+                            "expr": "avg by (shard) (deriv(mongodb_mongos_sharding_shard_chunks_total{environment=~\"$environment\", cluster=\"$cluster\"}[$interval]) or deriv(mongodb_mongos_sharding_shard_chunks_total{environment=~\"$environment\", cluster=\"$cluster\"}[5m]))",
                             "interval": "$interval",
                             "legendFormat": "{{shard}}",
                             "refId": "A"
@@ -3447,7 +4016,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 127
+                        "y": 133
                     },
                     "id": 1216,
                     "options": {
@@ -3471,7 +4040,7 @@
                     "targets": [
                         {
                             "exemplar": true,
-                            "expr": "avg by (event) (rate(mongodb_mongos_sharding_changelog_10min_total{cluster=\"$cluster\", event=~\".*moveChunk.*\"}[$interval]) or\nirate(mongodb_mongos_sharding_changelog_10min_total{cluster=\"$cluster\", event=~\".*moveChunk.*\"}[5m]))",
+                            "expr": "max by (event) (mongodb_mongos_sharding_changelog_10min_total{environment=~\"$environment\", cluster=\"$cluster\", event=~\".*moveChunk.*\"})",
                             "interval": "$interval",
                             "legendFormat": "{{event}}",
                             "refId": "A"
@@ -3544,7 +4113,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 134
+                        "y": 140
                     },
                     "id": 1212,
                     "options": {
@@ -3568,7 +4137,7 @@
                     "targets": [
                         {
                             "exemplar": true,
-                            "expr": "avg by (event) (rate(mongodb_mongos_sharding_changelog_10min_total{cluster=\"$cluster\", event=~\".*split.*\"}[$interval]) or\nirate(mongodb_mongos_sharding_changelog_10min_total{cluster=\"$cluster\", event=~\".*split.*\"}[5m]))",
+                            "expr": "max by (event) (mongodb_mongos_sharding_changelog_10min_total{environment=~\"$environment\", cluster=\"$cluster\", event=~\".*split.*\"})",
                             "interval": "$interval",
                             "legendFormat": "{{event}}",
                             "refId": "A"
@@ -3587,7 +4156,7 @@
                 "h": 1,
                 "w": 24,
                 "x": 0,
-                "y": 77
+                "y": 99
             },
             "id": 97,
             "panels": [
@@ -3659,7 +4228,7 @@
                         "h": 8,
                         "w": 8,
                         "x": 0,
-                        "y": 113
+                        "y": 119
                     },
                     "id": 14,
                     "options": {
@@ -3764,7 +4333,7 @@
                         "h": 8,
                         "w": 8,
                         "x": 8,
-                        "y": 113
+                        "y": 119
                     },
                     "id": 27,
                     "options": {
@@ -3858,7 +4427,7 @@
                                     }
                                 ]
                             },
-                            "unit": "µs"
+                            "unit": "\u00b5s"
                         },
                         "overrides": [
                             {
@@ -3883,7 +4452,7 @@
                         "h": 8,
                         "w": 8,
                         "x": 16,
-                        "y": 113
+                        "y": 119
                     },
                     "id": 1324,
                     "options": {
@@ -3994,7 +4563,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 121
+                        "y": 127
                     },
                     "id": 1299,
                     "maxPerRow": 3,
@@ -4025,7 +4594,7 @@
                             "datasource": "Metrics",
                             "editorMode": "code",
                             "exemplar": true,
-                            "expr": "sum(increase(mongodb_oplog_stats_wt_cache_bytes_written_from_cache{service_name=~\"$service_name\"}[1h]))",
+                            "expr": "sum by (service_name) (increase(mongodb_oplog_stats_wt_cache_bytes_written_from_cache{service_name=~\"$service_name\"}[1h]))",
                             "interval": "1h",
                             "legendFormat": "{{service_name}}",
                             "range": true,
@@ -4045,7 +4614,7 @@
                 "h": 1,
                 "w": 24,
                 "x": 0,
-                "y": 78
+                "y": 100
             },
             "id": 1326,
             "panels": [
@@ -4067,22 +4636,6 @@
                                 "width": 100
                             },
                             "decimals": 2,
-                            "mappings": [
-                                {
-                                    "options": {
-                                        "-": {
-                                            "index": 1,
-                                            "text": "No Data"
-                                        },
-                                        "0": {
-                                            "color": "#8b0000",
-                                            "index": 0,
-                                            "text": "No Data"
-                                        }
-                                    },
-                                    "type": "value"
-                                }
-                            ],
                             "noValue": "-",
                             "thresholds": {
                                 "mode": "absolute",
@@ -4147,6 +4700,20 @@
                                     {
                                         "id": "unit",
                                         "value": "decbytes"
+                                    },
+                                    {
+                                        "id": "mappings",
+                                        "value": [
+                                            {
+                                                "options": {
+                                                    "0": {
+                                                        "index": 0,
+                                                        "text": "No Data"
+                                                    }
+                                                },
+                                                "type": "value"
+                                            }
+                                        ]
                                     }
                                 ]
                             },
@@ -4219,6 +4786,20 @@
                                     {
                                         "id": "custom.width",
                                         "value": 160
+                                    },
+                                    {
+                                        "id": "mappings",
+                                        "value": [
+                                            {
+                                                "options": {
+                                                    "0": {
+                                                        "index": 0,
+                                                        "text": "No Data"
+                                                    }
+                                                },
+                                                "type": "value"
+                                            }
+                                        ]
                                     }
                                 ]
                             },
@@ -4240,7 +4821,7 @@
                         "h": 7,
                         "w": 24,
                         "x": 0,
-                        "y": 114
+                        "y": 120
                     },
                     "id": 1309,
                     "options": {
@@ -4331,7 +4912,7 @@
                             "datasource": "Metrics",
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "min by (node_name) (node_filesystem_free_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}/node_filesystem_size_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"})*100",
+                            "expr": "min by (node_name) (node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"} / (node_filesystem_size_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"} - node_filesystem_free_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"} + node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}))*100",
                             "format": "table",
                             "instant": true,
                             "interval": "$interval",
@@ -4454,6 +5035,7 @@
                 "type": "interval"
             },
             {
+                "allValue": ".*",
                 "current": {
                     "text": "All",
                     "value": [
@@ -4527,7 +5109,7 @@
                 },
                 "definition": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\",cluster=~\"$cluster\"}, set)",
                 "includeAll": true,
-                "label": "Replica Set",
+                "label": "Shard / Replica Set",
                 "multi": true,
                 "name": "set",
                 "options": [],

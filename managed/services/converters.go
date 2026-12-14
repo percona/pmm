@@ -21,7 +21,7 @@ import (
 	"strings"
 
 	"github.com/AlekSi/pointer"
-	"github.com/pkg/errors"
+	"github.com/sirupsen/logrus"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"gopkg.in/reform.v1"
 
@@ -29,6 +29,11 @@ import (
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
 )
+
+// convertersL logs rows this package has to convert around rather than reject. These converters are
+// pure functions with no request-scoped entry to thread in — ToAPIAgent alone has 25 call sites — so
+// they use a component-scoped entry, the same shape the rest of pmm-managed names its loggers with.
+var convertersL = logrus.WithField("component", "converters")
 
 // ToAPINode converts Node database model to API model.
 func ToAPINode(node *models.Node) (inventoryv1.Node, error) { //nolint:ireturn
@@ -259,7 +264,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 		}, nil
 
 	case models.NodeExporterType:
-		return &inventoryv1.NodeExporter{
+		exporter := &inventoryv1.NodeExporter{
 			AgentId:            agent.AgentID,
 			PmmAgentId:         pointer.GetString(agent.PMMAgentID),
 			Disabled:           agent.Disabled,
@@ -272,14 +277,15 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			LogLevel:           inventoryv1.LogLevelAPIValue(agent.LogLevel),
 			ExposeExporter:     agent.ExporterOptions.ExposeExporter,
 			MetricsResolutions: ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
-		}, nil
+		}
+		return exporter, nil
 
 	case models.MySQLdExporterType:
-		return &inventoryv1.MySQLdExporter{
+		exporter := &inventoryv1.MySQLdExporter{
 			AgentId:                   agent.AgentID,
 			PmmAgentId:                pointer.GetString(agent.PMMAgentID),
 			ServiceId:                 serviceID,
-			Username:                  pointer.GetString(agent.Username),
+			Username:                  agent.Username.Reveal(),
 			Disabled:                  agent.Disabled,
 			Status:                    inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			ListenPort:                uint32(pointer.GetUint16(agent.ListenPort)),
@@ -296,14 +302,18 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			ExposeExporter:            agent.ExporterOptions.ExposeExporter,
 			MetricsResolutions:        ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
 			ExtraDsnParams:            agent.MySQLOptions.ExtraDSNParams,
-		}, nil
+		}
+		if agent.ExporterOptions.ConnectionTimeout != nil {
+			exporter.ConnectionTimeout = durationpb.New(*agent.ExporterOptions.ConnectionTimeout)
+		}
+		return exporter, nil
 
 	case models.MongoDBExporterType:
 		exporter := &inventoryv1.MongoDBExporter{
 			AgentId:            agent.AgentID,
 			PmmAgentId:         pointer.GetString(agent.PMMAgentID),
 			ServiceId:          serviceID,
-			Username:           pointer.GetString(agent.Username),
+			Username:           agent.Username.Reveal(),
 			Disabled:           agent.Disabled,
 			Status:             inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			ListenPort:         uint32(pointer.GetUint16(agent.ListenPort)),
@@ -317,10 +327,24 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			ExposeExporter:     agent.ExporterOptions.ExposeExporter,
 			MetricsResolutions: ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
 		}
-
+		if agent.ExporterOptions.ConnectionTimeout != nil {
+			exporter.ConnectionTimeout = durationpb.New(*agent.ExporterOptions.ConnectionTimeout)
+		}
 		exporter.StatsCollections = agent.MongoDBOptions.StatsCollections
 		exporter.CollectionsLimit = agent.MongoDBOptions.CollectionsLimit
 		exporter.EnableAllCollectors = agent.MongoDBOptions.EnableAllCollectors
+		exporter.EnableDiagnosticDataHistograms = agent.MongoDBOptions.EnableDiagnosticDataHistograms
+
+		// A stored value that cannot be decoded (hand-edited row, failed migration, an older
+		// writer) must not fail the conversion: ListAgents calls ToAPIAgent once per row, so
+		// propagating the error would drop the entire inventory listing because of one unrelated
+		// column on one agent. Report the field as empty and log instead; sending a new list
+		// repairs the row.
+		envVarNames, err := agent.GetEnvironmentVariableNames()
+		if err != nil {
+			convertersL.WithField("agent_id", agent.AgentID).Warnf("Ignoring undecodable environment variable names: %s.", err)
+		}
+		exporter.EnvironmentVariableNames = envVarNames
 
 		return exporter, nil
 
@@ -329,7 +353,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:            agent.AgentID,
 			PmmAgentId:         pointer.GetString(agent.PMMAgentID),
 			ServiceId:          serviceID,
-			Username:           pointer.GetString(agent.Username),
+			Username:           agent.Username.Reveal(),
 			Disabled:           agent.Disabled,
 			Status:             inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			ListenPort:         uint32(pointer.GetUint16(agent.ListenPort)),
@@ -338,12 +362,15 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			TlsSkipVerify:      agent.TLSSkipVerify,
 			PushMetricsEnabled: agent.ExporterOptions.PushMetrics,
 			DisabledCollectors: agent.ExporterOptions.DisabledCollectors,
+			EnabledCollectors:  agent.ExporterOptions.EnabledCollectors,
 			ProcessExecPath:    processExecPath,
 			LogLevel:           inventoryv1.LogLevelAPIValue(agent.LogLevel),
 			ExposeExporter:     agent.ExporterOptions.ExposeExporter,
 			MetricsResolutions: ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
 		}
-
+		if agent.ExporterOptions.ConnectionTimeout != nil {
+			exporter.ConnectionTimeout = durationpb.New(*agent.ExporterOptions.ConnectionTimeout)
+		}
 		exporter.AutoDiscoveryLimit = pointer.GetInt32(agent.PostgreSQLOptions.AutoDiscoveryLimit)
 		exporter.MaxExporterConnections = agent.PostgreSQLOptions.MaxExporterConnections
 
@@ -354,7 +381,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:                agent.AgentID,
 			PmmAgentId:             pointer.GetString(agent.PMMAgentID),
 			ServiceId:              serviceID,
-			Username:               pointer.GetString(agent.Username),
+			Username:               agent.Username.Reveal(),
 			Disabled:               agent.Disabled,
 			Status:                 inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			CustomLabels:           labels,
@@ -372,7 +399,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:                agent.AgentID,
 			PmmAgentId:             pointer.GetString(agent.PMMAgentID),
 			ServiceId:              serviceID,
-			Username:               pointer.GetString(agent.Username),
+			Username:               agent.Username.Reveal(),
 			Disabled:               agent.Disabled,
 			Status:                 inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			CustomLabels:           labels,
@@ -391,7 +418,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:         agent.AgentID,
 			PmmAgentId:      pointer.GetString(agent.PMMAgentID),
 			ServiceId:       serviceID,
-			Username:        pointer.GetString(agent.Username),
+			Username:        agent.Username.Reveal(),
 			Disabled:        agent.Disabled,
 			Status:          inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			CustomLabels:    labels,
@@ -408,7 +435,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:         agent.AgentID,
 			PmmAgentId:      pointer.GetString(agent.PMMAgentID),
 			ServiceId:       serviceID,
-			Username:        pointer.GetString(agent.Username),
+			Username:        agent.Username.Reveal(),
 			Disabled:        agent.Disabled,
 			Status:          inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			CustomLabels:    labels,
@@ -421,11 +448,11 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 		}, nil
 
 	case models.ProxySQLExporterType:
-		return &inventoryv1.ProxySQLExporter{
+		exporter := &inventoryv1.ProxySQLExporter{
 			AgentId:            agent.AgentID,
 			PmmAgentId:         pointer.GetString(agent.PMMAgentID),
 			ServiceId:          serviceID,
-			Username:           pointer.GetString(agent.Username),
+			Username:           agent.Username.Reveal(),
 			Disabled:           agent.Disabled,
 			Status:             inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			ListenPort:         uint32(pointer.GetUint16(agent.ListenPort)),
@@ -438,14 +465,18 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			LogLevel:           inventoryv1.LogLevelAPIValue(agent.LogLevel),
 			ExposeExporter:     agent.ExporterOptions.ExposeExporter,
 			MetricsResolutions: ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
-		}, nil
+		}
+		if agent.ExporterOptions.ConnectionTimeout != nil {
+			exporter.ConnectionTimeout = durationpb.New(*agent.ExporterOptions.ConnectionTimeout)
+		}
+		return exporter, nil
 
 	case models.QANPostgreSQLPgStatementsAgentType:
 		return &inventoryv1.QANPostgreSQLPgStatementsAgent{
 			AgentId:                agent.AgentID,
 			PmmAgentId:             pointer.GetString(agent.PMMAgentID),
 			ServiceId:              serviceID,
-			Username:               pointer.GetString(agent.Username),
+			Username:               agent.Username.Reveal(),
 			Disabled:               agent.Disabled,
 			Status:                 inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			CustomLabels:           labels,
@@ -462,7 +493,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:                agent.AgentID,
 			PmmAgentId:             pointer.GetString(agent.PMMAgentID),
 			ServiceId:              serviceID,
-			Username:               pointer.GetString(agent.Username),
+			Username:               agent.Username.Reveal(),
 			Disabled:               agent.Disabled,
 			Status:                 inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			CustomLabels:           labels,
@@ -476,12 +507,13 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 		}, nil
 
 	case models.RDSExporterType:
-		return &inventoryv1.RDSExporter{
+		exporter := &inventoryv1.RDSExporter{
 			AgentId:                 agent.AgentID,
 			PmmAgentId:              pointer.GetString(agent.PMMAgentID),
 			NodeId:                  nodeID,
 			Disabled:                agent.Disabled,
 			AwsAccessKey:            agent.AWSOptions.AWSAccessKey,
+			AwsRoleArn:              agent.AWSOptions.AWSRoleARN,
 			Status:                  inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			ListenPort:              uint32(pointer.GetUint16(agent.ListenPort)),
 			CustomLabels:            labels,
@@ -491,21 +523,22 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			ProcessExecPath:         processExecPath,
 			LogLevel:                inventoryv1.LogLevelAPIValue(agent.LogLevel),
 			MetricsResolutions:      ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
-		}, nil
+		}
+		return exporter, nil
 
 	case models.ExternalExporterType:
 		if agent.RunsOnNodeID == nil && agent.PMMAgentID != nil {
 			pmmAgent, err := models.FindAgentByID(q, *agent.PMMAgentID)
 			if err != nil {
-				return nil, errors.Wrapf(err, "cannot find pmm_agent by id: %s, for external_exporter id: %s without node_id", *agent.PMMAgentID, agent.AgentID)
+				return nil, fmt.Errorf("cannot find pmm_agent by id %s, for external_exporter id %s without node_id: %w", *agent.PMMAgentID, agent.AgentID, err)
 			}
 			agent.RunsOnNodeID = pmmAgent.RunsOnNodeID
 		}
-		return &inventoryv1.ExternalExporter{
+		ext := &inventoryv1.ExternalExporter{
 			AgentId:            agent.AgentID,
 			RunsOnNodeId:       pointer.GetString(agent.RunsOnNodeID),
 			ServiceId:          pointer.GetString(agent.ServiceID),
-			Username:           pointer.GetString(agent.Username),
+			Username:           agent.Username.Reveal(),
 			Disabled:           agent.Disabled,
 			Scheme:             agent.ExporterOptions.MetricsScheme,
 			MetricsPath:        agent.ExporterOptions.MetricsPath,
@@ -516,10 +549,11 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			MetricsResolutions: ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
 			TlsSkipVerify:      agent.TLSSkipVerify,
 			Status:             inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
-		}, nil
+		}
+		return ext, nil
 
 	case models.AzureDatabaseExporterType:
-		return &inventoryv1.AzureDatabaseExporter{
+		exporter := &inventoryv1.AzureDatabaseExporter{
 			AgentId:                     agent.AgentID,
 			PmmAgentId:                  pointer.GetString(agent.PMMAgentID),
 			NodeId:                      nodeID,
@@ -532,7 +566,8 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			ProcessExecPath:             processExecPath,
 			LogLevel:                    inventoryv1.LogLevelAPIValue(agent.LogLevel),
 			MetricsResolutions:          ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
-		}, nil
+		}
+		return exporter, nil
 
 	case models.VMAgentType:
 		return &inventoryv1.VMAgent{
@@ -558,7 +593,7 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:            agent.AgentID,
 			PmmAgentId:         pointer.GetString(agent.PMMAgentID),
 			ServiceId:          serviceID,
-			Username:           pointer.GetString(agent.Username),
+			Username:           agent.Username.Reveal(),
 			Disabled:           agent.Disabled,
 			Status:             inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			ListenPort:         uint32(pointer.GetUint16(agent.ListenPort)),
@@ -571,6 +606,9 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			ExposeExporter:     agent.ExporterOptions.ExposeExporter,
 			MetricsResolutions: ConvertMetricsResolutions(agent.ExporterOptions.MetricsResolutions),
 		}
+		if agent.ExporterOptions.ConnectionTimeout != nil {
+			exporter.ConnectionTimeout = durationpb.New(*agent.ExporterOptions.ConnectionTimeout)
+		}
 		return exporter, nil
 
 	case models.RTAMongoDBAgentType:
@@ -578,7 +616,37 @@ func ToAPIAgent(q *reform.Querier, agent *models.Agent) (inventoryv1.Agent, erro
 			AgentId:       agent.AgentID,
 			PmmAgentId:    pointer.GetString(agent.PMMAgentID),
 			ServiceId:     serviceID,
-			Username:      pointer.GetString(agent.Username),
+			Username:      agent.Username.Reveal(),
+			Disabled:      agent.Disabled,
+			Status:        inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
+			CustomLabels:  labels,
+			Tls:           agent.TLS,
+			TlsSkipVerify: agent.TLSSkipVerify,
+			LogLevel:      inventoryv1.LogLevelAPIValue(agent.LogLevel),
+			RtaOptions:    ToAPIRTAOptions(&agent.RTAOptions),
+		}, nil
+
+	case models.RTAPostgreSQLAgentType:
+		return &inventoryv1.RTAPostgreSQLAgent{
+			AgentId:       agent.AgentID,
+			PmmAgentId:    pointer.GetString(agent.PMMAgentID),
+			ServiceId:     serviceID,
+			Username:      agent.Username.Reveal(),
+			Disabled:      agent.Disabled,
+			Status:        inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
+			CustomLabels:  labels,
+			Tls:           agent.TLS,
+			TlsSkipVerify: agent.TLSSkipVerify,
+			LogLevel:      inventoryv1.LogLevelAPIValue(agent.LogLevel),
+			RtaOptions:    ToAPIRTAOptions(&agent.RTAOptions),
+		}, nil
+
+	case models.RTAMySQLAgentType:
+		return &inventoryv1.RTAMySQLAgent{
+			AgentId:       agent.AgentID,
+			PmmAgentId:    pointer.GetString(agent.PMMAgentID),
+			ServiceId:     serviceID,
+			Username:      agent.Username.Reveal(),
 			Disabled:      agent.Disabled,
 			Status:        inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]),
 			CustomLabels:  labels,

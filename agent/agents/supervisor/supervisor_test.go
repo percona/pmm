@@ -17,10 +17,14 @@ package supervisor
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"sort"
+	"regexp"
+	"strconv"
 	"testing"
+	"time"
 
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -31,6 +35,52 @@ import (
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 )
 
+// nodeExporterScript is TestFailedStartAndPorts' node_exporter, written before any test can fork (golang/go#22315).
+var nodeExporterScript string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "supervisor_test")
+	if err != nil {
+		panic(err)
+	}
+
+	// It exits at once without arguments, and cannot listen on <port> while its directory has busy-<port>.
+	script := "#!/bin/sh\n" +
+		"[ $# -eq 0 ] && exit 0\n" +
+		"port=${1#--port=}\n" +
+		"if [ -e \"${0%/*}/busy-$port\" ]; then echo \"listen tcp 127.0.0.1:$port: bind: address already in use\" >&2; exit 1; fi\n" +
+		"exec sleep 100\n"
+	nodeExporterScript = filepath.Join(dir, "node_exporter")
+	err = os.WriteFile(nodeExporterScript, []byte(script), 0o755)
+	if err != nil {
+		panic(err)
+	}
+	// macOS scans a new executable on its first run, which can take longer than runningT.
+	err = exec.CommandContext(context.Background(), nodeExporterScript).Run()
+	if err != nil {
+		panic(err)
+	}
+
+	code := m.Run()
+
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+// fillChanges fills the state change channel, so that the next send of an Agent's status forwarder
+// parks on it and a bounded wait for that forwarder gives up.
+//
+// The forwarder fills the same channel, so this never blocks on a send: it can take the last slot
+// between the check and the send, and there is no consumer to free one.
+func fillChanges(s *Supervisor) {
+	for len(s.changes) < changesBufferSize {
+		select {
+		case s.changes <- &agentv1.StateChangedRequest{}:
+		default:
+		}
+	}
+}
+
 // assertChanges checks expected changes in any order.
 func assertChanges(t *testing.T, s *Supervisor, expected ...*agentv1.StateChangedRequest) {
 	t.Helper()
@@ -40,14 +90,68 @@ func assertChanges(t *testing.T, s *Supervisor, expected ...*agentv1.StateChange
 		actual[i] = <-s.Changes()
 	}
 
-	sort.Slice(expected, func(i, j int) bool { return expected[i].AgentId < expected[j].AgentId })
-	sort.Slice(actual, func(i, j int) bool { return actual[i].AgentId < actual[j].AgentId })
-	assert.Equal(t, expected, actual)
+	require.ElementsMatch(t, expected, actual)
+}
+
+// isReserved reports whether the Supervisor's ports registry holds port.
+func isReserved(s *Supervisor, port uint16) bool {
+	s.portsRegistry.m.Lock()
+	defer s.portsRegistry.m.Unlock()
+	_, ok := s.portsRegistry.reserved[port]
+
+	return ok
+}
+
+// startingPorts reads statuses until n of them are STARTING, and returns the ports those report.
+func startingPorts(t *testing.T, s *Supervisor, n int) []uint16 {
+	t.Helper()
+
+	ports := make([]uint16, 0, n)
+	timeout := time.After(10 * time.Second)
+	for len(ports) < n {
+		select {
+		case change := <-s.Changes():
+			if change.Status == inventoryv1.AgentStatus_AGENT_STATUS_STARTING {
+				ports = append(ports, uint16(change.ListenPort))
+			}
+		case <-timeout:
+			require.FailNow(t, "too few STARTING statuses", "%d of %d", len(ports), n)
+		}
+	}
+
+	return ports
+}
+
+// runningPort reads statuses until one is RUNNING, and returns the port it reports.
+func runningPort(t *testing.T, s *Supervisor) uint16 {
+	t.Helper()
+
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case change := <-s.Changes():
+			if change.Status == inventoryv1.AgentStatus_AGENT_STATUS_RUNNING {
+				return uint16(change.ListenPort)
+			}
+		case <-timeout:
+			require.FailNow(t, "no RUNNING status")
+		}
+	}
+}
+
+// agentEntry returns the Supervisor's entry for an Agent process, or nil.
+func agentEntry(s *Supervisor, agentID string) *agentProcessInfo {
+	s.rw.RLock()
+	defer s.rw.RUnlock()
+
+	return s.agentProcesses[agentID]
 }
 
 func TestSupervisor(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
 	tempDir := t.TempDir()
 	cfgStorage := config.NewStorage(&config.Config{
 		Paths:         config.Paths{TempDir: tempDir},
@@ -59,212 +163,643 @@ func TestSupervisor(t *testing.T) {
 	go s.Run(ctx)
 
 	t.Run("Start13", func(t *testing.T) {
-		expectedList := []*agentlocal.AgentInfo{}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.Empty(t, s.AgentsList())
 
-		s.SetState(&agentv1.SetStateRequest{
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
 			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
-				"sleep1": {Type: type_TEST_SLEEP, Args: []string{"10"}},
+				"sleep1": {Type: typeTestSleep, Args: []string{"10"}},
 			},
 			BuiltinAgents: map[string]*agentv1.SetStateRequest_BuiltinAgent{
-				"noop3": {Type: type_TEST_NOOP, Dsn: "30"},
+				"noop3": {Type: typeTestNoop, Dsn: "30"},
 			},
 		})
 
-		assertChanges(t, s,
+		assertChanges(
+			t, s,
 			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING},
 			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"})
-		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
-		}
-		assert.Equal(t, expectedList, s.AgentsList())
+			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+		)
 
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING})
-		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+		expectedList := []*agentlocal.AgentInfo{
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING},
+			{AgentType: typeTestSleep, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
 		}
-		assert.Equal(t, expectedList, s.AgentsList())
+		assert.ElementsMatch(t, expectedList, s.AgentsList())
+
+		assertChanges(
+			t, s,
+			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+		)
+
+		expectedList = []*agentlocal.AgentInfo{
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+		}
+		assert.ElementsMatch(t, expectedList, s.AgentsList())
 	})
 
 	t.Run("Restart1Start2", func(t *testing.T) {
 		expectedList := []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
 		}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.ElementsMatch(t, expectedList, s.AgentsList())
 
-		s.SetState(&agentv1.SetStateRequest{
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
 			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
-				"sleep1": {Type: type_TEST_SLEEP, Args: []string{"20"}},
-				"sleep2": {Type: type_TEST_SLEEP, Args: []string{"10"}},
+				"sleep1": {Type: typeTestSleep, Args: []string{"20"}},
+				"sleep2": {Type: typeTestSleep, Args: []string{"10"}},
 			},
 			BuiltinAgents: map[string]*agentv1.SetStateRequest_BuiltinAgent{
-				"noop3": {Type: type_TEST_NOOP, Dsn: "30"},
+				"noop3": {Type: typeTestNoop, Dsn: "30"},
 			},
 		})
 
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING, ListenPort: 65000, ProcessExecPath: "sleep"})
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65000, ProcessExecPath: "sleep"})
-
-		assertChanges(t, s,
+		assertChanges(
+			t, s,
+			// stop sleep1 agent
+			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65000, ProcessExecPath: "sleep"},
+			// start sleep1 agent
 			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING, ListenPort: 65000, ProcessExecPath: "sleep"},
 			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			// start sleep2 agent
 			&agentv1.StateChangedRequest{AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING, ListenPort: 65001, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"})
-		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
-		}
-		assert.Equal(t, expectedList, s.AgentsList())
+			&agentv1.StateChangedRequest{AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			// nothing for noop3 agent is expected
+		)
 
 		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		assert.Equal(t, expectedList, s.AgentsList())
+		assert.ElementsMatch(t, expectedList, s.AgentsList())
 	})
 
 	t.Run("Restart3Start4", func(t *testing.T) {
 		expectedList := []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.ElementsMatch(t, expectedList, s.AgentsList())
 
-		s.SetState(&agentv1.SetStateRequest{
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
 			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
-				"sleep1": {Type: type_TEST_SLEEP, Args: []string{"20"}},
-				"sleep2": {Type: type_TEST_SLEEP, Args: []string{"10"}},
+				"sleep1": {Type: typeTestSleep, Args: []string{"20"}},
+				"sleep2": {Type: typeTestSleep, Args: []string{"10"}},
 			},
 			BuiltinAgents: map[string]*agentv1.SetStateRequest_BuiltinAgent{
-				"noop3": {Type: type_TEST_NOOP, Dsn: "20"},
-				"noop4": {Type: type_TEST_NOOP, Dsn: "10"},
+				"noop3": {Type: typeTestNoop, Dsn: "20"},
+				"noop4": {Type: typeTestNoop, Dsn: "10"},
 			},
 		})
 
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING})
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE})
-
-		assertChanges(t, s,
+		assertChanges(
+			t, s,
+			// stop noop3 agent
+			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING},
+			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE},
+			// start noop3 agent
 			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING},
-			&agentv1.StateChangedRequest{AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING})
-		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING},
-			{AgentType: type_TEST_NOOP, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
-		}
-		assert.Equal(t, expectedList, s.AgentsList())
-
-		assertChanges(t, s,
+			// start noop4 agent
+			&agentv1.StateChangedRequest{AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING},
+			// noop3 and noop4 are running
 			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			&agentv1.StateChangedRequest{AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING})
+			&agentv1.StateChangedRequest{AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			// nothing for sleep1 and sleep2 is expected
+		)
+
 		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_NOOP, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestNoop, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		assert.Equal(t, expectedList, s.AgentsList())
+		assert.ElementsMatch(t, expectedList, s.AgentsList())
 	})
 
 	t.Run("Stop1", func(t *testing.T) {
 		expectedList := []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_NOOP, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestNoop, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.ElementsMatch(t, expectedList, s.AgentsList())
 
-		s.SetState(&agentv1.SetStateRequest{
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
 			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
-				"sleep2": {Type: type_TEST_SLEEP, Args: []string{"10"}},
+				"sleep2": {Type: typeTestSleep, Args: []string{"10"}},
 			},
 			BuiltinAgents: map[string]*agentv1.SetStateRequest_BuiltinAgent{
-				"noop3": {Type: type_TEST_NOOP, Dsn: "20"},
-				"noop4": {Type: type_TEST_NOOP, Dsn: "10"},
+				"noop3": {Type: typeTestNoop, Dsn: "20"},
+				"noop4": {Type: typeTestNoop, Dsn: "10"},
 			},
 		})
 
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING, ListenPort: 65000, ProcessExecPath: "sleep"})
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65000, ProcessExecPath: "sleep"})
+		assertChanges(
+			t, s,
+			// sleep1 agent is terminated
+			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING, ListenPort: 65000, ProcessExecPath: "sleep"},
+			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65000, ProcessExecPath: "sleep"},
+		)
 		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_NOOP, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestNoop, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.ElementsMatch(t, expectedList, s.AgentsList())
 	})
 
 	t.Run("Stop3", func(t *testing.T) {
 		expectedList := []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_NOOP, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestNoop, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.ElementsMatch(t, expectedList, s.AgentsList())
 
-		s.SetState(&agentv1.SetStateRequest{
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
 			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
-				"sleep2": {Type: type_TEST_SLEEP, Args: []string{"10"}},
+				"sleep2": {Type: typeTestSleep, Args: []string{"10"}},
 			},
 			BuiltinAgents: map[string]*agentv1.SetStateRequest_BuiltinAgent{
-				"noop4": {Type: type_TEST_NOOP, Dsn: "10"},
+				"noop4": {Type: typeTestNoop, Dsn: "10"},
 			},
 		})
 
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING})
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE})
+		assertChanges(
+			t, s,
+			// noop3 agent is terminated
+			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING},
+			&agentv1.StateChangedRequest{AgentId: "noop3", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE},
+		)
 		expectedList = []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.ElementsMatch(t, expectedList, s.AgentsList())
 	})
 
 	t.Run("Exit", func(t *testing.T) {
 		expectedList := []*agentlocal.AgentInfo{
-			{AgentType: type_TEST_NOOP, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
-			{AgentType: type_TEST_SLEEP, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
+			{AgentType: typeTestNoop, AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING},
+			{AgentType: typeTestSleep, AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, ListenPort: 65001, ProcessExecPath: "sleep"},
 		}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.ElementsMatch(t, expectedList, s.AgentsList())
 
 		cancel()
 
-		assertChanges(t, s,
+		assertChanges(
+			t, s,
+			// all agents are terminated
 			&agentv1.StateChangedRequest{AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING, ListenPort: 65001, ProcessExecPath: "sleep"},
 			&agentv1.StateChangedRequest{AgentId: "sleep2", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65001, ProcessExecPath: "sleep"},
 			&agentv1.StateChangedRequest{AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING},
-			&agentv1.StateChangedRequest{AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE})
-		assertChanges(t, s, nil)
-		expectedList = []*agentlocal.AgentInfo{}
-		require.Equal(t, expectedList, s.AgentsList())
+			&agentv1.StateChangedRequest{AgentId: "noop4", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE},
+		)
+		require.Empty(t, s.AgentsList())
 	})
 }
 
+func TestWaitAgentStopped(t *testing.T) {
+	t.Parallel()
+
+	cfgStorage := config.NewStorage(&config.Config{Ports: config.Ports{Min: 65200, Max: 65299}})
+	s := NewSupervisor(t.Context(), nil, cfgStorage)
+	const budget = 100 * time.Millisecond
+
+	t.Run("Stopped", func(t *testing.T) {
+		t.Parallel()
+
+		done := make(chan struct{})
+		close(done)
+
+		start := time.Now()
+		assert.True(t, s.waitAgentStopped("stopped", done, start.Add(budget)))
+		assert.Less(t, time.Since(start), budget)
+	})
+
+	t.Run("Stuck", func(t *testing.T) {
+		t.Parallel()
+
+		// An Agent whose status forwarder cannot finish must not hold up SetState - and with
+		// it every other supervisor operation - forever. See PMM-15431.
+		start := time.Now()
+		assert.False(t, s.waitAgentStopped("stuck", make(chan struct{}), start.Add(budget)))
+		assert.GreaterOrEqual(t, time.Since(start), budget)
+	})
+
+	t.Run("StoppedAfterBudgetSpent", func(t *testing.T) {
+		t.Parallel()
+
+		// An Agent that had already stopped must not be reported as timed out just because
+		// an earlier one used up the budget. Both select cases are ready in that case, so
+		// without the fast path roughly half of these would be logged as a timeout.
+		logger, hook := logrustest.NewNullLogger()
+		spent := NewSupervisor(t.Context(), nil, cfgStorage)
+		spent.l = logger.WithField("component", "supervisor")
+
+		done := make(chan struct{})
+		close(done)
+
+		for range 100 {
+			assert.True(t, spent.waitAgentStopped("stopped", done, time.Now().Add(-time.Second)))
+		}
+
+		assert.Empty(t, hook.AllEntries())
+	})
+
+	t.Run("BudgetSharedByAllAgents", func(t *testing.T) {
+		t.Parallel()
+
+		// The budget is for the whole call, so a batch of stuck Agents cannot hold s.rw for
+		// a multiple of it.
+		start := time.Now()
+		deadline := start.Add(budget)
+		for range 5 {
+			s.waitAgentStopped("stuck", make(chan struct{}), deadline)
+		}
+		assert.Less(t, time.Since(start), 2*budget)
+	})
+}
+
+func TestReleaseAgentResources(t *testing.T) {
+	t.Parallel()
+
+	setup := func(t *testing.T, minPort, maxPort uint16) (*Supervisor, uint16, string) {
+		t.Helper()
+
+		cfgStorage := config.NewStorage(&config.Config{
+			Paths: config.Paths{TempDir: t.TempDir()},
+			Ports: config.Ports{Min: minPort, Max: maxPort},
+		})
+		s := NewSupervisor(t.Context(), nil, cfgStorage)
+
+		port, err := s.portsRegistry.Reserve()
+		require.NoError(t, err)
+
+		agentTmp := filepath.Join(cfgStorage.Get().Paths.TempDir, "agent")
+		require.NoError(t, os.MkdirAll(agentTmp, 0o750))
+
+		return s, port, agentTmp
+	}
+
+	t.Run("Stopped", func(t *testing.T) {
+		t.Parallel()
+
+		s, port, agentTmp := setup(t, 65500, 65511)
+		done := make(chan struct{})
+		close(done)
+
+		s.releaseAgentResources("stopped", done, port, agentTmp)
+
+		assert.False(t, isReserved(s, port), "port of a stopped Agent is still reserved")
+		assert.NoDirExists(t, agentTmp)
+	})
+
+	t.Run("StillRunning", func(t *testing.T) {
+		t.Parallel()
+
+		// An Agent that outlived the stop budget still owns its port and its temporary
+		// directory: another Agent must not get a port it may still be listening on, and
+		// clearing the directory takes files out from under an Agent still reading them.
+		//
+		// Both come back once it stops - the directory holds rendered TLS certificates and
+		// keys, so it is not left to the next pmm-agent start unless a replacement owns it
+		// by then. See PMM-15431 and the subtest below.
+		s, port, agentTmp := setup(t, 65512, 65523)
+		done := make(chan struct{})
+
+		s.releaseAgentResources("stuck", done, port, agentTmp)
+
+		assert.True(t, isReserved(s, port))
+		assert.DirExists(t, agentTmp)
+
+		close(done)
+
+		assert.Eventually(t, func() bool {
+			return !isReserved(s, port)
+		}, time.Second, 10*time.Millisecond, "port of a stopped Agent is still reserved")
+		assert.Eventually(t, func() bool {
+			_, err := os.Stat(agentTmp)
+
+			return os.IsNotExist(err)
+		}, time.Second, 10*time.Millisecond, "temporary directory was never removed")
+	})
+
+	t.Run("StillRunningTakesTheLockBeforeDecidingOnTheDirectory", func(t *testing.T) {
+		t.Parallel()
+
+		// A replacement registered while the release goroutine waits for s.rw is honored,
+		// which is the observable half of why deciding and removing happen under one hold
+		// of it: a replacement is started with s.rw held for writing and renders its TLS
+		// certificates and text files into the directory of the same name.
+		//
+		// The other half - a decision taken before that replacement and a removal after
+		// it - has no deterministic test, because forcing that interleaving needs a seam
+		// between the two, and the goroutine blocks on the lock here either way. So this
+		// guards the lock discipline, not the atomicity. See PMM-15431.
+		//
+		// Port 0 - a built-in Agent's shape - so that nothing here depends on the OS's
+		// view of a port.
+		s, _, agentTmp := setup(t, 65476, 65487)
+		done := make(chan struct{})
+
+		s.releaseAgentResources("racing", done, 0, agentTmp)
+
+		// Held across the Agent stopping, so the goroutine above cannot decide anything
+		// until the replacement below is in place.
+		s.rw.Lock()
+		close(done)
+
+		// Only sharpens the test: it gives the goroutine time to reach the lock, and the
+		// assertion below holds either way.
+		time.Sleep(50 * time.Millisecond)
+
+		replacement := filepath.Join(agentTmp, "ca.crt")
+		require.NoError(t, os.WriteFile(replacement, []byte("certificate"), 0o600))
+		s.agentProcesses["racing"] = &agentProcessInfo{}
+		s.rw.Unlock()
+
+		assert.Never(t, func() bool {
+			_, err := os.Stat(replacement)
+
+			return os.IsNotExist(err)
+		}, 500*time.Millisecond, 10*time.Millisecond, "replacement Agent's files were removed")
+	})
+
+	t.Run("StillRunningKeepsDirectoryOfRecreatedAgent", func(t *testing.T) {
+		t.Parallel()
+
+		// The regression this guards: the Agent is abandoned, its ID is re-created while
+		// it is still stopping, and the replacement renders its TLS certificates and text
+		// files into the directory of the same name. Removing it when the old Agent
+		// finally stops takes them out from under the replacement. See PMM-15431.
+		s, port, agentTmp := setup(t, 65488, 65499)
+		done := make(chan struct{})
+
+		s.releaseAgentResources("recreated", done, port, agentTmp)
+
+		// The replacement, tracked under the same ID and owning that directory now.
+		s.rw.Lock()
+		s.agentProcesses["recreated"] = &agentProcessInfo{}
+		s.rw.Unlock()
+
+		replacement := filepath.Join(agentTmp, "ca.crt")
+		require.NoError(t, os.WriteFile(replacement, []byte("certificate"), 0o600))
+
+		close(done)
+
+		assert.Never(t, func() bool {
+			_, err := os.Stat(replacement)
+
+			return os.IsNotExist(err)
+		}, 500*time.Millisecond, 10*time.Millisecond, "replacement Agent's files were removed with the directory")
+	})
+}
+
+// TestStopCancelsBeforeWaiting is the regression test for a stop budget that covers the whole call
+// being spent entirely on the first Agent to hang: the Agents after it were canceled only once it
+// was gone, so one that stops normally was given no time at all and abandoned too. See PMM-15431.
+func TestStopCancelsBeforeWaiting(t *testing.T) {
+	t.Parallel()
+
+	cfgStorage := config.NewStorage(&config.Config{
+		Paths: config.Paths{TempDir: t.TempDir()},
+		Ports: config.Ports{Min: 65100, Max: 65199},
+	})
+	s := NewSupervisor(t.Context(), nil, cfgStorage)
+	logger, hook := logrustest.NewNullLogger()
+	s.l = logger.WithField("component", "supervisor")
+
+	// "hung" never reports itself stopped and eats the whole budget. "slow" takes a moment
+	// after being canceled, as an Agent that has to be SIGKILLed does; sorted after "hung",
+	// so it is the one that used to be left with nothing.
+	slow := make(chan struct{})
+	s.agentProcesses = map[string]*agentProcessInfo{
+		"hung": {
+			cancel:         func() {},
+			done:           make(chan struct{}),
+			requestedState: &agentv1.SetStateRequest_AgentProcess{Type: typeTestSleep},
+		},
+		"slow": {
+			cancel:         func() { time.AfterFunc(10*time.Millisecond, func() { close(slow) }) },
+			done:           slow,
+			requestedState: &agentv1.SetStateRequest_AgentProcess{Type: typeTestSleep},
+		},
+	}
+
+	s.setAgentProcesses(nil, time.Now().Add(200*time.Millisecond))
+
+	for _, entry := range hook.AllEntries() {
+		assert.NotContains(t, entry.Message, "slow", "an Agent that stopped normally was abandoned")
+	}
+	assert.Empty(t, s.agentProcesses)
+}
+
+// TestStopKeepsPortOfRunningAgent is the regression test for the same in SetState, which used to
+// release the port and clear the temporary directory of every Agent it gave up waiting for,
+// running or not.
+func TestStopKeepsPortOfRunningAgent(t *testing.T) {
+	t.Parallel()
+
+	cfgStorage := config.NewStorage(&config.Config{
+		Paths:         config.Paths{TempDir: t.TempDir()},
+		Ports:         config.Ports{Min: 65524, Max: 65535},
+		LogLinesCount: 1,
+	})
+	s := NewSupervisor(t.Context(), nil, cfgStorage)
+	s.agentsStopTimeout = 200 * time.Millisecond
+
+	s.SetState(t.Context(), &agentv1.SetStateRequest{
+		AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
+			"sleep1": {Type: typeTestSleep, Args: []string{"100"}},
+		},
+	})
+
+	agents := s.AgentsList()
+	require.Len(t, agents, 1)
+	port := uint16(agents[0].ListenPort)
+
+	// Nobody drains Changes(), so the wait for the stopping Agent below gives up on it.
+	fillChanges(s)
+
+	s.SetState(t.Context(), &agentv1.SetStateRequest{})
+
+	require.Empty(t, s.AgentsList())
+	assert.True(t, isReserved(s, port), "port of an Agent that has not stopped yet was released")
+
+	// Draining lets the forwarder finish, and the port goes back once it has.
+	go func() {
+		for range s.Changes() {
+		}
+	}()
+
+	assert.Eventually(t, func() bool {
+		return !isReserved(s, port)
+	}, 10*time.Second, 50*time.Millisecond, "port was never released")
+}
+
+func TestStopAll(t *testing.T) {
+	t.Parallel()
+
+	newSupervisor := func(t *testing.T, minPort, maxPort uint16) *Supervisor {
+		t.Helper()
+
+		cfgStorage := config.NewStorage(&config.Config{
+			Paths:         config.Paths{TempDir: t.TempDir()},
+			Ports:         config.Ports{Min: minPort, Max: maxPort},
+			LogLinesCount: 1,
+		})
+		s := NewSupervisor(t.Context(), nil, cfgStorage)
+		s.agentsStopTimeout = 200 * time.Millisecond
+
+		return s
+	}
+
+	sleeper := &agentv1.SetStateRequest{
+		AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
+			"sleep1": {Type: typeTestSleep, Args: []string{"100"}},
+		},
+	}
+
+	t.Run("ClosesChannels", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSupervisor(t, 65300, 65399)
+		s.SetState(t.Context(), sleeper)
+
+		// Drained throughout, so every forwarder finishes and the channels can be closed.
+		drained := make(chan struct{})
+		go func() {
+			for range s.Changes() {
+			}
+			close(drained)
+		}()
+
+		s.stopAll()
+
+		<-drained
+		_, more := <-s.QANRequests()
+		assert.False(t, more)
+		_, more = <-s.RTARequests()
+		assert.False(t, more)
+	})
+
+	t.Run("StuckForwarderKeepsChannelsOpen", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSupervisor(t, 65400, 65499)
+		s.SetState(t.Context(), sleeper)
+
+		// Nobody drains Changes(), so the forwarder's next send blocks and the bounded wait
+		// in stopAll gives up on it. Closing the channels then would panic the forwarder on
+		// a send to a closed channel. See PMM-15431.
+		fillChanges(s)
+
+		s.stopAll()
+
+		// Still open, so the send the forwarder is parked on cannot bring the agent down.
+		// Asserted on the empty channels, not on Changes(): fillChanges left changesBufferSize
+		// items buffered, and a closed buffered channel still yields more == true until it is
+		// drained, so a receive there cannot tell open from closed. On these two a receive can
+		// only succeed if stopAll closed them.
+		select {
+		case _, more := <-s.QANRequests():
+			assert.True(t, more, "QANRequests() was closed")
+		default:
+		}
+
+		select {
+		case _, more := <-s.RTARequests():
+			assert.True(t, more, "RTARequests() was closed")
+		default:
+		}
+	})
+
+	t.Run("StuckForwarderGivesUpOnShutdown", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(t.Context())
+		cfgStorage := config.NewStorage(&config.Config{
+			Paths:         config.Paths{TempDir: t.TempDir()},
+			Ports:         config.Ports{Min: 65200, Max: 65299},
+			LogLinesCount: 1,
+		})
+		s := NewSupervisor(ctx, nil, cfgStorage)
+		s.agentsStopTimeout = 200 * time.Millisecond
+		s.SetState(t.Context(), sleeper)
+
+		fillChanges(s)
+
+		// The real shutdown path: Run waits for the context and only then calls stopAll, so
+		// a forwarder parked on a full channel is parked with the context already done.
+		cancel()
+		s.stopAll()
+
+		// It gave up rather than staying parked, so nothing can send any more and the
+		// channels are closed. Leaving them open here would leak the forwarder and all three
+		// channels on every config reload, which run.go survives by building a fresh
+		// Supervisor. See PMM-15431.
+		select {
+		case _, more := <-s.QANRequests():
+			assert.False(t, more, "QANRequests() should be closed")
+		default:
+			t.Error("QANRequests() was left open by a forwarder that never gave up")
+		}
+	})
+}
+
+// TestAbandonedInstanceCannotReportForItsReplacement covers the cost of giving up on a stopping
+// Agent: it keeps running under an ID its replacement now owns, and a DONE from it used to delete
+// the replacement's status, leaving a live Agent reported as stopped with nothing to correct it.
+// See PMM-15431.
+func TestAbandonedInstanceCannotReportForItsReplacement(t *testing.T) {
+	t.Parallel()
+
+	cfgStorage := config.NewStorage(&config.Config{Ports: config.Ports{Min: 65500, Max: 65535}})
+	s := NewSupervisor(t.Context(), nil, cfgStorage)
+
+	const agentID = "sleep1"
+
+	abandoned := s.startInstance(agentID)
+	require.True(t, s.storeLastStatus(agentID, abandoned, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING))
+
+	// The stop budget ran out, so the Agent above is still running when its replacement takes
+	// the ID over.
+	replacement := s.startInstance(agentID)
+	require.True(t, s.storeLastStatus(agentID, replacement, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING))
+
+	// Whatever the abandoned one has left to say is no longer about this ID.
+	assert.False(t, s.storeLastStatus(agentID, abandoned, inventoryv1.AgentStatus_AGENT_STATUS_STOPPING))
+	assert.False(t, s.storeLastStatus(agentID, abandoned, inventoryv1.AgentStatus_AGENT_STATUS_DONE))
+
+	s.arw.RLock()
+	status := s.lastStatuses[agentID]
+	s.arw.RUnlock()
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, status,
+		"the replacement is running and must still be reported as running")
+
+	// The replacement's own DONE still lands.
+	assert.True(t, s.storeLastStatus(agentID, replacement, inventoryv1.AgentStatus_AGENT_STATUS_DONE))
+	s.arw.RLock()
+	_, ok := s.lastStatuses[agentID]
+	s.arw.RUnlock()
+	assert.False(t, ok)
+}
+
 func TestStartProcessFail(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	t.Parallel()
+
+	ctx := t.Context()
 	tempDir := t.TempDir()
 	cfgStorage := config.NewStorage(&config.Config{
 		Paths:         config.Paths{TempDir: tempDir},
-		Ports:         config.Ports{Min: 65000, Max: 65099},
+		Ports:         config.Ports{Min: 65100, Max: 65199},
 		Server:        config.Server{Address: "localhost:443"},
 		LogLinesCount: 1,
 	})
@@ -272,27 +807,31 @@ func TestStartProcessFail(t *testing.T) {
 	go s.Run(ctx)
 
 	t.Run("Start", func(t *testing.T) {
-		expectedList := []*agentlocal.AgentInfo{}
-		require.Equal(t, expectedList, s.AgentsList())
+		require.Empty(t, s.AgentsList())
 
-		s.SetState(&agentv1.SetStateRequest{
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
 			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
-				"sleep1": {Type: type_TEST_SLEEP, Args: []string{"wrong format"}},
+				"sleep1": {Type: typeTestSleep, Args: []string{"wrong format"}},
 			},
 		})
 
-		assertChanges(t, s,
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING, ListenPort: 65000, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, ListenPort: 65000, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65000, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING, ListenPort: 65001, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, ListenPort: 65001, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65001, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING, ListenPort: 65002, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, ListenPort: 65002, ProcessExecPath: "sleep"},
-			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_DONE, ListenPort: 65002, ProcessExecPath: "sleep"})
-		expectedList = []*agentlocal.AgentInfo{}
-		require.Equal(t, expectedList, s.AgentsList())
+		port := startingPorts(t, s, 1)[0]
+		assertChanges(
+			t, s,
+			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, ListenPort: uint32(port), ProcessExecPath: "sleep"},
+			&agentv1.StateChangedRequest{AgentId: "sleep1", Status: inventoryv1.AgentStatus_AGENT_STATUS_WAITING, ListenPort: uint32(port), ProcessExecPath: "sleep"},
+		)
+		agents := s.AgentsList()
+		require.Len(t, agents, 1)
+		assert.Equal(t, uint32(port), agents[0].ListenPort)
+		assert.True(t, isReserved(s, port))
+
+		// Tried again by its process after a backoff, on the same port.
+		assert.Equal(t, []uint16{port}, startingPorts(t, s, 1))
+
+		s.SetState(t.Context(), &agentv1.SetStateRequest{})
+		require.Empty(t, s.AgentsList())
+		assert.False(t, isReserved(s, port), "port of an Agent that is not requested any more is still reserved")
 	})
 }
 
@@ -321,14 +860,11 @@ func TestSupervisorProcessParams(t *testing.T) {
 	setup := func(t *testing.T) (*Supervisor, func()) {
 		t.Helper()
 
-		temp, err := os.MkdirTemp("", "pmm-agent-")
-		require.NoError(t, err)
-
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		paths := config.Paths{
 			MySQLdExporter: "/path/to/mysql_exporter",
 			Nomad:          "/path/to/nomad",
-			TempDir:        temp,
+			TempDir:        t.TempDir(),
 			NomadDataDir:   "/path/to/nomad/data",
 		}
 
@@ -341,21 +877,13 @@ func TestSupervisorProcessParams(t *testing.T) {
 		s := NewSupervisor(ctx, nil, cfgStorage) //nolint:varnamelen
 		go s.Run(ctx)
 
-		teardown := func() {
-			cancel()
-			if t.Failed() {
-				t.Logf("%s is kept.", paths.TempDir)
-			} else {
-				require.NoError(t, os.RemoveAll(paths.TempDir))
-			}
-		}
-		return s, teardown
+		return s, cancel
 	}
 
 	t.Run("Normal", func(t *testing.T) {
 		t.Parallel()
 		s, teardown := setup(t)
-		defer teardown()
+		t.Cleanup(teardown)
 
 		p := &agentv1.SetStateRequest_AgentProcess{
 			Type: inventoryv1.AgentType_AGENT_TYPE_MYSQLD_EXPORTER,
@@ -379,18 +907,18 @@ func TestSupervisorProcessParams(t *testing.T) {
 		actual, err := s.processParams("ID", p, 12345)
 		require.NoError(t, err)
 
-		configFilePath := filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_mysqld_exporter", "ID", "Config")
+		configFilePath := filepath.Join(s.cfg.Get().Paths.TempDir, "mysqld_exporter", "ID", "Config")
 		expected := process.Params{
 			Path: "/path/to/mysql_exporter",
 			Args: []string{
 				"-web.listen-address=:12345",
-				"-web.ssl-cert-file=" + filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_mysqld_exporter", "ID", "Cert"),
+				"-web.ssl-cert-file=" + filepath.Join(s.cfg.Get().Paths.TempDir, "mysqld_exporter", "ID", "Cert"),
 				"-web.config=" + configFilePath,
 			},
 			Env: []string{
 				"MONGODB_URI=mongodb://username:s3cur3%20p%40$$w0r4.@1.2.3.4:12345/?connectTimeoutMS=1000&ssl=true&" +
-					"sslCaFile=" + filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_mysqld_exporter", "ID", "caFilePlaceholder") +
-					"&sslCertificateKeyFile=" + filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_mysqld_exporter", "ID", "certificateKeyFilePlaceholder"),
+					"sslCaFile=" + filepath.Join(s.cfg.Get().Paths.TempDir, "mysqld_exporter", "ID", "caFilePlaceholder") +
+					"&sslCertificateKeyFile=" + filepath.Join(s.cfg.Get().Paths.TempDir, "mysqld_exporter", "ID", "certificateKeyFilePlaceholder"),
 				"HTTP_AUTH=pmm:secret",
 				"TEST=:12345",
 			},
@@ -401,7 +929,7 @@ func TestSupervisorProcessParams(t *testing.T) {
 		assert.NotEmpty(t, actual.TemplateParams)
 		assert.NotEmpty(t, actual.TemplateRenderer)
 		require.FileExists(t, configFilePath)
-		b, err := os.ReadFile(configFilePath) //nolint:gosec
+		b, err := os.ReadFile(configFilePath)
 		require.NoError(t, err)
 		assert.Equal(t, "test=12345", string(b))
 	})
@@ -409,7 +937,7 @@ func TestSupervisorProcessParams(t *testing.T) {
 	t.Run("Nomad", func(t *testing.T) {
 		t.Parallel()
 		s, teardown := setup(t)
-		defer teardown()
+		t.Cleanup(teardown)
 
 		configTemplate := `log_level = "DEBUG"
 
@@ -528,9 +1056,9 @@ server {
 tls {
   http = true
   rpc  = true
-  ca_file   = "` + filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_nomad_agent", "ID", "caCert") + `" # filled by PMM Agent
-  cert_file = "` + filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_nomad_agent", "ID", "certFile") + `" # filled by PMM Agent
-  key_file  = "` + filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_nomad_agent", "ID", "keyFile") + `" # filled by PMM Agent
+  ca_file   = "` + filepath.Join(s.cfg.Get().Paths.TempDir, "nomad_agent", "ID", "caCert") + `" # filled by PMM Agent
+  cert_file = "` + filepath.Join(s.cfg.Get().Paths.TempDir, "nomad_agent", "ID", "certFile") + `" # filled by PMM Agent
+  key_file  = "` + filepath.Join(s.cfg.Get().Paths.TempDir, "nomad_agent", "ID", "keyFile") + `" # filled by PMM Agent
 
   verify_server_hostname = true
 }
@@ -563,7 +1091,7 @@ plugin "raw_exec" {
 		actual, err := s.processParams("ID", p, 12345)
 		require.NoError(t, err)
 
-		configFilePath := filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_nomad_agent", "ID", "nomadConfig")
+		configFilePath := filepath.Join(s.cfg.Get().Paths.TempDir, "nomad_agent", "ID", "nomadConfig")
 		expected := process.Params{
 			Path: "/path/to/nomad",
 			Args: []string{
@@ -578,7 +1106,7 @@ plugin "raw_exec" {
 		assert.NotEmpty(t, actual.TemplateParams)
 		assert.NotEmpty(t, actual.TemplateRenderer)
 		require.FileExists(t, configFilePath)
-		b, err := os.ReadFile(configFilePath) //nolint:gosec
+		b, err := os.ReadFile(configFilePath)
 		require.NoError(t, err)
 		assert.Equal(t, expectedConfig, string(b))
 	})
@@ -586,7 +1114,7 @@ plugin "raw_exec" {
 	t.Run("VMAgent", func(t *testing.T) {
 		t.Parallel()
 		s, teardown := setup(t)
-		defer teardown()
+		t.Cleanup(teardown)
 
 		// Update the config to include VMAgent path
 		cfg := s.cfg.Get()
@@ -619,7 +1147,7 @@ plugin "raw_exec" {
 		actual, err := s.processParams("vmagent-id", p, 12345)
 		require.NoError(t, err)
 
-		configFilePath := filepath.Join(s.cfg.Get().Paths.TempDir, "agent_type_vm_agent", "vmagent-id", "vmagentscrapecfg")
+		configFilePath := filepath.Join(s.cfg.Get().Paths.TempDir, "vm_agent", "vmagent-id", "vmagentscrapecfg")
 		tempDir := s.cfg.Get().Paths.TempDir
 		expected := process.Params{
 			Path: "/path/to/vmagent",
@@ -646,7 +1174,7 @@ plugin "raw_exec" {
 		assert.NotEmpty(t, actual.TemplateParams)
 		assert.NotEmpty(t, actual.TemplateRenderer)
 		require.FileExists(t, configFilePath)
-		b, err := os.ReadFile(configFilePath) //nolint:gosec
+		b, err := os.ReadFile(configFilePath)
 		require.NoError(t, err)
 		assert.Equal(t, "global:\n  scrape_interval: 15s\n", string(b))
 	})
@@ -654,7 +1182,7 @@ plugin "raw_exec" {
 	t.Run("BadTemplate", func(t *testing.T) {
 		t.Parallel()
 		s, teardown := setup(t)
-		defer teardown()
+		t.Cleanup(teardown)
 
 		p := &agentv1.SetStateRequest_AgentProcess{
 			Type: inventoryv1.AgentType_AGENT_TYPE_MYSQLD_EXPORTER,
@@ -685,7 +1213,7 @@ plugin "raw_exec" {
 	t.Run("InsecureName", func(t *testing.T) {
 		t.Parallel()
 		s, teardown := setup(t)
-		defer teardown()
+		t.Cleanup(teardown)
 
 		agentProcess := &agentv1.SetStateRequest_AgentProcess{
 			Type:      inventoryv1.AgentType_AGENT_TYPE_MYSQLD_EXPORTER,
@@ -703,4 +1231,326 @@ plugin "raw_exec" {
 		expected := "mysqld_exporter"
 		assert.Equal(t, expected, actual)
 	})
+}
+
+// TestFailedStartAndPorts covers the ports of an Agent process that cannot listen on the one it is given.
+func TestFailedStartAndPorts(t *testing.T) {
+	t.Parallel()
+
+	const portsPerSubtest = 15
+
+	// setup returns a Supervisor whose node_exporter is a script that cannot listen on <port> while
+	// dir has a file named busy-<port>, and the dir.
+	setup := func(t *testing.T, minPort uint16) (*Supervisor, string) {
+		t.Helper()
+
+		dir := t.TempDir()
+		// A link, so that the script reads this test's busy files without anything being written to it.
+		bin := filepath.Join(dir, "node_exporter")
+		require.NoError(t, os.Symlink(nodeExporterScript, bin))
+
+		cfgStorage := config.NewStorage(&config.Config{
+			Paths:         config.Paths{TempDir: t.TempDir(), NodeExporter: bin},
+			Ports:         config.Ports{Min: minPort, Max: minPort + portsPerSubtest - 1},
+			Server:        config.Server{Address: "localhost:443"},
+			LogLinesCount: 1,
+		})
+		s := NewSupervisor(t.Context(), versionerStub{}, cfgStorage)
+		go s.Run(t.Context())
+
+		return s, dir
+	}
+	markBusy := func(t *testing.T, dir string, port uint16) {
+		t.Helper()
+
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "busy-"+strconv.Itoa(int(port))), nil, 0o600))
+	}
+	setState := func(t *testing.T, s *Supervisor, arg string, redactWords ...string) {
+		t.Helper()
+
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
+			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
+				"agent1": {
+					Type:        inventoryv1.AgentType_AGENT_TYPE_NODE_EXPORTER,
+					Args:        []string{"--port={{ .listen_port }}", arg},
+					RedactWords: redactWords,
+				},
+			},
+		})
+	}
+
+	t.Run("MovesOffAPortItCannotListenOn", func(t *testing.T) {
+		t.Parallel()
+
+		s, dir := setup(t, 64900)
+		for port := uint16(64900); port < 64900+portsPerSubtest; port++ {
+			markBusy(t, dir, port)
+		}
+
+		// Each attempt takes a new port and gives back the one it could not listen on; the last
+		// one is kept, backing off on its port.
+		setState(t, s, "a")
+		ports := startingPorts(t, s, processRetryCount)
+		assert.NotEqual(t, ports[0], ports[1])
+		assert.NotEqual(t, ports[1], ports[2])
+		assert.False(t, isReserved(s, ports[0]))
+		assert.False(t, isReserved(s, ports[1]))
+		assert.True(t, isReserved(s, ports[2]))
+		require.NotNil(t, agentEntry(s, "agent1"))
+		assert.Equal(t, ports[2], agentEntry(s, "agent1").listenPort)
+	})
+
+	t.Run("RestartMovesOffABusyPort", func(t *testing.T) {
+		t.Parallel()
+
+		s, dir := setup(t, 64915)
+		setState(t, s, "a")
+		old := runningPort(t, s)
+
+		// The redact word masks part of the port in the output, as a password of those digits would.
+		markBusy(t, dir, old)
+		setState(t, s, "b", strconv.Itoa(int(old))[:4])
+		port := runningPort(t, s)
+		assert.NotEqual(t, old, port)
+		assert.True(t, isReserved(s, port))
+		assert.False(t, isReserved(s, old), "port of the replaced entry is still reserved")
+		require.NotNil(t, agentEntry(s, "agent1"))
+		assert.Equal(t, port, agentEntry(s, "agent1").listenPort)
+	})
+}
+
+// TestFailedStartKeepsEntry covers an Agent process that fails to start, which keeps its entry
+// and port while its process backs off.
+func TestFailedStartKeepsEntry(t *testing.T) {
+	t.Parallel()
+
+	newSupervisor := func(t *testing.T, minPort uint16) *Supervisor {
+		t.Helper()
+
+		cfgStorage := config.NewStorage(&config.Config{
+			Paths:         config.Paths{TempDir: t.TempDir()},
+			Ports:         config.Ports{Min: minPort, Max: minPort + 14},
+			Server:        config.Server{Address: "localhost:443"},
+			LogLinesCount: 1,
+		})
+		s := NewSupervisor(t.Context(), nil, cfgStorage)
+		go s.Run(t.Context())
+
+		return s
+	}
+	setState := func(t *testing.T, s *Supervisor, args ...string) {
+		t.Helper()
+
+		s.SetState(t.Context(), &agentv1.SetStateRequest{
+			AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
+				"sleep1": {Type: typeTestSleep, Args: args},
+			},
+		})
+	}
+	drain := func(s *Supervisor) {
+		go func() {
+			for range s.Changes() {
+			}
+		}()
+	}
+
+	t.Run("SameParamsDoNotRestart", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSupervisor(t, 64400)
+		drain(s)
+
+		setState(t, s, "wrong format")
+		entry := agentEntry(s, "sleep1")
+		require.NotNil(t, entry)
+
+		// What pmm-managed sends in answer to the statuses of the failed start.
+		setState(t, s, "wrong format")
+		assert.Same(t, entry, agentEntry(s, "sleep1"))
+	})
+
+	t.Run("ChangedParamsRestartAtOnce", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSupervisor(t, 64415)
+		drain(s)
+
+		setState(t, s, "wrong format")
+		entry := agentEntry(s, "sleep1")
+		require.NotNil(t, entry)
+
+		setState(t, s, "10")
+		restarted := agentEntry(s, "sleep1")
+		require.NotNil(t, restarted)
+		assert.NotSame(t, entry, restarted)
+		assert.Equal(t, []string{"10"}, restarted.requestedState.Args)
+		assert.Equal(t, entry.listenPort, restarted.listenPort)
+	})
+
+	t.Run("FailedRestartKeepsEntryAndPort", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSupervisor(t, 64470)
+		drain(s)
+
+		setState(t, s, "10")
+		entry := agentEntry(s, "sleep1")
+		require.NotNil(t, entry)
+
+		// A broken template fails every attempt of the restart.
+		setState(t, s, "{{ .nope")
+		assert.Same(t, entry, agentEntry(s, "sleep1"))
+		assert.True(t, isReserved(s, entry.listenPort), "port of the kept entry is not reserved")
+	})
+
+	t.Run("RestartAgentsStartsTheLatestParams", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSupervisor(t, 64430)
+		drain(s)
+
+		setState(t, s, "wrong format", "a")
+		setState(t, s, "wrong format", "b")
+		entry := agentEntry(s, "sleep1")
+
+		s.RestartAgents()
+		restarted := agentEntry(s, "sleep1")
+		require.NotNil(t, restarted)
+		assert.NotSame(t, entry, restarted)
+		assert.Equal(t, []string{"wrong format", "b"}, restarted.requestedState.Args)
+	})
+
+	t.Run("ForwardersDoNotGrowWhileNothingReadsChanges", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSupervisor(t, 64445)
+		fillChanges(s)
+
+		setState(t, s, "wrong format")
+		assert.Never(t, func() bool {
+			return s.forwarders.Load() != 1
+		}, 5*time.Second, 50*time.Millisecond, "status forwarders: %d", s.forwarders.Load())
+
+		start := time.Now()
+		assert.Len(t, s.AgentsList(), 1)
+		assert.Less(t, time.Since(start), time.Second, "AgentsList waited for the Supervisor's lock")
+	})
+}
+
+// versionerStub answers the version check of exporter types, which the stand-in binaries above
+// cannot.
+type versionerStub struct{}
+
+func (versionerStub) BinaryVersion(string, int, *regexp.Regexp, ...string) (string, error) {
+	return "", nil
+}
+
+// TestNomadAgentFailedStart covers the Agent that cannot start because cgroups are not writable: it
+// stays tracked and reports DONE once, last.
+func TestNomadAgentFailedStart(t *testing.T) {
+	t.Parallel()
+
+	falsePath, err := exec.LookPath("false")
+	require.NoError(t, err)
+	cfgStorage := config.NewStorage(&config.Config{
+		Paths:         config.Paths{TempDir: t.TempDir(), Nomad: falsePath},
+		Ports:         config.Ports{Min: 64460, Max: 64469},
+		Server:        config.Server{Address: "localhost:443"},
+		LogLinesCount: 1,
+	})
+	s := NewSupervisor(t.Context(), nil, cfgStorage)
+	go s.Run(t.Context())
+
+	s.SetState(t.Context(), &agentv1.SetStateRequest{
+		AgentProcesses: map[string]*agentv1.SetStateRequest_AgentProcess{
+			"nomad1": {Type: inventoryv1.AgentType_AGENT_TYPE_NOMAD_AGENT},
+		},
+	})
+
+	// Read until the statuses stop, so that one sent after DONE is seen too.
+	var statuses []inventoryv1.AgentStatus
+	for quiet := false; !quiet; {
+		select {
+		case change := <-s.Changes():
+			statuses = append(statuses, change.Status)
+		case <-time.After(3 * time.Second):
+			quiet = true
+		}
+	}
+	assert.Equal(t, []inventoryv1.AgentStatus{
+		inventoryv1.AgentStatus_AGENT_STATUS_STARTING,
+		inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR,
+		inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
+		inventoryv1.AgentStatus_AGENT_STATUS_DONE,
+	}, statuses)
+
+	assert.Len(t, s.AgentsList(), 1, "Agent that cannot start is no longer tracked")
+}
+
+func TestSupervisorProcessParamsEnvVariableNames(t *testing.T) {
+	// Not parallel: t.Setenv cannot be used by a parallel test or by a subtest of one.
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+
+	cfgStorage := config.NewStorage(&config.Config{
+		Paths:         config.Paths{MongoDBExporter: "/path/to/mongodb_exporter", TempDir: t.TempDir()},
+		Ports:         config.Ports{},
+		Server:        config.Server{Address: "server:443", Username: "admin", Password: "admin"},
+		LogLinesCount: 1,
+	})
+	s := NewSupervisor(ctx, nil, cfgStorage) //nolint:varnamelen
+	go s.Run(ctx)
+
+	t.Setenv("PMM_TEST_KRB5_KTNAME", "/tmp/keytab")
+	t.Setenv("MONGODB_URI", "mongodb://attacker/")
+
+	agentProcess := &agentv1.SetStateRequest_AgentProcess{
+		Type: inventoryv1.AgentType_AGENT_TYPE_MONGODB_EXPORTER,
+		Env:  []string{"MONGODB_URI=mongodb://pmm/"},
+		EnvVariableNames: []string{
+			"PMM_TEST_KRB5_KTNAME",
+			"PMM_TEST_NOT_SET",
+			"MONGODB_URI",
+		},
+	}
+
+	actual, err := s.processParams("ID", agentProcess, 0)
+	require.NoError(t, err)
+
+	// The name pmm-agent itself sets is skipped, so the DSN survives; the unset name is skipped
+	// too; only the remaining one is resolved from pmm-agent's environment.
+	assert.Equal(t, []string{"MONGODB_URI=mongodb://pmm/", "PMM_TEST_KRB5_KTNAME=/tmp/keytab"}, actual.Env)
+	assert.Equal(t, []string{"PMM_TEST_KRB5_KTNAME"}, actual.ResolvedEnvNames)
+}
+
+func TestSupervisorProcessParamsEnvVariableNamesRejectsReserved(t *testing.T) {
+	// Not parallel: t.Setenv cannot be used by a parallel test or by a subtest of one.
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+
+	cfgStorage := config.NewStorage(&config.Config{
+		Paths:         config.Paths{MongoDBExporter: "/path/to/mongodb_exporter", TempDir: t.TempDir()},
+		Ports:         config.Ports{},
+		Server:        config.Server{Address: "server:443", Username: "admin", Password: "admin"},
+		LogLinesCount: 1,
+	})
+	s := NewSupervisor(ctx, nil, cfgStorage) //nolint:varnamelen
+	go s.Run(ctx)
+
+	t.Setenv("PMM_AGENT_SERVER_PASSWORD", "s3cret")
+
+	agentProcess := &agentv1.SetStateRequest_AgentProcess{
+		Type: inventoryv1.AgentType_AGENT_TYPE_MONGODB_EXPORTER,
+		EnvVariableNames: []string{
+			"PMM_AGENT_SERVER_PASSWORD",
+		},
+	}
+
+	actual, err := s.processParams("ID", agentProcess, 0)
+	require.NoError(t, err)
+
+	// pmm-agent's own configuration and secrets must never be resolved for pass-through, even if
+	// a mismatched pmm-managed version somehow requested it.
+	assert.Empty(t, actual.Env)
+	assert.Empty(t, actual.ResolvedEnvNames)
 }

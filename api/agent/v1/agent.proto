@@ -15,7 +15,7 @@ import "inventory/v1/services.proto";
 // TextFiles contains files which can be used to connect to DB (certificates, keys and etc).
 message TextFiles {
   // files contains files which can be used to connect to DB (certificates, keys and etc).
-  map<string, string> files = 1;
+  map<string, string> files = 1 [(extensions.v1.sensitive) = REDACT_TYPE_MASK];
   // template_left_delim is used to replace placeholders in templates (DSN and etc.) with paths to files.
   string template_left_delim = 2;
   // template_right_delim is used to replace placeholders in templates (DSN and etc.) with paths to files.
@@ -45,6 +45,9 @@ message StateChangedRequest {
   uint32 listen_port = 3;
   string process_exec_path = 4;
   string version = 5;
+  // Human-readable reason for the status, such as why a built-in agent failed to initialize or what it
+  // cannot collect while running. Empty when there is nothing to report.
+  string status_message = 6;
 }
 
 // StateChangedResponse is a ServerMessage for StateChangedRequest acceptance.
@@ -59,8 +62,8 @@ message SetStateRequest {
     string template_right_delim = 3;
     repeated string args = 4;
     repeated string env = 5 [(extensions.v1.sensitive) = REDACT_TYPE_DSN];
-    map<string, string> text_files = 6;
-    repeated string redact_words = 7;
+    map<string, string> text_files = 6 [(extensions.v1.sensitive) = REDACT_TYPE_MASK];
+    repeated string redact_words = 7 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
     // Environment variable names to be resolved from pmm-agent's environment.
     repeated string env_variable_names = 8;
   }
@@ -93,6 +96,9 @@ message SetStateRequest {
     // Service name of the service where the agent connects to.
     // Currently used by Real-Time Analytics built-in agent only.
     string service_name = 13;
+    // Start time of the Real-Time Analytics session, so that starting a new session restarts the
+    // built-in agent even when a stop and the start reach pmm-agent as one state update.
+    google.protobuf.Timestamp rta_session_start_time = 14;
   }
   map<string, BuiltinAgent> builtin_agents = 2;
 }
@@ -239,14 +245,16 @@ message StartActionRequest {
   message PTPgSummaryParams {
     string host = 1;
     uint32 port = 2;
-    string username = 3;
+    string username = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
     string password = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+    // Connect over SSL; the server certificate is not verified.
+    bool tls = 5;
   }
   // PTMongoDBSummaryParams describes parameters for PT MongoDB summary.
   message PTMongoDBSummaryParams {
     string host = 1;
     uint32 port = 2;
-    string username = 3;
+    string username = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
     string password = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   }
   // PTMySQLSummaryParams describes parameters for PT MySQL summary.
@@ -254,7 +262,7 @@ message StartActionRequest {
     string host = 1;
     uint32 port = 2;
     string socket = 3;
-    string username = 4;
+    string username = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
     string password = 5 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   }
   // MySQLQueryShowParams describes MySQL SHOW query action parameters.

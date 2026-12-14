@@ -130,4 +130,16 @@ func TestEncryption(t *testing.T) {
 		require.EqualError(t, err, "unable to RSA-unwrap AES key: crypto/rsa: decryption error")
 		assert.Nil(t, cfg)
 	})
+
+	t.Run("EncryptedNoKey", func(t *testing.T) {
+		keyPEM := generateRSAKey(t)
+		key := writeKey(t, "key", keyPEM)
+		configfilef := writeConfig(t, &Config{ID: "agent-id", Encryption: Encryption{KeyFile: key}})
+
+		// Without the key the ciphertext reaches the YAML parser. What matters is that it fails rather
+		// than yielding a zero configuration, which the caller would read as an unregistered Agent.
+		cfg, err := LoadFromFile(configfilef, nil)
+		require.Error(t, err)
+		assert.Nil(t, cfg)
+	})
 }

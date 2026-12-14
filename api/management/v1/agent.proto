@@ -3,6 +3,7 @@ syntax = "proto3";
 package management.v1;
 
 import "extensions/v1/redact.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "inventory/v1/agents.proto";
 import "inventory/v1/log_level.proto";
@@ -44,6 +45,8 @@ message UniversalAgent {
     int32 collections_limit = 6;
     // True if all collectors are enabled.
     bool enable_all_collectors = 7;
+    // True if diagnostic data histograms are enabled.
+    bool enable_diagnostic_data_histograms = 8;
   }
 
   message PostgreSQLOptions {
@@ -77,6 +80,8 @@ message UniversalAgent {
   bool disabled = 9;
   // List of disabled collector names.
   repeated string disabled_collectors = 10;
+  // List of collector names to enable, as configured, which can include collectors that the exporter runs by default.
+  repeated string enabled_collectors = 46;
   // Listen port for scraping metrics.
   uint32 listen_port = 11;
   // Log level for exporter.
@@ -130,7 +135,7 @@ message UniversalAgent {
   // Skip TLS certificate and hostname validation.
   bool tls_skip_verify = 35;
   // HTTP basic auth username for collecting metrics.
-  string username = 36;
+  string username = 36 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Last update timestamp.
   google.protobuf.Timestamp updated_at = 37;
   // Agent version.
@@ -143,6 +148,12 @@ message UniversalAgent {
   ValkeyOptions valkey_options = 41;
   // Real-Time Analytics options.
   inventory.v1.RTAOptions rta_options = 42;
+  // Connection timeout for exporter (if set).
+  google.protobuf.Duration connection_timeout = 43;
+  // AWS IAM role ARN assumed using the pmm-agent's ambient credentials.
+  string aws_role_arn = 44;
+  // Names of the environment variables passed to the exporter from pmm-agent's environment.
+  repeated string environment_variable_names = 45;
 }
 
 message ListAgentsRequest {

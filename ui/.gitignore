@@ -26,6 +26,9 @@ coverage
 out/
 build
 dist
+*.tsbuildinfo
+storybook-static
+packages/peak-ui/CHANGELOG.md
 
 
 # Debug
@@ -36,3 +39,4 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+/.vscode/

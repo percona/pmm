@@ -15,16 +15,13 @@
 package supervisor
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"sync"
 )
 
-var (
-	errNoFreePort      = fmt.Errorf("no free port")
-	errPortBusy        = fmt.Errorf("port busy")
-	errPortNotReserved = fmt.Errorf("port not reserved")
-)
+var errNoFreePort = errors.New("no free port")
 
 // portsRegistry keeps track of reserved ports.
 type portsRegistry struct {
@@ -35,15 +32,15 @@ type portsRegistry struct {
 	reserved map[uint16]struct{}
 }
 
-func newPortsRegistry(min, max uint16, reserved []uint16) *portsRegistry {
-	if min > max {
-		panic(fmt.Sprintf("min port (%d) > max port (%d)", min, max))
+func newPortsRegistry(minPort, maxPort uint16, reserved []uint16) *portsRegistry {
+	if minPort > maxPort {
+		panic(fmt.Sprintf("min port (%d) > max port (%d)", minPort, maxPort))
 	}
 
 	r := &portsRegistry{
-		min:      min,
-		max:      max,
-		last:     min - 1,
+		min:      minPort,
+		max:      maxPort,
+		last:     minPort - 1,
 		reserved: make(map[uint16]struct{}, len(reserved)),
 	}
 	for _, p := range reserved {
@@ -83,23 +80,10 @@ func (r *portsRegistry) Reserve() (uint16, error) {
 	return 0, errNoFreePort
 }
 
-// Release releases port.
-func (r *portsRegistry) Release(port uint16) error {
+// Release drops a port reservation without binding the port, as Reserve checks that a port is free before handing it out.
+func (r *portsRegistry) Release(port uint16) {
 	r.m.Lock()
 	defer r.m.Unlock()
 
-	if _, ok := r.reserved[port]; !ok {
-		return errPortNotReserved
-	}
-
-	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-	if l != nil {
-		_ = l.Close()
-	}
-	if err != nil {
-		return errPortBusy
-	}
-
 	delete(r.reserved, port)
-	return nil
 }

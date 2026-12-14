@@ -109,7 +109,7 @@ func TestFindDSNByServiceID(t *testing.T) {
 				AgentType:    models.MySQLdExporterType,
 				PMMAgentID:   new("PA1"),
 				RunsOnNodeID: nil,
-				Username:     new("pmm-user"),
+				Username:     new(models.AgentUsername("pmm-user")),
 				ServiceID:    new("S2"),
 			},
 			&models.Agent{
@@ -117,7 +117,7 @@ func TestFindDSNByServiceID(t *testing.T) {
 				AgentType:    models.QANMySQLSlowlogAgentType,
 				PMMAgentID:   new("PA1"),
 				RunsOnNodeID: nil,
-				Username:     new("pmm-user"),
+				Username:     new(models.AgentUsername("pmm-user")),
 				ServiceID:    new("S2"),
 			},
 			&models.Agent{
@@ -152,7 +152,7 @@ func TestFindDSNByServiceID(t *testing.T) {
 				AgentType:    models.MongoDBExporterType,
 				PMMAgentID:   new("PA2"),
 				RunsOnNodeID: nil,
-				Username:     new("pmm-user{{"),
+				Username:     new(models.AgentUsername("pmm-user{{")),
 				ServiceID:    new("S4"),
 				TLS:          true,
 				MongoDBOptions: models.MongoDBOptions{
@@ -162,9 +162,6 @@ func TestFindDSNByServiceID(t *testing.T) {
 				},
 			},
 		} {
-			if v, ok := str.(*models.Agent); ok {
-				str = new(models.EncryptAgent(*v))
-			}
 			require.NoError(t, q.Insert(str))
 		}
 
@@ -201,7 +198,7 @@ func TestFindDSNByServiceID(t *testing.T) {
 
 		dsn, agent, err := models.FindDSNByServiceIDandPMMAgentID(q, "S1", "PA1", "test")
 		require.NoError(t, err)
-		expected := "unix(/var/run/mysqld/mysqld.sock)/test?timeout=1s"
+		expected := "unix(/var/run/mysqld/mysqld.sock)/test?timeout=2s"
 		assert.Equal(t, expected, dsn)
 		assert.NotNil(t, agent)
 	})
@@ -212,9 +209,9 @@ func TestFindDSNByServiceID(t *testing.T) {
 
 		dsn, agent, err := models.FindDSNByServiceIDandPMMAgentID(q, "S4", "PA2", "test")
 		require.NoError(t, err)
-		expected := "mongodb://pmm-user%7B%7B@127.0.0.1:27017/test?connectTimeoutMS=1000" +
+		expected := "mongodb://pmm-user%7B%7B@127.0.0.1:27017/test?connectTimeoutMS=2000" +
 			"&directConnection=true" +
-			"&serverSelectionTimeoutMS=1000&ssl=true" +
+			"&serverSelectionTimeoutMS=2000&ssl=true" +
 			"&tlsCaFile=[[.TextFiles.caFilePlaceholder]]" +
 			"&tlsCertificateKeyFile=[[.TextFiles.certificateKeyFilePlaceholder]]" +
 			"&tlsCertificateKeyFilePassword=passwordoftls"

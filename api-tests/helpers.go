@@ -21,14 +21,13 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"net/http"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	gapi "github.com/grafana/grafana-api-golang-client"
+	grafanaclient "github.com/grafana/grafana-openapi-client-go/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -195,9 +194,10 @@ func AddRemoteRDSNode(t *testing.T, nodeName string) *nodes.AddNodeOKBodyRemoteR
 
 	body := &nodes.AddNodeBody{
 		RemoteRDS: &nodes.AddNodeParamsBodyRemoteRDS{
-			NodeName: nodeName,
-			Address:  TestString(t, "rds-address"),
-			Region:   TestString(t, "rds-region"),
+			NodeName:   nodeName,
+			Address:    TestString(t, "rds-address"),
+			Region:     TestString(t, "rds-region"),
+			InstanceID: TestString(t, "rds-instance-id"),
 		},
 	}
 	return AddNode(t, body).RemoteRDS
@@ -330,6 +330,9 @@ func AddAgent(t *testing.T, body agents.AddAgentBody) *agents.AddAgentOKBody {
 	case body.RtaMongodbAgent != nil:
 		require.NotNil(t, res.Payload.RtaMongodbAgent)
 		agentID = res.Payload.RtaMongodbAgent.AgentID
+	case body.RtaMysqlAgent != nil:
+		require.NotNil(t, res.Payload.RtaMysqlAgent)
+		agentID = res.Payload.RtaMysqlAgent.AgentID
 	case body.QANMongodbMongologAgent != nil:
 		require.NotNil(t, res.Payload.QANMongodbMongologAgent)
 		agentID = res.Payload.QANMongodbMongologAgent.AgentID
@@ -406,7 +409,7 @@ func AddService(t *testing.T, body services.AddServiceBody) *services.AddService
 }
 
 var (
-	gClient *gapi.Client
+	gClient *grafanaclient.GrafanaHTTPAPI
 	gOnce   sync.Once
 )
 
@@ -457,23 +460,13 @@ func backoff(attempt int) time.Duration {
 }
 
 // GetGrafanaClient creates and returns a Grafana client.
-func GetGrafanaClient(t *testing.T) *gapi.Client {
+func GetGrafanaClient(t *testing.T) *grafanaclient.GrafanaHTTPAPI {
 	t.Helper()
 
 	gOnce.Do(func() {
 		gURL := *BaseURL
-		gURL.Path = "/graph"
-		adminTransport, ok := Transport(&gURL, ServerInsecureTLS).Transport.(*http.Transport)
-		require.True(t, ok, "unexpected transport type: %T", Transport(&gURL, ServerInsecureTLS).Transport)
-
-		grafanaClient, err := gapi.New(gURL.String(), gapi.Config{
-			Client: &http.Client{
-				Transport: adminTransport,
-			},
-		})
-		assert.NoError(t, err)
-
-		gClient = grafanaClient
+		gURL.Path = "/graph/api"
+		gClient = grafanaclient.New(Transport(&gURL, ServerInsecureTLS), grafanaclient.DefaultTransportConfig(), nil)
 	})
 	return gClient
 }

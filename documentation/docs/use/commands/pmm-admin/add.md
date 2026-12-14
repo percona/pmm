@@ -27,6 +27,7 @@ Control connection settings, TLS, query collection, metric collectors, and servi
 | `--socket`<br>(Unix socket path) | ✓ | | | | | |
 | `--database`<br>(database name) | | ✓ | | | | |
 | `--extra-dsn`<br>(additional DSN parameters) | ✓ | | | | | |
+| `--connection-timeout`<br>(connection timeout, e.g. `2s`, `5s`) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `--listen-port`<br>(metrics listen port) | | | | | | ✓ |
 | `--scheme`<br>(http/https) | | | | | | ✓ |
 | `--metrics-path`<br>(metrics endpoint path) | | | | | | ✓ |
@@ -58,7 +59,8 @@ Control connection settings, TLS, query collection, metric collectors, and servi
 
 | Flag | MySQL | PostgreSQL | MongoDB | Valkey | ProxySQL | HAProxy |
 |------|:-----:|:----------:|:-------:|:------:|:--------:|:-------:|
-| `--disable-collectors`<br>Exclude collectors | ✓ | | ✓ | | ✓ | |
+| `--disable-collectors`<br>Exclude collectors | ✓ | ✓ | ✓ | | ✓ | |
+| `--enable-collectors`<br>Include collectors that are off by default | | ✓ | | | | |
 | `--enable-all-collectors`<br>Enable all collectors | | | ✓ | | | |
 | `--max-collections-limit`<br>Max collections to monitor | | | ✓ | | | |
 | `--stats-collections`<br>Collections for stats | | | ✓ | | | |
@@ -66,6 +68,8 @@ Control connection settings, TLS, query collection, metric collectors, and servi
 | `--disable-tablestats-limit`<br>Table count limit | ✓ | | | | | |
 
 ### Service organization flags
+
+For a complete list of standard and custom labels, see [Labels reference](../../../reference/labels-reference.md).
 
 | Flag | MySQL | PostgreSQL | MongoDB | Valkey | ProxySQL | HAProxy |
 |------|:-----:|:----------:|:-------:|:------:|:--------:|:-------:|
@@ -106,6 +110,7 @@ Connect to MySQL using TCP or socket:
 | `--username` | MySQL username | |
 | `--password` | MySQL password | |
 | `--extra-dsn` | Additional DSN parameters | |
+| `--connection-timeout` | How long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). Useful for remote or high-latency databases. | `2s` |
 
 Find the socket path:
 
@@ -240,6 +245,8 @@ pmm-admin add postgresql [NAME] [ADDRESS] [FLAGS]
 
 Connect using `--host`, `--port`, `--username`, and `--password`. The `--database` flag specifies which database to connect to (defaults to `postgres`).
 
+Use `--connection-timeout` to set how long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). The default is `2s`. Increase this for remote or high-latency databases.
+
 ### TLS options
 
 Secure the connection between PMM and your PostgreSQL instance with TLS:
@@ -265,6 +272,19 @@ Control how PMM collects query data for Query Analytics (QAN):
 - `--max-query-length`: Maximum query length in QAN. Set to `-1` for unlimited, `0` for the default (2048 characters), or a specific number to truncate after that many characters. Do not set to 1, 2, or 3 as these values will cause the PMM agent to terminate.
 
 - `--comments-parsing`: Enable or disable parsing comments from queries into QAN filter groups: `on` or `off` (default).
+
+### Collector options
+
+PMM runs the collectors that postgres_exporter runs by default. To change them, use the following options:
+
+- `--enable-collectors`: Comma-separated list of collectors to turn on that postgres_exporter doesn't run by default: `long_running_transactions`, `postmaster`, `process_idle`, `stat_activity_autovacuum`, `stat_io` (PMM Client 3.6.0 and later), `stat_statements`, `stat_wal_receiver`, `statio_user_indexes`, and `wal`. PMM refuses a name that isn't a postgres_exporter collector, and a collector that the exporter of the PMM Client doesn't have yet.
+
+- `--disable-collectors`: Comma-separated list of collectors to turn off, such as `locks`. A collector can't be in both lists.
+
+The `wal` collector reports the number and size of the WAL files. It needs a superuser or a member of `pg_monitor`, which the [PMM database user](../../../install-pmm/install-pmm-client/connect-database/postgresql.md#create-a-database-account-for-pmm) is. On an Amazon Aurora version that doesn't support `pg_ls_waldir()`, the collector fails on every scrape.
+
+!!! warning "Collectors that add many time series"
+    `stat_statements` adds time series for every query that it reports, and `statio_user_indexes` for every index. The collectors run together, at high resolution, so turn these two on only for a server with few distinct queries and indexes.
 
 ### Examples
 
@@ -310,6 +330,16 @@ Control how PMM collects query data for Query Analytics (QAN):
       --tls-ca-file=/path/to/ca.pem
     ```
 
+- Add PostgreSQL with collectors that postgres_exporter doesn't run by default:
+
+    ```bash
+    pmm-admin add postgresql \
+      postgres-prod 192.168.1.30:5432 \
+      --username=pmm \
+      --password=pass \
+      --enable-collectors=long_running_transactions,stat_wal_receiver
+    ```
+
 ## Add MongoDB
 
 Add a MongoDB instance to monitoring:
@@ -321,6 +351,8 @@ pmm-admin add mongodb [NAME] [ADDRESS] [FLAGS]
 ### Connection options
 
 Connect using `--host`, `--port`, `--username`, and `--password`.
+
+Use `--connection-timeout` to set how long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). The default is `2s`. Increase this for remote or high-latency databases.
 
 ### TLS options
 
@@ -350,6 +382,11 @@ Control which metrics PMM collects:
 
 - `--enable-all-collectors`: Enable all collectors. By default, PMM enables only `diagnosticdata` and `replicasetstatus`. This flag also enables `collstats`, `dbstats`, `indexstats`, and `topmetrics`.
 
+- `--enable-diagnostic-data-histograms`: Collect histogram metrics from the MongoDB `getDiagnosticData` command. Off by default. `--enable-all-collectors` doesn't include this option, so pass it explicitly, even when you use `--enable-all-collectors`. This option sets the `mongodb_exporter` flag `--collector.diagnosticdata-histograms`.
+
+    !!! warning "Higher memory usage"
+        This option can significantly increase `mongodb_exporter` memory usage, depending on how many histogram buckets MongoDB returns.
+
 - `--disable-collectors`: Comma-separated list of collectors to exclude.
 
 - `--max-collections-limit`: Maximum number of collections to monitor. Set to `-1` to let PMM decide (default), or `0` for unlimited. A very high value can impact CPU and memory usage.
@@ -374,14 +411,14 @@ PMM collects metrics at different intervals based on collector performance:
 
 ### Environment variables
 
-Pass environment variables to the MongoDB exporter using `--agent-env-vars`. Only variables already set in the `pmm-agent` environment will be passed:
+Use `--agent-env-vars` to pass environment variable names to the MongoDB exporter. PMM stores only the names, so your values stay on the PMM Client host. To learn about naming rules or update the list later without re-adding the service, see [Pass environment variables to the exporter](inventory.md#pass-environment-variables-to-the-exporter). For example:
 
 ```bash
 pmm-admin add mongodb \
   mongodb-prod 192.168.1.20:27017 \
   --username=pmm \
   --password=pass \
-  --agent-env-vars="LOG_LEVEL,OTHER_VAR"
+  --agent-env-vars="KRB5_KTNAME,KRB5_CONFIG"
 ```
 
 ### Examples
@@ -473,6 +510,8 @@ pmm-admin add valkey [NAME] [ADDRESS] [FLAGS]
 
 Connect using `--host`, `--port`, `--username`, and `--password`. Use `--tls` and `--tls-skip-verify` to secure the connection with TLS.
 
+Use `--connection-timeout` to set how long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). The default is `3s`. Increase this for remote or high-latency instances.
+
 ### Examples
 
 - Add Valkey:
@@ -517,6 +556,8 @@ pmm-admin add proxysql [NAME] [ADDRESS] [FLAGS]
 ### Connection options
 
 Connect using `--host`, `--port`, `--username`, and `--password` for the ProxySQL admin interface. Use `--tls` and `--tls-skip-verify` to secure the connection.
+
+Use `--connection-timeout` to set how long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). The default is `2s`. Increase this for remote or high-latency instances.
 
 Use `--disable-collectors` with a comma-separated list to exclude specific collectors from monitoring.
 

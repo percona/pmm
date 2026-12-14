@@ -1,5 +1,6 @@
 import { FC, useState } from 'react';
 import Stack from '@mui/material/Stack';
+import Box from '@mui/material/Box';
 import CardContent from '@mui/material/CardContent';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
@@ -7,51 +8,68 @@ import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import KeyboardArrowUpOutlinedIcon from '@mui/icons-material/KeyboardArrowUpOutlined';
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined';
-import { Icon } from 'components/icon';
+import ClearOutlinedIcon from '@mui/icons-material/ClearOutlined';
+import Refresh from '@mui/icons-material/Refresh';
+import Alert from '@mui/material/Alert';
 import Paper from '@mui/material/Paper';
 import Slide from '@mui/material/Slide';
 import { QueryData } from 'types/rta.types';
 import { useEscapeKey } from 'utils/keys.utils';
 import { Messages } from './DetailsPane.messages';
 import QueryAndDetails from './QueryAndDetails';
-import { SyntaxHighlighter } from 'components/syntax-highlighter';
+import { CodeBlock } from '@percona/peak-ui';
 
 interface Props {
   query?: QueryData;
+  // The statement is no longer running: the pane shows it as last seen.
+  finished?: boolean;
   isFirstQuery: boolean;
   isLastQuery: boolean;
   onClose: () => void;
   onNext: () => void;
   onPrevious: () => void;
+  // Re-reads the list once. Omitted when there is nothing to read, and the button with it.
+  onRefresh?: () => void;
 }
 
 const DetailsPane: FC<Props> = ({
   query,
+  finished = false,
   isFirstQuery,
   isLastQuery,
   onClose,
   onNext,
   onPrevious,
+  onRefresh,
 }) => {
   useEscapeKey(onClose);
   const [tab, setTab] = useState<'details' | 'raw-data'>('details');
 
   return (
-    <Slide in={!!query} direction="up">
+    <Slide in={!!query} direction="up" timeout={{ enter: 300, exit: 200 }}>
       <Paper
         data-testid="query-details-pane"
         aria-hidden={query ? 'false' : 'true'}
         variant="outlined"
         sx={(theme) => ({
-          pb: 1,
-          px: 3,
+          px: 2,
           top: 0,
           left: 0,
           right: 0,
-          m: 2,
-          bottom: theme.spacing(-2),
+          bottom: 0,
+          mt: 2,
+          mx: 2,
+          // TODO: use theme.shape.borderRadiusMd (8px) once percona-ui
+          // publishes the Shape tokens (percona-ui#37, not in 1.0.23)
+          borderTopLeftRadius: '8px',
+          borderTopRightRadius: '8px',
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
+          borderBottom: 'none',
           position: 'absolute',
-          overflow: 'scroll',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
           zIndex: theme.zIndex.modal,
         })}
       >
@@ -79,7 +97,18 @@ const DetailsPane: FC<Props> = ({
               label={Messages.tabs.rawData}
             />
           </Tabs>
-          <Stack gap={1} direction="row" alignItems="center">
+          <Stack direction="row" alignItems="center" sx={{ mr: -1.5 }}>
+            {onRefresh && (
+              <Tooltip title={Messages.tooltips.refresh} arrow>
+                <IconButton
+                  data-testid="details-pane-refresh-button"
+                  aria-label={Messages.actions.refresh}
+                  onClick={onRefresh}
+                >
+                  <Refresh />
+                </IconButton>
+              </Tooltip>
+            )}
             <Tooltip title={Messages.tooltips.previous} arrow>
               <IconButton
                 data-testid="details-pane-prev-button"
@@ -106,7 +135,7 @@ const DetailsPane: FC<Props> = ({
                 aria-label={Messages.actions.close}
                 onClick={onClose}
               >
-                <Icon name="bottom-panel-close" />
+                <ClearOutlinedIcon />
               </IconButton>
             </Tooltip>
           </Stack>
@@ -114,24 +143,53 @@ const DetailsPane: FC<Props> = ({
         {query ? (
           <CardContent
             sx={{
-              p: 0,
-              pt: 3,
+              px: 0,
+              py: 2,
+              '&:last-child': { pb: 2 },
               flexGrow: 1,
-              minHeight: 300,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
               overflowY: 'auto',
               overflowX: 'hidden',
             }}
           >
+            {finished && (
+              <Alert
+                severity="info"
+                data-testid="details-pane-finished"
+                sx={{ mb: 2 }}
+              >
+                {Messages.finished}
+              </Alert>
+            )}
             {tab === 'details' && <QueryAndDetails queryData={query} />}
             {tab === 'raw-data' && (
-              <SyntaxHighlighter
-                language="json"
-                content={query.queryRawJson}
-                showCopyButton
-                showLineNumbers
-                maxHeight="80vh"
-                data-testid="query-raw-data"
-              />
+              <Box
+                sx={{
+                  flex: 1,
+                  minHeight: 0,
+                  minWidth: 0,
+                  position: 'relative',
+                  display: 'grid',
+                  gridTemplateRows: '1fr',
+                }}
+              >
+                <CodeBlock
+                  language="json"
+                  content={query.queryRawJson}
+                  copyable
+                  wrap
+                  // pr keeps the first line clear of the floating copy button.
+                  sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    overflowY: 'auto',
+                    pr: 5,
+                  }}
+                  data-testid="query-raw-data"
+                />
+              </Box>
             )}
           </CardContent>
         ) : null}

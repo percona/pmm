@@ -18,8 +18,11 @@ package agents
 import (
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/AlekSi/pointer"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	agentv1 "github.com/percona/pmm/api/agent/v1"
@@ -51,9 +54,9 @@ func (s *PostgresExporterConfigTestSuite) SetupTest() {
 	s.exporter = &models.Agent{
 		AgentID:       "agent-id",
 		AgentType:     models.PostgresExporterType,
-		Username:      new("username"),
-		Password:      new("s3cur3 p@$$w0r4."),
-		AgentPassword: new("agent-password"),
+		Username:      new(models.AgentUsername("username")),
+		Password:      new(models.AgentPassword("s3cur3 p@$$w0r4.")),
+		AgentPassword: new(models.AgentAgentPassword("agent-password")),
 	}
 	s.expected = &agentv1.SetStateRequest_AgentProcess{
 		Type:               inventoryv1.AgentType_AGENT_TYPE_POSTGRES_EXPORTER,
@@ -69,7 +72,7 @@ func (s *PostgresExporterConfigTestSuite) SetupTest() {
 			"--web.listen-address=0.0.0.0:{{ .listen_port }}",
 		},
 		Env: []string{
-			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=1&sslmode=disable",
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable",
 			"HTTP_AUTH=pmm:agent-password",
 		},
 		RedactWords: []string{"s3cur3 p@$$w0r4.", "agent-password"},
@@ -81,8 +84,8 @@ func (s *PostgresExporterConfigTestSuite) TestConfig() {
 	s.exporter.AzureOptions = models.AzureOptions{}
 	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
 	requireNoDuplicateFlags(s.T(), actual.Args)
 	s.Require().Equal(s.expected.Args, actual.Args)
@@ -93,14 +96,14 @@ func (s *PostgresExporterConfigTestSuite) TestConfig() {
 func (s *PostgresExporterConfigTestSuite) TestDatabaseName() {
 	s.Run("Set", func() {
 		s.postgresql.DatabaseName = "db1"
-		s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/db1?connect_timeout=1&sslmode=disable"
+		s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/db1?connect_timeout=2&sslmode=disable"
 
 		s.exporter.ExporterOptions = models.ExporterOptions{}
 		s.exporter.AzureOptions = models.AzureOptions{}
 		s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-		actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion)
-		s.NoError(err, "Failed to create exporter config")
+		actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+		s.Require().NoError(err, "Failed to create exporter config")
 
 		s.Require().Equal(s.expected.Env, actual.Env)
 	})
@@ -113,8 +116,8 @@ func (s *PostgresExporterConfigTestSuite) TestDatabaseName() {
 			s.exporter.AzureOptions = models.AzureOptions{}
 			s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-			_, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion)
-			s.NoError(err, "Failed to create exporter config")
+			_, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+			s.Require().NoError(err, "Failed to create exporter config")
 		})
 	})
 }
@@ -125,10 +128,10 @@ func (s *PostgresExporterConfigTestSuite) TestEmptyPassword() {
 	s.exporter.AzureOptions = models.AzureOptions{}
 	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
-	s.Equal("DATA_SOURCE_NAME=postgres://username@1.2.3.4:5432/postgres?connect_timeout=1&sslmode=disable", actual.Env[0])
+	s.Equal("DATA_SOURCE_NAME=postgres://username@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable", actual.Env[0])
 }
 
 func (s *PostgresExporterConfigTestSuite) TestEmptyUsername() {
@@ -137,10 +140,10 @@ func (s *PostgresExporterConfigTestSuite) TestEmptyUsername() {
 	s.exporter.AzureOptions = models.AzureOptions{}
 	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
-	s.Equal("DATA_SOURCE_NAME=postgres://:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=1&sslmode=disable", actual.Env[0])
+	s.Equal("DATA_SOURCE_NAME=postgres://:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable", actual.Env[0])
 }
 
 func (s *PostgresExporterConfigTestSuite) TestEmptyUsernameAndPassword() {
@@ -150,10 +153,10 @@ func (s *PostgresExporterConfigTestSuite) TestEmptyUsernameAndPassword() {
 	s.exporter.AzureOptions = models.AzureOptions{}
 	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
-	s.Equal("DATA_SOURCE_NAME=postgres://1.2.3.4:5432/postgres?connect_timeout=1&sslmode=disable", actual.Env[0])
+	s.Equal("DATA_SOURCE_NAME=postgres://1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable", actual.Env[0])
 }
 
 func (s *PostgresExporterConfigTestSuite) TestSocket() {
@@ -166,10 +169,10 @@ func (s *PostgresExporterConfigTestSuite) TestSocket() {
 	s.exporter.AzureOptions = models.AzureOptions{}
 	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
-	s.Equal("DATA_SOURCE_NAME=postgres:///postgres?connect_timeout=1&host=%2Fvar%2Frun%2Fpostgres&sslmode=disable", actual.Env[0])
+	s.Equal("DATA_SOURCE_NAME=postgres:///postgres?connect_timeout=2&host=%2Fvar%2Frun%2Fpostgres&sslmode=disable", actual.Env[0])
 }
 
 func (s *PostgresExporterConfigTestSuite) TestDisabledCollectors() {
@@ -183,13 +186,10 @@ func (s *PostgresExporterConfigTestSuite) TestDisabledCollectors() {
 	s.exporter.AzureOptions = models.AzureOptions{}
 	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
 	expected := &agentv1.SetStateRequest_AgentProcess{
-		Type:               inventoryv1.AgentType_AGENT_TYPE_POSTGRES_EXPORTER,
-		TemplateLeftDelim:  "{{",
-		TemplateRightDelim: "}}",
 		Args: []string{
 			"--auto-discover-databases",
 			"--collect.custom_query.lr",
@@ -204,6 +204,116 @@ func (s *PostgresExporterConfigTestSuite) TestDisabledCollectors() {
 	}
 	requireNoDuplicateFlags(s.T(), actual.Args)
 	s.Require().Equal(expected.Args, actual.Args)
+}
+
+func (s *PostgresExporterConfigTestSuite) TestEnabledCollectors() {
+	s.pmmAgentVersion = version.MustParse("3.5.0")
+	s.postgresql.Address = nil
+	s.postgresql.Port = nil
+	s.postgresql.Socket = new("/var/run/postgres")
+	s.exporter.ExporterOptions = models.ExporterOptions{
+		// locks runs by default, and the exporter of pmm-agent 3.5.0 has no stat_io.
+		EnabledCollectors:  []string{"long_running_transactions", "locks", "stat_io", "postmaster"},
+		DisabledCollectors: []string{"postmaster", "replication"},
+	}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
+
+	expected := []string{
+		"--auto-discover-databases",
+		"--collect.custom_query.hr",
+		"--collect.custom_query.hr.directory={{ .paths_base }}/collectors/custom-queries/postgresql/high-resolution",
+		"--collect.custom_query.lr",
+		"--collect.custom_query.lr.directory={{ .paths_base }}/collectors/custom-queries/postgresql/low-resolution",
+		"--collect.custom_query.mr",
+		"--collect.custom_query.mr.directory={{ .paths_base }}/collectors/custom-queries/postgresql/medium-resolution",
+		"--collector.long_running_transactions",
+		"--exclude-databases=template0,template1,cloudsqladmin,pmm-managed-dev,azure_maintenance,rdsadmin",
+		"--no-collector.replication",
+		"--web.listen-address=0.0.0.0:{{ .listen_port }}",
+		"--web.config={{ .TextFiles.webConfig }}",
+	}
+	requireNoDuplicateFlags(s.T(), actual.Args)
+	s.Require().Equal(expected, actual.Args)
+
+	// The exporter of pmm-agent 3.6.0 has stat_io.
+	actual, err = postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, version.MustParse("3.6.0"), "")
+	s.Require().NoError(err, "Failed to create exporter config")
+	s.Require().Contains(actual.Args, "--collector.stat_io")
+	requireNoDuplicateFlags(s.T(), actual.Args)
+}
+
+func (s *PostgresExporterConfigTestSuite) TestDialTimeoutRemoteRDSDefault() {
+	s.exporter.ExporterOptions = models.ExporterOptions{}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+	s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=5&sslmode=disable"
+
+	actual, err := postgresExporterConfig(s.node, &models.Node{NodeType: models.RemoteRDSNodeType}, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err)
+	s.Require().Equal(s.expected.Env, actual.Env)
+}
+
+func (s *PostgresExporterConfigTestSuite) TestDialTimeoutRemoteRDSCustom() {
+	s.exporter.ExporterOptions = models.ExporterOptions{ConnectionTimeout: pointer.ToDuration(8 * time.Second)}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+	s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=8&sslmode=disable"
+
+	actual, err := postgresExporterConfig(s.node, &models.Node{NodeType: models.RemoteRDSNodeType}, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err)
+	s.Require().Equal(s.expected.Env, actual.Env)
+}
+
+func (s *PostgresExporterConfigTestSuite) TestDialTimeoutRoundsUpSubSecondCustom() {
+	s.exporter.ExporterOptions = models.ExporterOptions{ConnectionTimeout: pointer.ToDuration(1500 * time.Millisecond)}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+	s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable"
+
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err)
+	s.Require().Equal(s.expected.Env, actual.Env)
+	s.Require().NotNil(s.exporter.ExporterOptions.ConnectionTimeout)
+	s.Equal(1500*time.Millisecond, *s.exporter.ExporterOptions.ConnectionTimeout)
+}
+
+func (s *PostgresExporterConfigTestSuite) TestDialTimeoutAzureDefault() {
+	s.exporter.ExporterOptions = models.ExporterOptions{}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+	s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=5&sslmode=disable"
+
+	actual, err := postgresExporterConfig(s.node, &models.Node{NodeType: models.RemoteAzureDatabaseNodeType}, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err)
+	s.Require().Equal(s.expected.Env, actual.Env)
+}
+
+func (s *PostgresExporterConfigTestSuite) TestDialTimeoutAzureRoundsUpSubSecondCustom() {
+	s.exporter.ExporterOptions = models.ExporterOptions{ConnectionTimeout: pointer.ToDuration(1500 * time.Millisecond)}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+	s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable"
+
+	actual, err := postgresExporterConfig(s.node, &models.Node{NodeType: models.RemoteAzureDatabaseNodeType}, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err)
+	s.Require().Equal(s.expected.Env, actual.Env)
+	s.Require().NotNil(s.exporter.ExporterOptions.ConnectionTimeout)
+	s.Equal(1500*time.Millisecond, *s.exporter.ExporterOptions.ConnectionTimeout)
+}
+
+func (s *PostgresExporterConfigTestSuite) TestDialTimeoutAzureCustom() {
+	s.exporter.ExporterOptions = models.ExporterOptions{ConnectionTimeout: pointer.ToDuration(4 * time.Second)}
+	s.exporter.AzureOptions = models.AzureOptions{}
+	s.exporter.PostgreSQLOptions = models.PostgreSQLOptions{}
+	s.expected.Env[0] = "DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=4&sslmode=disable"
+
+	actual, err := postgresExporterConfig(s.node, &models.Node{NodeType: models.RemoteAzureDatabaseNodeType}, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err)
+	s.Require().Equal(s.expected.Env, actual.Env)
 }
 
 func TestAutoDiscovery(t *testing.T) {
@@ -223,8 +333,8 @@ func TestAutoDiscovery(t *testing.T) {
 	exporter := &models.Agent{
 		AgentID:           "agent-id",
 		AgentType:         models.PostgresExporterType,
-		Username:          new("username"),
-		Password:          new("s3cur3 p@$$w0r4."),
+		Username:          new(models.AgentUsername("username")),
+		Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		ExporterOptions:   models.ExporterOptions{},
 		AzureOptions:      models.AzureOptions{},
 		PostgreSQLOptions: models.PostgreSQLOptions{},
@@ -244,15 +354,15 @@ func TestAutoDiscovery(t *testing.T) {
 			"--web.listen-address=0.0.0.0:{{ .listen_port }}",
 		},
 		Env: []string{
-			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=1&sslmode=disable",
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable",
 			"HTTP_AUTH=pmm:agent-id",
 		},
 		RedactWords: []string{"s3cur3 p@$$w0r4."},
 	}
 
 	t.Run("Not supported version - disabled", func(t *testing.T) {
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.Equal(t, expected, res)
 		assert.NotContains(t, res.Args, discoveryFlag)
 		assert.NotContains(t, res.Args, excludedFlag)
@@ -260,8 +370,8 @@ func TestAutoDiscovery(t *testing.T) {
 
 	t.Run("Supported version - enabled", func(t *testing.T) {
 		pmmAgentVersion = version.MustParse("2.16.0")
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.Contains(t, res.Args, discoveryFlag)
 		assert.Contains(t, res.Args, excludedFlag)
 	})
@@ -271,8 +381,8 @@ func TestAutoDiscovery(t *testing.T) {
 			AutoDiscoveryLimit: new(int32(5)),
 			DatabaseCount:      10,
 		}
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.NotContains(t, res.Args, discoveryFlag)
 		assert.NotContains(t, res.Args, excludedFlag)
 	})
@@ -282,8 +392,8 @@ func TestAutoDiscovery(t *testing.T) {
 			AutoDiscoveryLimit: new(int32(5)),
 			DatabaseCount:      5,
 		}
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.Contains(t, res.Args, discoveryFlag)
 		assert.Contains(t, res.Args, excludedFlag)
 	})
@@ -293,8 +403,8 @@ func TestAutoDiscovery(t *testing.T) {
 			AutoDiscoveryLimit: new(int32(5)),
 			DatabaseCount:      3,
 		}
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.Contains(t, res.Args, discoveryFlag)
 		assert.Contains(t, res.Args, excludedFlag)
 	})
@@ -304,8 +414,8 @@ func TestAutoDiscovery(t *testing.T) {
 			AutoDiscoveryLimit: new(int32(-1)),
 			DatabaseCount:      3,
 		}
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.NotContains(t, res.Args, discoveryFlag)
 		assert.NotContains(t, res.Args, excludedFlag)
 	})
@@ -315,8 +425,8 @@ func TestAutoDiscovery(t *testing.T) {
 			AutoDiscoveryLimit: new(int32(0)),
 			DatabaseCount:      3,
 		}
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.Contains(t, res.Args, discoveryFlag)
 		assert.Contains(t, res.Args, excludedFlag)
 	})
@@ -338,8 +448,8 @@ func TestMaxConnections(t *testing.T) {
 	exporter := &models.Agent{
 		AgentID:         "agent-id",
 		AgentType:       models.PostgresExporterType,
-		Username:        new("username"),
-		Password:        new("s3cur3 p@$$w0r4."),
+		Username:        new(models.AgentUsername("username")),
+		Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		ExporterOptions: models.ExporterOptions{},
 		AzureOptions:    models.AzureOptions{},
 		PostgreSQLOptions: models.PostgreSQLOptions{
@@ -363,7 +473,7 @@ func TestMaxConnections(t *testing.T) {
 			"--web.config={{ .TextFiles.webConfig }}",
 		},
 		Env: []string{
-			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=1&sslmode=disable",
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable",
 		},
 		TextFiles: map[string]string{
 			"webConfig": "basic_auth_users:\n    pmm: agent-id\n",
@@ -371,15 +481,15 @@ func TestMaxConnections(t *testing.T) {
 	}
 
 	t.Run("Not supported version - disabled", func(t *testing.T) {
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, version.MustParse("2.41.0"))
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, version.MustParse("2.41.0"), "")
+		require.NoError(t, err)
 		assert.Equal(t, expected, res)
 		assert.NotContains(t, res.Args, maxConnectionsFlag)
 	})
 
 	t.Run("Supported version - enabled", func(t *testing.T) {
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.Contains(t, res.Args, fmt.Sprintf("%s=%d", maxConnectionsFlag, 10))
 	})
 
@@ -387,8 +497,8 @@ func TestMaxConnections(t *testing.T) {
 		exporter.PostgreSQLOptions = models.PostgreSQLOptions{
 			MaxExporterConnections: 0,
 		}
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.NotContains(t, res.Args, maxConnectionsFlag)
 	})
 
@@ -396,8 +506,8 @@ func TestMaxConnections(t *testing.T) {
 		exporter.PostgreSQLOptions = models.PostgreSQLOptions{
 			MaxExporterConnections: 5,
 		}
-		res, err := postgresExporterConfig(node, postgresql, exporter, redactSecrets, pmmAgentVersion)
-		assert.NoError(t, err)
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
 		assert.Contains(t, res.Args, fmt.Sprintf("%s=%d", maxConnectionsFlag, 5))
 	})
 }
@@ -413,8 +523,8 @@ func (s *PostgresExporterConfigTestSuite) TestAzureTimeout() {
 	s.exporter = &models.Agent{
 		AgentID:         "agent-id",
 		AgentType:       models.PostgresExporterType,
-		Username:        new("username"),
-		Password:        new("s3cur3 p@$$w0r4."),
+		Username:        new(models.AgentUsername("username")),
+		Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		ExporterOptions: models.ExporterOptions{},
 		AzureOptions: models.AzureOptions{
 			SubscriptionID: "subscription_id",
@@ -426,8 +536,8 @@ func (s *PostgresExporterConfigTestSuite) TestAzureTimeout() {
 		PostgreSQLOptions: models.PostgreSQLOptions{},
 	}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, &models.Node{NodeType: models.RemoteAzureDatabaseNodeType}, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
 	s.expected = &agentv1.SetStateRequest_AgentProcess{
 		Type:               inventoryv1.AgentType_AGENT_TYPE_POSTGRES_EXPORTER,
@@ -467,16 +577,16 @@ func (s *PostgresExporterConfigTestSuite) TestPrometheusWebConfig() {
 	s.exporter = &models.Agent{
 		AgentID:           "agent-id",
 		AgentType:         models.PostgresExporterType,
-		Username:          new("username"),
-		Password:          new("s3cur3 p@$$w0r4."),
+		Username:          new(models.AgentUsername("username")),
+		Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		TLS:               true,
 		ExporterOptions:   models.ExporterOptions{},
 		AzureOptions:      models.AzureOptions{},
 		PostgreSQLOptions: models.PostgreSQLOptions{},
 	}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
 	s.expected = &agentv1.SetStateRequest_AgentProcess{
 		Type:               inventoryv1.AgentType_AGENT_TYPE_POSTGRES_EXPORTER,
@@ -495,7 +605,7 @@ func (s *PostgresExporterConfigTestSuite) TestPrometheusWebConfig() {
 			"--web.config={{ .TextFiles.webConfig }}",
 		},
 		Env: []string{
-			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=1&sslmode=verify-ca",
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=verify-ca",
 		},
 		TextFiles: map[string]string{
 			"webConfig": "basic_auth_users:\n    pmm: agent-id\n",
@@ -519,16 +629,16 @@ func (s *PostgresExporterConfigTestSuite) TestSSLSni() {
 	s.exporter = &models.Agent{
 		AgentID:           "agent-id",
 		AgentType:         models.PostgresExporterType,
-		Username:          new("username"),
-		Password:          new("s3cur3 p@$$w0r4."),
+		Username:          new(models.AgentUsername("username")),
+		Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		TLS:               true,
 		ExporterOptions:   models.ExporterOptions{},
 		AzureOptions:      models.AzureOptions{},
 		PostgreSQLOptions: models.PostgreSQLOptions{},
 	}
 
-	actual, err := postgresExporterConfig(s.node, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion)
-	s.NoError(err, "Failed to create exporter config")
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, redactSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
 
 	s.expected = &agentv1.SetStateRequest_AgentProcess{
 		Type:               inventoryv1.AgentType_AGENT_TYPE_POSTGRES_EXPORTER,
@@ -547,7 +657,7 @@ func (s *PostgresExporterConfigTestSuite) TestSSLSni() {
 			"--web.config={{ .TextFiles.webConfig }}",
 		},
 		Env: []string{
-			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=1&sslmode=verify-ca&sslsni=0",
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=verify-ca&sslsni=0",
 		},
 		TextFiles: map[string]string{
 			"webConfig": "basic_auth_users:\n    pmm: agent-id\n",
@@ -562,4 +672,93 @@ func (s *PostgresExporterConfigTestSuite) TestSSLSni() {
 
 func TestPostgresExporterConfigTestSuite(t *testing.T) {
 	suite.Run(t, &PostgresExporterConfigTestSuite{})
+}
+
+func TestPMMServerPostgreSQLPasswordFile(t *testing.T) {
+	const passwordFile = "/run/pmm/secrets/postgres-password"
+	const password = "s3cur3 p@$$w0r4."
+
+	pmmAgentVersion := version.MustParse("3.11.0")
+	node := &models.Node{Address: "1.2.3.4"}
+	service := func(name string) *models.Service {
+		return &models.Service{
+			ServiceName:  name,
+			ServiceType:  models.PostgreSQLServiceType,
+			Address:      new("1.2.3.4"),
+			Port:         new(uint16(5432)),
+			DatabaseName: "postgres",
+		}
+	}
+	exporter := func(pmmAgentID string) *models.Agent {
+		return &models.Agent{
+			AgentID:    "agent-id",
+			AgentType:  models.PostgresExporterType,
+			PMMAgentID: new(pmmAgentID),
+			Username:   new(models.AgentUsername("username")),
+			Password:   new(models.AgentPassword(password)),
+		}
+	}
+	requireNoPassword := func(t *testing.T, env []string) {
+		t.Helper()
+		for _, e := range env {
+			require.NotContains(t, e, "s3cur3")
+		}
+	}
+
+	t.Run("PMM Server's PostgreSQL reads the password from the file", func(t *testing.T) {
+		res, err := postgresExporterConfig(node, nil, service(models.PMMServerPostgreSQLServiceName), exporter(models.PMMServerAgentID), redactSecrets, pmmAgentVersion, passwordFile)
+		require.NoError(t, err)
+		assert.Equal(t, []string{
+			"DATA_SOURCE_URI=1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable",
+			"DATA_SOURCE_USER=username",
+			"DATA_SOURCE_PASS_FILE=" + passwordFile,
+		}, res.Env)
+		requireNoPassword(t, res.Env)
+		assert.Equal(t, []string{password}, res.RedactWords)
+	})
+
+	t.Run("TLS references keep the delimiters of the process", func(t *testing.T) {
+		e := exporter(models.PMMServerAgentID)
+		e.Password = new(models.AgentPassword("pa{{ss"))
+		e.TLS = true
+		e.PostgreSQLOptions = models.PostgreSQLOptions{SSLCa: "ca", SSLCert: "cert", SSLKey: "key"}
+
+		res, err := postgresExporterConfig(node, nil, service(models.PMMServerPostgreSQLServiceName), e, redactSecrets, pmmAgentVersion, passwordFile)
+		require.NoError(t, err)
+		assert.Equal(t, "[[", res.TemplateLeftDelim)
+		assert.Equal(t, []string{
+			"DATA_SOURCE_URI=1.2.3.4:5432/postgres?connect_timeout=2" +
+				"&sslcert=[[.TextFiles.certificateFilePlaceholder]]" +
+				"&sslkey=[[.TextFiles.certificateKeyFilePlaceholder]]" +
+				"&sslmode=verify-ca" +
+				"&sslrootcert=[[.TextFiles.caFilePlaceholder]]" +
+				"&sslsni=0",
+			"DATA_SOURCE_USER=username",
+			"DATA_SOURCE_PASS_FILE=" + passwordFile,
+		}, res.Env)
+	})
+
+	t.Run("Without the file, the password stays in the data source name", func(t *testing.T) {
+		res, err := postgresExporterConfig(node, nil, service(models.PMMServerPostgreSQLServiceName), exporter(models.PMMServerAgentID), redactSecrets, pmmAgentVersion, "")
+		require.NoError(t, err)
+		assert.Equal(t, []string{
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable",
+		}, res.Env)
+	})
+
+	t.Run("Other services on PMM Server's pmm-agent keep their data source name", func(t *testing.T) {
+		res, err := postgresExporterConfig(node, nil, service("rds-postgresql"), exporter(models.PMMServerAgentID), redactSecrets, pmmAgentVersion, passwordFile)
+		require.NoError(t, err)
+		assert.Equal(t, []string{
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable",
+		}, res.Env)
+	})
+
+	t.Run("Another pmm-agent keeps the data source name", func(t *testing.T) {
+		res, err := postgresExporterConfig(node, nil, service(models.PMMServerPostgreSQLServiceName), exporter("client-agent"), redactSecrets, pmmAgentVersion, passwordFile)
+		require.NoError(t, err)
+		assert.Equal(t, []string{
+			"DATA_SOURCE_NAME=postgres://username:s3cur3%20p%40$$w0r4.@1.2.3.4:5432/postgres?connect_timeout=2&sslmode=disable",
+		}, res.Env)
+	})
 }

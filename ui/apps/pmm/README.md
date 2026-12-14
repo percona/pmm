@@ -11,10 +11,6 @@ See the [PMM Documentation](https://www.percona.com/doc/percona-monitoring-and-m
 
 See detailed information about prerequisites and setup [here](../../README.md)
 
-# Locally testing @percona/percona-ui
-- Checkout code from https://github.com/percona/percona-ui
-- From the lib folder, run `pnpm build:watch` and `yarn link`
-- On this repo's `ui/apps/pmm` folder, run `yarn link @percona/percona-ui` and uncomment the `exclude` block from `vite.config.ts`
-- Any change on the lib will trigger a build and a refresh to PMM
-- When you're done testing, comment back the `exclude` block and then, from `ui/apps/pmm` again: `yarn unlink @percona/percona-ui` and `yarn install --force`
-- Restarting dev server between linking/unlinking is advised
+# Peak UI
+
+`@percona/peak-ui` lives in this workspace at `ui/packages/peak-ui`, and this app depends on it as `workspace:*`: edit a component there and the dev server hot-reloads it.

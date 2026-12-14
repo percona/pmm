@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Package collector provides functionality to tail the MongoDB system.profile collection.
+// It manages a tailable cursor to extract raw profiling documents and stream them
+// through a channel for parsing and aggregation.
 package collector
 
 import (
@@ -29,6 +32,9 @@ import (
 
 const (
 	collectorChanCapacity = 100
+	minRetryWait          = time.Second
+	maxRetryWait          = 30 * time.Second
+	retryWaitGrowth       = 2
 )
 
 var cursorTimeout = 3 * time.Second
@@ -60,7 +66,7 @@ type Collector struct {
 }
 
 // Start starts but doesn't wait until it exits.
-func (c *Collector) Start(context.Context) (<-chan proto.SystemProfile, error) {
+func (c *Collector) Start(ctx context.Context) (<-chan proto.SystemProfile, error) {
 	c.m.Lock()
 	defer c.m.Unlock()
 	if c.running {
@@ -83,7 +89,6 @@ func (c *Collector) Start(context.Context) (<-chan proto.SystemProfile, error) {
 	ready.L.Lock()
 	defer ready.L.Unlock()
 
-	ctx := context.Background()
 	labels := pprof.Labels("component", "mongodb.aggregator")
 	go pprof.Do(ctx, labels, func(ctx context.Context) {
 		start(
@@ -121,6 +126,7 @@ func (c *Collector) Stop() {
 	close(c.docsChan) // we can now safely close channels goroutines write to as goroutine is stopped
 }
 
+// Name returns collector name.
 func (c *Collector) Name() string {
 	return "collector"
 }
@@ -132,11 +138,12 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 	defer wg.Done()
 	collection := client.Database(dbName).Collection("system.profile")
 
-	lastCollectTime := time.Now()
+	startTime := time.Now()
+	nextRetryWait := minRetryWait
 	firstTry := true
 	for {
 		// make a connection and collect data
-		connectAndCollect(
+		nextStartTime := connectAndCollect(
 			ctx,
 			collection,
 			dbName,
@@ -144,9 +151,26 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 			doneChan,
 			ready,
 			logger,
-			lastCollectTime,
+			startTime,
 		)
-		lastCollectTime = time.Now()
+		retryWait := minRetryWait
+		// Only a cursor closed with nothing collected keeps startTime: back off while system.profile stays missing or empty.
+		if nextStartTime.Equal(startTime) {
+			retryWait = nextRetryWait
+			nextRetryWait = min(retryWaitGrowth*nextRetryWait, maxRetryWait)
+		} else {
+			nextRetryWait = minRetryWait
+		}
+		startTime = nextStartTime
+
+		// After first failure in connection we signal that we are ready anyway
+		// this way service starts, and will automatically connect when db is available.
+		// It has to be done before the shutdown check below, otherwise Start() would
+		// block on ready.Wait() forever if we exit on the very first iteration.
+		if firstTry {
+			signalReady(ready)
+			firstTry = false
+		}
 
 		select {
 		// check if we should shutdown
@@ -155,31 +179,26 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 		case <-doneChan:
 			return
 		// wait some time before reconnecting
-		case <-time.After(1 * time.Second):
-		}
-
-		// After first failure in connection we signal that we are ready anyway
-		// this way service starts, and will automatically connect when db is available.
-		if firstTry {
-			signalReady(ready)
-			firstTry = false
+		case <-time.After(retryWait):
 		}
 	}
 }
 
-func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName string, docsChan chan<- proto.SystemProfile, doneChan <-chan struct{}, ready *sync.Cond, logger *logrus.Entry, startTime time.Time) { //nolint: lll
+// connectAndCollect sends system.profile entries newer than startTime to docsChan until the cursor is closed or fails,
+// and returns the start time for the next attempt.
+func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName string, docsChan chan<- proto.SystemProfile, doneChan <-chan struct{}, ready *sync.Cond, logger *logrus.Entry, startTime time.Time) time.Time { //nolint: lll
 	logger.Traceln("connect and collect is called")
 	query := createQuery(dbName, startTime)
 
-	timeoutCtx, cancel := context.WithTimeout(context.TODO(), cursorTimeout)
+	timeoutCtx, cancel := context.WithTimeout(ctx, cursorTimeout)
 	defer cancel()
 	cursor, err := createIterator(timeoutCtx, collection, query)
 	if err != nil {
 		logger.Errorf("couldn't create system.profile iterator, reason: %v", err)
-		return
+		return time.Now()
 	}
-	// do not cancel cursor closing when ctx is canceled
-	defer cursor.Close(context.Background()) //nolint:errcheck
+	// Ensure cursor is closed even if parent context is canceled to prevent resource leaks.
+	defer cursor.Close(context.Background()) //nolint:errcheck,contextcheck
 
 	// we got iterator, we are ready
 	signalReady(ready)
@@ -187,9 +206,9 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 	// check if we should shutdown
 	select {
 	case <-ctx.Done():
-		return
+		return time.Now()
 	case <-doneChan:
-		return
+		return time.Now()
 	default:
 		// just continue if not
 	}
@@ -200,7 +219,7 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 	}()
 
 	for {
-		for cursor.TryNext(context.TODO()) {
+		for cursor.TryNext(ctx) {
 			doc := proto.SystemProfile{}
 			e := cursor.Decode(&doc)
 			if e != nil {
@@ -212,9 +231,9 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 			// check if we should shutdown
 			select {
 			case <-ctx.Done():
-				return
+				return time.Now()
 			case <-doneChan:
-				return
+				return time.Now()
 			default:
 				// just continue if not
 			}
@@ -226,20 +245,31 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 			// note that if we can push the doc then exiting is not guaranteed
 			// that's why we have separate `select <-doneChan` above
 			case <-doneChan:
-				return
+				return time.Now()
+			case <-ctx.Done():
+				return time.Now()
 			}
 		}
-		if err := cursor.Err(); err != nil {
+		err := cursor.Err()
+		if err != nil {
 			logger.Warnln("couldn't retrieve data from cursor", err)
-			return
+			return time.Now()
+		}
+
+		// The server closes a tailable cursor on a missing or empty collection; nothing was sent, so keep startTime.
+		if cursor.ID() == 0 {
+			if count == 0 {
+				return startTime
+			}
+			return time.Now()
 		}
 
 		select {
 		// check if we should shutdown
 		case <-ctx.Done():
-			return
+			return time.Now()
 		case <-doneChan:
-			return
+			return time.Now()
 		// wait some time before reconnecting
 		case <-time.After(1 * time.Second):
 		}

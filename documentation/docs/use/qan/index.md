@@ -20,23 +20,23 @@ Query Analytics offers two ways to analyze queries:
 | **Purpose** | Live troubleshooting | Performance optimization |
 | **Time range** | Live data (updates every 1-5 seconds) | Historical data (configurable retention) |
 | **Use case** | Spot problematic operations during incidents | Analyze trends and optimize past performance |
-| **Database support** | MongoDB (Technical Preview) | MySQL, PostgreSQL, MongoDB |
+| **Database support** | MongoDB (Technical Preview), MySQL, PostgreSQL (Technical Preview) | MySQL, PostgreSQL, MongoDB |
 | **Data retention** | Temporary (refreshes with new data) | Persistent (stored for analysis) |
 | **Refresh rate** | Live updates (1-5 seconds, configurable) | Historical snapshots |
-| **Query details** | Raw operation data from `db.currentOp()` (no aggregation, grouping, or processing) | Aggregated metrics and query fingerprints |
+| **Query details** | One row per running operation, not aggregated. Read from `db.currentOp()` for MongoDB, the process list and Performance Schema for MySQL, and `pg_stat_activity` for PostgreSQL | Aggregated metrics and query fingerprints |
 | **Best for** | "What's slowing down my database right now?" | "Which queries should I optimize?" |
 
 ### Requirements for Profiler
 
-    - Profiling enabled for Query Analytics
-    - Appropriate user roles: `clusterMonitor`, `read` (local), and custom monitoring roles. For MongoDB 8.0+: Additional `directShardOperations` role required for sharded clusters
+- Profiling enabled for Query Analytics
+- Appropriate user roles: `clusterMonitor`, `read` (local), and custom monitoring roles. For MongoDB 8.0+: Additional `directShardOperations` role required for sharded clusters
 
-    ### Requirements for Mongolog
+### Requirements for Mongolog
 
-    - MongoDB configured to log slow operations to a file
-    - MongoDB server has write permissions to the log directory and file
-    - PMM agent has read permissions to the MongoDB log file
-    - Appropriate user roles: `clusterMonitor`, or custom monitoring roles (`getCmdLineOpts` privilege on `{ cluster: true }`)
+- MongoDB configured to log slow operations to a file
+- MongoDB server has write permissions to the log directory and file
+- PMM agent has read permissions to the MongoDB log file
+- Appropriate user roles: `clusterMonitor`, or custom monitoring roles (`getCmdLineOpts` privilege on `{ cluster: true }`)
 
 ## Dashboard components
 Query Analytics displays metrics in both visual and numeric form. Performance-related characteristics appear as plotted graphics with summaries.
@@ -69,4 +69,6 @@ If you experience Query Analytics performance issues in low-memory environments 
 ## Get started
 
 - [Stored metrics QAN](../qan/QAN-stored-metrics.md) 
-- [Real-time analytics for MongoDB](../qan/QAN-realtime-analytics.md) 
+- [Real-time analytics for MongoDB](../qan/QAN-realtime-analytics.md)
+- [Real-time analytics for MySQL](../qan/QAN-realtime-analytics-mysql.md)
+- [Real-time analytics for PostgreSQL](../qan/QAN-realtime-analytics-postgresql.md)

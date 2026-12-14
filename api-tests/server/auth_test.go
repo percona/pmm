@@ -24,6 +24,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,8 +39,9 @@ import (
 )
 
 const (
-	pmmServiceTokenName   = "pmm-agent-service-token"   //nolint:gosec
-	pmmServiceAccountName = "pmm-agent-service-account" //nolint:gosec
+	pmmServiceTokenName   = "pmm-agent-service-token"
+	pmmServiceAccountName = "pmm-agent-service-account"
+	userPassword          = "Basic-auth-password-1"
 )
 
 func TestAuth(t *testing.T) {
@@ -66,9 +68,11 @@ func TestAuth(t *testing.T) {
 				t.Logf("URI: %s", uri)
 
 				req, _ := http.NewRequestWithContext(pmmapitests.Context, http.MethodGet, uri.String(), nil)
-				resp, err := http.DefaultClient.Do(req)
+				resp, err := pmmapitests.HTTPClient.Do(req)
 				require.NoError(t, err)
-				defer resp.Body.Close() //nolint:gosec,errcheck,nolintlint
+				t.Cleanup(func() {
+					assert.NoError(t, resp.Body.Close())
+				})
 
 				b, err := httputil.DumpResponse(resp, true)
 				require.NoError(t, err)
@@ -124,9 +128,11 @@ func TestSwagger(t *testing.T) {
 				req, err := http.NewRequestWithContext(pmmapitests.Context, http.MethodGet, uri.String(), nil)
 				require.NoError(t, err)
 
-				resp, err := http.DefaultClient.Do(req)
+				resp, err := pmmapitests.HTTPClient.Do(req)
 				require.NoError(t, err)
-				defer resp.Body.Close() //nolint:errcheck
+				t.Cleanup(func() {
+					assert.NoError(t, resp.Body.Close())
+				})
 
 				assert.Equal(t, 401, resp.StatusCode)
 			})
@@ -136,6 +142,7 @@ func TestSwagger(t *testing.T) {
 
 				// Create a client that preserves credentials during redirects
 				client := &http.Client{
+					Transport: pmmapitests.HTTPClient.Transport,
 					CheckRedirect: func(req *http.Request, via []*http.Request) error {
 						// Copy authentication from original request
 						if len(via) > 0 && via[0].URL.User != nil {
@@ -154,7 +161,9 @@ func TestSwagger(t *testing.T) {
 
 				resp, err := client.Do(req)
 				require.NoError(t, err)
-				defer resp.Body.Close() //nolint:errcheck
+				t.Cleanup(func() {
+					assert.NoError(t, resp.Body.Close())
+				})
 
 				assert.Equal(t, 200, resp.StatusCode)
 			})
@@ -167,7 +176,9 @@ func doRequest(tb testing.TB, client *http.Client, req *http.Request) (*http.Res
 	resp, err := client.Do(req)
 	require.NoError(tb, err)
 
-	defer resp.Body.Close() //nolint:errcheck
+	tb.Cleanup(func() {
+		assert.NoError(tb, resp.Body.Close())
+	})
 
 	b, err := io.ReadAll(resp.Body)
 	require.NoError(tb, err)
@@ -185,16 +196,16 @@ func TestBasicAuthPermissions(t *testing.T) {
 	admin := "admin-" + ts
 
 	noneID := createUser(t, none)
-	defer deleteUser(t, noneID)
+	t.Cleanup(func() { deleteUser(t, noneID) })
 
 	viewerID := createUserWithRole(t, viewer, "Viewer")
-	defer deleteUser(t, viewerID)
+	t.Cleanup(func() { deleteUser(t, viewerID) })
 
 	editorID := createUserWithRole(t, editor, "Editor")
-	defer deleteUser(t, editorID)
+	t.Cleanup(func() { deleteUser(t, editorID) })
 
 	adminID := createUserWithRole(t, admin, "Admin")
-	defer deleteUser(t, adminID)
+	t.Cleanup(func() { deleteUser(t, adminID) })
 
 	type userCase struct {
 		userType   string
@@ -206,32 +217,96 @@ func TestBasicAuthPermissions(t *testing.T) {
 		name     string
 		url      string
 		method   string
+		body     string
 		userCase []userCase
 	}{
 		{name: "settings", url: "/v1/server/settings", method: "GET", userCase: []userCase{
-			{userType: "default", login: none, statusCode: 401},
-			{userType: "viewer", login: viewer, statusCode: 401},
-			{userType: "editor", login: editor, statusCode: 401},
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 200},
+		}},
+		{name: "advisor runs", url: "/v1/advisors/runs", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 200},
+			{userType: "admin", login: admin, statusCode: 200},
+		}},
+		{name: "advisor checks", url: "/v1/advisors/checks", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 200},
+			{userType: "admin", login: admin, statusCode: 200},
+		}},
+		// without a technology the request fails validation after passing auth
+		{name: "advisor check test targets", url: "/v1/advisors/checks:testTargets", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		// only admins author checks; the check doesn't exist, so an admin's request fails after passing auth and deletes nothing
+		{name: "advisor check delete", url: "/v1/advisors/checks/custom_auth_test_missing", method: "DELETE", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 404},
+		}},
+		// without recipients the request fails validation after passing auth, so no email is sent
+		{name: "advisor test notification", url: "/v1/advisors/notifications:test", method: "POST", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		// pt-summary needs editor; the node doesn't exist, so an editor's request fails after passing auth and runs nothing
+		{name: "pt-summary", url: "/v1/actions:startNodeAction", method: "POST", body: `{"node_id":"pmm-auth-test-missing"}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 404},
+			{userType: "admin", login: admin, statusCode: 404},
+		}},
+		// pt-mysql-summary needs editor; the service doesn't exist, so an editor's request fails after passing auth
+		{name: "pt-mysql-summary", url: "/v1/actions:startServiceAction", method: "POST", body: `{"pt_mysql_summary":{"service_id":"pmm-auth-test-missing"}}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 404},
+			{userType: "admin", login: admin, statusCode: 404},
+		}},
+		// QAN's actions need viewer, the role Grafana gives a new user; the service doesn't exist, so the request fails after passing auth
+		{name: "show create table", url: "/v1/actions:startServiceAction", method: "POST", body: `{"mysql_show_create_table":{"service_id":"pmm-auth-test-missing","table_name":"t"}}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 404},
+			{userType: "viewer", login: viewer, statusCode: 404},
+			{userType: "editor", login: editor, statusCode: 404},
+			{userType: "admin", login: admin, statusCode: 404},
 		}},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			for _, user := range test.userCase {
-				t.Run(fmt.Sprintf("Basic auth %s", user.userType), func(t *testing.T) { //nolint:perfsprint
+				t.Run("Basic auth "+user.userType, func(t *testing.T) {
+					t.Parallel()
+
 					// make a BaseURL without authentication
 					u, err := url.Parse(pmmapitests.BaseURL.String())
 					require.NoError(t, err)
-					u.User = url.UserPassword(user.login, user.login)
+					u.User = url.UserPassword(user.login, userPassword)
 					u.Path = test.url
 
-					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), nil)
+					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), strings.NewReader(test.body))
 					require.NoError(t, err)
+					if test.body != "" {
+						req.Header.Set("Content-Type", "application/json")
+					}
 
-					resp, err := http.DefaultClient.Do(req)
+					resp, err := pmmapitests.HTTPClient.Do(req)
 					require.NoError(t, err)
-					defer resp.Body.Close() //nolint:gosec,errcheck,nolintlint
+					t.Cleanup(func() {
+						assert.NoError(t, resp.Body.Close())
+					})
 
 					assert.Equal(t, user.statusCode, resp.StatusCode)
 				})
@@ -257,7 +332,7 @@ func deleteUser(t *testing.T, userID int) {
 	req, err := http.NewRequestWithContext(pmmapitests.Context, http.MethodDelete, u.String(), nil)
 	require.NoError(t, err)
 
-	resp, b := doRequest(t, http.DefaultClient, req) //nolint:bodyclose
+	resp, b := doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
 	require.Equalf(t, http.StatusOK, resp.StatusCode, "failed to delete user, status code: %d, response: %s", resp.StatusCode, b)
 }
@@ -273,7 +348,7 @@ func createUser(t *testing.T, login string) int {
 		"name":     login,
 		"email":    login + "@percona.invalid",
 		"login":    login,
-		"password": login,
+		"password": userPassword,
 	})
 	require.NoError(t, err)
 
@@ -281,11 +356,11 @@ func createUser(t *testing.T, login string) int {
 	require.NoError(t, err)
 
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	resp, b := doRequest(t, http.DefaultClient, req) //nolint:bodyclose
+	resp, b := doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
 	require.Equalf(t, http.StatusOK, resp.StatusCode, "failed to create user, status code: %d, response: %s", resp.StatusCode, b)
 
-	var m map[string]interface{}
+	var m map[string]any
 	err = json.Unmarshal(b, &m)
 	require.NoError(t, err)
 
@@ -308,7 +383,7 @@ func setRole(t *testing.T, userID int, role string) {
 	require.NoError(t, err)
 
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	resp, b := doRequest(t, http.DefaultClient, req) //nolint:bodyclose
+	resp, b := doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
 	require.Equalf(t, http.StatusOK, resp.StatusCode, "failed to set role for user, response: %s", b)
 }
@@ -323,23 +398,23 @@ func TestServiceAccountPermissions(t *testing.T) {
 	nodeName, err := stringsgen.GenerateRandomString(256)
 	require.NoError(t, err)
 
-	viewerNodeName := fmt.Sprintf("%s-viewer", nodeName)
+	viewerNodeName := nodeName + "-viewer"
 	viewerAccountID := createServiceAccountWithRole(t, "Viewer", viewerNodeName)
 	viewerTokenID, viewerToken := createServiceToken(t, viewerAccountID, viewerNodeName)
-	defer deleteServiceAccount(t, viewerAccountID)
-	defer deleteServiceToken(t, viewerAccountID, viewerTokenID)
+	t.Cleanup(func() { deleteServiceAccount(t, viewerAccountID) })
+	t.Cleanup(func() { deleteServiceToken(t, viewerAccountID, viewerTokenID) })
 
-	editorNodeName := fmt.Sprintf("%s-editor", nodeName)
+	editorNodeName := nodeName + "-editor"
 	editorAccountID := createServiceAccountWithRole(t, "Editor", editorNodeName)
 	editorTokenID, editorToken := createServiceToken(t, editorAccountID, editorNodeName)
-	defer deleteServiceAccount(t, editorAccountID)
-	defer deleteServiceToken(t, editorAccountID, editorTokenID)
+	t.Cleanup(func() { deleteServiceAccount(t, editorAccountID) })
+	t.Cleanup(func() { deleteServiceToken(t, editorAccountID, editorTokenID) })
 
-	adminNodeName := fmt.Sprintf("%s-admin", nodeName)
+	adminNodeName := nodeName + "-admin"
 	adminAccountID := createServiceAccountWithRole(t, "Admin", adminNodeName)
 	adminTokenID, adminToken := createServiceToken(t, adminAccountID, adminNodeName)
-	defer deleteServiceAccount(t, adminAccountID)
-	defer deleteServiceToken(t, adminAccountID, adminTokenID)
+	t.Cleanup(func() { deleteServiceAccount(t, adminAccountID) })
+	t.Cleanup(func() { deleteServiceToken(t, adminAccountID, adminTokenID) })
 
 	type userCase struct {
 		userType     string
@@ -351,50 +426,101 @@ func TestServiceAccountPermissions(t *testing.T) {
 		name     string
 		url      string
 		method   string
+		body     string
 		userCase []userCase
 	}{
 		{name: "settings", url: "/v1/server/settings", method: "GET", userCase: []userCase{
 			{userType: "default", statusCode: 401},
-			{userType: "viewer", serviceToken: viewerToken, statusCode: 401},
-			{userType: "editor", serviceToken: editorToken, statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 403},
+			{userType: "editor", serviceToken: editorToken, statusCode: 403},
 			{userType: "admin", serviceToken: adminToken, statusCode: 200},
+		}},
+		{name: "advisor runs", url: "/v1/advisors/runs", method: "GET", userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 403},
+			{userType: "editor", serviceToken: editorToken, statusCode: 200},
+			{userType: "admin", serviceToken: adminToken, statusCode: 200},
+		}},
+		// without recipients the request fails validation after passing auth, so no email is sent
+		{name: "advisor test notification", url: "/v1/advisors/notifications:test", method: "POST", userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 403},
+			{userType: "editor", serviceToken: editorToken, statusCode: 400},
+			{userType: "admin", serviceToken: adminToken, statusCode: 400},
+		}},
+		// pt-summary needs editor; the node doesn't exist, so an editor's request fails after passing auth and runs nothing
+		{name: "pt-summary", url: "/v1/actions:startNodeAction", method: "POST", body: `{"node_id":"pmm-auth-test-missing"}`, userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 403},
+			{userType: "editor", serviceToken: editorToken, statusCode: 404},
+			{userType: "admin", serviceToken: adminToken, statusCode: 404},
+		}},
+		// pt-mysql-summary needs editor; the service doesn't exist, so an editor's request fails after passing auth
+		{name: "pt-mysql-summary", url: "/v1/actions:startServiceAction", method: "POST", body: `{"pt_mysql_summary":{"service_id":"pmm-auth-test-missing"}}`, userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 403},
+			{userType: "editor", serviceToken: editorToken, statusCode: 404},
+			{userType: "admin", serviceToken: adminToken, statusCode: 404},
+		}},
+		// QAN's actions need viewer; the service doesn't exist, so the request fails after passing auth
+		{name: "show create table", url: "/v1/actions:startServiceAction", method: "POST", body: `{"mysql_show_create_table":{"service_id":"pmm-auth-test-missing","table_name":"t"}}`, userCase: []userCase{
+			{userType: "default", statusCode: 401},
+			{userType: "viewer", serviceToken: viewerToken, statusCode: 404},
+			{userType: "editor", serviceToken: editorToken, statusCode: 404},
+			{userType: "admin", serviceToken: adminToken, statusCode: 404},
 		}},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			for _, user := range test.userCase {
-				t.Run(fmt.Sprintf("Service Token auth %s", user.userType), func(t *testing.T) { //nolint:perfsprint
+				t.Run("Service Token auth "+user.userType, func(t *testing.T) {
+					t.Parallel()
+
 					// make a BaseURL without authentication
 					u, err := url.Parse(pmmapitests.BaseURL.String())
 					require.NoError(t, err)
 					u.User = nil
 					u.Path = test.url
 
-					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), nil)
+					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), strings.NewReader(test.body))
 					require.NoError(t, err)
+					if test.body != "" {
+						req.Header.Set("Content-Type", "application/json")
+					}
 
-					req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", user.serviceToken))
+					req.Header.Set("Authorization", "Bearer "+user.serviceToken)
 
-					resp, err := http.DefaultClient.Do(req)
+					resp, err := pmmapitests.HTTPClient.Do(req)
 					require.NoError(t, err)
-					defer resp.Body.Close() //nolint:errcheck
+					t.Cleanup(func() {
+						assert.NoError(t, resp.Body.Close())
+					})
 
 					assert.Equal(t, user.statusCode, resp.StatusCode)
 				})
 
-				t.Run(fmt.Sprintf("Basic auth with Service Token %s", user.userType), func(t *testing.T) { //nolint:perfsprint
+				t.Run("Basic auth with Service Token "+user.userType, func(t *testing.T) {
+					t.Parallel()
+
 					u, err := url.Parse(pmmapitests.BaseURL.String())
 					require.NoError(t, err)
 					u.User = url.UserPassword("service_token", user.serviceToken)
 					u.Path = test.url
 
-					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), nil)
+					req, err := http.NewRequestWithContext(pmmapitests.Context, test.method, u.String(), strings.NewReader(test.body))
 					require.NoError(t, err)
+					if test.body != "" {
+						req.Header.Set("Content-Type", "application/json")
+					}
 
-					resp, err := http.DefaultClient.Do(req)
+					resp, err := pmmapitests.HTTPClient.Do(req)
 					require.NoError(t, err)
-					defer resp.Body.Close() //nolint:errcheck
+					t.Cleanup(func() {
+						assert.NoError(t, resp.Body.Close())
+					})
 
 					assert.Equal(t, user.statusCode, resp.StatusCode)
 				})
@@ -421,12 +547,11 @@ func createServiceAccountWithRole(t *testing.T, role, nodeName string) int {
 
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 
-	resp, b := doRequest(t, http.DefaultClient, req)
-	defer resp.Body.Close() //nolint:errcheck
+	resp, b := doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
 	require.Equalf(t, http.StatusCreated, resp.StatusCode, "failed to create Service account, status code: %d, response: %s", resp.StatusCode, b)
 
-	var m map[string]interface{}
+	var m map[string]any
 	err = json.Unmarshal(b, &m)
 	require.NoError(t, err)
 
@@ -442,10 +567,9 @@ func createServiceAccountWithRole(t *testing.T, role, nodeName string) int {
 
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 
-	resp1, b := doRequest(t, http.DefaultClient, req)
-	defer resp1.Body.Close() //nolint:errcheck
+	resp, b = doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
-	require.Equalf(t, http.StatusCreated, resp.StatusCode, "failed to set orgId=1 to Service account, status code: %d, response: %s", resp.StatusCode, b)
+	require.Equalf(t, http.StatusOK, resp.StatusCode, "failed to set orgId=1 to Service account, status code: %d, response: %s", resp.StatusCode, b)
 
 	return serviceAccountID
 }
@@ -459,8 +583,7 @@ func deleteServiceAccount(t *testing.T, serviceAccountID int) {
 	req, err := http.NewRequestWithContext(pmmapitests.Context, http.MethodDelete, u.String(), nil)
 	require.NoError(t, err)
 
-	resp, b := doRequest(t, http.DefaultClient, req)
-	defer resp.Body.Close() //nolint:gosec,errcheck,nolintlint
+	resp, b := doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
 	require.Equalf(t, http.StatusOK, resp.StatusCode, "failed to delete service account, status code: %d, response: %s", resp.StatusCode, b)
 }
@@ -482,12 +605,11 @@ func createServiceToken(t *testing.T, serviceAccountID int, nodeName string) (in
 
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 
-	resp, b := doRequest(t, http.DefaultClient, req)
-	defer resp.Body.Close() //nolint:gosec,errcheck,nolintlint
+	resp, b := doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
 	require.Equalf(t, http.StatusOK, resp.StatusCode, "failed to create Service account, status code: %d, response: %s", resp.StatusCode, b)
 
-	var m map[string]interface{}
+	var m map[string]any
 	err = json.Unmarshal(b, &m)
 	require.NoError(t, err)
 
@@ -503,8 +625,7 @@ func deleteServiceToken(t *testing.T, serviceAccountID, serviceTokenID int) {
 	req, err := http.NewRequestWithContext(pmmapitests.Context, http.MethodDelete, u.String(), nil)
 	require.NoError(t, err)
 
-	resp, b := doRequest(t, http.DefaultClient, req)
-	defer resp.Body.Close() //nolint:errcheck
+	resp, b := doRequest(t, pmmapitests.HTTPClient, req) //nolint:bodyclose
 
 	require.Equalf(t, http.StatusOK, resp.StatusCode, "failed to delete service token, status code: %d, response: %s", resp.StatusCode, b)
 }

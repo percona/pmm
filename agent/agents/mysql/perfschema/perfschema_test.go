@@ -250,7 +250,7 @@ func prepareDBCopy(t *testing.T, db *reform.DB) {
 	_, err := db.Exec("CREATE DATABASE IF NOT EXISTS world2")
 	require.NoError(t, err)
 
-	_, err = db.Exec("CREATE TABLE IF NOT EXISTS world2.city AS SELECT * FROM world.city")
+	_, err = db.Exec("CREATE TABLE IF NOT EXISTS world2.city AS SELECT * FROM world.city") //nolint:unqueryvet
 	require.NoError(t, err)
 
 	query := "SELECT /* AllCities controller='test' */ * FROM city"
@@ -266,7 +266,9 @@ func prepareDBCopy(t *testing.T, db *reform.DB) {
 
 func TestPerfSchema(t *testing.T) {
 	sqlDB := tests.OpenTestMySQL(t)
-	defer sqlDB.Close() //nolint:errcheck
+	t.Cleanup(func() {
+		assert.NoError(t, sqlDB.Close())
+	})
 	db := reform.NewDB(sqlDB, mysql.Dialect, reform.NewPrintfLogger(t.Logf))
 
 	updateQuery := fmt.Sprintf("UPDATE /* %s */ ", queryTag)
@@ -283,68 +285,85 @@ func TestPerfSchema(t *testing.T) {
 	var rowsExamined float32
 	mySQLVersion, mySQLVendor, _ := version.GetMySQLVersion(t.Context(), db.WithTag("pmm-agent-tests:MySQLVersion"))
 	t.Logf("MySQL version: %s, vendor: %s", mySQLVersion, mySQLVendor)
+	// MySQL 8.0 and newer, including calendar-versioned releases (26.7 and newer).
+	mySQL8Plus := mySQLVendor != version.MariaDBVendor && mySQLVersion.Float() >= 8.0
 	var digests map[string]string // digest_text/fingerprint to digest/query_id
-	switch fmt.Sprintf("%s-%s", mySQLVersion, mySQLVendor) {
-	case "5.6-oracle":
+	versionVendor := fmt.Sprintf("%s-%s", mySQLVersion, mySQLVendor)
+	switch {
+	case versionVendor == "5.6-oracle":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "192ad18c482d389f36ebb0aa58311236",
 			"SELECT * FROM `city`": "cf5d7abca54943b1aa9e126c85a7d020",
 		}
-	case "5.7-oracle":
+	case versionVendor == "5.7-oracle":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "52f680b0d3b57c2fa381f52038754db4",
 			"SELECT * FROM `city`": "05292e6e5fb868ce2864918d5e934cb3",
 		}
 
-	case "5.6-percona":
+	case versionVendor == "5.6-percona":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "d8dc769e3126abd5578679f520bad1a5",
 			"SELECT * FROM `city`": "6d3c8e264bfdd0ce5d3c81d481148a9c",
 		}
-	case "5.7-percona":
+	case versionVendor == "5.7-percona":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "049a1b20acee144f86b9a1e4aca398d6",
 			"SELECT * FROM `city`": "9c799bdb2460f79b3423b77cd10403da",
 		}
 
-	case "8.0-oracle", "8.0-percona", "8.4-oracle", "9.0-oracle", "9.1-oracle", "9.2-oracle", "9.3-oracle", "9.4-oracle", "9.5-oracle", "9.6-oracle", "9.7-oracle":
+	// These versions use SHA-256 digests.
+	case mySQL8Plus:
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "0b1b1c39d4ee2dda7df2a532d0a23406d86bd34e2cd7f22e3f7e9dedadff9b69",
 			"SELECT * FROM `city`": "950bdc225cf73c9096ba499351ed4376f4526abad3d8ceabc168b6b28cfc9eab",
 		}
 		rowsExamined = 1
 
-	case "10.2-mariadb":
+	case versionVendor == "10.2-mariadb":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "fe8d67e28d171893e1b33b179394e592",
 			"SELECT * FROM `city`": "7e30fa1763d6d9aa88f359236cedaa78",
 		}
 
-	case "10.3-mariadb":
+	case versionVendor == "10.3-mariadb":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "b0062e3bc75dd6e57cdc90696ba47688",
 			"SELECT * FROM `city`": "f4c92872bdf2de2331aae63a94b51a83",
 		}
 
-	case "10.4-mariadb":
+	case versionVendor == "10.4-mariadb":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "0a01e0e8325cdd1db9a0746270ab8ce9",
 			"SELECT * FROM `city`": "a65e76b1643273fa3206b11c4f4d8739",
 		}
 
-	case "11.2-mariadb":
+	case versionVendor == "11.2-mariadb":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "ffbde6c4dfda8dff9a4fefd7e8ed648f",
 			"SELECT * FROM `city`": "d0f2ac0577a44d383c5c0480a420caeb",
 		}
 
-	case "11.4-mariadb":
+	case versionVendor == "11.4-mariadb":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "860792b8f3d058489b287e30ccf3beae",
 			"SELECT * FROM `city`": "457a868ea48e4571327914f2831d62f5",
 		}
 
-	case "11.5-mariadb":
+		// MariaDB 11.4.14 changed the statement digests.
+		var serverVersion string
+		require.NoError(t, db.QueryRow("SELECT VERSION()").Scan(&serverVersion))
+		var patch int
+		_, err = fmt.Sscanf(serverVersion, "11.4.%d", &patch)
+		require.NoError(t, err)
+		if patch >= 14 {
+			digests = map[string]string{
+				"SELECT `sleep` (?)":   "59a5ea0349cfcc06c454fd247a4bbc4b",
+				"SELECT * FROM `city`": "2e29c1c2ca03addec34d80cac0791c28",
+			}
+		}
+
+	case versionVendor == "11.5-mariadb":
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "860792b8f3d058489b287e30ccf3beae",
 			"SELECT * FROM `city`": "457a868ea48e4571327914f2831d62f5",
@@ -538,10 +557,8 @@ func TestPerfSchema(t *testing.T) {
 
 		require.NoError(t, m.refreshHistoryCache(t.Context()))
 		var example string
-		isTruncated := true
-		if mySQLVendor != version.MariaDBVendor && mySQLVersion.Float() >= 8.0 {
-			isTruncated = false
-		}
+		isTruncated := !mySQL8Plus
+
 		switch {
 		// Perf schema truncates queries with non-utf8 characters.
 		case (mySQLVendor == version.PerconaVendor || mySQLVendor == version.OracleVendor) && mySQLVersion.Float() >= 8.0:
@@ -620,4 +637,20 @@ func TestPerfSchema(t *testing.T) {
 			assert.Empty(t, b.Common.Example)
 		}
 	})
+}
+
+func TestPerfSchemaMakeBucketsSkipsRealTimeAnalyticsQueries(t *testing.T) {
+	t.Parallel()
+
+	// The digest text keeps the tag column but not the comment.
+	const rtaDigest = "SELECT NULL AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id` , `pps` . `PROCESSLIST_ID` AS `conn_id`"
+
+	current := map[string]*eventsStatementsSummaryByDigest{
+		"rta":  {Digest: new("rta"), DigestText: new(rtaDigest), CountStar: 30},
+		"user": {Digest: new("user"), DigestText: new("SELECT `c` FROM `sbtest1` WHERE `id` = ?"), CountStar: 7},
+	}
+
+	actual := makeBuckets(current, map[string]*eventsStatementsSummaryByDigest{}, logrus.WithField("test", t.Name()), truncate.GetDefaultMaxQueryLength())
+	require.Len(t, actual, 1)
+	assert.Equal(t, "user", actual[0].Common.Queryid)
 }

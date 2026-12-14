@@ -18,12 +18,13 @@ package ha
 import (
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/memberlist"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	hav1beta1 "github.com/percona/pmm/api/ha/v1beta1"
+	hav1 "github.com/percona/pmm/api/ha/v1"
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -59,7 +60,7 @@ func TestHAServer_Status(t *testing.T) {
 
 			server := NewHAServer(service)
 
-			resp, err := server.Status(t.Context(), &hav1beta1.StatusRequest{})
+			resp, err := server.Status(t.Context(), &hav1.StatusRequest{})
 
 			require.NoError(t, err)
 			require.NotNil(t, resp)
@@ -79,11 +80,12 @@ func TestHAServer_ListNodes_HADisabled(t *testing.T) {
 
 	server := NewHAServer(service)
 
-	resp, err := server.ListNodes(t.Context(), &hav1beta1.ListNodesRequest{})
+	resp, err := server.ListNodes(t.Context(), &hav1.ListNodesRequest{})
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.Empty(t, resp.Nodes)
+	assert.Equal(t, int32(0), resp.ExpectedNodes)
 }
 
 func TestHAServer_ListNodes_NilMemberlist(t *testing.T) {
@@ -99,11 +101,109 @@ func TestHAServer_ListNodes_NilMemberlist(t *testing.T) {
 
 	server := NewHAServer(service)
 
-	resp, err := server.ListNodes(t.Context(), &hav1beta1.ListNodesRequest{})
+	resp, err := server.ListNodes(t.Context(), &hav1.ListNodesRequest{})
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.Empty(t, resp.Nodes)
+	assert.Equal(t, int32(1), resp.ExpectedNodes)
+}
+
+func TestHAServer_ListNodes_ExpectedNodes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		nodes         []string
+		expectedNodes int32
+	}{
+		{
+			name:          "no peers configured defaults to 1",
+			nodes:         nil,
+			expectedNodes: 1,
+		},
+		{
+			name:          "single peer configured",
+			nodes:         []string{"node-1"},
+			expectedNodes: 1,
+		},
+		{
+			name:          "multiple peers configured",
+			nodes:         []string{"node-1", "node-2", "node-3"},
+			expectedNodes: 3,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			service := &Service{
+				params: &models.HAParams{
+					Enabled: true,
+					Nodes:   tt.nodes,
+				},
+				memberlist: nil,
+				rw:         sync.RWMutex{},
+			}
+
+			server := NewHAServer(service)
+
+			resp, err := server.ListNodes(t.Context(), &hav1.ListNodesRequest{})
+
+			require.NoError(t, err)
+			require.NotNil(t, resp)
+			assert.Empty(t, resp.Nodes)
+			assert.Equal(t, tt.expectedNodes, resp.ExpectedNodes)
+		})
+	}
+}
+
+func TestHAServer_ListNodes_LostVoters(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		left bool
+		want string
+	}{
+		{name: "a failed voter is dead", want: "dead"},
+		{name: "a voter that left is left", left: true, want: "left"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			leader, leaderID, _ := newTestRaftCluster(t, 3)
+			ml := newTestMemberlist(t, leaderID)
+			s := newTestService(leaderID, leader, ml)
+			var lost string
+			for _, id := range raftServerIDs(t, leader) {
+				switch {
+				case id == leaderID:
+				case lost == "":
+					lost = id
+				default:
+					newTestMemberlist(t, id, ml.LocalNode().Address())
+				}
+			}
+			require.Eventually(t, func() bool { return ml.NumMembers() == 2 }, 5*time.Second, 10*time.Millisecond)
+			s.setLeft(lost, tc.left)
+
+			resp, err := NewHAServer(s).ListNodes(t.Context(), &hav1.ListNodesRequest{})
+			require.NoError(t, err)
+
+			statuses := make(map[string]string, len(resp.Nodes))
+			for _, node := range resp.Nodes {
+				statuses[node.NodeName] = node.Status
+				if node.NodeName == leaderID {
+					assert.Equal(t, hav1.NodeRole_NODE_ROLE_LEADER, node.Role)
+				}
+			}
+			assert.Len(t, resp.Nodes, 3)
+			assert.Equal(t, tc.want, statuses[lost])
+			assert.Equal(t, "alive", statuses[leaderID])
+		})
+	}
 }
 
 func TestMemberlistStateToString(t *testing.T) {

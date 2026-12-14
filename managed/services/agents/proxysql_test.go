@@ -40,9 +40,9 @@ func TestProxySQLExporterConfig(t *testing.T) {
 	exporter := &models.Agent{
 		AgentID:         "agent-id",
 		AgentType:       models.ProxySQLExporterType,
-		Username:        new("username"),
-		Password:        new("s3cur3 p@$$w0r4."),
-		AgentPassword:   new("agent-password"),
+		Username:        new(models.AgentUsername("username")),
+		Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
+		AgentPassword:   new(models.AgentAgentPassword("agent-password")),
 		ExporterOptions: models.ExporterOptions{},
 	}
 	actual := proxysqlExporterConfig(node, proxysql, exporter, redactSecrets, pmmAgentVersion)
@@ -58,7 +58,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 			"-web.listen-address=0.0.0.0:{{ .listen_port }}",
 		},
 		Env: []string{
-			"DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:3306)/?timeout=1s",
+			"DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:3306)/?timeout=2s",
 			"HTTP_AUTH=pmm:agent-password",
 		},
 		RedactWords: []string{"s3cur3 p@$$w0r4.", "agent-password"},
@@ -70,22 +70,19 @@ func TestProxySQLExporterConfig(t *testing.T) {
 	t.Run("EmptyPassword", func(t *testing.T) {
 		exporter.Password = nil
 		actual := proxysqlExporterConfig(node, proxysql, exporter, exposeSecrets, pmmAgentVersion)
-		assert.Equal(t, "DATA_SOURCE_NAME=username@tcp(1.2.3.4:3306)/?timeout=1s", actual.Env[0])
+		assert.Equal(t, "DATA_SOURCE_NAME=username@tcp(1.2.3.4:3306)/?timeout=2s", actual.Env[0])
 	})
 
 	t.Run("EmptyUsername", func(t *testing.T) {
 		exporter.Username = nil
 		actual := proxysqlExporterConfig(node, proxysql, exporter, exposeSecrets, pmmAgentVersion)
-		assert.Equal(t, "DATA_SOURCE_NAME=tcp(1.2.3.4:3306)/?timeout=1s", actual.Env[0])
+		assert.Equal(t, "DATA_SOURCE_NAME=tcp(1.2.3.4:3306)/?timeout=2s", actual.Env[0])
 	})
 
 	t.Run("DisabledCollector", func(t *testing.T) {
 		exporter.ExporterOptions.DisabledCollectors = []string{"mysql_connection_list", "stats_memory_metrics"}
 		actual := proxysqlExporterConfig(node, proxysql, exporter, exposeSecrets, pmmAgentVersion)
 		expected := &agentv1.SetStateRequest_AgentProcess{
-			Type:               inventoryv1.AgentType_AGENT_TYPE_PROXYSQL_EXPORTER,
-			TemplateLeftDelim:  "{{",
-			TemplateRightDelim: "}}",
 			Args: []string{
 				"-collect.mysql_connection_pool",
 				"-collect.mysql_status",
@@ -106,8 +103,8 @@ func TestProxySQLExporterConfig(t *testing.T) {
 		exporter := &models.Agent{
 			AgentID:         "agent-id",
 			AgentType:       models.ProxySQLExporterType,
-			Username:        new("username"),
-			Password:        new("s3cur3 p@$$w0r4."),
+			Username:        new(models.AgentUsername("username")),
+			Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			ExporterOptions: models.ExporterOptions{},
 		}
 		actual := proxysqlExporterConfig(node, proxysql, exporter, redactSecrets, pmmAgentVersion)
@@ -124,7 +121,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 				"-web.listen-address=0.0.0.0:{{ .listen_port }}",
 			},
 			Env: []string{
-				"DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:3306)/?timeout=1s",
+				"DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:3306)/?timeout=2s",
 				"HTTP_AUTH=pmm:agent-id",
 			},
 			RedactWords: []string{"s3cur3 p@$$w0r4."},
@@ -147,8 +144,8 @@ func TestProxySQLExporterConfig(t *testing.T) {
 		exporter := &models.Agent{
 			AgentID:         "agent-id",
 			AgentType:       models.ProxySQLExporterType,
-			Username:        new("username"),
-			Password:        new("s3cur3 p@$$w0r4."),
+			Username:        new(models.AgentUsername("username")),
+			Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			ExporterOptions: models.ExporterOptions{},
 		}
 		actual := proxysqlExporterConfig(node, proxysql, exporter, redactSecrets, pmmAgentVersion)
@@ -166,7 +163,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 				"-web.listen-address=0.0.0.0:{{ .listen_port }}",
 			},
 			Env: []string{
-				"DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:3306)/?timeout=1s",
+				"DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:3306)/?timeout=2s",
 				"HTTP_AUTH=pmm:agent-id",
 			},
 			RedactWords: []string{"s3cur3 p@$$w0r4."},

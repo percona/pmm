@@ -18,9 +18,9 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/AlekSi/pointer"
-	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -34,11 +34,12 @@ import (
 )
 
 type actionsServer struct {
-	a  *agents.ActionsService
-	db *reform.DB
-	l  *logrus.Entry
-
 	actionsv1.UnimplementedActionsServiceServer
+
+	a             *agents.ActionsService
+	db            *reform.DB
+	grafanaClient grafanaClient
+	l             *logrus.Entry
 }
 
 var (
@@ -47,14 +48,14 @@ var (
 )
 
 // NewActionsServer creates Management Actions Server.
-func NewActionsServer(a *agents.ActionsService, db *reform.DB) actionsv1.ActionsServiceServer { //nolint:ireturn
+func NewActionsServer(a *agents.ActionsService, db *reform.DB, grafanaClient grafanaClient) actionsv1.ActionsServiceServer { //nolint:ireturn
 	l := logrus.WithField("component", "actions.go")
-	return &actionsServer{a: a, db: db, l: l}
+	return &actionsServer{a: a, db: db, grafanaClient: grafanaClient, l: l}
 }
 
 // GetAction gets an action result.
-func (s *actionsServer) GetAction(ctx context.Context, req *actionsv1.GetActionRequest) (*actionsv1.GetActionResponse, error) { //nolint:revive
-	res, err := models.FindActionResultByID(s.db.Querier, req.ActionId)
+func (s *actionsServer) GetAction(ctx context.Context, req *actionsv1.GetActionRequest) (*actionsv1.GetActionResponse, error) {
+	res, err := models.FindActionResultByID(s.db.WithContext(ctx), req.ActionId)
 	if err != nil {
 		return nil, err
 	}
@@ -66,6 +67,20 @@ func (s *actionsServer) GetAction(ctx context.Context, req *actionsv1.GetActionR
 		Error:      res.Error,
 		Output:     res.Output,
 	}, nil
+}
+
+// requireEditor returns PermissionDenied unless the caller has the Editor role or a higher one.
+func (s *actionsServer) requireEditor(ctx context.Context) error {
+	isEditor, err := s.grafanaClient.IsEditor(ctx)
+	if err != nil {
+		s.l.Warnf("Failed to get the user's role: %s.", err)
+		return status.Error(codes.Internal, "Failed to get the user's role")
+	}
+	if !isEditor {
+		return status.Error(codes.PermissionDenied, "Access denied")
+	}
+
+	return nil
 }
 
 func (s *actionsServer) StartServiceAction(ctx context.Context, req *actionsv1.StartServiceActionRequest) (*actionsv1.StartServiceActionResponse, error) {
@@ -88,14 +103,28 @@ func (s *actionsServer) StartServiceAction(ctx context.Context, req *actionsv1.S
 		return s.StartPostgreSQLShowIndexAction(ctx, req.GetPostgresShowIndex())
 	case *actionsv1.StartServiceActionRequest_MongodbExplain:
 		return s.StartMongoDBExplainAction(ctx, req.GetMongodbExplain())
+	// Percona Toolkit summaries describe the host and its configuration, so unlike
+	// the QAN actions they need the Editor role, as pt-summary on a node does.
 	case *actionsv1.StartServiceActionRequest_PtMongodbSummary:
+		err := s.requireEditor(ctx)
+		if err != nil {
+			return nil, err
+		}
 		return s.StartPTMongoDBSummaryAction(ctx, req.GetPtMongodbSummary())
 	case *actionsv1.StartServiceActionRequest_PtMysqlSummary:
+		err := s.requireEditor(ctx)
+		if err != nil {
+			return nil, err
+		}
 		return s.StartPTMySQLSummaryAction(ctx, req.GetPtMysqlSummary())
 	case *actionsv1.StartServiceActionRequest_PtPostgresSummary:
+		err := s.requireEditor(ctx)
+		if err != nil {
+			return nil, err
+		}
 		return s.StartPTPgSummaryAction(ctx, req.GetPtPostgresSummary())
 	default:
-		return nil, errors.Errorf("invalid request %v", req.GetAction())
+		return nil, fmt.Errorf("invalid request %v", req.GetAction())
 	}
 }
 
@@ -106,7 +135,14 @@ func (s *actionsServer) StartMySQLExplainAction(ctx context.Context, req *action
 		return nil, err
 	}
 
-	agents, err := models.FindAgents(s.db.Querier, models.AgentFilters{ServiceID: req.ServiceId, PMMAgentID: req.PmmAgentId, AgentType: new(models.MySQLdExporterType)}) //nolint:lll
+	agents, err := models.FindAgents(
+		s.db.Querier,
+		models.AgentFilters{
+			ServiceID:  req.ServiceId,
+			PMMAgentID: req.PmmAgentId,
+			AgentType:  new(models.MySQLdExporterType),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -131,15 +167,23 @@ func (s *actionsServer) StartMySQLExplainAction(ctx context.Context, req *action
 }
 
 // StartMySQLExplainJSONAction starts MySQL EXPLAIN Action with JSON output.
-//
-//nolint:lll
-func (s *actionsServer) StartMySQLExplainJSONAction(ctx context.Context, req *actionsv1.StartMySQLExplainJSONActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartMySQLExplainJSONAction(
+	ctx context.Context,
+	req *actionsv1.StartMySQLExplainJSONActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	res, dsn, files, tdp, err := s.prepareServiceActionWithFiles(req.ServiceId, req.PmmAgentId, req.Database)
 	if err != nil {
 		return nil, err
 	}
 
-	agents, err := models.FindAgents(s.db.Querier, models.AgentFilters{ServiceID: req.ServiceId, PMMAgentID: req.PmmAgentId, AgentType: new(models.MySQLdExporterType)})
+	agents, err := models.FindAgents(
+		s.db.Querier,
+		models.AgentFilters{
+			ServiceID:  req.ServiceId,
+			PMMAgentID: req.PmmAgentId,
+			AgentType:  new(models.MySQLdExporterType),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -164,15 +208,23 @@ func (s *actionsServer) StartMySQLExplainJSONAction(ctx context.Context, req *ac
 }
 
 // StartMySQLExplainTraditionalJSONAction starts MySQL EXPLAIN Action with traditional JSON output.
-//
-//nolint:lll
-func (s *actionsServer) StartMySQLExplainTraditionalJSONAction(ctx context.Context, req *actionsv1.StartMySQLExplainTraditionalJSONActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartMySQLExplainTraditionalJSONAction(
+	ctx context.Context,
+	req *actionsv1.StartMySQLExplainTraditionalJSONActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	res, dsn, files, tdp, err := s.prepareServiceActionWithFiles(req.ServiceId, req.PmmAgentId, req.Database)
 	if err != nil {
 		return nil, err
 	}
 
-	agents, err := models.FindAgents(s.db.Querier, models.AgentFilters{ServiceID: req.ServiceId, PMMAgentID: req.PmmAgentId, AgentType: new(models.MySQLdExporterType)})
+	agents, err := models.FindAgents(
+		s.db.Querier,
+		models.AgentFilters{
+			ServiceID:  req.ServiceId,
+			PMMAgentID: req.PmmAgentId,
+			AgentType:  new(models.MySQLdExporterType),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -197,15 +249,23 @@ func (s *actionsServer) StartMySQLExplainTraditionalJSONAction(ctx context.Conte
 }
 
 // StartMySQLShowCreateTableAction starts MySQL SHOW CREATE TABLE Action.
-//
-//nolint:lll
-func (s *actionsServer) StartMySQLShowCreateTableAction(ctx context.Context, req *actionsv1.StartMySQLShowCreateTableActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartMySQLShowCreateTableAction(
+	ctx context.Context,
+	req *actionsv1.StartMySQLShowCreateTableActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	res, dsn, files, tdp, err := s.prepareServiceActionWithFiles(req.ServiceId, req.PmmAgentId, req.Database)
 	if err != nil {
 		return nil, err
 	}
 
-	agents, err := models.FindAgents(s.db.Querier, models.AgentFilters{ServiceID: req.ServiceId, PMMAgentID: req.PmmAgentId, AgentType: new(models.MySQLdExporterType)})
+	agents, err := models.FindAgents(
+		s.db.Querier,
+		models.AgentFilters{
+			ServiceID:  req.ServiceId,
+			PMMAgentID: req.PmmAgentId,
+			AgentType:  new(models.MySQLdExporterType),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -229,15 +289,23 @@ func (s *actionsServer) StartMySQLShowCreateTableAction(ctx context.Context, req
 }
 
 // StartMySQLShowTableStatusAction starts MySQL SHOW TABLE STATUS Action.
-//
-//nolint:lll
-func (s *actionsServer) StartMySQLShowTableStatusAction(ctx context.Context, req *actionsv1.StartMySQLShowTableStatusActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartMySQLShowTableStatusAction(
+	ctx context.Context,
+	req *actionsv1.StartMySQLShowTableStatusActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	res, dsn, files, tdp, err := s.prepareServiceActionWithFiles(req.ServiceId, req.PmmAgentId, req.Database)
 	if err != nil {
 		return nil, err
 	}
 
-	agents, err := models.FindAgents(s.db.Querier, models.AgentFilters{ServiceID: req.ServiceId, PMMAgentID: req.PmmAgentId, AgentType: new(models.MySQLdExporterType)})
+	agents, err := models.FindAgents(
+		s.db.Querier,
+		models.AgentFilters{
+			ServiceID:  req.ServiceId,
+			PMMAgentID: req.PmmAgentId,
+			AgentType:  new(models.MySQLdExporterType),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -261,15 +329,23 @@ func (s *actionsServer) StartMySQLShowTableStatusAction(ctx context.Context, req
 }
 
 // StartMySQLShowIndexAction starts MySQL SHOW INDEX Action.
-//
-//nolint:lll
-func (s *actionsServer) StartMySQLShowIndexAction(ctx context.Context, req *actionsv1.StartMySQLShowIndexActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartMySQLShowIndexAction(
+	ctx context.Context,
+	req *actionsv1.StartMySQLShowIndexActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	res, dsn, files, tdp, err := s.prepareServiceActionWithFiles(req.ServiceId, req.PmmAgentId, req.Database)
 	if err != nil {
 		return nil, err
 	}
 
-	agents, err := models.FindAgents(s.db.Querier, models.AgentFilters{ServiceID: req.ServiceId, PMMAgentID: req.PmmAgentId, AgentType: new(models.MySQLdExporterType)})
+	agents, err := models.FindAgents(
+		s.db.Querier,
+		models.AgentFilters{
+			ServiceID:  req.ServiceId,
+			PMMAgentID: req.PmmAgentId,
+			AgentType:  new(models.MySQLdExporterType),
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -293,9 +369,10 @@ func (s *actionsServer) StartMySQLShowIndexAction(ctx context.Context, req *acti
 }
 
 // StartPostgreSQLShowCreateTableAction starts PostgreSQL SHOW CREATE TABLE Action.
-//
-//nolint:lll
-func (s *actionsServer) StartPostgreSQLShowCreateTableAction(ctx context.Context, req *actionsv1.StartPostgreSQLShowCreateTableActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartPostgreSQLShowCreateTableAction(
+	ctx context.Context,
+	req *actionsv1.StartPostgreSQLShowCreateTableActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	res, dsn, err := s.prepareServiceAction(req.ServiceId, req.PmmAgentId, req.Database)
 	if err != nil {
 		return nil, err
@@ -317,9 +394,10 @@ func (s *actionsServer) StartPostgreSQLShowCreateTableAction(ctx context.Context
 }
 
 // StartPostgreSQLShowIndexAction starts PostgreSQL SHOW INDEX Action.
-//
-//nolint:lll
-func (s *actionsServer) StartPostgreSQLShowIndexAction(ctx context.Context, req *actionsv1.StartPostgreSQLShowIndexActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartPostgreSQLShowIndexAction(
+	ctx context.Context,
+	req *actionsv1.StartPostgreSQLShowIndexActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	res, dsn, err := s.prepareServiceAction(req.ServiceId, req.PmmAgentId, req.Database)
 	if err != nil {
 		return nil, err
@@ -457,7 +535,7 @@ func (s *actionsServer) StartPTPgSummaryAction(ctx context.Context, req *actions
 	}
 
 	err = s.a.StartPTPgSummaryAction(ctx, res.ID, pmmAgentID, pointer.GetString(service.Address), pointer.GetUint16(service.Port),
-		pointer.GetString(postgresExporters[0].Username), pointer.GetString(postgresExporters[0].Password))
+		postgresExporters[0].Username.Reveal(), postgresExporters[0].Password.Reveal(), postgresExporters[0].TLS)
 	if err != nil {
 		return nil, err
 	}
@@ -473,9 +551,10 @@ func (s *actionsServer) StartPTPgSummaryAction(ctx context.Context, req *actions
 }
 
 // StartPTMongoDBSummaryAction starts pt-mongodb-summary action and returns the pointer to the response message.
-//
-//nolint:lll
-func (s *actionsServer) StartPTMongoDBSummaryAction(ctx context.Context, req *actionsv1.StartPTMongoDBSummaryActionParams) (*actionsv1.StartServiceActionResponse, error) {
+func (s *actionsServer) StartPTMongoDBSummaryAction(
+	ctx context.Context,
+	req *actionsv1.StartPTMongoDBSummaryActionParams,
+) (*actionsv1.StartServiceActionResponse, error) {
 	// Need to get the service id's pointer to retrieve the list of agent pointers therefrom
 	// to get the particular agentID from the request.
 	service, err := models.FindServiceByID(s.db.Querier, req.ServiceId)
@@ -523,7 +602,7 @@ func (s *actionsServer) StartPTMongoDBSummaryAction(ctx context.Context, req *ac
 
 	// Starts the pt-pg-summary with the host address, port, username and password
 	err = s.a.StartPTMongoDBSummaryAction(ctx, res.ID, pmmAgentID, pointer.GetString(service.Address), pointer.GetUint16(service.Port),
-		pointer.GetString(mongoDBExporters[0].Username), pointer.GetString(mongoDBExporters[0].Password))
+		mongoDBExporters[0].Username.Reveal(), mongoDBExporters[0].Password.Reveal())
 	if err != nil {
 		return nil, err
 	}
@@ -595,8 +674,8 @@ func (s *actionsServer) StartPTMySQLSummaryAction(ctx context.Context, req *acti
 	}
 
 	err = s.a.StartPTMySQLSummaryAction(ctx, res.ID, pmmAgentID, pointer.GetString(service.Address), pointer.GetUint16(service.Port),
-		pointer.GetString(service.Socket), pointer.GetString(mysqldExporters[0].Username),
-		pointer.GetString(mysqldExporters[0].Password))
+		pointer.GetString(service.Socket), mysqldExporters[0].Username.Reveal(),
+		mysqldExporters[0].Password.Reveal())
 	if err != nil {
 		return nil, err
 	}
@@ -635,11 +714,13 @@ func (s *actionsServer) prepareServiceAction(serviceID, pmmAgentID, database str
 			return err
 		}
 
-		if pmmAgentID, err = models.FindPmmAgentIDToRunActionOrJob(pmmAgentID, agents); err != nil {
+		pmmAgentID, err = models.FindPmmAgentIDToRunActionOrJob(pmmAgentID, agents)
+		if err != nil {
 			return err
 		}
 
-		if dsn, _, err = models.FindDSNByServiceIDandPMMAgentID(tx.Querier, serviceID, pmmAgentID, database); err != nil {
+		dsn, _, err = models.FindDSNByServiceIDandPMMAgentID(tx.Querier, serviceID, pmmAgentID, database)
+		if err != nil {
 			return err
 		}
 
@@ -652,7 +733,9 @@ func (s *actionsServer) prepareServiceAction(serviceID, pmmAgentID, database str
 	return res, dsn, nil
 }
 
-func (s *actionsServer) prepareServiceActionWithFiles(serviceID, pmmAgentID, database string) (*models.ActionResult, string, map[string]string, *models.DelimiterPair, error) { //nolint:lll
+func (s *actionsServer) prepareServiceActionWithFiles(
+	serviceID, pmmAgentID, database string,
+) (*models.ActionResult, string, map[string]string, *models.DelimiterPair, error) {
 	var res *models.ActionResult
 	var dsn string
 	var files map[string]string
@@ -668,12 +751,14 @@ func (s *actionsServer) prepareServiceActionWithFiles(serviceID, pmmAgentID, dat
 			return err
 		}
 
-		if pmmAgentID, err = models.FindPmmAgentIDToRunActionOrJob(pmmAgentID, pmmAgents); err != nil {
+		pmmAgentID, err = models.FindPmmAgentIDToRunActionOrJob(pmmAgentID, pmmAgents)
+		if err != nil {
 			return err
 		}
 
 		var agent *models.Agent
-		if dsn, agent, err = models.FindDSNByServiceIDandPMMAgentID(tx.Querier, serviceID, pmmAgentID, database); err != nil {
+		dsn, agent, err = models.FindDSNByServiceIDandPMMAgentID(tx.Querier, serviceID, pmmAgentID, database)
+		if err != nil {
 			return err
 		}
 

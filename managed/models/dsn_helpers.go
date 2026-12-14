@@ -56,6 +56,7 @@ func FindDSNByServiceIDandPMMAgentID(q *reform.Querier, serviceID, pmmAgentID, d
 			QANMySQLSlowlogAgentType,
 			QANMySQLPerfSchemaAgentType,
 			MySQLdExporterType,
+			RTAMySQLAgentType,
 		)
 	case PostgreSQLServiceType:
 		agentTypes = append(
@@ -63,6 +64,7 @@ func FindDSNByServiceIDandPMMAgentID(q *reform.Querier, serviceID, pmmAgentID, d
 			QANPostgreSQLPgStatementsAgentType,
 			QANPostgreSQLPgStatMonitorAgentType,
 			PostgresExporterType,
+			RTAPostgreSQLAgentType,
 		)
 		dsnParams.PostgreSQLSupportsSSLSNI, err = IsPostgreSQLSSLSniSupported(q, pmmAgentID)
 		if err != nil {
@@ -92,6 +94,14 @@ func FindDSNByServiceIDandPMMAgentID(q *reform.Querier, serviceID, pmmAgentID, d
 		if len(fexp) == 1 {
 			agent := fexp[0]
 			pmmAgentVersion := ExtractPmmAgentVersionFromAgent(q, agent)
+
+			// Only the exporter agent types searched above use custom dial timeout here.
+			switch agent.AgentType {
+			case MySQLdExporterType, MongoDBExporterType, PostgresExporterType:
+				dsnParams.DialTimeout = agent.EffectiveDialTimeout()
+			default:
+			}
+
 			return agent.DSN(svc, dsnParams, nil, pmmAgentVersion), agent, nil
 		}
 		if len(fexp) > 1 {

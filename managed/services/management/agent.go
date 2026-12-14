@@ -20,7 +20,6 @@ import (
 	"fmt"
 
 	"github.com/AlekSi/pointer"
-	"github.com/pkg/errors"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -145,36 +144,46 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 		return nil, err
 	}
 
+	envVarNames, err := agent.GetEnvironmentVariableNames()
+	if err != nil {
+		return nil, err
+	}
+
 	ua := &managementv1.UniversalAgent{
-		AgentId:            agent.AgentID,
-		AgentType:          string(agent.AgentType),
-		CreatedAt:          timestamppb.New(agent.CreatedAt),
-		CustomLabels:       labels,
-		Disabled:           agent.Disabled,
-		IsConnected:        s.r.IsConnected(agent.AgentID),
-		IsAgentPasswordSet: pointer.GetString(agent.AgentPassword) != "",
-		IsPasswordSet:      pointer.GetString(agent.Password) != "",
-		ListenPort:         uint32(pointer.GetUint16(agent.ListenPort)),
-		LogLevel:           inventoryv1.LogLevelAPIValue(agent.LogLevel),
-		NodeId:             pointer.GetString(agent.NodeID),
-		PmmAgentId:         pointer.GetString(agent.PMMAgentID),
-		ProcessExecPath:    pointer.GetString(agent.ProcessExecPath),
-		RunsOnNodeId:       pointer.GetString(agent.RunsOnNodeID),
-		ServiceId:          pointer.GetString(agent.ServiceID),
-		Status:             agent.Status,
-		Tls:                agent.TLS,
-		TlsSkipVerify:      agent.TLSSkipVerify,
-		Username:           pointer.GetString(agent.Username),
-		UpdatedAt:          timestamppb.New(agent.UpdatedAt),
-		Version:            pointer.GetString(agent.Version),
+		AgentId:                  agent.AgentID,
+		EnvironmentVariableNames: envVarNames,
+		AgentType:                string(agent.AgentType),
+		CreatedAt:                timestamppb.New(agent.CreatedAt),
+		CustomLabels:             labels,
+		Disabled:                 agent.Disabled,
+		IsConnected:              s.r.IsConnected(agent.AgentID),
+		IsAgentPasswordSet:       agent.AgentPassword.Reveal() != "",
+		IsPasswordSet:            agent.Password.Reveal() != "",
+		ListenPort:               uint32(pointer.GetUint16(agent.ListenPort)),
+		LogLevel:                 inventoryv1.LogLevelAPIValue(agent.LogLevel),
+		NodeId:                   pointer.GetString(agent.NodeID),
+		PmmAgentId:               pointer.GetString(agent.PMMAgentID),
+		ProcessExecPath:          pointer.GetString(agent.ProcessExecPath),
+		RunsOnNodeId:             pointer.GetString(agent.RunsOnNodeID),
+		ServiceId:                pointer.GetString(agent.ServiceID),
+		Status:                   agent.Status,
+		Tls:                      agent.TLS,
+		TlsSkipVerify:            agent.TLSSkipVerify,
+		Username:                 agent.Username.Reveal(),
+		UpdatedAt:                timestamppb.New(agent.UpdatedAt),
+		Version:                  pointer.GetString(agent.Version),
 	}
 
 	// Exporter options
 	ua.DisabledCollectors = agent.ExporterOptions.DisabledCollectors
+	ua.EnabledCollectors = agent.ExporterOptions.EnabledCollectors
 	ua.MetricsPath = agent.ExporterOptions.MetricsPath
 	ua.MetricsScheme = agent.ExporterOptions.MetricsScheme
 	ua.PushMetrics = agent.ExporterOptions.PushMetrics
 	ua.ExposeExporter = agent.ExporterOptions.ExposeExporter
+	if agent.ExporterOptions.ConnectionTimeout != nil {
+		ua.ConnectionTimeout = durationpb.New(*agent.ExporterOptions.ConnectionTimeout)
+	}
 
 	// QAN options
 	ua.MaxQueryLength = agent.QANOptions.MaxQueryLength
@@ -198,17 +207,18 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 			SubscriptionId:    agent.AzureOptions.SubscriptionID,
 			ResourceGroup:     agent.AzureOptions.ResourceGroup,
 		}
-	case models.MongoDBExporterType, models.QANMongoDBProfilerAgentType, models.RTAMongoDBAgentType:
+	case models.MongoDBExporterType, models.QANMongoDBProfilerAgentType, models.QANMongoDBMongologAgentType, models.RTAMongoDBAgentType:
 		ua.MongoDbOptions = &managementv1.UniversalAgent_MongoDBOptions{
 			AuthenticationMechanism:            agent.MongoDBOptions.AuthenticationMechanism,
 			AuthenticationDatabase:             agent.MongoDBOptions.AuthenticationDatabase,
 			CollectionsLimit:                   agent.MongoDBOptions.CollectionsLimit,
 			EnableAllCollectors:                agent.MongoDBOptions.EnableAllCollectors,
+			EnableDiagnosticDataHistograms:     agent.MongoDBOptions.EnableDiagnosticDataHistograms,
 			StatsCollections:                   agent.MongoDBOptions.StatsCollections,
 			IsTlsCertificateKeySet:             agent.MongoDBOptions.TLSCertificateKey != "",
 			IsTlsCertificateKeyFilePasswordSet: agent.MongoDBOptions.TLSCertificateKeyFilePassword != "",
 		}
-	case models.MySQLdExporterType, models.QANMySQLSlowlogAgentType, models.QANMySQLPerfSchemaAgentType:
+	case models.MySQLdExporterType, models.QANMySQLSlowlogAgentType, models.QANMySQLPerfSchemaAgentType, models.RTAMySQLAgentType:
 		ua.MysqlOptions = &managementv1.UniversalAgent_MySQLOptions{
 			IsTlsKeySet: agent.MySQLOptions.TLSKey != "",
 		}
@@ -217,7 +227,7 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 		if len(agent.MySQLOptions.ExtraDSNParams) != 0 {
 			ua.MysqlOptions.ExtraDsnParams = agent.MySQLOptions.ExtraDSNParams
 		}
-	case models.PostgresExporterType, models.QANPostgreSQLPgStatementsAgentType, models.QANPostgreSQLPgStatMonitorAgentType:
+	case models.PostgresExporterType, models.QANPostgreSQLPgStatementsAgentType, models.QANPostgreSQLPgStatMonitorAgentType, models.RTAPostgreSQLAgentType:
 		ua.PostgresqlOptions = &managementv1.UniversalAgent_PostgreSQLOptions{
 			IsSslKeySet:            agent.PostgreSQLOptions.SSLKey != "",
 			AutoDiscoveryLimit:     pointer.GetInt32(agent.PostgreSQLOptions.AutoDiscoveryLimit),
@@ -226,6 +236,7 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 	case models.RDSExporterType:
 		ua.IsAwsSecretKeySet = agent.AWSOptions.AWSAccessKey != ""
 		ua.AwsAccessKey = agent.AWSOptions.AWSAccessKey
+		ua.AwsRoleArn = agent.AWSOptions.AWSRoleARN
 		ua.RdsBasicMetricsDisabled = agent.AWSOptions.RDSBasicMetricsDisabled
 		ua.RdsEnhancedMetricsDisabled = agent.AWSOptions.RDSEnhancedMetricsDisabled
 	default:
@@ -270,7 +281,7 @@ func (s *ManagementService) ListAgentVersions(ctx context.Context, _ *management
 
 		serverVersion, err := version.Parse(version.PMMVersion)
 		if err != nil {
-			return errors.Wrap(err, fmt.Sprintf("could not parse the server version: %s", version.PMMVersion))
+			return fmt.Errorf("could not parse the server version '%s': %w", version.PMMVersion, err)
 		}
 
 		for _, agent := range agents {
