@@ -1064,8 +1064,7 @@ type ListInventoryHostsOKBodyHostsItems0ServicesItems0 struct {
 	// The member's replica-set role, unset where OM has none.
 	Role *string `json:"role,omitempty"`
 
-	// The installed MongoDB version, which differs from running_version after an upgrade without a
-	// restart.
+	// The installed MongoDB version, unset until an on-host probe has run.
 	InstalledVersion *string `json:"installed_version,omitempty"`
 
 	// The version the running server reports.

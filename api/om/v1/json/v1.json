@@ -1363,7 +1363,7 @@
                               "x-order": 4
                             },
                             "installed_version": {
-                              "description": "The installed MongoDB version, which differs from running_version after an upgrade without a\nrestart.",
+                              "description": "The installed MongoDB version, unset until an on-host probe has run.",
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 5
@@ -1781,7 +1781,7 @@
                             "x-order": 4
                           },
                           "installed_version": {
-                            "description": "The installed MongoDB version, which differs from running_version after an upgrade without a\nrestart.",
+                            "description": "The installed MongoDB version, unset until an on-host probe has run.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 5
@@ -2871,7 +2871,7 @@
                         "x-order": 4
                       },
                       "installed_version": {
-                        "description": "The installed MongoDB version, which differs from running_version after an upgrade without a\nrestart.",
+                        "description": "The installed MongoDB version, unset until an on-host probe has run.",
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 5
@@ -3077,7 +3077,7 @@
                       "x-order": 4
                     },
                     "installed_version": {
-                      "description": "The installed MongoDB version, which differs from running_version after an upgrade without a\nrestart.",
+                      "description": "The installed MongoDB version, unset until an on-host probe has run.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 5
@@ -3461,7 +3461,7 @@
                                     "x-order": 5
                                   },
                                   "vendor": {
-                                    "description": "MongoDB or Percona.",
+                                    "description": "The MongoDB vendor, e.g. Percona.",
                                     "type": "string",
                                     "x-nullable": true,
                                     "x-order": 6

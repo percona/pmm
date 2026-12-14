@@ -473,7 +473,7 @@ type TopologyService struct {
 	ServiceType *string `protobuf:"bytes,5,opt,name=service_type,json=serviceType,proto3,oneof" json:"service_type,omitempty"`
 	// Running server version.
 	Version *string `protobuf:"bytes,6,opt,name=version,proto3,oneof" json:"version,omitempty"`
-	// MongoDB or Percona.
+	// The MongoDB vendor, e.g. Percona.
 	Vendor *string `protobuf:"bytes,7,opt,name=vendor,proto3,oneof" json:"vendor,omitempty"`
 	// The MongoDB edition, e.g. Community.
 	Edition *string `protobuf:"bytes,8,opt,name=edition,proto3,oneof" json:"edition,omitempty"`
@@ -2009,8 +2009,7 @@ type InventoryService struct {
 	Port *int32 `protobuf:"varint,4,opt,name=port,proto3,oneof" json:"port,omitempty"`
 	// The member's replica-set role, unset where OM has none.
 	Role *string `protobuf:"bytes,5,opt,name=role,proto3,oneof" json:"role,omitempty"`
-	// The installed MongoDB version, which differs from running_version after an upgrade without a
-	// restart.
+	// The installed MongoDB version, unset until an on-host probe has run.
 	InstalledVersion *string `protobuf:"bytes,6,opt,name=installed_version,json=installedVersion,proto3,oneof" json:"installed_version,omitempty"`
 	// The version the running server reports.
 	RunningVersion *string `protobuf:"bytes,7,opt,name=running_version,json=runningVersion,proto3,oneof" json:"running_version,omitempty"`

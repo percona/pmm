@@ -1006,7 +1006,7 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// Running server version.
 	Version *string `json:"version,omitempty"`
 
-	// MongoDB or Percona.
+	// The MongoDB vendor, e.g. Percona.
 	Vendor *string `json:"vendor,omitempty"`
 
 	// The MongoDB edition, e.g. Community.

@@ -60,7 +60,7 @@ message TopologyService {
   optional string service_type = 5;
   // Running server version.
   optional string version = 6;
-  // MongoDB or Percona.
+  // The MongoDB vendor, e.g. Percona.
   optional string vendor = 7;
   // The MongoDB edition, e.g. Community.
   optional string edition = 8;
@@ -355,8 +355,7 @@ message InventoryService {
   // The member's replica-set role, unset where OM has none.
   optional string role = 5;
 
-  // The installed MongoDB version, which differs from running_version after an upgrade without a
-  // restart.
+  // The installed MongoDB version, unset until an on-host probe has run.
   optional string installed_version = 6;
   // The version the running server reports.
   optional string running_version = 7;
