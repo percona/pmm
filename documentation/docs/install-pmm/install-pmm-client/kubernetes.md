@@ -352,7 +352,7 @@ Choose your deployment approach:
         On the first start the Client registers the Node, and adds the MySQL Service once MySQL accepts connections. After the restart it reports that the Node is registered already, and the Service remains.
 
 !!! caution "Recovering a Node after losing the volume"
-    If the PMM Client volume is deleted while the Node still exists in PMM, the Client can't register that Node name again. Add `PMM_AGENT_SETUP_FORCE=1` to the `env` section of the `pmm-client` container for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so remove the variable again afterwards. Taking a name over needs the credentials of a user with the Admin role, because PMM Server refuses it with an enrollment token.
+    If the PMM Client volume is deleted while the Node still exists in PMM, the Client can't register that Node name again. Add `PMM_AGENT_SETUP_FORCE=1` to the `env` section of the `pmm-client` container for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so remove the variable again afterwards. Taking a name over needs Admin credentials, because PMM Server refuses it with an enrollment token.
 
 ## View your monitored node
 

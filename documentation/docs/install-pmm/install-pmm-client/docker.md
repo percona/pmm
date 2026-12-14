@@ -34,6 +34,8 @@ Deploy PMM Client with a fixed node name and a mounted volume for its configurat
 
 PMM supports two authentication methods for registration: service account tokens (recommended) and username/password credentials.
 
+To register without an admin account, pass an [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) in place of the service account token. The container uses it only on its first start, to register its Node.
+
 To deploy and register PMM Client using Docker:
 {.power-number}
 
@@ -136,7 +138,7 @@ To deploy and register PMM Client using Docker:
     If you get `Failed to register pmm-agent on PMM Server: connection refused`, this typically means that the IP address is incorrect or the PMM Server is unreachable.
 
 !!! caution "Recovering a Node after losing the volume"
-    If the volume is deleted while the Node still exists in PMM, the Client cannot register that Node name again and the container exits. Add `-e PMM_AGENT_SETUP_FORCE=1` for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so drop the variable again afterwards.
+    If the volume is deleted while the Node still exists in PMM, the Client cannot register that Node name again and the container exits. Add `-e PMM_AGENT_SETUP_FORCE=1` for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so drop the variable again afterwards. Taking a name over needs Admin credentials, because PMM Server refuses it with an enrollment token.
     
 ## Verify the connection
 

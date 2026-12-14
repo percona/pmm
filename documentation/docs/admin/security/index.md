@@ -109,7 +109,7 @@ pmm-admin config \
 
 PMM Server issues the node its own client token and `pmm-agent` stores that in its configuration file. The enrollment token is not kept on the node and is not what the agent authenticates with afterwards.
 
-An enrollment token can add a node but can't register an existing one again, so PMM Server refuses `--force` and `PMM_AGENT_SETUP_FORCE=1` with it. If you run PMM Client in a container, keep `pmm-agent.yaml` on a persistent volume, so that later starts use the client token. A container that loses the file needs the credentials of a user with the Admin role to register its node again.
+An enrollment token can add a node but can't register an existing one again, so PMM Server refuses `--force` and `PMM_AGENT_SETUP_FORCE=1` with it. If you run PMM Client in a container, keep `pmm-agent.yaml` on a persistent volume, so that later starts use the client token. A container that loses the file needs Admin credentials to register its node again.
 
 ### List and revoke
 
