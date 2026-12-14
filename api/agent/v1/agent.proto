@@ -610,6 +610,32 @@ message StartJobRequest {
     }
   }
 
+  // RunScript runs one program on the host, once. StartJobRequest.job_id is the run's id,
+  // chosen by the caller.
+  message RunScript {
+    // File is written into the run directory before the start.
+    message File {
+      // A name without a path.
+      string name = 1;
+      // Text: valid UTF-8. A string, not bytes: the log redaction covers string fields only.
+      string content = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+      // Owner bits only: 0400, 0500, 0600 or 0700. 0 means 0600.
+      uint32 mode = 3;
+    }
+    // Files to write into the run directory, which is the program's working directory.
+    repeated File files = 1;
+    // The program and its arguments. pmm-agent never passes them through a shell.
+    repeated string command = 2;
+    // Variables added to the fixed environment of the run.
+    map<string, string> env = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+    // How long the run may wait for a free slot before it expires.
+    google.protobuf.Duration start_within = 4;
+    // How much output the run may produce before the rest is dropped.
+    int64 max_output_bytes = 5;
+    // How long the files of the run's output directory are kept after its end.
+    google.protobuf.Duration keep_files_for = 6;
+  }
+
   string job_id = 1;
   // Timeout for the job.
   google.protobuf.Duration timeout = 2;
@@ -618,6 +644,7 @@ message StartJobRequest {
     MySQLRestoreBackup mysql_restore_backup = 12;
     MongoDBBackup mongodb_backup = 13;
     MongoDBRestoreBackup mongodb_restore_backup = 14;
+    RunScript run_script = 15;
   }
 }
 
@@ -659,6 +686,39 @@ message JobResult {
   // MongoDBRestoreBackup contains result for MongoDB restore backup job.
   message MongoDBRestoreBackup {}
 
+  // RunScript contains the result of a run_script job.
+  message RunScript {
+    // Outcome says how the run ended.
+    enum Outcome {
+      OUTCOME_UNSPECIFIED = 0;
+      // Exited with code 0.
+      OUTCOME_SUCCEEDED = 1;
+      // Exited with another code than 0, was killed by a signal pmm-agent did not send, or reached
+      // its time limit. The reason says which.
+      OUTCOME_FAILED = 2;
+      // Stopped on request.
+      OUTCOME_STOPPED = 3;
+      // Waited for a free slot longer than start_within, and never started.
+      OUTCOME_EXPIRED = 4;
+      // The run directory, its files or the process could not be prepared.
+      OUTCOME_PREPARE_FAILED = 5;
+      // pmm-agent was stopping: it ended the run itself, or the run ended by the SIGTERM of that stop.
+      OUTCOME_LOST = 6;
+    }
+    // How the run ended.
+    Outcome outcome = 1;
+    // -1 when the process did not exit by itself, or never started.
+    int32 exit_code = 2;
+    // Why the run ended this way, for a person to read.
+    string reason = 3;
+    // Bytes of the run's output that never reached pmm-managed.
+    int64 dropped_output_bytes = 4;
+    // When the process started. Not set if it never did.
+    google.protobuf.Timestamp started_at = 5;
+    // When the run ended.
+    google.protobuf.Timestamp finished_at = 6;
+  }
+
   string job_id = 1;
   google.protobuf.Timestamp timestamp = 2;
   oneof result {
@@ -667,6 +727,7 @@ message JobResult {
     MySQLRestoreBackup mysql_restore_backup = 13;
     MongoDBBackup mongodb_backup = 14;
     MongoDBRestoreBackup mongodb_restore_backup = 15;
+    RunScript run_script = 16;
   }
 }
 
@@ -684,13 +745,129 @@ message JobProgress {
     string data = 2;
     bool done = 3;
   }
+
+  // RunScript contains the progress of a run_script job: its start and its output.
+  message RunScript {
+    // Stream is the output stream a chunk was read from.
+    enum Stream {
+      STREAM_UNSPECIFIED = 0;
+      STREAM_STDOUT = 1;
+      STREAM_STDERR = 2;
+    }
+    // Chunk is one piece of the run's output.
+    message Chunk {
+      // Counts up from 0 per run, over both streams.
+      uint32 chunk_id = 1;
+      // The stream the data was read from.
+      Stream stream = 2;
+      // The output, as valid UTF-8 without NUL bytes.
+      string data = 3;
+      // Bytes of this run's output that were dropped between the previous chunk and this one.
+      int64 dropped_before = 4;
+    }
+    // The process is running.
+    bool started = 1;
+    // Output of the run, in the order it was read.
+    repeated Chunk logs = 2;
+  }
+
   string job_id = 1;
   google.protobuf.Timestamp timestamp = 2;
   oneof result {
     MySQLBackup mysql_backup = 11;
     MySQLRestoreBackup mysql_restore_backup = 12;
     Logs logs = 20;
+    RunScript run_script = 21;
   }
+}
+
+// JobMessagesRequest is an AgentMessage: a batch of run_script progress and results. pmm-managed answers it.
+message JobMessagesRequest {
+  // Message is one item of the batch.
+  message Message {
+    oneof message {
+      JobProgress progress = 1;
+      JobResult result = 2;
+    }
+  }
+  // The items, in the order pmm-agent produced them.
+  repeated Message messages = 1;
+}
+
+// JobMessagesResponse is a ServerMessage: one answer per item of the request.
+message JobMessagesResponse {
+  // Answer says what pmm-managed did with one item.
+  enum Answer {
+    // No answer: pmm-agent sends the item again.
+    ANSWER_UNSPECIFIED = 0;
+    // The item is stored; pmm-agent drops it.
+    ANSWER_STORED = 1;
+    // The item is not stored and will not be; pmm-agent drops it.
+    ANSWER_DISCARDED = 2;
+  }
+  // In the order of JobMessagesRequest.messages. A missing tail means no answer.
+  repeated Answer answers = 1;
+}
+
+// ListRunsRequest is a ServerMessage asking for every run pmm-agent knows.
+message ListRunsRequest {}
+
+// ListRunsResponse is an AgentMessage for ListRunsRequest.
+message ListRunsResponse {
+  // Phase says how far a run has come.
+  enum Phase {
+    PHASE_UNSPECIFIED = 0;
+    // Accepted, and waiting for a free slot.
+    PHASE_WAITING = 1;
+    // The process is running.
+    PHASE_RUNNING = 2;
+    // Finished; the result is not answered yet.
+    PHASE_DELIVERING = 3;
+  }
+  // Run is one run pmm-agent knows.
+  message Run {
+    // The run's id, as StartJobRequest.job_id gave it.
+    string job_id = 1;
+    // How far the run has come.
+    Phase phase = 2;
+  }
+  // Every run pmm-agent knows.
+  repeated Run runs = 1;
+  // The OS user pmm-agent runs as.
+  string user = 2;
+  // Script runs are enabled on this host.
+  bool enabled = 3;
+}
+
+// ReadRunFileRequest is a ServerMessage: list the output directory of a run, or read one file of it.
+message ReadRunFileRequest {
+  // The run's id.
+  string job_id = 1;
+  // The file's name, without a path. Empty lists the directory.
+  string name = 2;
+  // Where in the file to start reading.
+  int64 offset = 3;
+  // At most 2 MiB; 0 means 2 MiB.
+  int64 length = 4;
+}
+
+// ReadRunFileResponse is an AgentMessage for ReadRunFileRequest.
+message ReadRunFileResponse {
+  // File is one entry of the output directory.
+  message File {
+    // The file's name, without a path.
+    string name = 1;
+    // The file's size in bytes.
+    int64 size = 2;
+  }
+  // Why the read failed. Empty when it did not.
+  string error = 1;
+  // The bytes read. Not set when the directory was listed.
+  bytes data = 2;
+  // Size of the whole file.
+  int64 size = 3;
+  // The entries of the directory. Set only when it was listed.
+  repeated File files = 4;
 }
 
 // GetVersionsRequest represents a request for version retrieving of different software.
@@ -754,6 +931,7 @@ message AgentMessage {
     ActionResultRequest action_result = 5;
     JobResult job_result = 16;
     JobProgress job_progress = 17;
+    JobMessagesRequest job_messages = 23;
     // responses from agent
     Pong pong = 8;
     SetStateResponse set_state = 9;
@@ -767,6 +945,8 @@ message AgentMessage {
     PBMSwitchPITRResponse pbm_switch_pitr = 19;
     AgentLogsResponse agent_logs = 21;
     ServiceInfoResponse service_info = 22;
+    ListRunsResponse list_runs = 24;
+    ReadRunFileResponse read_run_file = 25;
   }
 }
 
@@ -784,6 +964,7 @@ message ServerMessage {
     StateChangedResponse state_changed = 3;
     QANCollectResponse qan_collect = 4;
     ActionResultResponse action_result = 5;
+    JobMessagesResponse job_messages = 21;
     // requests from server
     Ping ping = 8;
     SetStateRequest set_state = 9;
@@ -797,6 +978,8 @@ message ServerMessage {
     PBMSwitchPITRRequest pbm_switch_pitr = 17;
     AgentLogsRequest agent_logs = 19;
     ServiceInfoRequest service_info = 20;
+    ListRunsRequest list_runs = 22;
+    ReadRunFileRequest read_run_file = 23;
   }
 }
 

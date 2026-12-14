@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/testing/protocmp"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -391,6 +392,44 @@ func TestRedactMessage(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRedactRunScript(t *testing.T) {
+	t.Parallel()
+
+	const (
+		envSecret  = "env-secret-value"
+		fileSecret = "file-secret-content"
+	)
+	msg := &agentv1.ServerMessage{
+		Id: 7,
+		Payload: &agentv1.ServerMessage_StartJob{
+			StartJob: &agentv1.StartJobRequest{
+				JobId: "run-1",
+				Job: &agentv1.StartJobRequest_RunScript_{
+					RunScript: &agentv1.StartJobRequest_RunScript{
+						Files:   []*agentv1.StartJobRequest_RunScript_File{{Name: "credentials.cnf", Content: fileSecret}},
+						Command: []string{"sh", "wrapper.sh"},
+						Env:     map[string]string{"DB_PASSWORD": envSecret},
+					},
+				},
+			},
+		},
+	}
+
+	text := prototext.Format(RedactMessage(msg))
+
+	assert.NotContains(t, text, envSecret)
+	assert.NotContains(t, text, fileSecret)
+	assert.Contains(t, text, "DB_PASSWORD")
+	assert.Contains(t, text, "credentials.cnf")
+	assert.Contains(t, text, "wrapper.sh")
+	assert.Contains(t, text, `"sh"`)
+	assert.Contains(t, text, "run-1")
+
+	runScript := msg.GetStartJob().GetRunScript()
+	assert.Equal(t, envSecret, runScript.GetEnv()["DB_PASSWORD"])
+	assert.Equal(t, fileSecret, runScript.GetFiles()[0].GetContent())
 }
 
 func Test_maskString(t *testing.T) {

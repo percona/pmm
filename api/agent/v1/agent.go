@@ -95,6 +95,11 @@ func (m *JobResult) AgentMessageRequestPayload() isAgentMessage_Payload { //noli
 	return &AgentMessage_JobResult{JobResult: m}
 }
 
+// AgentMessageRequestPayload returns the payload for the AgentMessageRequest.
+func (m *JobMessagesRequest) AgentMessageRequestPayload() isAgentMessage_Payload { //nolint:ireturn
+	return &AgentMessage_JobMessages{JobMessages: m}
+}
+
 // A list of AgentMessage response payloads.
 
 // AgentMessageResponsePayload returns the payload for the AgentMessageResponse.
@@ -167,6 +172,16 @@ func (m *AgentLogsResponse) AgentMessageResponsePayload() isAgentMessage_Payload
 	return &AgentMessage_AgentLogs{AgentLogs: m}
 }
 
+// AgentMessageResponsePayload returns the payload for the AgentMessageResponse.
+func (m *ListRunsResponse) AgentMessageResponsePayload() isAgentMessage_Payload { //nolint:ireturn
+	return &AgentMessage_ListRuns{ListRuns: m}
+}
+
+// AgentMessageResponsePayload returns the payload for the AgentMessageResponse.
+func (m *ReadRunFileResponse) AgentMessageResponsePayload() isAgentMessage_Payload { //nolint:ireturn
+	return &AgentMessage_ReadRunFile{ReadRunFile: m}
+}
+
 // A list of ServerMessage response payloads.
 
 // ServerMessageResponsePayload returns the payload for the ServerMessageResponse.
@@ -187,6 +202,11 @@ func (m *QANCollectResponse) ServerMessageResponsePayload() isServerMessage_Payl
 // ServerMessageResponsePayload returns the payload for the ServerMessageResponse.
 func (m *ActionResultResponse) ServerMessageResponsePayload() isServerMessage_Payload { //nolint:ireturn
 	return &ServerMessage_ActionResult{ActionResult: m}
+}
+
+// ServerMessageResponsePayload returns the payload for the ServerMessageResponse.
+func (m *JobMessagesResponse) ServerMessageResponsePayload() isServerMessage_Payload { //nolint:ireturn
+	return &ServerMessage_JobMessages{JobMessages: m}
 }
 
 // A list of ServerMessage request payloads.
@@ -251,6 +271,16 @@ func (m *ServiceInfoRequest) ServerMessageRequestPayload() isServerMessage_Paylo
 	return &ServerMessage_ServiceInfo{ServiceInfo: m}
 }
 
+// ServerMessageRequestPayload returns the payload for the ServerMessageRequestPayload.
+func (m *ListRunsRequest) ServerMessageRequestPayload() isServerMessage_Payload { //nolint:ireturn
+	return &ServerMessage_ListRuns{ListRuns: m}
+}
+
+// ServerMessageRequestPayload returns the payload for the ServerMessageRequestPayload.
+func (m *ReadRunFileRequest) ServerMessageRequestPayload() isServerMessage_Payload { //nolint:ireturn
+	return &ServerMessage_ReadRunFile{ReadRunFile: m}
+}
+
 // in alphabetical order.
 func (*ActionResultRequest) sealed()     {}
 func (*ActionResultResponse) sealed()    {}
@@ -260,16 +290,22 @@ func (*CheckConnectionRequest) sealed()  {}
 func (*CheckConnectionResponse) sealed() {}
 func (*GetVersionsRequest) sealed()      {}
 func (*GetVersionsResponse) sealed()     {}
+func (*JobMessagesRequest) sealed()      {}
+func (*JobMessagesResponse) sealed()     {}
 func (*JobProgress) sealed()             {}
 func (*JobResult) sealed()               {}
 func (*JobStatusRequest) sealed()        {}
 func (*JobStatusResponse) sealed()       {}
+func (*ListRunsRequest) sealed()         {}
+func (*ListRunsResponse) sealed()        {}
 func (*PBMSwitchPITRRequest) sealed()    {}
 func (*PBMSwitchPITRResponse) sealed()   {}
 func (*Ping) sealed()                    {}
 func (*Pong) sealed()                    {}
 func (*QANCollectRequest) sealed()       {}
 func (*QANCollectResponse) sealed()      {}
+func (*ReadRunFileRequest) sealed()      {}
+func (*ReadRunFileResponse) sealed()     {}
 func (*ServiceInfoRequest) sealed()      {}
 func (*ServiceInfoResponse) sealed()     {}
 func (*SetStateRequest) sealed()         {}
@@ -292,6 +328,7 @@ var (
 	_ AgentRequestPayload = (*StateChangedRequest)(nil)
 	_ AgentRequestPayload = (*QANCollectRequest)(nil)
 	_ AgentRequestPayload = (*ActionResultRequest)(nil)
+	_ AgentRequestPayload = (*JobMessagesRequest)(nil)
 
 	// A list of AgentMessage response payloads.
 	_ AgentResponsePayload = (*Pong)(nil)
@@ -307,12 +344,15 @@ var (
 	_ AgentResponsePayload = (*GetVersionsResponse)(nil)
 	_ AgentResponsePayload = (*AgentLogsResponse)(nil)
 	_ AgentResponsePayload = (*ServiceInfoResponse)(nil)
+	_ AgentResponsePayload = (*ListRunsResponse)(nil)
+	_ AgentResponsePayload = (*ReadRunFileResponse)(nil)
 
 	// A list of ServerMessage response payloads.
 	_ ServerResponsePayload = (*Pong)(nil)
 	_ ServerResponsePayload = (*StateChangedResponse)(nil)
 	_ ServerResponsePayload = (*QANCollectResponse)(nil)
 	_ ServerResponsePayload = (*ActionResultResponse)(nil)
+	_ ServerResponsePayload = (*JobMessagesResponse)(nil)
 
 	// A list of ServerMessage request payloads.
 	_ ServerRequestPayload = (*Ping)(nil)
@@ -327,6 +367,8 @@ var (
 	_ ServerRequestPayload = (*PBMSwitchPITRRequest)(nil)
 	_ ServerRequestPayload = (*AgentLogsRequest)(nil)
 	_ ServerRequestPayload = (*ServiceInfoRequest)(nil)
+	_ ServerRequestPayload = (*ListRunsRequest)(nil)
+	_ ServerRequestPayload = (*ReadRunFileRequest)(nil)
 )
 
 //go-sumtype:decl AgentParams

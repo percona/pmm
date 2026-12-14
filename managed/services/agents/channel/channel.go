@@ -289,6 +289,11 @@ func (c *Channel) runReceiver() {
 				ID:      msg.Id,
 				Payload: p.ActionResult,
 			}
+		case *agentv1.AgentMessage_JobMessages:
+			c.requests <- &AgentRequest{
+				ID:      msg.Id,
+				Payload: p.JobMessages,
+			}
 
 		// simple messages
 		case *agentv1.AgentMessage_JobResult:
@@ -327,6 +332,10 @@ func (c *Channel) runReceiver() {
 			c.publish(msg.Id, msg.Status, p.AgentLogs)
 		case *agentv1.AgentMessage_ServiceInfo:
 			c.publish(msg.Id, msg.Status, p.ServiceInfo)
+		case *agentv1.AgentMessage_ListRuns:
+			c.publish(msg.Id, msg.Status, p.ListRuns)
+		case *agentv1.AgentMessage_ReadRunFile:
+			c.publish(msg.Id, msg.Status, p.ReadRunFile)
 
 		case nil:
 			c.cancel(msg.Id, fmt.Errorf("unimplemented: failed to handle received message %s", msg))

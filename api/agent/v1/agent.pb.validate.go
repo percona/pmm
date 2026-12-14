@@ -5171,6 +5171,47 @@ func (m *StartJobRequest) validate(all bool) error {
 			}
 		}
 
+	case *StartJobRequest_RunScript_:
+		if v == nil {
+			err := StartJobRequestValidationError{
+				field:  "Job",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetRunScript()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StartJobRequestValidationError{
+						field:  "RunScript",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StartJobRequestValidationError{
+						field:  "RunScript",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetRunScript()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StartJobRequestValidationError{
+					field:  "RunScript",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
 	default:
 		_ = v // ensures v is used
 	}
@@ -5816,6 +5857,47 @@ func (m *JobResult) validate(all bool) error {
 			}
 		}
 
+	case *JobResult_RunScript_:
+		if v == nil {
+			err := JobResultValidationError{
+				field:  "Result",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetRunScript()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, JobResultValidationError{
+						field:  "RunScript",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, JobResultValidationError{
+						field:  "RunScript",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetRunScript()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return JobResultValidationError{
+					field:  "RunScript",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
 	default:
 		_ = v // ensures v is used
 	}
@@ -6074,6 +6156,47 @@ func (m *JobProgress) validate(all bool) error {
 			}
 		}
 
+	case *JobProgress_RunScript_:
+		if v == nil {
+			err := JobProgressValidationError{
+				field:  "Result",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetRunScript()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, JobProgressValidationError{
+						field:  "RunScript",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, JobProgressValidationError{
+						field:  "RunScript",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetRunScript()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return JobProgressValidationError{
+					field:  "RunScript",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
 	default:
 		_ = v // ensures v is used
 	}
@@ -6154,6 +6277,734 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = JobProgressValidationError{}
+
+// Validate checks the field values on JobMessagesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *JobMessagesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on JobMessagesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// JobMessagesRequestMultiError, or nil if none found.
+func (m *JobMessagesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *JobMessagesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetMessages() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, JobMessagesRequestValidationError{
+						field:  fmt.Sprintf("Messages[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, JobMessagesRequestValidationError{
+						field:  fmt.Sprintf("Messages[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return JobMessagesRequestValidationError{
+					field:  fmt.Sprintf("Messages[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return JobMessagesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// JobMessagesRequestMultiError is an error wrapping multiple validation errors
+// returned by JobMessagesRequest.ValidateAll() if the designated constraints
+// aren't met.
+type JobMessagesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m JobMessagesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m JobMessagesRequestMultiError) AllErrors() []error { return m }
+
+// JobMessagesRequestValidationError is the validation error returned by
+// JobMessagesRequest.Validate if the designated constraints aren't met.
+type JobMessagesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e JobMessagesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e JobMessagesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e JobMessagesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e JobMessagesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e JobMessagesRequestValidationError) ErrorName() string {
+	return "JobMessagesRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e JobMessagesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sJobMessagesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = JobMessagesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = JobMessagesRequestValidationError{}
+
+// Validate checks the field values on JobMessagesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *JobMessagesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on JobMessagesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// JobMessagesResponseMultiError, or nil if none found.
+func (m *JobMessagesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *JobMessagesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return JobMessagesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// JobMessagesResponseMultiError is an error wrapping multiple validation
+// errors returned by JobMessagesResponse.ValidateAll() if the designated
+// constraints aren't met.
+type JobMessagesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m JobMessagesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m JobMessagesResponseMultiError) AllErrors() []error { return m }
+
+// JobMessagesResponseValidationError is the validation error returned by
+// JobMessagesResponse.Validate if the designated constraints aren't met.
+type JobMessagesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e JobMessagesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e JobMessagesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e JobMessagesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e JobMessagesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e JobMessagesResponseValidationError) ErrorName() string {
+	return "JobMessagesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e JobMessagesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sJobMessagesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = JobMessagesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = JobMessagesResponseValidationError{}
+
+// Validate checks the field values on ListRunsRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ListRunsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListRunsRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListRunsRequestMultiError, or nil if none found.
+func (m *ListRunsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListRunsRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return ListRunsRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListRunsRequestMultiError is an error wrapping multiple validation errors
+// returned by ListRunsRequest.ValidateAll() if the designated constraints
+// aren't met.
+type ListRunsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListRunsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListRunsRequestMultiError) AllErrors() []error { return m }
+
+// ListRunsRequestValidationError is the validation error returned by
+// ListRunsRequest.Validate if the designated constraints aren't met.
+type ListRunsRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListRunsRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListRunsRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListRunsRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListRunsRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListRunsRequestValidationError) ErrorName() string { return "ListRunsRequestValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ListRunsRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListRunsRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListRunsRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListRunsRequestValidationError{}
+
+// Validate checks the field values on ListRunsResponse with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ListRunsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListRunsResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListRunsResponseMultiError, or nil if none found.
+func (m *ListRunsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListRunsResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetRuns() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListRunsResponseValidationError{
+						field:  fmt.Sprintf("Runs[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListRunsResponseValidationError{
+						field:  fmt.Sprintf("Runs[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListRunsResponseValidationError{
+					field:  fmt.Sprintf("Runs[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for User
+
+	// no validation rules for Enabled
+
+	if len(errors) > 0 {
+		return ListRunsResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListRunsResponseMultiError is an error wrapping multiple validation errors
+// returned by ListRunsResponse.ValidateAll() if the designated constraints
+// aren't met.
+type ListRunsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListRunsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListRunsResponseMultiError) AllErrors() []error { return m }
+
+// ListRunsResponseValidationError is the validation error returned by
+// ListRunsResponse.Validate if the designated constraints aren't met.
+type ListRunsResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListRunsResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListRunsResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListRunsResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListRunsResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListRunsResponseValidationError) ErrorName() string { return "ListRunsResponseValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ListRunsResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListRunsResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListRunsResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListRunsResponseValidationError{}
+
+// Validate checks the field values on ReadRunFileRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ReadRunFileRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ReadRunFileRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ReadRunFileRequestMultiError, or nil if none found.
+func (m *ReadRunFileRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ReadRunFileRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for JobId
+
+	// no validation rules for Name
+
+	// no validation rules for Offset
+
+	// no validation rules for Length
+
+	if len(errors) > 0 {
+		return ReadRunFileRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ReadRunFileRequestMultiError is an error wrapping multiple validation errors
+// returned by ReadRunFileRequest.ValidateAll() if the designated constraints
+// aren't met.
+type ReadRunFileRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ReadRunFileRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ReadRunFileRequestMultiError) AllErrors() []error { return m }
+
+// ReadRunFileRequestValidationError is the validation error returned by
+// ReadRunFileRequest.Validate if the designated constraints aren't met.
+type ReadRunFileRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ReadRunFileRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ReadRunFileRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ReadRunFileRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ReadRunFileRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ReadRunFileRequestValidationError) ErrorName() string {
+	return "ReadRunFileRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ReadRunFileRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sReadRunFileRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ReadRunFileRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ReadRunFileRequestValidationError{}
+
+// Validate checks the field values on ReadRunFileResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ReadRunFileResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ReadRunFileResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ReadRunFileResponseMultiError, or nil if none found.
+func (m *ReadRunFileResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ReadRunFileResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Error
+
+	// no validation rules for Data
+
+	// no validation rules for Size
+
+	for idx, item := range m.GetFiles() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ReadRunFileResponseValidationError{
+						field:  fmt.Sprintf("Files[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ReadRunFileResponseValidationError{
+						field:  fmt.Sprintf("Files[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ReadRunFileResponseValidationError{
+					field:  fmt.Sprintf("Files[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return ReadRunFileResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ReadRunFileResponseMultiError is an error wrapping multiple validation
+// errors returned by ReadRunFileResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ReadRunFileResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ReadRunFileResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ReadRunFileResponseMultiError) AllErrors() []error { return m }
+
+// ReadRunFileResponseValidationError is the validation error returned by
+// ReadRunFileResponse.Validate if the designated constraints aren't met.
+type ReadRunFileResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ReadRunFileResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ReadRunFileResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ReadRunFileResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ReadRunFileResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ReadRunFileResponseValidationError) ErrorName() string {
+	return "ReadRunFileResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ReadRunFileResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sReadRunFileResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ReadRunFileResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ReadRunFileResponseValidationError{}
 
 // Validate checks the field values on GetVersionsRequest with the rules
 // defined in the proto definition for this message. If any rules are
@@ -6727,6 +7578,47 @@ func (m *AgentMessage) validate(all bool) error {
 			}
 		}
 
+	case *AgentMessage_JobMessages:
+		if v == nil {
+			err := AgentMessageValidationError{
+				field:  "Payload",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetJobMessages()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, AgentMessageValidationError{
+						field:  "JobMessages",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, AgentMessageValidationError{
+						field:  "JobMessages",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetJobMessages()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return AgentMessageValidationError{
+					field:  "JobMessages",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
 	case *AgentMessage_Pong:
 		if v == nil {
 			err := AgentMessageValidationError{
@@ -7219,6 +8111,88 @@ func (m *AgentMessage) validate(all bool) error {
 			}
 		}
 
+	case *AgentMessage_ListRuns:
+		if v == nil {
+			err := AgentMessageValidationError{
+				field:  "Payload",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetListRuns()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, AgentMessageValidationError{
+						field:  "ListRuns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, AgentMessageValidationError{
+						field:  "ListRuns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetListRuns()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return AgentMessageValidationError{
+					field:  "ListRuns",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	case *AgentMessage_ReadRunFile:
+		if v == nil {
+			err := AgentMessageValidationError{
+				field:  "Payload",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetReadRunFile()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, AgentMessageValidationError{
+						field:  "ReadRunFile",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, AgentMessageValidationError{
+						field:  "ReadRunFile",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetReadRunFile()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return AgentMessageValidationError{
+					field:  "ReadRunFile",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
 	default:
 		_ = v // ensures v is used
 	}
@@ -7512,6 +8486,47 @@ func (m *ServerMessage) validate(all bool) error {
 			if err := v.Validate(); err != nil {
 				return ServerMessageValidationError{
 					field:  "ActionResult",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	case *ServerMessage_JobMessages:
+		if v == nil {
+			err := ServerMessageValidationError{
+				field:  "Payload",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetJobMessages()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ServerMessageValidationError{
+						field:  "JobMessages",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ServerMessageValidationError{
+						field:  "JobMessages",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetJobMessages()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ServerMessageValidationError{
+					field:  "JobMessages",
 					reason: "embedded message failed validation",
 					cause:  err,
 				}
@@ -8004,6 +9019,88 @@ func (m *ServerMessage) validate(all bool) error {
 			if err := v.Validate(); err != nil {
 				return ServerMessageValidationError{
 					field:  "ServiceInfo",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	case *ServerMessage_ListRuns:
+		if v == nil {
+			err := ServerMessageValidationError{
+				field:  "Payload",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetListRuns()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ServerMessageValidationError{
+						field:  "ListRuns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ServerMessageValidationError{
+						field:  "ListRuns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetListRuns()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ServerMessageValidationError{
+					field:  "ListRuns",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	case *ServerMessage_ReadRunFile:
+		if v == nil {
+			err := ServerMessageValidationError{
+				field:  "Payload",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetReadRunFile()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ServerMessageValidationError{
+						field:  "ReadRunFile",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ServerMessageValidationError{
+						field:  "ReadRunFile",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetReadRunFile()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ServerMessageValidationError{
+					field:  "ReadRunFile",
 					reason: "embedded message failed validation",
 					cause:  err,
 				}
@@ -12211,6 +13308,313 @@ var _ interface {
 	ErrorName() string
 } = StartJobRequest_MongoDBRestoreBackupValidationError{}
 
+// Validate checks the field values on StartJobRequest_RunScript with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *StartJobRequest_RunScript) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on StartJobRequest_RunScript with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// StartJobRequest_RunScriptMultiError, or nil if none found.
+func (m *StartJobRequest_RunScript) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *StartJobRequest_RunScript) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetFiles() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StartJobRequest_RunScriptValidationError{
+						field:  fmt.Sprintf("Files[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StartJobRequest_RunScriptValidationError{
+						field:  fmt.Sprintf("Files[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StartJobRequest_RunScriptValidationError{
+					field:  fmt.Sprintf("Files[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for Env
+
+	if all {
+		switch v := interface{}(m.GetStartWithin()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, StartJobRequest_RunScriptValidationError{
+					field:  "StartWithin",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, StartJobRequest_RunScriptValidationError{
+					field:  "StartWithin",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStartWithin()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return StartJobRequest_RunScriptValidationError{
+				field:  "StartWithin",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for MaxOutputBytes
+
+	if all {
+		switch v := interface{}(m.GetKeepFilesFor()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, StartJobRequest_RunScriptValidationError{
+					field:  "KeepFilesFor",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, StartJobRequest_RunScriptValidationError{
+					field:  "KeepFilesFor",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetKeepFilesFor()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return StartJobRequest_RunScriptValidationError{
+				field:  "KeepFilesFor",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return StartJobRequest_RunScriptMultiError(errors)
+	}
+
+	return nil
+}
+
+// StartJobRequest_RunScriptMultiError is an error wrapping multiple validation
+// errors returned by StartJobRequest_RunScript.ValidateAll() if the
+// designated constraints aren't met.
+type StartJobRequest_RunScriptMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m StartJobRequest_RunScriptMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m StartJobRequest_RunScriptMultiError) AllErrors() []error { return m }
+
+// StartJobRequest_RunScriptValidationError is the validation error returned by
+// StartJobRequest_RunScript.Validate if the designated constraints aren't met.
+type StartJobRequest_RunScriptValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e StartJobRequest_RunScriptValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e StartJobRequest_RunScriptValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e StartJobRequest_RunScriptValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e StartJobRequest_RunScriptValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e StartJobRequest_RunScriptValidationError) ErrorName() string {
+	return "StartJobRequest_RunScriptValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e StartJobRequest_RunScriptValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sStartJobRequest_RunScript.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = StartJobRequest_RunScriptValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = StartJobRequest_RunScriptValidationError{}
+
+// Validate checks the field values on StartJobRequest_RunScript_File with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *StartJobRequest_RunScript_File) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on StartJobRequest_RunScript_File with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// StartJobRequest_RunScript_FileMultiError, or nil if none found.
+func (m *StartJobRequest_RunScript_File) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *StartJobRequest_RunScript_File) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Name
+
+	// no validation rules for Content
+
+	// no validation rules for Mode
+
+	if len(errors) > 0 {
+		return StartJobRequest_RunScript_FileMultiError(errors)
+	}
+
+	return nil
+}
+
+// StartJobRequest_RunScript_FileMultiError is an error wrapping multiple
+// validation errors returned by StartJobRequest_RunScript_File.ValidateAll()
+// if the designated constraints aren't met.
+type StartJobRequest_RunScript_FileMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m StartJobRequest_RunScript_FileMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m StartJobRequest_RunScript_FileMultiError) AllErrors() []error { return m }
+
+// StartJobRequest_RunScript_FileValidationError is the validation error
+// returned by StartJobRequest_RunScript_File.Validate if the designated
+// constraints aren't met.
+type StartJobRequest_RunScript_FileValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e StartJobRequest_RunScript_FileValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e StartJobRequest_RunScript_FileValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e StartJobRequest_RunScript_FileValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e StartJobRequest_RunScript_FileValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e StartJobRequest_RunScript_FileValidationError) ErrorName() string {
+	return "StartJobRequest_RunScript_FileValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e StartJobRequest_RunScript_FileValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sStartJobRequest_RunScript_File.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = StartJobRequest_RunScript_FileValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = StartJobRequest_RunScript_FileValidationError{}
+
 // Validate checks the field values on JobResult_Error with the rules defined
 // in the proto definition for this message. If any rules are violated, the
 // first error encountered is returned, or nil if there are no violations.
@@ -12783,6 +14187,174 @@ var _ interface {
 	ErrorName() string
 } = JobResult_MongoDBRestoreBackupValidationError{}
 
+// Validate checks the field values on JobResult_RunScript with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *JobResult_RunScript) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on JobResult_RunScript with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// JobResult_RunScriptMultiError, or nil if none found.
+func (m *JobResult_RunScript) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *JobResult_RunScript) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Outcome
+
+	// no validation rules for ExitCode
+
+	// no validation rules for Reason
+
+	// no validation rules for DroppedOutputBytes
+
+	if all {
+		switch v := interface{}(m.GetStartedAt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, JobResult_RunScriptValidationError{
+					field:  "StartedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, JobResult_RunScriptValidationError{
+					field:  "StartedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStartedAt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return JobResult_RunScriptValidationError{
+				field:  "StartedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetFinishedAt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, JobResult_RunScriptValidationError{
+					field:  "FinishedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, JobResult_RunScriptValidationError{
+					field:  "FinishedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetFinishedAt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return JobResult_RunScriptValidationError{
+				field:  "FinishedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return JobResult_RunScriptMultiError(errors)
+	}
+
+	return nil
+}
+
+// JobResult_RunScriptMultiError is an error wrapping multiple validation
+// errors returned by JobResult_RunScript.ValidateAll() if the designated
+// constraints aren't met.
+type JobResult_RunScriptMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m JobResult_RunScriptMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m JobResult_RunScriptMultiError) AllErrors() []error { return m }
+
+// JobResult_RunScriptValidationError is the validation error returned by
+// JobResult_RunScript.Validate if the designated constraints aren't met.
+type JobResult_RunScriptValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e JobResult_RunScriptValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e JobResult_RunScriptValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e JobResult_RunScriptValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e JobResult_RunScriptValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e JobResult_RunScriptValidationError) ErrorName() string {
+	return "JobResult_RunScriptValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e JobResult_RunScriptValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sJobResult_RunScript.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = JobResult_RunScriptValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = JobResult_RunScriptValidationError{}
+
 // Validate checks the field values on JobProgress_MySQLBackup with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -13093,6 +14665,656 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = JobProgress_LogsValidationError{}
+
+// Validate checks the field values on JobProgress_RunScript with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *JobProgress_RunScript) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on JobProgress_RunScript with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// JobProgress_RunScriptMultiError, or nil if none found.
+func (m *JobProgress_RunScript) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *JobProgress_RunScript) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Started
+
+	for idx, item := range m.GetLogs() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, JobProgress_RunScriptValidationError{
+						field:  fmt.Sprintf("Logs[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, JobProgress_RunScriptValidationError{
+						field:  fmt.Sprintf("Logs[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return JobProgress_RunScriptValidationError{
+					field:  fmt.Sprintf("Logs[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return JobProgress_RunScriptMultiError(errors)
+	}
+
+	return nil
+}
+
+// JobProgress_RunScriptMultiError is an error wrapping multiple validation
+// errors returned by JobProgress_RunScript.ValidateAll() if the designated
+// constraints aren't met.
+type JobProgress_RunScriptMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m JobProgress_RunScriptMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m JobProgress_RunScriptMultiError) AllErrors() []error { return m }
+
+// JobProgress_RunScriptValidationError is the validation error returned by
+// JobProgress_RunScript.Validate if the designated constraints aren't met.
+type JobProgress_RunScriptValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e JobProgress_RunScriptValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e JobProgress_RunScriptValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e JobProgress_RunScriptValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e JobProgress_RunScriptValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e JobProgress_RunScriptValidationError) ErrorName() string {
+	return "JobProgress_RunScriptValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e JobProgress_RunScriptValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sJobProgress_RunScript.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = JobProgress_RunScriptValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = JobProgress_RunScriptValidationError{}
+
+// Validate checks the field values on JobProgress_RunScript_Chunk with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *JobProgress_RunScript_Chunk) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on JobProgress_RunScript_Chunk with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// JobProgress_RunScript_ChunkMultiError, or nil if none found.
+func (m *JobProgress_RunScript_Chunk) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *JobProgress_RunScript_Chunk) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for ChunkId
+
+	// no validation rules for Stream
+
+	// no validation rules for Data
+
+	// no validation rules for DroppedBefore
+
+	if len(errors) > 0 {
+		return JobProgress_RunScript_ChunkMultiError(errors)
+	}
+
+	return nil
+}
+
+// JobProgress_RunScript_ChunkMultiError is an error wrapping multiple
+// validation errors returned by JobProgress_RunScript_Chunk.ValidateAll() if
+// the designated constraints aren't met.
+type JobProgress_RunScript_ChunkMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m JobProgress_RunScript_ChunkMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m JobProgress_RunScript_ChunkMultiError) AllErrors() []error { return m }
+
+// JobProgress_RunScript_ChunkValidationError is the validation error returned
+// by JobProgress_RunScript_Chunk.Validate if the designated constraints
+// aren't met.
+type JobProgress_RunScript_ChunkValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e JobProgress_RunScript_ChunkValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e JobProgress_RunScript_ChunkValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e JobProgress_RunScript_ChunkValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e JobProgress_RunScript_ChunkValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e JobProgress_RunScript_ChunkValidationError) ErrorName() string {
+	return "JobProgress_RunScript_ChunkValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e JobProgress_RunScript_ChunkValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sJobProgress_RunScript_Chunk.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = JobProgress_RunScript_ChunkValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = JobProgress_RunScript_ChunkValidationError{}
+
+// Validate checks the field values on JobMessagesRequest_Message with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *JobMessagesRequest_Message) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on JobMessagesRequest_Message with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// JobMessagesRequest_MessageMultiError, or nil if none found.
+func (m *JobMessagesRequest_Message) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *JobMessagesRequest_Message) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	switch v := m.Message.(type) {
+	case *JobMessagesRequest_Message_Progress:
+		if v == nil {
+			err := JobMessagesRequest_MessageValidationError{
+				field:  "Message",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetProgress()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, JobMessagesRequest_MessageValidationError{
+						field:  "Progress",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, JobMessagesRequest_MessageValidationError{
+						field:  "Progress",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetProgress()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return JobMessagesRequest_MessageValidationError{
+					field:  "Progress",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	case *JobMessagesRequest_Message_Result:
+		if v == nil {
+			err := JobMessagesRequest_MessageValidationError{
+				field:  "Message",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetResult()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, JobMessagesRequest_MessageValidationError{
+						field:  "Result",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, JobMessagesRequest_MessageValidationError{
+						field:  "Result",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetResult()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return JobMessagesRequest_MessageValidationError{
+					field:  "Result",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	default:
+		_ = v // ensures v is used
+	}
+
+	if len(errors) > 0 {
+		return JobMessagesRequest_MessageMultiError(errors)
+	}
+
+	return nil
+}
+
+// JobMessagesRequest_MessageMultiError is an error wrapping multiple
+// validation errors returned by JobMessagesRequest_Message.ValidateAll() if
+// the designated constraints aren't met.
+type JobMessagesRequest_MessageMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m JobMessagesRequest_MessageMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m JobMessagesRequest_MessageMultiError) AllErrors() []error { return m }
+
+// JobMessagesRequest_MessageValidationError is the validation error returned
+// by JobMessagesRequest_Message.Validate if the designated constraints aren't met.
+type JobMessagesRequest_MessageValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e JobMessagesRequest_MessageValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e JobMessagesRequest_MessageValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e JobMessagesRequest_MessageValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e JobMessagesRequest_MessageValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e JobMessagesRequest_MessageValidationError) ErrorName() string {
+	return "JobMessagesRequest_MessageValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e JobMessagesRequest_MessageValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sJobMessagesRequest_Message.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = JobMessagesRequest_MessageValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = JobMessagesRequest_MessageValidationError{}
+
+// Validate checks the field values on ListRunsResponse_Run with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListRunsResponse_Run) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListRunsResponse_Run with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListRunsResponse_RunMultiError, or nil if none found.
+func (m *ListRunsResponse_Run) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListRunsResponse_Run) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for JobId
+
+	// no validation rules for Phase
+
+	if len(errors) > 0 {
+		return ListRunsResponse_RunMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListRunsResponse_RunMultiError is an error wrapping multiple validation
+// errors returned by ListRunsResponse_Run.ValidateAll() if the designated
+// constraints aren't met.
+type ListRunsResponse_RunMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListRunsResponse_RunMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListRunsResponse_RunMultiError) AllErrors() []error { return m }
+
+// ListRunsResponse_RunValidationError is the validation error returned by
+// ListRunsResponse_Run.Validate if the designated constraints aren't met.
+type ListRunsResponse_RunValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListRunsResponse_RunValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListRunsResponse_RunValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListRunsResponse_RunValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListRunsResponse_RunValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListRunsResponse_RunValidationError) ErrorName() string {
+	return "ListRunsResponse_RunValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListRunsResponse_RunValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListRunsResponse_Run.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListRunsResponse_RunValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListRunsResponse_RunValidationError{}
+
+// Validate checks the field values on ReadRunFileResponse_File with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ReadRunFileResponse_File) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ReadRunFileResponse_File with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ReadRunFileResponse_FileMultiError, or nil if none found.
+func (m *ReadRunFileResponse_File) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ReadRunFileResponse_File) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Name
+
+	// no validation rules for Size
+
+	if len(errors) > 0 {
+		return ReadRunFileResponse_FileMultiError(errors)
+	}
+
+	return nil
+}
+
+// ReadRunFileResponse_FileMultiError is an error wrapping multiple validation
+// errors returned by ReadRunFileResponse_File.ValidateAll() if the designated
+// constraints aren't met.
+type ReadRunFileResponse_FileMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ReadRunFileResponse_FileMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ReadRunFileResponse_FileMultiError) AllErrors() []error { return m }
+
+// ReadRunFileResponse_FileValidationError is the validation error returned by
+// ReadRunFileResponse_File.Validate if the designated constraints aren't met.
+type ReadRunFileResponse_FileValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ReadRunFileResponse_FileValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ReadRunFileResponse_FileValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ReadRunFileResponse_FileValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ReadRunFileResponse_FileValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ReadRunFileResponse_FileValidationError) ErrorName() string {
+	return "ReadRunFileResponse_FileValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ReadRunFileResponse_FileValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sReadRunFileResponse_File.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ReadRunFileResponse_FileValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ReadRunFileResponse_FileValidationError{}
 
 // Validate checks the field values on GetVersionsRequest_MySQLd with the rules
 // defined in the proto definition for this message. If any rules are

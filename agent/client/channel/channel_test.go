@@ -262,6 +262,126 @@ func TestServerRequest(t *testing.T) {
 	}
 }
 
+func TestServerRequestListRuns(t *testing.T) {
+	connect := func(stream agentv1.AgentService_ConnectServer) error {
+		err := stream.Send(&agentv1.ServerMessage{
+			Id:      1,
+			Payload: (&agentv1.ListRunsRequest{}).ServerMessageRequestPayload(),
+		})
+		require.NoError(t, err)
+
+		msg, err := stream.Recv()
+		require.NoError(t, err)
+		assert.Equal(t, uint32(1), msg.Id)
+		require.NotNil(t, msg.GetListRuns())
+		assert.True(t, msg.GetListRuns().GetEnabled())
+		require.Len(t, msg.GetListRuns().GetRuns(), 1)
+		assert.Equal(t, "run-1", msg.GetListRuns().GetRuns()[0].GetJobId())
+		assert.Equal(t, agentv1.ListRunsResponse_PHASE_WAITING, msg.GetListRuns().GetRuns()[0].GetPhase())
+
+		return nil
+	}
+
+	// EOF = server exits from handler
+	channel, _, teardown := setup(t, connect, io.EOF)
+	t.Cleanup(teardown)
+
+	for req := range channel.Requests() {
+		assert.Equal(t, uint32(1), req.ID)
+		assert.IsType(t, &agentv1.ListRunsRequest{}, req.Payload)
+
+		channel.Send(&AgentResponse{
+			ID: req.ID,
+			Payload: &agentv1.ListRunsResponse{
+				Runs:    []*agentv1.ListRunsResponse_Run{{JobId: "run-1", Phase: agentv1.ListRunsResponse_PHASE_WAITING}},
+				Enabled: true,
+			},
+		})
+	}
+}
+
+func TestServerRequestReadRunFile(t *testing.T) {
+	connect := func(stream agentv1.AgentService_ConnectServer) error {
+		err := stream.Send(&agentv1.ServerMessage{
+			Id:      1,
+			Payload: (&agentv1.ReadRunFileRequest{JobId: "run-1", Name: "report.txt", Length: 5}).ServerMessageRequestPayload(),
+		})
+		require.NoError(t, err)
+
+		msg, err := stream.Recv()
+		require.NoError(t, err)
+		assert.Equal(t, uint32(1), msg.Id)
+		require.NotNil(t, msg.GetReadRunFile())
+		assert.Equal(t, []byte("hello"), msg.GetReadRunFile().GetData())
+		assert.Equal(t, int64(11), msg.GetReadRunFile().GetSize())
+
+		return nil
+	}
+
+	// EOF = server exits from handler
+	channel, _, teardown := setup(t, connect, io.EOF)
+	t.Cleanup(teardown)
+
+	for req := range channel.Requests() {
+		assert.Equal(t, uint32(1), req.ID)
+		require.IsType(t, &agentv1.ReadRunFileRequest{}, req.Payload)
+		readRunFile := req.Payload.(*agentv1.ReadRunFileRequest)
+		assert.Equal(t, "run-1", readRunFile.GetJobId())
+		assert.Equal(t, "report.txt", readRunFile.GetName())
+		assert.Equal(t, int64(5), readRunFile.GetLength())
+
+		channel.Send(&AgentResponse{
+			ID:      req.ID,
+			Payload: &agentv1.ReadRunFileResponse{Data: []byte("hello"), Size: 11},
+		})
+	}
+}
+
+func TestJobMessagesAcknowledged(t *testing.T) {
+	answers := []agentv1.JobMessagesResponse_Answer{
+		agentv1.JobMessagesResponse_ANSWER_STORED,
+		agentv1.JobMessagesResponse_ANSWER_DISCARDED,
+	}
+
+	connect := func(stream agentv1.AgentService_ConnectServer) error {
+		msg, err := stream.Recv()
+		require.NoError(t, err)
+		assert.Equal(t, uint32(1), msg.Id)
+		require.NotNil(t, msg.GetJobMessages())
+		require.Len(t, msg.GetJobMessages().GetMessages(), 2)
+		assert.True(t, msg.GetJobMessages().GetMessages()[0].GetProgress().GetRunScript().GetStarted())
+		assert.Equal(t, agentv1.JobResult_RunScript_OUTCOME_SUCCEEDED, msg.GetJobMessages().GetMessages()[1].GetResult().GetRunScript().GetOutcome())
+
+		err = stream.Send(&agentv1.ServerMessage{
+			Id:      msg.Id,
+			Payload: (&agentv1.JobMessagesResponse{Answers: answers}).ServerMessageResponsePayload(),
+		})
+		require.NoError(t, err)
+
+		return nil
+	}
+
+	// EOF = server exits from handler
+	channel, _, teardown := setup(t, connect, io.EOF)
+	t.Cleanup(teardown)
+
+	resp, err := channel.SendAndWaitResponse(t.Context(), &agentv1.JobMessagesRequest{
+		Messages: []*agentv1.JobMessagesRequest_Message{
+			{Message: &agentv1.JobMessagesRequest_Message_Progress{Progress: &agentv1.JobProgress{
+				JobId:  "run-1",
+				Result: &agentv1.JobProgress_RunScript_{RunScript: &agentv1.JobProgress_RunScript{Started: true}},
+			}}},
+			{Message: &agentv1.JobMessagesRequest_Message_Result{Result: &agentv1.JobResult{
+				JobId:  "run-1",
+				Result: &agentv1.JobResult_RunScript_{RunScript: &agentv1.JobResult_RunScript{Outcome: agentv1.JobResult_RunScript_OUTCOME_SUCCEEDED}},
+			}}},
+		},
+	})
+	require.NoError(t, err)
+	require.IsType(t, &agentv1.JobMessagesResponse{}, resp)
+	assert.Equal(t, answers, resp.(*agentv1.JobMessagesResponse).GetAnswers())
+}
+
 func TestServerPing(t *testing.T) {
 	const count = 50
 

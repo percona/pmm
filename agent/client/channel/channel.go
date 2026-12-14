@@ -419,6 +419,10 @@ func (c *Channel) runReceiver() {
 			req = &ServerRequest{ID: msg.Id, Payload: p.AgentLogs}
 		case *agentv1.ServerMessage_ServiceInfo:
 			req = &ServerRequest{ID: msg.Id, Payload: p.ServiceInfo}
+		case *agentv1.ServerMessage_ListRuns:
+			req = &ServerRequest{ID: msg.Id, Payload: p.ListRuns}
+		case *agentv1.ServerMessage_ReadRunFile:
+			req = &ServerRequest{ID: msg.Id, Payload: p.ReadRunFile}
 
 		// responses
 		case *agentv1.ServerMessage_Pong:
@@ -429,6 +433,8 @@ func (c *Channel) runReceiver() {
 			c.publish(msg.Id, msg.Status, p.QanCollect)
 		case *agentv1.ServerMessage_ActionResult:
 			c.publish(msg.Id, msg.Status, p.ActionResult)
+		case *agentv1.ServerMessage_JobMessages:
+			c.publish(msg.Id, msg.Status, p.JobMessages)
 
 		default:
 			if msg.Status != nil && grpcstatus.FromProto(msg.Status).Code() == codes.Unimplemented {
