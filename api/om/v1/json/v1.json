@@ -52,7 +52,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "The run's status.",
+                        "description": "The run's status, e.g. \"running\" or \"rolled_back\".",
                         "type": "string",
                         "x-order": 1
                       },
@@ -81,7 +81,7 @@
                                     "x-order": 0
                                   },
                                   "status": {
-                                    "description": "The step's status.",
+                                    "description": "The step's status, e.g. \"running\" or \"failed\".",
                                     "type": "string",
                                     "x-order": 1
                                   },
@@ -114,7 +114,7 @@
                                     "x-order": 0
                                   },
                                   "status": {
-                                    "description": "The step's status.",
+                                    "description": "The step's status, e.g. \"running\" or \"failed\".",
                                     "type": "string",
                                     "x-order": 1
                                   },
@@ -135,7 +135,7 @@
                               "x-order": 2
                             },
                             "finalize_steps": {
-                              "description": "This host's post-install steps, dispatched only once every run-level step has\nsucceeded -- e.g. enabling MongoDB authorization once the run's own\ncreate_pmm_monitoring_user step has created the first user. See\nom_bootstrap's own HostBootstrapState doc comment for why these are a\ndistinct phase from `steps` rather than appended to them.\n\nThe last entry, named \"confirm_monitoring\", is PMM's own -- PMM Extensions never\ndispatches it. It stays \"pending\" until the run itself has succeeded, then\n\"running\" until PMM's inventory app notices the registered service, then\n\"succeeded\".",
+                              "description": "This host's post-install steps, ending with PMM's own confirm_monitoring.",
                               "type": "array",
                               "items": {
                                 "description": "BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the\nrun-level steps.",
@@ -147,7 +147,7 @@
                                     "x-order": 0
                                   },
                                   "status": {
-                                    "description": "The step's status.",
+                                    "description": "The step's status, e.g. \"running\" or \"failed\".",
                                     "type": "string",
                                     "x-order": 1
                                   },
@@ -184,7 +184,7 @@
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status.",
+                              "description": "The step's status, e.g. \"running\" or \"failed\".",
                               "type": "string",
                               "x-order": 1
                             },
@@ -293,7 +293,7 @@
     },
     "/v1/om/inventory/bootstrap-runs/{run_id}": {
       "get": {
-        "description": "Returns a bootstrap run's status and each host's step-by-step progress, with running steps reconciled as of this call, for polling a TriggerHostBootstrap run.",
+        "description": "Returns a bootstrap run's status and each host's step progress.",
         "tags": [
           "OmService"
         ],
@@ -321,7 +321,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "The run's status.",
+                  "description": "The run's status, e.g. \"running\" or \"rolled_back\".",
                   "type": "string",
                   "x-order": 1
                 },
@@ -350,7 +350,7 @@
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status.",
+                              "description": "The step's status, e.g. \"running\" or \"failed\".",
                               "type": "string",
                               "x-order": 1
                             },
@@ -383,7 +383,7 @@
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status.",
+                              "description": "The step's status, e.g. \"running\" or \"failed\".",
                               "type": "string",
                               "x-order": 1
                             },
@@ -404,7 +404,7 @@
                         "x-order": 2
                       },
                       "finalize_steps": {
-                        "description": "This host's post-install steps, dispatched only once every run-level step has\nsucceeded -- e.g. enabling MongoDB authorization once the run's own\ncreate_pmm_monitoring_user step has created the first user. See\nom_bootstrap's own HostBootstrapState doc comment for why these are a\ndistinct phase from `steps` rather than appended to them.\n\nThe last entry, named \"confirm_monitoring\", is PMM's own -- PMM Extensions never\ndispatches it. It stays \"pending\" until the run itself has succeeded, then\n\"running\" until PMM's inventory app notices the registered service, then\n\"succeeded\".",
+                        "description": "This host's post-install steps, ending with PMM's own confirm_monitoring.",
                         "type": "array",
                         "items": {
                           "description": "BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the\nrun-level steps.",
@@ -416,7 +416,7 @@
                               "x-order": 0
                             },
                             "status": {
-                              "description": "The step's status.",
+                              "description": "The step's status, e.g. \"running\" or \"failed\".",
                               "type": "string",
                               "x-order": 1
                             },
@@ -453,7 +453,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "The step's status.",
+                        "description": "The step's status, e.g. \"running\" or \"failed\".",
                         "type": "string",
                         "x-order": 1
                       },
@@ -558,7 +558,7 @@
     },
     "/v1/om/inventory/bootstrap-runs/{run_id}:cancel": {
       "post": {
-        "description": "Asks a running bootstrap run to roll back every host, returning once the request is recorded; idempotent while the run is running.",
+        "description": "Asks a running bootstrap run to roll back every host.",
         "tags": [
           "OmService"
         ],
@@ -590,7 +590,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "The run's status.",
+                      "description": "The run's status, e.g. \"running\" or \"rolled_back\".",
                       "type": "string",
                       "x-order": 1
                     },
@@ -619,7 +619,7 @@
                                   "x-order": 0
                                 },
                                 "status": {
-                                  "description": "The step's status.",
+                                  "description": "The step's status, e.g. \"running\" or \"failed\".",
                                   "type": "string",
                                   "x-order": 1
                                 },
@@ -652,7 +652,7 @@
                                   "x-order": 0
                                 },
                                 "status": {
-                                  "description": "The step's status.",
+                                  "description": "The step's status, e.g. \"running\" or \"failed\".",
                                   "type": "string",
                                   "x-order": 1
                                 },
@@ -673,7 +673,7 @@
                             "x-order": 2
                           },
                           "finalize_steps": {
-                            "description": "This host's post-install steps, dispatched only once every run-level step has\nsucceeded -- e.g. enabling MongoDB authorization once the run's own\ncreate_pmm_monitoring_user step has created the first user. See\nom_bootstrap's own HostBootstrapState doc comment for why these are a\ndistinct phase from `steps` rather than appended to them.\n\nThe last entry, named \"confirm_monitoring\", is PMM's own -- PMM Extensions never\ndispatches it. It stays \"pending\" until the run itself has succeeded, then\n\"running\" until PMM's inventory app notices the registered service, then\n\"succeeded\".",
+                            "description": "This host's post-install steps, ending with PMM's own confirm_monitoring.",
                             "type": "array",
                             "items": {
                               "description": "BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the\nrun-level steps.",
@@ -685,7 +685,7 @@
                                   "x-order": 0
                                 },
                                 "status": {
-                                  "description": "The step's status.",
+                                  "description": "The step's status, e.g. \"running\" or \"failed\".",
                                   "type": "string",
                                   "x-order": 1
                                 },
@@ -722,7 +722,7 @@
                             "x-order": 0
                           },
                           "status": {
-                            "description": "The step's status.",
+                            "description": "The step's status, e.g. \"running\" or \"failed\".",
                             "type": "string",
                             "x-order": 1
                           },
@@ -945,7 +945,7 @@
         "operationId": "UpdateInventoryConfig",
         "parameters": [
           {
-            "description": "The fields to change as `{key: value}`, the whole request body: 1 to 100 fields nested at most\n10 levels, ENABLED excluded; one invalid field rejects the batch.",
+            "description": "The fields to change as `{key: value}`, 1 to 100 of them; one invalid field rejects them all.",
             "name": "values",
             "in": "body",
             "required": true,
@@ -1116,7 +1116,7 @@
     },
     "/v1/om/inventory/hosts": {
       "get": {
-        "description": "Returns every host the inventory app has a row for, whether or not a database was found on it, with the services on each and how current the observations are.",
+        "description": "Returns every host the inventory app knows, with its services.",
         "tags": [
           "OmService"
         ],
@@ -1313,7 +1313,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
+                            "description": "The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -1357,7 +1357,7 @@
                               "x-order": 3
                             },
                             "role": {
-                              "description": "PRIMARY, SECONDARY, ARBITER, or unset.",
+                              "description": "The member's replica-set role, unset where OM has none.",
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 4
@@ -1457,7 +1457,7 @@
                                   "x-order": 5
                                 },
                                 "last_error_code": {
-                                  "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
+                                  "description": "The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.",
                                   "type": "string",
                                   "x-nullable": true,
                                   "x-order": 6
@@ -1494,7 +1494,7 @@
                         "x-order": 13
                       },
                       "automation_blocked_by_design": {
-                        "description": "Whether automation is blocked by what this node is, such as PMM Server's own node or one with a\nregistered service, rather than by a fault; false when eligible.",
+                        "description": "Whether automation is blocked by what this node is, such as PMM Server's own node.",
                         "type": "boolean",
                         "x-order": 14
                       },
@@ -1731,7 +1731,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
+                          "description": "The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6
@@ -1775,7 +1775,7 @@
                             "x-order": 3
                           },
                           "role": {
-                            "description": "PRIMARY, SECONDARY, ARBITER, or unset.",
+                            "description": "The member's replica-set role, unset where OM has none.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 4
@@ -1875,7 +1875,7 @@
                                 "x-order": 5
                               },
                               "last_error_code": {
-                                "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
+                                "description": "The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.",
                                 "type": "string",
                                 "x-nullable": true,
                                 "x-order": 6
@@ -1912,7 +1912,7 @@
                       "x-order": 13
                     },
                     "automation_blocked_by_design": {
-                      "description": "Whether automation is blocked by what this node is, such as PMM Server's own node or one with a\nregistered service, rather than by a fault; false when eligible.",
+                      "description": "Whether automation is blocked by what this node is, such as PMM Server's own node.",
                       "type": "boolean",
                       "x-order": 14
                     },
@@ -1969,7 +1969,7 @@
         }
       },
       "delete": {
-        "description": "Removes a host and its services from the inventory, e.g. one left behind when its node got a new ID; a host PMM still knows about returns on a full refresh.",
+        "description": "Removes a host and its services from the inventory.",
         "tags": [
           "OmService"
         ],
@@ -2028,7 +2028,7 @@
     },
     "/v1/om/inventory/hosts:bootstrap": {
       "post": {
-        "description": "Plans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned.",
+        "description": "Starts installing MongoDB as a replica set on one or three hosts.",
         "tags": [
           "OmService"
         ],
@@ -2096,7 +2096,7 @@
                   "x-order": 8
                 },
                 "member_configs": {
-                  "description": "Per-host member settings keyed by node_ids entries, any other key rejected; a host left out\ngets priority 1, votes on and the run's bind_ip.",
+                  "description": "Per-host member settings, keyed by node_ids entries; a host left out gets the defaults.",
                   "type": "object",
                   "additionalProperties": {
                     "description": "BootstrapMemberConfig is one host's replica-set election settings, for\nTriggerHostBootstrapRequest.member_configs.",
@@ -2121,7 +2121,7 @@
                         "x-order": 2
                       },
                       "delay_secs": {
-                        "description": "Seconds this member's data lags the primary (secondaryDelaySecs), 0 for none; nonzero requires\npriority 0 and votes off.",
+                        "description": "Seconds this member lags the primary (secondaryDelaySecs); nonzero needs priority 0, votes off.",
                         "type": "integer",
                         "format": "int64",
                         "x-order": 3
@@ -2142,7 +2142,7 @@
                   "x-order": 10
                 },
                 "admin_password": {
-                  "description": "Administrator's password, 8 to 128 SASLprep-valid characters, only with admin_username; if\nempty with it set, PMM generates one into generated_admin_password.",
+                  "description": "Administrator's password, 8 to 128 characters, only with admin_username; empty to generate one.",
                   "type": "string",
                   "x-order": 11
                 }
@@ -2701,7 +2701,7 @@
     },
     "/v1/om/inventory/runs:trigger": {
       "post": {
-        "description": "Dispatches an on-host probe to every host with a usable executor, or only to node_ids, returning once accepted; 409 if another refresh holds one of them.",
+        "description": "Dispatches an on-host probe to every usable host, or only to node_ids.",
         "tags": [
           "OmService"
         ],
@@ -2865,7 +2865,7 @@
                         "x-order": 3
                       },
                       "role": {
-                        "description": "PRIMARY, SECONDARY, ARBITER, or unset.",
+                        "description": "The member's replica-set role, unset where OM has none.",
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 4
@@ -2965,7 +2965,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
+                            "description": "The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -3071,7 +3071,7 @@
                       "x-order": 3
                     },
                     "role": {
-                      "description": "PRIMARY, SECONDARY, ARBITER, or unset.",
+                      "description": "The member's replica-set role, unset where OM has none.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 4
@@ -3171,7 +3171,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.",
+                          "description": "The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6
@@ -3284,7 +3284,7 @@
     },
     "/v1/om/topology": {
       "get": {
-        "description": "Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.",
+        "description": "Returns every monitored MongoDB service, grouped by environment then cluster.",
         "tags": [
           "OmService"
         ],
@@ -3314,7 +3314,7 @@
                       "x-order": 1
                     },
                     "stale": {
-                      "description": "Whether the newest observation is more than 5 minutes old, also true with observed_at unset\nbefore any collection has completed.",
+                      "description": "Whether the newest observation is more than 5 minutes old, or there is none yet.",
                       "type": "boolean",
                       "x-order": 2
                     },
@@ -3413,7 +3413,7 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The cluster label, else the replication_set label, unset when its services carry neither; `id`,\nnot this, tells clusters apart.",
+                              "description": "The cluster label, else the replication_set label, unset when there is neither.",
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 0
@@ -3467,7 +3467,7 @@
                                     "x-order": 6
                                   },
                                   "edition": {
-                                    "description": "Community or Enterprise.",
+                                    "description": "The MongoDB edition, e.g. Community.",
                                     "type": "string",
                                     "x-nullable": true,
                                     "x-order": 7
@@ -3479,13 +3479,13 @@
                                     "x-order": 8
                                   },
                                   "state": {
-                                    "description": "PRIMARY, SECONDARY or ARBITER, or unset where there is no replica-set state.",
+                                    "description": "The member's replica-set state, unset where there is none.",
                                     "type": "string",
                                     "x-nullable": true,
                                     "x-order": 9
                                   },
                                   "status": {
-                                    "description": "ServiceStatus is whether the exporter reached a service, which is reachability rather than\nserver health; UNSPECIFIED is never returned.",
+                                    "description": "ServiceStatus is whether the exporter reached a service.",
                                     "type": "string",
                                     "default": "SERVICE_STATUS_UNSPECIFIED",
                                     "enum": [
@@ -3536,7 +3536,7 @@
                                     "x-order": 15
                                   },
                                   "installed_version": {
-                                    "description": "The installed MongoDB version, which differs from `version` after an upgrade without a restart;\nunset until an on-host probe has run.",
+                                    "description": "The installed MongoDB version, unset until an on-host probe has run.",
                                     "type": "string",
                                     "x-nullable": true,
                                     "x-order": 16
@@ -3561,7 +3561,7 @@
                                     "x-order": 19
                                   },
                                   "last_up_at": {
-                                    "description": "When a DOWN service was last seen up within the past 24 hours, to the minute; unset while UP or\nwhen it was not up in that window.",
+                                    "description": "When a DOWN service was last seen up in the past 24 hours, unset otherwise.",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-nullable": true,
@@ -3589,7 +3589,7 @@
                               "x-order": 3
                             },
                             "health": {
-                              "description": "ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.",
+                              "description": "ClusterHealth is a cluster's health verdict.",
                               "type": "string",
                               "default": "CLUSTER_HEALTH_UNSPECIFIED",
                               "enum": [

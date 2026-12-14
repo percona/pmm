@@ -99,7 +99,7 @@ Go style, error handling, and the "never edit generated files" rule follow the [
 - Add comments to proto messages and fields: they become the API documentation, so each is one sentence of at most two lines and 160 characters, and so is an operation's `description`. Say what the field holds, its unit, what unset or empty means, and its limits; rationale and history belong in the docs
 
 ### Don't
-- Don't list a field's possible values, in its comment or as comments on enum values: the generator copies every enum value's comment into each field that uses the enum, and the spec already lists the enum's values
+- Don't comment enum values or list a field's possible values: the generator copies each enum value's comment into every field that uses the enum, and the spec already lists the enum's values; a string field's values belong in the docs
 - Don't use `patch:` in a `google.api.http` annotation — every update is `put:`, partial ones included: `ChangeAgent`, `ChangeService` and `ChangeSettings` each send only the fields being changed, and all three are PUT. There is no `patch:` anywhere in `api/`; keep it that way. `buf lint` won't flag one — its `STANDARD` rules check proto identifiers, not the method keys inside the annotation
 - Don't introduce breaking changes to `v1` APIs (use `v1beta1` for experimental APIs)
 - Don't add business logic to the API layer — it belongs in `managed/services/`

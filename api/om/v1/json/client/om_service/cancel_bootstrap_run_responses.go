@@ -523,7 +523,7 @@ type CancelBootstrapRunOKBodyRun struct {
 	// The run's ID, as TriggerHostBootstrapResponse.run_id returned it.
 	RunID string `json:"run_id,omitempty"`
 
-	// The run's status.
+	// The run's status, e.g. "running" or "rolled_back".
 	Status string `json:"status,omitempty"`
 
 	// Every host's progress, in the order the run was created with.
@@ -776,16 +776,7 @@ type CancelBootstrapRunOKBodyRunHostsItems0 struct {
 	// back.
 	RollbackSteps []*CancelBootstrapRunOKBodyRunHostsItems0RollbackStepsItems0 `json:"rollback_steps"`
 
-	// This host's post-install steps, dispatched only once every run-level step has
-	// succeeded -- e.g. enabling MongoDB authorization once the run's own
-	// create_pmm_monitoring_user step has created the first user. See
-	// om_bootstrap's own HostBootstrapState doc comment for why these are a
-	// distinct phase from `steps` rather than appended to them.
-	//
-	// The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
-	// dispatches it. It stays "pending" until the run itself has succeeded, then
-	// "running" until PMM's inventory app notices the registered service, then
-	// "succeeded".
+	// This host's post-install steps, ending with PMM's own confirm_monitoring.
 	FinalizeSteps []*CancelBootstrapRunOKBodyRunHostsItems0FinalizeStepsItems0 `json:"finalize_steps"`
 }
 
@@ -1028,7 +1019,7 @@ type CancelBootstrapRunOKBodyRunHostsItems0FinalizeStepsItems0 struct {
 	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status.
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1076,7 +1067,7 @@ type CancelBootstrapRunOKBodyRunHostsItems0RollbackStepsItems0 struct {
 	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status.
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1124,7 +1115,7 @@ type CancelBootstrapRunOKBodyRunHostsItems0StepsItems0 struct {
 	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status.
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1172,7 +1163,7 @@ type CancelBootstrapRunOKBodyRunRunStepsItems0 struct {
 	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status.
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.

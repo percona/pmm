@@ -562,8 +562,7 @@ type GetInventoryHostOKBodyHost struct {
 	// Why automation_eligible is false, empty when it is true.
 	AutomationBlockedReasons []string `json:"automation_blocked_reasons"`
 
-	// Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
-	// registered service, rather than by a fault; false when eligible.
+	// Whether automation is blocked by what this node is, such as PMM Server's own node.
 	AutomationBlockedByDesign bool `json:"automation_blocked_by_design,omitempty"`
 
 	// Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses to
@@ -931,7 +930,7 @@ type GetInventoryHostOKBodyHostFreshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.
+	// The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.
@@ -1053,7 +1052,7 @@ type GetInventoryHostOKBodyHostServicesItems0 struct {
 	// The port it listens on, where OM knows it.
 	Port *int32 `json:"port,omitempty"`
 
-	// PRIMARY, SECONDARY, ARBITER, or unset.
+	// The member's replica-set role, unset where OM has none.
 	Role *string `json:"role,omitempty"`
 
 	// The installed MongoDB version, which differs from running_version after an upgrade without a
@@ -1208,7 +1207,7 @@ type GetInventoryHostOKBodyHostServicesItems0Freshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// The kind of failure last_error is, e.g. timed_out or database_auth_failed; unset while healthy.
+	// The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.

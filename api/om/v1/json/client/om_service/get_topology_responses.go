@@ -767,8 +767,7 @@ GetTopologyOKBodyEnvironmentsItems0ClustersItems0 Cluster is one group of servic
 swagger:model GetTopologyOKBodyEnvironmentsItems0ClustersItems0
 */
 type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
-	// The cluster label, else the replication_set label, unset when its services carry neither; `id`,
-	// not this, tells clusters apart.
+	// The cluster label, else the replication_set label, unset when there is neither.
 	Name *string `json:"name,omitempty"`
 
 	// Its services, ordered by name.
@@ -782,7 +781,7 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
 	// Enum: ["CLUSTER_TYPE_UNSPECIFIED","CLUSTER_TYPE_REPLICA_SET","CLUSTER_TYPE_SHARDED","CLUSTER_TYPE_STANDALONE"]
 	Type *string `json:"type,omitempty"`
 
-	// ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.
+	// ClusterHealth is a cluster's health verdict.
 	// Enum: ["CLUSTER_HEALTH_UNSPECIFIED"]
 	Health *string `json:"health,omitempty"`
 }
@@ -1010,17 +1009,16 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// MongoDB or Percona.
 	Vendor *string `json:"vendor,omitempty"`
 
-	// Community or Enterprise.
+	// The MongoDB edition, e.g. Community.
 	Edition *string `json:"edition,omitempty"`
 
 	// Replica set, or unset for a router or a standalone.
 	ReplicationSet *string `json:"replication_set,omitempty"`
 
-	// PRIMARY, SECONDARY or ARBITER, or unset where there is no replica-set state.
+	// The member's replica-set state, unset where there is none.
 	State *string `json:"state,omitempty"`
 
-	// ServiceStatus is whether the exporter reached a service, which is reachability rather than
-	// server health; UNSPECIFIED is never returned.
+	// ServiceStatus is whether the exporter reached a service.
 	// Enum: ["SERVICE_STATUS_UNSPECIFIED","SERVICE_STATUS_UP","SERVICE_STATUS_DOWN"]
 	Status *string `json:"status,omitempty"`
 
@@ -1040,8 +1038,7 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// Seconds of history the oplog holds; unset where there is no replica-set oplog.
 	OplogWindowSeconds *float64 `json:"oplog_window_seconds,omitempty"`
 
-	// The installed MongoDB version, which differs from `version` after an upgrade without a restart;
-	// unset until an on-host probe has run.
+	// The installed MongoDB version, unset until an on-host probe has run.
 	InstalledVersion *string `json:"installed_version,omitempty"`
 
 	// The configuration file the running server read, set only by an on-host probe.
@@ -1055,8 +1052,7 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// Format: date-time
 	ObservedAt *strfmt.DateTime `json:"observed_at,omitempty"`
 
-	// When a DOWN service was last seen up within the past 24 hours, to the minute; unset while UP or
-	// when it was not up in that window.
+	// When a DOWN service was last seen up in the past 24 hours, unset otherwise.
 	// Format: date-time
 	LastUpAt *strfmt.DateTime `json:"last_up_at,omitempty"`
 }
@@ -1246,8 +1242,7 @@ type GetTopologyOKBodySnapshot struct {
 	// Format: date-time
 	ObservedAt strfmt.DateTime `json:"observed_at,omitempty"`
 
-	// Whether the newest observation is more than 5 minutes old, also true with observed_at unset
-	// before any collection has completed.
+	// Whether the newest observation is more than 5 minutes old, or there is none yet.
 	Stale bool `json:"stale,omitempty"`
 
 	// The document schema version.
