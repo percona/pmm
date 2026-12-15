@@ -37,21 +37,11 @@ The first telemetry reporting of a new PMM Server instance is delayed by 24 hour
 
 The landing page for this service, [check.percona.com](https://check.percona.com), explains what this service is.
 
+Grafana’s [anonymous usage statistics](https://grafana.com/docs/grafana/latest/administration/configuration/#reporting-enabled) is not managed by PMM. To activate it, you must change the PMM Server container configuration after each update.
+
 You can also disable telemetry with the `-e DISABLE_TELEMETRY=1` option in your docker run statement for the PMM Server.
 
 For information on the various config parameters for telemetry, see the [config file](https://github.com/percona/pmm/blob/main/managed/services/telemetry/config.default.yml).
-
-### Grafana connections to outside services
-
-Grafana in PMM Server doesn't contact Grafana Labs or Gravatar, whether PMM telemetry is on or off. To turn one of these features back on, set its variable when you start PMM Server, for example `-e GF_ANALYTICS_REPORTING_ENABLED=true`:
-
-| Feature | What it sends when it's on | Variable to turn it on |
-|---------|----------------------------|------------------------|
-| Usage statistics | Anonymous usage data to `stats.grafana.org` every 24 hours | `GF_ANALYTICS_REPORTING_ENABLED=true` |
-| Plugin update checks | The IDs of installed plugins and the Grafana version to `grafana.com`. When it's off, plugins don't show **Update available**. | `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=true` |
-| Gravatar avatars | Hashes of user email addresses to `gravatar.com`. When it's off, every user has the default avatar. | `GF_SECURITY_DISABLE_GRAVATAR=false` |
-| News feed | A request from the browser to `grafana.com` for **Latest from the blog** | `GF_NEWS_NEWS_FEED_ENABLED=true` |
-| Feedback links | Links to Grafana Labs feedback forms | `GF_ANALYTICS_FEEDBACK_LINKS_ENABLED=true` |
 
 ## Check for updates
 
