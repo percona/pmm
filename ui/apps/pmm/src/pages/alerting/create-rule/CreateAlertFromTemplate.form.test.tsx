@@ -13,7 +13,7 @@ import {
 } from 'utils/testUtils';
 import * as templatesApi from 'api/alert-templates';
 import * as foldersHook from 'hooks/api/useFolders';
-import * as groupsHook from 'hooks/api/useFolderRuleGroups';
+import * as groupsHook from 'hooks/api/useGrafanaRuler';
 import {
   ParamType,
   ParamUnit,
@@ -30,7 +30,7 @@ vi.mock('hooks/api/useFolders', async (importOriginal) => ({
   ...(await importOriginal<typeof foldersHook>()),
   useRuleFolders: vi.fn(),
 }));
-vi.mock('hooks/api/useFolderRuleGroups');
+vi.mock('hooks/api/useGrafanaRuler');
 
 const template: Template = {
   name: 'pmm_node_high_cpu_load',

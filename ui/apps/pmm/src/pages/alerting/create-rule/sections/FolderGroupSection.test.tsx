@@ -5,11 +5,11 @@ import { TestWrapper } from 'utils/testWrapper';
 import { wrapWithQueryProvider } from 'utils/testUtils';
 import { Severity } from 'types/alert-templates.types';
 import { DashboardFolder } from 'types/folders.types';
-import * as groupsHook from 'hooks/api/useFolderRuleGroups';
+import * as groupsHook from 'hooks/api/useGrafanaRuler';
 import { CreateRuleFormValues } from '../CreateAlertFromTemplate.types';
 import { FolderGroupSection } from './FolderGroupSection';
 
-vi.mock('hooks/api/useFolderRuleGroups');
+vi.mock('hooks/api/useGrafanaRuler');
 
 const useFolderRuleGroupsMock = vi.mocked(groupsHook.useFolderRuleGroups);
 
