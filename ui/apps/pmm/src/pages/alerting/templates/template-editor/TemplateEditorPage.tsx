@@ -14,6 +14,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
+import { useBeforeUnloadWarning } from '@pmm-extensions/framework';
 import { Page } from 'components/page';
 import { useAlertTemplates } from 'hooks/api/useAlertTemplates';
 import { PMM_ALERTING_TEMPLATES_PATH } from 'lib/constants';
@@ -75,14 +76,7 @@ export const TemplateEditorPage: FC = () => {
       currentLocation.pathname !== nextLocation.pathname
   );
 
-  useEffect(() => {
-    if (!dirty) {
-      return;
-    }
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useBeforeUnloadWarning(dirty);
 
   // Returns to the list with the filters it had when the editor opened.
   const backToList = () =>

@@ -200,6 +200,7 @@ export {
   useExecutionEvents,
   useLogDownload,
   useCopyToClipboard,
+  useBeforeUnloadWarning,
   useTaskHistory,
   useTaskHistoryByName,
   useTaskHistoryByNames,
