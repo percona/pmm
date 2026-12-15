@@ -224,7 +224,7 @@ type TriggerHostBootstrapBody struct {
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `json:"admin_username,omitempty"`
 
-	// Administrator's password, 8 to 128 characters, only with admin_username; empty to generate one.
+	// Administrator's password, 8 to 128 characters valid under SASLprep, only with admin_username; empty to generate one.
 	AdminPassword string `json:"admin_password,omitempty"`
 }
 

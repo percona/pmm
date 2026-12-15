@@ -921,7 +921,7 @@ type Snapshot struct {
 	GeneratedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
 	// The newest observation in it, unset when nothing was observed at all.
 	ObservedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
-	// Whether the newest observation is more than 5 minutes old, or there is none yet.
+	// Whether the newest observation is more than 5 minutes old; also true before any collection has completed.
 	Stale bool `protobuf:"varint,3,opt,name=stale,proto3" json:"stale,omitempty"`
 	// The document schema version.
 	SchemaVersion int32 `protobuf:"varint,4,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
@@ -3869,7 +3869,7 @@ type TriggerHostBootstrapRequest struct {
 	MemberConfigs map[string]*BootstrapMemberConfig `protobuf:"bytes,10,rep,name=member_configs,json=memberConfigs,proto3" json:"member_configs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `protobuf:"bytes,11,opt,name=admin_username,json=adminUsername,proto3" json:"admin_username,omitempty"`
-	// Administrator's password, 8 to 128 characters, only with admin_username; empty to generate one.
+	// Administrator's password, 8 to 128 characters valid under SASLprep, only with admin_username; empty to generate one.
 	AdminPassword string `protobuf:"bytes,12,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4745,7 +4745,7 @@ func (x *GetInventoryConfigResponse) GetSettings() []*InventorySetting {
 // UpdateInventoryConfigRequest is the request for UpdateInventoryConfig.
 type UpdateInventoryConfigRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The fields to change as `{key: value}`, 1 to 100 of them; one invalid field rejects them all.
+	// The 1 to 100 fields other than ENABLED to change as `{key: value}`, nested at most 10 levels; one invalid field rejects them all.
 	Values        *structpb.Struct `protobuf:"bytes,1,opt,name=values,proto3" json:"values,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -155,7 +155,7 @@ message Snapshot {
   google.protobuf.Timestamp generated_at = 1;
   // The newest observation in it, unset when nothing was observed at all.
   google.protobuf.Timestamp observed_at = 2;
-  // Whether the newest observation is more than 5 minutes old, or there is none yet.
+  // Whether the newest observation is more than 5 minutes old; also true before any collection has completed.
   bool stale = 3;
   // The document schema version.
   int32 schema_version = 4;
@@ -702,7 +702,7 @@ message TriggerHostBootstrapRequest {
     max_len: 64
     pattern: "^[A-Za-z0-9._@-]*$"
   }];
-  // Administrator's password, 8 to 128 characters, only with admin_username; empty to generate one.
+  // Administrator's password, 8 to 128 characters valid under SASLprep, only with admin_username; empty to generate one.
   string admin_password = 12 [
     (extensions.v1.sensitive) = REDACT_TYPE_FULL,
     (validate.rules).string = {
@@ -843,7 +843,7 @@ message GetInventoryConfigResponse {
 
 // UpdateInventoryConfigRequest is the request for UpdateInventoryConfig.
 message UpdateInventoryConfigRequest {
-  // The fields to change as `{key: value}`, 1 to 100 of them; one invalid field rejects them all.
+  // The 1 to 100 fields other than ENABLED to change as `{key: value}`, nested at most 10 levels; one invalid field rejects them all.
   google.protobuf.Struct values = 1;
 }
 
