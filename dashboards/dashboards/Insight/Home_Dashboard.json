@@ -1433,7 +1433,7 @@
             },
             "gridPos": {
                 "h": 5,
-                "w": 6,
+                "w": 12,
                 "x": 0,
                 "y": 13
             },
@@ -1485,10 +1485,10 @@
           "title": "Connected Agents",
           "description": "The current number of connected pmm-agents",
           "gridPos": {
-            "x": 6,
+            "x": 12,
             "y": 13,
             "h": 5,
-            "w": 6
+            "w": 12
           },
           "fieldConfig": {
             "defaults": {
@@ -1544,34 +1544,6 @@
               "valueSize": 24
             }
           }
-        },
-        {
-            "datasource": "Metrics",
-            "description": "Current PMM version and whether a newer version is available.",
-            "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-            },
-            "gridPos": {
-                "h": 5,
-                "w": 12,
-                "x": 12,
-                "y": 13
-            },
-            "id": 1048,
-            "options": {},
-            "pluginVersion": "11.6.4",
-            "targets": [
-                {
-                    "datasource": "Metrics",
-                    "expr": "",
-                    "format": "time_series",
-                    "intervalFactor": 2,
-                    "refId": "A"
-                }
-            ],
-            "title": "PMM Upgrade",
-            "type": "pmm-update-panel"
         },
         {
             "collapsed": false,
