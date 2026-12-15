@@ -1,16 +1,8 @@
 import type { FC } from 'react';
 import type { SvgIconProps } from '@mui/material/SvgIcon';
-import {
-  HaproxyIcon,
-  NetworkNodeIcon,
-  PerconaIcon,
-  PerconaMoIcon,
-  PerconaMyIcon,
-  PerconaPoIcon,
-  PerconaVaIcon,
-  ProxyIcon,
-  QueryStatsIcon,
-} from '@percona/peak-ui';
+import { NetworkNodeIcon, PerconaIcon, QueryStatsIcon } from '@percona/peak-ui';
+import { SERVICE_TYPE_ICONS } from 'lib/constants';
+import { ManagedServiceType } from 'types/services.types';
 import type { FilterOption } from 'components/filter-select';
 import {
   TemplateCategory,
@@ -59,18 +51,18 @@ export const TEMPLATE_CATEGORY_MAP: Record<TemplateCategory, string> = {
   [TemplateCategory.QAN]: Messages.category.qan,
 };
 
-// The icons Inventory and the sidebar use for the same technologies.
 export const TEMPLATE_CATEGORY_ICON: Partial<
   Record<TemplateCategory, FC<SvgIconProps>>
 > = {
   [TemplateCategory.PMM]: PerconaIcon,
-  [TemplateCategory.MONGODB]: PerconaMoIcon,
-  [TemplateCategory.MYSQL]: PerconaMyIcon,
+  [TemplateCategory.MONGODB]: SERVICE_TYPE_ICONS[ManagedServiceType.mongodb],
+  [TemplateCategory.MYSQL]: SERVICE_TYPE_ICONS[ManagedServiceType.mysql],
   [TemplateCategory.NODE]: NetworkNodeIcon,
-  [TemplateCategory.POSTGRESQL]: PerconaPoIcon,
-  [TemplateCategory.PROXYSQL]: ProxyIcon,
-  [TemplateCategory.VALKEY]: PerconaVaIcon,
-  [TemplateCategory.HAPROXY]: HaproxyIcon,
+  [TemplateCategory.POSTGRESQL]:
+    SERVICE_TYPE_ICONS[ManagedServiceType.postgresql],
+  [TemplateCategory.PROXYSQL]: SERVICE_TYPE_ICONS[ManagedServiceType.proxysql],
+  [TemplateCategory.VALKEY]: SERVICE_TYPE_ICONS[ManagedServiceType.valkey],
+  [TemplateCategory.HAPROXY]: SERVICE_TYPE_ICONS[ManagedServiceType.haproxy],
   [TemplateCategory.QAN]: QueryStatsIcon,
 };
 

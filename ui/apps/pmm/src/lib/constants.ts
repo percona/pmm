@@ -1,3 +1,13 @@
+import type { FC } from 'react';
+import type { SvgIconProps } from '@mui/material/SvgIcon';
+import {
+  HaproxyIcon,
+  PerconaMoIcon,
+  PerconaMyIcon,
+  PerconaPoIcon,
+  PerconaVaIcon,
+  ProxyIcon,
+} from '@percona/peak-ui';
 import { GRAFANA_SUB_PATH } from '@pmm/shared';
 import {
   AdvisorCheckResultStatus,
@@ -141,3 +151,15 @@ export const DOCS_URLS = {
 };
 
 export const TIME_FORMAT = 'yyyy-MM-dd HH:mm:ss';
+
+// One icon per database technology, shared by Inventory and the alert templates.
+export const SERVICE_TYPE_ICONS: Partial<
+  Record<ManagedServiceType, FC<SvgIconProps>>
+> = {
+  [ManagedServiceType.mysql]: PerconaMyIcon,
+  [ManagedServiceType.mongodb]: PerconaMoIcon,
+  [ManagedServiceType.postgresql]: PerconaPoIcon,
+  [ManagedServiceType.valkey]: PerconaVaIcon,
+  [ManagedServiceType.proxysql]: ProxyIcon,
+  [ManagedServiceType.haproxy]: HaproxyIcon,
+};
