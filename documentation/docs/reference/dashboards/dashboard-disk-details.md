@@ -4,9 +4,11 @@
 
 ## Mountpoint Usage
 
-Shows the percentage of disk space utilization for every mountpoint defined on the system. The value matches the `Use%` column of `df`: space the filesystem reserves for the root user counts as used, so a mountpoint shows 100% when applications can no longer write to it. Having mountpoints close to 100% space utilization is not good because of the risk of a "disk full" error that can block services or cause a system crash.
+Shows the percentage of disk space used on every mountpoint, the same as the `Use%` column of `df`. Space reserved for the root user counts as used, so a mountpoint shows 100% when applications can no longer write to it. A full disk can block services or crash the system.
 
 If a mountpoint is close to 100%, consider removing unused files or expanding the space allocated to the mountpoint.
+
+The disk space panels don't include temporary and virtual filesystems, such as `tmpfs`, `overlay` and `squashfs`.
 
 ## Mountpoint
 

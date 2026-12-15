@@ -8,6 +8,14 @@ This dashboard shows the system details, monitored services and resource usage o
 
 The average number of processes that are running or waiting for CPU. The value turns orange when the load reaches the number of virtual CPUs, and red at twice that number.
 
+## Min Space Available
+
+Shows the free space on the node's fullest filesystem, as a percentage. The value matches `df`: space reserved for the root user counts as used, so 0% means applications can no longer write to that filesystem.
+
+## Time before run out of space
+
+Shows the estimated hours until the first filesystem on the node fills up, based on how fast its free space shrinks. It shows 0 for a filesystem that is already full. Free up space or expand that filesystem before it runs out.
+
 ## System Summary
 
 Shows the [`pt-summary`](https://docs.percona.com/percona-toolkit/pt-summary.html) report for the node that you select in the **Node Name** list. This panel needs the [Editor or Admin role](../../admin/roles/index.md) and shows **Access denied** to Viewers.
