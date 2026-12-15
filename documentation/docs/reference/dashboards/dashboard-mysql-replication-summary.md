@@ -46,18 +46,18 @@ A common one is error 1062, duplicate entry: replication tries to insert a row t
 
 Shows whether the `read_only` variable is on for the host.
 
-- **Yes**: only users with the `SUPER` or `CONNECTION_ADMIN` privilege can change data. The replication threads still apply changes. Replicas usually run this way, so that no user changes data by mistake and breaks replication.
+- **Yes**: only users with the `SUPER` or `CONNECTION_ADMIN` privilege can change data. On MariaDB, the privilege is `READ_ONLY ADMIN`. The replication threads still apply changes. Replicas usually run this way, so that no user changes data by mistake and breaks replication.
 - **No**: the host isn't read only.
 
 ## Replication Delay
 
 Shows the delay configured for delayed replication, `SQL_Delay`, in seconds. A delayed replica applies each transaction at least this long after the source committed it. The default is 0.
 
-To set the delay, run `CHANGE REPLICATION SOURCE TO SOURCE_DELAY = N`. Before MySQL 8.0.23, the statement is `CHANGE MASTER TO MASTER_DELAY = N`.
+To set the delay, stop replication, run `CHANGE REPLICATION SOURCE TO SOURCE_DELAY = N`, then start replication again. Before MySQL 8.0.23 and on MariaDB, the statement is `CHANGE MASTER TO MASTER_DELAY = N`.
 
 ## MySQL Replication Delay
 
-Shows how many seconds the replica is behind the source, from `Seconds_Behind_Source`. Before MySQL 8.0.22, the value is `Seconds_Behind_Master`. It only applies to a replica.
+Shows how many seconds the replica is behind the source: `Seconds_Behind_Source` minus the configured `SQL_Delay`, never below 0. Before MySQL 8.0.22, the value is `Seconds_Behind_Master`. It only applies to a replica.
 
 Replication applies changes on the replica asynchronously, so the replica can fall behind. The main causes are:
 
@@ -134,7 +134,7 @@ Shows the relay log size of the 10 channels with the largest relay logs, in byte
 
 Shows how long ago the original source committed each channel's current transaction, in seconds, from `performance_schema.replication_applier_status_by_worker`. Each channel shows its slowest worker, and 0 when it's idle. Use this when **Lag** shows **NULL**.
 
-In a replication chain, this is the lag behind the original source, while **Lag** measures the lag behind the immediate source. Only channels whose IO thread is running appear. A rising line means an error stopped that channel. Needs MySQL 8.0 or later with GTIDs, and isn't available for MariaDB.
+Only channels whose IO thread is running appear. A rising line means the channel falls behind, for example on a long transaction or a stopped SQL thread. To see why, check **Threads** and **Last SQL errno** in the [Replication channels table](#replication-channels-table). Needs MySQL 8.0 or later with GTIDs, and isn't available for MariaDB.
 
 ## MySQL summary
 

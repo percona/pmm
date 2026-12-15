@@ -681,7 +681,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Shows how many seconds the replica is behind the source, from Seconds_Behind_Source. Network latency, a slow replica or large row changes cause most lag. On a multi-source replica, shows the highest channel lag, so check **Replication lag by channel**. Find out [what causes replication lag](https://per.co.na/pmm/mysql-replication-lag).\n\nSee also:",
+            "description": "Shows how many seconds the replica is behind the source: Seconds_Behind_Source minus SQL_Delay, never below 0. A multi-source replica shows its highest channel, so check **Replication lag by channel**. Find out [what causes replication lag](https://per.co.na/pmm/mysql-replication-lag).\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1295,7 +1295,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Shows the total relay log size on the replica, across all channels. If it keeps growing, the replica can't apply events as fast as it receives them. To find which channel, check the **Relay log space by channel** panel. Find out [when relay log growth is a problem](https://per.co.na/pmm/mysql-relay-log-space).\n\nSee also:",
+            "description": "Shows the total relay log size on the replica, across all channels. Steady growth can mean the replica applies events slower than it receives them, so check **Relay log space by channel**. See [when relay log growth is a problem](https://per.co.na/pmm/mysql-relay-log-space).\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1548,7 +1548,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Shows one row for each replication channel, with channels that have a stopped thread first. **Lag** is Seconds_Behind_Source minus SQL_Delay. If a thread stopped, check its **Last IO errno** or **Last SQL errno** column.\n\nSee also:",
+            "description": "Shows one row for each replication channel, with channels that have a stopped thread first. **Lag** is Seconds_Behind_Source minus SQL_Delay, never below 0. If a thread stopped, check its **Last IO errno** or **Last SQL errno** column.\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -2171,7 +2171,7 @@
         },
         {
             "datasource": "Metrics",
-            "description": "Shows the relay log size of the 10 channels with the largest relay logs. A relay log that keeps growing means the replica can't apply that channel's changes fast enough.\n\nSee also:",
+            "description": "Shows the relay log size of the 10 channels with the largest relay logs. A relay log that keeps growing can mean the replica can't apply that channel's changes fast enough.\n\nSee also:",
             "fieldConfig": {
                 "defaults": {
                     "color": {

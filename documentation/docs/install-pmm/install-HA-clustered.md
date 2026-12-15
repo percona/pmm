@@ -1228,7 +1228,7 @@ Each limit in the table is explained under [Limitations](#limitations).
 
 To avoid this, the commands on this page:
 
-- pass `--reuse-values`. If you keep your settings in a values file, change the count there and pass `-f values.yaml` instead.
+- pass `--reuse-values`. If all your settings are in a values file, change the count there and pass `-f values.yaml` instead.
 - pin `--version` to the chart you already run. Without it, `percona/pmm-ha` resolves to the newest chart in the repository, so scaling also upgrades the chart. The `CHART` column of `helm list --namespace pmm` shows your version, for example `pmm-ha-1.8.0`.
 
 #### Scale PMM server replicas
@@ -1258,8 +1258,8 @@ helm upgrade pmm-ha percona/pmm-ha \
 
 The cleanup runs on each replica at startup, so its log messages appear on whichever pod restarted first. PMM logs a warning with `component=ha` and keeps a Node when:
 
-- the Node still monitors services, for example a remote instance that was added from that replica. Re-add those services from a running replica, and the next restart removes the Node.
-- `PMM_HA_PEERS` carries no readable node names, for example bare IP addresses.
+- the Node still monitors services, for example a remote instance that was added from that replica. Remove those services, add them again from a running replica, and the next restart removes the Node.
+- an entry in `PMM_HA_PEERS` has no readable node name, for example a bare IP address.
 - `PMM_HA_PEERS` names no peers at all, or doesn't list the pod doing the cleanup. Both contradict the peer list that the chart generates, so PMM reports them as a failure to look for stale Nodes.
 
 To see what PMM skipped:

@@ -42,6 +42,8 @@ To avoid losing data or a long outage, follow these steps before you upgrade:
     kubectl wait --for=delete pod/pmm-ha-0 pod/pmm-ha-1 pod/pmm-ha-2 -n <namespace> --timeout=300s
     ```
 
+    These commands use the release name `pmm-ha`. For another release name, find the StatefulSet with `kubectl get statefulset -n <namespace>`, and use your release name in the `helm upgrade` commands.
+
     Helm sets the replica count back from your values when you run the upgrade, so all pods start with the new version.
 
 ## Upgrade the operators

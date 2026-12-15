@@ -32,7 +32,7 @@ Shows the rate, errors and latency of `$search`, `$vectorSearch` and `getMore` c
 
 Shows the search requests from the client side, collected from each `mongod`: search stages run, gRPC streams to mongot, the connection pool and request time.
 
-If `mongod` runs search stages but mongot reports no commands, requests aren't reaching mongot. These panels match each mongot to its `mongod` by environment, cluster and replica set. If they show every `mongod`, [add mongot with the same labels as its mongod](../../install-pmm/install-pmm-client/connect-database/mongodb-search.md#add-mongot-to-pmm).
+If `mongod` runs search stages but mongot reports no commands, requests aren't reaching mongot. These panels show the `mongod` services that match the **Environment**, **Cluster** and **Replica Set** filters. To see one `mongod`, select it in the **MongoDB Service** filter. If the filters don't find it, [add mongot with the same labels as its mongod](../../install-pmm/install-pmm-client/connect-database/mongodb-search.md#add-mongot-to-pmm).
 
 ## Indexing Throughput & Backpressure
 

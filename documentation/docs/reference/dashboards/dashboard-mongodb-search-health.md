@@ -8,11 +8,11 @@ To use this dashboard, [add each mongot to PMM](../../install-pmm/install-pmm-cl
 
 ## Is MongoDB Search healthy?
 
-Each tile shows the worst value across the selected mongot services. Orange means watch it, red means act.
+**Errors** adds up all selected mongot services. The other tiles count services or indexes with a problem, or show the worst service. Orange means watch it, red means act.
 
 | Tile | What it shows | Orange from | Red from |
 |---|---|---|---|
-| **Overall** | Number of mongot services with at least one signal in the red. 0 means everything is fine. | | 1 or more |
+| **Overall** | Number of mongot services with at least one signal in the red. 0 means no single service is in the red. | | 1 or more |
 | **Availability** | mongot services that PMM can't scrape, such as a hung or stopped mongot | | 1 or more |
 | **Errors** | Failed and rejected `$search`, `$vectorSearch` and `getMore` commands per second, over the last 5 minutes | 0.01/s | 1/s |
 | **Latency P99** | Worst P99 latency of `$search` and `$vectorSearch` | 100 ms | 500 ms |
@@ -28,6 +28,8 @@ A mongot that hangs shows as down within about a minute. If mongot and its PMM C
 Shows the same signals for each mongot service, with the same colors. Click a service name to open MongoDB Search Details for that service.
 
 ## Trends
+
+The trend graphs show each service over time:
 
 - **Latency P99 Trend**: worst `$search` and `$vectorSearch` P99 for each service. The red line is 500 ms.
 - **Freshness Trend**: worst replication lag for each service. The red line is 60 seconds.

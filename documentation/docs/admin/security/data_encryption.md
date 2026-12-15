@@ -133,7 +133,7 @@ PMM Server writes the backup to `pmm-encryption-migration-backup-<timestamp>-<di
 
 - If PMM Server can't write the file, it refuses to start and changes nothing.
 - If the first start is interrupted, the next start reuses the same file.
-- Only the file's owner can read it. Protect it like the database itself.
+- Only the file's owner can read it. It can hold secrets in plain text, so protect it like the database itself.
 
 ## When PMM Server refuses to start
 
@@ -172,7 +172,7 @@ To start PMM Server without the lost key:
 
     - `agent <ID> <field>`: re-enter the credentials of the service that the agent monitors, or remove and re-add the service. PMM Server restores the credentials for its own PostgreSQL database itself, and doesn't list them.
     - `backup location <ID> s3_config`: go to **Backup > Storage locations**, edit the location, and enter its access key and secret key again.
-    - `OM bootstrap secret <run ID> <field>`: the users and keyfile of a replica set that [Operations for MongoDB](../../use/mongodb-operations.md) installs. They matter only if that installation hadn't finished.
+    - `OM bootstrap secret <run ID> <field>`: the users and keyfile of a replica set that [Operations for MongoDB](../../use/mongodb-operations.md) installs. They matter only until PMM has registered the services of that replica set.
 
 5. Remove `PMM_ENCRYPTION_ACCEPT_KEY_LOSS` from the container configuration. The setting accepts the loss only for the key that it names, so a key file that is replaced later is refused again.
 
@@ -214,7 +214,7 @@ To rotate the key:
 
     Add `--prune` to remove the retired keys from the keyset, once the tool has checked that no stored data uses them.
 
-    Pruning also removes the keys that the migration backup files are encrypted with. While such files exist, add `--migration-backup-key-saved` as well, to confirm that you keep a copy of the current key file elsewhere. Otherwise, the tool refuses `--prune`.
+    Pruning also removes keys that some values in the migration backup files need. While such files exist, add `--migration-backup-key-saved` as well, to confirm that you keep a copy of the current key file elsewhere. Otherwise, the tool refuses `--prune`.
 
 3. If you installed PMM Server with the [Helm chart](../../install-pmm/install-pmm-server/deployment-options/helm/index.md#manage-the-encryption-key), restart the pod so the chart updates its backup copy of the key:
 
