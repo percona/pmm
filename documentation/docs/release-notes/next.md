@@ -14,7 +14,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
-- [PMM-16074](https://perconadev.atlassian.net/browse/PMM-16074): The MySQL exporter now logs collector errors caused by missing privileges at `ERROR` level instead of hiding them. On MariaDB 10.5 and later, the `pmm` user created from earlier versions of the documentation lacks the `SLAVE MONITOR` privilege, so you will see an `Error 1227` line for `slave_status` on every scrape. To fix this, run `GRANT SLAVE MONITOR ON *.* TO 'pmm'@'localhost';`. See [Create a database account for PMM](../install-pmm/install-pmm-client/connect-database/mysql/mysql.md#create-a-database-account-for-pmm).
+- [PMM-16074](https://perconadev.atlassian.net/browse/PMM-16074): The MySQL exporter now logs collector errors caused by missing privileges at `ERROR` level instead of hiding them. On MariaDB 10.5 and later, the `pmm` user created from earlier versions of the documentation lacks the `SLAVE MONITOR` privilege, so you will see an `Error 1227` line for `slave_status` on every scrape. To fix this, run `GRANT SLAVE MONITOR ON *.* TO 'pmm'@'localhost';`. See [Create a database account for PMM](../install-pmm/install-pmm-client/connect-database/mysql/mysql.md#create-a-database-account-for-pmm). On Amazon RDS for MariaDB, where this privilege can't be granted, disable the `slave_status` collector instead. See [Amazon RDS](../install-pmm/install-pmm-client/connect-database/aws.md).
 
 ## ✅ Fixed issues
 

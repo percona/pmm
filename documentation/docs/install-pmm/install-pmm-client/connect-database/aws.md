@@ -147,11 +147,12 @@ ALTER USER 'pmm'@'%' WITH MAX_USER_CONNECTIONS 10;
 GRANT SELECT ON performance_schema.* TO 'pmm'@'%';
 ```
 
-On Amazon RDS for MariaDB 10.5.9 and later, also grant `SLAVE MONITOR`, so that PMM can read the replication status:
+!!! note alert alert-primary "Amazon RDS for MariaDB 10.5 and later"
+    Since MariaDB 10.5, `SHOW SLAVE STATUS` needs the `SLAVE MONITOR` privilege. The RDS master user doesn't have it and can't grant it to the `pmm` user, so the replication status collector fails with error 1227 on every scrape. Disable that collector when you add the instance with `pmm-admin add mysql`:
 
-```sql
-GRANT SLAVE MONITOR ON *.* TO 'pmm'@'%';
-```
+    ```sh
+    pmm-admin add mysql --disable-collectors=slave_status ...
+    ```
 ### TLS/SSL configuration for RDS
 
 Amazon RDS MySQL instances support TLS connections using the RDS CA certificate bundle.
