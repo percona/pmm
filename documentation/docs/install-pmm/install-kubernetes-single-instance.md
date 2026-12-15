@@ -218,6 +218,8 @@ secret:
 
 Don't use `${` in `PMM_ADMIN_PASSWORD`. Grafana replaces `${...}` in it, even inside single quotes.
 
+To keep the password out of the environment of the PMM Server container, set `secret.usePasswordFiles`. For the steps, see [Provide PMM Server credentials in files](../admin/security/credentials_as_files.md#provide-the-credential-files).
+
 ### Configure external access
 
 By default, PMM Server is only accessible inside the cluster. To reach it from a browser or from PMM Clients running outside the cluster, expose it using a Kubernetes Service. Choose the service type that fits your environment:

@@ -190,6 +190,8 @@ To install PMM HA:
 
     This prevents Helm from overwriting your secrets during upgrades and keeps sensitive credentials out of your `values.yaml` file.
 
+    To also keep the credentials out of the environment of the PMM Server container, set `secret.usePasswordFiles` when you install. For the steps, see [Provide PMM Server credentials in files](../admin/security/credentials_as_files.md#provide-the-credential-files).
+
     === "Using kubectl (recommended)"
 
         ```sh
