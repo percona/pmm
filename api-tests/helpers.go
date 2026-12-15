@@ -23,7 +23,6 @@ import (
 	"math"
 	"math/big"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -433,8 +432,8 @@ func WaitServerReady(ctx context.Context) error {
 			return fmt.Errorf("failed to get user details: %w", err)
 		}
 
-		// The server's pmm-agent connects after the readiness probe passes; until then its version is
-		// unknown, and the services it runs, such as those offered for Real-Time Analytics, are filtered out.
+		// The server's pmm-agent connects after the readiness probe passes, and until then the services it runs
+		// aren't offered for Real-Time Analytics. HA servers give it a generated ID, which this doesn't wait for.
 		res, err := client.Default.AgentsService.ListAgents(&agents.ListAgentsParams{
 			AgentType: new(types.AgentTypePMMAgent),
 			Context:   ctx,
@@ -442,11 +441,10 @@ func WaitServerReady(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("failed to list pmm-agents: %w", err)
 		}
-		connected := slices.ContainsFunc(res.Payload.PMMAgent, func(a *agents.ListAgentsOKBodyPMMAgentItems0) bool {
-			return a.AgentID == "pmm-server" && a.Connected
-		})
-		if !connected {
-			return errors.New("the server's pmm-agent is not connected yet")
+		for _, a := range res.Payload.PMMAgent {
+			if a.AgentID == "pmm-server" && !a.Connected {
+				return errors.New("the server's pmm-agent is not connected yet")
+			}
 		}
 
 		return nil
