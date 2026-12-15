@@ -35,6 +35,9 @@ const (
 // releaseDeadline bounds how long a release may stay queued and running before it is timed out.
 const releaseDeadline = 30 * time.Minute
 
+// releaseFactMaxAge bounds how old a release-readiness elevation fact may be before it reads as missing.
+const releaseFactMaxAge = 5 * time.Minute
+
 // releaseMember is one member a release may target to drop the automation user; the step connects to the
 // primary, so every data-bearing member is a candidate the executor advances through until one is primary.
 type releaseMember struct {
@@ -69,7 +72,7 @@ func releaseParamsOf(op *models.OmOperation) releaseParams {
 }
 
 // ReleaseKind returns the release kind: it locks the cluster and its members, exempts attention, confirms
-// before anything is removed, resumes a failed run, and needs no scan (its report is PMM's own records).
+// before anything is removed, resumes a failed run, and gates on each data member's agent being able to elevate.
 func ReleaseKind() OperationKind {
 	return OperationKind{
 		Kind:        releaseKind,
@@ -89,8 +92,60 @@ func ReleaseKind() OperationKind {
 		},
 		Steps:       releaseSteps,
 		OnSucceeded: releaseOnSucceeded,
-		CheckSet:    func(*models.OmOperation) CheckSet { return CheckSet{} },
-		Subjects:    func(*models.OmOperation) []CheckSubject { return nil },
+		CheckSet:    func(op *models.OmOperation) CheckSet { return releaseCheckSet(releaseParamsOf(op)) },
+		Subjects: func(op *models.OmOperation) []CheckSubject {
+			params := releaseParamsOf(op)
+			subjects := make([]CheckSubject, 0, len(params.Members))
+			for _, member := range params.Members {
+				if member.IsArbiter || member.ServiceID == nil {
+					continue
+				}
+				subjects = append(subjects, CheckSubject{Kind: subjectKindMember, Key: member.MemberID})
+			}
+			return subjects
+		},
+	}
+}
+
+// releaseCheckSet gates a release on every data-bearing member's pmm-agent being able to become root to drop
+// the automation user; it applies only while that user exists, and ages the elevation fact so a stale one re-scans.
+func releaseCheckSet(params releaseParams) CheckSet {
+	if params.AutomationSecretID == "" {
+		return CheckSet{}
+	}
+	hasDataMember := false
+	for _, member := range params.Members {
+		if !member.IsArbiter && member.ServiceID != nil {
+			hasDataMember = true
+			break
+		}
+	}
+	if !hasDataMember {
+		return CheckSet{}
+	}
+	return CheckSet{
+		Facts: []CheckFact{{Name: factAgentElevation, MaxAge: releaseFactMaxAge}},
+		Rules: []BlockingRule{releaseElevationRule(params)},
+	}
+}
+
+// releaseElevationRule refuses a release whose data-bearing member runs a pmm-agent that cannot become root
+// to drop the automation user; a member with no elevation fact is left for a later scan, an arbiter skipped.
+func releaseElevationRule(params releaseParams) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		for _, member := range params.Members {
+			if member.IsArbiter || member.ServiceID == nil {
+				continue
+			}
+			elevation, ok := ctx.SubjectFacts[member.MemberID][factAgentElevation].(string)
+			if !ok || elevation == "" {
+				continue
+			}
+			if reason := importElevationReason(elevation); reason != "" {
+				return RuleResult{Blocked: true, Reason: reason, Path: member.MemberID}
+			}
+		}
+		return RuleResult{}
 	}
 }
 
