@@ -1,8 +1,8 @@
 import type { FC } from 'react';
-import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { Chip } from '@percona/peak-ui';
 import DataPoint from 'components/details-pane/DataPoint';
 import type { ParamDefinition } from 'types/alert-templates.types';
 import {

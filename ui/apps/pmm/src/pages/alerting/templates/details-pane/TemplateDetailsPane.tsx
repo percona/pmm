@@ -2,9 +2,9 @@ import type { FC } from 'react';
 import {
   CodeBlock,
   DetailsPane,
+  ShareIcon,
   type DetailsPaneNavigation,
 } from '@percona/peak-ui';
-import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
 import type { Template } from 'types/alert-templates.types';
 import { useCopyWithToast } from 'hooks/utils/useCopyWithToast';
 import { Messages } from './TemplateDetailsPane.messages';
@@ -36,7 +36,7 @@ export const TemplateDetailsPane: FC<Props> = ({
       actions={[
         {
           label: Messages.actions.copyLink,
-          icon: <ShareOutlinedIcon />,
+          icon: <ShareIcon />,
           onClick: () =>
             copyWithToast(
               window.location.href,

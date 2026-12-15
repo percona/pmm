@@ -1,7 +1,6 @@
-import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import type { MRT_ColumnDef } from '@percona/peak-ui';
+import { Chip, type MRT_ColumnDef } from '@percona/peak-ui';
 import type { Template } from 'types/alert-templates.types';
 import {
   getTemplateSourceKind,
