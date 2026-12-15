@@ -2,8 +2,8 @@
 checks:
   - version: 2
     name: mysql_replica_running_skipping_errors_or_idempotent_mode
-    summary: Checks if replica configured is skipping errors or [slave | replica]_exec_mode is idempotent
-    description: This check reviews replication status to review if it is configured to skip errors or if [slave | replica]_exec_mode is configured to be idempotent.
+    summary: Replica skips replication errors or runs in IDEMPOTENT mode
+    description: Checks whether a replica skips replication errors, or whether replica_exec_mode or slave_exec_mode is set to IDEMPOTENT.
     technology: MYSQL
     # author: Kedar Vaijanapurkar
     category: Replication
