@@ -40,6 +40,7 @@ import {
   topology,
 } from '../../tests/fixtures';
 import { LocationProbe, PmmTheme } from '../../tests/testUtils';
+import { primitives } from '@percona/peak-ui';
 import { ClusterDetailsPage } from './ClusterDetailsPage';
 
 const {
@@ -579,6 +580,20 @@ describe('ClusterDetailsPage', () => {
       expect(
         within(tile('Members up')).getByTestId('om-glance-status-error')
       ).toBeInTheDocument();
+      expect(screen.getByTestId('om-cluster-diagram')).toHaveStyle({
+        color: primitives.tech.redis[500],
+      });
+    });
+
+    it('draws a healthy cluster in the neutral tone', () => {
+      renderPage('rs-id');
+
+      expect(screen.getByTestId('om-cluster-diagram')).not.toHaveStyle({
+        color: primitives.tech.redis[500],
+      });
+      expect(screen.getByTestId('om-cluster-diagram')).toHaveTextContent(
+        'reporting'
+      );
     });
 
     it('says an idle cluster has no writes rather than an uncollected latency', () => {

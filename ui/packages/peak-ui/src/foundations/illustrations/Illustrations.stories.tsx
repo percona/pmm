@@ -11,7 +11,6 @@ import ContentCopy from '@mui/icons-material/ContentCopy';
 import Search from '@mui/icons-material/Search';
 import { type SvgIconProps } from '@mui/material/SvgIcon';
 import {
-  DatabaseClusterIllustration,
   NothingFoundIllustration,
   RadarIllustration,
   RealTimeDatabaseOffIllustration,
@@ -57,13 +56,6 @@ const illustrations: IllustrationEntry[] = [
     designName: 'nothing-found',
     layers: 'swooshArrays · glass · questionMark',
     keywords: 'nothing found empty search no results magnifier',
-  },
-  {
-    component: DatabaseClusterIllustration,
-    importName: 'DatabaseClusterIllustration',
-    designName: 'database-cluster',
-    layers: 'rack · servers · database',
-    keywords: 'database cluster servers rack replica set topology',
   },
 ];
 

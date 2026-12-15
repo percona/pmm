@@ -44,6 +44,8 @@ const ERROR_TEXT =
  * message added to one of these files still fails.
  */
 const STATUS_RED: Record<string, number> = {
+  // a critical cluster's diagram
+  'cluster-details/components/at-a-glance/ClusterIllustration.tsx': 1,
   // a cluster's "N down" beside its members
   'cluster-details/components/members-table/MembersSummary.tsx': 1,
   // a cluster's members count while one of them is down

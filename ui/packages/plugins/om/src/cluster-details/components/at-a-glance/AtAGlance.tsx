@@ -39,6 +39,7 @@ import {
 } from '../../ClusterDetails.utils';
 import { formatLag } from './AtAGlance.utils';
 import { ClusterIllustration } from './ClusterIllustration';
+import { GlanceConnectors } from './GlanceConnectors';
 import { GlanceTile, type TileStatus } from '../glance-tile';
 import { SectionHeader } from '../section-header';
 
@@ -75,8 +76,10 @@ export const AtAGlance = ({
       />
       <Box
         sx={{
+          position: 'relative',
           display: 'grid',
-          gap: 2,
+          rowGap: 2,
+          columnGap: { xs: 2, md: 5 },
           gridTemplateColumns: {
             xs: '1fr',
             sm: '1fr 1fr',
@@ -85,7 +88,8 @@ export const AtAGlance = ({
           alignItems: 'center',
         }}
       >
-        <Stack gap={2}>
+        <GlanceConnectors />
+        <Stack gap={2} data-glance-side="left">
           <GlanceTile
             title={glance.minOplog}
             value={oplog}
@@ -117,10 +121,15 @@ export const AtAGlance = ({
             ]}
           />
         </Stack>
-        <Box sx={{ display: { xs: 'none', md: 'block' } }}>
-          <ClusterIllustration name={clusterDisplayName(cluster)} />
+        <Box
+          sx={{ display: { xs: 'none', md: 'block' }, position: 'relative' }}
+        >
+          <ClusterIllustration
+            name={clusterDisplayName(cluster)}
+            health={cluster.health}
+          />
         </Box>
-        <Stack gap={2}>
+        <Stack gap={2} data-glance-side="right">
           <GlanceTile
             title={glance.writeLatency}
             metricsStatus={metricsStatus}

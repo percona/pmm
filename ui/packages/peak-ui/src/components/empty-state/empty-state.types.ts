@@ -5,8 +5,7 @@ export type EmptyStateIllustration =
   | 'nothing-found'
   | 'radar'
   | 'unknown-error'
-  | 'real-time-database-off'
-  | 'database-cluster';
+  | 'real-time-database-off';
 
 export type EmptyStateSize = 'small' | 'medium';
 

@@ -3,7 +3,6 @@ import Box from '@mui/material/Box';
 import type { SvgIconProps } from '@mui/material/SvgIcon';
 import Typography from '@mui/material/Typography';
 import {
-  DatabaseClusterIllustration,
   NothingFoundIllustration,
   RadarIllustration,
   RealTimeDatabaseOffIllustration,
@@ -31,7 +30,6 @@ export const EMPTY_STATE_ILLUSTRATIONS: Record<
   radar: RadarIllustration,
   'unknown-error': UnknownErrorIllustration,
   'real-time-database-off': RealTimeDatabaseOffIllustration,
-  'database-cluster': DatabaseClusterIllustration,
 };
 
 const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
