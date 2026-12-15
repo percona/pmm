@@ -1316,4 +1316,56 @@ describe('NodesPage', () => {
       ).toHaveAttribute('aria-disabled', 'true');
     });
   });
+
+  describe('the per-cluster Fix elevation action', () => {
+    it('offers Fix agent elevation for a managed replica-set cluster', () => {
+      renderPage([
+        host({ services: [managedService({ cluster_status: 'managed' })] }),
+      ]);
+      openRowMenu('node00');
+      expect(
+        screen.getByRole('menuitem', { name: 'Fix agent elevation rs-a' })
+      ).toBeInTheDocument();
+    });
+
+    it('offers no Fix elevation for a cluster that is only monitored', () => {
+      renderPage([
+        host({ services: [managedService({ cluster_status: 'monitored' })] }),
+      ]);
+      openRowMenu('node00');
+      expect(screen.queryByText(/^Fix agent elevation /)).toBeNull();
+    });
+
+    it('disables Fix elevation while that cluster has an in-flight operation', () => {
+      useOmOperations.mockReturnValue({
+        data: [{ cluster_id: 'cluster-a', status: 'running' } as OmOperation],
+      });
+      renderPage([
+        host({ services: [managedService({ cluster_status: 'managed' })] }),
+      ]);
+      openRowMenu('node00');
+      expect(
+        screen.getByRole('menuitem', { name: 'Fix agent elevation rs-a' })
+      ).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('keeps Fix elevation open-able when its own check has failed and blocked', () => {
+      useOmOperations.mockReturnValue({
+        data: [
+          {
+            cluster_id: 'cluster-a',
+            kind: 'fix_elevation',
+            status: 'failed',
+          } as OmOperation,
+        ],
+      });
+      renderPage([
+        host({ services: [managedService({ cluster_status: 'managed' })] }),
+      ]);
+      openRowMenu('node00');
+      expect(
+        screen.getByRole('menuitem', { name: 'Fix agent elevation rs-a' })
+      ).not.toHaveAttribute('aria-disabled', 'true');
+    });
+  });
 });

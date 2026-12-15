@@ -117,6 +117,8 @@ type ClientService interface {
 
 	RevealImportCommand(params *RevealImportCommandParams, opts ...ClientOption) (*RevealImportCommandOK, error)
 
+	TriggerElevationFix(params *TriggerElevationFixParams, opts ...ClientOption) (*TriggerElevationFixOK, error)
+
 	TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts ...ClientOption) (*TriggerHostBootstrapOK, error)
 
 	TriggerImport(params *TriggerImportParams, opts ...ClientOption) (*TriggerImportOK, error)
@@ -1586,6 +1588,50 @@ func (a *Client) RevealImportCommand(params *RevealImportCommandParams, opts ...
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*RevealImportCommandDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+TriggerElevationFix fixes a managed cluster s agent elevation
+
+Records a checking fix-elevation operation that verifies each target member's pmm-agent can become root and blocks with the elevation reason when one cannot.
+*/
+func (a *Client) TriggerElevationFix(params *TriggerElevationFixParams, opts ...ClientOption) (*TriggerElevationFixOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewTriggerElevationFixParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "TriggerElevationFix",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:fixElevation",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &TriggerElevationFixReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*TriggerElevationFixOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*TriggerElevationFixDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

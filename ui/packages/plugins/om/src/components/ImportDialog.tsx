@@ -53,16 +53,13 @@ import {
   useTriggerImport,
 } from '../operationHooks';
 import type { OmImportReportMember, OmTriggerImportRequest } from '../types';
-import { ElevationFix, needsElevationFix } from './ElevationFix';
+import {
+  ElevationFix,
+  ELEVATION_ERROR_CODES,
+  needsElevationFix,
+} from './ElevationFix';
 
 type ImportRoute = 'admin_creds' | 'show_command';
-
-/** The op error codes the elevation gate fails an import with; each blames a member's pmm-agent. */
-const ELEVATION_ERROR_CODES = [
-  'agent_cannot_elevate',
-  'agent_sudo_limited',
-  'agent_no_new_privileges',
-];
 
 /** A member whose measured elevation cannot manage it, so the import stays blocked until it is fixed. */
 const needsElevation = (member: OmImportReportMember) =>

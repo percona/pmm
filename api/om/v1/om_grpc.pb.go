@@ -62,6 +62,7 @@ const (
 	OmService_ListClusterPbmSummaries_FullMethodName       = "/om.v1.OmService/ListClusterPbmSummaries"
 	OmService_TriggerImport_FullMethodName                 = "/om.v1.OmService/TriggerImport"
 	OmService_TriggerRelease_FullMethodName                = "/om.v1.OmService/TriggerRelease"
+	OmService_TriggerElevationFix_FullMethodName           = "/om.v1.OmService/TriggerElevationFix"
 )
 
 // OmServiceClient is the client API for OmService service.
@@ -192,6 +193,8 @@ type OmServiceClient interface {
 	TriggerImport(ctx context.Context, in *TriggerImportRequest, opts ...grpc.CallOption) (*TriggerImportResponse, error)
 	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
 	TriggerRelease(ctx context.Context, in *TriggerReleaseRequest, opts ...grpc.CallOption) (*TriggerReleaseResponse, error)
+	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
+	TriggerElevationFix(ctx context.Context, in *TriggerElevationFixRequest, opts ...grpc.CallOption) (*TriggerElevationFixResponse, error)
 }
 
 type omServiceClient struct {
@@ -622,6 +625,16 @@ func (c *omServiceClient) TriggerRelease(ctx context.Context, in *TriggerRelease
 	return out, nil
 }
 
+func (c *omServiceClient) TriggerElevationFix(ctx context.Context, in *TriggerElevationFixRequest, opts ...grpc.CallOption) (*TriggerElevationFixResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TriggerElevationFixResponse)
+	err := c.cc.Invoke(ctx, OmService_TriggerElevationFix_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OmServiceServer is the server API for OmService service.
 // All implementations must embed UnimplementedOmServiceServer
 // for forward compatibility.
@@ -750,6 +763,8 @@ type OmServiceServer interface {
 	TriggerImport(context.Context, *TriggerImportRequest) (*TriggerImportResponse, error)
 	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
 	TriggerRelease(context.Context, *TriggerReleaseRequest) (*TriggerReleaseResponse, error)
+	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
+	TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }
 
@@ -926,6 +941,10 @@ func (UnimplementedOmServiceServer) TriggerImport(context.Context, *TriggerImpor
 
 func (UnimplementedOmServiceServer) TriggerRelease(context.Context, *TriggerReleaseRequest) (*TriggerReleaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TriggerRelease not implemented")
+}
+
+func (UnimplementedOmServiceServer) TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TriggerElevationFix not implemented")
 }
 func (UnimplementedOmServiceServer) mustEmbedUnimplementedOmServiceServer() {}
 func (UnimplementedOmServiceServer) testEmbeddedByValue()                   {}
@@ -1704,6 +1723,24 @@ func _OmService_TriggerRelease_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_TriggerElevationFix_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TriggerElevationFixRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).TriggerElevationFix(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_TriggerElevationFix_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).TriggerElevationFix(ctx, req.(*TriggerElevationFixRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OmService_ServiceDesc is the grpc.ServiceDesc for OmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1878,6 +1915,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TriggerRelease",
 			Handler:    _OmService_TriggerRelease_Handler,
+		},
+		{
+			MethodName: "TriggerElevationFix",
+			Handler:    _OmService_TriggerElevationFix_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

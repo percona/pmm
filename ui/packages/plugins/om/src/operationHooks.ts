@@ -40,6 +40,8 @@ import type {
   OmOperation,
   OmOperationStatus,
   OmProject,
+  OmTriggerElevationFixRequest,
+  OmTriggerElevationFixResponse,
   OmTriggerImportRequest,
   OmTriggerImportResponse,
   OmTriggerReleaseResponse,
@@ -331,6 +333,25 @@ export function useTriggerRelease() {
       request<OmTriggerReleaseResponse>(
         `/clusters/${encodeURIComponent(clusterId)}:release`,
         { method: 'POST' }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/** Start verifying a managed cluster's agent elevation, from `POST /v1/om/clusters/{id}:fixElevation`; returns the checking operation's id and is idempotent per cluster. */
+export function useTriggerElevationFix() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    OmTriggerElevationFixResponse,
+    Error,
+    OmTriggerElevationFixRequest
+  >({
+    mutationFn: ({ cluster_id }) =>
+      request<OmTriggerElevationFixResponse>(
+        `/clusters/${encodeURIComponent(cluster_id)}:fixElevation`,
+        { method: 'POST', body: '{}' }
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
