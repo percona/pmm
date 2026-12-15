@@ -1,0 +1,4261 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Native MongoDB 8.0 query plan cache, multiplanner timing and execution metrics. Missing metrics remain No data. Optional histogram panels require explicit exporter support.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "doc",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [
+        "Home"
+      ],
+      "targetBlank": true,
+      "title": "Home",
+      "tooltip": "",
+      "type": "link",
+      "url": "/graph/d/pmm-home/home-dashboard"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [
+        "Query Analytics"
+      ],
+      "targetBlank": true,
+      "title": "Query Analytics",
+      "tooltip": "",
+      "type": "link",
+      "url": "/graph/d/pmm-qan/pmm-query-analytics"
+    },
+    {
+      "asDropdown": false,
+      "icon": "bolt",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [
+        "Compare"
+      ],
+      "targetBlank": true,
+      "title": "Compare",
+      "tooltip": "",
+      "type": "link",
+      "url": "/graph/d/mongodb-instance-compare/mongodb-instances-compare"
+    },
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [
+        "MongoDB"
+      ],
+      "targetBlank": false,
+      "title": "MongoDB",
+      "tooltip": "",
+      "type": "dashboards"
+    },
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [
+        "MongoDB_HA"
+      ],
+      "targetBlank": false,
+      "title": "HA",
+      "tooltip": "",
+      "type": "dashboards"
+    },
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "Services"
+      ],
+      "targetBlank": false,
+      "title": "Services",
+      "tooltip": "",
+      "type": "dashboards"
+    },
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "PMM"
+      ],
+      "targetBlank": false,
+      "title": "PMM",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "All native metrics below are **process-wide**, not per collection or query. Query shapes are an approximate cached population, not a count of all possible plans or all queries. Cache hits, misses, skips, replans and multiplanner calls are distinct counters; cache clearing creates misses and planning, but is not itself replanning.\n\n**Timing:** multiplanner time includes candidate evaluation. It is not total query latency, total planningTimeMicros, CPU time, or the duration of replanning alone. Average read latency includes execution and waiting. No native per-replan time counter is assumed.\n\n**No data** means absent metrics or insufficient samples; a ratio is undefined when its denominator is zero. Per-second rates use the *Interval* selector (Auto by default); when it is too short for the scrape resolution, queries fall back to a 5m window. Uptime helps identify restarts. Very brief cache changes between scrapes may be missed.\n\n",
+        "mode": "markdown"
+      },
+      "pluginVersion": "12.4.5",
+      "title": "Read first: scope and metric availability",
+      "type": "text"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 7
+      },
+      "id": 1001,
+      "panels": [],
+      "title": "Overview — population, memory and workload",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** **Approximate** number of *plan cache query shapes* currently in the plan cache of each mongod, summed across all collections and including both active and inactive entries (`planCache.totalQueryShapes`).\n\n**How to read it.** The big number is the latest available value; the background sparkline shows the trend over the selected time range.\n\n**Key details.**\n- It is a **current population**, not a count of executed queries: it drops when the cache is cleared (restart, `planCacheClear`, index creation/drop, collection drop) or when entries are removed.\n- A shape groups queries that differ only in literal values and is identified by `planCacheShapeHash` (formerly `queryHash`). Do not confuse it with the *query shape* used by Query Settings in 8.0, which has a different hash.\n- Continuous growth may point to dynamically built queries (always-new shapes) that reduce cache effectiveness.\n- To see individual entries, their active/inactive state and the cached plan, use `$planCacheStats`.\n\n**Documentation:** [$planCacheStats](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/plancachestats/) · [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 26
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Cached query shapes (approx.)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Percentage of plan cache lookups that found a reusable entry, summing both engines: `(classic hits + sbe hits) / (hits + misses) × 100`, computed on rates over the *Interval*.\n\n**How to read it.** Shows the latest value. The higher it is, the more queries avoid full planning. A sudden drop usually coincides with a cache clear (restart, `planCacheClear`, index operations) or with many new shapes arriving. There is no universal threshold: compare it with your workload's usual behavior.\n\n**Key details.**\n- *Skipped* queries (ineligible for caching) are excluded from both numerator and denominator.\n- If there are no lookups in the window the ratio is undefined and the panel shows *No data*.\n- A hit does not guarantee a good plan: the cached plan may be discarded right after (see the **Replans** panels).\n- If one engine's series is missing, the sum may be empty: in that case use **Cache hit ratio by engine**.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 26
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "100 * (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m])))))) / ((((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))) + ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m])))))) > 0)",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Cache hit ratio — classic + SBE",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Estimated memory used by the plan cache (classic + SBE) of each mongod (`planCache.totalSizeEstimateBytes`).\n\n**How to read it.** The big number is the latest value; the sparkline shows the trend. A few MB is normal; very high values mean many shapes or very large plans (complex pipelines, long `$in` lists, many `$or` branches).\n\n**Key details.**\n- This is mongod heap memory **separate from the WiredTiger cache**: it does not appear in `wiredTiger.cache` and does not reduce space for data.\n- It is a server-side estimate, not an exact allocator measurement.\n- The maximum size of the SBE plan cache is controlled by the `planCacheSize` parameter; when the limit is reached, the least used entries are removed.\n\n**Documentation:** [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/) · [Server Parameters](https://www.mongodb.com/docs/v8.0/reference/parameters/) · [$planCacheStats](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/plancachestats/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 26
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Plan cache estimated memory",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Total number of **replans** (classic + SBE) that occurred in the time range selected at the top right, computed with `increase(…[$__range])`.\n\n**How to read it.** The value refers to the whole range: changing the time range changes the number. The sparkline is not a pure trend: each point is the increase over a window as long as the range, ending at that point. Values consistently above zero indicate unstable plans.\n\n**Key details.**\n- Replanning: an active cached plan turns out, during its trial phase, to be much more expensive than recorded (in the classic engine, more than about 10× the *works* stored in the entry, parameter `internalQueryCacheEvictionRatio`); it is discarded and the query is re-planned by the multiplanner.\n- Typical cause: the same shape executed with both highly selective and very frequent values (skewed data, RARE/HOT scenario).\n- `increase()` handles restarts (counter resets) but extrapolates at the window edges: it can return decimals, so focus on the order of magnitude.\n- To find the queries involved: profiler or slow query log with `replanned: true` and `replanReason`.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Database Profiler Output](https://www.mongodb.com/docs/v8.0/reference/database-profiler/) · [Log Messages](https://www.mongodb.com/docs/v8.0/reference/log-messages/) · [PromQL functions](https://prometheus.io/docs/prometheus/latest/querying/functions/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 26
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "((sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range]))) + (sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range]))))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Replans in selected time range",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Trend over time of the estimated memory used by cached plans (`planCache.totalSizeEstimateBytes`), per service/instance.\n\n**How to read it.** It normally follows the number of shapes (**Cached query shapes over time**). If memory grows faster than the shape count, larger plans are entering the cache; if it drops to zero together with shapes, the cache was cleared.\n\n**Key details.**\n- mongod heap memory, separate from the WiredTiger cache.\n- The SBE plan cache size is limited by the `planCacheSize` parameter: a value flattening at its maximum may mean the cache is full and evicting entries.\n- It is an estimate, useful for trends and orders of magnitude.\n\n**Documentation:** [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/) · [Server Parameters](https://www.mongodb.com/docs/v8.0/reference/parameters/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "id": 8,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Plan cache memory over time",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Trend over time of the approximate number of shapes in the plan cache (`planCache.totalQueryShapes`), per service/instance. Process-wide counters: all collections and all shapes of the mongod.\n\n**How to read it.** Plateau = stable set of queries. Drop toward zero = cache cleared (restart, `planCacheClear`, index creation/drop). Sawtooth pattern = periodic clears (e.g. the test loop) or removals due to the size limit. Never-ending growth = dynamically generated shapes.\n\n**Key details.**\n- Compare it with **Explicit planCacheClear commands**, **Cache misses** and **Multiplanner invocations**: after each clear you should see a spike in misses and planning, followed by the cache repopulating.\n- Changes shorter than the scrape interval are not visible.\n- The query reads serverStatus `planCache.*` and, if absent, falls back to `metrics.query.planCache.*`: missing series stay *No data* and are not replaced with zero.\n\n**Documentation:** [$planCacheStats](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/plancachestats/) · [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "id": 7,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Cached query shapes over time",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Estimated average size of a cached shape: `totalSizeEstimateBytes / totalQueryShapes`.\n\n**How to read it.** Gives the order of magnitude of a cached plan. It grows when more complex plans enter the cache (many stages, `$or` branches, long `$in` lists, aggregation pipelines); SBE plans are generally larger than classic ones.\n\n**Key details.**\n- It is not the exact memory of a single entry: both values are estimates and mix classic and SBE entries.\n- With zero cached shapes the ratio is undefined (*No data*).\n- The estimated size of a single entry is in the `estimatedSizeBytes` field of `$planCacheStats`.\n\n**Documentation:** [$planCacheStats](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/plancachestats/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "id": 9,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "((sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}))) / (((sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}))) > 0)",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Average bytes per cached shape",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 42
+      },
+      "id": 1009,
+      "panels": [],
+      "title": "Plan cache — hits, misses, bypasses and replanning",
+      "type": "row"
+    },
+    {
+      "description": "**What it shows.** Plan cache lookups that found a reusable entry, in events per second. Process-wide counters: all collections and all shapes of each mongod.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. In steady state the trend follows the throughput of cache-eligible queries; a sudden drop together with rising misses indicates the cache was invalidated.\n\n**Key details.**\n- A hit avoids full planning, but the reused plan can still be discarded (replanning).\n- To see which engine matters for your workload, check **Find/Aggregation operations by query framework**.\n- The query reads serverStatus `planCache.*` and, if absent, falls back to `metrics.query.planCache.*`: missing series stay *No data* and are not replaced with zero.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/) · [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "id": 12,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Cache hits / second",
+      "type": "timeseries"
+    },
+    {
+      "description": "**What it shows.** Plan cache lookups that did **not** find a usable entry, in events per second: the query must be planned from scratch (candidate plan enumeration and, if there is more than one, a multiplanner competition).\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. Spikes are expected after a restart, `planCacheClear`, index creation/drop or the rollout of new queries. Constant misses with a stable workload mean shapes are not staying in the cache (frequent invalidations, removals due to the size limit, or always-new shapes).\n\n**Key details.**\n- This is **not** the number of replans: a replan comes from an entry that was found and then discarded, a miss from an absent or unusable entry.\n- Queries ineligible for caching are not misses: they are counted in **Cache skipped**.\n- The query reads serverStatus `planCache.*` and, if absent, falls back to `metrics.query.planCache.*`: missing series stay *No data* and are not replaced with zero.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "id": 13,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Cache misses / second",
+      "type": "timeseries"
+    },
+    {
+      "description": "**What it shows.** Plan cache hit ratio split by engine: `hits / (hits + misses) × 100` for classic and for SBE.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. It helps tell whether a drop in the overall ratio affects only one engine. If a series is missing, there were no lookups for that engine in that window. In 7.0+/8.0 many simple `find` queries use the classic engine, while SBE is used mainly for eligible aggregations (for example with `$group` or `$lookup`).\n\n**Key details.**\n- *Skipped* queries are excluded from the calculation.\n- With zero lookups in the window the ratio is undefined (*No data*).\n- The rate is computed over the window selected in the *Interval* variable.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 51
+      },
+      "id": 14,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Cache hit ratio by engine",
+      "type": "timeseries"
+    },
+    {
+      "description": "**What it shows.** Queries that **do not even attempt** to use the plan cache because they are ineligible for caching, in events per second. A counter separate from hits and misses.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. A high value compared to hits + misses means a significant part of the workload is planned every time without benefiting from the cache.\n\n**Key details.**\n- Eligibility rules depend on engine and version; typical cases are queries with no filter and no sort, or with options such as `hint`, `min()`/`max()`. Equality queries on `_id` usually follow a fast path that bypasses the plan cache.\n- To check a specific query, use `explain()` and look for `planCacheKey` and the cached plan information.\n- The query reads serverStatus `planCache.*` and, if absent, falls back to `metrics.query.planCache.*`: missing series stay *No data* and are not replaced with zero.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 51
+      },
+      "id": 15,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Cache skipped / second",
+      "type": "timeseries"
+    },
+    {
+      "description": "**What it shows.** **Replans per second**: active cached plans that, during their trial phase, turned out to be too expensive and were discarded and re-optimized. This is the primary signal for the RARE/HOT test.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. Ideally it is zero or shows rare spikes. Repeated spikes or a constant level indicate plan *flip-flopping*: the same shape alternates between selective values (few documents) and non-selective values (many documents), and the plan chosen for one does not suit the other.\n\n**Key details.**\n- In the classic engine a replan is triggered when the cached plan exceeds about 10× the *works* recorded in the entry (`internalQueryCacheEvictionRatio`).\n- Every replan causes a new multiplanner competition: compare with **Multiplanner invocations** and **Mean multiplanner time**.\n- Investigation: profiler/slow log (`replanned`, `replanReason`), `$planCacheStats` (works, `isActive`, `candidatePlanScores`), `explain()`.\n- Common remedies: better compound indexes, or pinning the index with `setQuerySettings` (8.0) or `hint`.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Database Profiler Output](https://www.mongodb.com/docs/v8.0/reference/database-profiler/) · [$planCacheStats](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/plancachestats/) · [setQuerySettings](https://www.mongodb.com/docs/v8.0/reference/command/setquerysettings/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 59
+      },
+      "id": 16,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Replans / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Number of replans in the selected time range, split by engine (classic and SBE), computed with `increase(…[$__range])` and therefore robust to restarts.\n\n**How to read it.** Each tile refers to the whole range at the top right; changing the time range changes the value. Useful for comparing two test runs by setting the same range for each.\n\n**Key details.**\n- `increase()` extrapolates at the window edges: it can return decimals.\n- The sparkline shows the increase over sliding windows as long as the range, not the instantaneous trend: use **Replans / second** for that.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [PromQL functions](https://prometheus.io/docs/prometheus/latest/querying/functions/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 59
+      },
+      "id": 17,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 26
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range])))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range])))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Replans in selected time range by engine",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Ratio between replans and cache hits per engine: `replanned / hits × 100`. It roughly indicates how much of cache reuse ends with the plan being discarded.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. Values near zero mean cached plans are reliable; values persistently in the tens of percentage points mean the cached plan is often unsuitable for that workload.\n\n**Key details.**\n- It is an **event ratio**, not the percentage of unique queries replanned: hits and replans follow different accounting rules and the value is not guaranteed to stay below 100%.\n- With zero hits in the window the ratio is undefined (*No data*).\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 67
+      },
+      "id": 18,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Replans / cache hits — event ratio",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Raw cumulative values of the plan cache counters (hits, misses, skipped, replanned for classic and SBE) since process start.\n\n**How to read it.** Lines grow monotonically; a drop to zero indicates a mongod restart. The slope of each line is its rate. Useful for absolute orders of magnitude and for checking which counters the exporter exposes.\n\n**Key details.**\n- Series have very different scales: click the legend to isolate one, otherwise the smaller ones look flat.\n- Counters reset on restart: for counts over a time range use the *in selected time range* panels.\n- The query reads serverStatus `planCache.*` and, if absent, falls back to `metrics.query.planCache.*`: missing series stay *No data* and are not replaced with zero.\n\n**Documentation:** [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 67
+      },
+      "id": 19,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "classic hits — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "classic misses — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "classic skipped — {{service_name}}",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "classic replanned — {{service_name}}",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "sbe hits — {{service_name}}",
+          "range": true,
+          "refId": "E"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "sbe misses — {{service_name}}",
+          "range": true,
+          "refId": "F"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "sbe skipped — {{service_name}}",
+          "range": true,
+          "refId": "G"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}))",
+          "instant": false,
+          "legendFormat": "sbe replanned — {{service_name}}",
+          "range": true,
+          "refId": "H"
+        }
+      ],
+      "title": "Cache counters since process start",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Explicit executions of the `planCacheClear` command per second (from `metrics.commands`).\n\n**How to read it.** One series per service/instance. The rate is computed over the window selected in the *Interval* variable. Each spike should be followed by a drop in cached shapes, and a rise in misses and multiplanner invocations: it is the reference for aligning the other charts with the test loop.\n\n**Key details.**\n- Counts **only** the explicit command: it does not include implicit invalidations (restart, index creation/drop, collection drop), removals due to the size limit, or `planCacheClearFilters`.\n- A single command can clear a collection's whole cache or just one shape: the chart counts executions, not removed entries.\n\n**Documentation:** [planCacheClear](https://www.mongodb.com/docs/v8.0/reference/command/plancacheclear/) · [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 75
+      },
+      "id": 20,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_commands_planCacheClear_total{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_commands_planCacheClear_total{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Explicit planCacheClear commands / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Estimated net change in the number of cached shapes, in shapes per second, computed with `deriv()` (slope of a linear regression) over the *Interval*.\n\n**How to read it.** Above zero the population is growing, below zero it is shrinking, at zero it is stable. Zero does not mean no activity: creations and removals can offset each other.\n\n**Key details.**\n- This is **not** the creation, removal or invalidation rate of entries: it is only the net balance.\n- An instant clear shows up as a negative dip as wide as the calculation window.\n- Changes faster than the scrape interval are not detected.\n\n**Documentation:** [PromQL functions](https://prometheus.io/docs/prometheus/latest/querying/functions/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 75
+      },
+      "id": 21,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(deriv(mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[$interval]) or deriv(mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[5m])) or (deriv(mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[$interval]) or deriv(mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[5m]))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Query shapes: sampled net change / second",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 83
+      },
+      "id": 1020,
+      "panels": [],
+      "title": "Multiplanner — invocation count, wall time and trial work",
+      "type": "row"
+    },
+    {
+      "description": "**What it shows.** **Multiplanner** invocations per second, per engine. The multiplanner kicks in when a query has several candidate plans and no usable cached plan exists (miss, inactive entry, replanning): it runs the candidates side by side for a short trial phase and picks the winner.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. In steady state it should be much lower than cache hits; spikes appear after cache clears or when replanning occurs.\n\n**Key details.**\n- Not every miss invokes the multiplanner: if there is only one candidate plan there is no competition.\n- The trial ends when a candidate produces a first full batch of results (101 documents by default) or the work budget is exhausted (`internalQueryPlanEvaluationWorks`, `internalQueryPlanEvaluationCollFraction`).\n- Source: serverStatus `metrics.query.multiPlanner`.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/) · [Server Parameters](https://www.mongodb.com/docs/v8.0/reference/parameters/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 84
+      },
+      "id": 23,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Multiplanner invocations / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Number of multiplanner invocations in the selected time range, per engine, computed with `increase(…[$__range])` and robust to restarts.\n\n**How to read it.** Each tile refers to the whole range at the top right. Compare it with **Replans in selected time range by engine** to see how much planning comes from replans and how much from misses.\n\n**Key details.**\n- It can return decimals because of `increase()` extrapolation.\n- The sparkline shows the increase over sliding windows as long as the range, not the instantaneous trend.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [PromQL functions](https://prometheus.io/docs/prometheus/latest/querying/functions/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 84
+      },
+      "id": 24,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 26
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$__range]))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$__range]))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Multiplanner calls in selected time range",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Average duration of one multiplanner competition, in milliseconds: `rate(Micros) / rate(Count)` per engine.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. It grows with the number of candidate plans, with the cost of the trial phase (poorly selective indexes, many documents examined before a winner emerges) and with system contention. If it is comparable to **Average read operation latency**, planning weighs heavily on query time.\n\n**Key details.**\n- It includes the trial execution of candidates: it is **not** the time of replanning alone nor the total `planningTimeMicros`.\n- It is elapsed (wall) time, not CPU time.\n- With no invocations in the window the value is undefined (*No data*).\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/) · [Database Profiler Output](https://www.mongodb.com/docs/v8.0/reference/database-profiler/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 92
+      },
+      "id": 25,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Mean multiplanner time per invocation",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Seconds spent in the multiplanner per real second, per engine: `rate(Micros) / 1,000,000`.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. Read it as \"average number of operations busy planning at any moment\": 0.5 means on average half an operation is always busy planning; with concurrent executions it can exceed 1.\n\n**Key details.**\n- It is **not** CPU utilization: it includes waits and yields during the trial phase.\n- It multiplies frequency by cost: an increase can come from more invocations (**Multiplanner invocations**) or slower competitions (**Mean multiplanner time**).\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 92
+      },
+      "id": 26,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[5m]))) / 1000000",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[5m]))) / 1000000",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Multiplanner accumulated wall time / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Total time spent in the multiplanner in the selected time range, in seconds, per engine (`increase(Micros[$__range])` converted to seconds).\n\n**How to read it.** Quantifies the overall cost of planning and replanning across the whole range; useful for comparing two test runs by setting the same range for each.\n\n**Key details.**\n- It includes the trial execution of candidate plans; it is wall time, not CPU time.\n- It can contain decimals because of `increase()` extrapolation; the sparkline shows sliding windows as long as the range.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [PromQL functions](https://prometheus.io/docs/prometheus/latest/querying/functions/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 100
+      },
+      "id": 27,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 26
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[$__range])) / 1000000",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[$__range])) / 1000000",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Multiplanner wall time in selected range",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Ratio between replans and multiplanner invocations per engine: `replanned / multiPlanner count × 100`.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. High values mean most multiplanner competitions are caused by discarded cached plans (unstable cache); low values mean planning is driven mainly by misses (cold cache or new shapes).\n\n**Key details.**\n- It is a **correlation indicator** between two counters with different accounting rules: not a success rate nor a percentage of unique queries.\n- With zero invocations in the window the ratio is undefined (*No data*).\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 100
+      },
+      "id": 28,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Replans / multiplanner calls — event ratio",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** *Work units* per second performed by candidate plans during **classic** multiplanner competitions (`multiPlanner.classicWorks`).\n\n**How to read it.** One series per service/instance. The rate is computed over the window selected in the *Interval* variable. A work unit is an elementary step of a plan stage (examining a key, fetching a document, returning a result…). High values indicate expensive competitions: candidates do a lot of work before a winner emerges.\n\n**Key details.**\n- Abstract unit: **not** disk IOPS nor documents read.\n- It is the same concept as the `works` field in `explain()` and `$planCacheStats`.\n\n**Documentation:** [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/) · [$planCacheStats](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/plancachestats/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 108
+      },
+      "id": 29,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Classic trial work units / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Average work units per classic multiplanner competition: `classicWorks / classicCount`.\n\n**How to read it.** Shows how expensive a single competition is on average. It grows when candidates are poorly selective or none reaches the first batch of results quickly, so the competition hits the maximum work budget.\n\n**Key details.**\n- Compare it with `works` in `$planCacheStats` entries and with `executionStats.allPlansExecution` from `explain(\"allPlansExecution\")`.\n- With no invocations in the window the value is undefined (*No data*).\n- The rate is computed over the window selected in the *Interval* variable.\n\n**Documentation:** [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/) · [$planCacheStats](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/plancachestats/) · [Server Parameters](https://www.mongodb.com/docs/v8.0/reference/parameters/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 108
+      },
+      "id": 30,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Classic mean work units per competition",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Reads per second performed by candidate plans during **SBE** multiplanner competitions (`multiPlanner.sbeNumReads`). For SBE the cost of the trial phase is measured in reads instead of work units.\n\n**How to read it.** One series per service/instance. The rate is computed over the window selected in the *Interval* variable. High values indicate expensive SBE competitions, with many keys or documents read before a plan is chosen.\n\n**Key details.**\n- These are **not** disk IOPS: they are logical reads counted by the SBE engine.\n- Do not compare directly with classic works: the two units are not equivalent.\n\n**Documentation:** [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 116
+      },
+      "id": 31,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "SBE trial reads / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Average reads per SBE multiplanner competition: `sbeNumReads / sbeCount`.\n\n**How to read it.** Shows the average cost of a single SBE competition. An increase indicates less selective candidates or competitions hitting the maximum budget.\n\n**Key details.**\n- With no SBE invocations in the window the value is undefined (*No data*): this is normal if the workload mostly uses the classic engine.\n- The rate is computed over the window selected in the *Interval* variable.\n\n**Documentation:** [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/) · [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 116
+      },
+      "id": 32,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "SBE mean reads per competition",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 124
+      },
+      "id": 1031,
+      "panels": [],
+      "title": "Query execution — framework, scans, result volume and latency",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** `find` commands per second split by execution engine, classic or SBE (`metrics.query.queryFramework.find`).\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. Shows which engine dominates finds: it tells you which series (classic or sbe) in the plan cache and multiplanner panels are relevant for your workload.\n\n**Key details.**\n- It counts executed operations, **not** plan cache lookups.\n- For a single query, the engine used is visible in the `queryFramework` field of the slow query log or in `explain()`.\n\n**Documentation:** [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/) · [Log Messages](https://www.mongodb.com/docs/v8.0/reference/log-messages/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 125
+      },
+      "id": 34,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_find_classic{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_find_classic{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "classic — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_find_sbe{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_find_sbe{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "sbe — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Find operations by query framework",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Aggregations per second split by engine (`metrics.query.queryFramework.aggregate`): `classicOnly` and `sbeOnly` = pipeline run entirely on that engine; `classicHybrid` and `sbeHybrid` = only part of the pipeline run on that engine and the rest by the aggregation framework.\n\n**How to read it.** One series per category and per service/instance. The rate is computed over the window selected in the *Interval* variable. Useful to see how much of the aggregation workload benefits from SBE (typically pipelines with eligible `$group` or `$lookup`).\n\n**Key details.**\n- Counter availability depends on server version and workload: absent series stay *No data*.\n- SBE eligibility is decided query by query and changes across versions.\n\n**Documentation:** [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 125
+      },
+      "id": 35,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_classicOnly{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_classicOnly{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "classicOnly — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_classicHybrid{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_classicHybrid{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "classicHybrid — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeOnly{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeOnly{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "sbeOnly — {{service_name}}",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeHybrid{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeHybrid{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "sbeHybrid — {{service_name}}",
+          "range": true,
+          "refId": "D"
+        }
+      ],
+      "title": "Aggregation operations by query framework",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Index keys (`queryExecutor.scanned`) and documents (`queryExecutor.scannedObjects`) examined per second.\n\n**How to read it.** Two series per service/instance. The rate is computed over the window selected in the *Interval* variable. Compare them with **Documents returned / second**: more documents examined without more documents returned indicates less selective plans (unsuitable index, collection scan, bad plan after a replan).\n\n**Key details.**\n- Includes both actual execution and the trial execution of multiplanner candidates.\n- Process-wide: covers the whole mongod workload, including activity unrelated to the test (for example updates and deletes looking up documents).\n\n**Documentation:** [Query Optimization](https://www.mongodb.com/docs/v8.0/core/query-optimization/) · [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 133
+      },
+      "id": 36,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "Keys — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "Documents — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Index keys and documents examined / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Queries that performed a **collection scan** (reading the whole collection without an index), per second.\n\n**How to read it.** Two series per service/instance. The rate is computed over the window selected in the *Interval* variable. `Total` also includes scans on *tailable* cursors (for example oplog reads by secondaries or change streams); `Non-tailable` is the most meaningful series for application queries. Rising `Non-tailable` indicates queries without a suitable index or a planner choosing `COLLSCAN`.\n\n**Key details.**\n- `Non-tailable` is a subset of `Total`: **do not add** the two series.\n- The queries involved can be found in the slow query log or profiler with `planSummary: COLLSCAN`.\n\n**Documentation:** [Indexes](https://www.mongodb.com/docs/v8.0/indexes/) · [Query Optimization](https://www.mongodb.com/docs/v8.0/core/query-optimization/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 133
+      },
+      "id": 37,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_collectionScans_total{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_collectionScans_total{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "Total — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_collectionScans_nonTailable{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_collectionScans_nonTailable{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "Non-tailable — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Collection scans / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Documents returned per second by mongod (`metrics.document.returned`).\n\n**How to read it.** One series per service/instance. The rate is computed over the window selected in the *Interval* variable. Represents the volume of results produced; it is the denominator of the examined/returned ratio.\n\n**Key details.**\n- Not a query count: a query can return zero or thousands of documents.\n- Global counter, not limited to the test collection.\n\n**Documentation:** [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 141
+      },
+      "id": 38,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[5m])))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Documents returned / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Documents examined and keys examined per document returned, globally.\n\n**How to read it.** Two series per service/instance. The rate is computed over the window selected in the *Interval* variable. A value close to 1 indicates efficient reads; much higher values mean far more is read than returned (poorly selective index, collection scan, unsuitable plan).\n\n**Key details.**\n- A **global** ratio, not the selectivity of a single query.\n- Includes the multiplanner trial execution, which examines documents without returning them.\n- Aggregations with `$group`/`$count` and updates/deletes examine many documents and return few: they legitimately raise the ratio.\n- With zero documents returned the ratio is undefined (*No data*).\n\n**Documentation:** [Query Optimization](https://www.mongodb.com/docs/v8.0/core/query-optimization/) · [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 141
+      },
+      "id": 39,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "Documents — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "1 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "Keys — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Examined / returned documents — global ratio",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Average latency of read operations in milliseconds: `opLatencies.reads.latency / opLatencies.reads.ops` (from microseconds).\n\n**How to read it.** One series per service/instance. The rate is computed over the window selected in the *Interval* variable. Use it to check whether replanning spikes or multiplanner time show up in read latency.\n\n**Key details.**\n- Includes planning, execution and waits (locks, tickets, yields): it does **not** isolate planning time.\n- It is an average: it hides the tail of the distribution. For per-query latency and percentiles use PMM QAN.\n\n**Documentation:** [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/) · [PMM 3 documentation](https://docs.percona.com/percona-monitoring-and-management/3/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 149
+      },
+      "id": 40,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_latency{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_latency{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[5m])))) > 0)",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Average read operation latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Operations classified as reads per second, according to `opLatencies.reads.ops`.\n\n**How to read it.** One series per service/instance. The rate is computed over the window selected in the *Interval* variable. Provides load context: compare it with hits + misses + skipped to estimate how much of the read workload goes through the plan cache.\n\n**Key details.**\n- The population differs from that of the plan cache and multiplanner counters (it includes getMore, for example): the values do not match.\n\n**Documentation:** [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 149
+      },
+      "id": 41,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[5m])))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Read operations / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus"
+      },
+      "description": "**What it shows.** Operations per second according to the legacy `opcounters` classification: `query`, `command`, `getmore`.\n\n**How to read it.** Three series per service/instance. The rate is computed over the window selected in the *Interval* variable. In modern versions the `find` command increments `query`, `getMore` increments `getmore`, while `aggregate`, `count`, `distinct` and most other commands increment `command`.\n\n**Key details.**\n- So `query` does **not** represent all reads: aggregations end up in `command`.\n- `command` also includes administrative and monitoring commands (for example those issued by the exporter itself).\n\n**Documentation:** [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 157
+      },
+      "id": 42,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"query\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"query\"}[5m])))",
+          "instant": false,
+          "legendFormat": "query — {{service_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"command\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"command\"}[5m])))",
+          "instant": false,
+          "legendFormat": "command — {{service_name}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"getmore\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"getmore\"}[5m])))",
+          "instant": false,
+          "legendFormat": "getmore — {{service_name}}",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "title": "MongoDB operations / second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PA58DA793C7250F1B"
+      },
+      "description": "**What it shows.** Disk writes per second caused by blocking sort stages (`metrics.query.sort.spillToDisk`).\n\n**How to read it.** One series per service/instance. The rate is computed over the window selected in the *Interval* variable. Ideally zero. An in-memory `SORT` stage that exceeds its limit (`internalQueryMaxBlockingSortMemoryUsageBytes`, default 100 MB) spills to disk if `allowDiskUse` is permitted (the default since 6.0 via `allowDiskUseByDefault`).\n\n**Key details.**\n- Link with the plan cache: a plan using an index that does not provide the requested order forces an in-memory sort; more spills after a replan may indicate a worse plan.\n- It counts disk writes, **not** the number of distinct queries that spilled.\n\n**Documentation:** [$sort and memory limits](https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/sort/) · [Server Parameters](https://www.mongodb.com/docs/v8.0/reference/parameters/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 157
+      },
+      "id": 43,
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "enableFacetedFilter": false,
+          "overflow": "ellipsis",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.5",
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_sort_spillToDisk{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_sort_spillToDisk{service_name=~\"${service_name:regex}\"}[5m])))",
+          "instant": false,
+          "legendFormat": "{{service_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Sort disk spills / second",
+      "type": "timeseries"
+    }
+  ],
+  "preload": false,
+  "refresh": "30s",
+  "schemaVersion": 42,
+  "tags": [
+    "PMM3",
+    "MongoDB",
+    "Percona",
+    "query-planner",
+    "plan-cache"
+  ],
+  "templating": {
+    "list": [
+      {
+        "auto": true,
+        "auto_count": 200,
+        "auto_min": "1s",
+        "current": {
+          "text": "$__auto",
+          "value": "$__auto"
+        },
+        "description": "Window used by rate() and deriv() in all \"per second\" charts and in ratios, as in the other PMM dashboards. Auto adapts it to the time range; when the window is too short to hold enough samples, queries fall back to a 5m window (irate/deriv over 5m), so charts do not go blank. It does not affect the \"in selected time range\" panels, which use the whole range.",
+        "label": "Interval",
+        "name": "interval",
+        "options": [
+          {
+            "selected": false,
+            "text": "1s",
+            "value": "1s"
+          },
+          {
+            "selected": false,
+            "text": "5s",
+            "value": "5s"
+          },
+          {
+            "selected": false,
+            "text": "1m",
+            "value": "1m"
+          },
+          {
+            "selected": false,
+            "text": "5m",
+            "value": "5m"
+          },
+          {
+            "selected": false,
+            "text": "1h",
+            "value": "1h"
+          },
+          {
+            "selected": false,
+            "text": "6h",
+            "value": "6h"
+          },
+          {
+            "selected": false,
+            "text": "1d",
+            "value": "1d"
+          }
+        ],
+        "query": "1s,5s,1m,5m,1h,6h,1d",
+        "refresh": 2,
+        "type": "interval"
+      },
+      {
+        "allValue": ".*",
+        "allowCustomValue": false,
+        "current": {
+          "text": "prod",
+          "value": "prod"
+        },
+        "definition": "label_values({__name__=~\"pg_up|mysql_up|mongodb_up|proxysql_mysql_status_active_transactions\"}, environment)",
+        "includeAll": true,
+        "label": "Environment",
+        "name": "environment",
+        "options": [],
+        "query": {
+          "query": "label_values({__name__=~\"pg_up|mysql_up|mongodb_up|proxysql_mysql_status_active_transactions\"}, environment)",
+          "refId": "Metrics-environment-Variable-Query"
+        },
+        "refresh": 2,
+        "regex": "",
+        "regexApplyTo": "value",
+        "sort": 5,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "corra"
+          ],
+          "value": [
+            "corra"
+          ]
+        },
+        "definition": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\"},cluster)",
+        "includeAll": true,
+        "label": "Cluster",
+        "multi": true,
+        "name": "cluster",
+        "options": [],
+        "query": {
+          "qryType": 5,
+          "query": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\"},cluster)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "regexApplyTo": "value",
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\",cluster=~\"$cluster\"}, set)",
+        "description": "",
+        "includeAll": true,
+        "label": "Replica Set",
+        "multi": true,
+        "name": "set",
+        "options": [],
+        "query": {
+          "qryType": 5,
+          "query": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\",cluster=~\"$cluster\"}, set)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "regexApplyTo": "value",
+        "type": "query"
+      },
+      {
+        "allowCustomValue": false,
+        "current": {
+          "text": [
+            "corrado-webgenesys-rs0-mongodb",
+            "corrado-webgenesys-rs1-mongodb",
+            "corrado-webgenesys-rs2-mongodb"
+          ],
+          "value": [
+            "corrado-webgenesys-rs0-mongodb",
+            "corrado-webgenesys-rs1-mongodb",
+            "corrado-webgenesys-rs2-mongodb"
+          ]
+        },
+        "definition": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\",cluster=~\"$cluster\",set=~\"$set\"}, service_name)",
+        "description": "MongoDB services (`service_name` label): the individual replica set members. Multi-select, with All to compare every listed service side by side: each chart shows one series per service.",
+        "includeAll": true,
+        "label": "Service",
+        "multi": true,
+        "name": "service_name",
+        "options": [],
+        "query": {
+          "qryType": 5,
+          "query": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\",cluster=~\"$cluster\",set=~\"$set\"}, service_name)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "regexApplyTo": "value",
+        "sort": 5,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-12h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "timezone": "browser",
+  "title": "MongoDB Query Plan Cache & Replanning",
+  "uid": "76a129b6-b52a-40d8-86fd-1b2bc0ace429",
+  "version": 14,
+  "weekStart": ""
+}
