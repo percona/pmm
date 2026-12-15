@@ -29,6 +29,7 @@ import {
   type MRT_Updater,
 } from 'material-react-table';
 import { enqueueSnackbar } from 'notistack';
+import { useCopyWithToast } from 'hooks/utils/useCopyWithToast';
 import { type FC, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -51,6 +52,7 @@ interface ActionMenuState {
 }
 
 const AdvisorRuns: FC = () => {
+  const copyWithToast = useCopyWithToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [actionMenu, setActionMenu] = useState<ActionMenuState | null>(null);
@@ -165,9 +167,8 @@ const AdvisorRuns: FC = () => {
       }
     );
 
-  const copyRunId = (run: AdvisorRun) => {
-    void navigator.clipboard.writeText(run.id);
-    enqueueSnackbar(Messages.success.runIdCopied, { variant: 'success' });
+  const copyRunId = async (run: AdvisorRun) => {
+    await copyWithToast(run.id, Messages.success.runIdCopied);
   };
 
   const exportInsights = async (run: AdvisorRun, failedOnly: boolean) => {
@@ -430,7 +431,7 @@ const AdvisorRuns: FC = () => {
         <MenuItem
           onClick={() => {
             if (actionMenu) {
-              copyRunId(actionMenu.run);
+              void copyRunId(actionMenu.run);
             }
             setActionMenu(null);
           }}

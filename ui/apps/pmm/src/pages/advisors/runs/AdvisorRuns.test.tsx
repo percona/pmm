@@ -27,6 +27,7 @@ import {
   type Insight,
 } from 'types/advisors.types';
 import { Severity } from 'types/severity.types';
+import { COPY_FAILED_MESSAGE } from 'hooks/utils/useCopyWithToast';
 
 vi.mock('api/advisors');
 vi.mock('./AdvisorRuns.export');
@@ -591,6 +592,22 @@ describe('AdvisorRuns', () => {
     expect(
       await screen.findByText(Messages.success.runIdCopied)
     ).toBeInTheDocument();
+  });
+
+  it('reports a failed copy when the clipboard is unavailable', async () => {
+    Object.assign(navigator, { clipboard: undefined });
+
+    renderComponent();
+
+    await waitForRows();
+
+    fireEvent.click(screen.getByTestId('run-run-finished-actions'));
+    fireEvent.click(await screen.findByTestId('action-copy-run-id'));
+
+    expect(await screen.findByText(COPY_FAILED_MESSAGE)).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.success.runIdCopied)
+    ).not.toBeInTheDocument();
   });
 
   it('exports every insight of the run from the row menu', async () => {

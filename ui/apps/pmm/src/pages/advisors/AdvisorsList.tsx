@@ -35,6 +35,7 @@ import {
   type MRT_PaginationState,
   type MRT_Updater,
 } from 'material-react-table';
+import { useCopyToClipboard } from '@pmm-extensions/framework';
 import { closeSnackbar, enqueueSnackbar } from 'notistack';
 import { FC, useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -57,6 +58,7 @@ const DEFAULT_PAGE_SIZE = 50;
 
 const AdvisorsList: FC = () => {
   const navigate = useNavigate();
+  const { copy } = useCopyToClipboard();
   const { user } = useUser();
   // a check's queries run with the monitoring user's privileges, so only admins author and test checks
   const canAuthor = !!user?.isPMMAdmin;
@@ -235,14 +237,14 @@ const AdvisorsList: FC = () => {
     : [];
 
   const runChecks = useCallback(
-    (names: string[], message: string) =>
+    (names: string[], getMessage: (runIdCopied: boolean) => string) =>
       // no serviceIds: this page always runs a check against every service
       startChecks(
         { names },
         {
-          onSuccess: (runId) => {
-            void navigator.clipboard.writeText(runId);
-            enqueueSnackbar(message, {
+          onSuccess: async (runId) => {
+            const copied = await copy(runId);
+            enqueueSnackbar(getMessage(copied), {
               variant: 'success',
               action: (key) => (
                 <Button
@@ -261,7 +263,7 @@ const AdvisorsList: FC = () => {
           },
         }
       ),
-    [startChecks, navigate]
+    [startChecks, navigate, copy]
   );
 
   const handleToggleCheck = useCallback(
@@ -490,9 +492,11 @@ const AdvisorsList: FC = () => {
                     disabled={!row.original.enabled || isStarting}
                     aria-label={Messages.run}
                     onClick={() =>
-                      runChecks(
-                        [row.original.checkName],
-                        Messages.success.checkStarted(row.original.summary)
+                      runChecks([row.original.checkName], (copied) =>
+                        Messages.success.checkStarted(
+                          row.original.summary,
+                          copied
+                        )
                       )
                     }
                     data-testid={`check-${row.original.checkName}-run`}

@@ -29,7 +29,7 @@ describe('QanHeaderActions', () => {
     ).toBeInTheDocument();
   });
 
-  it('should copy link to clipboard (native ui)', () => {
+  it('should copy link to clipboard (native ui)', async () => {
     Object.defineProperty(window, 'location', {
       value: {
         pathname: '/pmm-ui/rta',
@@ -50,7 +50,9 @@ describe('QanHeaderActions', () => {
       window.location.href
     );
 
-    expect(screen.getByText('Link copied to clipboard')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Link copied to clipboard')
+    ).toBeInTheDocument();
   });
 
   it('should copy link to clipboard (grafana)', async () => {
@@ -74,7 +76,9 @@ describe('QanHeaderActions', () => {
       )
     );
 
-    expect(screen.getByText('Link copied to clipboard')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Link copied to clipboard')
+    ).toBeInTheDocument();
   });
 
   it('should show error message if failed to copy link to clipboard', async () => {

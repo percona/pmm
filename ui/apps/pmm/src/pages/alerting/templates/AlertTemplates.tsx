@@ -24,6 +24,7 @@ import { FilterSelect } from 'components/filter-select';
 import { Page } from 'components/page';
 import { useUser } from 'contexts/user';
 import { useAlertTemplates } from 'hooks/api/useAlertTemplates';
+import { useCopyWithToast } from 'hooks/utils/useCopyWithToast';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
 import {
   PMM_ALERTING_NEW_FROM_TEMPLATE_PATH,
@@ -31,7 +32,6 @@ import {
 } from 'lib/constants';
 import type { Template } from 'types/alert-templates.types';
 import { getTemplateExportFilename } from 'utils/alert-templates.utils';
-import { copyToClipboardWithToast } from 'utils/clipboard.utils';
 import { downloadTextFile } from '@pmm/shared/utils';
 import { Messages } from './AlertTemplates.messages';
 import {
@@ -152,6 +152,8 @@ export const AlertTemplates: FC = () => {
     navigate(path, { state });
   };
 
+  const copyWithToast = useCopyWithToast();
+
   const download = (template: Template) =>
     downloadTextFile(
       getTemplateExportFilename(template),
@@ -168,11 +170,7 @@ export const AlertTemplates: FC = () => {
     onDuplicate: (template) =>
       openEditor(getDuplicateTemplatePath(template.name)),
     onCopy: (template) =>
-      copyToClipboardWithToast(
-        template.yaml,
-        Messages.copy.success,
-        Messages.copy.error
-      ),
+      copyWithToast(template.yaml, Messages.copy.success, Messages.copy.error),
     onDownload: download,
     onEdit: (template) => openEditor(getEditTemplatePath(template.name)),
     onDelete: setDeleting,
