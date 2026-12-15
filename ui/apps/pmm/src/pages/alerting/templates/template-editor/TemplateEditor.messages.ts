@@ -42,7 +42,7 @@ export const Messages = {
       pending: 'Pending',
       params: 'Parameters',
     },
-    param: (name: string, defaultValue: string, range: string) =>
+    param: (name: string, defaultValue?: string, range?: string) =>
       [name, defaultValue && `default ${defaultValue}`, range]
         .filter(Boolean)
         .join(' · '),

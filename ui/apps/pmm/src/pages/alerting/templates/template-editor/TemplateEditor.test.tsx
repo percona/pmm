@@ -331,6 +331,31 @@ describe('TemplateEditor', () => {
       ).toHaveTextContent('my_rule_copy');
     });
 
+    it('previews parameters as the details pane formats them', async () => {
+      createTemplateMock.mockResolvedValue({
+        templates: [
+          {
+            ...makeTemplate('my_rule', 'My rule'),
+            params: [
+              {
+                name: 'threshold',
+                summary: 'Lag',
+                unit: ParamUnit.SECONDS,
+                type: ParamType.FLOAT,
+                float: { default: 60, min: 0 },
+              },
+            ],
+          },
+        ],
+      });
+      renderEditor({ initialYaml: yamlFor('my_rule', 'My rule') });
+
+      const preview = await screen.findByTestId(
+        'template-editor-preview-fields'
+      );
+      expect(preview).toHaveTextContent('threshold · default 60s · 0 – ∞s');
+    });
+
     it('editing explains the locked name and saves changes', () => {
       const stored = makeTemplate('my_rule', 'My rule');
       renderEditor({

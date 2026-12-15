@@ -32,7 +32,8 @@ import {
 } from 'hooks/api/useAlertTemplates';
 import type { Template } from 'types/alert-templates.types';
 import {
-  beautifyUnit,
+  formatParamDefault,
+  formatParamRange,
   formatPendingPeriod,
   isDynamicTemplate,
   toSeverityLabel,
@@ -118,23 +119,15 @@ const PreviewFields: FC<{ template: Template; highlightName?: boolean }> = ({
     </PreviewRow>
     <PreviewRow label={Messages.preview.fields.params}>
       {template.params.length
-        ? template.params.map((param) => {
-            const unit = beautifyUnit(param.unit);
-            const { min, max } = param.float ?? {};
-            return (
-              <div key={param.name}>
-                {Messages.preview.param(
-                  param.name,
-                  param.float?.default !== undefined
-                    ? `${param.float.default}${unit}`
-                    : '',
-                  min !== undefined && max !== undefined
-                    ? `${min}–${max}${unit}`
-                    : ''
-                )}
-              </div>
-            );
-          })
+        ? template.params.map((param) => (
+            <div key={param.name}>
+              {Messages.preview.param(
+                param.name,
+                formatParamDefault(param),
+                formatParamRange(param)
+              )}
+            </div>
+          ))
         : '—'}
       {isDynamicTemplate(template) && (
         <Chip

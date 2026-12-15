@@ -11,6 +11,8 @@ import {
   isTemplateEditable,
   paramValueKey,
   describeFiresWhen,
+  formatParamDefault,
+  formatParamRange,
   formatPendingPeriod,
   getTemplateSourceKind,
   secondsToDuration,
@@ -21,6 +23,7 @@ import {
 } from 'utils/alert-templates.utils';
 import {
   DatasourceType,
+  ParamDefinition,
   ParamType,
   ParamUnit,
   Severity,
@@ -92,6 +95,32 @@ describe('alert-templates.utils', () => {
       expect(durationToSeconds('60s')).toBe(60);
       expect(durationToSeconds('2m')).toBe(120);
       expect(durationToSeconds('1h')).toBe(3600);
+    });
+  });
+
+  describe('param formatting', () => {
+    const param = (float?: {
+      default?: number;
+      min?: number;
+      max?: number;
+    }): ParamDefinition => ({
+      name: 'threshold',
+      summary: 'Threshold',
+      unit: ParamUnit.SECONDS,
+      type: ParamType.FLOAT,
+      float,
+    });
+
+    it('formats the default with its unit', () => {
+      expect(formatParamDefault(param({ default: 60 }))).toBe('60s');
+      expect(formatParamDefault(param({}))).toBeUndefined();
+    });
+
+    it('formats a range with open ends', () => {
+      expect(formatParamRange(param({ min: 0, max: 100 }))).toBe('0 – 100s');
+      expect(formatParamRange(param({ min: 0 }))).toBe('0 – ∞s');
+      expect(formatParamRange(param({ max: 100 }))).toBe('−∞ – 100s');
+      expect(formatParamRange(param({}))).toBeUndefined();
     });
   });
 

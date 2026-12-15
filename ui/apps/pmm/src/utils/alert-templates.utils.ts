@@ -7,6 +7,7 @@ import {
 } from 'utils/alert-evaluation.utils';
 import {
   DatasourceType,
+  ParamDefinition,
   ParamType,
   ParamUnit,
   Severity,
@@ -56,6 +57,31 @@ export const beautifyUnit = (unit: ParamUnit): string => {
     default:
       return '';
   }
+};
+
+// A parameter's default with its unit; undefined when it has none.
+export const formatParamDefault = (
+  param: ParamDefinition
+): string | undefined => {
+  const value =
+    param.float?.default ?? param.bool?.default ?? param.string?.default;
+  if (value === undefined) {
+    return undefined;
+  }
+  return param.type === ParamType.FLOAT
+    ? `${value}${beautifyUnit(param.unit)}`
+    : String(value);
+};
+
+// A parameter's allowed range with its unit, an open end shown as −∞ or ∞; undefined when unbounded.
+export const formatParamRange = (
+  param: ParamDefinition
+): string | undefined => {
+  const { min, max } = param.float ?? {};
+  if (min === undefined && max === undefined) {
+    return undefined;
+  }
+  return `${min ?? '−∞'} – ${max ?? '∞'}${beautifyUnit(param.unit)}`;
 };
 
 export const paramValueKey = (

@@ -1,11 +1,8 @@
 import { parseDocument } from 'yaml';
+import type { ParamDefinition, Template } from 'types/alert-templates.types';
 import {
-  ParamType,
-  type ParamDefinition,
-  type Template,
-} from 'types/alert-templates.types';
-import {
-  beautifyUnit,
+  formatParamDefault,
+  formatParamRange,
   formatPendingPeriod,
   toSeverityLabel,
 } from 'utils/alert-templates.utils';
@@ -124,20 +121,11 @@ export interface TemplateChange {
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-const formatRange = (param: ParamDefinition) => {
-  const { min, max } = param.float ?? {};
-  return min === undefined && max === undefined
-    ? Messages.changes.anyValue
-    : `${min ?? '−∞'}–${max ?? '∞'}${beautifyUnit(param.unit)}`;
-};
+const formatRange = (param: ParamDefinition) =>
+  formatParamRange(param) ?? Messages.changes.anyValue;
 
-const formatDefault = (param: ParamDefinition) => {
-  const value =
-    param.float?.default ?? param.bool?.default ?? param.string?.default;
-  return value === undefined
-    ? Messages.changes.none
-    : `${value}${param.type === ParamType.FLOAT ? beautifyUnit(param.unit) : ''}`;
-};
+const formatDefault = (param: ParamDefinition) =>
+  formatParamDefault(param) ?? Messages.changes.none;
 
 const paramChanges = (before: Template, after: Template): TemplateChange[] => {
   const names = before.params.map((param) => param.name);

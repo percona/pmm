@@ -4,28 +4,12 @@ import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import DataPoint from 'components/details-pane/DataPoint';
-import { ParamType, type ParamDefinition } from 'types/alert-templates.types';
-import { beautifyUnit } from 'utils/alert-templates.utils';
+import type { ParamDefinition } from 'types/alert-templates.types';
+import {
+  formatParamDefault,
+  formatParamRange,
+} from 'utils/alert-templates.utils';
 import { Messages } from './TemplateDetailsPane.messages';
-
-const formatParamDefault = (param: ParamDefinition): string | undefined => {
-  const value =
-    param.float?.default ?? param.bool?.default ?? param.string?.default;
-  if (value === undefined) {
-    return undefined;
-  }
-  return param.type === ParamType.FLOAT
-    ? `${value}${beautifyUnit(param.unit)}`
-    : String(value);
-};
-
-const formatParamRange = (param: ParamDefinition): string | undefined => {
-  const { min, max } = param.float ?? {};
-  if (min === undefined && max === undefined) {
-    return undefined;
-  }
-  return `${min ?? '−∞'} – ${max ?? '∞'}${beautifyUnit(param.unit)}`;
-};
 
 const Muted: FC<{ text: string }> = ({ text }) => (
   <Typography component="span" color="text.secondary">

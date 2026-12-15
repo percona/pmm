@@ -17,8 +17,7 @@ import AlertSeverityDetail from '../../status/details-pane/details/severity/Aler
 import { ParamDetails } from './ParamDetails';
 import { Messages } from './TemplateDetailsPane.messages';
 
-// When the template fires, its values, parameters and queries; shared by the details
-// pane and the template editor's preview.
+// When the template fires, its values, parameters and queries.
 export const TemplateOverview: FC<{ template: Template }> = ({ template }) => {
   return (
     <>
