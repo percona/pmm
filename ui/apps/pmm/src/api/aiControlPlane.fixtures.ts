@@ -431,6 +431,7 @@ const SETTINGS = {
         'claude-sonnet-4-5',
         'text-embedding-3-small',
       ],
+      providers: ['anthropic/*'],
       error: '',
     },
   },

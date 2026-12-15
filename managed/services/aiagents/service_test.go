@@ -63,7 +63,9 @@ func fakeLiteLLM(t *testing.T, calls *[]map[string]any) *httptest.Server {
 		case "/key/generate":
 			_, _ = io.WriteString(w, `{"key":"sk-new"}`)
 		case "/model/info":
-			_, _ = io.WriteString(w, `{"data":[{"model_name":"b"},{"model_name":"a"},{"model_name":"a"}]}`)
+			_, _ = io.WriteString(w, `{"data":[{"model_name":"b","model_info":{"id":"1"}},{"model_name":"a","model_info":{"id":"2"}},`+
+				`{"model_name":"anthropic/claude-x","model_info":{"id":"3","litellm_provider":"anthropic"}},`+
+				`{"model_name":"anthropic/claude-y","model_info":{"id":"3","litellm_provider":"anthropic"}}]}`)
 		case "/v1/mcp/server":
 			_, _ = io.WriteString(w, `[{"server_name":"app_db"}]`)
 		default:
@@ -83,7 +85,8 @@ func TestGatewayKeyPolicy(t *testing.T) {
 
 	ms, err := gw.Models(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"a", "b"}, ms)
+	assert.Equal(t, []string{"a", "b"}, ms.Served)
+	assert.Equal(t, []string{"anthropic/*"}, ms.Providers, "a wildcard route is one provider, not its catalog")
 
 	gw.Reconfigure(srv.URL, "sk-master", gw.MCPServers(ctx))
 	a := &models.AIAgent{Name: "dba-agent", MaxBudget: 3, Blocked: true, Info: models.AIAgentInfo{

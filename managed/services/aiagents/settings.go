@@ -139,13 +139,13 @@ func (s *Service) gatewaySection(ctx context.Context) map[string]any {
 	if gs.ChangedAt > 0 {
 		view["changed_at"] = rfc3339(unixTime(gs.ChangedAt))
 	}
-	status := map[string]any{"reachable": false, "models": []string{}, "error": nil}
+	status := map[string]any{"reachable": false, "models": []string{}, "providers": []string{}, "error": nil}
 	if url == "" {
 		status["error"] = "no gateway: set its URL and admin key"
 	} else {
 		ms, err := s.gw.Models(ctx)
 		if err == nil {
-			status["reachable"], status["models"] = true, nonNilStrings(ms)
+			status["reachable"], status["models"], status["providers"] = true, nonNilStrings(ms.Served), nonNilStrings(ms.Providers)
 		} else {
 			status["error"] = truncate(err.Error(), errorDetailMax)
 		}
@@ -543,7 +543,8 @@ func (s *Service) changeGateway(ctx context.Context, r *http.Request, actor stri
 	var mcp map[string]bool
 	if t.url != "" && (t.url != oldURL || t.key != oldKey) {
 		probe := NewGateway(t.url, t.key)
-		ms, err = probe.Models(ctx)
+		offered, err := probe.Models(ctx)
+		ms = offered.All()
 		if err != nil {
 			return &httpError{status: http.StatusBadGateway, msg: "cannot use that gateway: " + err.Error()}
 		}

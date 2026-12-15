@@ -132,7 +132,10 @@ export interface ControlPlaneSettings {
     neededModels: string[];
     changedAt: number | null;
     reachable: boolean;
+    /** Models the gateway names in its config. */
     models: string[];
+    /** Providers it forwards any model to, as <provider>/*. */
+    providers: string[];
     error: string;
   };
   content: {

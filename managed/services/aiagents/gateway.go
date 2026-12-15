@@ -125,27 +125,64 @@ func (g *Gateway) call(ctx context.Context, method, path string, query url.Value
 	return json.Unmarshal(b, out)
 }
 
-// Models returns the model names the gateway serves; it also proves the gateway is reachable and accepts the key.
-func (g *Gateway) Models(ctx context.Context) ([]string, error) {
+// GatewayModels is what the gateway offers: models it names in its config, and providers it forwards any model to.
+type GatewayModels struct {
+	Served    []string
+	Providers []string
+}
+
+// All lists the served models and the providers as <provider>/*, the form an agent's allowed model takes.
+func (m GatewayModels) All() []string {
+	return append(append([]string{}, m.Served...), m.Providers...)
+}
+
+// Models reads what the gateway offers; it also proves the gateway is reachable and accepts the key.
+func (g *Gateway) Models(ctx context.Context) (GatewayModels, error) {
 	var info struct {
 		Data []struct {
-			ModelName     string         `json:"model_name"`
-			LitellmParams map[string]any `json:"litellm_params"`
+			ModelName string `json:"model_name"`
+			ModelInfo struct {
+				ID       string `json:"id"`
+				Provider string `json:"litellm_provider"`
+			} `json:"model_info"`
 		} `json:"data"`
 	}
 	if err := g.call(ctx, http.MethodGet, "/model/info", nil, nil, &info); err != nil {
-		return nil, err
+		return GatewayModels{}, err
 	}
-	seen := make(map[string]bool)
-	var res []string
+	// LiteLLM expands a wildcard route such as anthropic/* into every catalog model of that provider, all with the
+	// route's id: those are one route, not models the gateway names itself.
+	names := make(map[string][]string)
+	provider := make(map[string]string)
+	var order []string
 	for _, m := range info.Data {
-		if m.ModelName != "" && !seen[m.ModelName] {
-			seen[m.ModelName] = true
-			res = append(res, m.ModelName)
+		if m.ModelName == "" {
+			continue
 		}
+		id := m.ModelInfo.ID
+		if id == "" {
+			id = "name:" + m.ModelName
+		}
+		if _, ok := names[id]; !ok {
+			order = append(order, id)
+			provider[id] = m.ModelInfo.Provider
+		}
+		names[id] = append(names[id], m.ModelName)
 	}
-	sort.Strings(res)
-	return res, nil
+	served, providers := map[string]bool{}, map[string]bool{}
+	for _, id := range order {
+		ns := names[id]
+		if len(ns) == 1 {
+			served[ns[0]] = true
+			continue
+		}
+		p, _, ok := strings.Cut(ns[0], "/")
+		if !ok || p == "" {
+			p = provider[id]
+		}
+		providers[p+"/*"] = true
+	}
+	return GatewayModels{Served: sortedKeys(served), Providers: sortedKeys(providers)}, nil
 }
 
 // ModelRoutes returns, per model name, where the gateway sends it ("<provider model> at <api base>").

@@ -93,6 +93,7 @@ interface RawSettings {
     status?: {
       reachable?: boolean;
       models?: string[] | null;
+      providers?: string[] | null;
       error?: string | null;
     };
   };
@@ -218,6 +219,7 @@ export const toSettings = (s: RawSettings): ControlPlaneSettings => ({
     changedAt: ms(s.gateway?.changed_at),
     reachable: !!s.gateway?.status?.reachable,
     models: s.gateway?.status?.models ?? [],
+    providers: s.gateway?.status?.providers ?? [],
     error: s.gateway?.status?.error ?? '',
   },
   content: {

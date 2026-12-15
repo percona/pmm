@@ -19,11 +19,9 @@ import { Messages } from './settings.messages';
 
 const G = Messages.gateway;
 
-// LiteLLM lists a wildcard route like anthropic/* as the concrete models behind it.
-const serves = (models: string[], needed: string) =>
-  needed.endsWith('/*')
-    ? models.some((m) => m.startsWith(needed.slice(0, -1)))
-    : models.includes(needed);
+const offers = (g: ControlPlaneSettings['gateway'], needed: string): boolean =>
+  g.models.includes(needed) ||
+  g.providers.some((p) => needed.startsWith(p.slice(0, -1)));
 
 const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
   settings,
@@ -43,7 +41,7 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
     !!key;
   const g = settings.gateway;
   const missing = g.reachable
-    ? g.neededModels.filter((m) => !serves(g.models, m))
+    ? g.neededModels.filter((m) => !offers(g, m))
     : [];
   const status = !g.url ? 'none' : g.reachable ? 'ok' : 'down';
 
@@ -156,7 +154,7 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
                 data-testid="ai-gateway-test-result"
               >
                 {tested === 'ok'
-                  ? G.testOk(g.models.length)
+                  ? G.testOk(g.models.length, g.providers.length)
                   : G.testFailed(g.error)}
               </Alert>
             )}
@@ -239,6 +237,24 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
               </Typography>
             )}
           </Box>
+          {g.providers.length > 0 && (
+            <Box data-testid="ai-gateway-providers">
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                {G.providers}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ color: 'text.secondary', mb: 1 }}
+              >
+                {G.providersHelp}
+              </Typography>
+              <Stack direction="row" sx={{ gap: 0.75, flexWrap: 'wrap' }}>
+                {g.providers.map((p) => (
+                  <Chip key={p} size="small" variant="outlined" label={p} />
+                ))}
+              </Stack>
+            </Box>
+          )}
         </Stack>
       </Section>
     </Box>

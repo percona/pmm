@@ -41,8 +41,11 @@ export const Messages = {
     notSet: 'Not set up',
     models: 'Models it serves',
     noModels: 'None reported',
-    testOk: (n: number) =>
-      `PMM reached the gateway. It serves ${n} model${n === 1 ? '' : 's'}.`,
+    providers: 'Passes to providers',
+    providersHelp:
+      'Any model of these providers, sent on to the provider. The caller’s own login pays for it, unless the gateway config holds a key for that provider.',
+    testOk: (models: number, providers: number) =>
+      `PMM reached the gateway. It serves ${models} model${models === 1 ? '' : 's'}${providers ? ` and passes ${providers} provider${providers === 1 ? '' : 's'}` : ''}.`,
     testFailed: (error: string) =>
       `PMM could not reach the gateway: ${error || 'no answer'}`,
   },

@@ -351,7 +351,8 @@ const SETTINGS: ControlPlaneSettings = {
     neededModels: ['gpt-4.1-mini', 'qwen-3-32b', 'anthropic/*', 'mistral/*'],
     changedAt: null,
     reachable: true,
-    models: ['gpt-4.1-mini', 'anthropic/claude-haiku-4-5'],
+    models: ['gpt-4.1-mini'],
+    providers: ['anthropic/*'],
     error: '',
   },
   content: { storeContent: false, maskingRules: [] },
@@ -1098,7 +1099,7 @@ describe('Settings', () => {
     );
   });
 
-  it('warns about models agents use that the gateway lacks, counting a wildcard as served by any model under it, and shows a refused save next to the fields', async () => {
+  it('warns about models agents use that the gateway lacks, counting a provider it passes to as offered, and shows a refused save next to the fields', async () => {
     cp.updateSettings.mockRejectedValue({
       isAxiosError: true,
       response: {
@@ -1111,6 +1112,9 @@ describe('Settings', () => {
     const missing = await screen.findByTestId('ai-gateway-missing');
     expect(missing).toHaveTextContent('qwen-3-32b, mistral/*');
     expect(missing).not.toHaveTextContent('anthropic/*');
+    expect(screen.getByTestId('ai-gateway-providers')).toHaveTextContent(
+      'anthropic/*'
+    );
     fireEvent.change(screen.getByTestId('ai-gateway-url'), {
       target: { value: 'http://nowhere:4000' },
     });
@@ -1126,9 +1130,7 @@ describe('Settings', () => {
     fireEvent.click(await screen.findByTestId('ai-gateway-test'));
     expect(
       await screen.findByTestId('ai-gateway-test-result')
-    ).toHaveTextContent(
-      SettingsMessages.gateway.testOk(SETTINGS.gateway.models.length)
-    );
+    ).toHaveTextContent(SettingsMessages.gateway.testOk(1, 1));
   });
 
   it('keeps content off by default and enables masking rules only when storing content', async () => {
