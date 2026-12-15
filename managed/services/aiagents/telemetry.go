@@ -104,8 +104,8 @@ GROUP BY name`
 
 // agentTelemetry is what traces, the gateway's spans and Claude Code's metrics say about one agent in a window.
 type agentTelemetry struct {
-	Name         string
-	Runs, Errors int64
+	Name            string
+	Runs, Errors    int64
 	GatewayCostUSD  float64
 	ReportedCostUSD float64
 	Models          []string

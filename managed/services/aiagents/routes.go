@@ -52,6 +52,7 @@ func (s *Service) extraRoutes() []route {
 		{http.MethodGet, "mcp-tools", s.mcpTools},
 		{http.MethodPut, "agents/*/mcp-grants", s.setMCPGrants},
 		{http.MethodGet, "agents/*/members", s.listMembers},
+		{http.MethodGet, "agents/*/keys", s.listKeys},
 		{http.MethodPost, "agents/*/members/*/block", s.blockMember},
 		{http.MethodPost, "agents/*/members/*/unblock", s.unblockMember},
 		{http.MethodPost, "self/members", s.memberKey},

@@ -1,39 +1,41 @@
-import BlockOutlined from '@mui/icons-material/BlockOutlined';
-import DeleteOutline from '@mui/icons-material/DeleteOutline';
-import LockOpenOutlined from '@mui/icons-material/LockOpenOutlined';
-import PaidOutlined from '@mui/icons-material/PaidOutlined';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Link from '@mui/material/Link';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { alpha, useTheme } from '@mui/material/styles';
-import { useUser } from 'contexts/user';
-import { useSetAgentPermissions } from 'hooks/api/useAiControlPlane';
+import BlockOutlined from "@mui/icons-material/BlockOutlined";
+import DeleteOutline from "@mui/icons-material/DeleteOutline";
+import LockOpenOutlined from "@mui/icons-material/LockOpenOutlined";
+import PaidOutlined from "@mui/icons-material/PaidOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { alpha, useTheme } from "@mui/material/styles";
+import { useUser } from "contexts/user";
+import { useSetAgentPermissions } from "hooks/api/useAiControlPlane";
 import {
   type AgentAction,
   useAgentAction,
   useGovernedAgents,
-} from 'hooks/api/useAiGovernance';
-import { aiAgentUrl, PMM_AI_APPROVALS_PATH } from 'lib/constants';
-import { enqueueSnackbar } from 'notistack';
-import { type FC, type ReactNode, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import type { InventoryAgent } from 'types/aiControlPlane.types';
-import { Messages as AiMessages } from '../AiAgentsPage.messages';
-import { governanceErrorMessage } from '../aiAgents.utils';
-import { BudgetDialog } from '../components/BudgetDialog';
-import { RemoveAgentDialog } from '../components/RemoveAgentDialog';
-import { AdminOnly, DoorChip, Section } from '../shared/components';
-import { formatUsd } from '../shared/format';
-import { Messages } from './agent.messages';
+} from "hooks/api/useAiGovernance";
+import { aiAgentUrl, PMM_AI_APPROVALS_PATH } from "lib/constants";
+import { enqueueSnackbar } from "notistack";
+import { type FC, type ReactNode, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import type { InventoryAgent } from "types/aiControlPlane.types";
+import { Messages as AiMessages } from "../AiAgentsPage.messages";
+import { governanceErrorMessage } from "../aiAgents.utils";
+import { BudgetDialog } from "../components/BudgetDialog";
+import { RemoveAgentDialog } from "../components/RemoveAgentDialog";
+import { AdminOnly, DoorChip, Section } from "../shared/components";
+import { formatUsd } from "../shared/format";
+import { AgentKeys } from "./AgentKeys";
+import { BlockAgentDialog } from "./BlockAgentDialog";
+import { Messages } from "./agent.messages";
 
-export const MCP_TOOLS = ['top_queries', 'explain', 'create_index', 'run_sql'];
+export const MCP_TOOLS = ["top_queries", "explain", "create_index", "run_sql"];
 
 const M = Messages.controls;
 
@@ -73,7 +75,7 @@ const SpendBar: FC<{ used: number }> = ({ used }) => {
 };
 
 const DoorCard: FC<{
-  door: 'gateway' | 'database';
+  door: "gateway" | "database";
   on: boolean;
   title: string;
   text: string;
@@ -87,7 +89,7 @@ const DoorCard: FC<{
     <Typography
       variant="body2"
       sx={{
-        color: on ? 'text.primary' : 'text.secondary',
+        color: on ? "text.primary" : "text.secondary",
         mb: on && children ? 2 : 0,
       }}
     >
@@ -126,8 +128,8 @@ const ToolGrants: FC<{ name: string; granted: string[]; isAdmin: boolean }> = ({
       <Typography variant="subtitle2">{M.tools}</Typography>
       <Box
         sx={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
         }}
       >
         {MCP_TOOLS.map((tool) => (
@@ -142,11 +144,11 @@ const ToolGrants: FC<{ name: string; granted: string[]; isAdmin: boolean }> = ({
                   setPicked(
                     e.target.checked
                       ? [...picked, tool]
-                      : picked.filter((t) => t !== tool)
+                      : picked.filter((t) => t !== tool),
                   )
                 }
                 slotProps={{
-                  input: { 'data-testid': `ai-tool-${tool}` } as object,
+                  input: { "data-testid": `ai-tool-${tool}` } as object,
                 }}
               />
             }
@@ -158,7 +160,7 @@ const ToolGrants: FC<{ name: string; granted: string[]; isAdmin: boolean }> = ({
           />
         ))}
       </Box>
-      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
         {M.toolsHelp}
       </Typography>
       {isAdmin && (
@@ -173,12 +175,12 @@ const ToolGrants: FC<{ name: string; granted: string[]; isAdmin: boolean }> = ({
                 { name, permissions: picked },
                 {
                   onSuccess: () =>
-                    enqueueSnackbar(M.toolsSaved(name), { variant: 'success' }),
+                    enqueueSnackbar(M.toolsSaved(name), { variant: "success" }),
                   onError: (e) =>
                     enqueueSnackbar(governanceErrorMessage(e), {
-                      variant: 'error',
+                      variant: "error",
                     }),
-                }
+                },
               )
             }
           >
@@ -192,39 +194,51 @@ const ToolGrants: FC<{ name: string; granted: string[]; isAdmin: boolean }> = ({
 
 const doneMessage = (action: AgentAction): string => {
   switch (action.type) {
-    case 'block':
+    case "block":
       return AiMessages.agents.blockedDone(action.name);
-    case 'unblock':
+    case "unblock":
       return AiMessages.agents.unblockedDone(action.name);
-    case 'budget':
+    case "budget":
       return AiMessages.agents.budgetDone(action.name, action.maxBudget);
     default:
-      return '';
+      return "";
   }
 };
 
-export const ObservedCard: FC<{ agent: InventoryAgent }> = ({ agent }) => (
-  <Stack sx={{ gap: 2.5 }}>
-    <Alert
-      severity="info"
-      icon={<VisibilityOutlined />}
-      data-testid="ai-observed-only"
-    >
-      <AlertTitle>{M.observedTitle}</AlertTitle>
-      <Typography variant="body2" sx={{ mb: 1 }}>
-        {agent.doors.database ? M.observedDoor : M.observedWhy}
-      </Typography>
-      {!agent.doors.database && (
-        <Typography variant="body2">{M.observedHow}</Typography>
+export const ObservedCard: FC<{ agent: InventoryAgent }> = ({ agent }) => {
+  const { user } = useUser();
+
+  return (
+    <Stack sx={{ gap: 2.5 }}>
+      <Alert
+        severity="info"
+        icon={<VisibilityOutlined />}
+        data-testid="ai-observed-only"
+      >
+        <AlertTitle>{M.observedTitle}</AlertTitle>
+        <Typography variant="body2" sx={{ mb: 1 }}>
+          {agent.doors.database ? M.observedDoor : M.observedWhy}
+        </Typography>
+        {!agent.doors.database && (
+          <Typography variant="body2">{M.observedHow}</Typography>
+        )}
+      </Alert>
+      {agent.doors.database && (
+        <DoorCard
+          door="database"
+          on
+          title={M.databaseTitle}
+          text={M.databaseOn}
+        >
+          <DatabaseLinks name={agent.name} />
+        </DoorCard>
       )}
-    </Alert>
-    {agent.doors.database && (
-      <DoorCard door="database" on title={M.databaseTitle} text={M.databaseOn}>
-        <DatabaseLinks name={agent.name} />
-      </DoorCard>
-    )}
-  </Stack>
-);
+      {!!user?.isPMMAdmin && agent.doors.gateway && (
+        <AgentKeys name={agent.name} agentBlocked={false} />
+      )}
+    </Stack>
+  );
+};
 
 export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
   const { user } = useUser();
@@ -234,26 +248,32 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
   const { mutate, isPending } = useAgentAction();
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
 
-  if (agent.kind === 'observed') {
+  if (agent.kind === "observed") {
     return <ObservedCard agent={agent} />;
   }
 
   const run = (action: AgentAction) =>
     mutate(action, {
-      onSuccess: ({ gateway }) =>
-        gateway === 'ok'
-          ? enqueueSnackbar(doneMessage(action), { variant: 'success' })
-          : enqueueSnackbar(AiMessages.agents.gatewayFailed(gateway), {
-              variant: 'warning',
-            }),
+      onSuccess: ({ gateway, keys }) => {
+        if (gateway !== "ok") {
+          enqueueSnackbar(AiMessages.agents.gatewayFailed(gateway), {
+            variant: "warning",
+          });
+        } else if (keys?.startsWith("gateway error")) {
+          enqueueSnackbar(M.keysFailed(keys), { variant: "warning" });
+        } else {
+          enqueueSnackbar(doneMessage(action), { variant: "success" });
+        }
+      },
       onError: (e) =>
-        enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
+        enqueueSnackbar(governanceErrorMessage(e), { variant: "error" }),
     });
 
   const budget = record?.maxBudget ?? agent.budgetUsd;
   const spend = record ? record.spend : agent.spendUsd;
-  const blocked = record ? record.blocked : agent.status === 'blocked';
+  const blocked = record ? record.blocked : agent.status === "blocked";
   const used = budget && spend != null ? Math.min(1, spend / budget) : null;
 
   return (
@@ -264,10 +284,10 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
       )}
       <Box
         sx={{
-          display: 'grid',
+          display: "grid",
           gap: 2.5,
-          gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
-          alignItems: 'start',
+          gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" },
+          alignItems: "start",
         }}
       >
         <DoorCard
@@ -280,12 +300,12 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
             <Box>
               <Stack
                 direction="row"
-                sx={{ justifyContent: 'space-between', mb: 0.75 }}
+                sx={{ justifyContent: "space-between", mb: 0.75 }}
               >
                 <Typography variant="body2">{M.spend}</Typography>
                 <Typography
                   variant="body2"
-                  sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
+                  sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}
                   data-testid="ai-controls-spend"
                 >
                   {budget != null && spend != null
@@ -296,7 +316,7 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
               {used !== null ? (
                 <SpendBar used={used} />
               ) : (
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   {M.spendUnknown}
                 </Typography>
               )}
@@ -307,7 +327,7 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
               </Alert>
             )}
             {isAdmin && record && (
-              <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
+              <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
                 <Button
                   size="small"
                   variant="outlined"
@@ -323,7 +343,7 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
                     variant="outlined"
                     startIcon={<LockOpenOutlined />}
                     disabled={isPending}
-                    onClick={() => run({ type: 'unblock', name: agent.name })}
+                    onClick={() => run({ type: "unblock", name: agent.name })}
                     data-testid="ai-controls-unblock"
                   >
                     {M.unblock}
@@ -335,7 +355,7 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
                     color="error"
                     startIcon={<BlockOutlined />}
                     disabled={isPending}
-                    onClick={() => run({ type: 'block', name: agent.name })}
+                    onClick={() => setBlockOpen(true)}
                     data-testid="ai-controls-block"
                   >
                     {M.block}
@@ -364,6 +384,16 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
           </Stack>
         </DoorCard>
       </Box>
+      {isAdmin && (record || agent.doors.gateway) && (
+        <AgentKeys
+          name={agent.name}
+          agentBlocked={blocked}
+          busy={isPending}
+          onBlockRest={
+            record ? () => run({ type: "block", name: agent.name }) : undefined
+          }
+        />
+      )}
       {isAdmin && record && (
         <Section
           title={M.removeTitle}
@@ -388,7 +418,18 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
           onClose={() => setBudgetOpen(false)}
           onSubmit={(maxBudget) => {
             setBudgetOpen(false);
-            run({ type: 'budget', name: agent.name, maxBudget });
+            run({ type: "budget", name: agent.name, maxBudget });
+          }}
+        />
+      )}
+      {blockOpen && (
+        <BlockAgentDialog
+          name={agent.name}
+          busy={isPending}
+          onClose={() => setBlockOpen(false)}
+          onConfirm={() => {
+            setBlockOpen(false);
+            run({ type: "block", name: agent.name });
           }}
         />
       )}

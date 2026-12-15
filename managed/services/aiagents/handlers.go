@@ -553,8 +553,8 @@ func (s *Service) dbEnforce(ctx context.Context, a *models.AIAgent, login bool) 
 	return res
 }
 
-// setBlocked blocks or unblocks an agent at every enforcement point: gateway key (models and MCP), governance MCP
-// tools, and its database role.
+// setBlocked blocks or unblocks an agent at every enforcement point: its gateway keys (models and MCP), including keys
+// made on the gateway outside PMM, governance MCP tools, and its database role.
 func (s *Service) setBlocked(w http.ResponseWriter, r *http.Request, name string, blocked bool) {
 	a := s.agentOr404(w, name)
 	if a == nil {
@@ -576,6 +576,7 @@ func (s *Service) setBlocked(w http.ResponseWriter, r *http.Request, name string
 	}
 	enforcement := map[string]string{
 		"gateway": gw, "mcp": mcp, "database": s.dbEnforce(r.Context(), a, !blocked), "people": s.setMembersBlocked(r.Context(), a, blocked),
+		"keys": s.setOtherKeysBlocked(r.Context(), a, blocked),
 	}
 	result := "ok"
 	for _, v := range enforcement {
@@ -588,7 +589,9 @@ func (s *Service) setBlocked(w http.ResponseWriter, r *http.Request, name string
 		action = "block"
 	}
 	s.audit(s.actor(r), name, action, "", result, enforcement)
-	writeJSON(w, http.StatusOK, map[string]any{"agent": name, "blocked": blocked, "gateway": gw, "enforcement": enforcement})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"agent": name, "blocked": blocked, "gateway": gw, "keys": enforcement["keys"], "enforcement": enforcement,
+	})
 }
 
 func (s *Service) block(w http.ResponseWriter, r *http.Request, p []string) {

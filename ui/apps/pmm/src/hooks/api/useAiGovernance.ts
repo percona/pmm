@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addAgent,
   adoptIdentity,
@@ -9,6 +9,7 @@ import {
   listGovernedAgents,
   getHarnessOptions,
   getIncidents,
+  listAgentKeys,
   listAgentMembers,
   removeAgent,
   listIdentities,
@@ -17,22 +18,24 @@ import {
   setAgentPromptVersion,
   setMemberBlocked,
   unblockAgent,
-} from 'api/aiGovernance';
+} from "api/aiGovernance";
 import type {
   ApprovalDecision,
   NewAgent,
   PromptVersion,
-} from 'types/aiGovernance.types';
+} from "types/aiGovernance.types";
 
 export const AI_GOVERNANCE_REFETCH_INTERVAL = 10_000;
 
 export const AI_GOVERNANCE_KEYS = {
-  agents: ['aiGovernance:listAgents'] as const,
-  approvals: ['aiGovernance:listApprovals'] as const,
-  allAudit: ['aiGovernance:listAudit'] as const,
-  audit: (limit: number) => ['aiGovernance:listAudit', { limit }] as const,
-  identities: ['aiGovernance:listIdentities'] as const,
-  members: (name: string) => ['aiGovernance:listMembers', { name }] as const,
+  agents: ["aiGovernance:listAgents"] as const,
+  approvals: ["aiGovernance:listApprovals"] as const,
+  allAudit: ["aiGovernance:listAudit"] as const,
+  audit: (limit: number) => ["aiGovernance:listAudit", { limit }] as const,
+  identities: ["aiGovernance:listIdentities"] as const,
+  members: (name: string) => ["aiGovernance:listMembers", { name }] as const,
+  allKeys: ["aiGovernance:listKeys"] as const,
+  keys: (name: string) => ["aiGovernance:listKeys", { name }] as const,
 };
 
 export const useGovernedAgents = () =>
@@ -58,11 +61,12 @@ export const useAuditRows = (limit: number) =>
 
 /** The control plane views of the same agents: the inventory and the data actions. */
 export const AGENT_VIEW_KEYS = {
-  inventory: ['aiControlPlane:inventory'] as const,
-  dataActions: ['aiControlPlane:dataActions'] as const,
+  inventory: ["aiControlPlane:inventory"] as const,
+  dataActions: ["aiControlPlane:dataActions"] as const,
 };
 
-// Every change is audited, and the agent views show its effect (status, spend), so they refresh with the list it changed.
+// Every change is audited, and the agent views and key lists show its effect (status, spend, blocks), so they refresh
+// with the list it changed.
 const useInvalidate = () => {
   const queryClient = useQueryClient();
 
@@ -71,31 +75,32 @@ const useInvalidate = () => {
       [
         ...keys,
         AI_GOVERNANCE_KEYS.allAudit,
+        AI_GOVERNANCE_KEYS.allKeys,
         ...Object.values(AGENT_VIEW_KEYS),
-      ].map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
 };
 
 export type AgentAction =
-  | { type: 'block'; name: string }
-  | { type: 'unblock'; name: string }
-  | { type: 'budget'; name: string; maxBudget: number }
-  | { type: 'promptVersion'; name: string; promptVersion: PromptVersion };
+  | { type: "block"; name: string }
+  | { type: "unblock"; name: string }
+  | { type: "budget"; name: string; maxBudget: number }
+  | { type: "promptVersion"; name: string; promptVersion: PromptVersion };
 
 export const useAgentAction = () => {
   const invalidate = useInvalidate();
 
   return useMutation({
-    mutationKey: ['aiGovernance:updateAgent'],
+    mutationKey: ["aiGovernance:updateAgent"],
     mutationFn: (action: AgentAction) => {
       switch (action.type) {
-        case 'block':
+        case "block":
           return blockAgent(action.name);
-        case 'unblock':
+        case "unblock":
           return unblockAgent(action.name);
-        case 'budget':
+        case "budget":
           return setAgentBudget(action.name, action.maxBudget);
-        case 'promptVersion':
+        case "promptVersion":
           return setAgentPromptVersion(action.name, action.promptVersion);
       }
     },
@@ -110,11 +115,19 @@ export const useAgentMembers = (name: string) =>
     refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
   });
 
+export const useAgentKeys = (name: string, enabled = true) =>
+  useQuery({
+    queryKey: AI_GOVERNANCE_KEYS.keys(name),
+    queryFn: () => listAgentKeys(name),
+    refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
+    enabled,
+  });
+
 export const useMemberAction = (name: string) => {
   const invalidate = useInvalidate();
 
   return useMutation({
-    mutationKey: ['aiGovernance:memberAction'],
+    mutationKey: ["aiGovernance:memberAction"],
     mutationFn: (vars: { email: string; blocked: boolean }) =>
       setMemberBlocked(name, vars.email, vars.blocked),
     onSettled: () => invalidate(AI_GOVERNANCE_KEYS.members(name)),
@@ -125,7 +138,7 @@ export const useDecideApproval = () => {
   const invalidate = useInvalidate();
 
   return useMutation({
-    mutationKey: ['aiGovernance:decideApproval'],
+    mutationKey: ["aiGovernance:decideApproval"],
     mutationFn: (vars: { id: number; decision: ApprovalDecision }) =>
       decideApproval(vars.id, vars.decision),
     // An agent's pending count changes with its approvals.
@@ -137,7 +150,7 @@ export const useDecideApproval = () => {
 // Incident detection reads hours of traces, so it refreshes less often than the tables.
 export const useIncidents = (hours: number) =>
   useQuery({
-    queryKey: ['aiGovernance:incidents', { hours }],
+    queryKey: ["aiGovernance:incidents", { hours }],
     queryFn: () => getIncidents(hours),
     refetchInterval: 60_000,
   });
@@ -150,16 +163,15 @@ export const useIdentities = () =>
   });
 
 export type IdentityDecision =
-  | { type: 'adopt'; id: number; agent: string }
-  | { type: 'reject'; id: number };
+  { type: "adopt"; id: number; agent: string } | { type: "reject"; id: number };
 
 export const useIdentityDecision = () => {
   const invalidate = useInvalidate();
 
   return useMutation({
-    mutationKey: ['aiGovernance:decideIdentity'],
+    mutationKey: ["aiGovernance:decideIdentity"],
     mutationFn: (d: IdentityDecision) =>
-      d.type === 'adopt' ? adoptIdentity(d.id, d.agent) : rejectIdentity(d.id),
+      d.type === "adopt" ? adoptIdentity(d.id, d.agent) : rejectIdentity(d.id),
     onSettled: () =>
       invalidate(AI_GOVERNANCE_KEYS.identities, AI_GOVERNANCE_KEYS.agents),
   });
@@ -167,7 +179,7 @@ export const useIdentityDecision = () => {
 
 export const useHarnessOptions = () =>
   useQuery({
-    queryKey: ['aiGovernance:harnesses'],
+    queryKey: ["aiGovernance:harnesses"],
     queryFn: getHarnessOptions,
     staleTime: Infinity,
   });
@@ -176,10 +188,10 @@ export const useAddAgent = () => {
   const invalidate = useInvalidate();
 
   return useMutation({
-    mutationKey: ['aiGovernance:addAgent'],
+    mutationKey: ["aiGovernance:addAgent"],
     mutationFn: (agent: NewAgent) => addAgent(agent),
     onSettled: () =>
-      invalidate(AI_GOVERNANCE_KEYS.agents, ['aiGovernance:observed']),
+      invalidate(AI_GOVERNANCE_KEYS.agents, ["aiGovernance:observed"]),
   });
 };
 
@@ -187,9 +199,9 @@ export const useRemoveAgent = () => {
   const invalidate = useInvalidate();
 
   return useMutation({
-    mutationKey: ['aiGovernance:removeAgent'],
+    mutationKey: ["aiGovernance:removeAgent"],
     mutationFn: (name: string) => removeAgent(name),
     onSettled: () =>
-      invalidate(AI_GOVERNANCE_KEYS.agents, ['aiGovernance:observed']),
+      invalidate(AI_GOVERNANCE_KEYS.agents, ["aiGovernance:observed"]),
   });
 };
