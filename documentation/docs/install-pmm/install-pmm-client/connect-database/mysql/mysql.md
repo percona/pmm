@@ -15,6 +15,8 @@ Get your MySQL instance connected to PMM in just a few steps:
     GRANT SELECT, PROCESS, REPLICATION CLIENT, RELOAD ON *.* TO 'pmm'@'localhost';
     ```
 
+    On MariaDB 10.5 and later, the `pmm` user needs an extra replication privilege. See [Create a database account for PMM](#create-a-database-account-for-pmm).
+
 2. Register your MySQL instance with PMM:
 
     ```sh
@@ -97,12 +99,23 @@ For security best practices, connect PMM Client to your database using a dedicat
 
 This example creates a pmm user account that has just enough access to collect monitoring data without full administrative privileges:
 
-=== "On MySQL 5.7/MariaDB 10.x"
+=== "On MySQL 5.7/MariaDB 10.4 and earlier"
 
     ```sql
     CREATE USER 'pmm'@'localhost' IDENTIFIED BY '<your_strong_password>' WITH MAX_USER_CONNECTIONS 10;
     GRANT SELECT, PROCESS, REPLICATION CLIENT, RELOAD ON *.* TO 'pmm'@'localhost';
     ```
+
+=== "On MariaDB 10.5 and later"
+
+    ```sql
+    CREATE USER 'pmm'@'localhost' IDENTIFIED BY '<your_strong_password>' WITH MAX_USER_CONNECTIONS 10;
+    GRANT SELECT, PROCESS, REPLICATION CLIENT, RELOAD, SLAVE MONITOR ON *.* TO 'pmm'@'localhost';
+    ```
+
+    Since MariaDB 10.5, `REPLICATION CLIENT` is an alias for `BINLOG MONITOR` and no longer allows `SHOW SLAVE STATUS`. Without `SLAVE MONITOR`, the replication collector fails with error 1227 on every scrape, even when the server is not a replica.
+
+    `SLAVE MONITOR` exists from MariaDB 10.5.9. On MariaDB 10.5.0 to 10.5.8, grant `REPLICATION SLAVE ADMIN` instead.
 
 === "On MySQL 8.x"
 
