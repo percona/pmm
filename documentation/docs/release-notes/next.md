@@ -12,7 +12,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
-- [PMM-15974](https://perconadev.atlassian.net/browse/PMM-15974): When a node or service in **MongoDB > Operations** shows **Database authentication failed** from a scan made before the upgrade, its hint no longer tells you to check a credentials file. Starting with PMM 3.12.0, scans don't log in to MongoDB, so the next scan clears the error. [Operations for MongoDB](../use/mongodb-operations.md#how-scans-connect-to-mongodb) no longer describes the `/root/.mongodb_uri` file.
+- [PMM-15974](https://perconadev.atlassian.net/browse/PMM-15974): When a node or service in **MongoDB > Operations** shows **Database authentication failed** from a scan made before PMM 3.12.0, its hint no longer tells you to check a credentials file. Starting with PMM 3.12.0, scans don't log in to MongoDB, so the next scan clears the error. [Operations for MongoDB](../use/mongodb-operations.md#how-scans-connect-to-mongodb) no longer tells you to create the `/root/.mongodb_uri` file.
 
 ## ✅ Fixed issues
 
