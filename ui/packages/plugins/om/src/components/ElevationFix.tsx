@@ -31,6 +31,13 @@ export const ELEVATION_CANNOT_MANAGE: OmAgentElevation[] = [
   'AGENT_ELEVATION_NONE',
 ];
 
+/** The op error codes an elevation gate fails an operation with; each blames a member's pmm-agent. */
+export const ELEVATION_ERROR_CODES = [
+  'agent_cannot_elevate',
+  'agent_sudo_limited',
+  'agent_no_new_privileges',
+];
+
 /** Whether a measured elevation blocks automation, so the remediation below applies. */
 export const needsElevationFix = (
   elevation?: OmAgentElevation | null
