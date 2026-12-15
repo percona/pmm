@@ -4,11 +4,11 @@ This page gives the details of security vulnerabilities in PMM: the critical one
 
 **Last updated**: PMM 3.12.0, 16 December 2026. For the vulnerabilities that each release fixes, see its [release notes](../../release-notes/index.md).
 
-## Critical vulnerabilities fixed in PMM 3.11.0
+## Critical vulnerabilities fixed in recent releases
 
 ### nginx HTTP/2 memory corruption ([CVE-2026-123007](https://nvd.nist.gov/vuln/detail/CVE-2026-123007), [CVE-2026-123633](https://nvd.nist.gov/vuln/detail/CVE-2026-123633))
 
-[PMM-15947](https://perconadev.atlassian.net/browse/PMM-15947): Critical severity. PMM Server uses nginx for all connections to the PMM UI and API. An unauthenticated attacker who can reach PMM Server over HTTP or HTTPS could crash nginx, which makes PMM unavailable, or potentially run code on PMM Server.
+[PMM-15947](https://perconadev.atlassian.net/browse/PMM-15947): Critical severity, fixed in PMM 3.11.0. PMM Server uses nginx for all connections to the PMM UI and API. An unauthenticated attacker who can reach PMM Server over HTTP or HTTPS could crash nginx, which makes PMM unavailable, or potentially run code on PMM Server.
 
 #### Affected installations
 
@@ -19,7 +19,7 @@ All PMM Server deployments of PMM 3.10.0 and earlier. The risk depends on who ca
 
 #### How to fix
 
-Upgrade to PMM 3.11.0. It includes nginx 1.30.7, which has the fixes from the [nginx security advisories](https://nginx.org/en/security_advisories.html). Earlier versions installed nginx from the Oracle Linux packages, which didn't have these fixes yet, so for this release, PMM installs it from the nginx.org stable repository instead.
+Upgrade to PMM 3.11.0 or later. It includes nginx 1.30.7, which has the fixes from the [nginx security advisories](https://nginx.org/en/security_advisories.html). Earlier versions installed nginx from the Oracle Linux packages, which didn't have these fixes yet, so for this release, PMM installs it from the nginx.org stable repository instead.
 
 How you upgrade depends on how you deploy PMM:
 
@@ -33,7 +33,7 @@ Until you upgrade, allow connections to PMM Server only from trusted networks. A
 
 ### ClickHouse remote code execution ([CVE-2026-116366](https://nvd.nist.gov/vuln/detail/CVE-2026-116366))
 
-[PMM-15917](https://perconadev.atlassian.net/browse/PMM-15917): Critical severity. An unauthenticated attacker who can reach ClickHouse Server over the network can execute arbitrary code on the server.
+[PMM-15917](https://perconadev.atlassian.net/browse/PMM-15917): Critical severity, fixed in PMM 3.11.0. An unauthenticated attacker who can reach ClickHouse Server over the network can execute arbitrary code on the server.
 
 #### Affected installations
 
@@ -50,8 +50,8 @@ Upgrade to a ClickHouse version that includes the fix. Upgrading keeps your Quer
 
 1. Back up PMM Server on [Docker](../../install-pmm/install-pmm-server/deployment-options/docker/backup_container.md), [Podman](../../install-pmm/install-pmm-server/deployment-options/podman/backup_container_podman.md), [Helm](../../install-pmm/install-pmm-server/deployment-options/helm/backup_container_helm.md) or a [PMM HA cluster](../../install-pmm/backup-restore-HA-clustered.md#back-up-pmm-ha-cluster).
 2. Upgrade, depending on how you deploy PMM:
-    - PMM Server as a single container: [upgrade to PMM 3.11.0](../../pmm-upgrade/index.md), which includes ClickHouse 26.3.62.3.
-    - PMM HA: [upgrade the `pmm-ha` Helm chart](../../pmm-upgrade/upgrade_helm_ha.md) to version 1.9.1, which installs PMM 3.11.0 and includes ClickHouse Altinity Stable 26.3.60.10002. The upgrade restarts the ClickHouse and ClickHouse Keeper pods one at a time, and Query Analytics keeps collecting data. Chart version 1.9.0 has the ClickHouse fix, but it installs PMM 3.10.0 unless you set `image.tag`. If you upgraded to 1.9.0, upgrade again to 1.9.1.
+    - PMM Server as a single container: [upgrade to PMM 3.11.0 or later](../../pmm-upgrade/index.md), which includes ClickHouse 26.3.62.3.
+    - PMM HA: [upgrade the `pmm-ha` Helm chart](../../pmm-upgrade/upgrade_helm_ha.md) to version 1.9.1 or later, which installs PMM 3.11.0 or later and includes ClickHouse Altinity Stable 26.3.60.10002. The upgrade restarts the ClickHouse and ClickHouse Keeper pods one at a time, and Query Analytics keeps collecting data. Chart version 1.9.0 has the ClickHouse fix, but it installs PMM 3.10.0 unless you set `image.tag`. If you upgraded to 1.9.0, upgrade again to 1.9.1.
     - PMM with an external ClickHouse: upgrade your ClickHouse to a fixed release, such as 26.3.62.3 or a later 26.3 release. To find the fixed release for your version, check the [ClickHouse security changelog](https://clickhouse.com/docs/resources/changelogs/security-changelog).
 
 ## Open vulnerabilities in third-party components
