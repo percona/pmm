@@ -137,7 +137,7 @@ func isPushMode(variant managementv1.MetricsMode) bool {
 // Automatically pick metrics mode.
 func supportedMetricsMode(metricsMode managementv1.MetricsMode, pmmAgentID string) (managementv1.MetricsMode, error) {
 	if pmmAgentID == models.PMMServerAgentID && metricsMode == managementv1.MetricsMode_METRICS_MODE_PUSH {
-		return metricsMode, status.Errorf(codes.FailedPrecondition, "push metrics mode is not allowed for exporters running on pmm-server")
+		return metricsMode, models.ErrPushMetricsOnPMMServer
 	}
 
 	if metricsMode != managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED {

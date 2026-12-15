@@ -936,11 +936,20 @@ func TestAgents(t *testing.T) {
 		}
 		assert.Equal(t, expectedNode, node)
 
-		as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000006").Return(true).Once()
-		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, "00000000-0000-4000-8000-000000000006").Once()
+		clientNode, err := ns.AddNode(ctx, &inventoryv1.AddNodeRequest{
+			Node: &inventoryv1.AddNodeRequest_Generic{
+				Generic: &inventoryv1.AddGenericNodeParams{
+					NodeName: "test-bm",
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000007").Return(true).Once()
+		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, "00000000-0000-4000-8000-000000000007").Once()
 
 		pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{
-			RunsOnNodeId: models.PMMServerNodeID,
+			RunsOnNodeId: clientNode.GetGeneric().NodeId,
 		})
 		require.NoError(t, err)
 
@@ -954,8 +963,8 @@ func TestAgents(t *testing.T) {
 		})
 		require.NoError(t, err)
 		expectedAgent := &inventoryv1.RDSExporter{
-			AgentId:            "00000000-0000-4000-8000-000000000007",
-			PmmAgentId:         "00000000-0000-4000-8000-000000000006",
+			AgentId:            "00000000-0000-4000-8000-000000000008",
+			PmmAgentId:         "00000000-0000-4000-8000-000000000007",
 			NodeId:             "00000000-0000-4000-8000-000000000005",
 			AwsAccessKey:       "EXAMPLE_ACCESS_KEY",
 			CustomLabels:       map[string]string{"baz": "qux"},

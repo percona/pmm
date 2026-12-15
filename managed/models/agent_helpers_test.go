@@ -432,6 +432,12 @@ func TestAgentHelpers(t *testing.T) {
 				ExporterOptions: &models.ChangeExporterOptions{PushMetrics: new(true)},
 			})
 			tests.AssertGRPCError(t, pushNotAllowed, err)
+
+			persisted, err := models.FindAgentByID(q, exporter.AgentID)
+			require.NoError(t, err)
+			assert.False(t, persisted.ExporterOptions.PushMetrics)
+			assert.Equal(t, new(models.PMMServerNodeID), persisted.RunsOnNodeID)
+			assert.Nil(t, persisted.PMMAgentID)
 		})
 
 		t.Run("CreateAgent", func(t *testing.T) {

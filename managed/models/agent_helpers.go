@@ -1741,6 +1741,9 @@ func RemoveAgent(q *reform.Querier, id string, mode RemoveMode) (*Agent, error) 
 	return a, nil
 }
 
+// ErrPushMetricsOnPMMServer is returned for push metrics mode on an exporter of PMM Server's own pmm-agent.
+var ErrPushMetricsOnPMMServer = status.Error(codes.FailedPrecondition, "push metrics mode is not allowed for exporters running on pmm-server")
+
 // checkPushMetricsAllowed refuses push metrics mode for an exporter of PMM Server's own pmm-agent:
 // its scrape configs carry only pull mode exporters, so nothing would collect the exporter's metrics.
 func checkPushMetricsAllowed(agentType AgentType, pmmAgentID string, pushMetrics bool) error {
@@ -1749,7 +1752,7 @@ func checkPushMetricsAllowed(agentType AgentType, pmmAgentID string, pushMetrics
 		return nil
 	}
 
-	return status.Error(codes.FailedPrecondition, "push metrics mode is not allowed for exporters running on pmm-server")
+	return ErrPushMetricsOnPMMServer
 }
 
 // updateExternalExporterParams updates RunsOnNodeID and PMMAgentID params
