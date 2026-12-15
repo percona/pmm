@@ -255,7 +255,7 @@ func normalizeTools(tools, servers []string) ([]string, []string) {
 func fill(v *InventoryAgent, t *agentTelemetry, c Claim) {
 	v.Tools, v.MCPServers = normalizeTools(v.Tools, v.MCPServers)
 	v.Runs, v.Errors, v.ErrorRate = t.Runs, t.Errors, errorRate(t.Runs, t.Errors)
-	v.CostUSD = round4(t.CostUSD)
+	v.CostUSD = round4(t.cost())
 	v.CostGatewayUSD, v.CostReportedUSD, v.CostSource = round4(t.GatewayCostUSD), round4(t.ReportedCostUSD), t.costSource()
 	v.ActingForUsers = nonNilList(t.Users)
 	if !t.LastSeen.IsZero() {

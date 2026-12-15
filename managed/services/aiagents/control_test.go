@@ -128,7 +128,7 @@ func TestMergeTelemetry(t *testing.T) {
 	sb := res["support-bot"]
 	assert.Equal(t, int64(10), sb.Runs, "the agent's own spans count its runs")
 	assert.Equal(t, int64(2), sb.Errors)
-	assert.InDelta(t, 1.5, sb.CostUSD, 1e-9)
+	assert.InDelta(t, 1.5, sb.cost(), 1e-9)
 	assert.Equal(t, int64(30), sb.GatewayCalls)
 	assert.Equal(t, int64(1), sb.GatewayBlocked)
 	assert.Equal(t, []string{"app_db", "pmm"}, sb.MCPServers)
@@ -151,7 +151,7 @@ func TestBuildInventory(t *testing.T) {
 			{Name: "doorless", MaxBudget: 1},
 		},
 		telemetry: map[string]*agentTelemetry{
-			"dba-agent":     {Name: "dba-agent", Runs: 4, Errors: 1, CostUSD: 0.123456, GatewayCalls: 3, LastSeen: time.Unix(1000, 0)},
+			"dba-agent":     {Name: "dba-agent", Runs: 4, Errors: 1, GatewayCostUSD: 0.123456, GatewayCalls: 3, LastSeen: time.Unix(1000, 0)},
 			"claude-dev":    {Name: "claude-dev", Runs: 2, ClaudeCode: true, MCPServers: []string{"pmm"}, Users: []string{"x"}},
 			"llm-gateway-2": {Name: "llm-gateway-2", Runs: 9},
 		},
@@ -647,8 +647,8 @@ func TestGatewayDoorAndCostSource(t *testing.T) {
 			{Name: "both", LLMKey: "sk-3", MaxBudget: 50},
 		},
 		telemetry: map[string]*agentTelemetry{
-			"claude-code-runners": {Name: "claude-code-runners", Runs: 3, ClaudeCode: true, ReportedCostUSD: 2, CostUSD: 2},
-			"both":                {Name: "both", Runs: 1, GatewayCalls: 1, GatewayCostUSD: 1, ReportedCostUSD: 0.5, CostUSD: 1.5},
+			"claude-code-runners": {Name: "claude-code-runners", Runs: 3, ClaudeCode: true, ReportedCostUSD: 2},
+			"both":                {Name: "both", Runs: 1, GatewayCalls: 1, GatewayCostUSD: 1, ReportedCostUSD: 0.5},
 		},
 		spends: map[string]*float64{"claude-code-runners": &zero, "spender": &spent},
 	})
@@ -669,8 +669,10 @@ func TestGatewayDoorAndCostSource(t *testing.T) {
 	assert.InDelta(t, 1.0, b.CostGatewayUSD, 1e-9)
 	assert.InDelta(t, 0.5, b.CostReportedUSD, 1e-9)
 
+	assert.InDelta(t, 1.0, b.CostUSD, 1e-9, "a call the gateway and the agent both count is counted once")
+
 	tot := sumInventory(inv)
-	assert.InDelta(t, 3.5, tot.cost, 1e-9)
+	assert.InDelta(t, 3.0, tot.cost, 1e-9)
 	assert.InDelta(t, 1.0, tot.gateway, 1e-9)
 	assert.InDelta(t, 2.5, tot.reported, 1e-9)
 	assert.Equal(t, map[string]int{kindGoverned: 2, kindObserved: 1, statusBlocked: 0}, tot.counts)
@@ -683,7 +685,7 @@ func TestTelemetryCostAndDevelopers(t *testing.T) {
 		[]chRow{{"name": "bot", "calls": uint64(2), "cost": 1.0}},
 		[]chRow{{"name": "claude-dev", "cost": 3.0, "sessions": uint64(2), "users": []string{"dev@pinecrest.example"}}},
 	)
-	assert.InDelta(t, 1.25, res["bot"].CostUSD, 1e-9)
+	assert.InDelta(t, 1.0, res["bot"].cost(), 1e-9)
 	assert.InDelta(t, 1.0, res["bot"].GatewayCostUSD, 1e-9)
 	assert.InDelta(t, 0.25, res["bot"].ReportedCostUSD, 1e-9)
 	assert.Equal(t, "mixed", res["bot"].costSource())

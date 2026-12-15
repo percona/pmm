@@ -98,8 +98,6 @@ GROUP BY name`
 type agentTelemetry struct {
 	Name         string
 	Runs, Errors int64
-	// CostUSD is GatewayCostUSD, what the gateway charged, plus ReportedCostUSD, what the agent's own telemetry says.
-	CostUSD         float64
 	GatewayCostUSD  float64
 	ReportedCostUSD float64
 	Models          []string
@@ -181,7 +179,12 @@ func (t *agentTelemetry) addSpans(r chRow) {
 
 func (t *agentTelemetry) reported(cost float64) {
 	t.ReportedCostUSD += cost
-	t.CostUSD += cost
+}
+
+// cost is the larger of the gateway's charge and the agent's own report: a call both count must count once, and a
+// subscription call the gateway prices at $0 still has the API-price cost the agent reports.
+func (t *agentTelemetry) cost() float64 {
+	return max(t.GatewayCostUSD, t.ReportedCostUSD)
 }
 
 // costSource says where an agent's cost comes from: "gateway", "reported", "mixed", or "" without cost.
@@ -202,7 +205,6 @@ func (t *agentTelemetry) addGateway(r chRow) {
 	t.GatewayCalls += int64(r.f("calls"))
 	t.GatewayBlocked += int64(r.f("blocked"))
 	t.GatewayCostUSD += r.f("cost")
-	t.CostUSD += r.f("cost")
 	t.Models = addUnique(t.Models, r.list("models")...)
 	t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
 	t.Users = addUnique(t.Users, r.list("users")...)
