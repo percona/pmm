@@ -29,7 +29,6 @@ export const Messages = {
   },
   actions: {
     createRule: 'Create alert rule',
-    more: 'More actions',
     view: 'View details',
     duplicate: 'Duplicate…',
     copy: 'Copy YAML',

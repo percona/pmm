@@ -66,6 +66,9 @@ const LocationDisplay = () => {
   );
 };
 
+const getRowMenus = () =>
+  screen.getAllByRole('button', { name: 'Row Actions' });
+
 const renderPage = (url = '/', user?: User) =>
   render(
     <TestWrapper
@@ -146,12 +149,10 @@ describe('AlertTemplates', () => {
 
   it('lets editors manage templates', async () => {
     renderPage('/', TEST_USER_EDITOR);
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu')).toHaveLength(2)
-    );
+    await waitFor(() => expect(getRowMenus()).toHaveLength(2));
     expect(screen.getByTestId('add-alert-template')).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[1]);
+    fireEvent.click(getRowMenus()[1]);
     expect(
       await screen.findByTestId('edit-alert-template')
     ).not.toHaveAttribute('aria-disabled');
@@ -160,16 +161,14 @@ describe('AlertTemplates', () => {
 
   it('leaves viewers read-only, without rule creation', async () => {
     renderPage('/', TEST_USER_VIEWER);
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu')).toHaveLength(2)
-    );
+    await waitFor(() => expect(getRowMenus()).toHaveLength(2));
     expect(screen.queryByTestId('add-alert-template')).toBeNull();
-    expect(screen.queryByTestId('create-alert-rule')).toBeNull();
 
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[1]);
+    fireEvent.click(getRowMenus()[1]);
     expect(
       await screen.findByTestId('view-alert-template')
     ).toBeInTheDocument();
+    expect(screen.queryByTestId('create-alert-rule')).toBeNull();
     expect(screen.queryByTestId('duplicate-alert-template')).toBeNull();
     expect(screen.queryByTestId('edit-alert-template')).toBeNull();
     expect(screen.queryByTestId('delete-alert-template')).toBeNull();
@@ -177,13 +176,9 @@ describe('AlertTemplates', () => {
 
   it('disables edit and hides delete for built-in templates', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu')).toHaveLength(2)
-    );
+    await waitFor(() => expect(getRowMenus()).toHaveLength(2));
     // Row order matches data order: built-in first, user-created second.
-    const [builtInMenu, userMenu] = screen.getAllByTestId(
-      'template-actions-menu'
-    );
+    const [builtInMenu, userMenu] = getRowMenus();
 
     fireEvent.click(builtInMenu);
     const builtInEdit = await screen.findByTestId('edit-alert-template');
@@ -204,12 +199,25 @@ describe('AlertTemplates', () => {
     expect(screen.getByTestId('delete-alert-template')).toBeInTheDocument();
   });
 
+  it('creates an alert rule from the row menu', async () => {
+    renderPage();
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
+    fireEvent.click(getRowMenus()[0]);
+    fireEvent.click(await screen.findByTestId('create-alert-rule'));
+    // Neither the ⋮ button nor the menu item opens the row's details pane.
+    expect(screen.queryByTestId('template-details-title')).toBeNull();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        'template=builtin_one'
+      )
+    );
+  });
+
   it('opens the details pane from View details and puts it in the URL', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
+    fireEvent.click(getRowMenus()[0]);
     fireEvent.click(await screen.findByTestId('view-alert-template'));
 
     expect(
@@ -352,10 +360,8 @@ describe('AlertTemplates', () => {
 
   it('copies the template YAML from the row menu', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
+    fireEvent.click(getRowMenus()[0]);
     fireEvent.click(await screen.findByTestId('copy-alert-template'));
 
     await waitFor(() =>
@@ -367,10 +373,8 @@ describe('AlertTemplates', () => {
 
   it('exports the template YAML as a file from the row menu', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
+    fireEvent.click(getRowMenus()[0]);
     fireEvent.click(await screen.findByTestId('export-alert-template'));
 
     expect(downloadTextFileMock).toHaveBeenCalledWith(
@@ -382,10 +386,8 @@ describe('AlertTemplates', () => {
 
   it('offers duplicate in the row menu only for admins', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
+    fireEvent.click(getRowMenus()[0]);
     expect(
       await screen.findByTestId('duplicate-alert-template')
     ).toBeInTheDocument();
@@ -393,10 +395,8 @@ describe('AlertTemplates', () => {
 
   it('opens the duplicate page, remembering the list filters', async () => {
     renderPage('/?templates.globalFilter=one');
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
+    fireEvent.click(getRowMenus()[0]);
     fireEvent.click(await screen.findByTestId('duplicate-alert-template'));
 
     expect(screen.getByTestId('location-path')).toHaveTextContent(
@@ -412,10 +412,8 @@ describe('AlertTemplates', () => {
 
   it('opens the edit page of a template', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[1]);
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
+    fireEvent.click(getRowMenus()[1]);
     fireEvent.click(await screen.findByTestId('edit-alert-template'));
 
     expect(screen.getByTestId('location-path')).toHaveTextContent(
@@ -608,9 +606,7 @@ describe('AlertTemplates', () => {
 
   it('shows how many templates are selected, with download and clear', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
     fireEvent.click(
       screen.getAllByRole('checkbox', { name: /toggle select row/i })[0]
     );
@@ -672,9 +668,7 @@ describe('AlertTemplates', () => {
 
   it('exports the selected templates as one file', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
     expect(screen.queryByTestId('export-selected-templates')).toBeNull();
 
     const checkboxes = screen.getAllByRole('checkbox', {
@@ -699,9 +693,7 @@ describe('AlertTemplates', () => {
 
   it('leaves selected rows hidden by a filter out of the count and the export', async () => {
     renderPage();
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
-    );
+    await waitFor(() => expect(getRowMenus().length).toBe(2));
 
     const checkboxes = screen.getAllByRole('checkbox', {
       name: /toggle select row/i,

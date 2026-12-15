@@ -49,7 +49,7 @@ import {
 import { getCategoryFilterOptions } from './AlertTemplates.utils';
 import { ALERT_TEMPLATES_COLUMNS } from './columns/AlertTemplates.columns';
 import {
-  TemplateRowActions,
+  getTemplateRowActions,
   type TemplateActionHandlers,
 } from './columns/cell-actions';
 import { TemplateDetailsPane } from './details-pane';
@@ -314,16 +314,14 @@ export const AlertTemplates: FC = () => {
               },
             },
           }}
-          renderRowActions={({ row }) => (
-            // Keeps clicks on the actions from also opening the details pane.
-            <Stack onClick={(event) => event.stopPropagation()}>
-              <TemplateRowActions
-                template={row.original}
-                canManage={canManage}
-                {...handlers}
-              />
-            </Stack>
-          )}
+          renderRowActionMenuItems={({ row, closeMenu }) =>
+            getTemplateRowActions({
+              template: row.original,
+              canManage,
+              closeMenu,
+              ...handlers,
+            })
+          }
           positionToolbarAlertBanner="none"
           muiTopToolbarProps={{
             sx: {
