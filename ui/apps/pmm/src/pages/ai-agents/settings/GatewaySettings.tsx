@@ -19,6 +19,12 @@ import { Messages } from './settings.messages';
 
 const G = Messages.gateway;
 
+// LiteLLM lists a wildcard route like anthropic/* as the concrete models behind it.
+const serves = (models: string[], needed: string) =>
+  needed.endsWith('/*')
+    ? models.some((m) => m.startsWith(needed.slice(0, -1)))
+    : models.includes(needed);
+
 const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
   settings,
   isAdmin,
@@ -37,7 +43,7 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
     !!key;
   const g = settings.gateway;
   const missing = g.reachable
-    ? g.neededModels.filter((m) => !g.models.includes(m))
+    ? g.neededModels.filter((m) => !serves(g.models, m))
     : [];
   const status = !g.url ? 'none' : g.reachable ? 'ok' : 'down';
 
