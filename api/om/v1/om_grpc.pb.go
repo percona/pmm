@@ -93,19 +93,7 @@ type OmServiceClient interface {
 	GetBootstrapRun(ctx context.Context, in *GetBootstrapRunRequest, opts ...grpc.CallOption) (*GetBootstrapRunResponse, error)
 	// ListBootstrapRuns returns the bootstrap run history (PoC).
 	ListBootstrapRuns(ctx context.Context, in *ListBootstrapRunsRequest, opts ...grpc.CallOption) (*ListBootstrapRunsResponse, error)
-	// CancelBootstrapRun asks a running bootstrap run to stop and roll back
-	// every host.
-	//
-	// Proxies to PMM Extensions' om_bootstrap POST /runs/{id}:cancel, which records the
-	// request and best-effort stops whatever step is currently dispatching so
-	// its Nomad allocation doesn't keep running for however long it would
-	// otherwise take to time out. Actually rolling every host back from there
-	// is PMM's own stepper's job, exactly like every other rollback trigger --
-	// see bootstrap_decision.go's runNeedsRollback, which treats
-	// GetBootstrapRunResponse.cancel_requested the same as a step that
-	// exhausted its retries. Idempotent while the run is still running;
-	// returns as soon as the request is recorded, not once rollback finishes --
-	// poll GetBootstrapRun to watch it happen.
+	// CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
 	CancelBootstrapRun(ctx context.Context, in *CancelBootstrapRunRequest, opts ...grpc.CallOption) (*CancelBootstrapRunResponse, error)
 	// GetInventoryConfig returns the inventory app's configuration.
 	GetInventoryConfig(ctx context.Context, in *GetInventoryConfigRequest, opts ...grpc.CallOption) (*GetInventoryConfigResponse, error)
@@ -386,19 +374,7 @@ type OmServiceServer interface {
 	GetBootstrapRun(context.Context, *GetBootstrapRunRequest) (*GetBootstrapRunResponse, error)
 	// ListBootstrapRuns returns the bootstrap run history (PoC).
 	ListBootstrapRuns(context.Context, *ListBootstrapRunsRequest) (*ListBootstrapRunsResponse, error)
-	// CancelBootstrapRun asks a running bootstrap run to stop and roll back
-	// every host.
-	//
-	// Proxies to PMM Extensions' om_bootstrap POST /runs/{id}:cancel, which records the
-	// request and best-effort stops whatever step is currently dispatching so
-	// its Nomad allocation doesn't keep running for however long it would
-	// otherwise take to time out. Actually rolling every host back from there
-	// is PMM's own stepper's job, exactly like every other rollback trigger --
-	// see bootstrap_decision.go's runNeedsRollback, which treats
-	// GetBootstrapRunResponse.cancel_requested the same as a step that
-	// exhausted its retries. Idempotent while the run is still running;
-	// returns as soon as the request is recorded, not once rollback finishes --
-	// poll GetBootstrapRun to watch it happen.
+	// CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
 	CancelBootstrapRun(context.Context, *CancelBootstrapRunRequest) (*CancelBootstrapRunResponse, error)
 	// GetInventoryConfig returns the inventory app's configuration.
 	GetInventoryConfig(context.Context, *GetInventoryConfigRequest) (*GetInventoryConfigResponse, error)
