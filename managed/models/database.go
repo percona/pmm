@@ -1382,6 +1382,24 @@ var databaseSchema = [][]string{
 	131: {
 		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
 	},
+	132: {
+		// Nothing collects the pushed metrics of exporters of a pmm-agent on a PMM Server Node, so they go to pull mode.
+		// A pull mode external exporter is scraped on its Node and has no pmm-agent.
+		`UPDATE agents
+			SET runs_on_node_id = p.runs_on_node_id, pmm_agent_id = NULL, exporter_options['push_metrics'] = 'false'
+			FROM agents p JOIN nodes n ON n.node_id = p.runs_on_node_id
+			WHERE agents.pmm_agent_id = p.agent_id
+			AND (n.node_id = '` + defaultPMMServerNodeID + `' OR n.is_pmm_server_node)
+			AND agents.agent_type = '` + string(ExternalExporterType) + `'
+			AND agents.exporter_options @> '{"push_metrics": true}'`,
+		`UPDATE agents
+			SET exporter_options['push_metrics'] = 'false'
+			FROM agents p JOIN nodes n ON n.node_id = p.runs_on_node_id
+			WHERE agents.pmm_agent_id = p.agent_id
+			AND (n.node_id = '` + defaultPMMServerNodeID + `' OR n.is_pmm_server_node)
+			AND agents.agent_type <> '` + string(VMAgentType) + `'
+			AND agents.exporter_options @> '{"push_metrics": true}'`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

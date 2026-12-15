@@ -28,6 +28,8 @@ import (
 	"github.com/lib/pq/pqerror"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
@@ -600,6 +602,83 @@ func TestDatabaseMigrations(t *testing.T) {
 		err = sqlDB.QueryRowContext(t.Context(), `SELECT count(*) FROM advisor_schedules`).Scan(&count)
 		require.NoError(t, err)
 		assert.Zero(t, count)
+	})
+
+	t.Run("exporters of pmm-agents on PMM Server Nodes are switched to pull metrics mode", func(t *testing.T) {
+		sqlDB := testdb.Open(t, models.SkipFixtures, new(131))
+		t.Cleanup(func() {
+			assert.NoError(t, sqlDB.Close())
+		})
+		q := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)).Querier
+
+		push := models.ExporterOptions{PushMetrics: true, DisabledCollectors: []string{"textfile"}}
+		for _, str := range []reform.Struct{
+			// the Node of a PMM Server installed before Nodes had the is_pmm_server_node flag
+			&models.Node{NodeID: "pmm-server", NodeType: models.ContainerNodeType, NodeName: "pmm-server"},
+			&models.Node{NodeID: "ha-2", NodeType: models.ContainerNodeType, NodeName: "pmm-server-ha-2", IsPMMServerNode: true},
+			&models.Node{NodeID: "client", NodeType: models.GenericNodeType, NodeName: "client"},
+			&models.Agent{AgentID: "pmm-server", AgentType: models.PMMAgentType, RunsOnNodeID: new("pmm-server")},
+			&models.Agent{AgentID: "ha-2-pmm-agent", AgentType: models.PMMAgentType, RunsOnNodeID: new("ha-2")},
+			&models.Agent{AgentID: "client-pmm-agent", AgentType: models.PMMAgentType, RunsOnNodeID: new("client")},
+			&models.Agent{
+				AgentID:         "server-node-exporter",
+				AgentType:       models.NodeExporterType,
+				PMMAgentID:      new("pmm-server"),
+				NodeID:          new("pmm-server"),
+				ExporterOptions: push,
+			},
+			&models.Agent{
+				AgentID:         "ha-2-node-exporter",
+				AgentType:       models.NodeExporterType,
+				PMMAgentID:      new("ha-2-pmm-agent"),
+				NodeID:          new("ha-2"),
+				ExporterOptions: push,
+			},
+			&models.Agent{
+				AgentID:         "server-external-exporter",
+				AgentType:       models.ExternalExporterType,
+				PMMAgentID:      new("pmm-server"),
+				NodeID:          new("pmm-server"),
+				ExporterOptions: push,
+			},
+			&models.Agent{
+				AgentID:         "server-vmagent",
+				AgentType:       models.VMAgentType,
+				PMMAgentID:      new("pmm-server"),
+				NodeID:          new("pmm-server"),
+				ExporterOptions: push,
+			},
+			&models.Agent{
+				AgentID:         "client-node-exporter",
+				AgentType:       models.NodeExporterType,
+				PMMAgentID:      new("client-pmm-agent"),
+				NodeID:          new("client"),
+				ExporterOptions: push,
+			},
+		} {
+			require.NoError(t, q.Insert(str))
+		}
+
+		testdb.SetupDB(t, sqlDB, models.SkipFixtures, new(132))
+
+		for agentID, expectedPush := range map[string]bool{
+			"server-node-exporter":     false,
+			"ha-2-node-exporter":       false,
+			"server-external-exporter": false,
+			"server-vmagent":           true,
+			"client-node-exporter":     true,
+		} {
+			agent, err := models.FindAgentByID(q, agentID)
+			require.NoError(t, err)
+			assert.Equal(t, expectedPush, agent.ExporterOptions.PushMetrics, agentID)
+			assert.Equal(t, []string{"textfile"}, []string(agent.ExporterOptions.DisabledCollectors), agentID)
+		}
+
+		// a pull mode external exporter is scraped on its Node and has no pmm-agent
+		external, err := models.FindAgentByID(q, "server-external-exporter")
+		require.NoError(t, err)
+		assert.Equal(t, new("pmm-server"), external.RunsOnNodeID)
+		assert.Nil(t, external.PMMAgentID)
 	})
 }
 

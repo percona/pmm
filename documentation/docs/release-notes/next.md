@@ -16,7 +16,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
-- [PMM-15392](https://perconadev.atlassian.net/browse/PMM-15392): Fixed an issue where `pmm-admin inventory` and the Inventory API accepted push metrics mode for agents whose pmm-agent runs on a PMM Server node, such as the `rds_exporter` of an RDS instance added through PMM Server. Metrics of these agents then silently stopped arriving. PMM Server now rejects push metrics mode for these agents with an error. If you turned on push metrics for such an agent, run `pmm-admin inventory change agent <AGENT_TYPE> <AGENT_ID> --push-metrics=false` to restore collection. See [Manage inventory with pmm-admin inventory](../use/commands/pmm-admin/inventory.md#troubleshoot-errors).
+- [PMM-15392](https://perconadev.atlassian.net/browse/PMM-15392): Fixed an issue where `pmm-admin inventory` and the Inventory API accepted push metrics mode for agents whose pmm-agent runs on a PMM Server node, such as the `rds_exporter` of an RDS instance added through PMM Server. Metrics of these agents then silently stopped arriving. PMM Server now rejects push metrics mode for these agents with an error. The upgrade switches agents that already have it back to pull metrics mode, so their metrics arrive again. See [Manage inventory with pmm-admin inventory](../use/commands/pmm-admin/inventory.md#troubleshoot-errors).
 
 ## 🔶 Known issues
 
