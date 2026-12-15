@@ -71,21 +71,24 @@ type Doors struct {
 
 // InventoryAgent is one row of the agent inventory, governed or observed.
 type InventoryAgent struct {
-	Name        string   `json:"name"`
-	Kind        string   `json:"kind"`
-	Status      string   `json:"status"`
-	Owner       string   `json:"owner"`
-	Team        string   `json:"team"`
-	Description string   `json:"description"`
-	Framework   string   `json:"framework"`
-	Models      []string `json:"models"`
-	Tools       []string `json:"tools"`
-	MCPServers  []string `json:"mcp_servers"`
-	Doors       Doors    `json:"doors"`
-	Runs        int64    `json:"runs"`
-	Errors      int64    `json:"errors"`
-	ErrorRate   float64  `json:"error_rate"`
-	CostUSD     float64  `json:"cost_usd"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	Status      string `json:"status"`
+	Owner       string `json:"owner"`
+	Team        string `json:"team"`
+	Description string `json:"description"`
+	Framework   string `json:"framework"`
+	// Models are the models it used, as the gateway names them when its calls go through the gateway.
+	Models []string `json:"models"`
+	// AllowedModels are the models PMM's gateway key for it allows; empty for an agent PMM issued no key.
+	AllowedModels []string `json:"allowed_models"`
+	Tools         []string `json:"tools"`
+	MCPServers    []string `json:"mcp_servers"`
+	Doors         Doors    `json:"doors"`
+	Runs          int64    `json:"runs"`
+	Errors        int64    `json:"errors"`
+	ErrorRate     float64  `json:"error_rate"`
+	CostUSD       float64  `json:"cost_usd"`
 	// CostSource is "gateway", "reported" (the agent's own telemetry), "mixed", or "" without cost.
 	CostSource      string   `json:"cost_source"`
 	CostGatewayUSD  float64  `json:"cost_gateway_usd"`
@@ -135,8 +138,8 @@ func governedRow(a *models.AIAgent, in inventoryInput) InventoryAgent {
 	v := InventoryAgent{
 		Name: a.Name, Kind: kindGoverned, Team: a.Info.Team, Description: a.Info.Description,
 		Framework: frameworkLabel(a.Name, t.SDKName, t.SDKLanguage, t.Scopes, t.ClaudeCode, a.Info.Harness),
-		Models:    addUnique(slices.Clone(nonNilList(t.Models)), AgentModels(a.Info)...),
-		Tools:     addUnique(nonNilList(t.Tools), a.Permissions...), MCPServers: nonNilList(t.MCPServers),
+		Models:    nonNilList(t.Models), AllowedModels: nonNilList(AgentModels(a.Info)),
+		Tools: addUnique(nonNilList(t.Tools), a.Permissions...), MCPServers: nonNilList(t.MCPServers),
 		Doors: Doors{
 			Gateway:  t.GatewayCalls > 0 || (in.spends[a.Name] != nil && *in.spends[a.Name] > 0),
 			Database: a.Info.DBRole != "" || in.dbTools[a.Name] > 0 || usesPMMDatabaseTools(t),
@@ -177,7 +180,7 @@ func observedRow(name string, in inventoryInput) InventoryAgent {
 	v := InventoryAgent{
 		Name: name, Kind: kindObserved, Team: t.Team, Status: statusActive,
 		Framework: frameworkLabel(name, t.SDKName, t.SDKLanguage, t.Scopes, t.ClaudeCode, ""),
-		Models:    nonNilList(t.Models), Tools: nonNilList(t.Tools), MCPServers: nonNilList(t.MCPServers),
+		Models:    nonNilList(t.Models), AllowedModels: []string{}, Tools: nonNilList(t.Tools), MCPServers: nonNilList(t.MCPServers),
 		Doors: Doors{Database: in.dbTools[name] > 0 || usesPMMDatabaseTools(t)},
 	}
 	fill(&v, t, in.claims[name])

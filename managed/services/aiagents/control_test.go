@@ -111,7 +111,7 @@ func TestMergeTelemetry(t *testing.T) {
 	t.Parallel()
 	res := mergeTelemetry(
 		[]chRow{{
-			"name": "support-bot", "runs": uint64(10), "errors": uint64(2), "cost": 0.0, "models": []string{"mac-agent"},
+			"name": "support-bot", "runs": uint64(10), "errors": uint64(2), "cost": 0.0, "models": []string{"mac-agent[fast]"},
 			"tools": []string{"search_docs", "mcp__pmm__list_services"}, "users": []string{"alice"}, "scopes": []string{"openai"},
 			"first_seen": uint32(100), "last_seen": uint32(200), "sdk_language": "python",
 		}},
@@ -132,6 +132,8 @@ func TestMergeTelemetry(t *testing.T) {
 	assert.Equal(t, int64(30), sb.GatewayCalls)
 	assert.Equal(t, int64(1), sb.GatewayBlocked)
 	assert.Equal(t, []string{"app_db", "pmm"}, sb.MCPServers)
+	assert.Equal(t, []string{"mac-agent"}, sb.Models, "the gateway's model names, not the agent's own")
+	assert.Equal(t, []string{"claude-x"}, res["team-claude"].Models, "without gateway calls, the agent's own names")
 	assert.Equal(t, []string{"alice", "bob"}, sb.Users)
 	assert.Equal(t, time.Unix(50, 0).UTC(), sb.FirstSeen)
 	assert.Equal(t, time.Unix(200, 0).UTC(), sb.LastSeen)

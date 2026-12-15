@@ -1,15 +1,15 @@
-import Alert from "@mui/material/Alert";
-import Button from "@mui/material/Button";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import Skeleton from "@mui/material/Skeleton";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import { Chip, Dialog, DialogTitle } from "@percona/peak-ui";
-import { useAgentKeys } from "hooks/api/useAiGovernance";
-import type { FC } from "react";
-import { governanceErrorMessage } from "../aiAgents.utils";
-import { Messages } from "./agent.messages";
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { Chip, Dialog, DialogTitle } from '@percona/peak-ui';
+import { useAgentKeys } from 'hooks/api/useAiGovernance';
+import type { FC } from 'react';
+import { governanceErrorMessage } from '../aiAgents.utils';
+import { Messages } from './agent.messages';
 
 const M = Messages.controls.blockDialog;
 const K = Messages.keys;
@@ -22,7 +22,7 @@ export const BlockAgentDialog: FC<{
 }> = ({ name, busy, onClose, onConfirm }) => {
   const { data, isLoading, error } = useAgentKeys(name);
   const toBlock = (data ?? []).filter((k) => !k.blocked);
-  const outside = toBlock.filter((k) => k.issuedBy === "gateway").length;
+  const outside = toBlock.filter((k) => k.issuedBy === 'gateway').length;
   const titleId = `ai-agent-block-title-${name}`;
 
   return (
@@ -56,14 +56,14 @@ export const BlockAgentDialog: FC<{
               <Stack
                 component="ul"
                 data-testid="ai-agent-block-keys"
-                sx={{ m: 0, p: 0, gap: 0.75, listStyle: "none" }}
+                sx={{ m: 0, p: 0, gap: 0.75, listStyle: 'none' }}
               >
                 {toBlock.map((k) => (
                   <Stack
                     component="li"
                     key={k.id}
                     direction="row"
-                    sx={{ gap: 1, alignItems: "center", minWidth: 0 }}
+                    sx={{ gap: 1, alignItems: 'center', minWidth: 0 }}
                   >
                     <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
                       {k.alias || k.name}
@@ -71,22 +71,22 @@ export const BlockAgentDialog: FC<{
                     <Typography
                       variant="caption"
                       noWrap
-                      sx={{ color: "text.secondary", fontFamily: "monospace" }}
+                      sx={{ color: 'text.secondary', fontFamily: 'monospace' }}
                     >
                       {k.name}
                     </Typography>
                     <Chip
                       size="small"
                       variant="outlined"
-                      color={k.issuedBy === "pmm" ? "default" : "info"}
+                      color={k.issuedBy === 'pmm' ? 'default' : 'info'}
                       label={K.madeBy[k.issuedBy]}
-                      sx={{ ml: "auto", flexShrink: 0 }}
+                      sx={{ ml: 'auto', flexShrink: 0 }}
                     />
                   </Stack>
                 ))}
               </Stack>
             ) : (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                 {M.noKeys}
               </Typography>
             )}

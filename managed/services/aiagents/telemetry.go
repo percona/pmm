@@ -109,6 +109,7 @@ type agentTelemetry struct {
 	GatewayCostUSD  float64
 	ReportedCostUSD float64
 	Models          []string
+	GatewayModels   []string
 	Tools           []string
 	MCPServers      []string
 	Users           []string
@@ -213,7 +214,7 @@ func (t *agentTelemetry) addGateway(r chRow) {
 	t.GatewayCalls += int64(r.f("calls"))
 	t.GatewayBlocked += int64(r.f("blocked"))
 	t.GatewayCostUSD += r.f("cost")
-	t.Models = addUnique(t.Models, r.list("models")...)
+	t.GatewayModels = addUnique(t.GatewayModels, r.list("models")...)
 	t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
 	t.Users = addUnique(t.Users, r.list("users")...)
 	// An agent that writes no spans of its own still runs: each gateway call is one.
@@ -246,6 +247,11 @@ func (t *agentTelemetry) finish() {
 				t.MCPServers = addUnique(t.MCPServers, server)
 			}
 		}
+	}
+	// The gateway names the models it served; the agent's own telemetry may name them its own way, such as Claude
+	// Code's "claude-sonnet-5[1m]" for a model the gateway serves as claude-sonnet-5.
+	if len(t.GatewayModels) > 0 {
+		t.Models = slices.Clone(t.GatewayModels)
 	}
 	sort.Strings(t.Models)
 	sort.Strings(t.Tools)

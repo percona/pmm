@@ -20,7 +20,10 @@ export interface InventoryAgent {
   team: string;
   description: string;
   framework: string;
+  /** The models it used, as the gateway names them when its calls go through the gateway. */
   models: string[];
+  /** The models PMM's gateway key for it allows; empty when PMM issued it no key. */
+  allowedModels: string[];
   tools: string[];
   mcpServers: string[];
   doors: AgentDoors;

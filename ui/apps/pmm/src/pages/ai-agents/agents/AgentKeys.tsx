@@ -1,17 +1,17 @@
-import BlockOutlined from "@mui/icons-material/BlockOutlined";
-import Button from "@mui/material/Button";
-import Skeleton from "@mui/material/Skeleton";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import { Chip, Tooltip } from "@percona/peak-ui";
-import { useAgentKeys } from "hooks/api/useAiGovernance";
-import type { FC } from "react";
-import type { GatewayKey } from "types/aiGovernance.types";
-import { GovernanceErrorAlert } from "../components/GovernanceErrorAlert";
-import { Section } from "../shared/components";
-import { formatAgoShort, formatDateTime, formatUsd } from "../shared/format";
-import { SimpleTable, type SimpleColumn } from "../shared/Tiles";
-import { Messages } from "./agent.messages";
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import Button from '@mui/material/Button';
+import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { Chip, Tooltip } from '@percona/peak-ui';
+import { useAgentKeys } from 'hooks/api/useAiGovernance';
+import type { FC } from 'react';
+import type { GatewayKey } from 'types/aiGovernance.types';
+import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
+import { Section } from '../shared/components';
+import { formatAgoShort, formatDateTime, formatUsd } from '../shared/format';
+import { SimpleTable, type SimpleColumn } from '../shared/Tiles';
+import { Messages } from './agent.messages';
 
 const M = Messages.keys;
 
@@ -43,18 +43,18 @@ const StatusCell: FC<{ k: GatewayKey; agentBlocked: boolean }> = ({
 
 const columns = (agentBlocked: boolean): SimpleColumn<GatewayKey>[] => [
   {
-    key: "key",
+    key: 'key',
     header: M.columns.key,
-    width: "28%",
+    width: '28%',
     render: (k) => (
       <Stack sx={{ minWidth: 0 }}>
         <Typography variant="body2" noWrap title={k.alias}>
-          {k.alias || "—"}
+          {k.alias || '—'}
         </Typography>
         <Typography
           variant="caption"
           noWrap
-          sx={{ color: "text.secondary", fontFamily: "monospace" }}
+          sx={{ color: 'text.secondary', fontFamily: 'monospace' }}
         >
           {k.team ? `${k.name} · ${M.team(k.team)}` : k.name}
         </Typography>
@@ -62,22 +62,22 @@ const columns = (agentBlocked: boolean): SimpleColumn<GatewayKey>[] => [
     ),
   },
   {
-    key: "person",
+    key: 'person',
     header: M.columns.person,
-    width: "24%",
+    width: '24%',
     render: (k) => (
       <Typography
         variant="body2"
         noWrap
         title={k.person}
-        sx={{ color: k.person ? "text.primary" : "text.secondary" }}
+        sx={{ color: k.person ? 'text.primary' : 'text.secondary' }}
       >
         {k.person || M.agentItself}
       </Typography>
     ),
   },
   {
-    key: "madeBy",
+    key: 'madeBy',
     header: M.columns.madeBy,
     render: (k) => (
       <Tooltip title={M.madeByHelp[k.issuedBy]}>
@@ -85,7 +85,7 @@ const columns = (agentBlocked: boolean): SimpleColumn<GatewayKey>[] => [
           <Chip
             size="small"
             variant="outlined"
-            color={k.issuedBy === "pmm" ? "default" : "info"}
+            color={k.issuedBy === 'pmm' ? 'default' : 'info'}
             label={M.madeBy[k.issuedBy]}
           />
         </span>
@@ -93,7 +93,7 @@ const columns = (agentBlocked: boolean): SimpleColumn<GatewayKey>[] => [
     ),
   },
   {
-    key: "lastUsed",
+    key: 'lastUsed',
     header: M.columns.lastUsed,
     render: (k) =>
       k.lastUsed ? (
@@ -107,13 +107,13 @@ const columns = (agentBlocked: boolean): SimpleColumn<GatewayKey>[] => [
       ),
   },
   {
-    key: "spend",
+    key: 'spend',
     header: M.columns.spend,
     numeric: true,
     render: (k) => formatUsd(k.spendUsd),
   },
   {
-    key: "status",
+    key: 'status',
     header: M.columns.status,
     render: (k) => <StatusCell k={k} agentBlocked={agentBlocked} />,
   },
@@ -168,7 +168,7 @@ export const AgentKeys: FC<{
             empty={
               <Typography
                 variant="body2"
-                sx={{ color: "text.secondary", p: 2 }}
+                sx={{ color: 'text.secondary', p: 2 }}
               >
                 {M.empty}
               </Typography>
@@ -176,7 +176,7 @@ export const AgentKeys: FC<{
           />
         )}
       </Section>
-      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
         {M.how(name)}
       </Typography>
     </Stack>

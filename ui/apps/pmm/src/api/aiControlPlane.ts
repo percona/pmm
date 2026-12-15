@@ -23,6 +23,7 @@ interface RawInventoryAgent {
   description?: string;
   framework?: string;
   models?: string[];
+  allowed_models?: string[];
   tools?: string[];
   mcp_servers?: string[];
   doors?: { gateway?: boolean; database?: boolean };
@@ -136,6 +137,7 @@ export const toInventoryAgent = (a: RawInventoryAgent): InventoryAgent => ({
   description: a.description ?? '',
   framework: a.framework ?? '',
   models: a.models ?? [],
+  allowedModels: a.allowed_models ?? [],
   tools: a.tools ?? [],
   mcpServers: a.mcp_servers ?? [],
   doors: { gateway: !!a.doors?.gateway, database: !!a.doors?.database },
