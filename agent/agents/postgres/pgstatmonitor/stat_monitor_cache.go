@@ -27,6 +27,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
 
+	"github.com/percona/pmm/agent/utils/redact"
 	"github.com/percona/pmm/agent/utils/truncate"
 )
 
@@ -132,6 +133,11 @@ func (ssc *statMonitorCache) getStatMonitorExtended(
 			break
 		}
 		totalN++
+		// pg_stat_monitor keeps a statement such as ALTER ROLE ... PASSWORD as it was sent, and so the DO block around it.
+		row.Query = redact.Passwords(row.Query)
+		if row.TopQuery != nil {
+			row.TopQuery = new(redact.Passwords(*row.TopQuery))
+		}
 
 		var c pgStatMonitorExtended
 		switch vPGSM {
