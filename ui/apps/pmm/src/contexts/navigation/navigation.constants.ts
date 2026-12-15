@@ -545,7 +545,7 @@ export const NAV_ALERTS_TEMPLATES: NavItem = {
   id: 'alerts-templates',
   text: 'Templates',
   url: `${PMM_NEW_NAV_PATH}/alerting/alert-rule-templates`,
-  matches: [`${PMM_NEW_NAV_PATH}/alerting/new-from-template`],
+  matches: ['*', `${PMM_NEW_NAV_PATH}/alerting/new-from-template`],
 };
 
 export const NAV_ALERTS_RULES: NavItem = {
