@@ -4,6 +4,12 @@ This page gives the details of security vulnerabilities in PMM: the critical one
 
 **Last updated**: PMM 3.12.0, 16 December 2026. For the vulnerabilities that each release fixes, see its [release notes](../../release-notes/index.md).
 
+Changes in PMM 3.12.0:
+
+- New open findings: [zstd in Nomad](#zstd-decompression-denial-of-service-in-nomad-cve-2026-116591) and [OpenFGA in Grafana](#openfga-authorization-bypass-in-grafana-cve-2026-137181).
+- Grafana is no longer affected by the [JSON Web Key issue](#json-web-key-parsing-in-nomad-cve-2026-116587). Nomad still is.
+- The Grafana HTML parser issue, CVE-2026-78661, is fixed and no longer listed.
+
 ## Critical vulnerabilities fixed in recent releases
 
 ### nginx HTTP/2 memory corruption ([CVE-2026-123007](https://nvd.nist.gov/vuln/detail/CVE-2026-123007), [CVE-2026-123633](https://nvd.nist.gov/vuln/detail/CVE-2026-123633))
