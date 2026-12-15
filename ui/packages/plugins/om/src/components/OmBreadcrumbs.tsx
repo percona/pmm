@@ -29,31 +29,40 @@ import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Link from '@mui/material/Link';
 import Portal from '@mui/material/Portal';
 import Typography from '@mui/material/Typography';
-import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useOmBase } from '../useOmBase';
 
-/** Where the sidebar's Home page and MongoDB entries lead, under the shell's Grafana route. */
-const HOME_PATH = '/graph/';
-const MONGODB_PATH =
-  '/graph/d/mongodb-instance-overview/mongodb-instances-overview';
-
 const Crumbs = {
   label: 'Breadcrumb',
-  home: 'Home page',
-  mongodb: 'MongoDB',
   operations: 'Operations',
 };
+
+/** A host page leading to Operations, such as its sidebar's Home page and MongoDB entries. */
+export interface OmCrumb {
+  label: string;
+  to: string;
+  /** Shown instead of the label, which then names the link. */
+  icon?: ReactNode;
+}
+
+const NO_CRUMBS: OmCrumb[] = [];
 
 const BreadcrumbBar = createContext<{
   bar: HTMLElement | null;
   setBar: (bar: HTMLElement | null) => void;
+  root: OmCrumb[];
 } | null>(null);
 
-/** Lets a page put its breadcrumb in the {@link OmBreadcrumbBar} its host renders. */
-export const OmBreadcrumbProvider = ({ children }: PropsWithChildren) => {
+/**
+ * Lets a page put its breadcrumb in the {@link OmBreadcrumbBar} its host renders, after
+ * the host's `root` crumbs.
+ */
+export const OmBreadcrumbProvider = ({
+  root = NO_CRUMBS,
+  children,
+}: PropsWithChildren<{ root?: OmCrumb[] }>) => {
   const [bar, setBar] = useState<HTMLElement | null>(null);
-  const value = useMemo(() => ({ bar, setBar }), [bar]);
+  const value = useMemo(() => ({ bar, setBar, root }), [bar, root]);
   return (
     <BreadcrumbBar.Provider value={value}>{children}</BreadcrumbBar.Provider>
   );
@@ -84,7 +93,7 @@ const crumbLink = {
 } as const;
 
 /**
- * Home › MongoDB › Operations › the parent page, if any › the current page, in the
+ * The host's crumbs › Operations › the parent page, if any › the current page, in the
  * host's breadcrumb bar when there is one, else in place.
  */
 export const OmBreadcrumbs = ({
@@ -95,7 +104,8 @@ export const OmBreadcrumbs = ({
   current: ReactNode;
 }) => {
   const omBase = useOmBase();
-  const bar = useContext(BreadcrumbBar)?.bar;
+  const context = useContext(BreadcrumbBar);
+  const bar = context?.bar;
   const breadcrumbs = (
     <Breadcrumbs
       aria-label={Crumbs.label}
@@ -107,17 +117,17 @@ export const OmBreadcrumbs = ({
       }
       data-testid="om-breadcrumbs"
     >
-      <Link
-        {...crumbLink}
-        to={HOME_PATH}
-        aria-label={Crumbs.home}
-        sx={{ display: 'flex' }}
-      >
-        <HomeOutlinedIcon fontSize="small" />
-      </Link>
-      <Link {...crumbLink} to={MONGODB_PATH}>
-        {Crumbs.mongodb}
-      </Link>
+      {(context?.root ?? NO_CRUMBS).map(({ label, to, icon }) => (
+        <Link
+          key={to}
+          {...crumbLink}
+          to={to}
+          aria-label={icon ? label : undefined}
+          sx={icon ? { display: 'flex' } : undefined}
+        >
+          {icon ?? label}
+        </Link>
+      ))}
       <Link {...crumbLink} to={omBase}>
         {Crumbs.operations}
       </Link>

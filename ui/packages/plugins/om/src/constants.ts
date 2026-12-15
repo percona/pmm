@@ -54,6 +54,10 @@ export const OM_ROUTE_CLUSTER = 'clusters/:clusterId';
 export const clusterPath = (base: string, clusterId: string) =>
   `${base}/${generatePath(OM_ROUTE_CLUSTER, { clusterId })}`;
 
+/** PMM pages outside Operations, under the shell's router basename. */
+export const FIRED_ALERTS_PAGE = '/alerting/status';
+export const ADVISORS_PAGE = '/advisors/insights';
+
 /**
  * The routes that existed before the structure changed, kept only to redirect.
  *

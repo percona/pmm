@@ -248,4 +248,10 @@ export const COLUMN_VISIBILITY: Record<MemberView, MRT_VisibilityState> = {
   infrastructure: { group: false, ...hide(DATABASE_COLUMNS) },
 };
 export const GROUPED = ['group'];
+
+/** Group rows hold no summed readings, so sorting leaves the groups in their data order. */
+export const NO_AGGREGATION: Partial<MRT_ColumnDef<MemberRow>> = {
+  aggregationFn: () => undefined,
+};
+
 export const UNGROUPED: string[] = [];

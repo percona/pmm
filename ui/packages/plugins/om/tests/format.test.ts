@@ -23,7 +23,9 @@ import {
   pluralize,
   formatBytes,
   formatCompactNumber,
+  formatHours,
   formatMillis,
+  formatSeconds,
 } from '../src/format';
 
 describe('formatCompactDuration', () => {
@@ -130,5 +132,14 @@ describe('formatMillis', () => {
     [0.185, '0.2 ms'],
   ])('reads %d as %s', (value, expected) => {
     expect(formatMillis(value)).toBe(expected);
+  });
+});
+
+describe('formatHours and formatSeconds', () => {
+  it('round to one decimal and drop a trailing zero', () => {
+    expect(formatHours(20.46)).toBe('20.5 h');
+    expect(formatHours(24)).toBe('24 h');
+    expect(formatSeconds(1.04)).toBe('1 s');
+    expect(formatSeconds(0.25)).toBe('0.3 s');
   });
 });

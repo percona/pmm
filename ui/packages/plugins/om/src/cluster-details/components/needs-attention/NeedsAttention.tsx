@@ -18,7 +18,6 @@
 import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
@@ -26,17 +25,13 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
 import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
-import { StatusIcon } from '@percona/peak-ui';
+import { Chip, StatusIcon } from '@percona/peak-ui';
 import type { ClusterEvent } from '../../../cluster-events';
 import { Age } from '../../../components/Age';
 import { OmError } from '../../../components/OmError';
 import { EVENTS_SECTION_ID } from '../../ClusterDetails.constants';
-import {
-  SHOWN,
-  ALERT_ICON,
-  ALERTS_PAGE,
-  ADVISORS_PAGE,
-} from './NeedsAttention.constants';
+import { ADVISORS_PAGE, FIRED_ALERTS_PAGE } from '../../../constants';
+import { SHOWN, ALERT_ICON } from './NeedsAttention.constants';
 import { Messages } from '../../ClusterDetails.messages';
 import type {
   ClusterAlert,
@@ -44,6 +39,7 @@ import type {
   Recommendation,
 } from '../../ClusterDetails.types';
 import { focusEventsHeading } from './NeedsAttention.utils';
+import { SectionHeader } from '../section-header';
 
 const { attention } = Messages;
 
@@ -139,9 +135,7 @@ export const NeedsAttention = ({
     sx={{ p: 2, containerType: 'inline-size' }}
     data-testid="om-needs-attention"
   >
-    <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
-      {attention.title}
-    </Typography>
+    <SectionHeader title={attention.title} />
     {/* Split by the panel's width: beside the glance tiles it is too narrow for two columns. */}
     <Box
       sx={(theme) => ({
@@ -157,7 +151,7 @@ export const NeedsAttention = ({
         <Section
           title={attention.alerts}
           count={alerts.data?.length}
-          link={{ label: attention.allAlerts, to: ALERTS_PAGE }}
+          link={{ label: attention.allAlerts, to: FIRED_ALERTS_PAGE }}
         >
           {alerts.isPending ? (
             <Skeleton />

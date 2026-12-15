@@ -17,6 +17,7 @@
 
 import type { ReactNode } from 'react';
 import Stack from '@mui/material/Stack';
+import type { SxProps, Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 
 /** A section's title with a short note beside it, such as its time window. */
@@ -24,13 +25,22 @@ export const SectionHeader = ({
   title,
   caption,
   titleId,
+  sx = { mb: 2 },
 }: {
   title: ReactNode;
   caption?: ReactNode;
   /** Makes the title a focus target for links that jump to the section. */
   titleId?: string;
+  /** Replaces the default bottom margin, as in a row beside other controls. */
+  sx?: SxProps<Theme>;
 }) => (
-  <Stack direction="row" alignItems="baseline" gap={1.5} sx={{ mb: 2 }}>
+  <Stack
+    direction="row"
+    alignItems="baseline"
+    columnGap={1.5}
+    flexWrap="wrap"
+    sx={sx}
+  >
     <Typography
       variant="h6"
       component="h2"

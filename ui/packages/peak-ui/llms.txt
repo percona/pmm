@@ -158,6 +158,7 @@ Icons: search `@mui/icons-material` first; the custom icons listed under Icons e
 
 ## Illustrations
 
+- [DatabaseClusterIllustration](https://main--6a31152ea29e3a78e1060595.chromatic.com/?path=/docs/foundations-illustrations-illustrations--docs): A database cluster as a server rack beside its data, for a cluster's overview. Layers `DatabaseClusterLayer`: `rack`, `servers`, `database`; props `DatabaseClusterIllustrationProps`.
 - [NothingFoundIllustration](https://main--6a31152ea29e3a78e1060595.chromatic.com/?path=/docs/foundations-illustrations-illustrations--docs): Empty search or empty filtering result. Layers `NothingFoundLayer`: `swooshArrays`, `glass`, `questionMark`; props `NothingFoundIllustrationProps`.
 - [RadarIllustration](https://main--6a31152ea29e3a78e1060595.chromatic.com/?path=/docs/foundations-illustrations-illustrations--docs): Scanning or a background process at work. Layers `RadarLayer`: `arrays`, `nodes`, `wiper`; props `RadarIllustrationProps`.
 - [RealTimeDatabaseOffIllustration](https://main--6a31152ea29e3a78e1060595.chromatic.com/?path=/docs/foundations-illustrations-illustrations--docs): Live data stream that is switched off. Layers `RealTimeDatabaseOffLayer`: `accent`, `base`, `liveBadge`; props `RealTimeDatabaseOffIllustrationProps`.

@@ -106,18 +106,9 @@ export async function fetchJson<T>(
   return (await response.json()) as T;
 }
 
-/** One read from Grafana's API, which the shell serves under `/graph`. */
-export async function grafanaRequest<T>(path: string): Promise<T> {
-  const response = await fetch(`/graph/api${path}`, {
-    credentials: 'same-origin',
-  });
-  if (!response.ok) {
-    throw new OmApiError(
-      response.status,
-      `Request failed with ${response.status}`
-    );
-  }
-  return (await response.json()) as T;
+/** A call to Grafana's API, which the shell serves under `/graph`. */
+export function grafanaRequest<T>(path: string, init?: RequestInit) {
+  return fetchJson<T>(`/graph/api${path}`, init);
 }
 
 /** How many times a retryable request may be retried before giving up. */

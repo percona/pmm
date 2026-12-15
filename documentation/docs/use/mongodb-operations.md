@@ -275,7 +275,7 @@ For a replica set or a standalone instance, the **at a glance** section shows th
 - **Min oplog window**: the shortest oplog window among the members, and which member has it. A window shorter than 1 hour is marked in red.
 - **Last successful backup**: the time of the newest completed Percona Backup for MongoDB (PBM) backup, and whether point-in-time recovery (PITR) is on.
 - **Lowest free disk**: the least free space on any member's data directory, and how many days it lasts if it keeps shrinking at the rate of the last 6 hours.
-- **Write latency (avg)**: the average write latency of the slowest member over the last 5 minutes, next to its 7-day average.
+- **Write latency (avg)**: the average write latency of the slowest member over the last 5 minutes, next to its 7-day average. If no member wrote in that time, the tile shows **No writes**.
 - **Failover candidate**: the healthy secondary that is least behind the primary, and the next one.
 - **Members up**: how many members are up, the majority that an election needs, and how many failures the replica set tolerates.
 

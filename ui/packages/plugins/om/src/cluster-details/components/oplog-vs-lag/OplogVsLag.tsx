@@ -25,7 +25,7 @@ import { Messages } from '../../ClusterDetails.messages';
 import type { ClusterHistory, MetricsStatus } from '../../ClusterDetails.types';
 import { SectionHeader } from '../section-header';
 import { OPLOG_TARGET, STEP_MS, WINDOW_MS } from './OplogVsLag.constants';
-import { hours, seconds } from '../../../utils/number.utils';
+import { formatHours, formatSeconds } from '../../../format';
 
 const { history: copy } = Messages;
 
@@ -99,7 +99,7 @@ export const OplogVsLag = ({
             series={series.oplog}
             {...window}
             threshold={OPLOG_TARGET}
-            valueFormatter={hours}
+            valueFormatter={formatHours}
             loading={loading}
             emptyText={copy.empty}
             height={180}
@@ -108,7 +108,7 @@ export const OplogVsLag = ({
             title={copy.replicationLag}
             series={series.lag}
             {...window}
-            valueFormatter={seconds}
+            valueFormatter={formatSeconds}
             loading={loading}
             emptyText={copy.empty}
             height={140}

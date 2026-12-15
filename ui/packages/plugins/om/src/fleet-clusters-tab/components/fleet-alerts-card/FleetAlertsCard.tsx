@@ -27,11 +27,11 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useOmAlertRules, useOmFiringAlerts } from '../../../alertHooks';
 import { ALERT_SEVERITIES } from '../../../alertSeverity';
 import type { OmClusterRow } from '../../../types';
+import { FIRED_ALERTS_PAGE } from '../../../constants';
 import { Messages } from '../../FleetClustersTab.messages';
 import {
   ALERT_RULE_TEMPLATES_PATH,
   ALERT_RULES_LIST_PATH,
-  FIRED_ALERTS_PATH,
   FIRING_TONE,
   SEVERITY_COLOR,
 } from './FleetAlertsCard.constants';
@@ -72,7 +72,7 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
       ruleKinds(firing.fromTemplates, firing.custom),
       firing.lastHour > 0 && alertsCard.lastHour(firing.lastHour),
     ];
-    link = { to: FIRED_ALERTS_PATH, text: alertsCard.reviewAlerts };
+    link = { to: FIRED_ALERTS_PAGE, text: alertsCard.reviewAlerts };
   } else if (alerts.isLoadingError || rules.isLoadingError) {
     lines = [alertsCard.unavailable];
   } else if (ruled && ruled.rules > 0) {

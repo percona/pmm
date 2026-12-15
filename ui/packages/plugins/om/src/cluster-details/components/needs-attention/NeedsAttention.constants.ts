@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { AttentionSeverity } from '../../ClusterDetails.types';
+import type { AttentionSeverity } from '../../ClusterDetails.types';
 
 /** How many of each a reader sees here; the rest are a link away. */
 export const SHOWN = 3;
@@ -28,6 +28,3 @@ export const ALERT_ICON: Record<
   warning: 'warning',
   info: 'info',
 };
-
-export const ALERTS_PAGE = '/alerting/status';
-export const ADVISORS_PAGE = '/advisors/insights';

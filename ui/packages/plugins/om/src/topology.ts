@@ -36,6 +36,7 @@ import type {
   OmTopologyResponse,
   OmVersionSet,
 } from './types';
+import { memberHost } from './cluster-events/members';
 import { UNMEASURED } from './constants';
 
 /** Worst first: the order a reader looking for trouble wants services in. */
@@ -217,7 +218,7 @@ function rollUpCluster(
   const byState: Record<string, number> = {};
   const versions = new Set<string>();
   let maxLag: number | null = null;
-  let minWindow: number | null = null;
+  let minWindow: { seconds: number; host: string } | null = null;
   let maxCpu: number | null = null;
   let minConnectionsFree: number | null = null;
   let lastSeen: { at: string; time: number } | null = null;
@@ -241,11 +242,14 @@ function rollUpCluster(
           ? service.replication_lag_seconds
           : Math.max(maxLag, service.replication_lag_seconds);
     }
-    if (service.oplog_window_seconds != null) {
-      minWindow =
-        minWindow == null
-          ? service.oplog_window_seconds
-          : Math.min(minWindow, service.oplog_window_seconds);
+    if (
+      service.oplog_window_seconds != null &&
+      (minWindow == null || service.oplog_window_seconds < minWindow.seconds)
+    ) {
+      minWindow = {
+        seconds: service.oplog_window_seconds,
+        host: memberHost(service),
+      };
     }
     const cpu = measured(service.cpu_usage_percent);
     if (cpu != null) {
@@ -294,7 +298,8 @@ function rollUpCluster(
     max_cpu_percent: maxCpu,
     min_connections_free_percent: minConnectionsFree,
     max_replication_lag_seconds: maxLag,
-    min_oplog_window_seconds: minWindow,
+    min_oplog_window_seconds: minWindow?.seconds ?? null,
+    min_oplog_window_host: minWindow?.host ?? null,
   };
 }
 

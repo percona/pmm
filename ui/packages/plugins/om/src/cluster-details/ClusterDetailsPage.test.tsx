@@ -131,6 +131,7 @@ const readings = (): ClusterMetrics => ({
   fcv: 6,
   writeLatencyMs: 31.2,
   writeLatencyBaselineMs: 18,
+  writesIdle: false,
   lastBackupAt: null,
   pitrEnabled: true,
 });
@@ -248,18 +249,13 @@ describe('ClusterDetailsPage', () => {
     );
   });
 
-  it('leads back through Home, MongoDB, Operations and Fleet to the cluster switcher', () => {
+  it('leads back through Operations and Fleet to the cluster switcher', () => {
     renderPage('rs-id');
 
     const crumbs = within(screen.getByTestId('om-breadcrumbs'));
     expect(
       crumbs.getAllByRole('link').map((link) => link.getAttribute('href'))
-    ).toEqual([
-      '/graph/',
-      '/graph/d/mongodb-instance-overview/mongodb-instances-overview',
-      '/operations',
-      '/operations',
-    ]);
+    ).toEqual(['/operations', '/operations']);
     expect(crumbs.getByRole('link', { name: 'Fleet' })).toBeVisible();
     expect(
       crumbs.getByRole('button', { name: 'Switch cluster' })
@@ -288,14 +284,6 @@ describe('ClusterDetailsPage', () => {
         name: /copy/i,
       })
     ).toBeInTheDocument();
-  });
-
-  it('shows no cluster actions while none can run', () => {
-    renderPage('rs-id');
-
-    expect(
-      screen.queryByRole('button', { name: 'Cluster actions' })
-    ).toBeNull();
   });
 
   describe('switcher', () => {
@@ -387,7 +375,7 @@ describe('ClusterDetailsPage', () => {
       );
     });
 
-    it('opens a member’s dashboards from its menu, and offers nothing else yet', () => {
+    it('opens a member’s dashboards from its menu', () => {
       renderPage('rs-id');
       fireEvent.click(
         screen.getByRole('button', { name: 'Actions for rpt-1.eu' })
@@ -424,6 +412,25 @@ describe('ClusterDetailsPage', () => {
           name: /^(Expand|Collapse) all$/,
         })
       ).toBeVisible();
+    });
+
+    it('keeps the groups in order while sorting the members', () => {
+      renderPage('sharded-id');
+      const groups = () =>
+        screen
+          .getAllByTestId('om-member-group')
+          .map((group) => group.textContent);
+      const order = groups();
+
+      for (const column of ['Role', 'Oplog window']) {
+        const header = screen.getByRole('columnheader', {
+          name: new RegExp(`^${column}`),
+        });
+        fireEvent.click(within(header).getByRole('button', { name: /Sort/ }));
+        expect(groups()).toEqual(order);
+        fireEvent.click(within(header).getByRole('button', { name: /Sort/ }));
+        expect(groups()).toEqual(order);
+      }
     });
   });
 
@@ -574,6 +581,20 @@ describe('ClusterDetailsPage', () => {
       ).toBeInTheDocument();
     });
 
+    it('says an idle cluster has no writes rather than an uncollected latency', () => {
+      withMetrics({
+        ...readings(),
+        writeLatencyMs: undefined,
+        writesIdle: true,
+      });
+      renderPage('rs-id');
+
+      expect(tile('Write latency (avg)')).toHaveTextContent('No writes');
+      expect(
+        within(tile('Write latency (avg)')).queryByLabelText(/^Not collected/)
+      ).toBeNull();
+    });
+
     it('leaves the replica set tiles off a standalone, and the section off a sharded cluster', () => {
       renderPage('solo-id');
       expect(
@@ -626,6 +647,7 @@ describe('ClusterDetailsPage', () => {
         within(tile('Write latency (avg)')).queryByText('31 ms')
       ).toBeNull();
       expect(memberRows()[0].querySelector('.MuiSkeleton-root')).not.toBeNull();
+      expect(screen.queryByText('No PBM backup found')).toBeNull();
     });
 
     it('warns when the readings cannot be read, and keeps the rest of the page', () => {
@@ -643,6 +665,7 @@ describe('ClusterDetailsPage', () => {
         within(memberRows()[0]).getAllByLabelText(/^Metrics unavailable/).length
       ).toBeGreaterThan(0);
       expect(memberRows()).toHaveLength(3);
+      expect(screen.queryByText('No PBM backup found')).toBeNull();
     });
   });
 

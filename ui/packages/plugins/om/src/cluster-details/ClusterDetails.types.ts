@@ -52,6 +52,8 @@ export interface ClusterMetrics {
   fcv?: number;
   writeLatencyMs?: number;
   writeLatencyBaselineMs?: number;
+  /** No member wrote in the window, so there is no latency to average. */
+  writesIdle: boolean;
   lastBackupAt: string | null;
   pitrEnabled?: boolean;
 }

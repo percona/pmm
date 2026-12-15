@@ -273,6 +273,8 @@ export interface OmClusterRow {
    */
   max_replication_lag_seconds?: number | null;
   min_oplog_window_seconds?: number | null;
+  /** The host of the member with the tightest oplog window. */
+  min_oplog_window_host?: string | null;
 }
 
 /**
@@ -814,7 +816,9 @@ export interface OmInventorySetting {
 
 /** A firing alert from Grafana's Alertmanager; its labels include its rule's. */
 export interface OmFiringAlert {
+  fingerprint: string;
   labels: Record<string, string>;
+  annotations?: Record<string, string>;
   startsAt: string;
 }
 

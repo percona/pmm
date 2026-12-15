@@ -5,6 +5,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { useAuth } from '@pmm-extensions/api';
 import { OmBreadcrumbs } from '@pmm/plugins-om/src/components/OmBreadcrumbs';
 import { AuthContext } from 'contexts/auth';
+import {
+  NAV_HOME_PAGE,
+  NAV_MONGO,
+} from 'contexts/navigation/navigation.constants';
 import type { OrgRole, User } from 'types/user.types';
 import {
   TEST_USER_ADMIN,
@@ -68,9 +72,20 @@ describe('OmPage', () => {
     );
 
     const bar = screen.getByTestId('om-breadcrumb-bar');
-    expect(within(bar).getByTestId('om-breadcrumbs')).toHaveTextContent(
-      'MongoDBOperationsSettings'
-    );
+    const crumbs = within(bar).getByTestId('om-breadcrumbs');
+    expect(crumbs).toHaveTextContent('MongoDBOperationsSettings');
+    expect(
+      within(crumbs)
+        .getAllByRole('link')
+        .map((link) => [
+          link.getAttribute('aria-label') ?? link.textContent,
+          link.getAttribute('href'),
+        ])
+    ).toEqual([
+      ['Home page', NAV_HOME_PAGE.url],
+      ['MongoDB', NAV_MONGO.url],
+      ['Operations', '/operations'],
+    ]);
     expect(
       bar.compareDocumentPosition(screen.getByTestId('om-developer-preview')) &
         Node.DOCUMENT_POSITION_FOLLOWING

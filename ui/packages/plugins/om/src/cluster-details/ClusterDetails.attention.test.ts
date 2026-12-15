@@ -17,6 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { toClusterRows } from '../topology';
+import type { OmFiringAlert } from '../types';
 import {
   inventoryService,
   replicaSetCluster,
@@ -24,7 +25,6 @@ import {
 } from '../../tests/fixtures';
 import {
   type AdvisorInsight,
-  type AlertmanagerAlert,
   clusterAlerts,
   currentRecommendations,
   restartPendingFindings,
@@ -41,7 +41,7 @@ const alert = (
   labels: Record<string, string>,
   startsAt = '2026-11-30T10:00:00Z',
   annotations?: Record<string, string>
-): AlertmanagerAlert => ({
+): OmFiringAlert => ({
   fingerprint: `${labels.alertname}-${startsAt}`,
   startsAt,
   labels,

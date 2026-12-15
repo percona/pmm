@@ -169,6 +169,7 @@ describe('toClusterRows', () => {
                   oplog_window_seconds: 7200,
                 }),
                 service({
+                  host: 'rs0-2',
                   replication_lag_seconds: 47,
                   oplog_window_seconds: 3600,
                 }),
@@ -181,6 +182,7 @@ describe('toClusterRows', () => {
 
     expect(rows[0].max_replication_lag_seconds).toBe(47);
     expect(rows[0].min_oplog_window_seconds).toBe(3600);
+    expect(rows[0].min_oplog_window_host).toBe('rs0-2');
   });
 
   // A router has no oplog, so it must not drag the cluster's window down to zero.
@@ -218,6 +220,7 @@ describe('toClusterRows', () => {
     });
     expect(rows[1].max_replication_lag_seconds).toBeNull();
     expect(rows[1].min_oplog_window_seconds).toBeNull();
+    expect(rows[1].min_oplog_window_host).toBeNull();
   });
 
   it('reports every distinct running version, sorted', () => {

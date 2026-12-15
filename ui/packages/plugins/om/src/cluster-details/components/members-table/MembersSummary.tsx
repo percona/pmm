@@ -15,30 +15,33 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { OmClusterRow } from '../../../types';
 import { Messages } from '../../ClusterDetails.messages';
+import { SectionHeader } from '../section-header';
 
 export const MembersSummary = ({ cluster }: { cluster: OmClusterRow }) => (
-  <Stack direction="row" alignItems="baseline" gap={1.5} flexWrap="wrap">
-    <Typography variant="h6" component="h2">
-      {Messages.members.title}
-    </Typography>
-    <Typography
-      variant="body2"
-      color="text.secondary"
-      data-testid="om-members-reachable"
-    >
-      {Messages.members.reachable(cluster.up_services, cluster.total_services)}
-    </Typography>
-    <Typography
-      variant="body2"
-      color={cluster.down_services ? 'error.main' : 'success.main'}
-    >
-      {cluster.down_services
-        ? Messages.members.down(cluster.down_services)
-        : Messages.members.allHealthy}
-    </Typography>
-  </Stack>
+  <SectionHeader
+    title={Messages.members.title}
+    sx={{ mb: 0 }}
+    caption={
+      <Stack component="span" direction="row" gap={1.5}>
+        <span data-testid="om-members-reachable">
+          {Messages.members.reachable(
+            cluster.up_services,
+            cluster.total_services
+          )}
+        </span>
+        <Box
+          component="span"
+          color={cluster.down_services ? 'error.main' : 'success.main'}
+        >
+          {cluster.down_services
+            ? Messages.members.down(cluster.down_services)
+            : Messages.members.allHealthy}
+        </Box>
+      </Stack>
+    }
+  />
 );

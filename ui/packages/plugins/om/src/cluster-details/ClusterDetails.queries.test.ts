@@ -158,12 +158,28 @@ describe('toClusterMetrics', () => {
     });
   });
 
+  it('tells an idle cluster from one whose write latency was not collected', () => {
+    const ops = (inserts: number) => [
+      series(inserts, { service_id: 's1', type: 'insert' }),
+      series(0, { service_id: 's1', type: 'update' }),
+      series(30, { service_id: 's1', type: 'query' }),
+    ];
+    expect(toClusterMetrics(['s1'], { ops: ops(0) }, undefined)).toMatchObject({
+      writeLatencyMs: undefined,
+      writesIdle: true,
+    });
+    expect(
+      toClusterMetrics(['s1'], { ops: ops(4) }, undefined).writesIdle
+    ).toBe(false);
+  });
+
   it('leaves out what was not collected', () => {
     const metrics = toClusterMetrics(['s1'], {}, undefined);
 
     expect(metrics.members.s1).toEqual({});
     expect(metrics.lastBackupAt).toBeNull();
     expect(metrics.pitrEnabled).toBeUndefined();
+    expect(metrics.writesIdle).toBe(false);
   });
 });
 

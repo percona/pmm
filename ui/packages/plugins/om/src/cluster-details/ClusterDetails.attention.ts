@@ -18,7 +18,7 @@
 import { alertSeverity } from '../alertSeverity';
 import { memberHost, pendingRestarts } from '../cluster-events';
 import { clusterDisplayName } from '../fleet-clusters-tab/FleetClustersTab.utils';
-import type { OmClusterRow, OmInventoryService } from '../types';
+import type { OmClusterRow, OmFiringAlert, OmInventoryService } from '../types';
 import { Messages } from './ClusterDetails.messages';
 import type {
   AttentionSeverity,
@@ -26,14 +26,6 @@ import type {
   HostFinding,
   Recommendation,
 } from './ClusterDetails.types';
-
-/** What Grafana's Alertmanager API answers for one firing alert. */
-export interface AlertmanagerAlert {
-  fingerprint: string;
-  startsAt: string;
-  labels: Record<string, string>;
-  annotations?: Record<string, string>;
-}
 
 /** `advisors.v1.AdvisorCheckResultStatus`, which the gateway serialises by name. */
 export type AdvisorCheckResultStatus =
@@ -96,7 +88,7 @@ const matchesClusterLabels = (
  */
 export const clusterAlerts = (
   cluster: OmClusterRow,
-  alerts: AlertmanagerAlert[]
+  alerts: OmFiringAlert[]
 ): ClusterAlert[] => {
   const serviceIds = new Set(
     cluster.services.map((service) => service.service_id).filter(Boolean)

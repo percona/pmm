@@ -18,30 +18,36 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { OmBreadcrumbProvider } from '../src/components/OmBreadcrumbs';
 import { OmHeader } from '../src/components/OmHeader';
 
+const links = () =>
+  within(screen.getByTestId('om-breadcrumbs'))
+    .getAllByRole('link')
+    .map((link) => [
+      link.getAttribute('aria-label') ?? link.textContent,
+      link.getAttribute('href'),
+    ]);
+
 describe('OmHeader', () => {
-  it('leads back through Home, MongoDB and Operations to the page', () => {
+  it('leads back through the host’s crumbs and Operations to the page', () => {
     render(
       <MemoryRouter initialEntries={['/operations/settings']}>
-        <OmHeader title="Settings" />
+        <OmBreadcrumbProvider
+          root={[
+            { label: 'Home page', to: '/graph/', icon: <svg /> },
+            { label: 'MongoDB', to: '/graph/d/mongo' },
+          ]}
+        >
+          <OmHeader title="Settings" />
+        </OmBreadcrumbProvider>
       </MemoryRouter>
     );
 
     const crumbs = within(screen.getByTestId('om-breadcrumbs'));
-    expect(
-      crumbs
-        .getAllByRole('link')
-        .map((link) => [
-          link.getAttribute('aria-label') ?? link.textContent,
-          link.getAttribute('href'),
-        ])
-    ).toEqual([
+    expect(links()).toEqual([
       ['Home page', '/graph/'],
-      [
-        'MongoDB',
-        '/graph/d/mongodb-instance-overview/mongodb-instances-overview',
-      ],
+      ['MongoDB', '/graph/d/mongo'],
       ['Operations', '/operations'],
     ]);
     expect(crumbs.getByText('Settings')).toHaveAttribute(
@@ -51,5 +57,15 @@ describe('OmHeader', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Settings' })
     ).toBeInTheDocument();
+  });
+
+  it('starts at Operations without a host to lead from', () => {
+    render(
+      <MemoryRouter initialEntries={['/operations/settings']}>
+        <OmHeader title="Settings" />
+      </MemoryRouter>
+    );
+
+    expect(links()).toEqual([['Operations', '/operations']]);
   });
 });

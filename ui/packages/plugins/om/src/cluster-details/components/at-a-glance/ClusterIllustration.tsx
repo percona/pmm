@@ -17,9 +17,8 @@
 
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { DatabaseClusterIllustration } from '@percona/peak-ui';
 import { Messages } from '../../ClusterDetails.messages';
-
-const SERVERS = [24, 92, 160];
 
 /** Decoration between the tiles: the cluster's name over a server rack and its data. */
 export const ClusterIllustration = ({ name }: { name: string }) => (
@@ -47,29 +46,9 @@ export const ClusterIllustration = ({ name }: { name: string }) => (
     >
       {name}
     </Typography>
-    <svg
-      viewBox="0 0 200 250"
-      width="200"
-      role="img"
-      aria-label={Messages.glance.illustration}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={3}
-    >
-      <rect x={20} y={8} width={130} height={234} rx={18} />
-      {SERVERS.map((y) => (
-        <g key={y}>
-          <rect x={34} y={y} width={102} height={54} rx={8} />
-          <circle cx={52} cy={y + 27} r={6} />
-          <circle cx={70} cy={y + 27} r={6} />
-          <line x1={86} y1={y + 20} x2={124} y2={y + 20} />
-          <line x1={86} y1={y + 34} x2={112} y2={y + 34} />
-        </g>
-      ))}
-      <ellipse cx={150} cy={170} rx={38} ry={12} />
-      <path d="M112 170 v52 a38 12 0 0 0 76 0 v-52" />
-      <path d="M112 188 a38 12 0 0 0 76 0" />
-      <path d="M112 206 a38 12 0 0 0 76 0" />
-    </svg>
+    <DatabaseClusterIllustration
+      titleAccess={Messages.glance.illustration}
+      sx={{ fontSize: 200 }}
+    />
   </Box>
 );

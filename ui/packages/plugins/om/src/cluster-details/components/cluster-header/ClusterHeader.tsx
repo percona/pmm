@@ -19,8 +19,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import DnsOutlinedIcon from '@mui/icons-material/DnsOutlined';
@@ -28,7 +26,7 @@ import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import InsightsIcon from '@mui/icons-material/Insights';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
-import { MenuButton } from '@percona/peak-ui';
+import { Chip } from '@percona/peak-ui';
 import { OmBreadcrumbs } from '../../../components/OmBreadcrumbs';
 import { CLUSTER_TYPE_LABEL } from '../../../constants';
 import { ClusterHealthBadge } from '../../../fleet-clusters-tab/components/cluster-health-badge';
@@ -40,7 +38,6 @@ import {
 } from '../../../fleet-clusters-tab/FleetClustersTab.utils';
 import type { OmClusterRow } from '../../../types';
 import { useOmBase } from '../../../useOmBase';
-import { AVAILABLE_CLUSTER_ACTIONS } from '../../ClusterDetails.actions';
 import { Messages } from '../../ClusterDetails.messages';
 import type { ClusterMetrics } from '../../ClusterDetails.types';
 import {
@@ -52,7 +49,7 @@ import {
 import { ClusterSwitcher } from '../cluster-switcher';
 import { ConnectionStringField } from '../connection-string-field';
 
-/** An icon and its text inside a chip that holds more than one fact. */
+/** An icon and its text inside a chip; peak-ui chips take no leading icon of their own. */
 const ChipPart = ({
   icon,
   label,
@@ -86,10 +83,8 @@ const HeaderChip = ({
   <Chip
     size="small"
     variant="outlined"
-    icon={icon}
-    label={label}
+    label={icon ? <ChipPart icon={icon} label={label} /> : label}
     title={title}
-    sx={{ '& .MuiChip-icon': { color: 'text.secondary' } }}
   />
 );
 
@@ -126,27 +121,15 @@ export const ClusterHeader = ({
           </Typography>
           <ClusterHealthBadge health={cluster.health} />
         </Stack>
-        <Stack direction="row" gap={1}>
-          <Button
-            component={RouterLink}
-            to={clusterDashboardPath(cluster)}
-            variant="outlined"
-            startIcon={<InsightsIcon />}
-          >
-            {Messages.header.dashboard}
-          </Button>
-          {AVAILABLE_CLUSTER_ACTIONS.length > 0 && (
-            <MenuButton buttonText={Messages.header.clusterActions}>
-              {(handleClose: () => void) =>
-                AVAILABLE_CLUSTER_ACTIONS.map((action) => (
-                  <MenuItem key={action.id} onClick={handleClose}>
-                    {action.label}
-                  </MenuItem>
-                ))
-              }
-            </MenuButton>
-          )}
-        </Stack>
+        <Button
+          component={RouterLink}
+          to={clusterDashboardPath(cluster)}
+          variant="outlined"
+          startIcon={<InsightsIcon />}
+          sx={{ alignSelf: { xs: 'flex-start', md: 'center' } }}
+        >
+          {Messages.header.dashboard}
+        </Button>
       </Stack>
       <Stack
         direction="row"

@@ -33,7 +33,6 @@ import {
   failoverCandidates,
   lowestFreeDisk,
   memberQuorum,
-  minOplogWindow,
   memberGroup,
   memberServiceIds,
   memberLag,
@@ -206,16 +205,6 @@ describe('members', () => {
 });
 
 describe('glance readings', () => {
-  it('finds the smallest oplog window and its host', () => {
-    expect(minOplogWindow(row(replicaSetCluster()))).toEqual({
-      seconds: 3300,
-      host: 'rpt-1.eu',
-    });
-    expect(
-      minOplogWindow(row(cluster({ services: [service({})] })))
-    ).toBeNull();
-  });
-
   it('offers healthy secondaries as failover candidates, least behind first', () => {
     const candidates = failoverCandidates(
       row(

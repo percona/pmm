@@ -47,6 +47,7 @@ import {
   COLUMN_VISIBILITY,
   GROUPED,
   MEMBER_COLUMNS,
+  NO_AGGREGATION,
   UNGROUPED,
 } from './MembersTable.constants';
 import { useMemberView } from './MembersTable.hooks';
@@ -126,6 +127,7 @@ export const MembersTable = ({
           enableGlobalFilter={false}
           enableHiding={false}
           enableGrouping={grouped}
+          defaultColumn={NO_AGGREGATION}
           groupedColumnMode="remove"
           enableExpanding={grouped}
           enableRowActions

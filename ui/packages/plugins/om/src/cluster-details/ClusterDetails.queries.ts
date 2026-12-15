@@ -25,6 +25,8 @@ import type {
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
 
+const WRITE_OPS = ['insert', 'update', 'delete'];
+
 /** A PromQL regex, inside a double-quoted string, that matches exactly these values. */
 export const anyOf = (values: string[]) =>
   values
@@ -189,6 +191,9 @@ export const toClusterMetrics = (
   }
 
   const pitr = only(live.pitr);
+  const writes = (live.ops ?? []).filter((entry) =>
+    WRITE_OPS.includes(entry.labels.type)
+  );
   return {
     members,
     region: slow?.placement?.find((entry) => entry.labels.region)?.labels
@@ -196,6 +201,7 @@ export const toClusterMetrics = (
     fcv: only(live.fcv),
     writeLatencyMs: microsToMillis(live.writeLatency),
     writeLatencyBaselineMs: microsToMillis(slow?.writeLatencyBaseline),
+    writesIdle: writes.length > 0 && sumOf(writes) === 0,
     lastBackupAt: lastBackupAt(live.backups),
     pitrEnabled: pitr === undefined ? undefined : pitr > 0,
   };

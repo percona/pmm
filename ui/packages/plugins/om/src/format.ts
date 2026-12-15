@@ -200,9 +200,21 @@ export function formatCompactNumber(value: number): string {
   return COMPACT_NUMBER.format(value);
 }
 
+const oneDecimal = (value: number) => Number(value.toFixed(1));
+
 /** `24 ms`, with a decimal below 10 ms so a fast operation doesn't read `0 ms`. */
 export function formatMillis(ms: number): string {
-  return `${ms < 10 ? Number(ms.toFixed(1)) : Math.round(ms)} ms`;
+  return `${ms < 10 ? oneDecimal(ms) : Math.round(ms)} ms`;
+}
+
+/** `20.5 h`, for a chart axis or tooltip. */
+export function formatHours(hours: number): string {
+  return `${oneDecimal(hours)} h`;
+}
+
+/** `1.5 s`, for a chart axis or tooltip. */
+export function formatSeconds(seconds: number): string {
+  return `${oneDecimal(seconds)} s`;
 }
 
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];

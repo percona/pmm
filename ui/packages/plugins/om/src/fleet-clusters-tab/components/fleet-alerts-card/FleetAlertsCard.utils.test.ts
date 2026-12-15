@@ -48,7 +48,11 @@ const ROWS = [
 const alert = (
   labels: Record<string, string>,
   startsAt = '2026-12-01T09:00:00Z'
-): OmFiringAlert => ({ labels, startsAt });
+): OmFiringAlert => ({
+  fingerprint: `${labels.alertname}-${startsAt}`,
+  labels,
+  startsAt,
+});
 
 const TEMPLATE = { percona_alerting: '1', template_name: 'pmm_mongodb_down' };
 

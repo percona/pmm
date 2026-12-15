@@ -21,26 +21,18 @@ import { memberHost } from '../../../cluster-events';
 import { RowOverflowMenu } from '../../../components/RowOverflowMenu';
 import { serviceDashboardPath } from '../../../components/ServiceLink';
 import type { OmService } from '../../../types';
-import { availableMemberActions } from '../../ClusterDetails.actions';
 import { Messages } from '../../ClusterDetails.messages';
-import { memberRole } from '../../ClusterDetails.utils';
 
 export const MemberActions = ({ service }: { service: OmService }) => (
   <RowOverflowMenu label={Messages.members.actions(memberHost(service))}>
-    {(close) => [
+    {(close) => (
       <MenuItem
-        key="dashboards"
         component={RouterLink}
         to={serviceDashboardPath(service.service_name)}
         onClick={close}
       >
         {Messages.members.openDashboards}
-      </MenuItem>,
-      ...availableMemberActions(memberRole(service)).map((action) => (
-        <MenuItem key={action.id} onClick={close}>
-          {action.label}
-        </MenuItem>
-      )),
-    ]}
+      </MenuItem>
+    )}
   </RowOverflowMenu>
 );

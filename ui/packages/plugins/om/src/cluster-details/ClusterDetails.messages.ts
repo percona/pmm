@@ -41,7 +41,6 @@ export const Messages = {
     replicaSet: 'Replica set name',
     environment: 'Environment',
     dashboard: 'Monitoring dashboard',
-    clusterActions: 'Cluster actions',
   },
   connectionString: {
     label: 'Connection string',
@@ -104,6 +103,7 @@ export const Messages = {
       `~${days} ${pluralize(days, 'day')} at current growth`,
     writeLatency: 'Write latency (avg)',
     lastMinutes: 'last 5 min',
+    noWrites: 'No writes',
     baseline: (latency: string) => `7-day average ${latency}`,
     failover: 'Failover candidate',
     noFailover: 'No healthy secondary',

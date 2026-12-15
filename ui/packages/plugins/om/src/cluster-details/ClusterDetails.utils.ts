@@ -160,18 +160,6 @@ export const roleRank = (service: OmService) => {
 export const compareMembers = (a: OmService, b: OmService) =>
   roleRank(a) - roleRank(b) || memberHost(a).localeCompare(memberHost(b));
 
-/** The member with the smallest oplog window: the first to need a resync after an outage. */
-export const minOplogWindow = (cluster: OmClusterRow) => {
-  let min: { seconds: number; host: string } | null = null;
-  for (const service of cluster.services) {
-    const seconds = service.oplog_window_seconds;
-    if (seconds != null && (!min || seconds < min.seconds)) {
-      min = { seconds, host: memberHost(service) };
-    }
-  }
-  return min;
-};
-
 /**
  * The secondaries that could take over, least behind first. Without each member's
  * priority this is an estimate: MongoDB elects the highest priority among those

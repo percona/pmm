@@ -21,12 +21,31 @@ import Card from '@mui/material/Card';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { OmBreadcrumbBar, OmBreadcrumbProvider } from '@pmm/plugins-om';
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
+import {
+  OmBreadcrumbBar,
+  OmBreadcrumbProvider,
+  type OmCrumb,
+} from '@pmm/plugins-om';
 import { Page } from 'components/page';
 import { useAuth } from 'contexts/auth';
+import {
+  NAV_HOME_PAGE,
+  NAV_MONGO,
+} from 'contexts/navigation/navigation.constants';
 import { ExtensionsAuthProvider } from 'extensions/ExtensionsAuthProvider';
 import { useReadonlySettings } from 'hooks/api/useSettings';
 import { Messages } from './OmPage.messages';
+
+/** The sidebar entries that lead to Operations, ahead of the page's own crumbs. */
+const ROOT_CRUMBS: OmCrumb[] = [
+  {
+    label: NAV_HOME_PAGE.text ?? '',
+    to: NAV_HOME_PAGE.url ?? '',
+    icon: <HomeOutlinedIcon fontSize="small" />,
+  },
+  { label: NAV_MONGO.text ?? '', to: NAV_MONGO.url ?? '' },
+];
 
 /**
  * Host chrome for the OM page.
@@ -67,7 +86,7 @@ export const OmPage: FC<PropsWithChildren> = ({ children }) => {
             <CircularProgress data-testid="om-loading" />
           </Stack>
         ) : settings?.omEnabled ? (
-          <OmBreadcrumbProvider>
+          <OmBreadcrumbProvider root={ROOT_CRUMBS}>
             <OmBreadcrumbBar />
             <Alert severity="warning" data-testid="om-developer-preview">
               <Typography variant="body2">

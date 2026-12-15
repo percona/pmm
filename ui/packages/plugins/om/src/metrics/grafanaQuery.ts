@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { OmApiError, fetchJson } from '../api';
+import { OmApiError, grafanaRequest } from '../api';
 
 /** The Prometheus-type data source PMM provisions over VictoriaMetrics. */
 const METRICS_DATASOURCE = 'Metrics';
@@ -51,12 +51,9 @@ interface DsQueryResponse {
   results?: Record<string, { frames?: Frame[]; error?: string }>;
 }
 
-const grafana = <T>(path: string, init?: RequestInit) =>
-  fetchJson<T>(`/graph/api${path}`, init);
-
 /** The uid Grafana gave the metrics data source, which PMM does not fix. */
 export async function fetchMetricsDatasourceUid(): Promise<string> {
-  const settings = await grafana<{
+  const settings = await grafanaRequest<{
     datasources?: Record<string, { uid?: string }>;
   }>('/frontend/settings');
   const uid = settings.datasources?.[METRICS_DATASOURCE]?.uid;
@@ -92,7 +89,7 @@ async function dsQuery<Key extends string>(
   shape: Record<string, unknown>
 ): Promise<Partial<Record<Key, RangeSeries[]>>> {
   const keys = (Object.keys(queries) as Key[]).filter((key) => queries[key]);
-  const response = await grafana<DsQueryResponse>('/ds/query', {
+  const response = await grafanaRequest<DsQueryResponse>('/ds/query', {
     method: 'POST',
     body: JSON.stringify({
       from,

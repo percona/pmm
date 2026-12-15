@@ -15,38 +15,32 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { useOmFiringAlerts } from '../alertHooks';
 import { OmApiError, fetchJson } from '../api';
 import { periodSince } from '../inventory';
 import type { OmClusterRow } from '../types';
 import {
   type AdvisorInsight,
-  type AlertmanagerAlert,
   clusterAlerts,
   currentRecommendations,
 } from './ClusterDetails.attention';
 import { memberServiceIds } from './ClusterDetails.utils';
 
-const ALERTS_REFRESH_MS = 30_000;
 const INSIGHTS_REFRESH_MS = 5 * 60_000;
 /** Enough for one result of every check, whatever its interval. */
 const INSIGHTS_PAGE_SIZE = 500;
 
-const FIRING_ALERTS =
-  '/graph/api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false';
-
 /** Alerts firing for the cluster's services or its cluster label, worst first. */
-export const useClusterAlerts = (cluster: OmClusterRow) =>
-  useQuery({
-    queryKey: ['om', 'alerts', 'firing'],
-    queryFn: () => fetchJson<AlertmanagerAlert[]>(FIRING_ALERTS),
-    refetchInterval: ALERTS_REFRESH_MS,
-    select: useCallback(
-      (alerts: AlertmanagerAlert[]) => clusterAlerts(cluster, alerts),
-      [cluster]
-    ),
-  });
+export const useClusterAlerts = (cluster: OmClusterRow) => {
+  const { data, isPending, error } = useOmFiringAlerts();
+  return {
+    data: useMemo(() => data && clusterAlerts(cluster, data), [cluster, data]),
+    isPending,
+    error,
+  };
+};
 
 const fetchInsights = async (serviceId: string) => {
   const params = new URLSearchParams({

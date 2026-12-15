@@ -18,7 +18,6 @@
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { memberHost } from '../../../cluster-events';
 import { CLUSTER_TYPE_LABEL } from '../../../constants';
 import { OPLOG_WARN_SECONDS } from '../../../fleet-clusters-tab/FleetClustersTab.constants';
@@ -37,11 +36,11 @@ import {
   lowestFreeDisk,
   memberLag,
   memberQuorum,
-  minOplogWindow,
 } from '../../ClusterDetails.utils';
 import { formatLag } from './AtAGlance.utils';
 import { ClusterIllustration } from './ClusterIllustration';
 import { GlanceTile, type TileStatus } from '../glance-tile';
+import { SectionHeader } from '../section-header';
 
 const { glance } = Messages;
 
@@ -54,7 +53,9 @@ export const AtAGlance = ({
   metrics?: ClusterMetrics;
   metricsStatus: MetricsStatus;
 }) => {
-  const oplog = minOplogWindow(cluster);
+  const oplogSeconds = cluster.min_oplog_window_seconds;
+  const oplog =
+    oplogSeconds != null ? formatCompactDuration(oplogSeconds) : undefined;
   const disk = lowestFreeDisk(cluster, metrics?.members);
   const [candidate, next] = failoverCandidates(cluster);
   const quorum = memberQuorum(cluster);
@@ -69,9 +70,9 @@ export const AtAGlance = ({
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="om-at-a-glance">
-      <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
-        {glance.title(CLUSTER_TYPE_LABEL[cluster.type] ?? '')}
-      </Typography>
+      <SectionHeader
+        title={glance.title(CLUSTER_TYPE_LABEL[cluster.type] ?? '')}
+      />
       <Box
         sx={{
           display: 'grid',
@@ -87,12 +88,14 @@ export const AtAGlance = ({
         <Stack gap={2}>
           <GlanceTile
             title={glance.minOplog}
-            value={oplog && formatCompactDuration(oplog.seconds)}
+            value={oplog}
             status={
-              oplog && oplog.seconds < OPLOG_WARN_SECONDS ? 'error' : 'success'
+              (oplogSeconds ?? Infinity) < OPLOG_WARN_SECONDS
+                ? 'error'
+                : 'success'
             }
             details={[
-              oplog?.host,
+              cluster.min_oplog_window_host,
               oplog &&
                 glance.oplogTarget(formatCompactDuration(OPLOG_WARN_SECONDS)),
             ]}
@@ -122,9 +125,11 @@ export const AtAGlance = ({
             title={glance.writeLatency}
             metricsStatus={metricsStatus}
             value={
-              metrics?.writeLatencyMs === undefined
-                ? undefined
-                : formatMillis(metrics.writeLatencyMs)
+              metrics?.writeLatencyMs !== undefined
+                ? formatMillis(metrics.writeLatencyMs)
+                : metrics?.writesIdle
+                  ? glance.noWrites
+                  : undefined
             }
             details={[
               glance.lastMinutes,

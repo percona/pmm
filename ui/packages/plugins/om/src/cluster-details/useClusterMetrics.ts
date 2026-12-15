@@ -61,5 +61,5 @@ export const useClusterMetrics = (cluster: OmClusterRow) => {
         : undefined,
     [serviceIds, live.data, slow.data]
   );
-  return { ...metricsState(scope, live), data };
+  return metricsState(scope, { data, error: live.error ?? slow.error });
 };

@@ -82,7 +82,7 @@ export const GlanceTile = ({
           ))
         )}
       </Typography>
-      {!pending &&
+      {metricsStatus === 'ready' &&
         details.filter(Boolean).map((detail, index) => (
           <Typography key={index} variant="body2" color="text.secondary">
             {detail}
