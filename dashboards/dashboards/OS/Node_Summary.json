@@ -519,7 +519,7 @@
             "type": "stat"
         },
         {
-            "description": "Estimated hours until the first filesystem on this node fills up, based on its recent growth. 0 means a filesystem is already full. Free up space or expand that filesystem before it runs out.",
+            "description": "Estimated hours until the node's fullest-trending filesystem fills up, based on the last hour's growth. 0 means a filesystem is already full. Free up space or expand that filesystem before it runs out.",
             "fieldConfig": {
                 "defaults": {
                     "color": {

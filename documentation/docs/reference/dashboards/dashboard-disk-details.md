@@ -12,7 +12,7 @@ The disk space panels don't include temporary and virtual filesystems, such as `
 
 ## Mountpoint
 
-Shows disk space usage for the specified mountpoint. Disk space is shown in bytes, scaled to MB, GB or TB.
+Shows disk space usage for the specified mountpoint. Disk space is shown in bytes, scaled to KiB, MiB, GiB or TiB.
 
 **Used** is the amount of space used.
 

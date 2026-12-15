@@ -14,7 +14,7 @@ Shows the free space on the node's fullest filesystem, as a percentage. The valu
 
 ## Time before run out of space
 
-Shows the estimated hours until the first filesystem on the node fills up, based on how fast its free space shrinks. It shows 0 for a filesystem that is already full. Free up space or expand that filesystem before it runs out.
+Shows the estimated hours until the first filesystem on the node fills up, based on how fast its free space shrank over the last hour. It shows 0 for a filesystem that is already full for applications, and infinity when no filesystem is filling up. The value turns orange below 24 hours and red below 12. Free up space or expand that filesystem before it runs out.
 
 ## System Summary
 
