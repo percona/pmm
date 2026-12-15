@@ -138,6 +138,27 @@ jobs:
                   return f'{prefix}<{absolute(url[1:-1])}>'
               return prefix + absolute(url)
 
+          # GitHub strips videos hosted outside GitHub, so link to the video on the docs site.
+          def video(match):
+              src = re.search(r'src="([^"]+)"', match.group(0))
+              return f'▶ [Watch the video]({src.group(1)})' if src else ''
+          text = re.sub(r'<video\b.*?</video>', video, text, flags=re.S)
+
+          # Content tabs (=== "Title") become headings, and their indented content
+          # moves left, so GitHub doesn't show it as a code block.
+          lines, in_tab = [], False
+          for line in text.split('\n'):
+              tab = re.match(r'^===\+?\s+"([^"]+)"\s*$', line)
+              if tab:
+                  lines.append(f'#### {tab.group(1)}')
+                  in_tab = True
+              elif in_tab and (line.startswith('    ') or not line.strip()):
+                  lines.append(line[4:])
+              else:
+                  in_tab = False
+                  lines.append(line)
+          text = '\n'.join(lines)
+
           # Relative links and images only resolve on the docs site.
           text = re.sub(inline_link, inline, text)
           text = re.sub(definition, reference, text, flags=re.M)
