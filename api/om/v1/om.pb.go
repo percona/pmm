@@ -1274,7 +1274,7 @@ func (x *SourceReport) GetDetail() map[string]string {
 // TopologyRunError describes one thing that went wrong during a collection run.
 type TopologyRunError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What the error is about, e.g. "query" or "source".
+	// What the error is about, e.g. "query".
 	Scope string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
 	// The service it concerns, when scoped to one.
 	ServiceName *string `protobuf:"bytes,2,opt,name=service_name,json=serviceName,proto3,oneof" json:"service_name,omitempty"`

@@ -910,7 +910,7 @@ GetTopologyRunOKBodyRunErrorsItems0 TopologyRunError describes one thing that we
 swagger:model GetTopologyRunOKBodyRunErrorsItems0
 */
 type GetTopologyRunOKBodyRunErrorsItems0 struct {
-	// What the error is about, e.g. "query" or "source".
+	// What the error is about, e.g. "query".
 	Scope string `json:"scope,omitempty"`
 
 	// The service it concerns, when scoped to one.

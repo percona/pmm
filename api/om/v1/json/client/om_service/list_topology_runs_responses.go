@@ -919,7 +919,7 @@ ListTopologyRunsOKBodyRunsItems0ErrorsItems0 TopologyRunError describes one thin
 swagger:model ListTopologyRunsOKBodyRunsItems0ErrorsItems0
 */
 type ListTopologyRunsOKBodyRunsItems0ErrorsItems0 struct {
-	// What the error is about, e.g. "query" or "source".
+	// What the error is about, e.g. "query".
 	Scope string `json:"scope,omitempty"`
 
 	// The service it concerns, when scoped to one.

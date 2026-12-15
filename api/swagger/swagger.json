@@ -38708,7 +38708,7 @@
                           "type": "object",
                           "properties": {
                             "scope": {
-                              "description": "What the error is about, e.g. \"query\" or \"source\".",
+                              "description": "What the error is about, e.g. \"query\".",
                               "type": "string",
                               "x-order": 0
                             },
@@ -38920,7 +38920,7 @@
                         "type": "object",
                         "properties": {
                           "scope": {
-                            "description": "What the error is about, e.g. \"query\" or \"source\".",
+                            "description": "What the error is about, e.g. \"query\".",
                             "type": "string",
                             "x-order": 0
                           },

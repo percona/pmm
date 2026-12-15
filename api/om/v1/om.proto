@@ -209,7 +209,7 @@ message SourceReport {
 
 // TopologyRunError describes one thing that went wrong during a collection run.
 message TopologyRunError {
-  // What the error is about, e.g. "query" or "source".
+  // What the error is about, e.g. "query".
   string scope = 1;
   // The service it concerns, when scoped to one.
   optional string service_name = 2;
