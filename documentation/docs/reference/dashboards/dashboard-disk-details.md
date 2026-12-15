@@ -12,7 +12,7 @@ The disk space panels don't include temporary and virtual filesystems, such as `
 
 ## Mountpoint
 
-Shows disk space usage for the specified mountpoint. Disk space is displayed in gigabytes (GB) for easier interpretation.
+Shows disk space usage for the specified mountpoint. Disk space is shown in bytes, scaled to MB, GB or TB.
 
 **Used** is the amount of space used.
 
@@ -20,9 +20,7 @@ Shows disk space usage for the specified mountpoint. Disk space is displayed in 
 
 **Total** is the total disk space allocated to the mountpoint.
 
-Having *Free* close to zero is not good because of the risk of a "disk full" error that can block services or cause a system crash.
-
-If Free is close to zero, consider removing unused files or expanding the space allocated to the mountpoint.
+If **Free** is close to 0 B, remove unused files or expand the mountpoint. A full disk can block services or crash the system.
 
 ## Disk Latency
 
