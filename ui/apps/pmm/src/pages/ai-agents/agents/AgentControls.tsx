@@ -21,10 +21,14 @@ import {
   useAgentAction,
   useGovernedAgents,
 } from 'hooks/api/useAiGovernance';
-import { aiAgentUrl, PMM_AI_APPROVALS_PATH } from 'lib/constants';
+import {
+  aiAgentUrl,
+  PMM_AI_APPROVALS_PATH,
+  PMM_AI_INVENTORY_PATH,
+} from 'lib/constants';
 import { enqueueSnackbar } from 'notistack';
 import { type FC, type ReactNode, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { InventoryAgent } from 'types/aiControlPlane.types';
 import { Messages as AiMessages } from '../AiAgentsPage.messages';
 import { governanceErrorMessage } from '../aiAgents.utils';
@@ -208,6 +212,7 @@ const doneMessage = (action: AgentAction): string => {
 
 const RemoveSection: FC<{ name: string }> = ({ name }) => {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <>
@@ -227,7 +232,13 @@ const RemoveSection: FC<{ name: string }> = ({ name }) => {
           </Button>
         }
       />
-      {open && <RemoveAgentDialog name={name} onClose={() => setOpen(false)} />}
+      {open && (
+        <RemoveAgentDialog
+          name={name}
+          onClose={() => setOpen(false)}
+          onRemoved={() => navigate(PMM_AI_INVENTORY_PATH)}
+        />
+      )}
     </>
   );
 };

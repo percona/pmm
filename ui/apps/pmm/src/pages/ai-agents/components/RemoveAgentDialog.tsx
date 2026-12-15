@@ -21,10 +21,11 @@ const removeProblems = ({
     : [Messages.agents.remove.telemetryFailed(telemetryToken)]),
 ];
 
-export const RemoveAgentDialog: FC<{ name: string; onClose: () => void }> = ({
-  name,
-  onClose,
-}) => {
+export const RemoveAgentDialog: FC<{
+  name: string;
+  onClose: () => void;
+  onRemoved?: () => void;
+}> = ({ name, onClose, onRemoved }) => {
   const { mutate, isPending } = useRemoveAgent();
   const titleId = `ai-agent-remove-title-${name}`;
 
@@ -42,6 +43,7 @@ export const RemoveAgentDialog: FC<{ name: string; onClose: () => void }> = ({
           });
         }
         onClose();
+        onRemoved?.();
       },
       onError: (e) =>
         enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
