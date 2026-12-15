@@ -188,3 +188,7 @@ The `table_definition_cache` and `table_open_cache` can be left as default as th
 The recommendation is to set the `table_open_cache_instances` to a loose correlation to virtual CPUs, keeping in mind that more instances means the cache is split more times. If you have a cache set to 500 but it has 10 instances, each cache will only have 50 cached.
 
 The `table_definition_cache` and `table_open_cache` can be left as default as they are auto-sized MySQL 5.6 and above (i.e., do not set them to any value).
+
+## Service Summary
+
+Shows the [`pt-mysql-summary`](https://docs.percona.com/percona-toolkit/pt-mysql-summary.html) report for the selected MySQL service. This panel needs the [Editor or Admin role](../../admin/roles/index.md) and shows **Access denied** to Viewers.
