@@ -90,6 +90,9 @@ export const Messages = {
     team: 'Team (optional)',
     repo: 'Repository (optional)',
     submit: 'Add agent',
+    noGateway:
+      'No LLM gateway is set up. PMM gives each agent its own key on the gateway, so set up the gateway first.',
+    setUpGateway: 'Set up the gateway',
     done: 'Done',
     created: (name: string) =>
       `${name} is added. It shows up in the dashboards after its first task.`,

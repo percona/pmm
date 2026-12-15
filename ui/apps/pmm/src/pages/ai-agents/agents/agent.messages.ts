@@ -56,6 +56,9 @@ export const Messages = {
   },
   controls: {
     observedTitle: 'Observed only',
+    addedTitle: 'Added, not used yet',
+    addedText:
+      'PMM created this agent and its gateway key, but has seen no model call through the gateway and no database call through PMM in this period. Its setup may not be finished yet, or it is idle. Remove it below if it was added by mistake.',
     observedWhy: Shared.observedOnly,
     observedHow:
       'To control it, route its model calls through your LLM gateway or give it database access through PMM, then add it as an agent.',

@@ -206,24 +206,58 @@ const doneMessage = (action: AgentAction): string => {
   }
 };
 
+const RemoveSection: FC<{ name: string }> = ({ name }) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Section
+        title={M.removeTitle}
+        subtitle={M.removeHelp}
+        action={
+          <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            startIcon={<DeleteOutline />}
+            onClick={() => setOpen(true)}
+            data-testid="ai-controls-remove"
+          >
+            {M.remove}
+          </Button>
+        }
+      />
+      {open && <RemoveAgentDialog name={name} onClose={() => setOpen(false)} />}
+    </>
+  );
+};
+
 export const ObservedCard: FC<{ agent: InventoryAgent }> = ({ agent }) => {
   const { user } = useUser();
+  const isAdmin = !!user?.isPMMAdmin;
 
   return (
     <Stack sx={{ gap: 2.5 }}>
-      <Alert
-        severity="info"
-        icon={<VisibilityOutlined />}
-        data-testid="ai-observed-only"
-      >
-        <AlertTitle>{M.observedTitle}</AlertTitle>
-        <Typography variant="body2" sx={{ mb: 1 }}>
-          {agent.doors.database ? M.observedDoor : M.observedWhy}
-        </Typography>
-        {!agent.doors.database && (
-          <Typography variant="body2">{M.observedHow}</Typography>
-        )}
-      </Alert>
+      {agent.registered ? (
+        <Alert severity="info" data-testid="ai-added-unused">
+          <AlertTitle>{M.addedTitle}</AlertTitle>
+          <Typography variant="body2">{M.addedText}</Typography>
+        </Alert>
+      ) : (
+        <Alert
+          severity="info"
+          icon={<VisibilityOutlined />}
+          data-testid="ai-observed-only"
+        >
+          <AlertTitle>{M.observedTitle}</AlertTitle>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            {agent.doors.database ? M.observedDoor : M.observedWhy}
+          </Typography>
+          {!agent.doors.database && (
+            <Typography variant="body2">{M.observedHow}</Typography>
+          )}
+        </Alert>
+      )}
       {agent.doors.database && (
         <DoorCard
           door="database"
@@ -234,9 +268,10 @@ export const ObservedCard: FC<{ agent: InventoryAgent }> = ({ agent }) => {
           <DatabaseLinks name={agent.name} />
         </DoorCard>
       )}
-      {!!user?.isPMMAdmin && agent.doors.gateway && (
+      {isAdmin && (agent.doors.gateway || agent.registered) && (
         <AgentKeys name={agent.name} agentBlocked={false} />
       )}
+      {isAdmin && agent.registered && <RemoveSection name={agent.name} />}
     </Stack>
   );
 };
@@ -248,7 +283,6 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
   const record = governed.data?.find((a) => a.name === agent.name);
   const { mutate, isPending } = useAgentAction();
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const [removeOpen, setRemoveOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
 
   if (agent.kind === 'observed') {
@@ -413,24 +447,7 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
           }
         />
       )}
-      {isAdmin && record && (
-        <Section
-          title={M.removeTitle}
-          subtitle={M.removeHelp}
-          action={
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              startIcon={<DeleteOutline />}
-              onClick={() => setRemoveOpen(true)}
-              data-testid="ai-controls-remove"
-            >
-              {M.remove}
-            </Button>
-          }
-        />
-      )}
+      {isAdmin && record && <RemoveSection name={agent.name} />}
       {budgetOpen && record && (
         <BudgetDialog
           agent={record}
@@ -450,12 +467,6 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
             setBlockOpen(false);
             run({ type: 'block', name: agent.name });
           }}
-        />
-      )}
-      {removeOpen && (
-        <RemoveAgentDialog
-          name={agent.name}
-          onClose={() => setRemoveOpen(false)}
         />
       )}
     </Stack>

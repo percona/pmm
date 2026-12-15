@@ -41,6 +41,8 @@ export interface InventoryAgent {
   actingForUsers: number;
   lastSeen: number | null;
   verified: boolean;
+  /** Added to PMM as an agent, so it can be removed, even when it has used neither door yet. */
+  registered: boolean;
 }
 
 export interface AgentClaim {

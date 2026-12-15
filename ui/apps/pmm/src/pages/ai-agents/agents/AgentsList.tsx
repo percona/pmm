@@ -450,7 +450,7 @@ export const AgentsList: FC = () => {
             rowHoverAction={(row) => navigate(aiAgentUrl(row.original.name))}
             enableRowActions={isAdmin}
             renderRowActions={({ row }) =>
-              row.original.kind === 'observed' ? (
+              row.original.kind === 'observed' && !row.original.registered ? (
                 <Button
                   size="small"
                   variant="text"

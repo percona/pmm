@@ -9,8 +9,11 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Dialog, DialogTitle } from '@percona/peak-ui';
+import { useControlPlaneSettings } from 'hooks/api/useAiControlPlane';
 import { useAddAgent, useHarnessOptions } from 'hooks/api/useAiGovernance';
+import { PMM_AI_SETTINGS_PATH } from 'lib/constants';
 import { type FC, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import type {
   AgentHarness,
   AgentSetup,
@@ -111,6 +114,8 @@ export const AddAgentDialog: FC<{
   });
   const { data: options } = useHarnessOptions();
   const { mutate, data: setup, error, isPending, reset } = useAddAgent();
+  const settings = useControlPlaneSettings();
+  const noGateway = settings.data?.gateway.source === 'none';
   const nameOk = NAME.test(form.name);
   const set = (patch: Partial<NewAgent>) =>
     setForm((f) => ({ ...f, ...patch }));
@@ -136,6 +141,18 @@ export const AddAgentDialog: FC<{
             <Typography variant="body2" color="text.secondary">
               {Messages.add.help}
             </Typography>
+            {noGateway && (
+              <Alert severity="warning" data-testid="ai-add-agent-no-gateway">
+                {Messages.add.noGateway}{' '}
+                <Link
+                  component={RouterLink}
+                  to={PMM_AI_SETTINGS_PATH}
+                  onClick={close}
+                >
+                  {Messages.add.setUpGateway}
+                </Link>
+              </Alert>
+            )}
             {error && (
               <Alert severity="error">{governanceErrorMessage(error)}</Alert>
             )}
@@ -218,7 +235,7 @@ export const AddAgentDialog: FC<{
             <Button onClick={close}>{Messages.agents.cancel}</Button>
             <Button
               variant="contained"
-              disabled={!nameOk || isPending}
+              disabled={!nameOk || isPending || noGateway}
               onClick={() =>
                 mutate({
                   ...form,

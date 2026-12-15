@@ -295,6 +295,7 @@ const inventoryAgent = (
   actingForUsers: 0,
   lastSeen: NOW - 60_000,
   verified: false,
+  registered: false,
   ...a,
 });
 
@@ -702,6 +703,52 @@ describe('Agents', () => {
         description: '',
       })
     );
+  });
+
+  it('offers Remove, not Claim, for an added agent that has used no door yet', async () => {
+    cp.listInventory.mockResolvedValue([
+      ...INVENTORY,
+      inventoryAgent({ name: 'typo-bot', kind: 'observed', registered: true }),
+    ]);
+    renderAt('/inventory/ai-agents');
+
+    expect(
+      await screen.findByTestId('ai-agent-remove-typo-bot')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-agent-claim-typo-bot')
+    ).not.toBeInTheDocument();
+  });
+
+  it('removes an added agent that has used no door yet from its controls', async () => {
+    cp.listInventory.mockResolvedValue([
+      ...INVENTORY,
+      inventoryAgent({ name: 'typo-bot', kind: 'observed', registered: true }),
+    ]);
+    renderAt('/ai-agents/agents/typo-bot?tab=controls');
+    expect(await screen.findByTestId('ai-added-unused')).toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('ai-controls-remove'));
+    fireEvent.click(await screen.findByTestId('ai-agent-remove-confirm'));
+    await waitFor(() =>
+      expect(api.removeAgent).toHaveBeenCalledWith('typo-bot')
+    );
+  });
+
+  it('asks to set up the gateway before an agent can be added', async () => {
+    cp.getSettings.mockResolvedValue({
+      ...SETTINGS,
+      gateway: { ...SETTINGS.gateway, url: '', source: 'none' },
+    });
+    renderAt('/inventory/ai-agents');
+
+    fireEvent.click(await screen.findByTestId('ai-add-agent'));
+    expect(
+      await screen.findByTestId('ai-add-agent-no-gateway')
+    ).toBeInTheDocument();
+    fireEvent.change(await screen.findByTestId('ai-add-agent-name'), {
+      target: { value: 'new-bot' },
+    });
+    expect(screen.getByTestId('ai-add-agent-submit')).toBeDisabled();
   });
 
   it('removes a governed agent from the list once confirmed', async () => {

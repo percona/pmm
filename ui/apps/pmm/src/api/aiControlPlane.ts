@@ -16,6 +16,7 @@ import { aiGovernanceApi } from './api';
 
 interface RawInventoryAgent {
   name: string;
+  registered?: boolean;
   kind: InventoryAgent['kind'];
   status?: InventoryAgent['status'];
   owner?: string;
@@ -145,6 +146,7 @@ export const toInventoryAgent = (a: RawInventoryAgent): InventoryAgent => ({
   errors: a.errors ?? 0,
   errorRate: rate(a.error_rate, a.errors, a.runs),
   costUsd: a.cost_usd ?? 0,
+  registered: !!a.registered,
   costSource: a.cost_source ?? '',
   budgetUsd: a.budget_usd ?? null,
   spendUsd: a.spend_usd ?? null,

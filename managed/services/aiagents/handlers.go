@@ -325,6 +325,10 @@ func (s *Service) addAgent(w http.ResponseWriter, r *http.Request, _ []string) {
 		writeError(w, http.StatusConflict, "agent "+req.Name+" already exists")
 		return
 	}
+	if gw, _ := s.activeGateway(); gw == "" {
+		writeError(w, http.StatusConflict, "no LLM gateway is set up: set it in AI > Settings > Gateway first")
+		return
+	}
 	model := req.Model
 	if model == "" {
 		model = s.defaultModel()
@@ -356,8 +360,9 @@ func (s *Service) addAgent(w http.ResponseWriter, r *http.Request, _ []string) {
 		token, err = s.grafana.CreateViewerToken(r.Context(), telemetryAccount(req.Name), authHeaders(r))
 	}
 	if err != nil {
+		s.undoAdd(r, req.Name)
 		s.audit(actor, req.Name, "agent.add", "", "failed", map[string]string{"error": truncate(err.Error(), 300)})
-		writeError(w, http.StatusBadGateway, fmt.Sprintf("%s is saved, but its gateway key or PMM token failed: %v", req.Name, err))
+		writeError(w, http.StatusBadGateway, fmt.Sprintf("%s was not added: its gateway key or PMM token failed: %v", req.Name, err))
 		return
 	}
 	s.audit(actor, req.Name, "agent.add", "", "ok", map[string]string{"harness": req.Harness, "model": model})
@@ -366,6 +371,17 @@ func (s *Service) addAgent(w http.ResponseWriter, r *http.Request, _ []string) {
 		agent: req.Name, harness: req.Harness, gatewayKey: key, pmmToken: token, model: model,
 		team: req.Team, repo: req.Repo, dbRole: req.DBRole, pmmURL: s.pmmURL(), gatewayURL: public,
 	}))
+}
+
+// undoAdd removes what a failed add created, so the same name can be added again.
+func (s *Service) undoAdd(r *http.Request, name string) {
+	if err := s.gw.DeleteKey(r.Context(), name); err != nil {
+		s.l.Debugf("No gateway key of %s to delete: %v.", name, err)
+	}
+	s.deleteTelemetryAccount(r.Context(), name, authHeaders(r))
+	if err := models.DeleteAIAgent(s.db.Querier, name); err != nil {
+		s.l.Warnf("Failed to remove agent %s after a failed add: %v.", name, err)
+	}
 }
 
 // defaultModel is the model most agents use, for a new agent that names none.
