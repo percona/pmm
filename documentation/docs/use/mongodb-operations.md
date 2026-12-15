@@ -283,15 +283,15 @@ Starting with PMM 3.12.0, you can find out why an install failed on the **Instal
 
 When a step fails, PMM tries it once more. If it fails again, PMM rolls back the install on all nodes and removes the packages, configuration, and data it added. Failed pre-checks aren't retried.
 
-Starting with PMM 3.12.0, if a rollback step also fails twice, PMM stops the rollback and marks the install **Failed**. The install's error names the node and the step that failed. Clean up that node by hand before you install on it again.
+Starting with PMM 3.13.0, if a rollback step also fails twice, PMM finishes rolling back the other nodes, then marks the install **Failed**. The install's error names the node and the step that failed. Clean up that node by hand before you install on it again.
 
 #### You need to stop an install
 
-Expand the running install and abort it. PMM rolls back the install the same way as after a failure. Starting with PMM 3.12.0, you can't abort an install once its rollback starts, so that the rollback isn't stopped halfway.
+Expand the running install and abort it. PMM rolls back the install the same way as after a failure. Starting with PMM 3.13.0, you can't abort an install once its rollback starts, so that the rollback isn't stopped halfway.
 
 ### A node isn't monitored after an install
 
-After the install succeeds, it shows **Confirming PMM monitoring** while PMM adds the new MongoDB services. Starting with PMM 3.12.0, if PMM can't add a node's service within about 5 minutes, this step fails on that node and shows why. PMM then stops trying, and the install still shows **Succeeded**.
+After the install succeeds, it shows **Confirming PMM monitoring** while PMM adds the new MongoDB services. Starting with PMM 3.13.0, if PMM can't add a node's service within about 5 minutes, this step fails on that node and shows why. PMM then stops trying, and the install still shows **Succeeded**.
 
 To monitor the node, fix the reason shown, then [add its MongoDB service to PMM](../install-pmm/install-pmm-client/connect-database/mongodb.md) manually. For the step to turn green, name the service `<host>-mongod`, where `<host>` is the node as the install lists it, and use the install's port.
 

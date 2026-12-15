@@ -49,6 +49,13 @@ func FindOmBootstrapRunConfigByRunID(q *reform.Querier, runID string) (*OmBootst
 
 // StartOmBootstrapRunRegistration returns a run's config with the time the stepper first tried to register it.
 func StartOmBootstrapRunRegistration(q *reform.Querier, runID string) (*OmBootstrapRunConfig, error) {
+	config, err := FindOmBootstrapRunConfigByRunID(q, runID)
+	if err == nil && config.RegistrationStartedAt != nil {
+		return config, nil
+	}
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
 	return upsertOmBootstrapRunConfig(q, runID, func(config *OmBootstrapRunConfig) {
 		if config.RegistrationStartedAt == nil {
 			config.RegistrationStartedAt = new(Now())

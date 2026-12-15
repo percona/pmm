@@ -17,6 +17,7 @@ package om
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"testing"
@@ -681,7 +682,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 		ageRegistration(t, svc, "run-abc")
-		require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{}))
+		require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{"node00": "unconfirmed"}))
 		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
 		require.NoError(t, err)
 		config.RegistrationCheckedAt = new(models.Now().Add(-2 * time.Minute))
@@ -731,6 +732,53 @@ func TestCompleteSucceededRun(t *testing.T) {
 		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
 		require.NoError(t, err)
 		assert.Nil(t, config.RegisteredAt, "one failure after a good lookup has not lasted a window")
+	})
+
+	t.Run("keeps the failure clock when recording the run fails", func(t *testing.T) {
+		failingSince := time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)
+		svc := &Service{
+			db:                       storeTestDB(t),
+			l:                        logrus.WithField("test", t.Name()),
+			registrationFailingSince: map[string]time.Time{"run-abc": failingSince},
+		}
+		sqlDB, ok := svc.db.DBInterface().(*sql.DB)
+		require.True(t, ok)
+		require.NoError(t, sqlDB.Close())
+
+		svc.markRunRegistered("run-abc", models.OmRegistrationErrors{"node00": "down"})
+
+		assert.Equal(t, failingSince, svc.registrationFailureStarted("run-abc", time.Now()))
+	})
+
+	t.Run("settles a host the previous check confirmed as confirmed, even when this tick misses it", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-abc",
+			MongoDBUsername: "admin",
+			MongoDBPassword: "secret",
+			KeyFile:         "keyfile-content",
+		}))
+		stub := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": []}], "total": 1, "offset": 0, "limit": 200}`, node00))
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithProbeSource(stub.server.URL, "test-token")
+		require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{"node01": "unconfirmed"}))
+		ageRegistration(t, svc, "run-abc")
+
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
+			ID:             "run-abc",
+			Status:         bootstrapRunSucceeded,
+			ReplicaSetName: "rs-test",
+			Port:           27017,
+			Hosts:          []extensionsBootstrapHost{{Host: "node00"}, {Host: "node01"}},
+		})
+
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.NotNil(t, config.RegisteredAt)
+		assert.Equal(t, models.OmRegistrationErrors{"node01": "This node isn't on the Nodes page. Reconnect it to PMM, then add its MongoDB service manually."},
+			config.RegistrationErrors)
 	})
 
 	t.Run("records a run with no stored credentials once the failure has lasted a window", func(t *testing.T) {
