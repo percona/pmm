@@ -2,12 +2,12 @@
 
 PostgreSQL recently [stopped supporting version 14](https://www.postgresql.org/support/versioning/), so it no longer gets security fixes. PMM already switched the built-in database of PMM Server to PostgreSQL 18 in PMM 3.10.0 and includes PostgreSQL 14 only to migrate existing data when upgrading from PMM 3.9.1 or earlier.
 
-Because of this, PMM deprecated PostgreSQL 14 in PMM 3.11.0 and will remove it completely in PMM 3.13.0 (expected January 2027).
+Because of this, PMM deprecated PostgreSQL 14 in PMM 3.11.0 and will remove it completely in PMM 3.15.0.
 
-Once PMM 3.13.0 removes PostgreSQL 14, PMM can no longer migrate that data, so it can't upgrade a PMM Server that runs PMM 3.9.1 or earlier directly. If your PMM Server runs PMM 3.9.1 or earlier:
+Once PMM 3.15.0 removes PostgreSQL 14, PMM can no longer migrate that data, so it can't upgrade a PMM Server that runs PMM 3.9.1 or earlier directly. If your PMM Server runs PMM 3.9.1 or earlier:
 
-- before PMM 3.13.0: upgrade to PMM 3.12.0 as usual. Your data moves to PostgreSQL 18 automatically.
-- after PMM 3.13.0: [upgrade in two steps](#if-you-upgrade-after-pmm-3130-is-out). First upgrade to a version from PMM 3.10.0 through 3.12.x, then to PMM 3.13.0 or later.
+- before PMM 3.15.0: upgrade to PMM 3.12.0 or any version up to 3.14.x as usual. Your data moves to PostgreSQL 18 automatically.
+- after PMM 3.15.0: [upgrade in two steps](#if-you-upgrade-after-pmm-3150-is-out). First upgrade to a version from PMM 3.10.0 through 3.14.x, then to PMM 3.15.0 or later.
 
 ## Check whether this affects you
 
@@ -40,14 +40,14 @@ If you're not sure, check which PostgreSQL data folders your PMM Server has:
 The folders that the command lists show whether your data is already on PostgreSQL 18:
 
 - `postgres18` folder: your data is already on PostgreSQL 18, so you don't need to do anything.
-- `postgres14` folder but no `postgres18` folder: your data is still on PostgreSQL 14. Before PMM 3.13.0 is out, [upgrade directly to PMM 3.12.0](#upgrade-to-pmm-3120). After it's out, [upgrade in two steps](#if-you-upgrade-after-pmm-3130-is-out).
-- no `postgres14` or `postgres18` folder: your PMM Server doesn't use the built-in database, which means it runs in PMM HA mode or uses an external database. With PMM HA, you don't need to do anything. With an external database, [make sure it runs PostgreSQL 15 or later](#external-database) before you upgrade to PMM 3.13.0.
+- `postgres14` folder but no `postgres18` folder: your data is still on PostgreSQL 14. Before PMM 3.15.0 is out, [upgrade directly to PMM 3.12.0](#upgrade-to-pmm-3120). After it's out, [upgrade in two steps](#if-you-upgrade-after-pmm-3150-is-out).
+- no `postgres14` or `postgres18` folder: your PMM Server doesn't use the built-in database, which means it runs in PMM HA mode or uses an external database. With PMM HA, you don't need to do anything. With an external database, [make sure it runs PostgreSQL 15 or later](#external-database) before you upgrade to PMM 3.15.0.
 
 ### External database
 
-PMM 3.13.0 requires PostgreSQL 15 or later for external databases. This affects you if you [configured PMM Server to use an external PostgreSQL database](../reference/third-party/postgresql.md) instead of the built-in one, and it runs an earlier version.
+PMM 3.15.0 requires PostgreSQL 15 or later for external databases. This affects you if you [configured PMM Server to use an external PostgreSQL database](../reference/third-party/postgresql.md) instead of the built-in one, and it runs an earlier version.
 
-To check the version, run `SELECT version();` on the external database. If it's earlier than PostgreSQL 15, upgrade it before you upgrade PMM Server to PMM 3.13.0.
+To check the version, run `SELECT version();` on the external database. If it's earlier than PostgreSQL 15, upgrade it before you upgrade PMM Server to PMM 3.15.0.
 
 If you need help upgrading your external database, contact [Percona Support](https://www.percona.com/services/support).
 
@@ -84,11 +84,13 @@ Upgrade PMM Server as usual. PMM 3.12.0 migrates your data to PostgreSQL 18 auto
 
     To double-check, run the [folder check](#check-whether-this-affects-you) again. `/srv` now has a `postgres18` folder, and `postgres14` is renamed to `postgres14.old`.
 
-## If you upgrade after PMM 3.13.0 is out
+<a id="if-you-upgrade-after-pmm-3130-is-out"></a>
 
-Once PMM 3.13.0 is out, a PMM Server that still runs PMM 3.9.1 or earlier needs an intermediate version, so that PMM migrates its data to PostgreSQL 18 first:
+## If you upgrade after PMM 3.15.0 is out
 
-PMM 3.9.1 or earlier > PMM 3.10.0 through 3.12.x (intermediate version) > PMM 3.13.0 or later
+Once PMM 3.15.0 is out, a PMM Server that still runs PMM 3.9.1 or earlier needs an intermediate version, so that PMM migrates its data to PostgreSQL 18 first:
+
+PMM 3.9.1 or earlier > PMM 3.10.0 through 3.14.x (intermediate version) > PMM 3.15.0 or later
 
 To upgrade in two steps:
 {.power-number}
@@ -103,4 +105,4 @@ To upgrade in two steps:
 
     Then [check that the migration finished](#upgrade-to-pmm-3120).
 
-2. [Upgrade to PMM 3.13.0 or later](index.md#available-upgrade-methods).
+2. [Upgrade to PMM 3.15.0 or later](index.md#available-upgrade-methods).
