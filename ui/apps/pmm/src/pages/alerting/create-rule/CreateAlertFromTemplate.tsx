@@ -11,7 +11,7 @@ import {
   useAlertTemplates,
   useCreateRuleFromTemplate,
 } from 'hooks/api/useAlertTemplates';
-import { useFolders } from 'hooks/api/useFolders';
+import { useRuleFolders } from 'hooks/api/useFolders';
 import { Severity } from 'types/alert-templates.types';
 import { OrgRole } from 'types/user.types';
 import { Messages } from './CreateAlertFromTemplate.messages';
@@ -44,7 +44,7 @@ export const CreateAlertFromTemplate: FC = () => {
   const returnPath = getReturnPath(searchParams.get('returnTo'));
 
   const { data, isLoading } = useAlertTemplates({ reload: true });
-  const { data: folders = [], isLoading: loadingFolders } = useFolders();
+  const { data: folders = [], isLoading: loadingFolders } = useRuleFolders();
   const { mutate: createRule, isPending } = useCreateRuleFromTemplate();
   const templates = data?.templates ?? [];
 

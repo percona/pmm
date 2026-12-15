@@ -5,12 +5,17 @@ import {
   useQueryClient,
   UseQueryOptions,
 } from '@tanstack/react-query';
-import { createDashboardFolder, getDashboardFolders } from 'api/folders';
+import {
+  createDashboardFolder,
+  getDashboardFolders,
+  searchFolders,
+} from 'api/folders';
 import {
   CreateFolderPayload,
   DashboardFolder,
   GetFoldersResponse,
 } from 'types/folders.types';
+import { getFolderPaths } from 'utils/folders.utils';
 
 export const useFolders = (
   options?: Partial<UseQueryOptions<GetFoldersResponse>>
@@ -18,6 +23,15 @@ export const useFolders = (
   useQuery({
     queryKey: ['folders'],
     queryFn: async () => getDashboardFolders(),
+    ...options,
+  });
+
+export const useRuleFolders = (
+  options?: Partial<UseQueryOptions<DashboardFolder[]>>
+) =>
+  useQuery({
+    queryKey: ['folders', 'rule'],
+    queryFn: async () => getFolderPaths(await searchFolders()),
     ...options,
   });
 

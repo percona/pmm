@@ -28,7 +28,7 @@ import { Messages } from './CreateAlertFromTemplate.messages';
 vi.mock('api/alert-templates');
 vi.mock('hooks/api/useFolders', async (importOriginal) => ({
   ...(await importOriginal<typeof foldersHook>()),
-  useFolders: vi.fn(),
+  useRuleFolders: vi.fn(),
 }));
 vi.mock('hooks/api/useFolderRuleGroups');
 
@@ -75,7 +75,7 @@ describe('CreateAlertFromTemplate form', () => {
       totalPages: 1,
       templates: [template],
     });
-    vi.mocked(foldersHook.useFolders).mockReturnValue({
+    vi.mocked(foldersHook.useRuleFolders).mockReturnValue({
       data: [{ id: 1, uid: 'folder-1', title: 'Alerts' }],
       isLoading: false,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
