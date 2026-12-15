@@ -37965,6 +37965,12 @@
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 18
+                            },
+                            "project_id": {
+                              "description": "The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 19
                             }
                           }
                         },
@@ -38432,6 +38438,12 @@
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 18
+                          },
+                          "project_id": {
+                            "description": "The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 19
                           }
                         }
                       },
@@ -39576,6 +39588,12 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 18
+                      },
+                      "project_id": {
+                        "description": "The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 19
                       }
                     }
                   },
@@ -39806,6 +39824,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 18
+                    },
+                    "project_id": {
+                      "description": "The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -43059,6 +43083,12 @@
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 6
+                            },
+                            "project_id": {
+                              "description": "The id of the project the managed cluster belongs to; unset for a monitored cluster.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 7
                             }
                           }
                         },

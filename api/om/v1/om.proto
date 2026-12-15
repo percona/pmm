@@ -209,6 +209,8 @@ message Cluster {
   bool managed = 6;
   // The managed cluster's id (om_clusters.id), set only when managed; a managed-cluster read such as the backup summary keys off this, never off id.
   optional string om_cluster_id = 7;
+  // The id of the project the managed cluster belongs to; unset for a monitored cluster.
+  optional string project_id = 8;
 }
 
 // Environment represents one monitoring environment.
@@ -535,6 +537,8 @@ message InventoryService {
   // om_cluster_id is. A node-view action offers Release only on a managed cluster and Import only
   // on a monitored one, so it never offers what the backend would refuse.
   optional string cluster_status = 19;
+  // The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.
+  optional string project_id = 20;
 }
 
 // AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the
