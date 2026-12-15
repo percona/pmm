@@ -15,7 +15,6 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 ## 📈 Improvements
 
 - [PMM-15212](https://perconadev.atlassian.net/browse/PMM-15212): The **Alerts > Templates** page and the **Create alert rule from template** form are now part of the PMM UI. You can filter templates by category, source, severity and **Dynamic** thresholds, see a template's details next to the list, and share a link to them. When you add or edit a template, PMM checks it as you type and shows what changes. For details, see [Alert templates](../alert/templates_list.md).
-
 ## ✅ Fixed issues
 
 ## 🔶 Known issues
