@@ -61,7 +61,7 @@ func TestObservedAgents(t *testing.T) {
 			},
 		},
 		{
-			name: "governed, stack, legacy and PMM's own SQL left out",
+			name: "governed, stack and PMM's own SQL left out; Claude Code's default name kept",
 			rows: []chRow{
 				row("support-bot", "traces", "OpenTelemetry GenAI agent", 1, 1, 2),
 				row("llm-gateway", "traces", "OpenTelemetry GenAI client", 1, 1, 2),
@@ -72,6 +72,7 @@ func TestObservedAgents(t *testing.T) {
 			},
 			governed: map[string]bool{"support-bot": true},
 			want: []ObservedAgent{
+				{Name: "claude-code", Sources: []string{"metrics"}, Kinds: []string{"Claude Code"}, Events: 1, FirstSeen: 1, LastSeen: 2},
 				{Name: "pmm-lookalike", Sources: []string{"traces"}, Kinds: []string{"OpenTelemetry GenAI client"}, Events: 1, FirstSeen: 1, LastSeen: 2},
 			},
 		},

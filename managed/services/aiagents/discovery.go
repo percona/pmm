@@ -32,9 +32,6 @@ import (
 // llm-gateway* is left out too: a LiteLLM proxy writes GenAI client spans for the calls it forwards.
 var notAgents = []string{"llm-gateway", "pmm-agent-governance", "agent-platform", "seed"}
 
-// The scripted demo agents the governed ones replaced.
-var legacyAgents = []string{"rag-assistant", "sql-analyst", "claude-code"}
-
 // pmm-agent tags its own SQL with agent='<component>' too (pgstatmonitor, connectionchecker, ...): those are PMM, not AI.
 var pmmComponents = []string{"pgstat", "connectionchecker", "serviceinfobroker", "mysql", "mongo", "postgres", "pmm"}
 

@@ -54,8 +54,21 @@ WHERE {range} AND ` + genAISpans + `
   AND ServiceName NOT IN {exclude} AND NOT startsWith(ServiceName, 'llm-gateway')
 GROUP BY name`
 
-// gatewayAgentSQL is the agent of a gateway call: a person's key of a shared agent has the alias "<agent>:<email>".
-const gatewayAgentSQL = `splitByChar(':', SpanAttributes['metadata.user_api_key_alias'])[1]`
+// gatewayAgentSQL is the agent of a gateway call: a person's key PMM issued is aliased "<agent>:<email>"; a key the
+// customer made themselves counts for its LiteLLM team when it has one.
+const gatewayAgentSQL = `multiIf(position(SpanAttributes['metadata.user_api_key_alias'], ':') > 0,
+  splitByChar(':', SpanAttributes['metadata.user_api_key_alias'])[1],
+  SpanAttributes['metadata.user_api_key_team_alias'] != '', SpanAttributes['metadata.user_api_key_team_alias'],
+  SpanAttributes['metadata.user_api_key_alias'])`
+
+// gatewayPersonSQL is the person of a gateway call: the end user the agent names, else the user the key belongs to.
+// Claude Code fills the request's user field with a JSON of device and session ids, which is no person.
+const gatewayPersonSQL = `multiIf(SpanAttributes['enduser.id'] != '', SpanAttributes['enduser.id'],
+  SpanAttributes['gen_ai.request.user'] != '' AND NOT startsWith(SpanAttributes['gen_ai.request.user'], '{'), SpanAttributes['gen_ai.request.user'],
+  SpanAttributes['metadata.user_api_key_user_email'] != '', SpanAttributes['metadata.user_api_key_user_email'],
+  SpanAttributes['metadata.user_api_key_user_id'] != '', SpanAttributes['metadata.user_api_key_user_id'],
+  startsWith(SpanAttributes['metadata.user_api_key_end_user_id'], '{'), '',
+  SpanAttributes['metadata.user_api_key_end_user_id'])`
 
 // LiteLLM writes one litellm_request span per call it forwards, with the key's alias, the cost and the end user.
 const gatewaySpansSQL = `
@@ -68,12 +81,7 @@ SELECT ` + gatewayAgentSQL + ` AS name,
          SpanAttributes['litellm.model_group'] != '' AND NOT startsWith(SpanAttributes['gen_ai.request.model'], 'MCP: ')) AS models,
        groupUniqArrayIf(20)(splitByChar('-', substring(SpanAttributes['gen_ai.request.model'], 6))[1],
          startsWith(SpanAttributes['gen_ai.request.model'], 'MCP: ')) AS mcp_servers,
-       groupUniqArrayIf(100)(multiIf(SpanAttributes['enduser.id'] != '', SpanAttributes['enduser.id'],
-         SpanAttributes['gen_ai.request.user'] != '', SpanAttributes['gen_ai.request.user'],
-         position(SpanAttributes['metadata.user_api_key_alias'], ':') > 0, SpanAttributes['metadata.user_api_key_user_id'],
-         SpanAttributes['metadata.user_api_key_end_user_id']),
-         SpanAttributes['enduser.id'] != '' OR SpanAttributes['gen_ai.request.user'] != ''
-         OR position(SpanAttributes['metadata.user_api_key_alias'], ':') > 0 OR SpanAttributes['metadata.user_api_key_end_user_id'] != '') AS users,
+       groupUniqArrayIf(100)(` + gatewayPersonSQL + `, ` + gatewayPersonSQL + ` != '') AS users,
        toUnixTimestamp(min(Timestamp)) AS first_seen, toUnixTimestamp(max(Timestamp)) AS last_seen
 FROM otel.otel_traces
 WHERE {range} AND startsWith(ServiceName, 'llm-gateway') AND SpanName = 'litellm_request'

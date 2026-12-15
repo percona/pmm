@@ -277,9 +277,9 @@ func round4(f float64) float64 {
 	return float64(int64(f*10000+0.5)) / 10000 //nolint:mnd
 }
 
-// skipAgent reports names that are not agents: the stack itself, the retired demo agents and, in QAN, PMM's own SQL.
+// skipAgent reports names that are not agents: the stack itself and, in QAN, PMM's own SQL.
 func skipAgent(name, source string) bool {
-	if name == "" || slices.Contains(notAgents, name) || slices.Contains(legacyAgents, name) || strings.HasPrefix(name, "llm-gateway") {
+	if name == "" || slices.Contains(notAgents, name) || strings.HasPrefix(name, "llm-gateway") {
 		return true
 	}
 	if source == "qan" {
