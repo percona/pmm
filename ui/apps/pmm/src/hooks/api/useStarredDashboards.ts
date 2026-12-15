@@ -59,7 +59,7 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
     // Pending until the list without the dashboard is in, so it doesn't show
     // again meanwhile.
     onSuccess: () => {
-      messenger.sendMessage({ type: 'DASHBOARD_STARS_CHANGED' });
+      messenger.sendMessage({ type: 'REFRESH_DASHBOARD_STARS' });
       return refreshStarredDashboards(queryClient);
     },
   });

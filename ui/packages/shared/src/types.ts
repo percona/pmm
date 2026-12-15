@@ -15,7 +15,8 @@ export type MessageType =
   | 'SERVICE_ADDED'
   | 'SERVICE_DELETED'
   | 'TIMEZONE_CHANGED'
-  | 'DASHBOARD_STARS_CHANGED';
+  | 'DASHBOARD_STARS_CHANGED'
+  | 'REFRESH_DASHBOARD_STARS';
 
 export type LocationState = { fromGrafana?: boolean } | null;
 

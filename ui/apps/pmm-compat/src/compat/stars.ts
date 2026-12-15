@@ -12,8 +12,10 @@ export const syncDashboardStars = (messenger: CrossFrameMessenger) => {
     messenger.sendMessage({ type: 'DASHBOARD_STARS_CHANGED' })
   );
 
+  // A type of its own: where Grafana is the top window, the messenger posts to
+  // Grafana itself, which would hear its own DASHBOARD_STARS_CHANGED.
   messenger.addListener({
-    type: 'DASHBOARD_STARS_CHANGED',
+    type: 'REFRESH_DASHBOARD_STARS',
     onMessage: () => getAppEvents().publish(new RefreshDashboardStarsEvent()),
   });
 };

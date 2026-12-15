@@ -275,7 +275,7 @@ describe('useOrderedStarredDashboards', () => {
     await waitFor(() => expect(getStarredDashboards).toHaveBeenCalledTimes(2));
 
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith({
-      type: 'DASHBOARD_STARS_CHANGED',
+      type: 'REFRESH_DASHBOARD_STARS',
     });
     expect(uidsOf(result.current.dashboards)).toEqual(['a', 'c']);
     expect(updateUserInfo).not.toHaveBeenCalled();

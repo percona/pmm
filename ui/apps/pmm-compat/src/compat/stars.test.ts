@@ -6,7 +6,7 @@ jest.mock('@grafana/runtime', () => {
 });
 
 import { getAppEvents } from '@grafana/runtime';
-import type { CrossFrameMessenger } from '@pmm/shared';
+import { CrossFrameMessenger } from '@pmm/shared';
 import {
   DashboardStarsChangedEvent,
   RefreshDashboardStarsEvent,
@@ -44,7 +44,7 @@ describe('syncDashboardStars', () => {
   it('has Grafana reload its stars when the PMM UI unstars one, without telling it back', () => {
     expect(messenger.addListener).toHaveBeenCalledTimes(1);
     expect(messenger.addListener).toHaveBeenCalledWith({
-      type: 'DASHBOARD_STARS_CHANGED',
+      type: 'REFRESH_DASHBOARD_STARS',
       onMessage: expect.any(Function),
     });
     const [{ onMessage }] = messenger.addListener.mock.calls[0];
@@ -56,5 +56,23 @@ describe('syncDashboardStars', () => {
       expect.any(RefreshDashboardStarsEvent)
     );
     expect(messenger.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('does not hear its own message where Grafana is the top window', async () => {
+    const self = new CrossFrameMessenger('GRAFANA')
+      .setTargetWindow(window)
+      .setTargetOrigin(window.location.origin)
+      .register();
+    syncDashboardStars(self);
+    const [, onStarsChanged] = appEvents.subscribe.mock.calls[1];
+    const delivered = new Promise((resolve) =>
+      window.addEventListener('message', resolve, { once: true })
+    );
+
+    onStarsChanged();
+    await delivered;
+
+    expect(appEvents.publish).not.toHaveBeenCalled();
+    self.unregister();
   });
 });
