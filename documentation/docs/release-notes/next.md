@@ -26,7 +26,7 @@ PMM 3.15.0 removes PostgreSQL 14 from PMM Server, which [PMM 3.11.0 deprecated](
 
 | What's removed | What to do |
 |----------------|------------|
-| PostgreSQL 14 in PMM Server. External PostgreSQL needs version 15 or later. | [Upgrade from PMM 3.9.1 or earlier before 3.15.0](../pmm-upgrade/prepare_postgresql_14_removal.md) |
+| PostgreSQL 14 in PMM Server. External PostgreSQL needs version 15 or later. | [Upgrade from PMM 3.9.1 or earlier](../pmm-upgrade/prepare_postgresql_14_removal.md) and [check your external PostgreSQL version](../pmm-upgrade/prepare_postgresql_14_removal.md#external-database) before 3.15.0 |
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
