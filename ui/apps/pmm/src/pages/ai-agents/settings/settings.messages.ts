@@ -31,7 +31,7 @@ export const Messages = {
       'This gateway is set by environment variables on PMM Server. Saving a URL here takes over from them.',
     outageBypass: 'Outage bypass',
     outageBypassHelp:
-      'When the gateway does not answer, agents call the model provider directly. Blocks, budgets and per-person keys do not apply while it is in use.',
+      'Tells agents that support it, such as the Claude Code runner setup, to call the model provider directly while the gateway does not answer. PMM itself reroutes nothing. Blocks, budgets and per-person keys do not apply to those calls.',
     outageBypassOn: 'Outage bypass is on',
     outageBypassOff: 'Outage bypass is off',
     agentUrl: 'Agents send model and MCP calls to',

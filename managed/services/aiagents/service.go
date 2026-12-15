@@ -86,7 +86,7 @@ type GatewaySettings struct {
 	MasterKey string  `json:"master_key,omitempty"`
 	PublicURL string  `json:"public_url,omitempty"`
 	ChangedAt float64 `json:"changed_at,omitempty"`
-	// OutageBypass lets agents call the model provider directly while the gateway does not answer.
+	// OutageBypass tells agents that read it, such as the runner setup, they may skip a gateway that does not answer.
 	OutageBypass bool `json:"outage_bypass,omitempty"`
 }
 
