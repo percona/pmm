@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { alertSeverity } from '../alertSeverity';
 import { memberHost, pendingRestarts } from '../cluster-events';
 import { clusterDisplayName } from '../fleet-clusters-tab/FleetClustersTab.utils';
 import type { OmClusterRow, OmInventoryService } from '../types';
@@ -75,15 +76,6 @@ const SEVERITY_RANK: Record<AttentionSeverity, number> = {
   info: 2,
 };
 
-/** Alert labels and advisor enums name their levels differently; both map to three. */
-const toSeverity = (level: string | undefined): AttentionSeverity => {
-  const name = (level ?? '').toLowerCase().replace('severity_', '');
-  if (['emergency', 'alert', 'critical', 'error'].includes(name)) {
-    return 'critical';
-  }
-  return name === 'warning' ? 'warning' : 'info';
-};
-
 const bySeverity = <T extends { severity: AttentionSeverity }>(a: T, b: T) =>
   SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
 
@@ -118,7 +110,7 @@ export const clusterAlerts = (
     .map(({ fingerprint, startsAt, labels, annotations }) => ({
       id: fingerprint,
       title: annotations?.summary || labels.alertname || fingerprint,
-      severity: toSeverity(labels.severity),
+      severity: alertSeverity(labels.severity),
       entity:
         labels.service_name ||
         labels.node_name ||
@@ -158,7 +150,7 @@ export const currentRecommendations = (
       id: insight.id,
       title: insight.summary,
       description: insight.description,
-      severity: toSeverity(insight.severity),
+      severity: alertSeverity(insight.severity),
       entity: insight.service_name,
       readMoreUrl: insight.read_more_url || undefined,
     }))

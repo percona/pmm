@@ -16,3 +16,4 @@
  */
 
 export { FleetCard, FleetCardLine } from './FleetCard';
+export { SplitBar, type SplitSegment } from './SplitBar';

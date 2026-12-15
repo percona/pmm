@@ -52,6 +52,8 @@ const STATUS_RED: Record<string, number> = {
   'fleet-clusters-tab/components/cluster-version-cell/ClusterVersionCell.tsx': 1,
   // the members failing scans now, and those waiting for a restart
   'fleet-clusters-tab/components/fleet-events-card/FleetEventsCard.tsx': 2,
+  // the critical segment of the firing alerts' bar, and their count
+  'fleet-clusters-tab/components/fleet-alerts-card/FleetAlertsCard.constants.tsx': 2,
   // "N down", a service's "failing 3h", and its failure's short reason
   'FleetServicesTab.tsx': 3,
   // "N cannot be scanned", a failing node's row

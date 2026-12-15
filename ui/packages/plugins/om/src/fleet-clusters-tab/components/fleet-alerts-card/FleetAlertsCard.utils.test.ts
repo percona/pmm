@@ -75,7 +75,23 @@ describe('summarizeFiring', () => {
       fromTemplates: 2,
       custom: 1,
       lastHour: 0,
+      bySeverity: { critical: 0, warning: 0, info: 3 },
     });
+  });
+
+  it('splits the alerts by severity, with error as critical and no label as info', () => {
+    expect(
+      summarizeFiring(
+        [
+          alert({ service_id: 'id-p1', severity: 'critical' }),
+          alert({ service_id: 'id-p2', severity: 'error' }),
+          alert({ service_id: 'id-d1', severity: 'warning' }),
+          alert({ service_name: 'dev-1' }),
+        ],
+        ROWS,
+        NOW
+      ).bySeverity
+    ).toEqual({ critical: 2, warning: 1, info: 1 });
   });
 
   it('leaves out an alert on no om member', () => {

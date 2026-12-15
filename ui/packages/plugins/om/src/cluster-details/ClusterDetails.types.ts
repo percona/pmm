@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { AlertSeverity } from '../alertSeverity';
 import type { TimePoint } from '../metrics/grafanaQuery';
 import type { OmService } from '../types';
 
@@ -92,7 +93,7 @@ export interface MemberRow extends OmService {
 }
 
 /** How loud an alert or a failed advisor check is, worst first. */
-export type AttentionSeverity = 'critical' | 'warning' | 'info';
+export type AttentionSeverity = AlertSeverity;
 
 export interface ClusterAlert {
   id: string;

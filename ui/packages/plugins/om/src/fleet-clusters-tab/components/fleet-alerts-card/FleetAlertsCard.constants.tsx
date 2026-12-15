@@ -17,6 +17,7 @@
 
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
+import type { AlertSeverity } from '../../../alertSeverity';
 import { clusterPath } from '../../../constants';
 import type { OmClusterRow } from '../../../types';
 import { useOmBase } from '../../../useOmBase';
@@ -28,6 +29,19 @@ export const FIRED_ALERTS_PATH = '/alerting/status';
 export const ALERT_RULES_LIST_PATH = '/graph/alerting/list';
 
 export const ALERT_RULE_TEMPLATES_PATH = '/graph/alerting/alert-rule-templates';
+
+export const SEVERITY_COLOR: Record<AlertSeverity, string> = {
+  critical: 'error.main',
+  warning: 'warning.main',
+  info: 'info.main',
+};
+
+/** The count and bell take the worst severity firing; warning.main is too light on white. */
+export const FIRING_TONE: Record<AlertSeverity, string> = {
+  critical: 'error.main',
+  warning: 'warning.dark',
+  info: 'text.primary',
+};
 
 /** A cluster's name leading to its page; an unlabelled cluster still has one. */
 export const ClusterNameLink = ({ cluster }: { cluster: OmClusterRow }) => {
