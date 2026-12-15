@@ -27,7 +27,7 @@ jobs:
   test:
     name: Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
     env:
       PMM_URL: https://admin:admin@127.0.0.1
       PMM_SERVER_IMAGE: ${{ inputs.PMM_SERVER_IMAGE }}
@@ -100,7 +100,7 @@ jobs:
         shell: bash
         run: |
           # -p 1: api-tests/server/settings restarts Grafana, which breaks packages running alongside it
-          go test -count=1 -p 1 -v -timeout 40m ./api-tests/... \
+          go test -count=1 -p 1 -v -timeout 5m ./api-tests/... \
             -pmm.server-url="$PMM_URL/" -pmm.server-insecure-tls
 
       - name: Get PMM logs
