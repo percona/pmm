@@ -1,16 +1,28 @@
 # Security advisories
 
-This page gives the details of security vulnerabilities in PMM: the critical ones fixed in recent releases that need action from you, and the ones in third-party components that aren't fixed yet. Percona updates it with each release.
+Find out which vulnerabilities affect your PMM deployment and what to do. For [fixed critical vulnerabilities](#fixed-critical-vulnerabilities), upgrade PMM. For [open vulnerabilities in third-party components](#open-vulnerabilities-in-third-party-components), reduce your risk until a fix ships.
 
 **Last updated**: PMM 3.12.0, 16 December 2026. For the vulnerabilities that each release fixes, see its [release notes](../../release-notes/index.md).
 
-Changes in PMM 3.12.0:
+## Summary of advisories for PMM 3.12.0
 
-- New open findings: [zstd in Nomad](#zstd-decompression-denial-of-service-in-nomad-cve-2026-116591) and [OpenFGA in Grafana](#openfga-authorization-bypass-in-grafana-cve-2026-137181).
-- Grafana is no longer affected by the [JSON Web Key issue](#json-web-key-parsing-in-nomad-cve-2026-116587). Nomad still is.
-- The Grafana HTML parser issue, CVE-2026-78661, is fixed and no longer listed.
+These are the vulnerabilities that apply to PMM 3.12.0: the ones it doesn't fix yet, and the critical ones that recent releases fixed, which you get only by upgrading:
 
-## Critical vulnerabilities fixed in recent releases
+| Vulnerability | Affects | Status | What to do |
+|---|---|---|---|
+| [nginx HTTP/2 memory corruption](#nginx-http2-memory-corruption-cve-2026-123007-cve-2026-123633) | PMM Server 3.10.0 and earlier | Fixed in PMM 3.11.0 | Upgrade PMM Server |
+| [ClickHouse remote code execution](#clickhouse-remote-code-execution-cve-2026-116366) | PMM HA and external ClickHouse | Fixed in PMM 3.11.0 | Upgrade PMM or your ClickHouse |
+| [zstd decompression in Nomad](#zstd-decompression-denial-of-service-in-nomad-cve-2026-116591) | Nomad, if you turn it on | Open, new in PMM 3.12.0 | Leave Nomad off |
+| [OpenFGA authorization bypass in Nomad](#openfga-authorization-bypass-in-nomad-cve-2026-137181) | Nomad, if you turn it on | Open, new in PMM 3.12.0 | Leave Nomad off |
+| [JSON Web Key parsing in Nomad](#json-web-key-parsing-in-nomad-cve-2026-116587) | Nomad, if you turn it on | Open. Grafana is fixed in PMM 3.12.0 | Leave Nomad off |
+| [Grafana Tempo](#grafana-tempo-denial-of-service-and-information-disclosure-cve-2026-21728-and-cve-2026-28377) | Grafana, with a Tempo data source | Open | Update your Tempo service |
+| [Debian packages in PMM Extensions](#debian-packages-in-the-pmm-extensions-image) | The PMM Extensions image | Open | Limit access to PMM Extensions |
+
+PMM 3.12.0 also fixes the Grafana HTML parser issue, CVE-2026-78661, so it's no longer listed. See the [3.12.0 release notes](../../release-notes/3.12.0.md#security).
+
+## Fixed critical vulnerabilities
+
+Recent releases fixed these critical vulnerabilities. If you run an earlier version, upgrade to get the fix.
 
 ### nginx HTTP/2 memory corruption ([CVE-2026-123007](https://nvd.nist.gov/vuln/detail/CVE-2026-123007), [CVE-2026-123633](https://nvd.nist.gov/vuln/detail/CVE-2026-123633))
 
@@ -25,13 +37,13 @@ All PMM Server deployments of PMM 3.10.0 and earlier. The risk depends on who ca
 
 #### How to fix
 
-Upgrade to PMM 3.11.0 or later. It includes nginx 1.30.7, which has the fixes from the [nginx security advisories](https://nginx.org/en/security_advisories.html). Earlier versions installed nginx from the Oracle Linux packages, which didn't have these fixes yet, so for this release, PMM installs it from the nginx.org stable repository instead.
+Upgrade to PMM 3.11.0 or later. It includes nginx 1.30.7, which has the fixes from the [nginx security advisories](https://nginx.org/en/security_advisories.html). Earlier versions installed nginx from the Oracle Linux packages, which didn't have these fixes yet, so PMM now installs it from the nginx.org stable repository.
 
 How you upgrade depends on how you deploy PMM:
 
 - PMM Server on Docker, Podman, AWS or Kubernetes: [upgrade PMM Server](../../pmm-upgrade/index.md).
 - PMM HA cluster on PMM 3.10.0: [upgrade the `pmm-ha` Helm chart](../../pmm-upgrade/upgrade_helm_ha.md).
-- PMM HA cluster on PMM 3.9.1 or earlier: you can't upgrade this cluster, because PMM HA was a Tech Preview before PMM 3.10.0 and didn't support upgrades. Instead, [install a new PMM HA cluster](../../install-pmm/install-HA-clustered.md) with PMM 3.11.0. The new cluster starts without the monitoring data of the old one.
+- PMM HA cluster on PMM 3.9.1 or earlier: you can't upgrade this cluster, because PMM HA was a Tech Preview before PMM 3.10.0 and didn't support upgrades. Instead, [install a new PMM HA cluster](../../install-pmm/install-HA-clustered.md) with PMM 3.11.0 or later. The new cluster starts without the monitoring data of the old one.
 
 #### How to reduce risk
 
@@ -76,13 +88,13 @@ Nomad in PMM Server and PMM Client, with `github.com/go-jose/go-jose/v3` v3.0.5.
 
 A JSON Web Key with crafted RSA parameters can use excessive CPU while it's parsed, even before its signature is checked. Nomad uses `go-jose` in its identity code. [Nomad](../../reference/nomad.md) is turned off by default.
 
-#### Mitigating factors
+#### What you can do
 
 Leave Nomad turned off unless you need it. If you turn it on, allow access to it only from trusted networks.
 
-#### Remediation plan
+#### Fix status
 
-Nomad needs an upstream move away from `go-jose` v3, or a tested backport of the fix. Grafana was also affected until PMM 3.12.0.
+Nomad needs an upstream move away from `go-jose` v3, or a tested backport of the fix. Grafana is fixed in PMM 3.12.0.
 
 ### zstd decompression denial of service in Nomad ([CVE-2026-116591](https://nvd.nist.gov/vuln/detail/CVE-2026-116591))
 
@@ -94,11 +106,11 @@ Nomad in PMM Server and PMM Client, with `github.com/klauspost/compress` v1.20.1
 
 Crafted zstd-compressed input can cause a denial of service if it reaches the affected decompression code. [Nomad](../../reference/nomad.md) is turned off by default.
 
-#### Mitigating factors
+#### What you can do
 
 Leave Nomad turned off unless you need it. If you turn it on, allow access to it only from trusted networks.
 
-#### Remediation plan
+#### Fix status
 
 Nomad needs `github.com/klauspost/compress` v1.20.2 or later.
 
@@ -112,27 +124,31 @@ Grafana, with `github.com/grafana/tempo` v1.5.1-0.20260427112133-525d1bab07e0.
 
 Both vulnerabilities are in the Tempo backend: large queries can use unbounded memory, and the `/status/config` endpoint can expose a configured S3 encryption key. PMM doesn't run a Tempo backend, but its Grafana includes Tempo code for the client that connects to a Tempo data source.
 
-#### Mitigating factors
+#### What you can do
 
 If you connect Grafana to your own Tempo service, update it to Tempo 2.10.3 or later, which [fixes both vulnerabilities](https://grafana.com/security/security-advisories/).
 
-#### Remediation plan
+#### Fix status
 
-Percona hasn't yet confirmed that the affected Tempo code is absent or unreachable in PMM's Grafana build. Until then, treat these findings as potentially affecting PMM.
+Grafana 12.4.16 in PMM 3.12.0 doesn't include the fixed Tempo releases yet. Percona hasn't yet confirmed that the affected Tempo code is absent or unreachable in PMM's Grafana build. Until then, treat these findings as potentially affecting PMM.
 
-### OpenFGA authorization bypass in Grafana ([CVE-2026-137181](https://nvd.nist.gov/vuln/detail/CVE-2026-137181))
+### OpenFGA authorization bypass in Nomad ([CVE-2026-137181](https://nvd.nist.gov/vuln/detail/CVE-2026-137181))
 
 #### Affected component
 
-Grafana, with `github.com/openfga/openfga` v1.18.3. The fix is in v1.23.0.
+Nomad in PMM Server and PMM Client, with `github.com/openfga/openfga` v1.18.3. The fix is in v1.23.0.
 
 #### How this affects PMM
 
-In OpenFGA, request evaluation timeouts combined with query caching can grant access that should be denied. Grafana includes OpenFGA for authorization checks.
+In OpenFGA, request evaluation timeouts combined with query caching can grant access that should be denied. [Nomad](../../reference/nomad.md) is turned off by default.
 
-#### Remediation plan
+#### What you can do
 
-Percona hasn't yet confirmed whether PMM's Grafana build uses the affected OpenFGA code. Until then, treat this finding as potentially affecting PMM. Grafana needs `github.com/openfga/openfga` v1.23.0 or later.
+Leave Nomad turned off unless you need it. If you turn it on, allow access to it only from trusted networks.
+
+#### Fix status
+
+Nomad needs `github.com/openfga/openfga` v1.23.0 or later.
 
 ### Debian packages in the PMM Extensions image
 
@@ -153,9 +169,13 @@ The image doesn't include `systemd-homed` or `infocmp`, so CVE-2026-16742 and CV
 
 PMM Extensions runs as the non-root `extensions` user by default, which limits CVE-2026-54369. The other findings need PMM Extensions to use QUIC, open untrusted SQLite databases, or decompress untrusted data, which Percona hasn't confirmed.
 
-#### Remediation plan
+#### What you can do
 
-The PMM Extensions image will get the fixed packages as Debian releases them. A fixed zstd package, `1.5.7+dfsg-1+deb13u1`, is already available.
+Allow access to PMM Extensions only from trusted users and networks.
+
+#### Fix status
+
+The PMM Extensions image gets the fixed packages as Debian releases them. A fixed zstd package, `1.5.7+dfsg-1+deb13u1`, is already available.
 
 ## How to reduce risk
 
