@@ -2,34 +2,22 @@
 name: 'API Tests'
 
 on:
-  # NOTE: no action on `push` and `pull_request` since the API tests need to be run
-  # against a container that has the latest changes from your code. Therefore, the
-  # PMM_SERVER_IMAGE should either be the one from your feature build or the local
-  # devcontainer. One more scenario is when we want to run the API tests on dev-latest
-  # to see if the tests are in a good shape.
-  # That said, this workflow is mostly a convenience if you prefer Github to Jenkins.
-  # https://github.com/Percona-Lab/jenkins-pipelines/blob/master/pmm/pmm3-api-tests.groovy
+  # Runs the API tests of the branch picked in "Use workflow from" against PMM_SERVER_IMAGE,
+  # with pmm-managed replaced by a build of that branch, so no Feature Build is needed.
+  # Turn HOT_SWAP_MANAGED off to test an image as built, e.g. a Feature Build or a release.
+  # Jenkins counterpart: https://github.com/Percona-Lab/jenkins-pipelines/blob/master/pmm/pmm3-api-tests.groovy
 
   workflow_dispatch:
     inputs:
       PMM_SERVER_IMAGE:
-        description: "PMM Server image version"
-        default: "ghcr.io/percona/pmm:3-dev-container"
+        description: "PMM Server image"
+        default: "perconalab/pmm-server:3-dev-latest"
         required: true
         type: string
-
-  workflow_call:
-    inputs:
-      BRANCH:
-        description: "The branch to pull API tests from"
-        default: "main"
-        required: true
-        type: string
-      PMM_SERVER_IMAGE:
-        description: "PMM Server image version"
-        default: "ghcr.io/percona/pmm:3-dev-container"
-        required: true
-        type: string
+      HOT_SWAP_MANAGED:
+        description: "Replace pmm-managed in the image with a build of this branch"
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -40,14 +28,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PMM_URL: https://admin:admin@127.0.0.1
-      BRANCH: ${{ github.event.inputs.BRANCH || 'main' }}
-      PMM_SERVER_IMAGE: ${{ github.event.inputs.PMM_SERVER_IMAGE }}
+      PMM_SERVER_IMAGE: ${{ inputs.PMM_SERVER_IMAGE }}
 
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.BRANCH }}
+
+      - name: Setup Go
+        uses: ./.github/actions/setup-go
 
       - name: Login to docker.io registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -61,7 +49,7 @@ jobs:
           cat <<-EOF > compose.yml
           services:
             pmm-server:
-              image: ${{ env.PMM_SERVER_IMAGE }}
+              image: ${PMM_SERVER_IMAGE}
               container_name: pmm-server
               environment:
                 - PMM_DEBUG=1
@@ -77,10 +65,22 @@ jobs:
           # Run it and wait until it's healthy
           docker compose -f compose.yml up -d --wait --wait-timeout=100
 
-      - name: Build the test image
+      - name: Replace pmm-managed with a build of this branch
+        if: ${{ inputs.HOT_SWAP_MANAGED }}
         shell: bash
         run: |
-          make docker-build-image
+          # TestVersion needs a "3." prefix, and a shallow checkout has no tags for git describe
+          version="$(docker exec pmm-server pmm-managed --version 2>&1 | awk '/^Version:/ {split($2, v, "-"); print v[1]}')-$(git rev-parse --short HEAD)"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/pmm-managed" -ldflags "
+            -X github.com/percona/pmm/version.Version=$version
+            -X github.com/percona/pmm/version.PMMVersion=$version
+            -X github.com/percona/pmm/version.FullCommit=$(git rev-parse HEAD)
+            -X github.com/percona/pmm/version.Timestamp=$(date +%s)" ./managed/cmd/pmm-managed
+          docker exec pmm-server supervisorctl stop pmm-managed
+          docker cp "$RUNNER_TEMP/pmm-managed" pmm-server:/usr/sbin/pmm-managed
+          docker exec pmm-server supervisorctl start pmm-managed
+          timeout 120 bash -c 'until curl -skf https://127.0.0.1/v1/readyz >/dev/null; do sleep 2; done'
+          docker exec pmm-server pmm-managed --version
 
       - name: Check connectivity to PMM Server
         shell: bash
@@ -89,7 +89,9 @@ jobs:
       - name: Run API tests
         shell: bash
         run: |
-          PMM_SERVER_URL=${{env.PMM_URL}} make docker-run-tests
+          # -p 1: api-tests/server/settings restarts Grafana, which breaks packages running alongside it
+          go test -count=1 -p 1 -v -timeout 40m ./api-tests/... \
+            -pmm.server-url="$PMM_URL/" -pmm.server-insecure-tls
 
       - name: Get PMM logs
         if: ${{ failure() }}
