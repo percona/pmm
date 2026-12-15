@@ -28,7 +28,7 @@ checks:
               results.append ({
                   "summary": "{}_exec_mode is {}.".format(prefix, exec_mode),
                   "read_more": "https://percona.com/blog",
-                  "description": "The {}_exec_mode supresses the replication errors which can cause data discrepancies between primary and replica instances. It is recommended to review this setting.".format(prefix),
+                  "description": "The {}_exec_mode setting suppresses replication errors, which can make the replica's data differ from the primary. Set it to STRICT.".format(prefix),
                   "severity": "error",
                   "labels": {
                       "mysql_version": "{}".format(version),
@@ -40,7 +40,7 @@ checks:
               results.append ({
                   "summary": "{}_skip_errors is configured as {}.".format(prefix, skip_errors),
                   "read_more": "https://percona.com/blog",
-                  "description": "This option causes the replication SQL thread to continue replication when a statement returns any of the errors listed in the option value. Recommended setting is OFF.",
+                  "description": "The replica keeps replicating when a statement returns one of the listed errors, which can make its data differ from the primary. Set {}_skip_errors to OFF.".format(prefix),
                   "severity": "error",
                   "labels": {
                       "mysql_version": "{}".format(version),
