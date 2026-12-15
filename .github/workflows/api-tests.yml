@@ -27,6 +27,7 @@ jobs:
   test:
     name: Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       PMM_URL: https://admin:admin@127.0.0.1
       PMM_SERVER_IMAGE: ${{ inputs.PMM_SERVER_IMAGE }}
@@ -50,8 +51,12 @@ jobs:
         shell: bash
         run: |
           # TestVersion needs a "3." prefix, and a shallow checkout has no tags for git describe
-          version="$(docker run --rm --entrypoint /usr/sbin/pmm-managed "$PMM_SERVER_IMAGE" --version 2>&1 | awk '/^Version:/ {split($2, v, "-"); print v[1]}')-$(git rev-parse --short HEAD)"
+          out="$(docker run --rm --entrypoint /usr/sbin/pmm-managed "$PMM_SERVER_IMAGE" --version 2>&1)" || true
+          base="$(echo "$out" | awk '/^Version:/ {split($2, v, "-"); print v[1]}')"
+          [ -n "$base" ] || { echo "::error::could not read the pmm-managed version from $PMM_SERVER_IMAGE"; echo "$out"; exit 1; }
+          version="$base-$(git rev-parse --short HEAD)"
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/pmm-managed" -ldflags "
+            -X github.com/percona/pmm/version.ProjectName=pmm-managed
             -X github.com/percona/pmm/version.Version=$version
             -X github.com/percona/pmm/version.PMMVersion=$version
             -X github.com/percona/pmm/version.FullCommit=$(git rev-parse HEAD)
