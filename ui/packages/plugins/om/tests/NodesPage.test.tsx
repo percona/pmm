@@ -567,10 +567,9 @@ describe('NodesPage', () => {
     expect(shown()).toEqual(['sharded-cluster-shard01svr0']);
 
     // Every address holds a 0, but Address is hidden, so only the names count.
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'Search name or address' }),
-      { target: { value: '0' } }
-    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search name' }), {
+      target: { value: '0' },
+    });
     await waitFor(() =>
       expect(shown()).toEqual([
         'sharded-cluster-cfg01',
@@ -581,10 +580,9 @@ describe('NodesPage', () => {
     );
 
     // The only 9 in rs-node is in its node ID, which is not searched.
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'Search name or address' }),
-      { target: { value: '9' } }
-    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search name' }), {
+      target: { value: '9' },
+    });
     await waitFor(() => expect(shown()).toEqual([]));
 
     fireEvent.click(screen.getByRole('button', { name: 'Show/Hide columns' }));
@@ -607,10 +605,9 @@ describe('NodesPage', () => {
     selectRows('shard-01', 'shard01');
 
     fireEvent.click(screen.getByRole('button', { name: 'Show/Hide search' }));
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'Search name or address' }),
-      { target: { value: 'shard01' } }
-    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search name' }), {
+      target: { value: 'shard01' },
+    });
     await waitFor(() => expect(screen.queryByText('shard-01')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Scan selected' }));
 

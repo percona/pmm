@@ -738,9 +738,7 @@ export const FleetServicesTab = () => {
     // column", which the chooser in the toolbar already does.
     layoutMode: 'grid',
     enableColumnActions: false,
-    ...substringSearch<OmServiceInventoryRow>(
-      'Search service, node or endpoint'
-    ),
+    ...substringSearch<OmServiceInventoryRow>('Search service or node'),
     enablePagination: false,
     enableDensityToggle: false,
     // The short table cannot answer "tell me everything about this row", and the
