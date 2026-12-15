@@ -12,5 +12,6 @@ export const Messages = {
   moved: (name: string, position: number, count: number) =>
     `${name} moved to position ${position} of ${count}.`,
   removed: (name: string) => `${name} removed from ${SECTION}.`,
+  removeFailed: (name: string) => `Failed to remove ${name} from ${SECTION}`,
   empty: 'Click the star on a dashboard to add it here.',
 };

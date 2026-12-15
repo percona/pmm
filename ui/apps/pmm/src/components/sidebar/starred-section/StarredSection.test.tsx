@@ -10,6 +10,10 @@ import type { NavItem } from 'types/navigation.types';
 import { wrapWithRouter } from 'utils/testUtils';
 import StarredSection from './StarredSection';
 
+const { enqueueSnackbar } = vi.hoisted(() => ({ enqueueSnackbar: vi.fn() }));
+
+vi.mock('notistack', () => ({ enqueueSnackbar }));
+
 const ITEMS: NavItem[] = [
   { id: 'first', text: 'First', url: '/first' },
   { id: 'second', text: 'Second', url: '/second' },
@@ -20,7 +24,11 @@ const FOURTH: NavItem = { id: 'fourth', text: 'Fourth', url: '/fourth' };
 
 const section = (
   items = ITEMS,
-  { drawerOpen = true, onReorder = vi.fn(), onRemove = vi.fn() } = {}
+  {
+    drawerOpen = true,
+    onReorder = vi.fn(),
+    onRemove = vi.fn().mockResolvedValue(undefined),
+  } = {}
 ) => (
   <ThemeContextProvider themeOptions={pmmThemeOptions}>
     {wrapWithRouter(
@@ -323,7 +331,7 @@ describe('StarredSection', () => {
   });
 
   it('hands a removed entry on by its id, and announces it', () => {
-    const onRemove = vi.fn();
+    const onRemove = vi.fn().mockResolvedValue(undefined);
     render(section(ITEMS, { onRemove }));
     startEditing();
 
@@ -335,6 +343,24 @@ describe('StarredSection', () => {
     expect(
       screen.getByText('Second removed from Starred.')
     ).toBeInTheDocument();
+  });
+
+  it('shows an error when removing an entry fails', async () => {
+    render(
+      section(ITEMS, { onRemove: vi.fn().mockRejectedValue(new Error('down')) })
+    );
+    startEditing();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Second from Starred' })
+    );
+
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledExactlyOnceWith(
+        'Failed to remove Second from Starred',
+        { variant: 'error' }
+      )
+    );
   });
 
   it('moves the focus to the next remove button, or the one before at the end', async () => {

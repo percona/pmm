@@ -24,6 +24,7 @@ import { useTheme } from '@mui/material/styles';
 import visuallyHidden from '@mui/utils/visuallyHidden';
 import { StarIcon, Tooltip } from '@percona/peak-ui';
 import { NAV_SECTIONS } from 'contexts/navigation/navigation.constants';
+import { enqueueSnackbar } from 'notistack';
 import { type FC, type KeyboardEvent, useRef, useState } from 'react';
 import type { NavItem } from 'types/navigation.types';
 import { drawerTransition } from '../drawer/Drawer.styles';
@@ -56,7 +57,7 @@ const removeId = (item: NavItem) => `${item.id}-remove`;
 interface Props {
   items: NavItem[];
   onReorder: (ids: string[]) => void;
-  onRemove: (id: string) => void;
+  onRemove: (id: string) => Promise<void>;
   activeItem?: NavItem;
   drawerOpen: boolean;
   onItemClick?: () => void;
@@ -170,7 +171,11 @@ const StarredSection: FC<Props> = ({
     // After the last one, the toggle goes too, so the empty note takes it.
     const next = ordered[index + 1] ?? ordered[index - 1];
 
-    onRemove(item.id);
+    onRemove(item.id).catch(() =>
+      enqueueSnackbar(Messages.removeFailed(item.text ?? ''), {
+        variant: 'error',
+      })
+    );
     setAnnouncement(Messages.removed(item.text ?? ''));
 
     if (next) {

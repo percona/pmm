@@ -25,7 +25,7 @@ const StatefulNavigation = ({
         navTree,
         starred,
         reorderStarred: vi.fn(),
-        removeStarred: vi.fn(),
+        removeStarred: vi.fn().mockResolvedValue(undefined),
         navOpen,
         setNavOpen,
       }}

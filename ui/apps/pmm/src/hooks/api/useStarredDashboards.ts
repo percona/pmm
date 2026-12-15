@@ -7,7 +7,6 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { getStarredDashboards, unstarDashboard } from 'api/dashboards';
-import { enqueueSnackbar } from 'notistack';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { StarredDashboard } from 'types/dashboards.types';
 import { USER_INFO_QUERY_KEY, useUpdateUserInfo, useUserInfo } from './useUser';
@@ -53,16 +52,12 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
     // Quick moves reach the server in the order they were made.
     scope: { id: 'starred-dashboards-order' },
   });
-  const { mutate: unstar } = useMutation({
+  const { mutateAsync: unstar } = useMutation({
     mutationKey: UNSTAR_MUTATION_KEY,
     mutationFn: (uid: string) => unstarDashboard(uid),
     // Pending until the list without the dashboard is in, so it doesn't show
     // again meanwhile.
     onSuccess: () => refreshStarredDashboards(queryClient),
-    onError: () =>
-      enqueueSnackbar('Failed to remove the dashboard from Starred', {
-        variant: 'error',
-      }),
   });
   const unstarring = useMutationState({
     filters: { mutationKey: UNSTAR_MUTATION_KEY, status: 'pending' },

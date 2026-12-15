@@ -11,23 +11,16 @@ import {
 } from './useStarredDashboards';
 import { USER_INFO_QUERY_KEY } from './useUser';
 
-const {
-  getStarredDashboards,
-  unstarDashboard,
-  getUserInfo,
-  updateUserInfo,
-  enqueueSnackbar,
-} = vi.hoisted(() => ({
-  getStarredDashboards: vi.fn(),
-  unstarDashboard: vi.fn(),
-  getUserInfo: vi.fn(),
-  updateUserInfo: vi.fn(),
-  enqueueSnackbar: vi.fn(),
-}));
+const { getStarredDashboards, unstarDashboard, getUserInfo, updateUserInfo } =
+  vi.hoisted(() => ({
+    getStarredDashboards: vi.fn(),
+    unstarDashboard: vi.fn(),
+    getUserInfo: vi.fn(),
+    updateUserInfo: vi.fn(),
+  }));
 
 vi.mock('api/dashboards', () => ({ getStarredDashboards, unstarDashboard }));
 vi.mock('api/user', () => ({ getUserInfo, updateUserInfo }));
-vi.mock('notistack', () => ({ enqueueSnackbar }));
 
 const dashboard = (uid: string): StarredDashboard => ({
   uid,
@@ -259,7 +252,10 @@ describe('useOrderedStarredDashboards', () => {
         })
     );
 
-    act(() => result.current.unstar('b'));
+    let unstarring = Promise.resolve();
+    act(() => {
+      unstarring = result.current.unstar('b');
+    });
 
     await waitFor(() =>
       expect(uidsOf(result.current.dashboards)).toEqual(['a', 'c'])
@@ -279,6 +275,7 @@ describe('useOrderedStarredDashboards', () => {
         savedOrder('a', 'c')
       )
     );
+    await expect(unstarring).resolves.toBeUndefined();
   });
 
   it('puts a dashboard back in its place, unsaved, when unstarring it fails', async () => {
@@ -293,7 +290,12 @@ describe('useOrderedStarredDashboards', () => {
         })
     );
 
-    act(() => result.current.unstar('b'));
+    let unstarError: unknown;
+    act(() => {
+      result.current.unstar('b').catch((error: unknown) => {
+        unstarError = error;
+      });
+    });
     await waitFor(() =>
       expect(uidsOf(result.current.dashboards)).toEqual(['a', 'c'])
     );
@@ -305,10 +307,7 @@ describe('useOrderedStarredDashboards', () => {
     await waitFor(() =>
       expect(uidsOf(result.current.dashboards)).toEqual(['a', 'b', 'c'])
     );
-    expect(enqueueSnackbar).toHaveBeenCalledExactlyOnceWith(
-      'Failed to remove the dashboard from Starred',
-      { variant: 'error' }
-    );
+    expect(unstarError).toEqual(new Error('down'));
     expect(updateUserInfo).not.toHaveBeenCalled();
   });
 });
