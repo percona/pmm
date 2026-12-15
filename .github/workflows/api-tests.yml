@@ -3,8 +3,9 @@ name: 'API Tests'
 
 on:
   # Runs the API tests of the branch picked in "Use workflow from" against PMM_SERVER_IMAGE,
-  # with pmm-managed replaced by a build of that branch, so no Feature Build is needed.
-  # Turn HOT_SWAP_MANAGED off to test an image as built, e.g. a Feature Build or a release.
+  # with pmm-managed replaced by a build of that branch; everything else comes from the image.
+  # A change to another component, such as qan-api2, vmproxy or Grafana, needs a Feature Build:
+  # turn HOT_SWAP_MANAGED off to test an image as built.
   # Jenkins counterpart: https://github.com/Percona-Lab/jenkins-pipelines/blob/master/pmm/pmm3-api-tests.groovy
 
   workflow_dispatch:
@@ -44,7 +45,21 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
+      - name: Build pmm-managed from this branch
+        if: ${{ inputs.HOT_SWAP_MANAGED }}
+        shell: bash
+        run: |
+          # TestVersion needs a "3." prefix, and a shallow checkout has no tags for git describe
+          version="$(docker run --rm --entrypoint /usr/sbin/pmm-managed "$PMM_SERVER_IMAGE" --version 2>&1 | awk '/^Version:/ {split($2, v, "-"); print v[1]}')-$(git rev-parse --short HEAD)"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/pmm-managed" -ldflags "
+            -X github.com/percona/pmm/version.Version=$version
+            -X github.com/percona/pmm/version.PMMVersion=$version
+            -X github.com/percona/pmm/version.FullCommit=$(git rev-parse HEAD)
+            -X github.com/percona/pmm/version.Timestamp=$(date +%s)" ./managed/cmd/pmm-managed
+
       - name: Run PMM Server
+        env:
+          HOT_SWAP_MANAGED: ${{ inputs.HOT_SWAP_MANAGED }}
         run: |
           cat <<-EOF > compose.yml
           services:
@@ -62,24 +77,14 @@ jobs:
               name: pmm-data
           EOF
 
+          docker compose -f compose.yml create
+          # Before the first start, so the branch's code runs every migration on the fresh volume
+          if [ "$HOT_SWAP_MANAGED" = true ]; then
+            docker cp "$RUNNER_TEMP/pmm-managed" pmm-server:/usr/sbin/pmm-managed
+          fi
+
           # Run it and wait until it's healthy
           docker compose -f compose.yml up -d --wait --wait-timeout=100
-
-      - name: Replace pmm-managed with a build of this branch
-        if: ${{ inputs.HOT_SWAP_MANAGED }}
-        shell: bash
-        run: |
-          # TestVersion needs a "3." prefix, and a shallow checkout has no tags for git describe
-          version="$(docker exec pmm-server pmm-managed --version 2>&1 | awk '/^Version:/ {split($2, v, "-"); print v[1]}')-$(git rev-parse --short HEAD)"
-          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/pmm-managed" -ldflags "
-            -X github.com/percona/pmm/version.Version=$version
-            -X github.com/percona/pmm/version.PMMVersion=$version
-            -X github.com/percona/pmm/version.FullCommit=$(git rev-parse HEAD)
-            -X github.com/percona/pmm/version.Timestamp=$(date +%s)" ./managed/cmd/pmm-managed
-          docker exec pmm-server supervisorctl stop pmm-managed
-          docker cp "$RUNNER_TEMP/pmm-managed" pmm-server:/usr/sbin/pmm-managed
-          docker exec pmm-server supervisorctl start pmm-managed
-          timeout 120 bash -c 'until curl -skf https://127.0.0.1/v1/readyz >/dev/null; do sleep 2; done'
           docker exec pmm-server pmm-managed --version
 
       - name: Check connectivity to PMM Server
