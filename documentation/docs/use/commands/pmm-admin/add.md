@@ -287,7 +287,7 @@ You can turn on these collectors:
 
 | Collector | Adds metrics for |
 |-----------|------------------|
-| `long_running_transactions` | The number and age of long-running transactions |
+| `long_running_transactions` | The number of sessions that aren't idle |
 | `postmaster` | The start time of the PostgreSQL server |
 | `process_idle` | How long connections stay idle |
 | `stat_activity_autovacuum` | When each running autovacuum started |
@@ -356,7 +356,7 @@ The `wal` collector needs a superuser or a member of `pg_monitor`, which the [PM
       postgres-prod 192.168.1.30:5432 \
       --username=pmm \
       --password=pass \
-      --enable-collectors=long_running_transactions,stat_wal_receiver
+      --enable-collectors=wal,stat_io
     ```
 
 ## Add MongoDB
