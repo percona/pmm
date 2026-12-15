@@ -205,7 +205,7 @@ func (s *ManagementService) AddAzureDatabase(ctx context.Context, req *managemen
 		return nil, err
 	}
 	// As for RDS: PMM Server's own pmm-agent is scraped, others push, since HA scrapes no pull-mode Agents.
-	metricsMode, err := supportedMetricsMode(managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED, pmmAgentID)
+	metricsMode, err := supportedMetricsMode(s.db.WithContext(ctx), managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED, pmmAgentID)
 	if err != nil {
 		return nil, err
 	}

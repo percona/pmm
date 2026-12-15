@@ -469,6 +469,53 @@ func TestAgentHelpers(t *testing.T) {
 			tests.AssertGRPCError(t, pushNotAllowed, err)
 		})
 
+		t.Run("OtherPMMAgentOnPMMServerNode", func(t *testing.T) {
+			q, teardown := setup(t)
+			defer teardown(t)
+
+			// Another HA replica's own pmm-agent, and a second pmm-agent on the Node of a PMM Server
+			// installed before Nodes had the is_pmm_server_node flag.
+			for _, str := range []reform.Struct{
+				&models.Node{
+					NodeID:          "HA2",
+					NodeType:        models.ContainerNodeType,
+					NodeName:        "pmm-server-ha-2",
+					IsPMMServerNode: true,
+				},
+				&models.Agent{
+					AgentID:      "HA2-pmm-agent",
+					AgentType:    models.PMMAgentType,
+					RunsOnNodeID: new("HA2"),
+				},
+				&models.Agent{
+					AgentID:      "PS2-pmm-agent",
+					AgentType:    models.PMMAgentType,
+					RunsOnNodeID: new(models.PMMServerNodeID),
+				},
+			} {
+				require.NoError(t, q.Insert(str))
+			}
+			_, err := q.Exec("UPDATE nodes SET is_pmm_server_node = false WHERE node_id = $1", models.PMMServerNodeID)
+			require.NoError(t, err)
+
+			for _, pmmAgentID := range []string{"HA2-pmm-agent", "PS2-pmm-agent"} {
+				_, err = models.CreateAgent(q, models.MySQLdExporterType, &models.CreateAgentParams{
+					PMMAgentID:      pmmAgentID,
+					ServiceID:       "S1",
+					ExporterOptions: models.ExporterOptions{PushMetrics: true},
+				})
+				tests.AssertGRPCError(t, pushNotAllowed, err)
+			}
+
+			agent, err := models.CreateAgent(q, models.MySQLdExporterType, &models.CreateAgentParams{
+				PMMAgentID:      "A1",
+				ServiceID:       "S1",
+				ExporterOptions: models.ExporterOptions{PushMetrics: true},
+			})
+			require.NoError(t, err)
+			assert.True(t, agent.ExporterOptions.PushMetrics)
+		})
+
 		t.Run("CreateExternalExporter", func(t *testing.T) {
 			q, teardown := setup(t)
 			defer teardown(t)

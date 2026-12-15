@@ -161,6 +161,53 @@ func serviceAgents(t *testing.T, q *reform.Querier, serviceID string) map[models
 	return res
 }
 
+func TestAddServiceMetricsModeOnPMMServerNode(t *testing.T) {
+	ctx, s, m := setupUpdateService(t)
+
+	// Another HA replica's own pmm-agent.
+	for _, str := range []reform.Struct{
+		&models.Node{
+			NodeID:          "HA2",
+			NodeType:        models.ContainerNodeType,
+			NodeName:        "pmm-server-ha-2",
+			IsPMMServerNode: true,
+		},
+		&models.Agent{
+			AgentID:      "HA2-pmm-agent",
+			AgentType:    models.PMMAgentType,
+			RunsOnNodeID: new("HA2"),
+		},
+	} {
+		require.NoError(t, s.db.Insert(str))
+	}
+
+	addMySQL := func(serviceName string, mode managementv1.MetricsMode) (*managementv1.AddServiceResponse, error) {
+		return s.AddService(ctx, &managementv1.AddServiceRequest{
+			Service: &managementv1.AddServiceRequest_Mysql{Mysql: &managementv1.AddMySQLServiceParams{
+				NodeId:              "HA2",
+				PmmAgentId:          "HA2-pmm-agent",
+				ServiceName:         serviceName,
+				Address:             "127.0.0.1",
+				Port:                3306,
+				Username:            "root",
+				Password:            "root_pass",
+				SkipConnectionCheck: true,
+				MetricsMode:         mode,
+			}},
+		})
+	}
+
+	_, err := addMySQL("mysql-push", managementv1.MetricsMode_METRICS_MODE_PUSH)
+	tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "push metrics mode is not allowed for exporters running on pmm-server"), err)
+
+	m.state.On("RequestStateUpdate", ctx, "HA2-pmm-agent").Once()
+	m.vc.On("RequestSoftwareVersionsUpdate").Once()
+
+	resp, err := addMySQL("mysql-default", managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED)
+	require.NoError(t, err)
+	assert.False(t, resp.GetMysql().MysqldExporter.PushMetricsEnabled)
+}
+
 func TestUpdateService(t *testing.T) {
 	t.Run("ChangesOnlyPassedFields", func(t *testing.T) {
 		ctx, s, m := setupUpdateService(t)

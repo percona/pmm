@@ -818,7 +818,7 @@ func CreateNodeExporter(q *reform.Querier,
 	if err != nil {
 		return nil, err
 	}
-	err = checkPushMetricsAllowed(NodeExporterType, pmmAgentID, pushMetrics)
+	err = checkPushMetricsAllowed(q, NodeExporterType, pmmAgentID, pushMetrics)
 	if err != nil {
 		return nil, err
 	}
@@ -890,7 +890,7 @@ func CreateExternalExporter(q *reform.Querier, params *CreateExternalExporterPar
 		pmmAgentID = new(agentIDs[0].AgentID)
 		runsOnNodeID = nil
 	}
-	err = checkPushMetricsAllowed(ExternalExporterType, pointer.GetString(pmmAgentID), params.PushMetrics)
+	err = checkPushMetricsAllowed(q, ExternalExporterType, pointer.GetString(pmmAgentID), params.PushMetrics)
 	if err != nil {
 		return nil, err
 	}
@@ -1074,7 +1074,7 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		return nil, err
 	}
 
-	err = checkPushMetricsAllowed(agentType, params.PMMAgentID, params.ExporterOptions.PushMetrics)
+	err = checkPushMetricsAllowed(q, agentType, params.PMMAgentID, params.ExporterOptions.PushMetrics)
 	if err != nil {
 		return nil, err
 	}
@@ -1451,7 +1451,7 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 					return nil, fmt.Errorf("failed to update External exporterParams for PushMetrics: %w", err)
 				}
 			}
-			err = checkPushMetricsAllowed(row.AgentType, pointer.GetString(row.PMMAgentID), row.ExporterOptions.PushMetrics)
+			err = checkPushMetricsAllowed(q, row.AgentType, pointer.GetString(row.PMMAgentID), row.ExporterOptions.PushMetrics)
 			if err != nil {
 				return nil, err
 			}
@@ -1741,18 +1741,47 @@ func RemoveAgent(q *reform.Querier, id string, mode RemoveMode) (*Agent, error) 
 	return a, nil
 }
 
-// ErrPushMetricsOnPMMServer is returned for push metrics mode on an exporter of PMM Server's own pmm-agent.
+// ErrPushMetricsOnPMMServer is returned for push metrics mode on an exporter of a pmm-agent on a PMM Server Node.
 var ErrPushMetricsOnPMMServer = status.Error(codes.FailedPrecondition, "push metrics mode is not allowed for exporters running on pmm-server")
 
-// checkPushMetricsAllowed refuses push metrics mode for an exporter of PMM Server's own pmm-agent:
-// its scrape configs carry only pull mode exporters, so nothing would collect the exporter's metrics.
-func checkPushMetricsAllowed(agentType AgentType, pmmAgentID string, pushMetrics bool) error {
-	// With an external VictoriaMetrics, that pmm-agent runs a vmagent which pushes the scraped metrics.
-	if !pushMetrics || agentType == VMAgentType || pmmAgentID != PMMServerAgentID {
+// RunsOnPMMServerNode reports whether the pmm-agent runs on a PMM Server Node, as each PMM Server instance's own pmm-agent does.
+func RunsOnPMMServerNode(q *reform.Querier, pmmAgentID string) (bool, error) {
+	if pmmAgentID == PMMServerAgentID {
+		return true, nil
+	}
+
+	pmmAgent, err := FindAgentByID(q, pmmAgentID)
+	if err != nil {
+		return false, err
+	}
+
+	node, err := FindNodeByID(q, pointer.GetString(pmmAgent.RunsOnNodeID))
+	if err != nil {
+		return false, err
+	}
+
+	// The Node of a PMM Server installed before Nodes had the flag lacks it.
+	return node.NodeID == defaultPMMServerNodeID || node.IsPMMServerNode, nil
+}
+
+// checkPushMetricsAllowed refuses push metrics mode for an exporter of a pmm-agent on a PMM Server Node:
+// PMM Server scrapes those exporters itself, and its own pmm-agent has no vmagent that would collect pushed metrics.
+func checkPushMetricsAllowed(q *reform.Querier, agentType AgentType, pmmAgentID string, pushMetrics bool) error {
+	// With an external VictoriaMetrics, PMM Server's pmm-agent runs a vmagent which pushes the scraped metrics.
+	if !pushMetrics || agentType == VMAgentType {
 		return nil
 	}
 
-	return ErrPushMetricsOnPMMServer
+	onPMMServer, err := RunsOnPMMServerNode(q, pmmAgentID)
+	if err != nil {
+		return err
+	}
+
+	if onPMMServer {
+		return ErrPushMetricsOnPMMServer
+	}
+
+	return nil
 }
 
 // updateExternalExporterParams updates RunsOnNodeID and PMMAgentID params

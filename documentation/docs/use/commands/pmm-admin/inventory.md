@@ -305,7 +305,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--enable-diagnostic-data-histograms` | `mongodb-exporter` | Collect histogram bucket metrics from `getDiagnosticData`. |
     | `--disable-collectors` | `mongodb-exporter` | Comma-separated list of collectors to turn off. |
     | `--expose-exporter` | `mongodb-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
-    | `--push-metrics` | `mongodb-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `mongodb-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
     | `--connection-timeout` | `mongodb-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
     | `--agent-env-vars` | `mongodb-exporter` | Comma-separated list of environment variable names that `pmm-agent` passes to the exporter, for example `KRB5_KTNAME,KRB5_CONFIG`. The names replace the stored list, and an empty value removes it. See [Pass environment variables to the exporter](#pass-environment-variables-to-the-exporter). |
     | `--max-query-length` | `qan-mongodb-profiler-agent`, `qan-mongodb-mongolog-agent` | Maximum length of queries in Query Analytics. `-1` means no limit. If you never set it, PMM Server decides. |
@@ -326,7 +326,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tablestats-group-table-limit` | `mysqld-exporter` | If the instance has more tables than this, the exporter stops collecting per-table statistics. |
     | `--disable-collectors` | `mysqld-exporter` | Comma-separated list of collectors to turn off. |
     | `--expose-exporter` | `mysqld-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
-    | `--push-metrics` | `mysqld-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `mysqld-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
     | `--connection-timeout` | `mysqld-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
     | `--comments-parsing` | `qan-mysql-perfschema-agent`, `qan-mysql-slowlog-agent` | Turn parsing of query comments `on` or `off`. |
     | `--max-query-length` | `qan-mysql-perfschema-agent`, `qan-mysql-slowlog-agent` | Maximum length of queries in Query Analytics. `-1` means no limit. If you never set it, PMM Server decides. |
@@ -347,7 +347,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-key-file` | All | Path to the TLS key file. |
     | `--disable-collectors` | `postgres-exporter` | Comma-separated list of collectors to turn off. |
     | `--expose-exporter` | `postgres-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
-    | `--push-metrics` | `postgres-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `postgres-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
     | `--auto-discovery-limit` | `postgres-exporter` | If the instance has more databases than this, the exporter stops discovering databases automatically. |
     | `--max-exporter-connections` | `postgres-exporter` | Maximum number of connections that the exporter can open to PostgreSQL. |
     | `--connection-timeout` | `postgres-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
@@ -366,7 +366,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-skip-verify` | `proxysql-exporter` | Skip TLS certificate and hostname validation. |
     | `--disable-collectors` | `proxysql-exporter` | Comma-separated list of collectors to turn off. |
     | `--expose-exporter` | `proxysql-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
-    | `--push-metrics` | `proxysql-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `proxysql-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
     | `--connection-timeout` | `proxysql-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
 
 === "Valkey and Redis"
@@ -383,14 +383,14 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-key-file` | `valkey-exporter` | Path to the TLS key file. |
     | `--disable-collectors` | `valkey-exporter` | Comma-separated list of collectors to turn off. |
     | `--expose-exporter` | `valkey-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
-    | `--push-metrics` | `valkey-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `valkey-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
     | `--connection-timeout` | `valkey-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
 
 === "Node"
 
     | Flag | Agent types | Description |
     |------|-------------|-------------|
-    | `--push-metrics` | `node-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `node-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
     | `--expose-exporter` | `node-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--disable-collectors` | `node-exporter` | Comma-separated list of collectors to turn off. See [Disable collectors for node-exporter](#disable-collectors-for-node-exporter). |
 
@@ -402,7 +402,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--aws-secret-key` | `rds-exporter` | AWS secret key. |
     | `--disable-basic-metrics` | `rds-exporter` | Stop collecting CloudWatch basic metrics. |
     | `--disable-enhanced-metrics` | `rds-exporter` | Stop collecting Enhanced Monitoring metrics. |
-    | `--push-metrics` | `rds-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `rds-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
 
 === "Microsoft Azure"
 
@@ -413,7 +413,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--azure-tenant-id` | `azure-database-exporter` | Azure tenant ID. |
     | `--azure-subscription-id` | `azure-database-exporter` | Azure subscription ID. |
     | `--azure-resource-group` | `azure-database-exporter` | Azure resource group. |
-    | `--push-metrics` | `azure-database-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `azure-database-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
 
 === "External exporters"
 
@@ -423,7 +423,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--listen-port` | `external-exporter` | Port that the external exporter listens on. |
     | `--metrics-scheme` | `external-exporter` | Scheme of the metrics endpoint: `http` or `https`. |
     | `--metrics-path` | `external-exporter` | Path of the metrics endpoint, for example `/metrics`. |
-    | `--push-metrics` | `external-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents that run on its own pmm-agent (`pmm-server`). |
+    | `--push-metrics` | `external-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. PMM Server rejects this for agents whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). |
 
 ### Save changes without a connection check
 
@@ -648,7 +648,7 @@ The command returns a clear error message in these cases:
 - **Non-existent agent ID**: The specified agent ID does not exist in PMM inventory.
 - **Mismatched agent type**: The agent ID exists but belongs to a different agent type, for example a `qan-postgresql-pgstatmonitor-agent` ID used with the `qan-postgresql-pgstatements-agent` subcommand. The agent is left unchanged, and the error names both types: `Agent with ID <AGENT_ID> has type qan_postgresql_pgstatmonitor_agent, expected qan_postgresql_pgstatements_agent.`
 - **QAN for PMM Server's PostgreSQL set by an environment variable**: PMM Server was started with `PMM_ENABLE_INTERNAL_PG_QAN`, and the command tries to enable or disable the QAN agent of PMM Server's own PostgreSQL against that value, for example: `QAN for PMM's internal PostgreSQL server is set to false via an environment variable.` Other changes to that agent are accepted. To control this QAN agent from PMM, start PMM Server without the variable. See [Monitor PMM Server's internal PostgreSQL](../../qan/QAN-stored-metrics.md#monitor-pmm-servers-internal-postgresql).
-- **Push metrics on PMM Server's own pmm-agent**: The command turns on `--push-metrics` for an agent that runs on PMM Server's own pmm-agent (`pmm-server`). PMM Server pulls the metrics of these agents itself, so no changes are saved, and the error reads `push metrics mode is not allowed for exporters running on pmm-server`.
+- **Push metrics on a PMM Server node**: The command turns on `--push-metrics` for an agent whose pmm-agent runs on a PMM Server node, such as PMM Server's own pmm-agent (`pmm-server`). PMM Server pulls the metrics of these agents itself, so no changes are saved, and the error reads `push metrics mode is not allowed for exporters running on pmm-server`.
 - **Invalid flag value**: A flag receives a value outside its allowed range (e.g., an invalid log level).
 - **Invalid environment variable names**: A name passed with `--agent-env-vars` breaks the [naming rules](#naming-rules). This covers a malformed name (such as `NAME=value`, or an empty element such as `A,,B`), a reserved name (`MONGODB_URI` or a `PMM_AGENT_` name), more than 32 names, and a name longer than 256 characters. No changes are saved. API requests with such names fail with `InvalidArgument`.
 - **Connection check failure**: PMM could not validate the new connection-affecting settings (credentials, TLS) against the database. No changes are saved. If the database is intentionally unreachable (down, in maintenance, or you are setting a password PMM does not yet have), re-run the command with `--skip-connection-check`.
