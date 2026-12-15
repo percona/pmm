@@ -1,6 +1,6 @@
 # PMM data encryption
 
-Percona Monitoring and Management (PMM) encrypts the credentials it stores in its internal database: database access credentials, TLS client certificates and keys, cloud credentials and backup location secrets. See [What PMM encrypts](#what-pmm-encrypts) for the exact list.
+Percona Monitoring and Management (PMM) encrypts the credentials it stores in its internal database. These include database access credentials, TLS client certificates and keys, cloud credentials and backup location secrets. For the full list, see [What PMM encrypts](#what-pmm-encrypts).
 
 ## Default encryption
 
@@ -111,18 +111,11 @@ Before you upgrade:
 
 2. If PMM runs in [high availability mode](#ha-clusters-use-the-same-key-on-every-node), stop every node that runs the previous version before an upgraded node starts. Those nodes can't read the re-encrypted credentials, and would send unusable credentials to PMM Clients.
 
-    - With the [PMM HA Helm chart](../../pmm-upgrade/upgrade_helm_ha.md), stop the PMM Server pods before you run `helm upgrade`, instead of letting the chart upgrade them one at a time. PMM is unavailable until the first upgraded pod is ready:
-
-        ```sh
-        kubectl scale statefulset/pmm-ha -n pmm --replicas=0
-        kubectl wait --for=delete pod/pmm-ha-0 pod/pmm-ha-1 pod/pmm-ha-2 -n pmm --timeout=300s
-        ```
-
-        Then [run the upgrade](../../pmm-upgrade/upgrade_helm_ha.md#upgrade-pmm-ha-cluster) as usual. Helm sets the replica count back from your values, so all pods start with the new version.
+    - With the PMM HA Helm chart, [stop the PMM Server pods before you run `helm upgrade`](../../pmm-upgrade/upgrade_helm_ha.md#prerequisites), instead of letting the chart upgrade them one at a time.
 
     - With nodes that you set up with the [HA variables](../../install-pmm/install-pmm-server/deployment-options/docker/env_var.md#ha-variables), stop all PMM Server nodes, upgrade them, then start them.
 
-3. If you rotated the key with PMM 3.9.0 or earlier and then deleted `pmm-encryption_old.key` or moved it to offline storage, put it back next to the key file. For a custom key path, the file is `<name>_old.key`. PMM Server needs it to repair the credentials that the rotation corrupted.
+3. If you rotated the key with PMM 3.9.0 or earlier, check that the previous key is still next to the key file, as `pmm-encryption_old.key` or `<name>_old.key` for a custom key path. If you deleted it or moved it to offline storage, put it back. PMM Server needs it to repair the credentials that the rotation corrupted.
 
 ### Start the upgraded PMM Server
 
@@ -147,8 +140,8 @@ PMM Server writes the backup to `pmm-encryption-migration-backup-<timestamp>-<di
 PMM Server checks at every start that its encryption key is the key that the stored data was encrypted with, and that the stored credentials decrypt with it. It refuses to start, and changes nothing, in these cases:
 
 - The key file is missing, but the database contains data encrypted with the key. PMM Server doesn't generate a new key, because that would make the stored data unreadable.
-- The key file contains a different key. The error lists the affected credentials. PMM Server also stores a known value encrypted with the key, so it detects a different key even before any credentials are stored.
-- A stored credential doesn't decrypt even though the key is right. It is corrupted, or it was copied from another field. On a standalone server, it may also come from a database backup taken before the upgrade. The error lists the affected credentials.
+- The key file contains a different key. The error lists the affected credentials. PMM Server detects a different key even before any credentials are stored.
+- A stored credential doesn't decrypt even though the key is right, because it is corrupted or was copied from another field. On a standalone server, it may also come from a database backup taken before the upgrade. The error lists the affected credentials.
 
 If the key file is missing or different, restore the original key file, or point `PMM_ENCRYPTION_KEY_PATH` at it, and restart PMM Server. In [high availability mode](#ha-clusters-use-the-same-key-on-every-node), copy the key file from a node that works.
 
@@ -177,9 +170,9 @@ To start PMM Server without the lost key:
 
 4. Re-enter the credentials that the log lists:
 
-    - `agent <ID> <field>`: re-enter the credentials of the service that the agent monitors, or remove and re-add the service. PMM Server restores the credentials it monitors its own PostgreSQL database with, and doesn't list them.
+    - `agent <ID> <field>`: re-enter the credentials of the service that the agent monitors, or remove and re-add the service. PMM Server restores the credentials for its own PostgreSQL database itself, and doesn't list them.
     - `backup location <ID> s3_config`: go to **Backup > Storage locations**, edit the location, and enter its access key and secret key again.
-    - `OM bootstrap secret <run ID> <field>`: the users and keyfile of a replica set that [Operations for MongoDB](../../use/mongodb-operations.md) installs. PMM uses them only until the installation has registered the replica set's services, so they matter only for an installation that hadn't finished.
+    - `OM bootstrap secret <run ID> <field>`: the users and keyfile of a replica set that [Operations for MongoDB](../../use/mongodb-operations.md) installs. They matter only if that installation hadn't finished.
 
 5. Remove `PMM_ENCRYPTION_ACCEPT_KEY_LOSS` from the container configuration. The setting accepts the loss only for the key that it names, so a key file that is replaced later is refused again.
 
@@ -200,7 +193,7 @@ Skip this section if you use the default key path and default database settings.
 #### Custom key path
 
 - Make sure `PMM_ENCRYPTION_KEY_PATH` points to the current key, so the tool adds the new key to the keyset that PMM Server uses.
-- Make sure the `pmm` user (UID 1000) can write to the directory that contains the key file. Otherwise, the rotation fails with a `permission denied` error before it changes anything. Fix the permissions and run it again.
+- Make sure the `pmm` user, UID 1000, can write to the directory that contains the key file. Otherwise, the rotation fails with a `permission denied` error before it changes anything. Fix the permissions and run it again.
 
 #### Custom database credentials or SSL
 
@@ -219,7 +212,9 @@ To rotate the key:
     pmm-encryption-rotation
     ```
 
-    Add `--prune` to remove the retired keys from the keyset once the tool has verified that no stored data references them anymore. Migration backup files are encrypted with keys that pruning removes. While such files exist, the tool refuses `--prune` unless you also add `--migration-backup-key-saved`. That option confirms that you keep a copy of the current key file elsewhere.
+    Add `--prune` to remove the retired keys from the keyset, once the tool has checked that no stored data uses them.
+
+    Pruning also removes the keys that the migration backup files are encrypted with. While such files exist, add `--migration-backup-key-saved` as well, to confirm that you keep a copy of the current key file elsewhere. Otherwise, the tool refuses `--prune`.
 
 3. If you installed PMM Server with the [Helm chart](../../install-pmm/install-pmm-server/deployment-options/helm/index.md#manage-the-encryption-key), restart the pod so the chart updates its backup copy of the key:
 
@@ -266,7 +261,12 @@ If the tool exits with code `4`, PMM Server didn't finish re-encrypting the stor
 
 PMM versions before 3.9.1 contained a bug that corrupted certain credentials during key rotation: TLS certificates and keys and cloud credentials were encrypted more than once.
 
-When you upgrade from such a version, PMM Server repairs these credentials automatically. It uses the previous key that the rotation left next to the key file. After more than one such rotation, the key of the innermost layer is no longer available. PMM Server then logs a warning during the upgrade that names the affected agents. If you have that key, place it at the `_old.key` path from the warning and restart PMM Server. Otherwise, re-add the services as described in [Corrupted credentials after encryption key rotation](../../troubleshoot/upgrade_issues.md#corrupted-credentials-after-encryption-key-rotation).
+When you upgrade from such a version, PMM Server repairs these credentials automatically, with the previous key that the rotation left next to the key file.
+
+After more than one such rotation, the key of the innermost layer is no longer available. PMM Server then logs a warning during the upgrade that names the affected agents. To fix them:
+
+- if you have that key, place it at the `_old.key` path from the warning and restart PMM Server.
+- otherwise, [re-add the affected services](../../troubleshoot/upgrade_issues.md#corrupted-credentials-after-encryption-key-rotation).
 
 ## Related topics
 

@@ -35,7 +35,7 @@ To avoid losing data or a long outage, follow these steps before you upgrade:
 
 6. Keep all custom settings in your `values.yaml` file. Every upgrade resets settings applied with `kubectl patch`, without a warning.
 
-7. If you upgrade from PMM 3.11.0 or earlier, stop the PMM Server pods right before you run `helm upgrade`. The first start [re-encrypts the stored credentials](../admin/security/data_encryption.md#upgrade-from-pmm-3110-or-earlier), and pods that still run the earlier version can't read them. PMM is unavailable until the first upgraded pod is ready:
+7. If you upgrade from PMM 3.11.0 or earlier, stop the PMM Server pods right before you run `helm upgrade`. Pods that still run the earlier version can't read the [re-encrypted credentials](../admin/security/data_encryption.md#upgrade-from-pmm-3110-or-earlier). PMM is unavailable until the first upgraded pod is ready:
 
     ```sh
     kubectl scale statefulset/pmm-ha -n <namespace> --replicas=0
