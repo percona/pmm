@@ -31,14 +31,17 @@ import (
 // confirming kind awaits confirmation, else the start gate runs it; a stale report requests a rescan.
 func driveChecking(
 	ctx context.Context, db *reform.DB, op *models.OmOperation, kind OperationKind, checkSet CheckSet,
-	facts map[string]any, ages map[string]time.Duration, scanRequester ScanRequester, checks CheckProvider,
+	facts map[string]any, ages map[string]time.Duration, subjectFacts map[string]map[string]any, scanRequester ScanRequester, checks CheckProvider,
 ) (StartOutcome, error) {
-	if op.ClusterID == nil {
+	if op.ClusterID == nil && !kind.ClusterLess {
 		return "", errors.New("driver needs a cluster-scoped operation")
 	}
 	digest, err := computeReportDigest(checkSet, facts)
 	if err != nil {
 		return "", err
+	}
+	if staleOrMissing(checkSet, facts, ages) {
+		return requestRescan(op, scanRequester)
 	}
 	if op.ReportDigest != nil {
 		stale, err := reportStale(checkSet, *op.ReportDigest, facts, ages)
@@ -49,7 +52,7 @@ func driveChecking(
 			return requestRescan(op, scanRequester)
 		}
 	}
-	block := runBlockingRules(checkSet, CheckContext{ClusterID: *op.ClusterID, Facts: facts})
+	block := runBlockingRules(checkSet, CheckContext{ClusterID: clusterScope(op), Facts: facts, SubjectFacts: subjectFacts})
 	if block.Blocked {
 		return failChecking(ctx, db, op, block.Reason)
 	}
@@ -60,13 +63,16 @@ func driveChecking(
 	return startGate(ctx, db, op, models.OmOperationChecking, op.Version, nil, kind, lockSubjects(kind.LockSet(op)), recheck)
 }
 
-// recheckReadiness re-reads the operation's check inputs and reports whether readiness has drifted or
-// aged out since it was judged, so the start gate returns a stale plan to checking instead of starting.
+// recheckReadiness re-reads the operation's check inputs and reports whether readiness has drifted,
+// gone missing or aged out since it was judged, so the start gate returns a stale plan to checking.
 func recheckReadiness(ctx context.Context, checks CheckProvider, op *models.OmOperation, kind OperationKind) Recheck {
 	return func(*reform.TX) (bool, error) {
-		set, facts, ages, err := checks.CheckInputs(ctx, op, kind)
+		set, facts, ages, subjectFacts, err := checks.CheckInputs(ctx, op, kind)
 		if err != nil {
 			return false, err
+		}
+		if staleOrMissing(set, facts, ages) {
+			return true, nil
 		}
 		if op.ReportDigest != nil {
 			stale, err := reportStale(set, *op.ReportDigest, facts, ages)
@@ -77,8 +83,31 @@ func recheckReadiness(ctx context.Context, checks CheckProvider, op *models.OmOp
 				return true, nil
 			}
 		}
-		return runBlockingRules(set, CheckContext{ClusterID: *op.ClusterID, Facts: facts}).Blocked, nil
+		return runBlockingRules(set, CheckContext{ClusterID: clusterScope(op), Facts: facts, SubjectFacts: subjectFacts}).Blocked, nil
 	}
+}
+
+// staleOrMissing reports whether a fact the check set declares is absent or over its max age, so the
+// driver requests a fresh scan and stays checking instead of judging readiness on stale or missing input.
+func staleOrMissing(checkSet CheckSet, facts map[string]any, ages map[string]time.Duration) bool {
+	for _, declared := range checkSet.Facts {
+		_, present := facts[declared.Name]
+		if !present {
+			return true
+		}
+		if declared.MaxAge > 0 && ages[declared.Name] > declared.MaxAge {
+			return true
+		}
+	}
+	return false
+}
+
+// clusterScope returns an operation's cluster id, or the empty string for a cluster-less install.
+func clusterScope(op *models.OmOperation) string {
+	if op.ClusterID == nil {
+		return ""
+	}
+	return *op.ClusterID
 }
 
 // requestRescan issues a scan request for a stale or over-age report and leaves the operation

@@ -324,6 +324,8 @@ func (m *Cluster) validate(all bool) error {
 
 	// no validation rules for Health
 
+	// no validation rules for Managed
+
 	if m.Name != nil {
 		// no validation rules for Name
 	}
@@ -7034,7 +7036,7 @@ func (m *TriggerHostBootstrapResponse) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for RunId
+	// no validation rules for OperationId
 
 	// no validation rules for GeneratedAdminPassword
 
@@ -10134,6 +10136,10 @@ func (m *Operation) validate(all bool) error {
 
 	if m.CancelledBy != nil {
 		// no validation rules for CancelledBy
+	}
+
+	if m.BootstrapRunId != nil {
+		// no validation rules for BootstrapRunId
 	}
 
 	if len(errors) > 0 {

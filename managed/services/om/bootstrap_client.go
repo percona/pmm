@@ -65,6 +65,9 @@ type extensionsBootstrapRun struct {
 	RunSteps        []extensionsBootstrapStep         `json:"run_steps"`
 	Error           *string                           `json:"error"`
 	CancelRequested bool                              `json:"cancel_requested"`
+	Repo            string                            `json:"repo"`
+	Packages        []string                          `json:"packages"`
+	ControlUnit     string                            `json:"control_unit"`
 }
 
 type extensionsTriggerBootstrapRunRequest struct {
@@ -79,6 +82,9 @@ type extensionsTriggerBootstrapRunRequest struct {
 	BindIP          string                            `json:"bind_ip"`
 	MemberConfigs   map[string]extensionsMemberConfig `json:"member_configs,omitempty"`
 	CreateAdminUser bool                              `json:"create_admin_user,omitempty"`
+	// IdempotencyKey lets PMM Extensions de-duplicate a re-triggered run, so a re-probe that has not yet
+	// recorded the first run's id cannot start a second bootstrap of the same hosts.
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
 }
 
 // extensionsMemberConfig uses pointers so unset fields are omitted and om_bootstrap's defaults apply;

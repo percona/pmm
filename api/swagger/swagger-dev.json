@@ -38119,11 +38119,11 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "description": "TriggerHostBootstrapResponse acknowledges a planned bootstrap run, before any host is touched.",
+              "description": "TriggerHostBootstrapResponse acknowledges a managed install operation, before any host is touched.",
               "type": "object",
               "properties": {
-                "run_id": {
-                  "description": "The om_bootstrap run's id. Poll GetBootstrapRun for its progress.",
+                "operation_id": {
+                  "description": "The install operation's id. Poll GetOperation for its progress.",
                   "type": "string",
                   "x-order": 0
                 },
@@ -39444,6 +39444,12 @@
                           }
                         },
                         "x-order": 18
+                      },
+                      "bootstrap_run_id": {
+                        "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 19
                       }
                     }
                   },
@@ -39645,6 +39651,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -39939,6 +39951,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -40156,6 +40174,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -40379,6 +40403,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -40596,6 +40626,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -41262,6 +41298,11 @@
                                 "CLUSTER_HEALTH_UNSPECIFIED"
                               ],
                               "x-order": 4
+                            },
+                            "managed": {
+                              "description": "Whether Operations manages this cluster: at least one observed service is a live\nmember of a managed cluster record. A plain monitored cluster is false.",
+                              "type": "boolean",
+                              "x-order": 5
                             }
                           }
                         },

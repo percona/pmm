@@ -35,6 +35,19 @@ func (f *fakeExecutor) Run(context.Context, StepPlan, string) (StepResultKind, [
 	return f.result, []byte(`{"kind":"` + string(f.result) + `"}`), nil
 }
 
+// sequenceExecutor returns one result per Run call, so a test can drive a step from an inconclusive
+// result to a terminal one across ticks; the last result repeats once the sequence is spent.
+type sequenceExecutor struct {
+	results []StepResultKind
+	calls   int
+}
+
+func (e *sequenceExecutor) Run(context.Context, StepPlan, string) (StepResultKind, []byte, error) {
+	result := e.results[min(e.calls, len(e.results)-1)]
+	e.calls++
+	return result, []byte(`{}`), nil
+}
+
 func runningKind(onSucceeded *bool) OperationKind {
 	return OperationKind{
 		Kind: "test",
@@ -51,11 +64,65 @@ func runningKind(onSucceeded *bool) OperationKind {
 	}
 }
 
+// terminalKind is runningKind with an onTerminal hook that records it ran, for the rolled-back path.
+func terminalKind(onTerminal *bool) OperationKind {
+	kind := runningKind(new(bool))
+	kind.OnTerminal = func(_ *reform.TX, _ *models.OmOperation) error {
+		*onTerminal = true
+		return nil
+	}
+	return kind
+}
+
 func runningOp(t *testing.T, db *reform.DB, clusterID string) (string, int64) {
 	t.Helper()
 	op := opWithStatus(t, db.Querier, clusterID, models.OmOperationRunning)
 	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
 	return op.ID, acquireLease(t, db.Querier, "driver")
+}
+
+func TestDriveRunningReprobesAnInconclusiveStepToSuccess(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+	kind := runningKind(&ran)
+	executor := &sequenceExecutor{results: []StepResultKind{StepResultUnknown, StepResultOk}}
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome, "an inconclusive dispatch leaves the step pending")
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome, "the re-probe resolves the unknown step")
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationSucceeded, outcome)
+	assert.Equal(t, 2, executor.calls, "the step dispatched once and was re-probed once")
+	assert.Equal(t, 1, stepCount(t, db, opID), "the re-probe reused the step rather than opening a second")
+}
+
+func TestDriveRunningReprobesAnInconclusiveStepToFailure(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+	kind := runningKind(&ran)
+	executor := &sequenceExecutor{results: []StepResultKind{StepResultUnknown, StepResultFailed}}
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome)
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepFailed, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationFailed), status)
 }
 
 func TestDriveRunningDispatchesAndSucceeds(t *testing.T) {
@@ -240,6 +307,86 @@ func TestDriveRunningStepFailureFailsOperation(t *testing.T) {
 	require.NoError(t, db.QueryRow(
 		"SELECT count(*) FROM om_attention WHERE cluster_id = $1 AND reason = 'operation_failed' AND resolved_at IS NULL", clusterID).Scan(&active))
 	assert.Equal(t, 1, active)
+}
+
+func TestDriveRunningRolledBackRunRollsBackOperation(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	terminalRan := false
+	kind := terminalKind(&terminalRan)
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultRolledBack}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationRolledBack, outcome)
+
+	var status string
+	var finished bool
+	require.NoError(t, db.QueryRow("SELECT status, finished_at IS NOT NULL FROM om_operations WHERE id = $1", opID).Scan(&status, &finished))
+	assert.Equal(t, string(models.OmOperationRolledBack), status)
+	assert.True(t, finished, "a rolled-back operation is finished")
+	assert.True(t, terminalRan, "onTerminal compensated")
+	assert.Equal(t, 0, heldLocks(t, db, opID), "the rollback released the node locks")
+
+	var failed int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(*) FROM om_attention WHERE cluster_id = $1 AND reason = 'operation_failed' AND resolved_at IS NULL", clusterID).Scan(&failed))
+	assert.Equal(t, 0, failed, "a clean rollback raises no operation_failed attention")
+}
+
+func TestDriveRunningReprobeRolledBackRunRollsBackOperation(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	terminalRan := false
+	kind := terminalKind(&terminalRan)
+	executor := &sequenceExecutor{results: []StepResultKind{StepResultUnknown, StepResultRolledBack}}
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome)
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationRolledBack, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationRolledBack), status)
+	assert.True(t, terminalRan, "onTerminal compensated")
+	assert.Equal(t, 0, heldLocks(t, db, opID), "the rollback released the node locks")
+	assert.Equal(t, 1, stepCount(t, db, opID), "the re-probe reused the step rather than opening a second")
+}
+
+// resumableTerminalKind is a Resumable kind with an onTerminal hook, for the genuine-failure path:
+// a resumable failed keeps its locks and does not compensate, unlike a rolled_back.
+func resumableTerminalKind(onTerminal *bool) OperationKind {
+	kind := terminalKind(onTerminal)
+	kind.Resumable = true
+	return kind
+}
+
+func TestDriveRunningGenuineFailureKeepsLocksWithoutCompensating(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	terminalRan := false
+	kind := resumableTerminalKind(&terminalRan)
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultFailed}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepFailed, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationFailed), status, "a genuine failure parks a resumable op as failed, not rolled_back")
+	assert.False(t, terminalRan, "a resumable failed waits for Resume or Abandon; it does not run onTerminal")
+	assert.Positive(t, heldLocks(t, db, opID), "a resumable failed keeps its locks for Resume")
+
+	var failed int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(*) FROM om_attention WHERE cluster_id = $1 AND reason = 'operation_failed' AND resolved_at IS NULL", clusterID).Scan(&failed))
+	assert.Equal(t, 1, failed, "a genuine failure raises operation_failed attention")
 }
 
 func TestDriveRunningFencedByStaleEpoch(t *testing.T) {

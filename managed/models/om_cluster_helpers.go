@@ -16,6 +16,7 @@
 package models
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -93,4 +94,55 @@ func AppendClusterState(tx *reform.TX, clusterID string, schemaVersion int32, do
 	}
 
 	return state, nil
+}
+
+// LinkInstalledMemberByHost connects a live, not-yet-linked installed member to the PMM node, service
+// and exporter registered for its host; a run that recorded no such member links nothing.
+func LinkInstalledMemberByHost(q *reform.Querier, host, nodeID, serviceID, exporterAgentID string) error {
+	_, err := q.Exec(
+		"UPDATE om_cluster_members SET node_id = $1, service_id = NULLIF($2, ''), exporter_agent_id = NULLIF($3, '') "+
+			"WHERE host = $4 AND removed_at IS NULL AND node_id IS NULL",
+		nodeID, serviceID, exporterAgentID, host)
+	if err != nil {
+		return fmt.Errorf("failed to link the installed member on host %s: %w", host, err)
+	}
+	return nil
+}
+
+// InsertInstallMarker records the cluster-scoped kind=marker owned item (on_release=keep) carrying the
+// om_bootstrap run id, idempotent on the marker's stable id so a recovered success hook writes it once.
+func InsertInstallMarker(tx *reform.TX, markerID, clusterID, operationID, runID string) error {
+	spec, err := json.Marshal(map[string]string{"run_id": runID})
+	if err != nil {
+		return fmt.Errorf("failed to encode the install marker spec: %w", err)
+	}
+	_, err = tx.Exec(
+		"INSERT INTO om_owned_items "+
+			"(id, cluster_id, kind, natural_key, action, purpose, state, spec, on_release, created_by_operation, created_at, updated_at) "+
+			"VALUES ($1, $2, 'marker', 'install', 'created', 'install', 'present', $3, 'keep', $4, now(), now()) "+
+			"ON CONFLICT (id) DO NOTHING",
+		markerID, clusterID, spec, operationID)
+	if err != nil {
+		return fmt.Errorf("failed to insert the install marker: %w", err)
+	}
+	return nil
+}
+
+// ManagedMemberServiceIDs returns the PMM service ids of live members of a managed cluster, so the
+// observed topology can mark which of its clusters Operations manages.
+func ManagedMemberServiceIDs(q *reform.Querier) (map[string]bool, error) {
+	rows, err := q.SelectAllFrom(OmClusterMemberTable,
+		"WHERE removed_at IS NULL AND service_id IS NOT NULL "+
+			"AND cluster_id IN (SELECT id FROM om_clusters WHERE status = 'managed' AND removed_at IS NULL)")
+	if err != nil {
+		return nil, fmt.Errorf("failed to select managed member services: %w", err)
+	}
+	out := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		member := row.(*OmClusterMember) //nolint:forcetypeassert
+		if member.ServiceID != nil {
+			out[*member.ServiceID] = true
+		}
+	}
+	return out, nil
 }
