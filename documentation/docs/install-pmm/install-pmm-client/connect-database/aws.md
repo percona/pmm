@@ -129,7 +129,7 @@ You can also [use IAM roles in other ways](https://docs.aws.amazon.com/IAM/lates
 
 ## Assume an IAM role
 
-If you monitor Amazon RDS instances in a different AWS account, or your security policy doesn't allow long-lived access keys, PMM can assume an IAM role instead. 
+If you monitor Amazon RDS instances in a different AWS account, or your security policy doesn't allow long-lived access keys, PMM can assume an IAM role instead.
 
 You give PMM the role's ARN, and PMM assumes the role with the AWS identity of the machine it runs on, such as its EC2 instance profile. PMM refreshes the temporary credentials automatically and never stores an access key.
 
