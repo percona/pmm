@@ -978,7 +978,9 @@ type Cluster struct {
 	// member of a managed cluster record. A plain monitored cluster is false.
 	Managed bool `protobuf:"varint,6,opt,name=managed,proto3" json:"managed,omitempty"`
 	// The managed cluster's id (om_clusters.id), set only when managed; a managed-cluster read such as the backup summary keys off this, never off id.
-	OmClusterId   *string `protobuf:"bytes,7,opt,name=om_cluster_id,json=omClusterId,proto3,oneof" json:"om_cluster_id,omitempty"`
+	OmClusterId *string `protobuf:"bytes,7,opt,name=om_cluster_id,json=omClusterId,proto3,oneof" json:"om_cluster_id,omitempty"`
+	// The id of the project the managed cluster belongs to; unset for a monitored cluster.
+	ProjectId     *string `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1058,6 +1060,13 @@ func (x *Cluster) GetManaged() bool {
 func (x *Cluster) GetOmClusterId() string {
 	if x != nil && x.OmClusterId != nil {
 		return *x.OmClusterId
+	}
+	return ""
+}
+
+func (x *Cluster) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
 	}
 	return ""
 }
@@ -2376,6 +2385,8 @@ type InventoryService struct {
 	// om_cluster_id is. A node-view action offers Release only on a managed cluster and Import only
 	// on a monitored one, so it never offers what the backend would refuse.
 	ClusterStatus *string `protobuf:"bytes,19,opt,name=cluster_status,json=clusterStatus,proto3,oneof" json:"cluster_status,omitempty"`
+	// The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.
+	ProjectId     *string `protobuf:"bytes,20,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2539,6 +2550,13 @@ func (x *InventoryService) GetClusterKind() string {
 func (x *InventoryService) GetClusterStatus() string {
 	if x != nil && x.ClusterStatus != nil {
 		return *x.ClusterStatus
+	}
+	return ""
+}
+
+func (x *InventoryService) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
 	}
 	return ""
 }
@@ -9415,7 +9433,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\f_config_pathB\a\n" +
 	"\x05_argvB\x0e\n" +
 	"\f_observed_atB\r\n" +
-	"\v_last_up_at\"\x9a\x02\n" +
+	"\v_last_up_at\"\xcd\x02\n" +
 	"\aCluster\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x122\n" +
 	"\bservices\x18\x02 \x03(\v2\x16.om.v1.TopologyServiceR\bservices\x12\x0e\n" +
@@ -9423,9 +9441,12 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x04type\x18\x04 \x01(\x0e2\x12.om.v1.ClusterTypeR\x04type\x12,\n" +
 	"\x06health\x18\x05 \x01(\x0e2\x14.om.v1.ClusterHealthR\x06health\x12\x18\n" +
 	"\amanaged\x18\x06 \x01(\bR\amanaged\x12'\n" +
-	"\rom_cluster_id\x18\a \x01(\tH\x01R\vomClusterId\x88\x01\x01B\a\n" +
+	"\rom_cluster_id\x18\a \x01(\tH\x01R\vomClusterId\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"project_id\x18\b \x01(\tH\x02R\tprojectId\x88\x01\x01B\a\n" +
 	"\x05_nameB\x10\n" +
-	"\x0e_om_cluster_id\"f\n" +
+	"\x0e_om_cluster_idB\r\n" +
+	"\v_project_id\"f\n" +
 	"\vEnvironment\x12\x1e\n" +
 	"\benv_name\x18\x01 \x01(\tH\x00R\aenvName\x88\x01\x01\x12*\n" +
 	"\bclusters\x18\x02 \x03(\v2\x0e.om.v1.ClusterR\bclustersB\v\n" +
@@ -9533,7 +9554,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\vlast_run_id\x18\b \x01(\tH\x02R\tlastRunId\x88\x01\x01B\r\n" +
 	"\v_last_errorB\x12\n" +
 	"\x10_last_error_codeB\x0e\n" +
-	"\f_last_run_id\"\xdd\a\n" +
+	"\f_last_run_id\"\x90\b\n" +
 	"\x10InventoryService\x12\x1d\n" +
 	"\n" +
 	"service_id\x18\x01 \x01(\tR\tserviceId\x12\x17\n" +
@@ -9557,7 +9578,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"R\vomClusterId\x88\x01\x01\x12*\n" +
 	"\x0ecluster_origin\x18\x11 \x01(\tH\vR\rclusterOrigin\x88\x01\x01\x12&\n" +
 	"\fcluster_kind\x18\x12 \x01(\tH\fR\vclusterKind\x88\x01\x01\x12*\n" +
-	"\x0ecluster_status\x18\x13 \x01(\tH\rR\rclusterStatus\x88\x01\x01B\a\n" +
+	"\x0ecluster_status\x18\x13 \x01(\tH\rR\rclusterStatus\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"project_id\x18\x14 \x01(\tH\x0eR\tprojectId\x88\x01\x01B\a\n" +
 	"\x05_portB\a\n" +
 	"\x05_roleB\x14\n" +
 	"\x12_installed_versionB\x12\n" +
@@ -9571,7 +9594,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x0e_om_cluster_idB\x11\n" +
 	"\x0f_cluster_originB\x0f\n" +
 	"\r_cluster_kindB\x11\n" +
-	"\x0f_cluster_status\"\xf0\a\n" +
+	"\x0f_cluster_statusB\r\n" +
+	"\v_project_id\"\xf0\a\n" +
 	"\rInventoryHost\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
