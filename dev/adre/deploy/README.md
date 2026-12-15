@@ -1,7 +1,7 @@
 # PMM Assistant prototype — install
 
 Try the PMM Assistant prototype (AI chat over your PMM data, Investigations and the Logs page) on a Linux test
-machine with one script. It is a prototype build based on PMM 3.10, not a PMM release, so please use a test machine.
+machine with one script. It is a prototype build based on PMM 3.11, not a PMM release, so please use a test machine.
 
 ## Quick start
 
@@ -58,8 +58,8 @@ with the prototype image, the same data volume and ports, and what is missing:
 
 Do that, then run `bash install.sh --existing-server` again.
 
-The prototype is based on PMM 3.10, so the server must run PMM 3.10.x or older: the script stops for a later release
-(such as `percona/pmm-server:3` once it is 3.11), whose data the prototype cannot read. Switching a stock PMM's data
+The prototype is based on PMM 3.11, so the server must run PMM 3.11.x or older: the script stops for a later release
+(such as `percona/pmm-server:3` once it is 3.12), whose data the prototype cannot read. Switching a stock PMM's data
 to the prototype image is one-way: going back to stock PMM or upgrading to a later official release is not supported.
 Use a test server, or back up its data volume first.
 
@@ -87,8 +87,9 @@ group them into patterns. PMM Server's own logs are collected automatically.
 Download `install.sh` again and re-run it (it remembers `--existing-server`). A new install moves PMM Server to the
 build the script names and keeps its data. With `--existing-server`, the script says when a newer build exists;
 recreate the container from that image with the same options. A `PMM_IMAGE` line in `.env` pins the build; remove
-it to follow updates. A build that moves to a new PMM release (as the 3.9 to 3.10 move did) needs a new server;
-its announcement says so.
+it to follow updates. A build that moves to a new PMM release (as the 3.9 to 3.10 and 3.10 to 3.11 moves did) needs
+new data: the script stops instead of moving PMM Server, and with `--existing-server` it says not to recreate the
+container on the same data volume. Remove the container and its data volume, then install again.
 
 ### Remove
 
@@ -116,7 +117,7 @@ except that it creates the config directory (`./holmes-config`) it asks you to m
 password.
 
 - **Stops with an error** when the container is missing or stopped, the password is wrong, a `holmesgpt`
-  container installed from another directory exists, or a stock server runs a PMM release later than 3.10.
+  container installed from another directory exists, or a stock server runs a PMM release later than 3.11.
 - **Asks for a recreate** (exit code 2) when the container lacks something only set when a container is created:
   an image with the Assistant (a stock PMM server is switched to `PMM_IMAGE`; that move is one-way, because the
   prototype adds its own database changes, so going back to stock PMM or upgrading to a later official release is

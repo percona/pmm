@@ -52,9 +52,9 @@ if [ -n "$EXISTING" ] && [ -z "$REMOVE" ] && [ -z "${PMM_ADMIN_PASSWORD:-}" ]; t
 fi
 # The images this version installs: a new build changes DEFAULT_PMM_IMAGE here and nowhere else. Fully qualified, so
 # Podman never asks which registry a short name means.
-DEFAULT_PMM_IMAGE=docker.io/perconalab/pmm-server-fb:PR-4259-19150b4
+DEFAULT_PMM_IMAGE=docker.io/perconalab/pmm-server-fb:PR-4259-4e35308
 # The PMM release that build is based on; it cannot take the data of a later release.
-BASE_VERSION=3.10
+BASE_VERSION=3.11
 PMM_IMAGE="${PMM_IMAGE:-$DEFAULT_PMM_IMAGE}"
 HOLMES_IMAGE="${HOLMES_IMAGE:-docker.io/robustadev/holmes:0.45.0}"
 RENDERER_IMAGE="${RENDERER_IMAGE:-docker.io/grafana/grafana-image-renderer:latest}"
@@ -123,6 +123,23 @@ owner_dir() {
     '{{index .Config.Labels "pmm-assistant.dir"}}{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$1" 2>/dev/null
 }
 mine() { [ "$(owner_dir "$1")" = "$(pwd)" ]; }
+
+# Succeeds when running PMM Server $1 holds Assistant tables without PMM 3.11's agents.connection_id: the database of a
+# build before the 3.11 base, whose numbered migrations this build would partly skip and partly repeat.
+old_prototype_data() {
+  local q="SELECT count(*) FROM information_schema.tables WHERE table_name = 'log_parser_presets' AND NOT EXISTS
+    (SELECT 1 FROM information_schema.columns WHERE table_name = 'agents' AND column_name = 'connection_id')"
+  [ "$($DOCKER exec "$1" psql -U pmm-managed -d pmm-managed -tAc "$q" 2>/dev/null)" = 1 ]
+}
+
+# Stops when container $1, which runs $2, holds data from a build before the 3.11 base.
+refuse_old_prototype_data() {
+  old_prototype_data "$1" || return 0
+  echo "ERROR: '$1' runs $2, an earlier PMM Assistant build whose database this build ($PMM_IMAGE)"
+  echo "       cannot take. Keep the earlier build with PMM_IMAGE=$2 in ./.env, or start over on new data:"
+  echo "       remove the container and its data volume, then run this script again. Nothing was changed."
+  exit 1
+}
 
 # Succeeds, printing where it comes from, when container $1 exists but this directory did not start it.
 managed_elsewhere() {
@@ -265,7 +282,12 @@ check_existing_server() {
     case $(curl -ks -o /dev/null -w '%{http_code}' -u "admin:$PMM_ADMIN_PASSWORD" "$PMM_LOCAL/v1/adre/settings") in
       200)
         image=$($DOCKER container inspect -f '{{.Config.Image}}' "$c")
-        if [ "$(image_key "$image")" != "$(image_key "$PMM_IMAGE")" ]; then
+        if [ "$(image_key "$image")" = "$(image_key "$PMM_IMAGE")" ]; then
+          :
+        elif old_prototype_data "$c"; then
+          echo "         NOTE: '$c' runs $image, an earlier build whose database $PMM_IMAGE cannot take: do not"
+          echo "         recreate '$c' from it on the same data volume. To move, install the new build on new data."
+        else
           echo "         NOTE: '$c' runs $image; this script's build is $PMM_IMAGE. To move to it, recreate '$c'"
           echo "         from that image with the same options (data in the volume is kept)."
         fi ;;
@@ -415,6 +437,10 @@ else
   if where=$(managed_elsewhere pmm-server); then
     echo "ERROR: a pmm-server container from $where exists. To add HolmesGPT and the renderer next to it, run:"
     echo "       bash install.sh --existing-server"; exit 1
+  fi
+  if mine pmm-server; then
+    image=$($DOCKER container inspect -f '{{.Config.Image}}' pmm-server)
+    [ "$(image_key "$image")" = "$(image_key "$PMM_IMAGE")" ] || refuse_old_prototype_data pmm-server "$image"
   fi
   for c in holmesgpt grafana-image-renderer; do
     if where=$(managed_elsewhere "$c"); then
