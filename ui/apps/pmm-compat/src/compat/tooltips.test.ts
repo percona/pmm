@@ -64,6 +64,31 @@ describe('applyInvertedTooltipStyles', () => {
     );
   });
 
+  it('gives the time picker timezone line the tooltip theme colours', () => {
+    // Grafana's TimePickerTooltip colours these with the page theme
+    const globals = document.createElement('style');
+    globals.textContent = `.utc { color: ${dark.v1.palette.orange}; } .description { color: ${dark.colors.text.secondary}; }`;
+    document.head.appendChild(globals);
+    applyInvertedTooltipStyles(dark);
+
+    const tooltip = document.createElement('div');
+    tooltip.setAttribute('role', 'tooltip');
+    tooltip.dataset.testid = 'data-testid tooltip';
+    const range = document.createElement('div');
+    range.className = 'text-center';
+    const zone = document.createElement('div');
+    const utc = document.createElement('span');
+    utc.className = 'utc';
+    const description = document.createElement('div');
+    description.className = 'description';
+    zone.append(utc, description);
+    tooltip.append(range, zone);
+    document.body.appendChild(tooltip);
+
+    expect(getComputedStyle(utc).color).toBe('rgb(181, 81, 13)');
+    expect(getComputedStyle(description).color).toBe('rgba(36, 41, 46, 0.75)');
+  });
+
   it('keeps markdown links readable inside the tooltip', () => {
     // Grafana's global element styles colour markdown links with the page theme
     const globals = document.createElement('style');

@@ -11,6 +11,8 @@ export const getInvertedTooltipCss = (theme: GrafanaTheme2): string => {
     colors: { mode: theme.isDark ? 'light' : 'dark' },
   });
   const { background, text } = inverted.components.tooltip;
+  // The time picker tooltip's timezone line, which Grafana colours with the page theme
+  const timeZone = `${tip} > .text-center + div`;
 
   return `
     ${tip} {
@@ -37,6 +39,14 @@ export const getInvertedTooltipCss = (theme: GrafanaTheme2): string => {
       background-color: ${inverted.colors.background.primary};
       border-color: ${inverted.colors.border.medium};
       color: ${inverted.colors.text.primary};
+    }
+
+    ${timeZone} > span {
+      color: ${inverted.colors.warning.text};
+    }
+
+    ${timeZone} > div {
+      color: ${inverted.colors.text.secondary};
     }
   `;
 };

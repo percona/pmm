@@ -12,8 +12,11 @@ export const Highlight = ({ children, className, language }: HighlightProps) => 
 
   return (
     <PrismHighlight code={children} language={language} theme={prismTheme}>
-      {({ tokens, getLineProps, getTokenProps }) => (
-        <pre data-testid="highlight-pre" className={cx(className, styles.highlightWrapper)}>
+      {({
+        style, tokens, getLineProps, getTokenProps,
+      }) => (
+        // Plain tokens carry no colour, so without this they take Grafana's page-theme pre colour
+        <pre data-testid="highlight-pre" className={cx(className, styles.highlightWrapper)} style={{ color: style.color }}>
           <code data-testid="highlight-code" className={`language-${language}`}>
             {/* Lines are joined with real newlines so the text copies exactly as given */}
             {tokens.map((line, lineIndex) => (

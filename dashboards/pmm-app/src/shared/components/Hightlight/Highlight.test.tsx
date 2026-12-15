@@ -19,7 +19,7 @@ describe('Highlight::', () => {
   it('follows the dark theme', () => {
     render(<Highlight language="sql">SELECT &apos;abc&apos;</Highlight>);
 
-    expect(screen.getByTestId('highlight-pre')).toHaveStyle({ backgroundColor: '#181b1f' });
+    expect(screen.getByTestId('highlight-pre')).toHaveStyle({ backgroundColor: '#181b1f', color: '#f8f8f2' });
     expect(screen.getByText('SELECT')).toHaveStyle({ color: '#66d9ef' });
     expect(screen.getByText('\'abc\'')).toHaveStyle({ color: '#a6e22e' });
   });
@@ -31,7 +31,7 @@ describe('Highlight::', () => {
       </ThemeContext.Provider>,
     );
 
-    expect(screen.getByTestId('highlight-pre')).toHaveStyle({ backgroundColor: '#ffffff' });
+    expect(screen.getByTestId('highlight-pre')).toHaveStyle({ backgroundColor: '#ffffff', color: '#403f53' });
     expect(screen.getByText('SELECT')).toHaveStyle({ color: 'rgb(12, 150, 155)' });
     expect(screen.getByText('\'abc\'')).toHaveStyle({ color: 'rgb(72, 118, 214)' });
   });
