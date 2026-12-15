@@ -1,9 +1,7 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Chip, Tooltip } from '@percona/peak-ui';
@@ -162,44 +160,6 @@ const Form: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
             )}
           </Stack>
         </form>
-        <Box sx={{ mt: 3, maxWidth: 560 }} data-testid="ai-gateway-bypass">
-          <FormControlLabel
-            control={
-              <Switch
-                checked={g.outageBypass}
-                disabled={!isAdmin || isPending}
-                onChange={(e) => {
-                  const on = e.target.checked;
-                  mutate(
-                    { gateway: { outageBypass: on } },
-                    {
-                      onSuccess: () =>
-                        enqueueSnackbar(
-                          on ? G.outageBypassOn : G.outageBypassOff,
-                          { variant: 'success' }
-                        ),
-                      onError: (err) =>
-                        enqueueSnackbar(governanceErrorMessage(err), {
-                          variant: 'error',
-                        }),
-                    }
-                  );
-                }}
-                slotProps={{
-                  input: {
-                    'data-testid': 'ai-gateway-bypass-switch',
-                  } as object,
-                }}
-              />
-            }
-            label={
-              <Typography sx={{ fontWeight: 600 }}>{G.outageBypass}</Typography>
-            }
-          />
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-            {G.outageBypassHelp}
-          </Typography>
-        </Box>
       </Section>
       <Section title={G.status} testId="ai-gateway-status">
         <Stack sx={{ gap: 2 }}>

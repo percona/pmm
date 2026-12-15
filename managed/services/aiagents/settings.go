@@ -134,7 +134,7 @@ func (s *Service) gatewaySection(ctx context.Context) map[string]any {
 	view := map[string]any{
 		"kind": "litellm", "url": url, "public_url": gs.PublicURL, "admin_key_set": key != "", "source": source,
 		"agent_urls": map[string]string{"internal": internal, "public": public}, "needed_models": s.neededModels(),
-		"changed_at": nil, "outage_bypass": gs.OutageBypass,
+		"changed_at": nil,
 	}
 	if gs.ChangedAt > 0 {
 		view["changed_at"] = rfc3339(unixTime(gs.ChangedAt))
@@ -272,12 +272,6 @@ type gatewayUpdate struct {
 	AdminKey  *string `json:"admin_key"`
 	MasterKey *string `json:"master_key"`
 	PublicURL *string `json:"public_url"`
-	// OutageBypass alone changes nothing else, so it never moves an environment-set gateway into the settings.
-	OutageBypass *bool `json:"outage_bypass"`
-}
-
-func (u *gatewayUpdate) onlyOutageBypass() bool {
-	return u.URL == nil && u.AdminKey == nil && u.MasterKey == nil && u.PublicURL == nil
 }
 
 type exportUpdate struct {
@@ -533,48 +527,12 @@ func (s *Service) moveAssistant(ctx context.Context, r *http.Request, oldURL, ur
 	return moved
 }
 
-// setOutageBypass turns on or off the direct path to the model provider for when the gateway does not answer.
-func (s *Service) setOutageBypass(actor string, on bool) error {
-	s.mu.RLock()
-	gs := s.settings
-	s.mu.RUnlock()
-	if gs.OutageBypass == on {
-		return nil
-	}
-	gs.OutageBypass = on
-	err := models.SetAIAgentSetting(s.db.Querier, gatewaySetting, gs)
-	if err != nil {
-		return err
-	}
-	s.mu.Lock()
-	s.settings = gs
-	s.mu.Unlock()
-	s.audit(actor, "*", "gateway.outage_bypass", "", "ok", map[string]any{"enabled": on})
-	return nil
-}
-
-// outageBypass says whether agents may call the model provider directly while the gateway does not answer.
-func (s *Service) outageBypass() bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.settings.OutageBypass
-}
-
 // changeGateway points PMM at another gateway, or changes its key or public URL. A new URL or key is checked first;
 // agents then get keys on the new gateway, and the old one keeps none, so only one gateway serves the agents.
 func (s *Service) changeGateway(ctx context.Context, r *http.Request, actor string, u *gatewayUpdate) error {
-	if u.onlyOutageBypass() {
-		if u.OutageBypass == nil {
-			return nil
-		}
-		return s.setOutageBypass(actor, *u.OutageBypass)
-	}
 	s.mu.RLock()
-	oldPublic, bypass := s.settings.PublicURL, s.settings.OutageBypass
+	oldPublic := s.settings.PublicURL
 	s.mu.RUnlock()
-	if u.OutageBypass != nil {
-		bypass = *u.OutageBypass
-	}
 	oldURL, oldKey := s.activeGateway()
 	t, err := resolveGatewayUpdate(oldURL, oldKey, oldPublic, u)
 	if err != nil {
@@ -598,7 +556,7 @@ func (s *Service) changeGateway(ctx context.Context, r *http.Request, actor stri
 			return err
 		}
 	}
-	gs := GatewaySettings{URL: t.url, PublicURL: t.public, ChangedAt: epoch(time.Now()), OutageBypass: bypass}
+	gs := GatewaySettings{URL: t.url, PublicURL: t.public, ChangedAt: epoch(time.Now())}
 	if t.url != "" {
 		gs.MasterKey, err = models.EncryptAIAgentSecret("gateway.master_key", t.key)
 		if err != nil {
@@ -624,7 +582,7 @@ func (s *Service) changeGateway(ctx context.Context, r *http.Request, actor stri
 	}
 	go s.ensureAllKeys(ctx)
 	s.audit(actor, "*", "gateway.change", "", "ok", map[string]any{ //nolint:contextcheck
-		"url": url, "public_url": t.public, "models": ms, "assistant_models": moved, "outage_bypass": bypass,
+		"url": url, "public_url": t.public, "models": ms, "assistant_models": moved,
 	})
 	return nil
 }

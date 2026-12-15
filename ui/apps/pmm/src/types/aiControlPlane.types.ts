@@ -131,8 +131,6 @@ export interface ControlPlaneSettings {
     /** Models the agents PMM knows use. */
     neededModels: string[];
     changedAt: number | null;
-    /** Agents may call the model provider directly while the gateway does not answer. */
-    outageBypass: boolean;
     reachable: boolean;
     /** Models the gateway names in its config. */
     models: string[];
@@ -154,12 +152,7 @@ export interface ControlPlaneSettings {
 
 /** A partial update; a secret is sent only when it is set, and never read back. */
 export interface ControlPlaneSettingsUpdate {
-  gateway?: {
-    url?: string;
-    adminKey?: string;
-    publicUrl?: string;
-    outageBypass?: boolean;
-  };
+  gateway?: { url?: string; adminKey?: string; publicUrl?: string };
   content?: Partial<ControlPlaneSettings['content']>;
   export?: Partial<Omit<ControlPlaneSettings['export'], 'tokenSet'>> & {
     token?: string;

@@ -90,7 +90,6 @@ interface RawSettings {
     agent_urls?: { internal?: string; public?: string };
     needed_models?: string[];
     changed_at?: string | null;
-    outage_bypass?: boolean;
     status?: {
       reachable?: boolean;
       models?: string[] | null;
@@ -218,7 +217,6 @@ export const toSettings = (s: RawSettings): ControlPlaneSettings => ({
       s.gateway?.agent_urls?.public || s.gateway?.agent_urls?.internal || '',
     neededModels: s.gateway?.needed_models ?? [],
     changedAt: ms(s.gateway?.changed_at),
-    outageBypass: !!s.gateway?.outage_bypass,
     reachable: !!s.gateway?.status?.reachable,
     models: s.gateway?.status?.models ?? [],
     providers: s.gateway?.status?.providers ?? [],
@@ -255,7 +253,6 @@ export const toRawSettingsUpdate = (u: ControlPlaneSettingsUpdate) =>
           url: u.gateway.url,
           admin_key: u.gateway.adminKey || undefined,
           public_url: u.gateway.publicUrl,
-          outage_bypass: u.gateway.outageBypass,
         })
       : undefined,
     content: u.content

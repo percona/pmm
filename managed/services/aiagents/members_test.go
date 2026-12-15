@@ -101,11 +101,3 @@ func TestNormalizeEmail(t *testing.T) {
 		assert.False(t, ok, bad)
 	}
 }
-
-func TestOnlyOutageBypass(t *testing.T) {
-	t.Parallel()
-	on, url := true, "http://gw:4000"
-	assert.True(t, (&gatewayUpdate{OutageBypass: &on}).onlyOutageBypass(), "the switch alone keeps the gateway where it is set")
-	assert.True(t, (&gatewayUpdate{}).onlyOutageBypass())
-	assert.False(t, (&gatewayUpdate{URL: &url, OutageBypass: &on}).onlyOutageBypass())
-}
