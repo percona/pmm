@@ -1,4 +1,4 @@
-import { isRenderingServer } from './utils';
+import { isRenderingServer } from './grafana.utils';
 
 describe('isRenderingServer', () => {
   const originalLocation = window.location;

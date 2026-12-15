@@ -14,7 +14,7 @@ import {
   wrapWithSnackbarProvider,
 } from 'utils/testUtils';
 import * as templatesApi from 'api/alert-templates';
-import * as fileUtils from 'utils/file.utils';
+import * as fileUtils from '@pmm/shared/utils';
 import {
   ParamType,
   ParamUnit,
@@ -31,7 +31,7 @@ import { AlertTemplates } from './AlertTemplates';
 import { Messages } from './AlertTemplates.messages';
 
 vi.mock('api/alert-templates');
-vi.mock('utils/file.utils');
+vi.mock('@pmm/shared/utils');
 const listTemplatesMock = vi.mocked(templatesApi.listTemplates);
 const downloadTextFileMock = vi.mocked(fileUtils.downloadTextFile);
 
@@ -373,7 +373,8 @@ describe('AlertTemplates', () => {
 
     expect(downloadTextFileMock).toHaveBeenCalledWith(
       'builtin_one.yaml',
-      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n'
+      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n',
+      'application/x-yaml'
     );
   });
 
@@ -685,11 +686,13 @@ describe('AlertTemplates', () => {
 
     expect(downloadTextFileMock).toHaveBeenCalledWith(
       'builtin_one.yaml',
-      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n'
+      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n',
+      'application/x-yaml'
     );
     expect(downloadTextFileMock).toHaveBeenCalledWith(
       'user_one.yaml',
-      'templates:\n  - name: user_one\n    summary: User one\n    expr: up == 0\n'
+      'templates:\n  - name: user_one\n    summary: User one\n    expr: up == 0\n',
+      'application/x-yaml'
     );
     expect(downloadTextFileMock).toHaveBeenCalledTimes(2);
   });

@@ -22,6 +22,7 @@
  * Bearer interceptor attaches the in-memory access token, then triggers a
  * browser download from the response blob and server-provided filename.
  */
+import { downloadBlob } from '@pmm/shared/utils';
 import { useMutation } from '@tanstack/react-query';
 
 import { apiClient } from '../client';
@@ -35,22 +36,6 @@ function filenameFromContentDisposition(
 ): string | null {
   const match = /filename="([^"]+)"/.exec(header ?? '');
   return match?.[1] ?? null;
-}
-
-/** Trigger a browser download for an in-memory blob (mirrors ``@pmm-extensions/framework``). */
-function triggerBlobDownload(data: Blob, filename: string): void {
-  const url = URL.createObjectURL(data);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.style.display = 'none';
-  document.body.appendChild(anchor);
-  try {
-    anchor.click();
-  } finally {
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
 }
 
 /**
@@ -68,7 +53,7 @@ export function useConfigExport() {
       const header = response.headers['content-disposition'];
       const filename =
         filenameFromContentDisposition(header) ?? DEFAULT_FILENAME;
-      triggerBlobDownload(response.data, filename);
+      downloadBlob(response.data, filename);
     },
   });
 }

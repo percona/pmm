@@ -39,7 +39,7 @@ import {
 } from 'utils/alert-templates.utils';
 import { PMM_DOCS_ALERT_TEMPLATES_URL } from 'lib/constants';
 import { getApiErrorMessage } from 'utils/api.utils';
-import { readFileAsText } from 'utils/file.utils';
+import { readFileAsText } from '@pmm/shared/utils';
 import { AlertSeverity } from '../../status/alert-severity';
 import { CategoryLabel } from '../components/category-label';
 import { Messages } from './TemplateEditor.messages';

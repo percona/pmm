@@ -1,4 +1,4 @@
-import { GRAFANA_DIRECT_PATH_PATTERN } from './constants';
+import { GRAFANA_DIRECT_PATH_PATTERN } from '../constants';
 
 export const isRenderingServer = (): boolean => {
   const params = new URLSearchParams(window.location.search);

@@ -32,7 +32,7 @@ import {
 import type { Template } from 'types/alert-templates.types';
 import { getTemplateExportFilename } from 'utils/alert-templates.utils';
 import { copyToClipboardWithToast } from 'utils/clipboard.utils';
-import { downloadTextFile } from 'utils/file.utils';
+import { downloadTextFile } from '@pmm/shared/utils';
 import { Messages } from './AlertTemplates.messages';
 import {
   ALERT_TEMPLATES_COLUMN_PINNING,
@@ -153,7 +153,11 @@ export const AlertTemplates: FC = () => {
   };
 
   const download = (template: Template) =>
-    downloadTextFile(getTemplateExportFilename(template), template.yaml);
+    downloadTextFile(
+      getTemplateExportFilename(template),
+      template.yaml,
+      'application/x-yaml'
+    );
 
   const handlers: TemplateActionHandlers = {
     onCreateRule: (template) =>
