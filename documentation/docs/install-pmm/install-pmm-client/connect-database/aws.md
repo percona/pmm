@@ -146,6 +146,12 @@ GRANT SELECT, PROCESS, REPLICATION CLIENT ON *.* TO 'pmm'@'%';
 ALTER USER 'pmm'@'%' WITH MAX_USER_CONNECTIONS 10;
 GRANT SELECT ON performance_schema.* TO 'pmm'@'%';
 ```
+
+On Amazon RDS for MariaDB 10.5.9 and later, also grant `SLAVE MONITOR`, so that PMM can read the replication status:
+
+```sql
+GRANT SLAVE MONITOR ON *.* TO 'pmm'@'%';
+```
 ### TLS/SSL configuration for RDS
 
 Amazon RDS MySQL instances support TLS connections using the RDS CA certificate bundle.
