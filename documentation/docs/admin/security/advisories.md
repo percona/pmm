@@ -2,7 +2,7 @@
 
 This page gives the details of security vulnerabilities in PMM: the critical ones fixed in recent releases that need action from you, and the ones in third-party components that aren't fixed yet. Percona updates it with each release.
 
-**Last updated**: PMM 3.11.0, 26 November 2026. For the vulnerabilities that each release fixes, see its [release notes](../../release-notes/index.md).
+**Last updated**: PMM 3.12.0, 16 December 2026. For the vulnerabilities that each release fixes, see its [release notes](../../release-notes/index.md).
 
 ## Critical vulnerabilities fixed in PMM 3.11.0
 
@@ -60,41 +60,41 @@ Like most software, PMM relies on third-party components, and some vulnerabiliti
 
 An affected dependency in PMM doesn't mean that its vulnerable code is reachable. Exposure depends on the features you turn on, your network access, and your deployment. Use the details for each finding to assess your own deployment.
 
-### JSON Web Key parsing in Grafana and Nomad ([CVE-2026-116587](https://nvd.nist.gov/vuln/detail/CVE-2026-116587))
+### JSON Web Key parsing in Nomad ([CVE-2026-116587](https://nvd.nist.gov/vuln/detail/CVE-2026-116587))
 
 #### Affected component
 
-- Grafana, with `github.com/go-jose/go-jose/v4` v4.1.4. The fix is in v4.1.6.
-- Nomad in PMM Server and PMM Client, with `github.com/go-jose/go-jose/v3` v3.0.5. There's no [fixed v3 release](https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q) yet.
+Nomad in PMM Server and PMM Client, with `github.com/go-jose/go-jose/v3` v3.0.5. There's no [fixed v3 release](https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q) yet.
 
 #### How this affects PMM
 
-A JSON Web Key with crafted RSA parameters can use excessive CPU while it's parsed, even before its signature is checked. Grafana's JWT authentication uses the affected parser, and requiring a valid token doesn't prevent the parsing cost. Nomad also uses `go-jose` in its identity code. Both JWT authentication and [Nomad](../../reference/nomad.md) are turned off by default.
+A JSON Web Key with crafted RSA parameters can use excessive CPU while it's parsed, even before its signature is checked. Nomad uses `go-jose` in its identity code. [Nomad](../../reference/nomad.md) is turned off by default.
 
 #### Mitigating factors
 
-The following factors reduce the risk:
-
-- Leave JWT authentication in Grafana turned off unless you need it. If you use it, review its configuration.
-- Leave Nomad turned off unless you need it. If you turn it on, allow access to it only from trusted networks.
+Leave Nomad turned off unless you need it. If you turn it on, allow access to it only from trusted networks.
 
 #### Remediation plan
 
-Grafana needs `go-jose` v4.1.6, which Percona can include in its own Grafana build. Nomad needs an upstream move away from `go-jose` v3, or a tested backport of the fix.
+Nomad needs an upstream move away from `go-jose` v3, or a tested backport of the fix. Grafana was also affected until PMM 3.12.0.
 
-### HTML parser denial of service in Grafana ([CVE-2026-78661](https://nvd.nist.gov/vuln/detail/CVE-2026-78661))
+### zstd decompression denial of service in Nomad ([CVE-2026-116591](https://nvd.nist.gov/vuln/detail/CVE-2026-116591))
 
 #### Affected component
 
-Grafana, with `golang.org/x/net` v0.60.0. The fix is in v0.62.0.
+Nomad in PMM Server and PMM Client, with `github.com/klauspost/compress` v1.20.1. The fix is in v1.20.2.
 
 #### How this affects PMM
 
-Crafted HTML can use excessive CPU and memory if it reaches the affected HTML parsing functions. Having the affected version doesn't mean that untrusted HTML can reach these functions in PMM.
+Crafted zstd-compressed input can cause a denial of service if it reaches the affected decompression code. [Nomad](../../reference/nomad.md) is turned off by default.
+
+#### Mitigating factors
+
+Leave Nomad turned off unless you need it. If you turn it on, allow access to it only from trusted networks.
 
 #### Remediation plan
 
-Grafana needs `golang.org/x/net` v0.62.0 or later. Updating Go doesn't update this separate dependency.
+Nomad needs `github.com/klauspost/compress` v1.20.2 or later.
 
 ### Grafana Tempo denial of service and information disclosure ([CVE-2026-21728](https://nvd.nist.gov/vuln/detail/CVE-2026-21728) and [CVE-2026-28377](https://nvd.nist.gov/vuln/detail/CVE-2026-28377))
 
@@ -113,6 +113,20 @@ If you connect Grafana to your own Tempo service, update it to Tempo 2.10.3 or l
 #### Remediation plan
 
 Percona hasn't yet confirmed that the affected Tempo code is absent or unreachable in PMM's Grafana build. Until then, treat these findings as potentially affecting PMM.
+
+### OpenFGA authorization bypass in Grafana ([CVE-2026-137181](https://nvd.nist.gov/vuln/detail/CVE-2026-137181))
+
+#### Affected component
+
+Grafana, with `github.com/openfga/openfga` v1.18.3. The fix is in v1.23.0.
+
+#### How this affects PMM
+
+In OpenFGA, request evaluation timeouts combined with query caching can grant access that should be denied. Grafana includes OpenFGA for authorization checks.
+
+#### Remediation plan
+
+Percona hasn't yet confirmed whether PMM's Grafana build uses the affected OpenFGA code. Until then, treat this finding as potentially affecting PMM. Grafana needs `github.com/openfga/openfga` v1.23.0 or later.
 
 ### Debian packages in the PMM Extensions image
 
