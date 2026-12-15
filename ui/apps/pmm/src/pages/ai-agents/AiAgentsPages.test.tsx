@@ -350,6 +350,7 @@ const SETTINGS: ControlPlaneSettings = {
     agentUrl: 'https://llm.example.com',
     neededModels: ['gpt-4.1-mini', 'qwen-3-32b', 'anthropic/*', 'mistral/*'],
     changedAt: null,
+    outageBypass: false,
     reachable: true,
     models: ['gpt-4.1-mini'],
     providers: ['anthropic/*'],
@@ -1122,6 +1123,17 @@ describe('Settings', () => {
     expect(
       await screen.findByTestId('ai-gateway-save-error')
     ).toHaveTextContent('gateway unreachable: dial tcp');
+  });
+
+  it('turns the outage bypass on by itself, leaving the gateway fields alone', async () => {
+    renderAt('/settings/ai-agents');
+
+    fireEvent.click(await screen.findByTestId('ai-gateway-bypass-switch'));
+    await waitFor(() =>
+      expect(cp.updateSettings).toHaveBeenCalledWith({
+        gateway: { outageBypass: true },
+      })
+    );
   });
 
   it('tests the saved gateway connection', async () => {

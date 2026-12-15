@@ -206,7 +206,9 @@ func (s *Service) memberKey(w http.ResponseWriter, r *http.Request, _ []string) 
 		writeError(w, http.StatusBadGateway, "gateway: "+err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"agent": a.Name, "email": email, "key": key, "blocked": blocked})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"agent": a.Name, "email": email, "key": key, "blocked": blocked, "outage_bypass": s.outageBypass(),
+	})
 }
 
 func (s *Service) ensureMemberKey(ctx context.Context, a *models.AIAgent, email string) (string, bool, error) {

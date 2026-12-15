@@ -29,6 +29,11 @@ export const Messages = {
       'The URL agents outside PMM use, if it differs from the gateway URL.',
     fromEnvironment:
       'This gateway is set by environment variables on PMM Server. Saving a URL here takes over from them.',
+    outageBypass: 'Outage bypass',
+    outageBypassHelp:
+      'When the gateway does not answer, agents call the model provider directly. Blocks, budgets and per-person keys do not apply while it is in use.',
+    outageBypassOn: 'Outage bypass is on',
+    outageBypassOff: 'Outage bypass is off',
     agentUrl: 'Agents send model and MCP calls to',
     missingModels: (models: string[]) =>
       `The gateway does not serve ${models.join(', ')}, which your agents use. Add these models to it, or those agents fail.`,

@@ -423,6 +423,7 @@ const SETTINGS = {
     },
     needed_models: ['gpt-4.1-mini', 'claude-sonnet-4-5', 'qwen-3-32b'],
     changed_at: iso(3 * 24 * HOUR),
+    outage_bypass: false,
     status: {
       reachable: true,
       models: [
