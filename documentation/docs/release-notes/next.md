@@ -39,10 +39,6 @@ As before, you see only the entries that your role and PMM settings allow. [Find
 
 ## 🔶 Known issues
 
-### Dashboard star stays filled after you unstar the open dashboard ([PMM-16064](https://perconadev.atlassian.net/browse/PMM-16064))
-
-If you unstar the open dashboard from **Starred** in the main menu, the star in the dashboard header stays filled until you reload the page. To star the dashboard again without a reload, click that star twice.
-
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
 - [New installation](../quickstart/quickstart.md)

@@ -1,11 +1,19 @@
-import type { WatchedRequests } from './requests';
+import { getAppEvents } from '@grafana/runtime';
+import type { CrossFrameMessenger } from '@pmm/shared';
+import {
+  DashboardStarsChangedEvent,
+  RefreshDashboardStarsEvent,
+} from 'lib/events';
 
-// Grafana saves a star through the user stars API, by uid or by the older
-// numeric id, or through the collections API with the starsFromAPIServer feature.
-export const DASHBOARD_STAR_REQUESTS: WatchedRequests = {
-  methods: ['POST', 'PUT', 'DELETE'],
-  paths: [
-    /\/api\/user\/stars\/dashboard\/(uid\/)?[^/]+$/,
-    /\/apis\/collections\.grafana\.app\/[^/]+\/namespaces\/[^/]+\/stars\/[^/]+\/update\//,
-  ],
+// Tells the PMM UI when Grafana stars or unstars a dashboard, and Grafana when
+// the PMM UI does.
+export const syncDashboardStars = (messenger: CrossFrameMessenger) => {
+  getAppEvents().subscribe(DashboardStarsChangedEvent, () =>
+    messenger.sendMessage({ type: 'DASHBOARD_STARS_CHANGED' })
+  );
+
+  messenger.addListener({
+    type: 'DASHBOARD_STARS_CHANGED',
+    onMessage: () => getAppEvents().publish(new RefreshDashboardStarsEvent()),
+  });
 };

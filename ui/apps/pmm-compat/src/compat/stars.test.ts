@@ -1,50 +1,60 @@
-import { watchRequests } from './requests';
-import { DASHBOARD_STAR_REQUESTS } from './stars';
+jest.mock('@grafana/data', () => ({ BusEventBase: class {} }));
+jest.mock('@grafana/runtime', () => {
+  const appEvents = { subscribe: jest.fn(), publish: jest.fn() };
 
-describe('DASHBOARD_STAR_REQUESTS', () => {
-  const originalFetch = window.fetch;
-  let onChange: jest.Mock;
+  return { getAppEvents: () => appEvents };
+});
+
+import { getAppEvents } from '@grafana/runtime';
+import type { CrossFrameMessenger } from '@pmm/shared';
+import {
+  DashboardStarsChangedEvent,
+  RefreshDashboardStarsEvent,
+} from 'lib/events';
+import { syncDashboardStars } from './stars';
+
+describe('syncDashboardStars', () => {
+  const appEvents = getAppEvents() as unknown as {
+    subscribe: jest.Mock;
+    publish: jest.Mock;
+  };
+  const messenger = { sendMessage: jest.fn(), addListener: jest.fn() };
 
   beforeEach(() => {
-    window.fetch = jest.fn(async () => ({ ok: true }) as Response);
-    onChange = jest.fn();
-    watchRequests(DASHBOARD_STAR_REQUESTS, onChange);
+    jest.clearAllMocks();
+    syncDashboardStars(messenger as unknown as CrossFrameMessenger);
   });
 
-  afterEach(() => {
-    window.fetch = originalFetch;
-  });
-
-  it('matches a dashboard starred or unstarred through the user stars API', async () => {
-    await window.fetch('/graph/api/user/stars/dashboard/uid/abc', {
-      method: 'POST',
-    });
-    await window.fetch('/graph/api/user/stars/dashboard/uid/abc', {
-      method: 'DELETE',
-    });
-    await window.fetch('/graph/api/user/stars/dashboard/42', {
-      method: 'POST',
-    });
-
-    expect(onChange).toHaveBeenCalledTimes(3);
-  });
-
-  it('matches a star saved through the collections API', async () => {
-    await window.fetch(
-      new URL(
-        '/graph/apis/collections.grafana.app/v1alpha1/namespaces/default/stars/user-1/update/dashboard.grafana.app/Dashboard/abc',
-        window.location.origin
-      ),
-      { method: 'PUT' }
+  it('tells the PMM UI when Grafana stars or unstars a dashboard', () => {
+    expect(appEvents.subscribe).toHaveBeenCalledTimes(1);
+    expect(appEvents.subscribe).toHaveBeenCalledWith(
+      DashboardStarsChangedEvent,
+      expect.any(Function)
     );
+    const [, onStarsChanged] = appEvents.subscribe.mock.calls[0];
 
-    expect(onChange).toHaveBeenCalledTimes(1);
+    onStarsChanged();
+
+    expect(messenger.sendMessage).toHaveBeenCalledTimes(1);
+    expect(messenger.sendMessage).toHaveBeenCalledWith({
+      type: 'DASHBOARD_STARS_CHANGED',
+    });
   });
 
-  it('ignores reading the stars and other requests', async () => {
-    await window.fetch('/graph/api/user/stars');
-    await window.fetch('/graph/api/dashboards/uid/abc', { method: 'POST' });
+  it('has Grafana reload its stars when the PMM UI unstars one, without telling it back', () => {
+    expect(messenger.addListener).toHaveBeenCalledTimes(1);
+    expect(messenger.addListener).toHaveBeenCalledWith({
+      type: 'DASHBOARD_STARS_CHANGED',
+      onMessage: expect.any(Function),
+    });
+    const [{ onMessage }] = messenger.addListener.mock.calls[0];
 
-    expect(onChange).not.toHaveBeenCalled();
+    onMessage();
+
+    expect(appEvents.publish).toHaveBeenCalledTimes(1);
+    expect(appEvents.publish).toHaveBeenCalledWith(
+      expect.any(RefreshDashboardStarsEvent)
+    );
+    expect(messenger.sendMessage).not.toHaveBeenCalled();
   });
 });

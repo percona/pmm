@@ -7,6 +7,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { getStarredDashboards, unstarDashboard } from 'api/dashboards';
+import messenger from 'lib/messenger';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { StarredDashboard } from 'types/dashboards.types';
 import { USER_INFO_QUERY_KEY, useUpdateUserInfo, useUserInfo } from './useUser';
@@ -57,7 +58,10 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
     mutationFn: (uid: string) => unstarDashboard(uid),
     // Pending until the list without the dashboard is in, so it doesn't show
     // again meanwhile.
-    onSuccess: () => refreshStarredDashboards(queryClient),
+    onSuccess: () => {
+      messenger.sendMessage({ type: 'DASHBOARD_STARS_CHANGED' });
+      return refreshStarredDashboards(queryClient);
+    },
   });
   const unstarring = useMutationState({
     filters: { mutationKey: UNSTAR_MUTATION_KEY, status: 'pending' },

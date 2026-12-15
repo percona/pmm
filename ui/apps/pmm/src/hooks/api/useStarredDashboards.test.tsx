@@ -11,16 +11,23 @@ import {
 } from './useStarredDashboards';
 import { USER_INFO_QUERY_KEY } from './useUser';
 
-const { getStarredDashboards, unstarDashboard, getUserInfo, updateUserInfo } =
-  vi.hoisted(() => ({
-    getStarredDashboards: vi.fn(),
-    unstarDashboard: vi.fn(),
-    getUserInfo: vi.fn(),
-    updateUserInfo: vi.fn(),
-  }));
+const {
+  getStarredDashboards,
+  unstarDashboard,
+  getUserInfo,
+  updateUserInfo,
+  sendMessage,
+} = vi.hoisted(() => ({
+  getStarredDashboards: vi.fn(),
+  unstarDashboard: vi.fn(),
+  getUserInfo: vi.fn(),
+  updateUserInfo: vi.fn(),
+  sendMessage: vi.fn(),
+}));
 
 vi.mock('api/dashboards', () => ({ getStarredDashboards, unstarDashboard }));
 vi.mock('api/user', () => ({ getUserInfo, updateUserInfo }));
+vi.mock('lib/messenger', () => ({ default: { sendMessage } }));
 
 const dashboard = (uid: string): StarredDashboard => ({
   uid,
@@ -262,9 +269,14 @@ describe('useOrderedStarredDashboards', () => {
     );
     expect(unstarDashboard).toHaveBeenCalledExactlyOnceWith('b');
 
+    expect(sendMessage).not.toHaveBeenCalled();
+
     act(() => finishUnstar());
     await waitFor(() => expect(getStarredDashboards).toHaveBeenCalledTimes(2));
 
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'DASHBOARD_STARS_CHANGED',
+    });
     expect(uidsOf(result.current.dashboards)).toEqual(['a', 'c']);
     expect(updateUserInfo).not.toHaveBeenCalled();
 
@@ -308,6 +320,7 @@ describe('useOrderedStarredDashboards', () => {
       expect(uidsOf(result.current.dashboards)).toEqual(['a', 'b', 'c'])
     );
     expect(unstarError).toEqual(new Error('down'));
+    expect(sendMessage).not.toHaveBeenCalled();
     expect(updateUserInfo).not.toHaveBeenCalled();
   });
 });
