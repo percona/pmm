@@ -542,11 +542,6 @@ type UpdateInventoryConfigOKBodySettingsItems0 struct {
 	Type string `json:"type,omitempty"`
 
 	// SettingReload is how a configuration field may be overridden, if at all.
-	//
-	//  - SETTING_RELOAD_HOT: Overridable at runtime; the new value takes effect on the next snapshot refresh.
-	//  - SETTING_RELOAD_NESTED_ONLY: A nested object whose children are overridable, but which rejects being written
-	// whole.
-	//  - SETTING_RELOAD_NOT_OVERRIDABLE: Not overridable at all: YAML and environment variables remain the only sources.
 	// Enum: ["SETTING_RELOAD_UNSPECIFIED","SETTING_RELOAD_HOT","SETTING_RELOAD_NESTED_ONLY","SETTING_RELOAD_NOT_OVERRIDABLE"]
 	Reload *string `json:"reload,omitempty"`
 

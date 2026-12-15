@@ -231,7 +231,7 @@ func (a *Client) DeleteInventoryConfigOverride(params *DeleteInventoryConfigOver
 /*
 DeleteInventoryHost forgets an inventory host
 
-Removes a host and its services from the inventory, e.g. one left behind when its node got a new ID; a host PMM still knows about returns on a full refresh.
+Removes a host and its services from the inventory.
 */
 func (a *Client) DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...ClientOption) (*DeleteInventoryHostOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -319,7 +319,7 @@ func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, op
 /*
 GetBootstrapRun gets a bootstrap run s progress preview
 
-Returns a bootstrap run's status and each host's step-by-step progress, with running steps reconciled as of this call, for polling a TriggerHostBootstrap run.
+Returns a bootstrap run's status and each host's step progress.
 */
 func (a *Client) GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -539,7 +539,7 @@ func (a *Client) GetInventoryService(params *GetInventoryServiceParams, opts ...
 /*
 GetTopology gets the mongo DB topology
 
-Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.
+Returns every monitored MongoDB service, grouped by environment then cluster.
 */
 func (a *Client) GetTopology(params *GetTopologyParams, opts ...ClientOption) (*GetTopologyOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -671,7 +671,7 @@ func (a *Client) ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...Clie
 /*
 ListInventoryHosts lists inventory hosts
 
-Returns every host the inventory app has a row for, whether or not a database was found on it, with the services on each and how current the observations are.
+Returns every host the inventory app knows, with its services.
 */
 func (a *Client) ListInventoryHosts(params *ListInventoryHostsParams, opts ...ClientOption) (*ListInventoryHostsOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -847,7 +847,7 @@ func (a *Client) ListTopologyRuns(params *ListTopologyRunsParams, opts ...Client
 /*
 TriggerHostBootstrap bootstraps one or three hosts preview
 
-Plans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned.
+Starts installing MongoDB as a replica set on one or three hosts.
 */
 func (a *Client) TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts ...ClientOption) (*TriggerHostBootstrapOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -891,7 +891,7 @@ func (a *Client) TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts .
 /*
 TriggerInventoryRefresh refreshes the inventory
 
-Dispatches an on-host probe to every host with a usable executor, or only to node_ids, returning once accepted; 409 if another refresh holds one of them.
+Dispatches an on-host probe to every usable host, or only to node_ids.
 */
 func (a *Client) TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, opts ...ClientOption) (*TriggerInventoryRefreshOK, error) {
 	// NOTE: parameters are not validated before sending

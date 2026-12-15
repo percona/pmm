@@ -533,11 +533,10 @@ type GetInventoryServiceOKBodyService struct {
 	// The port it listens on, where OM knows it.
 	Port *int32 `json:"port,omitempty"`
 
-	// PRIMARY, SECONDARY, ARBITER, or unset.
+	// The member's replica-set role, unset where OM has none.
 	Role *string `json:"role,omitempty"`
 
-	// The installed MongoDB version, which differs from running_version after an upgrade without a
-	// restart.
+	// The installed MongoDB version, unset until an on-host probe has run.
 	InstalledVersion *string `json:"installed_version,omitempty"`
 
 	// The version the running server reports.
@@ -688,10 +687,7 @@ type GetInventoryServiceOKBodyServiceFreshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
-	// timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-	// database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
-	// unknown.
+	// The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.

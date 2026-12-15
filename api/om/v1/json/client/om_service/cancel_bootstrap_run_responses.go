@@ -523,7 +523,7 @@ type CancelBootstrapRunOKBodyRun struct {
 	// The run's ID, as TriggerHostBootstrapResponse.run_id returned it.
 	RunID string `json:"run_id,omitempty"`
 
-	// The run's status: "running", "succeeded", "failed" or "rolled_back".
+	// The run's status, e.g. "running" or "rolled_back".
 	Status string `json:"status,omitempty"`
 
 	// Every host's progress, in the order the run was created with.
@@ -776,8 +776,7 @@ type CancelBootstrapRunOKBodyRunHostsItems0 struct {
 	// back.
 	RollbackSteps []*CancelBootstrapRunOKBodyRunHostsItems0RollbackStepsItems0 `json:"rollback_steps"`
 
-	// Post-install steps, run once every run-level step succeeds; the last, "confirm_monitoring",
-	// is PMM's own wait for the service to reach its inventory.
+	// This host's post-install steps, ending with PMM's own confirm_monitoring.
 	FinalizeSteps []*CancelBootstrapRunOKBodyRunHostsItems0FinalizeStepsItems0 `json:"finalize_steps"`
 }
 
@@ -1017,10 +1016,10 @@ CancelBootstrapRunOKBodyRunHostsItems0FinalizeStepsItems0 BootstrapStep is one s
 swagger:model CancelBootstrapRunOKBodyRunHostsItems0FinalizeStepsItems0
 */
 type CancelBootstrapRunOKBodyRunHostsItems0FinalizeStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1065,10 +1064,10 @@ CancelBootstrapRunOKBodyRunHostsItems0RollbackStepsItems0 BootstrapStep is one s
 swagger:model CancelBootstrapRunOKBodyRunHostsItems0RollbackStepsItems0
 */
 type CancelBootstrapRunOKBodyRunHostsItems0RollbackStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1113,10 +1112,10 @@ CancelBootstrapRunOKBodyRunHostsItems0StepsItems0 BootstrapStep is one step's pr
 swagger:model CancelBootstrapRunOKBodyRunHostsItems0StepsItems0
 */
 type CancelBootstrapRunOKBodyRunHostsItems0StepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1161,10 +1160,10 @@ CancelBootstrapRunOKBodyRunRunStepsItems0 BootstrapStep is one step's progress, 
 swagger:model CancelBootstrapRunOKBodyRunRunStepsItems0
 */
 type CancelBootstrapRunOKBodyRunRunStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name from an open set, e.g. "pre_check" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// The step's status, e.g. "running" or "failed".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.

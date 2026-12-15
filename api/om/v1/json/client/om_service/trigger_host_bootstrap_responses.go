@@ -218,16 +218,14 @@ type TriggerHostBootstrapBody struct {
 	// The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
 	BindIP string `json:"bind_ip,omitempty"`
 
-	// Per-host member settings keyed by node_ids entries, any other key rejected; a host left out
-	// gets priority 1, votes on and the run's bind_ip.
+	// Per-host member settings, keyed by node_ids entries; a host left out gets the defaults.
 	MemberConfigs map[string]TriggerHostBootstrapParamsBodyMemberConfigsAnon `json:"member_configs,omitempty"`
 
 	// MongoDB administrator to create with the root role and keep; empty uses a
 	// temporary one that the install drops.
 	AdminUsername string `json:"admin_username,omitempty"`
 
-	// Administrator's password, 8 to 128 SASLprep-valid characters, only with admin_username; if
-	// empty with it set, PMM generates one into generated_admin_password.
+	// Administrator's password, 8 to 128 characters, only with admin_username; empty to generate one.
 	AdminPassword string `json:"admin_password,omitempty"`
 }
 
@@ -605,8 +603,7 @@ type TriggerHostBootstrapParamsBodyMemberConfigsAnon struct {
 	// db.hello()'s own output.
 	Hidden bool `json:"hidden,omitempty"`
 
-	// Seconds this member's data lags the primary (secondaryDelaySecs), 0 for
-	// none; a nonzero value needs priority 0 and votes off.
+	// Seconds this member lags the primary (secondaryDelaySecs); nonzero needs priority 0, votes off.
 	DelaySecs int64 `json:"delay_secs,omitempty"`
 
 	// The interface(s) this member's mongod listens on, overriding the run-level bind_ip for this

@@ -10,57 +10,39 @@ import "google/protobuf/wrappers.proto";
 import "protoc-gen-openapiv2/options/annotations.proto";
 import "validate/validate.proto";
 
-// ServiceStatus is whether the exporter reached a service, which is reachability rather than
-// server health; UNSPECIFIED is never returned.
+// ServiceStatus is whether the exporter reached a service.
 enum ServiceStatus {
   SERVICE_STATUS_UNSPECIFIED = 0;
-  // The exporter reached the service.
   SERVICE_STATUS_UP = 1;
-  // It did not.
   SERVICE_STATUS_DOWN = 2;
 }
 
 // ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.
 enum ProcessRole {
   PROCESS_ROLE_UNSPECIFIED = 0;
-  // A standalone or replica-set member with no sharding role.
   PROCESS_ROLE_MONGOD = 1;
-  // A router.
   PROCESS_ROLE_MONGOS = 2;
-  // A config-server member.
   PROCESS_ROLE_CONFIGSVR = 3;
-  // A shard member.
   PROCESS_ROLE_SHARDSVR = 4;
-  // An arbiter, in a shard or a plain replica set: it votes but holds no data.
   PROCESS_ROLE_ARBITER = 5;
 }
 
 // RunStatus is how a topology collection run or an inventory refresh ended.
 enum RunStatus {
   RUN_STATUS_UNSPECIFIED = 0;
-  // Still going, which is not a terminal status.
   RUN_STATUS_RUNNING = 1;
-  // Everything it attempted answered.
   RUN_STATUS_SUCCESS = 2;
-  // Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
   RUN_STATUS_PARTIAL = 3;
-  // Nothing it attempted answered, or the run itself failed.
   RUN_STATUS_FAILED = 4;
-  // Refused without doing any work, because another refresh held its hosts or scanning was
-  // switched off; only an inventory refresh reports it.
   RUN_STATUS_SKIPPED = 5;
 }
 
 // SourceStatus is how completely one collection source answered.
 enum SourceStatus {
   SOURCE_STATUS_UNSPECIFIED = 0;
-  // Answered everything asked of it.
   SOURCE_STATUS_OK = 1;
-  // Answered some of it.
   SOURCE_STATUS_PARTIAL = 2;
-  // Did not answer.
   SOURCE_STATUS_FAILED = 3;
-  // Switched off in configuration, so it was never asked.
   SOURCE_STATUS_DISABLED = 4;
 }
 
@@ -78,13 +60,13 @@ message TopologyService {
   optional string service_type = 5;
   // Running server version.
   optional string version = 6;
-  // MongoDB or Percona.
+  // The MongoDB vendor, e.g. Percona.
   optional string vendor = 7;
-  // Community or Enterprise.
+  // The MongoDB edition, e.g. Community.
   optional string edition = 8;
   // Replica set, or unset for a router or a standalone.
   optional string replication_set = 9;
-  // PRIMARY, SECONDARY or ARBITER, or unset where there is no replica-set state.
+  // The member's replica-set state, unset where there is none.
   optional string state = 10;
   // Whether the exporter reached the service.
   ServiceStatus status = 11;
@@ -99,8 +81,7 @@ message TopologyService {
   // Seconds of history the oplog holds; unset where there is no replica-set oplog.
   optional double oplog_window_seconds = 16;
 
-  // The installed MongoDB version, which differs from `version` after an upgrade without a restart;
-  // unset until an on-host probe has run.
+  // The installed MongoDB version, unset until an on-host probe has run.
   optional string installed_version = 17;
   // The configuration file the running server read, set only by an on-host probe.
   optional string config_path = 18;
@@ -111,8 +92,7 @@ message TopologyService {
   // inventory-only row.
   optional google.protobuf.Timestamp observed_at = 20;
 
-  // When a DOWN service was last seen up within the past 24 hours, to the minute; unset while UP or
-  // when it was not up in that window.
+  // When a DOWN service was last seen up in the past 24 hours, unset otherwise.
   optional google.protobuf.Timestamp last_up_at = 21;
 }
 
@@ -120,16 +100,12 @@ message TopologyService {
 // the replica-set configuration.
 enum ClusterType {
   CLUSTER_TYPE_UNSPECIFIED = 0;
-  // Exactly one replication_set label under this cluster, and no mongos.
   CLUSTER_TYPE_REPLICA_SET = 1;
-  // A mongos is present, or more than one replication_set label shares this cluster
-  // label.
   CLUSTER_TYPE_SHARDED = 2;
-  // Neither: services grouped under one label with no replica-set identity at all.
   CLUSTER_TYPE_STANDALONE = 3;
 }
 
-// ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.
+// ClusterHealth is a cluster's health verdict.
 enum ClusterHealth {
   CLUSTER_HEALTH_UNSPECIFIED = 0;
 }
@@ -137,8 +113,7 @@ enum ClusterHealth {
 // Cluster is one group of services sharing the same environment and cluster (or replication_set)
 // labels, not a reconstructed topology.
 message Cluster {
-  // The cluster label, else the replication_set label, unset when its services carry neither; `id`,
-  // not this, tells clusters apart.
+  // The cluster label, else the replication_set label, unset when there is neither.
   optional string name = 1;
   // Its services, ordered by name.
   repeated TopologyService services = 2;
@@ -180,8 +155,7 @@ message Snapshot {
   google.protobuf.Timestamp generated_at = 1;
   // The newest observation in it, unset when nothing was observed at all.
   google.protobuf.Timestamp observed_at = 2;
-  // Whether the newest observation is more than 5 minutes old, also true with observed_at unset
-  // before any collection has completed.
+  // Whether the newest observation is more than 5 minutes old, or there is none yet.
   bool stale = 3;
   // The document schema version.
   int32 schema_version = 4;
@@ -223,7 +197,7 @@ message TopologyRunCounts {
 
 // SourceReport says how completely one collection source answered, and what it saw.
 message SourceReport {
-  // The source key from an open set, e.g. "inventory", "metrics" or "probe".
+  // The source key from an open set, e.g. "inventory" or "probe".
   string source = 1;
   // How completely it answered.
   SourceStatus status = 2;
@@ -235,7 +209,7 @@ message SourceReport {
 
 // TopologyRunError describes one thing that went wrong during a collection run.
 message TopologyRunError {
-  // What the error is about, e.g. "run" or "query".
+  // What the error is about, e.g. "query".
   string scope = 1;
   // The service it concerns, when scoped to one.
   optional string service_name = 2;
@@ -334,23 +308,16 @@ message UnregisteredMongod {
 // ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.
 enum ExecutorResolution {
   EXECUTOR_RESOLUTION_UNSPECIFIED = 0;
-  // Matched on the node's registered name.
   EXECUTOR_RESOLUTION_NAME = 1;
-  // Matched on the node's address.
   EXECUTOR_RESOLUTION_ADDRESS = 2;
-  // Not matched, so nothing was dispatched.
   EXECUTOR_RESOLUTION_ORPHANED = 3;
 }
 
 // SettingReload is how a configuration field may be overridden, if at all.
 enum SettingReload {
   SETTING_RELOAD_UNSPECIFIED = 0;
-  // Overridable at runtime; the new value takes effect on the next snapshot refresh.
   SETTING_RELOAD_HOT = 1;
-  // A nested object whose children are overridable, but which rejects being written
-  // whole.
   SETTING_RELOAD_NESTED_ONLY = 2;
-  // Not overridable at all: YAML and environment variables remain the only sources.
   SETTING_RELOAD_NOT_OVERRIDABLE = 3;
 }
 
@@ -368,10 +335,7 @@ message InventoryFreshness {
   int32 consecutive_failures = 5;
   // The most recent failure detail.
   optional string last_error = 6;
-  // The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
-  // timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-  // database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
-  // unknown.
+  // The kind of failure last_error is, from an open set, e.g. timed_out; unset while healthy.
   optional string last_error_code = 7;
   // The PMM Extensions scan run that last attempted this entity, unset until one has.
   optional string last_run_id = 8;
@@ -388,11 +352,10 @@ message InventoryService {
   string name = 3;
   // The port it listens on, where OM knows it.
   optional int32 port = 4;
-  // PRIMARY, SECONDARY, ARBITER, or unset.
+  // The member's replica-set role, unset where OM has none.
   optional string role = 5;
 
-  // The installed MongoDB version, which differs from running_version after an upgrade without a
-  // restart.
+  // The installed MongoDB version, unset until an on-host probe has run.
   optional string installed_version = 6;
   // The version the running server reports.
   optional string running_version = 7;
@@ -454,8 +417,7 @@ message InventoryHost {
   bool automation_eligible = 13;
   // Why automation_eligible is false, empty when it is true.
   repeated string automation_blocked_reasons = 14;
-  // Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
-  // registered service, rather than by a fault; false when eligible.
+  // Whether automation is blocked by what this node is, such as PMM Server's own node.
   bool automation_blocked_by_design = 15;
   // Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses to
   // install onto.
@@ -755,8 +717,7 @@ message TriggerHostBootstrapRequest {
   }];
   // The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
   string bind_ip = 9 [(validate.rules).string.min_len = 1];
-  // Per-host member settings keyed by node_ids entries, any other key rejected; a host left out
-  // gets priority 1, votes on and the run's bind_ip.
+  // Per-host member settings, keyed by node_ids entries; a host left out gets the defaults.
   map<string, BootstrapMemberConfig> member_configs = 10;
   // MongoDB administrator to create with the root role and keep; empty uses a
   // temporary one that the install drops.
@@ -764,8 +725,7 @@ message TriggerHostBootstrapRequest {
     max_len: 64
     pattern: "^[A-Za-z0-9._@-]*$"
   }];
-  // Administrator's password, 8 to 128 SASLprep-valid characters, only with admin_username; if
-  // empty with it set, PMM generates one into generated_admin_password.
+  // Administrator's password, 8 to 128 characters, only with admin_username; empty to generate one.
   string admin_password = 12 [
     (extensions.v1.sensitive) = REDACT_TYPE_FULL,
     (validate.rules).string = {
@@ -787,8 +747,7 @@ message BootstrapMemberConfig {
   // Whether this member is hidden from client read preference and
   // db.hello()'s own output.
   bool hidden = 3;
-  // Seconds this member's data lags the primary (secondaryDelaySecs), 0 for
-  // none; a nonzero value needs priority 0 and votes off.
+  // Seconds this member lags the primary (secondaryDelaySecs); nonzero needs priority 0, votes off.
   uint32 delay_secs = 4;
   // The interface(s) this member's mongod listens on, overriding the run-level bind_ip for this
   // host; unset keeps the run's value.
@@ -827,9 +786,9 @@ message CheckReplicaSetNameResponse {
 // BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
 // run-level steps.
 message BootstrapStep {
-  // The step's name, such as "pre_check" or "initiate_replica_set".
+  // The step's name from an open set, e.g. "pre_check" or "stop_service".
   string name = 1;
-  // The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+  // The step's status, e.g. "running" or "failed".
   string status = 2;
   // A human-readable outcome, set once the step reaches a terminal status.
   optional string detail = 3;
@@ -847,8 +806,7 @@ message BootstrapHost {
   // This host's teardown steps, planned up front and left "pending" unless the run rolls this host
   // back.
   repeated BootstrapStep rollback_steps = 3;
-  // Post-install steps, run once every run-level step succeeds; the last, "confirm_monitoring",
-  // is PMM's own wait for the service to reach its inventory.
+  // This host's post-install steps, ending with PMM's own confirm_monitoring.
   repeated BootstrapStep finalize_steps = 4;
 }
 
@@ -862,7 +820,7 @@ message GetBootstrapRunRequest {
 message GetBootstrapRunResponse {
   // The run's ID, as TriggerHostBootstrapResponse.run_id returned it.
   string run_id = 1;
-  // The run's status: "running", "succeeded", "failed" or "rolled_back".
+  // The run's status, e.g. "running" or "rolled_back".
   string status = 2;
   // Every host's progress, in the order the run was created with.
   repeated BootstrapHost hosts = 3;
@@ -928,8 +886,7 @@ message GetInventoryConfigResponse {
 
 // UpdateInventoryConfigRequest is the request for UpdateInventoryConfig.
 message UpdateInventoryConfigRequest {
-  // The fields to change as `{key: value}`, the whole request body: 1 to 100 fields nested at most
-  // 10 levels, ENABLED excluded; one invalid field rejects the batch.
+  // The fields to change as `{key: value}`, 1 to 100 of them; one invalid field rejects them all.
   google.protobuf.Struct values = 1;
 }
 
@@ -956,7 +913,7 @@ service OmService {
     option (google.api.http) = {get: "/v1/om/topology"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get the MongoDB topology"
-      description: "Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load."
+      description: "Returns every monitored MongoDB service, grouped by environment then cluster."
     };
   }
 
@@ -996,7 +953,7 @@ service OmService {
     option (google.api.http) = {get: "/v1/om/inventory/hosts"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "List inventory hosts"
-      description: "Returns every host the inventory app has a row for, whether or not a database was found on it, with the services on each and how current the observations are."
+      description: "Returns every host the inventory app knows, with its services."
     };
   }
 
@@ -1014,7 +971,7 @@ service OmService {
     option (google.api.http) = {delete: "/v1/om/inventory/hosts/{node_id}"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Forget an inventory host"
-      description: "Removes a host and its services from the inventory, e.g. one left behind when its node got a new ID; a host PMM still knows about returns on a full refresh."
+      description: "Removes a host and its services from the inventory."
     };
   }
 
@@ -1072,7 +1029,7 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Refresh the inventory"
-      description: "Dispatches an on-host probe to every host with a usable executor, or only to node_ids, returning once accepted; 409 if another refresh holds one of them."
+      description: "Dispatches an on-host probe to every usable host, or only to node_ids."
     };
   }
 
@@ -1086,7 +1043,7 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Bootstrap one or three hosts (preview)"
-      description: "Plans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned."
+      description: "Starts installing MongoDB as a replica set on one or three hosts."
     };
   }
 
@@ -1104,7 +1061,7 @@ service OmService {
     option (google.api.http) = {get: "/v1/om/inventory/bootstrap-runs/{run_id}"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get a bootstrap run's progress (preview)"
-      description: "Returns a bootstrap run's status and each host's step-by-step progress, with running steps reconciled as of this call, for polling a TriggerHostBootstrap run."
+      description: "Returns a bootstrap run's status and each host's step progress."
     };
   }
 
