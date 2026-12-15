@@ -122,11 +122,43 @@ describe('FleetAlertsCard', () => {
   });
 
   it('says alerts are unavailable when a request fails', () => {
-    useOmFiringAlerts.mockReturnValue({ isError: true });
+    useOmFiringAlerts.mockReturnValue({ isError: true, isLoadingError: true });
 
     renderCard();
 
     expect(card()).toHaveTextContent('Alerts unavailable');
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('says alerts are unavailable when the rules fail and nothing fires', () => {
+    useOmFiringAlerts.mockReturnValue({ data: [], dataUpdatedAt: NOW });
+    useOmAlertRules.mockReturnValue({ isError: true, isLoadingError: true });
+
+    renderCard();
+
+    expect(card()).toHaveTextContent('Alerts unavailable');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it.each([
+    { failed: 'an earlier rules request', alertsError: false },
+    { failed: 'a later poll', alertsError: true },
+  ])('keeps the firing count when $failed failed', ({ alertsError }) => {
+    useOmFiringAlerts.mockReturnValue({
+      data: [
+        { labels: { service_id: 'id-1' }, startsAt: '2026-12-01T08:00:00Z' },
+      ],
+      dataUpdatedAt: NOW,
+      isError: alertsError,
+    });
+    useOmAlertRules.mockReturnValue({
+      isError: !alertsError,
+      isLoadingError: !alertsError,
+    });
+
+    renderCard();
+
+    expect(card()).toHaveTextContent('1firing alert');
+    expect(card()).not.toHaveTextContent('Alerts unavailable');
   });
 });

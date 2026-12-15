@@ -30,7 +30,6 @@ export const ConnectionStringField = ({ value }: { value: string }) => (
       border: 1,
       borderColor: 'divider',
       borderRadius: 1,
-      maxWidth: 560,
       minWidth: 0,
     }}
     data-testid="om-connection-string"

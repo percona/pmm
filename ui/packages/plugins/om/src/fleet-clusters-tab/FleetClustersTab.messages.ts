@@ -67,6 +67,34 @@ export const Messages = {
     openRules: 'Open alert rules',
     createRules: 'Create rules from templates',
   },
+  eventsCard: {
+    title: 'Events',
+    events: (events: number, clusters: number) =>
+      events > 0
+        ? `${pluralize(events, 'event')} on ${clusters} ${pluralize(clusters, 'cluster')} · 7 days`
+        : 'events · 7 days',
+    categories: {
+      operation: (count: number) => `${count} ${pluralize(count, 'operation')}`,
+      stateChange: (count: number) =>
+        `${count} ${pluralize(count, 'state change')}`,
+    },
+    failingMembers: (count: number) =>
+      `${count} ${pluralize(count, 'member')} failing scans now`,
+    pendingRestart: (count: number) =>
+      `${count} ${pluralize(count, 'member')} waiting for a restart`,
+    latest: (cluster: string, text: string, age: string) =>
+      `Latest: ${cluster} · ${text} · ${age}`,
+    latestCluster: (cluster: string, environment?: string | null) =>
+      environment ? `${cluster} (${environment})` : cluster,
+    scansCutShort: (scans: number, age: string) =>
+      `Failed scans counted from the last ${scans} scans, back to ${age}; any older ones this week aren't counted`,
+    installsCutShort: (runs: number, age: string) =>
+      `Installs counted from the last ${runs} install runs, back to ${age}; any older ones this week aren't counted`,
+    installsUnavailable: 'Installs not counted: install history unavailable',
+    needsExtensions: 'Scan history needs PMM Extensions',
+    unavailable: 'Scan history unavailable',
+    openScanHistory: 'Open scan history',
+  },
   columns: {
     environment: 'Environment',
     cluster: 'Cluster name',
@@ -131,19 +159,6 @@ export const Messages = {
   },
   groupToggle: (expanded: boolean, label: string) =>
     `${expanded ? 'Collapse' : 'Expand'} ${label}`,
-  members: {
-    empty: 'This cluster has no services in the current snapshot.',
-    columns: {
-      service: 'Service',
-      node: 'Node',
-      status: 'Status',
-      memberState: 'Member state',
-      process: 'Process',
-      version: 'Version',
-      replicationLag: 'Repl. lag',
-      oplogWindow: 'Oplog window',
-    },
-  },
   load: {
     error: 'Could not load the fleet',
     scanError: 'Could not read scan results',

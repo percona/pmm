@@ -18,7 +18,7 @@
 import { useMemo, type ReactNode } from 'react';
 import Stack from '@mui/material/Stack';
 import { Table } from '@percona/peak-ui';
-import { MRT_ExpandAllButton, MRT_ExpandButton } from 'material-react-table';
+import { MRT_ExpandAllButton } from 'material-react-table';
 import {
   NO_GROUPING,
   useSessionGrouping,
@@ -41,8 +41,8 @@ import {
 import { useClusterColumnVisibility } from '../../useClusterColumnVisibility';
 import { useGroupedExpansion } from '../../useGroupedExpansion';
 import { ClusterFilterBar } from '../cluster-filter-bar';
-import { ClusterMembersTable } from '../cluster-members-table';
 import { FleetAlertsCard } from '../fleet-alerts-card';
+import { FleetEventsCard } from '../fleet-events-card';
 import { FleetHealthCard } from '../fleet-health-card';
 import { GroupByBar } from '../group-by-bar';
 import { GroupHeader } from '../group-header';
@@ -79,7 +79,8 @@ export const ClustersTable = ({
       columns={CLUSTER_COLUMNS}
       data={data}
       enablePagination={false}
-      enableExpanding
+      // Only groups fold: a cluster's members are on its own page.
+      enableExpanding={!!groupedBy}
       enableGrouping
       // The grouped column keeps its place and its cells, as in the design.
       groupedColumnMode={false}
@@ -104,9 +105,6 @@ export const ClustersTable = ({
       }
       // The server-issued id: labels repeat or are missing, and expansion must survive refetches.
       getRowId={(row) => row.id}
-      renderDetailPanel={({ row }) => (
-        <ClusterMembersTable cluster={row.original} />
-      )}
       emptyFilterResultsMessage={Messages.noMatch}
       muiExpandButtonProps={({ row }) =>
         row.getIsGrouped() && groupedBy
@@ -125,9 +123,10 @@ export const ClustersTable = ({
       // Above the table rather than in its toolbar row, as the design has them.
       renderTopToolbar={({ table }) => (
         <Stack gap={2} sx={{ pb: 2 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
+          <Stack direction="row" flexWrap="wrap" gap={2}>
             <FleetHealthCard table={table} rows={rows} />
             <FleetAlertsCard rows={rows} />
+            <FleetEventsCard rows={rows} />
           </Stack>
           <ClusterFilterBar table={table} rows={rows} />
           <GroupByBar
@@ -152,13 +151,7 @@ export const ClustersTable = ({
                 staticRowIndex={staticRowIndex}
                 grouping={groupedBy}
               />
-            ) : (
-              <MRT_ExpandButton
-                row={row}
-                table={table}
-                staticRowIndex={staticRowIndex}
-              />
-            ),
+            ) : null,
           // A group header runs across the empty cells beside it, so it paints above them.
           muiTableBodyCellProps: ({ row }) =>
             row.getIsGrouped()

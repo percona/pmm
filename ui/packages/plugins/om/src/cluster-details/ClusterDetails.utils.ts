@@ -15,10 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { memberHost } from '../cluster-events';
 import { serviceDashboardPath } from '../components/ServiceLink';
 import { isArbiter, isRouter } from '../topology';
 import type { OmClusterRow, OmService } from '../types';
-import { CLUSTER_DASHBOARD, ROLE_RANK } from './ClusterDetails.constants';
+import {
+  CLUSTER_DASHBOARD,
+  QAN_PATH,
+  ROLE_RANK,
+} from './ClusterDetails.constants';
 import { Messages } from './ClusterDetails.messages';
 import type {
   MemberGroup,
@@ -89,6 +94,15 @@ export const clusterDashboardPath = (cluster: OmClusterRow): string => {
   return query ? `${dashboard}?${query}` : dashboard;
 };
 
+/** Query Analytics over the last hour, filtered to the cluster's members. */
+export const qanPath = (cluster: OmClusterRow) => {
+  const params = new URLSearchParams({ from: 'now-1h', to: 'now' });
+  for (const service of cluster.services) {
+    params.append('var-service_name', service.service_name);
+  }
+  return `${QAN_PATH}?${params.toString()}`;
+};
+
 /** The members' service ids, sorted so a query keyed on them stays stable. */
 export const memberServiceIds = (services: OmService[]) =>
   services
@@ -118,12 +132,6 @@ export const memberLag = (service: OmService) =>
   memberRole(service) === 'primary'
     ? null
     : (service.replication_lag_seconds ?? null);
-
-/** The host the member runs on, as the design names it, else where it listens. */
-export const memberHost = (service: OmService) =>
-  service.host ||
-  service.endpoint?.replace(/:\d+$/, '') ||
-  service.service_name;
 
 /** A sharded cluster's member in its group: routers, then config servers, then each shard. */
 export const memberGroup = (service: OmService): MemberGroup => {

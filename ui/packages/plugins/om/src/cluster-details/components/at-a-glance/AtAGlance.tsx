@@ -19,6 +19,7 @@ import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { memberHost } from '../../../cluster-events';
 import { CLUSTER_TYPE_LABEL } from '../../../constants';
 import { OPLOG_WARN_SECONDS } from '../../../fleet-clusters-tab/FleetClustersTab.constants';
 import { clusterDisplayName } from '../../../fleet-clusters-tab/FleetClustersTab.utils';
@@ -34,7 +35,6 @@ import type { ClusterMetrics, MetricsStatus } from '../../ClusterDetails.types';
 import {
   failoverCandidates,
   lowestFreeDisk,
-  memberHost,
   memberLag,
   memberQuorum,
   minOplogWindow,
@@ -59,11 +59,7 @@ export const AtAGlance = ({
   const [candidate, next] = failoverCandidates(cluster);
   const quorum = memberQuorum(cluster);
   const quorumStatus: TileStatus =
-    quorum.up < quorum.majority
-      ? 'error'
-      : quorum.up < quorum.total
-        ? 'warning'
-        : 'success';
+    quorum.up < quorum.total ? 'error' : 'success';
   const pitr =
     metrics?.pitrEnabled === undefined
       ? null
@@ -93,9 +89,7 @@ export const AtAGlance = ({
             title={glance.minOplog}
             value={oplog && formatCompactDuration(oplog.seconds)}
             status={
-              oplog && oplog.seconds < OPLOG_WARN_SECONDS
-                ? 'warning'
-                : 'success'
+              oplog && oplog.seconds < OPLOG_WARN_SECONDS ? 'error' : 'success'
             }
             details={[
               oplog?.host,

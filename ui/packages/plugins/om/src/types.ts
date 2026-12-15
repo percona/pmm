@@ -236,7 +236,7 @@ export interface OmServiceRow extends OmService {
  * was not reported and none down: it is not healthy, and calling it so would be a
  * claim the snapshot does not make.
  */
-export type OmClusterHealth = 'healthy' | 'degraded' | 'down' | 'unknown';
+export type OmClusterHealth = 'healthy' | 'critical' | 'unknown';
 
 /** One replica set's running versions, for reading version drift. */
 export interface OmVersionSet {

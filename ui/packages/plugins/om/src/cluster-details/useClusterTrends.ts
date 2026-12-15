@@ -18,7 +18,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { queryInstant, queryRange } from '../metrics/grafanaQuery';
 import type { OmClusterRow } from '../types';
-import { SECONDS_PER_HOUR, SLOW_REFRESH_MS } from './ClusterDetails.constants';
+import {
+  HISTORY_DAYS,
+  SECONDS_PER_HOUR,
+  SLOW_REFRESH_MS,
+} from './ClusterDetails.constants';
 import {
   historyQueries,
   toClusterHistory,
@@ -27,7 +31,7 @@ import {
 } from './ClusterDetails.queries';
 import { metricsState, useMetricsScope } from './useMetricsScope';
 
-const HISTORY_FROM = 'now-7d';
+const HISTORY_FROM = `now-${HISTORY_DAYS}d`;
 
 /** The cluster's last 7 days of oplog window and lag, and its last hour's workload. */
 export const useClusterTrends = (cluster: OmClusterRow) => {
@@ -57,7 +61,10 @@ export const useClusterTrends = (cluster: OmClusterRow) => {
   });
 
   return {
-    history: metricsState(scope, history),
+    history: {
+      ...metricsState(scope, history),
+      fetchedAt: history.dataUpdatedAt,
+    },
     workload: metricsState(scope, workload),
   };
 };

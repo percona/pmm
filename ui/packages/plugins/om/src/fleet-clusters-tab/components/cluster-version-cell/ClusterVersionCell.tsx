@@ -43,7 +43,7 @@ export const ClusterVersionCell = ({ cluster }: { cluster: OmClusterRow }) => {
         <Typography
           variant="body2"
           component="span"
-          color="warning.main"
+          color="error.main"
           tabIndex={0}
         >
           {Messages.versions.mixed}

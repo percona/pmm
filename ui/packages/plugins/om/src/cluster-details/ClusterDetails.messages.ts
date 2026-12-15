@@ -19,7 +19,6 @@ import { PROCESS_ROLE_LABEL } from '../constants';
 import { pluralize } from '../format';
 
 export const Messages = {
-  fleet: 'MongoDB Fleet',
   load: {
     error: 'Could not load the cluster',
   },
@@ -28,6 +27,7 @@ export const Messages = {
     body: 'No monitored MongoDB cluster has this id. It may have been removed, or its services relabelled so it is now part of another cluster.',
     back: 'Back to Fleet',
   },
+  fleet: 'Fleet',
   switcher: {
     open: 'Switch cluster',
     search: 'Find a cluster',
@@ -119,6 +119,7 @@ export const Messages = {
     title: 'Needs attention',
     alerts: 'Firing alerts',
     allAlerts: 'All alerts',
+    allEvents: 'All events',
     noAlerts: 'No alerts firing for this cluster.',
     firingSince: 'started',
     events: 'Important events',
@@ -127,6 +128,10 @@ export const Messages = {
     noRecommendations: 'Every advisor check passes.',
     allRecommendations: 'All advisors',
     readMore: 'Read more',
+    findings: 'Host findings',
+    restartPending: 'Restart pending after upgrade',
+    restartPendingDetail: (host: string, installed: string, running: string) =>
+      `${host} · ${installed} installed, ${running} running`,
     alertsError: 'Could not read firing alerts',
     recommendationsError: 'Could not read advisor results',
   },
@@ -148,21 +153,41 @@ export const Messages = {
       stateChange: 'State change',
       backup: 'Backup',
     },
-    sources: {
-      alerting: 'Alerting',
-      operations: 'Operations',
-      monitoring: 'Monitoring',
-      pbm: 'PBM',
-      inventory: 'Inventory',
-    },
-    install: (version: string, status: string) =>
-      `MongoDB ${version} install ${status.replace('_', ' ')}`,
-    scanFailed: (count: number) =>
-      count === 1
-        ? 'Inventory scan failed'
-        : `Inventory scan failed ${count} times in a row`,
-    memberDown: 'Stopped reporting; last seen up',
-    backupCompleted: 'Backup completed',
+  },
+  history: {
+    title: 'Oplog window vs replication lag',
+    period: 'last 7 days',
+    step: 'hourly',
+    oplogWindow: 'Oplog window (min across members)',
+    oplogSeries: 'Oplog window',
+    target: (target: string) => `${target} target`,
+    replicationLag: 'Replication lag (max)',
+    lagSeries: 'Replication lag',
+    empty: 'No readings in the last 7 days',
+    error: 'Could not read the oplog window and lag history',
+  },
+  workload: {
+    title: 'Workload and read routing',
+    scope: 'all members',
+    routing: 'Read routing: where reads go',
+    routingLabel: 'Reads by member',
+    noReads: 'No reads in the last hour.',
+    workload: 'Workload',
+    period: 'last 1 h',
+    operations: 'Operations/s',
+    reads: (rate: string) => `${rate} reads`,
+    writes: (rate: string) => `${rate} writes`,
+    docs: 'Docs examined / returned',
+    examined: (rate: string) => `${rate} examined per s`,
+    returned: (rate: string) => `${rate} returned per s`,
+    transactions: 'Transactions/s',
+    aborted: (share: string) => `${share} aborted`,
+    readLatency: 'Read latency (avg)',
+    slowOps: 'Slow ops > 100 ms',
+    writeConflicts: 'Write conflicts',
+    perSecond: (rate: string) => `${rate} /s`,
+    qan: 'Analyze slow queries in QAN',
+    error: 'Could not read the workload',
   },
   metricsError: 'Could not read the cluster’s metrics',
   metricsErrorDetail:

@@ -16,14 +16,18 @@
  */
 
 import type { ReactNode } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import LinearProgress from '@mui/material/LinearProgress';
+import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import DnsOutlinedIcon from '@mui/icons-material/DnsOutlined';
 import type { MRT_ColumnDef, MRT_VisibilityState } from 'material-react-table';
+import { memberHost } from '../../../cluster-events';
 import { StatusBadge } from '../../../components/HealthBadge';
 import { withTooltip } from '../../../components/HeaderTooltip';
 import { MemberState } from '../../../components/MemberState';
+import { serviceDashboardPath } from '../../../components/ServiceLink';
 import { Unavailable } from '../../../components/Unavailable';
 import {
   OplogWindowValue,
@@ -44,7 +48,6 @@ import type {
 } from '../../ClusterDetails.types';
 import {
   memberGroup,
-  memberHost,
   memberLag,
   memberRole,
   roleRank,
@@ -124,7 +127,13 @@ export const MEMBER_COLUMNS: MRT_ColumnDef<MemberRow>[] = [
         sx={{ minWidth: 0 }}
       >
         <DnsOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-        <span>{memberHost(original)}</span>
+        <Link
+          component={RouterLink}
+          to={serviceDashboardPath(original.service_name)}
+          underline="hover"
+        >
+          {memberHost(original)}
+        </Link>
       </Stack>
     ),
   },

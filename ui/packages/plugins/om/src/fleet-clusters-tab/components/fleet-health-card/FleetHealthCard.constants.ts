@@ -25,8 +25,7 @@ export const UNHEALTHY_STATES = HEALTH_FILTER_VALUES.filter(
 
 /** The bar's segment colour per state, matching its status icon. */
 export const HEALTH_BAR_COLOR: Record<OmClusterHealth, string> = {
-  down: 'error.main',
-  degraded: 'warning.main',
-  unknown: 'action.disabled',
+  critical: 'error.main',
+  unknown: 'text.secondary',
   healthy: 'success.main',
 };

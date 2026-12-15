@@ -91,7 +91,6 @@ export const FleetClustersTab = ({
         {inventoryFailed && (
           <OmError
             placement="load"
-            severity="warning"
             title={Messages.load.scanError}
             messages={[
               Messages.load.scanErrorDetail,

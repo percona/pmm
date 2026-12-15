@@ -50,6 +50,8 @@ vi.mock('../alertHooks', () => ({
 vi.mock('../inventoryHooks', () => ({
   useOmInventoryServices,
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
+  useOmInventoryRuns: () => ({ data: [], dataUpdatedAt: 0 }),
+  useOmBootstrapRuns: () => ({ data: [] }),
 }));
 vi.mock('../operationHooks', async (importActual) => ({
   ...(await importActual<typeof import('../operationHooks')>()),
@@ -75,14 +77,6 @@ const clusterRows = () =>
       (row) =>
         within(row).queryByTestId('om-cluster-health') &&
         !within(row).queryByTestId('om-cluster-group')
-    );
-
-const memberRows = () =>
-  screen
-    .getAllByRole('row')
-    // The detail panel's own row wraps the whole member table; skip it.
-    .filter(
-      (row) => within(row).queryAllByTestId('om-service-status').length === 1
     );
 
 const groupHeaders = () => screen.queryAllByTestId('om-cluster-group');
@@ -113,7 +107,7 @@ const groupBy = (label: string) => {
 
 const down = { status: 'SERVICE_STATUS_DOWN' } as const;
 
-/** Two environments, one unnamed, each with a down-or-degraded cluster named last. */
+/** Two environments, one unnamed, each with a critical cluster named last. */
 const twoEnvironments = () =>
   topology([
     {
@@ -243,12 +237,12 @@ describe('FleetClustersTab', () => {
     ).toHaveAttribute('href', OPERATIONS_DOC_URL);
   });
 
-  it('names each cluster state and leads with the degraded one', () => {
+  it('names each cluster state and leads with the critical one', () => {
     renderPage();
 
     const [first, second] = clusterRows();
     expect(within(first).getByTestId('om-cluster-health')).toHaveTextContent(
-      'Degraded'
+      'Critical'
     );
     expect(first).toHaveTextContent('orders');
     expect(within(second).getByTestId('om-cluster-health')).toHaveTextContent(
@@ -266,67 +260,18 @@ describe('FleetClustersTab', () => {
     expect(screen.queryByRole('columnheader', { name: /Role/ })).toBeNull();
   });
 
-  it('lists an unfolded cluster down member first, with member state as text', () => {
+  it('opens no member rows: a cluster’s members are on its own page', () => {
     renderPage();
 
-    fireEvent.click(
-      within(clusterRows()[0]).getByRole('button', { name: /expand/i })
-    );
-
-    const members = memberRows();
     expect(
-      members.map((row) => within(row).getByRole('link').textContent)
-    ).toEqual(['orders-2', 'orders-1', 'orders-3', 'orders-router']);
-    expect(members[0]).toHaveTextContent('SECONDARY');
-    expect(members[1]).toHaveTextContent('PRIMARY');
-    // A router is no replica-set member: its process says so, not a state.
-    expect(members[3]).toHaveTextContent('Router');
-    expect(members[3]).not.toHaveTextContent(/PRIMARY|SECONDARY/);
+      within(clusterRows()[0]).queryByRole('button', { name: /expand/i })
+    ).toBeNull();
     expect(
-      screen.getByRole('columnheader', { name: 'Member state' })
-    ).toBeInTheDocument();
+      within(clusterRows()[0]).getByRole('link', { name: 'orders' })
+    ).toHaveAttribute('href', expect.stringContaining('/clusters/'));
   });
 
-  it('says beside a down member how long it has been down', () => {
-    useOmTopology.mockReturnValue({
-      data: topology([
-        {
-          env_name: 'production',
-          clusters: [
-            cluster({
-              name: 'orders',
-              services: [
-                service({ service_name: 'orders-1', state: 'PRIMARY' }),
-                service({
-                  service_name: 'orders-2',
-                  status: 'SERVICE_STATUS_DOWN',
-                  last_up_at: new Date(
-                    Date.now() - 2 * 3600 * 1000
-                  ).toISOString(),
-                }),
-              ],
-            }),
-          ],
-        },
-      ]),
-      isPending: false,
-      isError: false,
-    });
-    renderPage();
-
-    fireEvent.click(
-      within(clusterRows()[0]).getByRole('button', { name: /expand/i })
-    );
-
-    const down = screen
-      .getAllByRole('row')
-      .find((row) => within(row).queryByText('orders-2')) as HTMLElement;
-    expect(within(down).getByTestId('om-down-for')).toHaveTextContent(
-      /^for 2h( \d+s)?$/
-    );
-  });
-
-  it('names an arbiter in its member row and in the cluster process summary', () => {
+  it('names an arbiter in the cluster process summary', () => {
     useOmTopology.mockReturnValue({
       data: topology([
         {
@@ -353,28 +298,6 @@ describe('FleetClustersTab', () => {
     showColumn('Process');
 
     expect(clusterRows()[0]).toHaveTextContent('1 mongod · 1 Arbiter');
-
-    fireEvent.click(
-      within(clusterRows()[0]).getByRole('button', { name: /expand/i })
-    );
-    const arbiter = memberRows().find((row) =>
-      within(row).queryByText('orders-arbiter')
-    ) as HTMLElement;
-    expect(arbiter).toHaveTextContent('ARBITER');
-    expect(arbiter).toHaveTextContent('Arbiter');
-  });
-
-  it('links each member to its PMM dashboard, a down one included', () => {
-    renderPage();
-
-    fireEvent.click(
-      within(clusterRows()[0]).getByRole('button', { name: /expand/i })
-    );
-
-    expect(screen.getByRole('link', { name: 'orders-2' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('var-service_name=orders-2')
-    );
   });
 
   it('blames PMM for an empty fleet only once the snapshot has been built', () => {
@@ -540,7 +463,7 @@ describe('FleetClustersTab', () => {
       ).toHaveLength(2);
     });
 
-    it('leads each group with its down or degraded cluster', () => {
+    it('leads each group with its critical cluster', () => {
       renderPage();
 
       expect(clusterNames()).toEqual(['zulu', 'alpha', 'yankee', 'bravo']);
@@ -568,11 +491,7 @@ describe('FleetClustersTab', () => {
       renderPage();
 
       groupBy('Health status');
-      expect(groupSummaries()).toEqual([
-        'Down: 1',
-        'Degraded: 1',
-        'Healthy: 2',
-      ]);
+      expect(groupSummaries()).toEqual(['Critical: 2', 'Healthy: 2']);
       expect(
         screen.getByRole('columnheader', { name: /^Environment/ })
       ).toBeInTheDocument();
@@ -631,11 +550,7 @@ describe('FleetClustersTab', () => {
       expect(
         screen.getByRole('combobox', { name: 'Group by' })
       ).toHaveTextContent('Health');
-      expect(groupSummaries()).toEqual([
-        'Down: 1',
-        'Degraded: 1',
-        'Healthy: 2',
-      ]);
+      expect(groupSummaries()).toEqual(['Critical: 2', 'Healthy: 2']);
     });
 
     it('opens by environment when the stored grouping is not an option', () => {
@@ -720,12 +635,12 @@ describe('FleetClustersTab', () => {
     it('filters by health, several values ORed', async () => {
       const router = renderAt('/fleet');
 
-      pick('Health', 'Down', 'Degraded');
+      pick('Health', 'Critical', 'Unknown');
 
       expect(clusterNames()).toEqual(['zulu', 'yankee']);
       await waitFor(() =>
         expect(query(router).get('clusters.f.health')).toBe(
-          '["down","degraded"]'
+          '["critical","unknown"]'
         )
       );
     });
@@ -802,7 +717,7 @@ describe('FleetClustersTab', () => {
 
     it('ANDs search and filters', async () => {
       renderAt(
-        `/fleet?clusters.f.env_name=${encoded(['production'])}&clusters.f.health=${encoded(['healthy', 'down'])}`
+        `/fleet?clusters.f.env_name=${encoded(['production'])}&clusters.f.health=${encoded(['healthy', 'unknown'])}`
       );
 
       expect(clusterNames()).toEqual(['alpha']);
@@ -837,7 +752,7 @@ describe('FleetClustersTab', () => {
     it('replaces the history entry rather than adding one', async () => {
       const router = renderAt('/fleet');
 
-      pick('Health', 'Down');
+      pick('Health', 'Critical');
 
       await waitFor(() =>
         expect(query(router).has('clusters.f.health')).toBe(true)
@@ -848,9 +763,11 @@ describe('FleetClustersTab', () => {
     it('follows the URL on Back', async () => {
       const router = renderAt('/fleet');
       await act(async () => {
-        await router.navigate(`/fleet?clusters.f.health=${encoded(['down'])}`);
+        await router.navigate(
+          `/fleet?clusters.f.health=${encoded(['critical'])}`
+        );
       });
-      expect(clusterNames()).toEqual(['yankee']);
+      expect(clusterNames()).toEqual(['zulu', 'yankee']);
 
       await act(async () => {
         await router.navigate(-1);
@@ -864,7 +781,7 @@ describe('FleetClustersTab', () => {
     it('leaves the default sort out of the URL', async () => {
       const router = renderAt('/fleet');
 
-      pick('Health', 'Down');
+      pick('Health', 'Critical');
 
       await waitFor(() =>
         expect(query(router).has('clusters.f.health')).toBe(true)
@@ -1020,23 +937,20 @@ describe('FleetClustersTab', () => {
         renderAt('/fleet');
 
         expect(optionNames('Health')).toEqual([
-          'Down · 1',
-          'Degraded · 1',
+          'Critical · 2',
           'Unknown · 0',
           'Healthy · 2',
         ]);
         pick('Environment', 'production');
         expect(optionNames('Health')).toEqual([
-          'Down · 0',
-          'Degraded · 1',
+          'Critical · 1',
           'Unknown · 0',
           'Healthy · 1',
         ]);
         // Its own pick does not narrow its counts.
-        pick('Health', 'Degraded');
+        pick('Health', 'Critical');
         expect(optionNames('Health')).toEqual([
-          'Down · 0',
-          'Degraded · 1',
+          'Critical · 1',
           'Unknown · 0',
           'Healthy · 1',
         ]);
@@ -1078,9 +992,9 @@ describe('FleetClustersTab', () => {
           'Refreshed 5s ago'
         );
 
-        pick('Health', 'Down');
-        expect(screen.getByText(/^1 group ·/)).toHaveTextContent(
-          '1 group · 1 of 4 clusters'
+        pick('Health', 'Critical');
+        expect(screen.getByText(/^2 groups ·/)).toHaveTextContent(
+          '2 groups · 2 of 4 clusters'
         );
       });
     });
@@ -1243,6 +1157,91 @@ describe('FleetClustersTab', () => {
       ).toEqual(['older', 'newer']);
     });
 
+    it.each(['Members', 'Version', 'Last seen', 'Environment'])(
+      'keeps the groups in order when sorted by %s',
+      (column) => {
+        // The unassigned group sorts first on any per-group sum or first cluster.
+        const seen = (name: string, at: string, version: string, up = 1) =>
+          cluster({
+            name,
+            services: Array.from({ length: 3 }, (_, index) =>
+              service({
+                service_name: `${name}-${index + 1}`,
+                observed_at: at,
+                version,
+                ...(index < up ? {} : down),
+              })
+            ),
+          });
+        useOmTopology.mockReturnValue({
+          data: topology([
+            {
+              env_name: 'dev',
+              clusters: [seen('charlie', '2026-12-01T10:30:00Z', '8.0.4-1', 3)],
+            },
+            {
+              env_name: 'production',
+              clusters: [seen('alpha', '2026-12-01T10:00:00Z', '8.0.4-1', 3)],
+            },
+            {
+              env_name: 'staging',
+              clusters: [seen('delta', '2026-12-01T08:00:00Z', '8.0.4-1', 3)],
+            },
+            {
+              env_name: null,
+              clusters: [
+                seen('bravo', '2026-12-01T09:00:00Z', '7.0.9-1'),
+                seen('yankee', '2026-12-01T09:30:00Z', '7.0.9-1'),
+              ],
+            },
+          ]),
+          isPending: false,
+          isError: false,
+        });
+        renderPage();
+
+        // Last seen's header is named by its tooltip, so find it by its text.
+        const header = screen
+          .getAllByRole('columnheader')
+          .find((cell) => cell.textContent?.startsWith(column)) as HTMLElement;
+        fireEvent.click(within(header).getByText(column));
+
+        expect(groupSummaries()).toEqual([
+          'dev: 1',
+          'production: 1',
+          'staging: 1',
+          'Unassigned environment: 2',
+        ]);
+      }
+    );
+
+    it('keeps the type groups in order when grouped and sorted by Type', () => {
+      // As raw values, replica set sorts before sharded.
+      useOmTopology.mockReturnValue({
+        data: topology([
+          {
+            env_name: 'production',
+            clusters: [
+              cluster({ name: 'replica' }),
+              cluster({ name: 'sharded', type: 'CLUSTER_TYPE_SHARDED' }),
+            ],
+          },
+        ]),
+        isPending: false,
+        isError: false,
+      });
+      renderPage();
+      groupBy('Type');
+
+      fireEvent.click(
+        within(screen.getByRole('columnheader', { name: /^Type/ })).getByText(
+          'Type'
+        )
+      );
+
+      expect(groupSummaries()).toEqual(['Sharded: 1', 'Replica set: 1']);
+    });
+
     it('sorts Members by the share of members up, clusters with none first', () => {
       const members = (name: string, up: number, total: number) =>
         cluster({
@@ -1344,16 +1343,13 @@ describe('FleetClustersTab', () => {
       showColumn('Max repl. lag');
       showColumn('Oplog window');
 
-      const lag = within(rowNamed('lagging')).getByTestId('om-threshold-error');
+      const [lag, oplog] = within(rowNamed('lagging')).getAllByTestId(
+        'om-threshold-error'
+      );
       expect(lag).toHaveTextContent('47s');
       expect(within(lag).getByTestId('om-threshold-icon-error')).toBeTruthy();
-      const oplog = within(rowNamed('lagging')).getByTestId(
-        'om-threshold-warning'
-      );
       expect(oplog).toHaveTextContent('52m');
-      expect(
-        within(oplog).getByTestId('om-threshold-icon-warning')
-      ).toBeTruthy();
+      expect(within(oplog).getByTestId('om-threshold-icon-error')).toBeTruthy();
       expect(
         within(rowNamed('calm')).queryByTestId(/om-threshold-/)
       ).toBeNull();

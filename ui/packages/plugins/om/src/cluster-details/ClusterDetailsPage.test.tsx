@@ -15,13 +15,25 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OmTopologyResponse } from '../types';
-import type { ClusterMetrics, MetricsStatus } from './ClusterDetails.types';
+import type {
+  ClusterHistory,
+  ClusterMetrics,
+  ClusterWorkload,
+  MetricsStatus,
+} from './ClusterDetails.types';
 import {
   cluster,
+  inventoryService,
   replicaSetCluster,
   service,
   shardedCluster,
@@ -35,15 +47,20 @@ const {
   useClusterMetrics,
   useClusterAlerts,
   useClusterRecommendations,
+  useClusterTrends,
+  useOmInventoryServices,
 } = vi.hoisted(() => ({
+  useOmInventoryServices: vi.fn(),
   useOmTopology: vi.fn(),
   useClusterMetrics: vi.fn(),
   useClusterAlerts: vi.fn(),
   useClusterRecommendations: vi.fn(),
+  useClusterTrends: vi.fn(),
 }));
 
 vi.mock('../topologyHooks', () => ({ useOmTopology }));
 vi.mock('./useClusterMetrics', () => ({ useClusterMetrics }));
+vi.mock('./useClusterTrends', () => ({ useClusterTrends }));
 vi.mock('./useClusterAttention', () => ({
   useClusterAlerts,
   useClusterRecommendations,
@@ -52,7 +69,7 @@ vi.mock('../inventoryHooks', () => ({
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
   useOmBootstrapRuns: () => ({ data: [] }),
   useOmInventoryRuns: () => ({ data: [] }),
-  useOmInventoryServices: () => ({ data: [] }),
+  useOmInventoryServices,
 }));
 vi.mock('../operationHooks', async (importActual) => ({
   ...(await importActual<typeof import('../operationHooks')>()),
@@ -77,6 +94,31 @@ const withMetrics = (
     status: 'ready',
     error: null,
     ...rest,
+  });
+
+const withTrends = ({
+  history,
+  workload,
+  historyError = null,
+  workloadError = null,
+}: {
+  history?: ClusterHistory;
+  workload?: ClusterWorkload;
+  historyError?: Error | null;
+  workloadError?: Error | null;
+} = {}) =>
+  useClusterTrends.mockReturnValue({
+    history: {
+      data: history,
+      status: historyError ? 'unavailable' : 'ready',
+      error: historyError,
+      fetchedAt: Date.UTC(2026, 11, 14),
+    },
+    workload: {
+      data: workload,
+      status: workloadError ? 'unavailable' : 'ready',
+      error: workloadError,
+    },
   });
 
 const readings = (): ClusterMetrics => ({
@@ -142,6 +184,8 @@ describe('ClusterDetailsPage', () => {
   beforeEach(() => {
     loaded(estate());
     withMetrics(readings());
+    withTrends();
+    useOmInventoryServices.mockReturnValue({ data: [] });
     useClusterAlerts.mockReturnValue({
       data: [],
       isPending: false,
@@ -194,8 +238,7 @@ describe('ClusterDetailsPage', () => {
       'Healthy'
     );
     const chips = screen.getByTestId('om-cluster-chips');
-    expect(chips).toHaveTextContent('Replica set');
-    expect(chips).toHaveTextContent('rs-reporting');
+    expect(chips).toHaveTextContent('Replica setrs-reporting');
     expect(chips).toHaveTextContent('3 members');
     expect(chips).toHaveTextContent('7.0.39-21');
     expect(chips).toHaveTextContent('production');
@@ -205,8 +248,26 @@ describe('ClusterDetailsPage', () => {
     renderPage('sharded-id');
 
     expect(screen.getByTestId('om-cluster-chips')).toHaveTextContent(
-      '2 shards · 5 members'
+      '2 shards5 members'
     );
+  });
+
+  it('leads back through Home, MongoDB, Operations and Fleet to the cluster switcher', () => {
+    renderPage('rs-id');
+
+    const crumbs = within(screen.getByTestId('om-breadcrumbs'));
+    expect(
+      crumbs.getAllByRole('link').map((link) => link.getAttribute('href'))
+    ).toEqual([
+      '/graph/',
+      '/graph/d/mongodb-instance-overview/mongodb-instances-overview',
+      '/operations',
+      '/operations',
+    ]);
+    expect(crumbs.getByRole('link', { name: 'Fleet' })).toBeVisible();
+    expect(
+      crumbs.getByRole('button', { name: 'Switch cluster' })
+    ).toBeVisible();
   });
 
   it('links to the cluster’s monitoring dashboard', () => {
@@ -317,8 +378,17 @@ describe('ClusterDetailsPage', () => {
       renderPage('rs-id');
 
       expect(
-        within(memberRows()[0]).getByTestId('om-threshold-warning')
+        within(memberRows()[0]).getByTestId('om-threshold-error')
       ).toBeVisible();
+    });
+
+    it('links each hostname to the member’s dashboard', () => {
+      renderPage('rs-id');
+
+      expect(screen.getByRole('link', { name: 'rpt-2.eu' })).toHaveAttribute(
+        'href',
+        '/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=rpt-2'
+      );
     });
 
     it('opens a member’s dashboards from its menu, and offers nothing else yet', () => {
@@ -349,6 +419,96 @@ describe('ClusterDetailsPage', () => {
         'rs-a1 member',
         'rs-b1 member',
       ]);
+      const [expandHeader] = within(
+        screen.getByTestId('om-members-section')
+      ).getAllByRole('columnheader');
+      expect(expandHeader).not.toHaveTextContent('Expand');
+      expect(
+        within(expandHeader).getByRole('button', {
+          name: /^(Expand|Collapse) all$/,
+        })
+      ).toBeVisible();
+    });
+  });
+
+  describe('trends', () => {
+    it('shows the history and workload for a replica set, and leaves them off a sharded cluster', () => {
+      const { unmount } = renderPage('rs-id');
+      expect(
+        within(screen.getByTestId('om-history')).getByRole('heading', {
+          name: 'Oplog window vs replication lag',
+        })
+      ).toBeVisible();
+      expect(
+        within(screen.getByTestId('om-workload')).getByRole('heading', {
+          name: 'Workload and read routing',
+        })
+      ).toBeVisible();
+      unmount();
+
+      renderPage('sharded-id');
+      expect(screen.queryByTestId('om-history')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('om-workload')).not.toBeInTheDocument();
+    });
+
+    it('splits the reads by member and sums up the workload', () => {
+      withTrends({
+        workload: {
+          readsByMember: { 'rpt-1-id': 120, 'rpt-3-id': 30, 'rpt-2-id': 0 },
+          operationsPerSecond: 200,
+          readsPerSecond: 150,
+          writesPerSecond: 50,
+        },
+      });
+      renderPage('rs-id');
+
+      const workload = within(screen.getByTestId('om-workload'));
+      expect(
+        workload.getByRole('list', { name: 'Reads by member' })
+      ).toBeInTheDocument();
+      expect(workload.getByText('rpt-1.eu (primary) · 120/s')).toBeVisible();
+      expect(workload.getByText('rpt-3.eu (secondary) · 30/s')).toBeVisible();
+      expect(workload.getByText('150 reads')).toBeVisible();
+      expect(workload.getByText('50 writes')).toBeVisible();
+    });
+
+    it('says so when no member served a read', () => {
+      withTrends({ workload: { readsByMember: { 'rpt-1-id': 0 } } });
+      renderPage('rs-id');
+
+      expect(
+        within(screen.getByTestId('om-workload')).getByText(
+          'No reads in the last hour.'
+        )
+      ).toBeVisible();
+    });
+
+    it('opens Query Analytics on the cluster’s members', () => {
+      renderPage('rs-id');
+
+      expect(
+        screen.getByRole('link', { name: 'Analyze slow queries in QAN' })
+      ).toHaveAttribute(
+        'href',
+        '/graph/d/pmm-qan/pmm-query-analytics?from=now-1h&to=now&var-service_name=rpt-1&var-service_name=rpt-3&var-service_name=rpt-2'
+      );
+    });
+
+    it('explains a history or workload that could not be read', () => {
+      withTrends({
+        historyError: new Error('history failed'),
+        workloadError: new Error('workload failed'),
+      });
+      renderPage('rs-id');
+
+      expect(
+        within(screen.getByTestId('om-history')).getByTestId('om-error')
+      ).toHaveTextContent(
+        'Could not read the oplog window and lag history: history failed'
+      );
+      expect(
+        within(screen.getByTestId('om-workload')).getByTestId('om-error')
+      ).toHaveTextContent('Could not read the workload: workload failed');
     });
   });
 
@@ -373,7 +533,7 @@ describe('ClusterDetailsPage', () => {
         /55m.*rpt-1\.eu.*target ≥ 1h/
       );
       expect(
-        within(tile('Min oplog window')).getByTestId('om-glance-status-warning')
+        within(tile('Min oplog window')).getByTestId('om-glance-status-error')
       ).toBeInTheDocument();
       expect(tile('Last successful backup')).toHaveTextContent(
         '—No PBM backup foundPITR continuous'
@@ -392,9 +552,39 @@ describe('ClusterDetailsPage', () => {
       );
     });
 
+    it('marks Members up as critical once any member is down', () => {
+      loaded(
+        topology([
+          {
+            env_name: 'production',
+            clusters: [
+              replicaSetCluster({
+                id: 'rs-id',
+                services: replicaSetCluster().services.map((member, index) =>
+                  index === 2
+                    ? { ...member, status: 'SERVICE_STATUS_DOWN' as const }
+                    : member
+                ),
+              }),
+            ],
+          },
+        ])
+      );
+      renderPage('rs-id');
+
+      expect(tile('Members up')).toHaveTextContent('2 / 3');
+      expect(
+        within(tile('Members up')).getByTestId('om-glance-status-error')
+      ).toBeInTheDocument();
+    });
+
     it('leaves the replica set tiles off a standalone, and the section off a sharded cluster', () => {
       renderPage('solo-id');
-      expect(screen.getAllByTestId('om-glance-tile')).toHaveLength(4);
+      expect(
+        within(screen.getByTestId('om-at-a-glance')).getAllByTestId(
+          'om-glance-tile'
+        )
+      ).toHaveLength(4);
       expect(screen.getByText('Standalone at a glance')).toBeInTheDocument();
     });
 
@@ -503,6 +693,34 @@ describe('ClusterDetailsPage', () => {
       ).toBeInTheDocument();
     });
 
+    it('lists a member waiting for a restart under host findings', () => {
+      useOmInventoryServices.mockReturnValue({
+        data: [
+          inventoryService({
+            server_running: true,
+            installed_version: '8.0.4-1',
+            running_version: '8.0.3-1',
+          }),
+        ],
+      });
+      renderPage('rs-id');
+
+      expect(section('Host findings')).toHaveTextContent(
+        'Restart pending after upgraderpt-1.eu · 8.0.4-1 installed, 8.0.3-1 running'
+      );
+    });
+
+    it('leaves host findings out when there are none', () => {
+      renderPage('rs-id');
+
+      expect(
+        within(screen.getByTestId('om-needs-attention')).queryByRole(
+          'heading',
+          { name: 'Host findings' }
+        )
+      ).toBeNull();
+    });
+
     it('lists failed advisor checks', () => {
       useClusterRecommendations.mockReturnValue({
         data: [
@@ -544,6 +762,24 @@ describe('ClusterDetailsPage', () => {
           }
         )
       ).toBeNull();
+    });
+
+    it('jumps from Important events to the Events table and focuses its heading', async () => {
+      renderPage('rs-id');
+
+      const link = screen.getByRole('link', { name: 'All events' });
+      expect(link).toHaveAttribute('href', '#om-events-table');
+      fireEvent.click(link);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('heading', { level: 2, name: 'Events' })
+        ).toHaveFocus()
+      );
+      expect(screen.getByTestId('om-events')).toHaveAttribute(
+        'id',
+        'om-events-table'
+      );
     });
 
     it('lists the week’s events, alerts included, in the Events table', () => {

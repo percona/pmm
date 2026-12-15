@@ -22,7 +22,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { Table } from '@percona/peak-ui';
-import { MRT_ExpandButton } from 'material-react-table';
+import { MRT_ExpandAllButton, MRT_ExpandButton } from 'material-react-table';
 import type { OmClusterRow } from '../../../types';
 import { useTableUrlState } from '../../../useTableUrlState';
 import {
@@ -141,7 +141,7 @@ export const MembersTable = ({
           displayColumnDefOptions={{
             'mrt-row-expand': {
               size: 40,
-              Header: () => null,
+              Header: ({ table }) => <MRT_ExpandAllButton table={table} />,
               Cell: ({ row, table, staticRowIndex }) =>
                 row.getIsGrouped() ? (
                   <Stack

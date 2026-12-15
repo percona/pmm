@@ -24,14 +24,10 @@ import { StatusIcon, type StatusIconSeverity } from '@percona/peak-ui';
 import { Unavailable } from '../../../components/Unavailable';
 import type { MetricsStatus } from '../../ClusterDetails.types';
 
-export type TileStatus = Extract<
-  StatusIconSeverity,
-  'success' | 'warning' | 'error'
->;
+export type TileStatus = Extract<StatusIconSeverity, 'success' | 'error'>;
 
 const STATUS_LABEL: Record<TileStatus, string> = {
   success: 'OK',
-  warning: 'Warning',
   error: 'Critical',
 };
 

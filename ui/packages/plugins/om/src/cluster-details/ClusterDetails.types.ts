@@ -112,13 +112,10 @@ export interface Recommendation {
   readMoreUrl?: string;
 }
 
-export type EventCategory = 'alert' | 'operation' | 'stateChange' | 'backup';
-
-export interface ClusterEvent {
+/** Something wrong on a member's host that no alert or advisor reports. */
+export interface HostFinding {
   id: string;
-  at: string;
-  category: EventCategory;
-  entity: string;
-  text: string;
-  source: string;
+  severity: AttentionSeverity;
+  title: string;
+  detail: string;
 }

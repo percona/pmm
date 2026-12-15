@@ -67,7 +67,7 @@ export const HIDDEN_BY_DEFAULT: MRT_VisibilityState = {
 /** Replication lag at or above this reads as an error; to confirm with design. */
 export const LAG_ALERT_SECONDS = 30;
 
-/** An oplog window below this reads as a warning; to confirm with design. */
+/** An oplog window below this reads as a problem; to confirm with design. */
 export const OPLOG_WARN_SECONDS = 60 * 60;
 
 /** A last seen older than this gets a clock: pmm-managed's om `staleAfter`. */
@@ -75,8 +75,7 @@ export const LAST_SEEN_STALE_SECONDS = 5 * 60;
 
 /** Worst first, the order the health filter offers them in. */
 export const HEALTH_FILTER_VALUES: OmClusterHealth[] = [
-  'down',
-  'degraded',
+  'critical',
   'unknown',
   'healthy',
 ];

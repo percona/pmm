@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { FC, PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { useAuth } from '@pmm-extensions/api';
+import { OmBreadcrumbs } from '@pmm/plugins-om/src/components/OmBreadcrumbs';
 import { AuthContext } from 'contexts/auth';
 import type { OrgRole, User } from 'types/user.types';
 import {
@@ -17,6 +19,11 @@ const { useReadonlySettings, useUser } = vi.hoisted(() => ({
   useUser: vi.fn(),
 }));
 
+// The plugin's entry point loads every page; the breadcrumb module is all OmPage uses.
+vi.mock(
+  '@pmm/plugins-om',
+  () => import('@pmm/plugins-om/src/components/OmBreadcrumbs')
+);
 vi.mock('hooks/api/useSettings', () => ({ useReadonlySettings }));
 vi.mock('contexts/user', () => ({ useUser }));
 vi.mock('components/page', () => ({
@@ -49,6 +56,25 @@ describe('OmPage', () => {
     expect(banner).toHaveTextContent(Messages.developerPreviewBody);
     expect(banner).toHaveTextContent('not recommended for production');
     expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
+  });
+
+  it('puts the page breadcrumb in a bar above the banner', () => {
+    render(
+      <MemoryRouter initialEntries={['/operations/settings']}>
+        <OmPage>
+          <OmBreadcrumbs current="Settings" />
+        </OmPage>
+      </MemoryRouter>
+    );
+
+    const bar = screen.getByTestId('om-breadcrumb-bar');
+    expect(within(bar).getByTestId('om-breadcrumbs')).toHaveTextContent(
+      'MongoDBOperationsSettings'
+    );
+    expect(
+      bar.compareDocumentPosition(screen.getByTestId('om-developer-preview')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it('keeps the banner for a browser that dismissed the old one', () => {

@@ -24,6 +24,15 @@ export const CLUSTER_DASHBOARD = {
 
 export const SECONDS_PER_HOUR = 60 * 60;
 
+export const QAN_PATH = '/graph/d/pmm-qan/pmm-query-analytics';
+
+/** How far back the oplog window and lag history reaches. */
+export const HISTORY_DAYS = 7;
+
+/** The Events section and its heading, which "All events" jumps to and focuses. */
+export const EVENTS_SECTION_ID = 'om-events-table';
+export const EVENTS_HEADING_ID = 'om-events-heading';
+
 /** For the expensive reads that move slowly: 7-day averages, trends and history. */
 export const SLOW_REFRESH_MS = 15 * 60_000;
 
