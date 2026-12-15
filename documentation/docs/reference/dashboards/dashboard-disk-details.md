@@ -24,7 +24,7 @@ If Free is close to zero, consider removing unused files or expanding the space 
 
 ## Disk Latency
 
-Shows average latency for read and write IO operations. Higher than typical latency for highly loaded storage indicates saturation (overload) and is a frequent cause of performance problems. Higher than normal latency can also indicate internal storage problems.
+Shows average latency for read and write IO operations, per operation across all selected devices. On heavily loaded storage, higher than typical latency means saturation, a frequent cause of performance problems. It can also mean an internal storage problem.
 
 ## Disk Operations
 
@@ -40,12 +40,12 @@ Shows how much disk was loaded for reads or writes as the average number of outs
 
 ## Disk IO Utilization
 
-Shows disk utilization as the percentage of time when there was at least one IO request in flight. It is designed to match utilization available in the iostat tool. When more than one device is selected, the panel shows the busiest device. It is not a very good measure of true IO capacity utilization. Consider looking at the **Disk Latency** and **Disk Load** panels instead.
+Shows the percentage of time when at least one IO request was in flight, the same value as `%util` in `iostat`. When more than one device is selected, it shows the busiest device. This isn't a good measure of true IO capacity, so check the **Disk Latency** and **Disk Load** panels instead.
 
 ## Avg Disks Operations Merge Ratio
 
-Shows how effectively the operating system is able to merge logical IO requests into physical requests. This is a good measure of IO locality, which can be used for workload characterization.
+Shows how effectively the operating system is able to merge logical IO requests into physical requests. This is a good measure of IO locality, which can be used for workload characterization. When more than one device is selected, it shows the ratio across them.
 
 ## Disk IO Size
 
-Shows the average size of a single disk operation.
+Shows the average size of a single disk operation. When more than one device is selected, it shows the average across them.
