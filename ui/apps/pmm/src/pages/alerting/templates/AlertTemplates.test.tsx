@@ -27,7 +27,9 @@ import {
   PMM_ALERTING_NEW_TEMPLATE_PATH,
   PMM_ALERTING_TEMPLATES_PATH,
 } from 'lib/constants';
+import { parse } from 'yaml';
 import { AlertTemplates } from './AlertTemplates';
+import { SELECTED_TEMPLATES_FILENAME } from './AlertTemplates.constants';
 import { Messages } from './AlertTemplates.messages';
 
 vi.mock('api/alert-templates');
@@ -668,7 +670,7 @@ describe('AlertTemplates', () => {
     expect(screen.queryByText('Built-in one')).not.toBeInTheDocument();
   });
 
-  it('shows a bulk export button once rows are selected and exports each one', async () => {
+  it('exports the selected templates as one file', async () => {
     renderPage();
     await waitFor(() =>
       expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
@@ -681,19 +683,42 @@ describe('AlertTemplates', () => {
     fireEvent.click(checkboxes[0]);
     fireEvent.click(checkboxes[1]);
 
-    const exportButton = await screen.findByTestId('export-selected-templates');
-    fireEvent.click(exportButton);
+    fireEvent.click(await screen.findByTestId('export-selected-templates'));
 
-    expect(downloadTextFileMock).toHaveBeenCalledWith(
-      'builtin_one.yaml',
-      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n',
-      'application/x-yaml'
+    expect(downloadTextFileMock).toHaveBeenCalledTimes(1);
+    const [filename, content, mimeType] = downloadTextFileMock.mock.calls[0];
+    expect(filename).toBe(SELECTED_TEMPLATES_FILENAME);
+    expect(mimeType).toBe('application/x-yaml');
+    expect(parse(content)).toEqual({
+      templates: [
+        { name: 'builtin_one', summary: 'Built-in one', expr: 'up == 0' },
+        { name: 'user_one', summary: 'User one', expr: 'up == 0' },
+      ],
+    });
+  });
+
+  it('leaves selected rows hidden by a filter out of the count and the export', async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
     );
-    expect(downloadTextFileMock).toHaveBeenCalledWith(
-      'user_one.yaml',
-      'templates:\n  - name: user_one\n    summary: User one\n    expr: up == 0\n',
-      'application/x-yaml'
-    );
-    expect(downloadTextFileMock).toHaveBeenCalledTimes(2);
+
+    const checkboxes = screen.getAllByRole('checkbox', {
+      name: /toggle select row/i,
+    });
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    expect(await screen.findByText(Messages.selected(2))).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/search/i), {
+      target: { value: 'User one' },
+    });
+
+    expect(await screen.findByText(Messages.selected(1))).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('export-selected-templates'));
+    const [, content] = downloadTextFileMock.mock.calls[0];
+    expect(
+      parse(content).templates.map((t: { name: string }) => t.name)
+    ).toEqual(['user_one']);
   });
 });

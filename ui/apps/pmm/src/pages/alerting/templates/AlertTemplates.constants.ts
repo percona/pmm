@@ -30,6 +30,8 @@ export const ALERT_TEMPLATES_URL_STATE_OPTIONS = {
 // URL parameter that names the template open in the details pane.
 export const DETAILS_PARAM = 'details';
 
+export const SELECTED_TEMPLATES_FILENAME = 'alert-templates.yaml';
+
 // Keeps the row actions in view when the table scrolls sideways.
 export const ALERT_TEMPLATES_COLUMN_PINNING = { right: ['mrt-row-actions'] };
 

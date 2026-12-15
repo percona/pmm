@@ -20,6 +20,7 @@ import {
   useNavigableRows,
   type MRT_RowSelectionState,
 } from '@percona/peak-ui';
+import { parse, stringify } from 'yaml';
 import { FilterSelect } from 'components/filter-select';
 import { Page } from 'components/page';
 import { useUser } from 'contexts/user';
@@ -38,6 +39,7 @@ import {
   ALERT_TEMPLATES_COLUMN_PINNING,
   ALERT_TEMPLATES_TABLE_NAME,
   ALERT_TEMPLATES_URL_STATE_OPTIONS,
+  SELECTED_TEMPLATES_FILENAME,
   DETAILS_PARAM,
   DYNAMIC_FILTER,
   TEMPLATE_SEVERITY_OPTIONS,
@@ -100,7 +102,8 @@ export const AlertTemplates: FC = () => {
     onSelect: (template) => setDetails(template.name),
   });
 
-  const selectedTemplates = templates.filter((t) => rowSelection[t.name]);
+  // Only rows the filters show: a hidden selection is neither counted nor exported.
+  const selectedTemplates = navigableRows.filter((t) => rowSelection[t.name]);
   const hasFilters = columnFilters.length > 0 || !!globalFilter;
   const dynamicOnly = columnFilters.some(
     ({ id, value }) =>
@@ -158,6 +161,18 @@ export const AlertTemplates: FC = () => {
     downloadTextFile(
       getTemplateExportFilename(template),
       template.yaml,
+      'application/x-yaml'
+    );
+
+  // One file holding every selected template, which New template and the API accept as is.
+  const downloadSelected = () =>
+    downloadTextFile(
+      SELECTED_TEMPLATES_FILENAME,
+      stringify({
+        templates: selectedTemplates.flatMap(
+          (template) => parse(template.yaml).templates ?? []
+        ),
+      }),
       'application/x-yaml'
     );
 
@@ -334,7 +349,7 @@ export const AlertTemplates: FC = () => {
                   size="small"
                   startIcon={<FileDownloadOutlinedIcon />}
                   data-testid="export-selected-templates"
-                  onClick={() => selectedTemplates.forEach(download)}
+                  onClick={downloadSelected}
                 >
                   {Messages.actions.downloadSelected(selectedTemplates.length)}
                 </Button>
