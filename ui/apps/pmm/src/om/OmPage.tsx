@@ -25,8 +25,8 @@ import { OmBreadcrumbBar, OmBreadcrumbProvider } from '@pmm/plugins-om';
 import { Page } from 'components/page';
 import { useAuth } from 'contexts/auth';
 import { ExtensionsAuthProvider } from 'extensions/ExtensionsAuthProvider';
-import { useReadonlySettings } from 'hooks/api/useSettings';
 import { Messages } from './OmPage.messages';
+import { useSettings } from 'contexts/settings';
 
 /**
  * Host chrome for the OM page.
@@ -52,10 +52,7 @@ import { Messages } from './OmPage.messages';
  */
 export const OmPage: FC<PropsWithChildren> = ({ children }) => {
   const { isAnonymous } = useAuth();
-  // Anonymous visitors can't read settings, and a failing fetch here re-mounts the page in a loop.
-  const { data: settings, isLoading } = useReadonlySettings({
-    enabled: !isAnonymous,
-  });
+  const { settings, isLoading } = useSettings();
 
   return (
     // An anonymous visitor is an org Viewer with no credential PMM Extensions accepts, so most

@@ -14,8 +14,8 @@ import {
 import { OmPage } from './OmPage';
 import { Messages } from './OmPage.messages';
 
-const { useReadonlySettings, useUser } = vi.hoisted(() => ({
-  useReadonlySettings: vi.fn(),
+const { useSettings, useUser } = vi.hoisted(() => ({
+  useSettings: vi.fn(),
   useUser: vi.fn(),
 }));
 
@@ -24,8 +24,8 @@ vi.mock(
   '@pmm/plugins-om',
   () => import('@pmm/plugins-om/src/components/OmBreadcrumbs')
 );
-vi.mock('hooks/api/useSettings', () => ({ useReadonlySettings }));
 vi.mock('contexts/user', () => ({ useUser }));
+vi.mock('contexts/settings', () => ({ useSettings }));
 vi.mock('components/page', () => ({
   Page: (({ children, roles }) => (
     <div data-testid="page" data-roles={roles?.join(',') ?? 'any'}>
@@ -39,8 +39,8 @@ const CanMutate = () => <>{String(useAuth().canMutate)}</>;
 describe('OmPage', () => {
   beforeEach(() => {
     useUser.mockReturnValue({ user: TEST_USER_ADMIN });
-    useReadonlySettings.mockReturnValue({
-      data: { omEnabled: true },
+    useSettings.mockReturnValue({
+      settings: { omEnabled: true },
       isLoading: false,
     });
   });
@@ -86,8 +86,8 @@ describe('OmPage', () => {
   });
 
   it('shows the switched-off notice instead when Operations for MongoDB is off', () => {
-    useReadonlySettings.mockReturnValue({
-      data: { omEnabled: false },
+    useSettings.mockReturnValue({
+      settings: { omEnabled: false },
       isLoading: false,
     });
 
@@ -128,8 +128,5 @@ describe('OmPage', () => {
     );
 
     expect(screen.getByTestId('page')).toHaveAttribute('data-roles', roles);
-    expect(useReadonlySettings).toHaveBeenLastCalledWith({
-      enabled: !isAnonymous,
-    });
   });
 });
