@@ -53,7 +53,7 @@ To reorder or unstar your starred dashboards:
 {.power-number}
 
 1. Expand the main menu, hover over **Starred** and click :material-pencil-outline: (**Edit starred dashboards**).
-2. To move a dashboard, drag it to a new place. You can also select its handle and press the arrow keys, or click the handle and choose **Move up** or **Move down**.
+2. To move a dashboard, drag it to a new place. From the keyboard, select its handle, press Space to pick it up, use the arrow keys to move it, and press Space again to drop it. You can also click the handle and choose **Move up** or **Move down**.
 3. To unstar a dashboard, click :material-trash-can-outline: next to it.
 4. When you're done, click :material-pencil-off-outline: (**Done editing**).
 

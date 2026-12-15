@@ -1,14 +1,19 @@
 import {
+  type Announcements,
   DndContext,
   type DragEndEvent,
   type DragStartEvent,
+  KeyboardCode,
+  KeyboardSensor,
   type Modifier,
   PointerSensor,
+  type UniqueIdentifier,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import {
   SortableContext,
+  sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined';
@@ -42,13 +47,11 @@ const INSTRUCTIONS_ID = `${HEADING.id}-reorder-help`;
 // a click.
 const DRAG_DISTANCE = 4;
 
-// The section announces each move itself.
-const silent = () => undefined;
-const ANNOUNCEMENTS = {
-  onDragStart: silent,
-  onDragOver: silent,
-  onDragEnd: silent,
-  onDragCancel: silent,
+// Enter stays with the handle's menu, so only Space picks an entry up.
+const KEYBOARD_CODES = {
+  start: [KeyboardCode.Space],
+  cancel: [KeyboardCode.Esc],
+  end: [KeyboardCode.Space, KeyboardCode.Enter, KeyboardCode.Tab],
 };
 
 const handleId = (item: NavItem) => `${item.id}-reorder`;
@@ -83,6 +86,9 @@ const StarredSection: FC<Props> = ({
     min: number;
     max: number;
   } | null>(null);
+  // Where the dragged entry was last announced: a drag starts over the entry's
+  // own place, which would talk over the pick-up.
+  const announcedOver = useRef<UniqueIdentifier | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const focusEmptyNote = useRef(false);
@@ -104,8 +110,52 @@ const StarredSection: FC<Props> = ({
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: DRAG_DISTANCE },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: KEYBOARD_CODES,
     })
   );
+
+  const position = (id: UniqueIdentifier) =>
+    ordered.findIndex((item) => item.id === id) + 1;
+  const nameOf = (id: UniqueIdentifier) =>
+    ordered.find((item) => item.id === id)?.text ?? '';
+
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      announcedOver.current = active.id;
+      return Messages.pickedUp(
+        nameOf(active.id),
+        position(active.id),
+        ordered.length
+      );
+    },
+    onDragOver: ({ active, over }) => {
+      if (!over || over.id === announcedOver.current) {
+        return undefined;
+      }
+
+      announcedOver.current = over.id;
+      return Messages.moved(
+        nameOf(active.id),
+        position(over.id),
+        ordered.length
+      );
+    },
+    onDragEnd: ({ active, over }) =>
+      Messages.dropped(
+        nameOf(active.id),
+        position(over?.id ?? active.id),
+        ordered.length
+      ),
+    onDragCancel: ({ active }) =>
+      Messages.cancelled(
+        nameOf(active.id),
+        position(active.id),
+        ordered.length
+      ),
+  };
 
   // Keeps the dragged row upright and within the first and last rows.
   const restrictToRows: Modifier = ({ transform }) => ({
@@ -136,7 +186,7 @@ const StarredSection: FC<Props> = ({
     setDragRange(null);
 
     if (to !== -1 && to !== from) {
-      move(from, to);
+      reorder(from, to);
     }
   };
 
@@ -265,7 +315,7 @@ const StarredSection: FC<Props> = ({
           <DndContext
             sensors={sensors}
             modifiers={[restrictToRows]}
-            accessibility={{ announcements: ANNOUNCEMENTS }}
+            accessibility={{ announcements }}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onDragCancel={() => setDragRange(null)}
@@ -283,11 +333,12 @@ const StarredSection: FC<Props> = ({
                   drawerOpen={drawerOpen}
                   onClick={onItemClick}
                   disableLink={editing}
-                  trailingControl={
+                  renderControls={(handleRef) =>
                     editing && (
                       <Box sx={styles.rowControls}>
                         {canReorder && (
                           <ReorderHandle
+                            ref={handleRef}
                             id={handleId(item)}
                             text={item.text ?? ''}
                             index={index}

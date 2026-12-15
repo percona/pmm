@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -67,6 +68,13 @@ const layOutRows = () =>
 
       return DOMRect.fromRect({ x: 0, y: top, width: 200, height });
     });
+
+// dnd-kit's KeyboardSensor listens for the keys after the pick-up only a tick
+// later.
+const press = async (target: Element, key: string, code = key) => {
+  fireEvent.keyDown(target, { key, code });
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+};
 
 const drag = (id: string, x: number, y: number) => {
   fireEvent.pointerDown(screen.getByTestId(`navitem-${id}`), {
@@ -142,7 +150,7 @@ describe('StarredSection', () => {
       expect(entryNames()).toEqual(['Second', 'First', 'Third']);
       expect(onReorder).toHaveBeenCalledWith(['second', 'first', 'third']);
       expect(
-        screen.getByText('First moved to position 2 of 3.')
+        screen.getByText('First dropped at position 2 of 3.')
       ).toBeInTheDocument();
     });
 
@@ -195,32 +203,119 @@ describe('StarredSection', () => {
     });
   });
 
-  it('moves an entry with the arrow keys, keeping focus on it, and announces it', async () => {
-    render(section());
-    startEditing();
-    const handle = screen.getByRole('button', { name: 'Reorder First' });
+  describe('moved from the keyboard', () => {
+    afterEach(() => vi.restoreAllMocks());
 
-    fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    it('picks an entry up with Space, moves it with the arrow keys, and drops it with Space', async () => {
+      const onReorder = vi.fn();
+      render(section(ITEMS, { onReorder }));
+      startEditing();
+      layOutRows();
+      const handle = screen.getByRole('button', { name: 'Reorder First' });
+      handle.focus();
 
-    expect(entryNames()).toEqual(['Second', 'First', 'Third']);
-    expect(
-      screen.getByText('First moved to position 2 of 3.')
-    ).toBeInTheDocument();
-    await waitFor(() => expect(handle).toHaveFocus());
-  });
+      await press(handle, ' ', 'Space');
+      await press(handle, 'ArrowDown');
+      await press(handle, 'ArrowDown');
 
-  it('keeps an entry at either end from moving past it', () => {
-    render(section());
-    startEditing();
+      expect(onReorder).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder First' }), {
-      key: 'ArrowUp',
+      await press(handle, ' ', 'Space');
+
+      expect(entryNames()).toEqual(['Second', 'Third', 'First']);
+      expect(onReorder).toHaveBeenCalledExactlyOnceWith([
+        'second',
+        'third',
+        'first',
+      ]);
+      expect(
+        screen.getByText('First dropped at position 3 of 3.')
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Reorder First' })
+        ).toHaveFocus()
+      );
     });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Third' }), {
-      key: 'ArrowDown',
+
+    it('announces the pick-up and each move, and puts the entry back on Escape', async () => {
+      const onReorder = vi.fn();
+      render(section(ITEMS, { onReorder }));
+      startEditing();
+      layOutRows();
+      const handle = screen.getByRole('button', { name: 'Reorder First' });
+      handle.focus();
+
+      await press(handle, ' ', 'Space');
+
+      expect(
+        screen.getByText('First picked up, position 1 of 3.')
+      ).toBeInTheDocument();
+
+      await press(handle, 'ArrowDown');
+
+      expect(
+        screen.getByText('First moved to position 2 of 3.')
+      ).toBeInTheDocument();
+
+      await press(handle, 'Escape');
+
+      expect(
+        screen.getByText('Move cancelled. First is back at position 1 of 3.')
+      ).toBeInTheDocument();
+      expect(entryNames()).toEqual(['First', 'Second', 'Third']);
+      expect(onReorder).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('button', { name: 'Done editing' })
+      ).toBeInTheDocument();
     });
 
-    expect(entryNames()).toEqual(['First', 'Second', 'Third']);
+    it('hides the handle tooltip once Space picks the entry up', async () => {
+      render(section());
+      startEditing();
+      layOutRows();
+      const handle = screen.getByRole('button', { name: 'Reorder First' });
+
+      fireEvent.mouseOver(handle);
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Drag or click to reorder'
+      );
+
+      await press(handle, ' ', 'Space');
+
+      await waitFor(() =>
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+      );
+
+      await press(handle, 'Escape');
+    });
+
+    it('picks an entry up only from its handle', async () => {
+      render(section());
+      startEditing();
+      layOutRows();
+
+      await press(
+        screen.getByRole('button', { name: 'Remove First from Starred' }),
+        ' ',
+        'Space'
+      );
+
+      expect(screen.queryByText(/picked up/)).not.toBeInTheDocument();
+    });
+
+    it('leaves Enter to the handle menu, and keeps Space from clicking the handle', async () => {
+      render(section());
+      startEditing();
+      layOutRows();
+      const handle = screen.getByRole('button', { name: 'Reorder First' });
+
+      await press(handle, 'Enter');
+
+      expect(screen.queryByText(/picked up/)).not.toBeInTheDocument();
+      expect(fireEvent.keyUp(handle, { key: ' ', code: 'Space' })).toBe(false);
+    });
   });
 
   it('moves an entry from the handle menu without dragging', async () => {
@@ -295,9 +390,8 @@ describe('StarredSection', () => {
     render(section(ITEMS, { onReorder }));
     startEditing();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Third' }), {
-      key: 'ArrowUp',
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder Third' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move up' }));
 
     expect(onReorder).toHaveBeenCalledExactlyOnceWith([
       'first',
@@ -310,7 +404,8 @@ describe('StarredSection', () => {
     const { rerender } = render(section());
     startEditing();
     const handle = screen.getByRole('button', { name: 'Reorder Third' });
-    fireEvent.keyDown(handle, { key: 'ArrowUp' });
+    fireEvent.click(handle);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move up' }));
     await waitFor(() => expect(handle).toHaveFocus());
 
     rerender(section([FOURTH, ...ITEMS]));

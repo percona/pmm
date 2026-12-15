@@ -3,10 +3,11 @@ import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import { Tooltip } from '@percona/peak-ui';
-import { type FC, type KeyboardEvent, useState } from 'react';
+import { type FC, type Ref, useState } from 'react';
 import { Messages } from './ReorderHandle.messages';
 
 interface Props {
+  ref?: Ref<HTMLButtonElement>;
   id: string;
   text: string;
   index: number;
@@ -16,9 +17,10 @@ interface Props {
   testId: string;
 }
 
-// Also reorders without dragging: the arrow keys move the entry, and a click
-// or Enter opens Move up and Move down.
+// Space picks the entry up for dnd-kit's keyboard moves. A click or Enter
+// opens Move up and Move down, to reorder without dragging.
 const ReorderHandle: FC<Props> = ({
+  ref,
   id,
   text,
   index,
@@ -36,26 +38,10 @@ const ReorderHandle: FC<Props> = ({
     onMove(to);
   };
 
-  const handleKeyDown = (event: KeyboardEvent) => {
-    const step =
-      event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
-    const to = index + step;
-
-    if (!step) {
-      return;
-    }
-
-    event.preventDefault();
-
-    if (to >= 0 && to < count) {
-      onMove(to);
-    }
-  };
-
   return (
     <>
-      {/* Shut once the handle is pressed, so it never trails a dragged row,
-          and while its menu is open. */}
+      {/* Shut once the handle is pressed or Space picks its entry up, so it
+          never stays behind a dragged row, and while its menu is open. */}
       <Tooltip
         title={Messages.tooltip}
         placement="right"
@@ -65,6 +51,7 @@ const ReorderHandle: FC<Props> = ({
         onClose={() => setTooltipOpen(false)}
       >
         <IconButton
+          ref={ref}
           id={id}
           size="small"
           color="secondary"
@@ -74,8 +61,11 @@ const ReorderHandle: FC<Props> = ({
           aria-expanded={!!menuAnchor}
           aria-controls={menuAnchor ? menuId : undefined}
           onClick={(event) => setMenuAnchor(event.currentTarget)}
-          onKeyDown={handleKeyDown}
+          // A button clicks when Space comes back up, which would open the
+          // menu as the entry is picked up or dropped.
+          onKeyUp={(event) => event.key === ' ' && event.preventDefault()}
           onPointerDown={() => setTooltipOpen(false)}
+          onKeyDown={(event) => event.key === ' ' && setTooltipOpen(false)}
           data-testid={testId}
           sx={{ cursor: 'grab' }}
         >
