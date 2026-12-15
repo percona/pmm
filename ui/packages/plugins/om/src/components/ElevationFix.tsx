@@ -36,6 +36,13 @@ export const needsElevationFix = (
   elevation?: OmAgentElevation | null
 ): boolean => elevation != null && ELEVATION_CANNOT_MANAGE.includes(elevation);
 
+/** The op error codes the elevation gate fails an install, import or release with; each blames a member's pmm-agent. */
+export const ELEVATION_ERROR_CODES = [
+  'agent_cannot_elevate',
+  'agent_sudo_limited',
+  'agent_no_new_privileges',
+];
+
 /** The one-line statement of an elevation block, for a chip tooltip or a wizard heading. */
 export const ELEVATION_REASON =
   "This node's pmm-agent cannot gain the root access Operations needs to install and manage MongoDB.";

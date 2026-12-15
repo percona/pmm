@@ -18,7 +18,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseDialog } from '../src/components/ReleaseDialog';
-import type { OmGetOperationResponse } from '../src/types';
+import type {
+  OmGetOperationResponse,
+  OmInventoryFreshness,
+  OmInventoryHost,
+  OmInventoryService,
+} from '../src/types';
 
 const {
   useTriggerRelease,
@@ -38,6 +43,10 @@ const {
   useRefreshAfterOperation: vi.fn(),
 }));
 
+const { useOmInventoryHosts } = vi.hoisted(() => ({
+  useOmInventoryHosts: vi.fn(),
+}));
+
 vi.mock('../src/operationHooks', async () => ({
   ...(await vi.importActual<typeof import('../src/operationHooks')>(
     '../src/operationHooks'
@@ -50,6 +59,62 @@ vi.mock('../src/operationHooks', async () => ({
   useAbandonOperation,
   useRefreshAfterOperation,
 }));
+
+vi.mock('../src/inventoryHooks', async () => ({
+  ...(await vi.importActual<typeof import('../src/inventoryHooks')>(
+    '../src/inventoryHooks'
+  )),
+  useOmInventoryHosts,
+}));
+
+const freshness = (): OmInventoryFreshness => ({
+  first_seen_at: '2026-08-17T09:00:00Z',
+  last_attempt_at: '2026-08-18T09:00:00Z',
+  last_success_at: '2026-08-18T09:00:00Z',
+  failing_since: null,
+  consecutive_failures: 0,
+  last_error: null,
+});
+
+const clusterService = (
+  overrides: Partial<OmInventoryService> = {}
+): OmInventoryService => ({
+  service_id: 'svc-1',
+  node_id: 'node-1',
+  om_cluster_id: 'cluster-1',
+  observed: {},
+  freshness: freshness(),
+  ...overrides,
+});
+
+const host = (overrides: Partial<OmInventoryHost> = {}): OmInventoryHost => ({
+  node_id: 'node-1',
+  name: 'node00',
+  address: '10.0.0.1',
+  executor_host: 'node00',
+  os: 'Ubuntu 24.04.3 LTS',
+  kernel: '6.17.0-35-generic',
+  executor: {
+    registered: true,
+    reachable: true,
+    driver_healthy: true,
+    detail: null,
+  },
+  unregistered_mongods: [],
+  observed: {},
+  freshness: freshness(),
+  services: [clusterService()],
+  pmm_agent_connected: true,
+  automation_eligible: true,
+  automation_blocked_reasons: [],
+  automation_blocked_by_design: false,
+  is_pmm_server_node: false,
+  supported_mongodb_versions: ['7.0', '8.0'],
+  uninstalling: false,
+  agent_elevation: 'AGENT_ELEVATION_NONE',
+  agent_user: 'mongod',
+  ...overrides,
+});
 
 const triggerMutate = vi.fn();
 const confirmMutate = vi.fn();
@@ -108,6 +173,7 @@ beforeEach(() => {
     isError: false,
     error: null,
   });
+  useOmInventoryHosts.mockReturnValue({ data: [] });
 });
 
 afterEach(() => {
@@ -194,6 +260,108 @@ describe('ReleaseDialog', () => {
       operationId: 'op-1',
       version: 4,
     });
+  });
+
+  it('shows the sudoers fix for a member whose agent cannot elevate, not the generic failure', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'failed', error_code: 'agent_cannot_elevate' }),
+    });
+    useOmInventoryHosts.mockReturnValue({ data: [host()] });
+    open();
+    expect(screen.getByText('node00')).toBeInTheDocument();
+    expect(
+      screen.getByDisplayValue(/mongod ALL=\(root\) NOPASSWD: ALL/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/did not finish/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    ).toBeEnabled();
+  });
+
+  it('points to the Nodes page when no blocked member can be named', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'failed', error_code: 'agent_cannot_elevate' }),
+    });
+    useOmInventoryHosts.mockReturnValue({ data: [] });
+    open();
+    expect(
+      screen.getByText(/Open the member on the Nodes page/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/sudo access below/i)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(/NOPASSWD: ALL/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    ).toBeEnabled();
+  });
+
+  it('leaves out an arbiter host and the PMM Server node when listing blocked members', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'failed', error_code: 'agent_cannot_elevate' }),
+    });
+    useOmInventoryHosts.mockReturnValue({
+      data: [
+        host({
+          node_id: 'other',
+          name: 'other-cluster',
+          services: [clusterService({ om_cluster_id: 'cluster-2' })],
+        }),
+        host({
+          node_id: 'pmm',
+          name: 'pmm-server',
+          is_pmm_server_node: true,
+        }),
+      ],
+    });
+    open();
+    expect(
+      screen.getByText(/Open the member on the Nodes page/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('other-cluster')).not.toBeInTheDocument();
+    expect(screen.queryByText('pmm-server')).not.toBeInTheDocument();
+  });
+
+  it('resumes the blocked release on re-check, fenced by its version', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'failed', error_code: 'agent_cannot_elevate' }),
+    });
+    useOmInventoryHosts.mockReturnValue({ data: [host()] });
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    );
+    expect(resumeMutate).toHaveBeenCalledWith(
+      { operationId: 'op-1', version: 4 },
+      expect.objectContaining({ onError: expect.any(Function) })
+    );
+  });
+
+  it('holds a re-checking progress state so the dialog does not invite repeated clicks', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'failed', error_code: 'agent_cannot_elevate' }),
+    });
+    useOmInventoryHosts.mockReturnValue({ data: [host()] });
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    );
+    expect(screen.getByRole('button', { name: /Re-checking/i })).toBeDisabled();
+    expect(
+      screen.getByText(/Re-checking the members. agents/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Re-check and retry/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers Resume and Abandon on a generic failed release, not a re-check', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'failed', error_code: 'operation_timed_out' }),
+    });
+    open();
+    expect(
+      screen.queryByRole('button', { name: /Re-check and retry/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Resume$/i })).toBeEnabled();
   });
 
   it('cancels an operation still awaiting confirmation when dismissed', () => {
