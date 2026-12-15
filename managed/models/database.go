@@ -12,11 +12,15 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
-
+// Package models provides the data models for the managed package and
+// the schema-migration machinery used by pmm-managed at startup.
+//
+//nolint:lll
 package models
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -24,7 +28,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -39,7 +42,6 @@ import (
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
 
-	"github.com/percona/pmm/managed/utils/encryption"
 	"github.com/percona/pmm/managed/utils/env"
 )
 
@@ -67,35 +69,6 @@ const (
 	// DefaultSnoozeDuration represents duration for which an update is snoozed (default = 7 days).
 	DefaultSnoozeDuration time.Duration = 7 * 24 * time.Hour
 )
-
-// DefaultAgentEncryptionColumnsV3 since 3.0.0 contains all tables and it's columns to be encrypted in PMM Server DB.
-var DefaultAgentEncryptionColumnsV3 = []encryption.Table{
-	{
-		Name:        "agents",
-		Identifiers: []string{"agent_id"},
-		Columns: []encryption.Column{
-			{Name: "username"},
-			{Name: "password"},
-			{Name: "agent_password"},
-			{Name: "aws_options", CustomEncryptHandler: EncryptAWSOptionsHandler, CustomDecryptHandler: DecryptAWSOptionsHandler},
-			{Name: "azure_options", CustomEncryptHandler: EncryptAzureOptionsHandler, CustomDecryptHandler: DecryptAzureOptionsHandler},
-			{Name: "mongo_options", CustomEncryptHandler: EncryptMongoDBOptionsHandler, CustomDecryptHandler: DecryptMongoDBOptionsHandler},
-			{Name: "mysql_options", CustomEncryptHandler: EncryptMySQLOptionsHandler, CustomDecryptHandler: DecryptMySQLOptionsHandler},
-			{Name: "postgresql_options", CustomEncryptHandler: EncryptPostgreSQLOptionsHandler, CustomDecryptHandler: DecryptPostgreSQLOptionsHandler},
-		},
-	},
-	{
-		Name:        "om_bootstrap_secrets",
-		Identifiers: []string{"run_id"},
-		Columns: []encryption.Column{
-			{Name: "mongodb_username"},
-			{Name: "mongodb_password"},
-			{Name: "key_file"},
-			{Name: "admin_username"},
-			{Name: "admin_password"},
-		},
-	},
-}
 
 // databaseSchema maps schema version from schema_migrations table (id column) to a slice of DDL queries.
 //
@@ -1201,23 +1174,14 @@ var databaseSchema = [][]string{
 		`UPDATE dumps SET encrypted = false`,
 	},
 	119: {
-		// Before environment variable names were restricted to agents pmm-agent starts as a separate
-		// process, addMongoDB copied the requested names onto the QAN and RTA agents it created
-		// alongside mongodb_exporter. Nothing ever read them there: only mongodbExporterConfig calls
-		// GetEnvironmentVariableNames, and no API type exposes the field for those agent types, so
-		// the rows have no way to be cleared through the API and would keep the dead value forever.
+		// Only mongodb_exporter reads environment variables; clear the unused copies on other agents.
 		`UPDATE agents SET environment_variables = NULL
 			WHERE environment_variables IS NOT NULL
 			AND agent_type <> 'mongodb_exporter'`,
 	},
 	120: {
-		// Migration 110 filled instance_id only for Nodes that existed then; the inventory API
-		// kept creating remote RDS Nodes without it. Before 3.4.0 that API took the DB instance
-		// identifier as the address, so a bare address is the identifier. An endpoint address is
-		// left alone: its first label is only right for a standard instance endpoint, not for a
-		// cluster endpoint, a CNAME or an IP, and a wrong identifier is harder to spot than none.
-		// AWS stores DB instance identifiers in lowercase and rds_exporter matches them exactly,
-		// so identifiers stored as typed are lowercased too, as createNodeWithID now does.
+		// Lowercase RDS instance IDs, as AWS stores them and rds_exporter matches them exactly; fill missing
+		// ones from a bare address, which is the instance identifier (endpoint addresses are left alone).
 		`UPDATE nodes SET instance_id = lower(instance_id) WHERE node_type = 'remote_rds' AND instance_id <> lower(instance_id)`,
 		`UPDATE nodes SET instance_id = lower(address) WHERE node_type = 'remote_rds' AND instance_id = '' AND address NOT LIKE '%.%'`,
 	},
@@ -1306,10 +1270,1055 @@ var databaseSchema = [][]string{
 		`ALTER TABLE om_bootstrap_secrets ADD COLUMN admin_password VARCHAR NOT NULL DEFAULT ''`,
 		`ALTER TABLE om_bootstrap_secrets ALTER COLUMN admin_username DROP DEFAULT, ALTER COLUMN admin_password DROP DEFAULT`,
 	},
+	126: {
+		`CREATE TABLE advisor_insights (
+			id VARCHAR NOT NULL,
+			run_id VARCHAR NOT NULL,
+			check_name VARCHAR NOT NULL CHECK (check_name <> ''),
+			category VARCHAR NOT NULL,
+			service_id VARCHAR NOT NULL,
+			service_name VARCHAR NOT NULL,
+			service_type VARCHAR NOT NULL,
+			node_id VARCHAR NOT NULL,
+			node_name VARCHAR NOT NULL,
+			environment VARCHAR NOT NULL,
+			cluster VARCHAR NOT NULL,
+			replication_set VARCHAR NOT NULL,
+			region VARCHAR NOT NULL,
+			az VARCHAR NOT NULL,
+			status VARCHAR NOT NULL CHECK (status <> ''),
+			summary VARCHAR NOT NULL,
+			description TEXT NOT NULL,
+			outcome TEXT NOT NULL,
+			read_more_url VARCHAR NOT NULL,
+			severity VARCHAR,
+			labels TEXT,
+			checked_at TIMESTAMP,
+			triggered_by VARCHAR NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX advisor_insights_run_id_idx ON advisor_insights (run_id)`,
+		`CREATE INDEX advisor_insights_service_id_idx ON advisor_insights (service_id)`,
+		`CREATE INDEX advisor_insights_checked_at_idx ON advisor_insights (checked_at)`,
+	},
+	127: {
+		`CREATE TABLE advisor_checks (
+			name VARCHAR(128) NOT NULL CHECK (name <> ''),
+			source VARCHAR NOT NULL CHECK (source <> ''),
+			version INTEGER NOT NULL,
+			summary VARCHAR NOT NULL,
+			description TEXT NOT NULL,
+			category VARCHAR NOT NULL,
+			technology VARCHAR NOT NULL,
+			disabled BOOLEAN NOT NULL,
+			disabled_service_ids JSONB,
+			queries TEXT NOT NULL,
+			script TEXT NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (name)
+		)`,
+
+		// Checks disabled in earlier versions are not carried over.
+		`UPDATE settings SET settings = settings #- '{sass,disabled_advisors}'`,
+
+		// Per-check interval overrides, replaced by Advisor schedules.
+		`DROP TABLE IF EXISTS check_settings`,
+	},
+	128: {
+		// Days are time.Weekday values and the time of day is HH:MM, both in UTC.
+		`CREATE TABLE advisor_schedules (
+			id VARCHAR NOT NULL,
+			name VARCHAR NOT NULL CHECK (name <> ''),
+			enabled BOOLEAN NOT NULL,
+			days_of_week SMALLINT[] NOT NULL,
+			time_of_day VARCHAR(5) NOT NULL,
+			check_names VARCHAR[] NOT NULL,
+			service_ids VARCHAR[] NOT NULL,
+			email_mode VARCHAR NOT NULL,
+			email_addresses VARCHAR[] NOT NULL,
+			email_severities SMALLINT[] NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE UNIQUE INDEX advisor_schedules_name_idx ON advisor_schedules (lower(name))`,
+		// migrateDB creates the default schedule.
+	},
+	129: {
+		`CREATE TABLE advisor_runs (
+			id VARCHAR NOT NULL,
+			triggered_by VARCHAR NOT NULL,
+			status VARCHAR NOT NULL,
+			check_names VARCHAR[],
+			service_ids VARCHAR[],
+			schedule_id VARCHAR REFERENCES advisor_schedules (id) ON DELETE SET NULL,
+			schedule_name VARCHAR NOT NULL,
+			scheduled_for TIMESTAMP,
+			started_at TIMESTAMP NOT NULL,
+			finished_at TIMESTAMP,
+			planned_checks_count INTEGER NOT NULL,
+			planned_services_count INTEGER NOT NULL,
+			checks_count INTEGER NOT NULL,
+			services_count INTEGER NOT NULL,
+			findings_count INTEGER NOT NULL,
+			errors_count INTEGER NOT NULL,
+			severity_counts TEXT,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX advisor_runs_started_at_idx ON advisor_runs (started_at)`,
+		`CREATE INDEX advisor_runs_schedule_id_idx ON advisor_runs (schedule_id)`,
+		// At most one queued or running run, so claiming the run slot is a single
+		// atomic insert on every HA node.
+		`CREATE UNIQUE INDEX advisor_runs_active_idx ON advisor_runs ((true)) WHERE status IN ('queued', 'running')`,
+
+		// Advisor schedules replace the interval settings; only the on/off switch carries over.
+		`UPDATE settings SET settings = (settings - 'sass') || jsonb_build_object('advisors', jsonb_build_object('enabled', settings #> '{sass,enabled}'))`,
+	},
+	130: {
+		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
+	},
+	131: {
+		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
+	},
+	132: {
+		`CREATE TABLE log_parser_presets (
+			id VARCHAR NOT NULL,
+			name VARCHAR NOT NULL,
+			description TEXT,
+			operator_yaml TEXT NOT NULL,
+			built_in BOOLEAN NOT NULL DEFAULT false,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+			PRIMARY KEY (id),
+			UNIQUE (name)
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'00000000-0000-4000-8000-000000000001',
+			'mysql_error',
+			'MySQL 8 error log format (timestamp thread_id [Subsystem] [CODE] [Component] message)',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z) (?P<thread_id>\d+) \[(?P<subsystem>[^\]]+)\] \[(?P<code>[^\]]+)\] \[(?P<component>[^\]]+)\] (?P<message>.*)$'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006-01-02T15:04:05.000000Z'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.subsystem
+  preset: none
+  mapping:
+    System: info
+    Warning: warn
+    Error: error
+- type: move
+  from: attributes.message
+  to: body
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+	},
+	133: {
+		// Server log presets: used by pmm-agent on the server (and optionally elsewhere) for nginx, grafana, pmm-managed, pmm-agent, postgres.
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'nginx_access',
+			'nginx_access',
+			'Nginx access log (logfmt: time=..., host=..., status=...)',
+			$yaml$- type: key_value_parser
+  parse_from: body
+  parse_to: attributes
+  pair_delimiter: " "
+  key_value_delimiter: "="
+- type: time_parser
+  parse_from: attributes.time
+  layout: '2006-01-02T15:04:05Z07:00'
+  layout_type: gotime
+- type: add
+  field: attributes.level
+  value: 'EXPR(int(attributes.status) >= 500 ? "error" : (int(attributes.status) >= 400 ? "warn" : "info"))'
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    info: info
+    warn: warn
+    error: error
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'nginx_error',
+			'nginx_error',
+			'Nginx error log (timestamp [level] pid#tid: message)',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) \[(?P<level>\w+)\] (?P<pid>\d+)#(?P<tid>\d+): (?P<message>.*?)(?:, client: (?P<client>[^,]+))?(?:, server: (?P<server>[^,]+))?(?:, request: "(?P<request>[^"]*)")?(?:, host: "(?P<host>[^"]*)")?.*'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006/01/02 15:04:05'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    debug: debug
+    info: info
+    notice: info
+    warn: warn
+    error: error
+    crit: fatal
+    alert: fatal
+    emerg: fatal
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'grafana',
+			'grafana',
+			'Grafana log (logfmt, time with 9 fractional digits)',
+			$yaml$- type: key_value_parser
+  parse_from: body
+  parse_to: attributes
+  pair_delimiter: " "
+  key_value_delimiter: "="
+- type: time_parser
+  parse_from: attributes.t
+  layout: '2006-01-02T15:04:05.000000000Z07:00'
+  layout_type: gotime
+  on_error: drop
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    debug: debug
+    info: info
+    warn: warn
+    error: error
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'pmm_managed',
+			'pmm_managed',
+			'PMM-managed log (logfmt)',
+			$yaml$- type: key_value_parser
+  parse_from: body
+  parse_to: attributes
+  pair_delimiter: " "
+  key_value_delimiter: "="
+- type: time_parser
+  parse_from: attributes.time
+  layout: '2006-01-02T15:04:05.000Z07:00'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    debug: debug
+    info: info
+    warning: warn
+    warn: warn
+    error: error
+    fatal: fatal
+    panic: fatal
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'pmm_agent',
+			'pmm_agent',
+			'PMM-agent log (logfmt)',
+			$yaml$- type: key_value_parser
+  parse_from: body
+  parse_to: attributes
+  pair_delimiter: " "
+  key_value_delimiter: "="
+- type: time_parser
+  parse_from: attributes.time
+  layout: '2006-01-02T15:04:05.000Z07:00'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    debug: debug
+    info: info
+    warning: warn
+    warn: warn
+    error: error
+    fatal: fatal
+    panic: fatal
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'postgres',
+			'postgres',
+			'PostgreSQL log (timestamp UTC [pid] level: message)',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+) UTC \[(?P<pid>\d+)\] (?P<level>\w+):\s*(?P<message>.*)$'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006-01-02 15:04:05.000 UTC'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    debug: debug
+    info: info
+    notice: info
+    warning: warn
+    warn: warn
+    error: error
+    fatal: fatal
+    panic: fatal
+    LOG: info
+    STATEMENT: info
+- type: move
+  from: attributes.message
+  to: body
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+	},
+	134: {
+		// Additional PMM server log presets: clickhouse, otel-collector, supervisord.
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'clickhouse_server',
+			'clickhouse_server',
+			'ClickHouse server log (timestamp [pid] {} <Level> message)',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2}\.\d+) .*? <(?P<level>\w+)> (?P<message>.*)$'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006.01.02 15:04:05.000000'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    Trace: debug
+    Debug: debug
+    Information: info
+    Warning: warn
+    Error: error
+- type: move
+  from: attributes.message
+  to: body
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'otel_collector',
+			'otel_collector',
+			'OTEL Collector log (tab-separated: timestamp, level, message)',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>[\d\-T:Z\.]+)\t(?P<level>\w+)\t(?P<message>.*)$'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006-01-02T15:04:05.000Z'
+  layout_type: gotime
+  on_error: drop
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    debug: debug
+    info: info
+    warn: warn
+    error: error
+- type: move
+  from: attributes.message
+  to: body
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'supervisord',
+			'supervisord',
+			'Supervisord log (timestamp,ms LEVEL message)',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d+) (?P<level>\w+) (?P<message>.*)$'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006-01-02 15:04:05,000'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    INFO: info
+    WARN: warn
+    ERROR: error
+    CRIT: fatal
+- type: move
+  from: attributes.message
+  to: body
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+	},
+	135: {
+		// PMM AI Investigations: persistent incident reports with blocks, comments, chat.
+		`CREATE TABLE investigations (
+			id VARCHAR NOT NULL,
+			title VARCHAR NOT NULL,
+			status VARCHAR NOT NULL,
+			severity VARCHAR NOT NULL DEFAULT '',
+			created_at TIMESTAMPTZ NOT NULL,
+			updated_at TIMESTAMPTZ NOT NULL,
+			created_by VARCHAR NOT NULL DEFAULT '',
+			time_from TIMESTAMPTZ NOT NULL,
+			time_to TIMESTAMPTZ NOT NULL,
+			summary TEXT NOT NULL DEFAULT '',
+			summary_detailed TEXT NOT NULL DEFAULT '',
+			root_cause_summary TEXT NOT NULL DEFAULT '',
+			resolution_summary TEXT NOT NULL DEFAULT '',
+			source_type VARCHAR NOT NULL DEFAULT 'manual',
+			source_ref VARCHAR NOT NULL DEFAULT '',
+			tags JSONB,
+			config JSONB,
+			PRIMARY KEY (id)
+		)`,
+		`CREATE TABLE investigation_blocks (
+			id VARCHAR NOT NULL,
+			investigation_id VARCHAR NOT NULL,
+			type VARCHAR NOT NULL,
+			title VARCHAR NOT NULL DEFAULT '',
+			position INTEGER NOT NULL,
+			config_json JSONB,
+			data_json JSONB,
+			created_at TIMESTAMPTZ NOT NULL,
+			updated_at TIMESTAMPTZ NOT NULL,
+			created_by VARCHAR NOT NULL DEFAULT '',
+			updated_by VARCHAR NOT NULL DEFAULT '',
+			PRIMARY KEY (id),
+			FOREIGN KEY (investigation_id) REFERENCES investigations (id) ON DELETE CASCADE
+		)`,
+		`CREATE TABLE investigation_artifacts (
+			id VARCHAR NOT NULL,
+			investigation_id VARCHAR NOT NULL,
+			type VARCHAR NOT NULL,
+			uri_or_blob_ref TEXT NOT NULL DEFAULT '',
+			source TEXT NOT NULL DEFAULT '',
+			metadata_json JSONB,
+			created_at TIMESTAMPTZ NOT NULL,
+			PRIMARY KEY (id),
+			FOREIGN KEY (investigation_id) REFERENCES investigations (id) ON DELETE CASCADE
+		)`,
+		`CREATE TABLE investigation_messages (
+			id VARCHAR NOT NULL,
+			investigation_id VARCHAR NOT NULL,
+			role VARCHAR NOT NULL,
+			content TEXT NOT NULL DEFAULT '',
+			tool_name VARCHAR NOT NULL DEFAULT '',
+			tool_result_json JSONB,
+			created_at TIMESTAMPTZ NOT NULL,
+			PRIMARY KEY (id),
+			FOREIGN KEY (investigation_id) REFERENCES investigations (id) ON DELETE CASCADE
+		)`,
+		`CREATE TABLE investigation_comments (
+			id VARCHAR NOT NULL,
+			investigation_id VARCHAR NOT NULL,
+			block_id VARCHAR,
+			anchor_json JSONB,
+			author VARCHAR NOT NULL DEFAULT '',
+			content TEXT NOT NULL DEFAULT '',
+			created_at TIMESTAMPTZ NOT NULL,
+			updated_at TIMESTAMPTZ NOT NULL,
+			PRIMARY KEY (id),
+			FOREIGN KEY (investigation_id) REFERENCES investigations (id) ON DELETE CASCADE
+		)`,
+		`CREATE TABLE investigation_timeline_events (
+			id VARCHAR NOT NULL,
+			investigation_id VARCHAR NOT NULL,
+			event_time TIMESTAMPTZ NOT NULL,
+			type VARCHAR NOT NULL DEFAULT '',
+			title VARCHAR NOT NULL DEFAULT '',
+			description TEXT NOT NULL DEFAULT '',
+			source VARCHAR NOT NULL DEFAULT '',
+			metadata_json JSONB,
+			PRIMARY KEY (id),
+			FOREIGN KEY (investigation_id) REFERENCES investigations (id) ON DELETE CASCADE
+		)`,
+		`CREATE INDEX idx_investigation_blocks_investigation_id ON investigation_blocks (investigation_id)`,
+		`CREATE INDEX idx_investigation_artifacts_investigation_id ON investigation_artifacts (investigation_id)`,
+		`CREATE INDEX idx_investigation_messages_investigation_id ON investigation_messages (investigation_id)`,
+		`CREATE INDEX idx_investigation_comments_investigation_id ON investigation_comments (investigation_id)`,
+		`CREATE INDEX idx_investigation_timeline_events_investigation_id ON investigation_timeline_events (investigation_id)`,
+	},
+	136: {
+		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS servicenow_ticket_id VARCHAR NOT NULL DEFAULT ''`,
+	},
+	137: {
+		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS servicenow_ticket_number VARCHAR NOT NULL DEFAULT ''`,
+	},
+	138: {
+		`CREATE TABLE IF NOT EXISTS qan_insights_cache (
+			id VARCHAR NOT NULL,
+			query_id VARCHAR NOT NULL,
+			service_id VARCHAR NOT NULL,
+			fingerprint VARCHAR NOT NULL DEFAULT '',
+			time_from VARCHAR NOT NULL DEFAULT '',
+			time_to VARCHAR NOT NULL DEFAULT '',
+			analysis TEXT NOT NULL,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			PRIMARY KEY (id)
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_qan_insights_cache_query_service ON qan_insights_cache (query_id, service_id)`,
+	},
+	139: {
+		// Syslog / journal-style line: ISO8601 host tag[pid]: message (mysqld[8794], (mysqled)[9049], systemd[1], CRON[123], …).
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'syslog_mysql_systemd',
+			'syslog_mysql_systemd',
+			'Syslog/journal line: ISO8601 host tag[pid]: message (e.g. mysqld[8794], systemd[1], (mysqled)[9049], CRON[1])',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))\s+(?P<host>\S+)\s+(?P<tag>\S+):\s*(?P<message>.*)$'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006-01-02T15:04:05.999999999Z07:00'
+  layout_type: gotime
+  on_error: send
+- type: move
+  from: attributes.message
+  to: body
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		)`,
+	},
+	140: {
+		`DROP TABLE IF EXISTS percona_sso_details`,
+	},
+	141: {
+		`CREATE TABLE adre_conversations (
+			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+			title VARCHAR(50) NOT NULL DEFAULT 'New chat',
+			created_by VARCHAR NOT NULL,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb
+		)`,
+		`CREATE INDEX idx_adre_conversations_created_by_last_msg ON adre_conversations (created_by, last_message_at DESC)`,
+		`CREATE TABLE adre_messages (
+			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+			conversation_id BIGINT NOT NULL REFERENCES adre_conversations(id) ON DELETE CASCADE,
+			role VARCHAR NOT NULL,
+			content TEXT NOT NULL DEFAULT '',
+			tool_name VARCHAR NOT NULL DEFAULT '',
+			tool_result_json JSONB,
+			model VARCHAR NOT NULL DEFAULT '',
+			prompt_tokens INTEGER,
+			completion_tokens INTEGER,
+			total_tokens INTEGER,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			content_tsv tsvector GENERATED ALWAYS AS (
+				to_tsvector('simple', coalesce(content,'') || ' ' || coalesce(tool_result_json::text,''))
+			) STORED
+		)`,
+		`CREATE INDEX idx_adre_messages_conv_created ON adre_messages (conversation_id, created_at)`,
+		`CREATE INDEX idx_adre_messages_content_tsv ON adre_messages USING gin (content_tsv)`,
+	},
+	142: {
+		`CREATE TABLE holmes_usage_events (
+			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			feature VARCHAR NOT NULL,
+			feature_ref VARCHAR NOT NULL DEFAULT '',
+			adre_conversation_id BIGINT,
+			investigation_id VARCHAR NOT NULL DEFAULT '',
+			model VARCHAR NOT NULL DEFAULT '',
+			prompt_tokens INTEGER,
+			completion_tokens INTEGER,
+			total_tokens INTEGER,
+			cached_tokens INTEGER,
+			total_cost NUMERIC(14, 8),
+			cost_prompt NUMERIC(14, 8),
+			cost_completion NUMERIC(14, 8),
+			cost_cached NUMERIC(14, 8),
+			latency_ms INTEGER,
+			triggered_by VARCHAR NOT NULL DEFAULT '',
+			stream BOOLEAN NOT NULL DEFAULT FALSE,
+			metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb
+		)`,
+		`CREATE INDEX idx_holmes_usage_created_at ON holmes_usage_events (created_at DESC)`,
+		`CREATE INDEX idx_holmes_usage_feature_created ON holmes_usage_events (feature, created_at DESC)`,
+		`CREATE INDEX idx_holmes_usage_investigation ON holmes_usage_events (investigation_id) WHERE investigation_id <> ''`,
+		`CREATE INDEX idx_holmes_usage_conversation ON holmes_usage_events (adre_conversation_id) WHERE adre_conversation_id IS NOT NULL`,
+		`CREATE INDEX idx_holmes_usage_model ON holmes_usage_events (model, created_at DESC)`,
+		`ALTER TABLE adre_messages ADD COLUMN IF NOT EXISTS cached_tokens INTEGER`,
+		`ALTER TABLE adre_messages ADD COLUMN IF NOT EXISTS total_cost NUMERIC(14, 8)`,
+		`ALTER TABLE adre_messages ADD COLUMN IF NOT EXISTS usage_event_id BIGINT`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS model VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS prompt_tokens INTEGER`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS completion_tokens INTEGER`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS total_tokens INTEGER`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS cached_tokens INTEGER`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS total_cost NUMERIC(14, 8)`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS usage_event_id BIGINT`,
+		`ALTER TABLE investigation_messages ADD COLUMN IF NOT EXISTS holmes_feature VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS holmes_total_tokens BIGINT NOT NULL DEFAULT 0`,
+		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS holmes_total_cost NUMERIC(14, 8) NOT NULL DEFAULT 0`,
+		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS holmes_call_count INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS model VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS prompt_tokens INTEGER`,
+		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS completion_tokens INTEGER`,
+		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS total_tokens INTEGER`,
+		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS cached_tokens INTEGER`,
+		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS total_cost NUMERIC(14, 8)`,
+		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS usage_event_id BIGINT`,
+	},
+	143: {
+		// ADRE/HolmesGPT deployment config managed by PMM and rendered to the shared config dir.
+		// Secret columns (adre_models.api_key, adre_provisioning.{holmes_api_key, pmm_sa_token,
+		// servicenow_api_key, servicenow_client_token, slack_bot_token, slack_app_token}) are
+		// encrypted at rest via DefaultAgentEncryptionColumnsV3 and masked on the API.
+		// Singleton tables use a BOOLEAN id with a CHECK.
+		`CREATE TABLE adre_holmes_config (
+			id BOOLEAN PRIMARY KEY DEFAULT TRUE,
+			config_yaml TEXT NOT NULL DEFAULT '',
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			updated_by VARCHAR NOT NULL DEFAULT '',
+			CONSTRAINT adre_holmes_config_singleton CHECK (id)
+		)`,
+		// The default chat/fast model is the config.yaml model: / fast_model: (what HolmesGPT honors);
+		// this table only defines the available models rendered into model_list.yaml.
+		`CREATE TABLE adre_models (
+			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+			name VARCHAR NOT NULL UNIQUE,
+			litellm_model VARCHAR NOT NULL,
+			api_base VARCHAR NOT NULL DEFAULT '',
+			api_key VARCHAR NOT NULL DEFAULT '',
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+		`CREATE TABLE adre_skills (
+			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+			name VARCHAR NOT NULL UNIQUE,
+			description TEXT NOT NULL DEFAULT '',
+			body TEXT NOT NULL DEFAULT '',
+			source VARCHAR NOT NULL DEFAULT 'user',
+			enabled BOOLEAN NOT NULL DEFAULT TRUE,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			updated_by VARCHAR NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE adre_provisioning (
+			id BOOLEAN PRIMARY KEY DEFAULT TRUE,
+			holmes_api_key VARCHAR NOT NULL DEFAULT '',
+			pmm_sa_token VARCHAR NOT NULL DEFAULT '',
+			servicenow_api_key VARCHAR NOT NULL DEFAULT '',
+			servicenow_client_token VARCHAR NOT NULL DEFAULT '',
+			slack_bot_token VARCHAR NOT NULL DEFAULT '',
+			slack_app_token VARCHAR NOT NULL DEFAULT '',
+			pmm_sa_id INTEGER NOT NULL DEFAULT 0,
+			pmm_url VARCHAR NOT NULL DEFAULT '',
+			last_render_at TIMESTAMPTZ,
+			render_status VARCHAR NOT NULL DEFAULT '',
+			restart_required BOOLEAN NOT NULL DEFAULT FALSE,
+			CONSTRAINT adre_provisioning_singleton CHECK (id)
+		)`,
+		`CREATE TABLE adre_config_audit (
+			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+			actor VARCHAR NOT NULL DEFAULT '',
+			action VARCHAR NOT NULL,
+			target VARCHAR NOT NULL DEFAULT '',
+			at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			diff TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX idx_adre_config_audit_at ON adre_config_audit (at DESC)`,
+	},
+	144: {
+		// Per-model extra LiteLLM params (YAML) for local/self-hosted models (temperature, num_ctx, etc.).
+		`ALTER TABLE adre_models ADD COLUMN IF NOT EXISTS extra_params TEXT NOT NULL DEFAULT ''`,
+	},
+	145: {
+		// F5 auto-investigate redesign: authoritative alert fingerprint on investigations, enabling
+		// episode-scoped idempotency (one active investigation per firing alert). The partial unique
+		// index coalesces concurrent claims for the same firing alert.
+		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS alert_fingerprint VARCHAR NOT NULL DEFAULT ''`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS investigations_active_alert ` +
+			`ON investigations (alert_fingerprint) ` +
+			`WHERE alert_fingerprint <> '' AND status IN ('open','in_progress','investigating','running')`,
+		// Supports the hourly auto-investigate cap count (created_by + created_at window) without a
+		// sequential scan as the investigations table grows.
+		`CREATE INDEX IF NOT EXISTS investigations_auto_created_at ` +
+			`ON investigations (created_at) WHERE created_by = 'auto-investigate'`,
+	},
+	146: {
+		// F5 auto-investigate webhook: shared secret PMM verifies on the Grafana alert webhook
+		// (stored encrypted at rest, like the other adre_provisioning secrets).
+		`ALTER TABLE adre_provisioning ADD COLUMN IF NOT EXISTS alert_webhook_secret VARCHAR NOT NULL DEFAULT ''`,
+	},
+	147: {
+		// Tracks a pending .env change (PMM_URL / minted secrets) that a HolmesGPT hot-reload cannot
+		// apply, so config/model/skill saves (which do hot-reload) don't clear the restart requirement
+		// for an env change. Cleared by the "restarted" acknowledgement after the container is recreated.
+		`ALTER TABLE adre_provisioning ADD COLUMN IF NOT EXISTS env_restart_required BOOLEAN NOT NULL DEFAULT FALSE`,
+	},
+	148: {
+		// MongoDB 4.4+ structured (JSON) log: body = msg, timestamp from t.$date, severity from s; c/ctx kept as
+		// component/context, attr kept as a map. $$ escapes $ in the collector config. Lines that are not JSON pass
+		// through unparsed. ON CONFLICT keeps a user's own preset of the same name.
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'mongodb',
+			'mongodb',
+			'MongoDB 4.4+ JSON log ({"t":{"$date":…},"s":"I","c":"COMMAND","ctx":…,"msg":…,"attr":{…}})',
+			$yaml$- type: json_parser
+  parse_from: body
+  parse_to: attributes
+  on_error: send_quiet
+- type: time_parser
+  parse_from: attributes.t["$$date"]
+  layout: '2006-01-02T15:04:05.999999999Z07:00'
+  layout_type: gotime
+  on_error: send_quiet
+- type: severity_parser
+  parse_from: attributes.s
+  preset: none
+  mapping:
+    fatal: F
+    error: E
+    warn: W
+    info: I
+    debug: [D1, D2, D3, D4, D5]
+  on_error: send_quiet
+- type: move
+  from: attributes.c
+  to: attributes.component
+  on_error: send_quiet
+- type: move
+  from: attributes.ctx
+  to: attributes.context
+  on_error: send_quiet
+- type: remove
+  field: attributes.t
+  on_error: send_quiet
+- type: move
+  from: attributes.msg
+  to: body
+  on_error: send_quiet
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		) ON CONFLICT DO NOTHING`,
+	},
+	149: {
+		// Stanza severity_parser mappings are severity: raw-value(s); the built-ins above were written raw: severity,
+		// so every level whose text is not a severity name got no severity. postgres' time_parser layout also
+		// carried a " UTC" suffix the regex does not capture, so no line got its event time. Only unmodified
+		// built-ins change: replace() is a no-op on edited YAML.
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  mapping:
+    System: info
+    Warning: warn
+    Error: error
+$old$, $new$  mapping:
+    info: [System, Note]
+    warn: Warning
+    error: [Error, ERROR]
+$new$), updated_at = NOW() WHERE name = 'mysql_error' AND built_in`,
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  mapping:
+    debug: debug
+    info: info
+    notice: info
+    warning: warn
+    warn: warn
+    error: error
+    fatal: fatal
+    panic: fatal
+    LOG: info
+    STATEMENT: info
+$old$, $new$  mapping:
+    debug: [DEBUG1, DEBUG2, DEBUG3, DEBUG4, DEBUG5]
+    info: [INFO, NOTICE, LOG, DETAIL, HINT, CONTEXT, STATEMENT, QUERY, LOCATION]
+    warn: WARNING
+    error: ERROR
+    fatal: [FATAL, PANIC]
+$new$), updated_at = NOW() WHERE name = 'postgres' AND built_in`,
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  mapping:
+    debug: debug
+    info: info
+    notice: info
+    warn: warn
+    error: error
+    crit: fatal
+    alert: fatal
+    emerg: fatal
+$old$, $new$  mapping:
+    debug: debug
+    info: [info, notice]
+    warn: warn
+    error: error
+    fatal: [crit, alert, emerg]
+$new$), updated_at = NOW() WHERE name = 'nginx_error' AND built_in`,
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  mapping:
+    debug: debug
+    info: info
+    warning: warn
+    warn: warn
+    error: error
+    fatal: fatal
+    panic: fatal
+$old$, $new$  mapping:
+    trace: trace
+    debug: debug
+    info: info
+    warn: [warning, warn]
+    error: error
+    fatal: [fatal, panic]
+$new$), updated_at = NOW() WHERE name = 'pmm_managed' AND built_in`,
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  mapping:
+    debug: debug
+    info: info
+    warning: warn
+    warn: warn
+    error: error
+    fatal: fatal
+    panic: fatal
+$old$, $new$  mapping:
+    trace: trace
+    debug: debug
+    info: info
+    warn: [warning, warn]
+    error: error
+    fatal: [fatal, panic]
+$new$), updated_at = NOW() WHERE name = 'pmm_agent' AND built_in`,
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  mapping:
+    Trace: debug
+    Debug: debug
+    Information: info
+    Warning: warn
+    Error: error
+$old$, $new$  mapping:
+    trace: [Trace, Test]
+    debug: Debug
+    info: [Information, Notice]
+    warn: Warning
+    error: [Error, Critical]
+    fatal: Fatal
+$new$), updated_at = NOW() WHERE name = 'clickhouse_server' AND built_in`,
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  mapping:
+    INFO: info
+    WARN: warn
+    ERROR: error
+    CRIT: fatal
+$old$, $new$  mapping:
+    trace: [TRAC, BLAT]
+    debug: DEBG
+    info: INFO
+    warn: WARN
+    error: [ERRO, ERROR]
+    fatal: CRIT
+$new$), updated_at = NOW() WHERE name = 'supervisord' AND built_in`,
+		`UPDATE log_parser_presets SET operator_yaml = replace(operator_yaml, $old$  layout: '2006-01-02 15:04:05.000 UTC'
+$old$, $new$  layout: '2006-01-02 15:04:05.000'
+  location: UTC
+$new$), updated_at = NOW() WHERE name = 'postgres' AND built_in`,
+	},
+	150: {
+		// Lines that don't match a preset's line_start_pattern join the previous entry (multi-line SQL statements, InnoDB
+		// errors). postgres and mysql_error get a timezone-agnostic start pattern, (?s) so their regex spans the joined
+		// lines, and drop the raw timestamp/level attributes already stored as Timestamp/SeverityText. Only built-ins whose
+		// regex is unchanged are touched.
+		`ALTER TABLE log_parser_presets ADD COLUMN IF NOT EXISTS line_start_pattern VARCHAR NOT NULL DEFAULT ''`,
+		`UPDATE log_parser_presets SET
+			line_start_pattern = $p$^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)? \S+ \[\d+\]$p$,
+			operator_yaml = rtrim(replace(operator_yaml, $o$regex: '^(?P<timestamp>$o$, $n$regex: '(?s)^(?P<timestamp>$n$), E'\n') || $y$
+- type: remove
+  field: attributes.timestamp
+  on_error: send_quiet
+- type: remove
+  field: attributes.level
+  on_error: send_quiet
+$y$,
+			updated_at = NOW()
+		WHERE name = 'postgres' AND built_in AND position($o$regex: '^(?P<timestamp>$o$ in operator_yaml) > 0`,
+		`UPDATE log_parser_presets SET
+			line_start_pattern = $p$^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2}) $p$,
+			operator_yaml = rtrim(replace(operator_yaml, $o$regex: '^(?P<timestamp>$o$, $n$regex: '(?s)^(?P<timestamp>$n$), E'\n') || $y$
+- type: remove
+  field: attributes.timestamp
+  on_error: send_quiet
+- type: remove
+  field: attributes.subsystem
+  on_error: send_quiet
+$y$,
+			updated_at = NOW()
+		WHERE name = 'mysql_error' AND built_in AND position($o$regex: '^(?P<timestamp>$o$ in operator_yaml) > 0`,
+	},
+	151: {
+		`CREATE TABLE adre_holmes_histories (
+			conversation_id BIGINT PRIMARY KEY REFERENCES adre_conversations(id) ON DELETE CASCADE,
+			history_json JSONB NOT NULL,
+			updated_at TIMESTAMPTZ NOT NULL
+		)`,
+	},
+	152: {
+		// Built-in skills an admin already saved may carry their edits; mark them as the admin's so the startup sync
+		// of shipped skills leaves them alone.
+		`UPDATE adre_skills SET source = 'user' WHERE source = 'builtin' AND updated_by <> 'system'`,
+	},
+	153: {
+		// postgres: only a line with a top-level level starts an entry, so DETAIL/HINT/STATEMENT/CONTEXT lines join it.
+		// The optional user@db is Debian's default log_line_prefix ('%m [%p] %q%u@%d ').
+		`UPDATE log_parser_presets SET
+			line_start_pattern = $p$^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)? \S+ \[\d+\] (?:\S+@\S+ )?(LOG|ERROR|WARNING|FATAL|PANIC|NOTICE|INFO|DEBUG\d?):$p$,
+			updated_at = NOW()
+		WHERE name = 'postgres' AND built_in AND line_start_pattern = $p$^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)? \S+ \[\d+\]$p$`,
+		// Go accepts fractional seconds the layout omits, so vmproxy.log lines without milliseconds parse too.
+		`UPDATE log_parser_presets SET
+			operator_yaml = replace(operator_yaml, $o$layout: '2006-01-02T15:04:05.000Z07:00'$o$, $n$layout: '2006-01-02T15:04:05Z07:00'$n$),
+			updated_at = NOW()
+		WHERE name = 'pmm_agent' AND built_in`,
+		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
+			'victoriametrics',
+			'victoriametrics',
+			'VictoriaMetrics / vmalert log (time, level, caller, message separated by tabs)',
+			$yaml$- type: regex_parser
+  regex: '^(?P<timestamp>\S+)\t(?P<level>\w+)\t(?P<caller>\S+)\t(?P<message>.*)$'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  parse_from: attributes.timestamp
+  layout: '2006-01-02T15:04:05Z07:00'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    info: info
+    warn: warn
+    error: error
+    fatal: [fatal, panic]
+- type: move
+  from: attributes.message
+  to: body
+- type: remove
+  field: attributes.timestamp
+  on_error: send_quiet
+- type: remove
+  field: attributes.level
+  on_error: send_quiet
+$yaml$,
+			true,
+			NOW(),
+			NOW()
+		) ON CONFLICT DO NOTHING`,
+	},
+	154: {
+		// nginx.log holds access lines (key=value) and nginx's own error lines; each kind gets its parser, so errors get a severity.
+		`UPDATE log_parser_presets SET
+			operator_yaml = $yaml$- type: key_value_parser
+  if: 'body matches "^time="'
+  parse_from: body
+  parse_to: attributes
+  pair_delimiter: " "
+  key_value_delimiter: "="
+- type: time_parser
+  if: 'body matches "^time="'
+  parse_from: attributes.time
+  layout: '2006-01-02T15:04:05Z07:00'
+  layout_type: gotime
+- type: add
+  if: 'body matches "^time="'
+  field: attributes.level
+  value: 'EXPR(int(attributes.status) >= 500 ? "error" : (int(attributes.status) >= 400 ? "warn" : "info"))'
+- type: regex_parser
+  if: 'body matches "^\\d{4}/\\d{2}/\\d{2} "'
+  regex: '^(?P<timestamp>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) \[(?P<level>\w+)\] (?P<pid>\d+)#(?P<tid>\d+): (?P<message>.*?)(?:, client: (?P<client>[^,]+))?(?:, server: (?P<server>[^,]+))?(?:, request: "(?P<request>[^"]*)")?(?:, host: "(?P<host>[^"]*)")?.*'
+  parse_from: body
+  parse_to: attributes
+- type: time_parser
+  if: 'body matches "^\\d{4}/\\d{2}/\\d{2} "'
+  parse_from: attributes.timestamp
+  layout: '2006/01/02 15:04:05'
+  layout_type: gotime
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    debug: debug
+    info: [info, notice]
+    warn: warn
+    error: error
+    fatal: [crit, alert, emerg]
+$yaml$,
+			updated_at = NOW()
+		WHERE name = 'nginx_access' AND built_in AND operator_yaml = $old$- type: key_value_parser
+  parse_from: body
+  parse_to: attributes
+  pair_delimiter: " "
+  key_value_delimiter: "="
+- type: time_parser
+  parse_from: attributes.time
+  layout: '2006-01-02T15:04:05Z07:00'
+  layout_type: gotime
+- type: add
+  field: attributes.level
+  value: 'EXPR(int(attributes.status) >= 500 ? "error" : (int(attributes.status) >= 400 ? "warn" : "info"))'
+- type: severity_parser
+  parse_from: attributes.level
+  preset: none
+  mapping:
+    info: info
+    warn: warn
+    error: error
+$old$`,
+	},
+	155: {
+		// postgres: accept any log_timezone abbreviation (pmm-qa images log GMT) and Debian's user@db prefix; the time is still
+		// read as UTC.
+		`UPDATE log_parser_presets SET
+			operator_yaml = replace(operator_yaml, $o$\.\d+) UTC \[(?P<pid>\d+)\] (?P<level>\w+):$o$,
+				$n$\.\d+) \S+ \[(?P<pid>\d+)\] (?:(?P<user>\S+?)@(?P<database>\S+) )?(?P<level>\w+):$n$),
+			updated_at = NOW()
+		WHERE name = 'postgres' AND built_in`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
-// Go's zero values and non-zero default values in database do play nicely together in INSERTs and UPDATEs.
+// Go's zero values and non-zero default values in database don't play nicely together in INSERTs and UPDATEs.
 
 // OpenDB returns configured connection pool for PostgreSQL.
 // OpenDB just validates its arguments without creating a connection to the database.
@@ -1415,106 +2424,21 @@ func SetupDB(ctx context.Context, sqlDB *sql.DB, params SetupDBParams) (*reform.
 		return nil, errCV
 	}
 
-	err := migrateDB(db, params)
+	keyCreated, err := initDefaultCipher(ctx, sqlDB, params.HANodeID != "")
 	if err != nil {
 		return nil, err
 	}
 
+	err = migrateDB(ctx, db, params, keyCreated)
+	if err != nil {
+		return nil, err
+	}
+	generatedKey.set("")
+
 	removeStaleHANodes(ctx, db, params.HANodeID, params.HAPeers)
+	resetStaleConnections(ctx, db, params.HANodeID)
 
 	return db, nil
-}
-
-// EncryptDB encrypts a set of columns in a specific database and table.
-func EncryptDB(tx *reform.TX, database string, itemsToEncrypt []encryption.Table) error {
-	return dbEncryption(tx, database, itemsToEncrypt, encryption.EncryptItems, true)
-}
-
-// DecryptDB decrypts a set of columns in a specific database and table.
-func DecryptDB(tx *reform.TX, database string, itemsToEncrypt []encryption.Table) error {
-	return dbEncryption(tx, database, itemsToEncrypt, encryption.DecryptItems, false)
-}
-
-func dbEncryption(tx *reform.TX, database string, items []encryption.Table,
-	encryptionHandler func(tx *reform.TX, tables []encryption.Table) error,
-	expectedState bool,
-) error {
-	if len(items) == 0 {
-		return nil
-	}
-
-	settings, err := GetSettings(tx)
-	if err != nil {
-		return err
-	}
-	currentColumns := make(map[string]bool)
-	for _, v := range settings.EncryptedItems {
-		currentColumns[v] = true
-	}
-
-	tables := []encryption.Table{}
-	prepared := []string{}
-	for _, table := range items {
-		columns := []encryption.Column{}
-		for _, column := range table.Columns {
-			dbTableColumn := fmt.Sprintf("%s.%s.%s", database, table.Name, column.Name)
-			if currentColumns[dbTableColumn] == expectedState {
-				continue
-			}
-
-			columns = append(columns, column)
-			prepared = append(prepared, dbTableColumn)
-		}
-		if len(columns) == 0 {
-			continue
-		}
-
-		table.Columns = columns
-		tables = append(tables, table)
-	}
-	if len(tables) == 0 {
-		return nil
-	}
-
-	fingerprint, err := encryption.Fingerprint()
-	if err != nil {
-		return err
-	}
-	if settings.EncryptionKeyFingerprint != "" && settings.EncryptionKeyFingerprint != fingerprint {
-		return keyMismatchError(fingerprint, settings.EncryptionKeyFingerprint)
-	}
-
-	err = encryptionHandler(tx, tables)
-	if err != nil {
-		return err
-	}
-
-	encryptedItems := []string{}
-	for _, item := range settings.EncryptedItems {
-		if !slices.Contains(prepared, item) {
-			encryptedItems = append(encryptedItems, item)
-		}
-	}
-	if expectedState {
-		encryptedItems = append(encryptedItems, prepared...)
-	}
-
-	// The fingerprint is recorded in the same transaction as the encrypted column list, so a
-	// concurrently starting node cannot observe encrypted data with no fingerprint to check its
-	// own key against.
-	if len(encryptedItems) == 0 {
-		fingerprint = ""
-	}
-
-	_, err = UpdateSettings(tx, &ChangeSettingsParams{
-		EncryptedItems:           encryptedItems,
-		EncryptionKeyFingerprint: &fingerprint,
-	})
-	if err != nil {
-		return err
-	}
-
-	return nil
 }
 
 // checkVersion checks minimal required PostgreSQL server version.
@@ -1561,8 +2485,20 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 	// and append further statements, which run as the postgres superuser.
 	quotedUser := pq.QuoteIdentifier(params.Username)
 
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to start a transaction: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// The statements below carry the password, which pg_stat_statements must not record.
+	_, err = tx.ExecContext(ctx, `SET LOCAL pg_stat_statements.track_utility = off`)
+	if err != nil {
+		return fmt.Errorf("failed to stop pg_stat_statements from tracking the password: %w", err)
+	}
+
 	if roleCount == 0 {
-		_, err = db.ExecContext(ctx, fmt.Sprintf(`CREATE USER %s LOGIN PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
+		_, err = tx.ExecContext(ctx, fmt.Sprintf(`CREATE USER %s LOGIN PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to create user %s: %w", params.Username, err)
 		}
@@ -1571,10 +2507,15 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 		// scram-sha-256 during an upgrade, leaving the role with no usable password hash).
 		// initWithRoot is only ever called after a 28000/28P01 auth error, so resetting the
 		// password to the currently configured value is OK.
-		_, err = db.ExecContext(ctx, fmt.Sprintf(`ALTER USER %s WITH PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
+		_, err = tx.ExecContext(ctx, fmt.Sprintf(`ALTER USER %s WITH PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to update password for user %s: %w", params.Username, err)
 		}
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		return fmt.Errorf("failed to commit user %s: %w", params.Username, err)
 	}
 
 	var dbCount int
@@ -1595,52 +2536,119 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 	return nil
 }
 
-// migrateDB runs PostgreSQL database migrations.
-func migrateDB(db *reform.DB, params SetupDBParams) error {
-	var currentVersion int
-	errDB := db.QueryRow("SELECT id FROM schema_migrations ORDER BY id DESC LIMIT 1").Scan(&currentVersion)
-	// undefined_table (see https://www.postgresql.org/docs/current/errcodes-appendix.html)
-	var pErr *pq.Error
-	if errors.As(errDB, &pErr) && pErr.Code == "42P01" {
-		errDB = nil
-	}
-	if errDB != nil {
-		return errDB
+// migrationLockID is the PostgreSQL advisory lock key held by the transaction
+// running schema and data migrations ("PMME").
+const migrationLockID = 0x504d4d45
+
+// advisorSchedulesVersion is the schema version that adds the advisor_schedules table.
+const advisorSchedulesVersion = 128
+
+// applySchemaMigrations applies the schema versions after currentVersion up to
+// latestVersion.
+func applySchemaMigrations(tx *reform.TX, currentVersion, latestVersion int, logf reform.Printf) error {
+	for version := currentVersion + 1; version <= latestVersion; version++ {
+		if logf != nil {
+			logf("Migrating database to schema version %d ...", version)
+		}
+
+		queries := databaseSchema[version]
+		queries = append(queries, fmt.Sprintf(`INSERT INTO schema_migrations (id) VALUES (%d)`, version))
+		for _, q := range queries {
+			q = strings.TrimSpace(q)
+			_, err := tx.Exec(q)
+			if err != nil {
+				return fmt.Errorf("failed to execute statement:\n%s: %w", q, err)
+			}
+		}
 	}
 
+	return nil
+}
+
+// lockMigrations takes the migration lock for the transaction of q. The wait
+// for a node that holds it, possibly one whose host died with its session
+// still open, is logged and ends with the transaction's context.
+func lockMigrations(q *reform.Querier) error {
+	var locked bool
+	err := q.QueryRow("SELECT pg_try_advisory_xact_lock($1)", migrationLockID).Scan(&locked)
+	if err == nil && !locked {
+		logrus.Infof("Waiting for another PMM Server node to finish migrating the database...")
+		_, err = q.Exec("SELECT pg_advisory_xact_lock($1)", migrationLockID)
+	}
+	if err != nil {
+		return fmt.Errorf("failed to lock database migrations: %w", err)
+	}
+
+	return nil
+}
+
+// schemaVersion returns the latest applied schema version, or 0 for an empty
+// database. It must not fail inside a transaction: a failed statement aborts it.
+func schemaVersion(q *reform.Querier) (int, error) {
+	var exists bool
+	err := q.QueryRow("SELECT to_regclass('schema_migrations') IS NOT NULL").Scan(&exists)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read schema version: %w", err)
+	}
+	if !exists {
+		return 0, nil
+	}
+
+	var version int
+	err = q.QueryRow("SELECT COALESCE(MAX(id), 0) FROM schema_migrations").Scan(&version)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read schema version: %w", err)
+	}
+
+	return version, nil
+}
+
+// migrateDB runs PostgreSQL database migrations. The keyCreated argument tells
+// that the encryption key was generated at this start, see migrateEncryption.
+// Waiting for another node's migrations ends with ctx.
+func migrateDB(ctx context.Context, db *reform.DB, params SetupDBParams, keyCreated bool) error {
 	latestVersion := len(databaseSchema) - 1 // skip item 0
 	if params.MigrationVersion != nil {
 		latestVersion = *params.MigrationVersion
 	}
-	if params.Logf != nil {
-		params.Logf("Current database schema version: %d. Latest version: %d.", currentVersion, latestVersion)
-	}
 
 	// rollback all migrations if one of them fails; PostgreSQL supports DDL transactions
-	return db.InTransaction(func(tx *reform.TX) error {
-		for version := currentVersion + 1; version <= latestVersion; version++ {
-			if params.Logf != nil {
-				params.Logf("Migrating database to schema version %d ...", version)
-			}
+	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// HA nodes starting together must not run the same migrations twice:
+		// serialize them and read the schema version under the lock
+		err := lockMigrations(tx.Querier)
+		if err != nil {
+			return err
+		}
+		currentVersion, err := schemaVersion(tx.Querier)
+		if err != nil {
+			return err
+		}
+		if params.Logf != nil {
+			params.Logf("Current database schema version: %d. Latest version: %d.", currentVersion, latestVersion)
+		}
 
-			queries := databaseSchema[version]
-			queries = append(queries, fmt.Sprintf(`INSERT INTO schema_migrations (id) VALUES (%d)`, version))
-			for _, q := range queries {
-				q = strings.TrimSpace(q)
-				_, err := tx.Exec(q)
-				if err != nil {
-					return fmt.Errorf("failed to execute statement:\n%s: %w", q, err)
-				}
+		err = applySchemaMigrations(tx, currentVersion, latestVersion, params.Logf)
+		if err != nil {
+			return err
+		}
+
+		err = seedDefaultAdvisorSchedule(ctx, tx.Querier, currentVersion, latestVersion)
+		if err != nil {
+			return err
+		}
+
+		// data migration relies on the latest schema; skip it when an older
+		// schema version is explicitly requested (only done in tests)
+		if latestVersion == len(databaseSchema)-1 {
+			err = migrateEncryption(tx.Querier, encryptionMigrationParams(params, keyCreated))
+			if err != nil {
+				return err
 			}
 		}
 
 		if params.SetupFixtures == SkipFixtures {
 			return nil
-		}
-
-		err := encryptOnMigration(tx, params)
-		if err != nil {
-			return err
 		}
 
 		// fill settings with defaults
@@ -1666,26 +2674,37 @@ func migrateDB(db *reform.DB, params SetupDBParams) error {
 	})
 }
 
-// encryptOnMigration encrypts the columns that are not encrypted yet. It runs before anything else
-// in migrateDB encrypts or writes Agents, so that a node with a foreign key leaves the shared
-// database untouched.
-func encryptOnMigration(tx *reform.TX, params SetupDBParams) error {
-	err := VerifyEncryptionKey(tx)
-	switch {
-	case err == nil:
-		return EncryptDB(tx, params.Name, DefaultAgentEncryptionColumnsV3)
-	case errors.Is(err, ErrEncryptionKeyMismatch) && params.HANodeID == "":
-		// A standalone server keeps booting and reports the mismatch once started. Columns not
-		// encrypted yet are left for the first start with a matching or adopted key.
-		adopted, err := adoptEncryptionKey(tx)
-		if err != nil || !adopted {
-			return err
-		}
+// encryptionMigrationParams returns the migrateEncryption parameters for a migrateDB run.
+func encryptionMigrationParams(params SetupDBParams, keyCreated bool) migrationParams {
+	mp := migrationParams{keyCreated: keyCreated, ha: params.HANodeID != ""}
+	if params.SetupFixtures != SkipFixtures && !mp.ha {
+		// the database setupPMMServerAgents connects PMM Server's own Agents to
+		mp.pmmServerDB = &params
+	}
 
-		return EncryptDB(tx, params.Name, DefaultAgentEncryptionColumnsV3)
-	default:
+	return mp
+}
+
+// seedDefaultAdvisorSchedule creates the default schedule in the migration run that adds its table,
+// from DefaultAdvisorSchedule, so changing the default needs no migration. The schedule is written
+// with the current model, so only a run to the latest schema version creates it.
+func seedDefaultAdvisorSchedule(ctx context.Context, q *reform.Querier, currentVersion, latestVersion int) error {
+	if currentVersion >= advisorSchedulesVersion || latestVersion != len(databaseSchema)-1 {
+		return nil
+	}
+
+	s := DefaultAdvisorSchedule()
+	err := normalizeAdvisorSchedule(s)
+	if err != nil {
 		return err
 	}
+	// not uuid.NewString: tests make that source deterministic, and migrating must not shift their IDs
+	id, err := uuid.NewRandomFromReader(rand.Reader)
+	if err != nil {
+		return err
+	}
+	s.ID = id.String()
+	return q.WithContext(ctx).Insert(s)
 }
 
 // removeStaleHANodes drops the Inventory Nodes of HA replicas that were scaled away. Those rows are
@@ -1740,8 +2759,46 @@ func removeStaleHANodes(ctx context.Context, db *reform.DB, localHANodeID string
 	}
 }
 
+// resetStaleConnections persists as disconnected the pmm-agent connections of this replica, see
+// ResetHANodeConnections. It runs at startup, before any connection is served and before the
+// replica joins the cluster.
+func resetStaleConnections(ctx context.Context, db *reform.DB, localHANodeID string) {
+	if localHANodeID == "" {
+		return
+	}
+
+	l := logrus.WithFields(logrus.Fields{"component": "ha", "ha_node_id": localHANodeID})
+
+	reset, err := ResetHANodeConnections(db.WithContext(ctx), localHANodeID)
+	if err != nil {
+		l.WithError(err).Warn("Failed to reset stale agent connections.")
+		return
+	}
+	if reset > 0 {
+		l.WithField("count", reset).Info("Reset stale agent connections.")
+	}
+}
+
 type agentConfig struct {
 	ID string `yaml:"id"`
+}
+
+func runPMMAgentSetupHA(pmmAgentID string) error {
+	args := []string{
+		"setup",
+		"--config-file", AgentConfigFilePath,
+		"--server-address", "127.0.0.1:8443",
+		"--id", pmmAgentID,
+		"--skip-registration",
+		"--server-insecure-tls",
+	}
+	cmd := exec.CommandContext(context.Background(), "pmm-agent", args...) //nolint:gosec
+	logrus.Debugf("Running: pmm-agent %s", strings.Join(cmd.Args, " "))
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("error setting up pmm-agent: %w: %s", err, output)
+	}
+	return nil
 }
 
 func setupPMMServerHAAgents(q *reform.Querier, params SetupDBParams) error {
@@ -1780,24 +2837,57 @@ func setupPMMServerHAAgents(q *reform.Querier, params SetupDBParams) error {
 		}
 	}
 
-	args := []string{
-		"setup",
-		"--config-file", AgentConfigFilePath,
-		"--server-address", "127.0.0.1:8443",
-		"--id", agentID,
-		"--skip-registration",
-		"--server-insecure-tls",
-	}
-	cmd := exec.Command("pmm-agent", args...) //nolint:gosec
-	logrus.Debugf("Running: pmm-agent %s", strings.Join(cmd.Args, " "))
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("error setting up pmm-agent: %w: %s", err, output)
-	}
-
 	labels := map[string]string{
 		"cluster":     "pmm",
 		"environment": "pmm",
+	}
+
+	// Shared inventory DB may already contain this HA node (e.g. replaced pod with a fresh PVC while
+	// the hostname / HANodeID is unchanged). Re-use the existing node and pmm-agent IDs so local
+	// pmm-agent setup matches inventory; otherwise createNodeWithID fails with AlreadyExists.
+	existingNode, err := FindNodeByName(q, params.HANodeID)
+	if err == nil { //nolint:nestif
+		pmmAgents, ferr := FindPMMAgentsRunningOnNode(q, existingNode.NodeID)
+		if ferr != nil {
+			return ferr
+		}
+		if len(pmmAgents) == 0 {
+			return fmt.Errorf("node %q (ID %s) exists in inventory but has no pmm-agent", params.HANodeID, existingNode.NodeID)
+		}
+		if len(pmmAgents) > 1 {
+			logrus.Warnf("Multiple pmm-agents on HA node %q; using %s", params.HANodeID, pmmAgents[0].AgentID)
+		}
+		existingPmmAgentID := pmmAgents[0].AgentID
+
+		if err := runPMMAgentSetupHA(existingPmmAgentID); err != nil { //nolint:noinlineerr
+			return err
+		}
+
+		nodeExporters, err := FindAgents(q, AgentFilters{
+			PMMAgentID: existingPmmAgentID,
+			AgentType:  new(NodeExporterType),
+		})
+		if err != nil {
+			return err
+		}
+		if len(nodeExporters) == 0 {
+			if _, err := CreateNodeExporter(q, existingPmmAgentID, labels, false, false, []string{}, nil, ""); err != nil { //nolint:noinlineerr
+				return err
+			}
+		}
+
+		PMMServerAgentID = existingPmmAgentID
+		logrus.Infof("Set PMMServerAgentID to (adopted existing HA inventory): %s", PMMServerAgentID)
+		PMMServerNodeID = existingNode.NodeID
+		logrus.Infof("Set PMMServerNodeID to (adopted existing HA inventory): %s", PMMServerNodeID)
+		return nil
+	}
+	if status.Code(err) != codes.NotFound {
+		return err
+	}
+
+	if err := runPMMAgentSetupHA(agentID); err != nil { //nolint:noinlineerr
+		return err
 	}
 
 	node, err := createNodeWithID(q, nodeID, ContainerNodeType, &CreateNodeParams{
@@ -1894,22 +2984,9 @@ func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 			CommentsParsingDisabled: true,
 		},
 	}
-	if ap.TLS {
-		ap.PostgreSQLOptions = PostgreSQLOptions{}
-		for path, field := range map[string]*string{
-			params.SSLCAPath:   &ap.PostgreSQLOptions.SSLCa,
-			params.SSLCertPath: &ap.PostgreSQLOptions.SSLCert,
-			params.SSLKeyPath:  &ap.PostgreSQLOptions.SSLKey,
-		} {
-			if path == "" {
-				continue
-			}
-			content, err := os.ReadFile(path) //nolint:gosec
-			if err != nil {
-				return err
-			}
-			*field = string(content)
-		}
+	ap.PostgreSQLOptions, err = pmmServerPostgreSQLOptions(params)
+	if err != nil {
+		return err
 	}
 	_, err = CreateAgent(q, PostgresExporterType, ap)
 	if err != nil {
@@ -1926,6 +3003,31 @@ func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 	}
 
 	return nil
+}
+
+// pmmServerPostgreSQLOptions returns the TLS files PMM Server connects to its
+// database with, for the Agents of its own PostgreSQL Service.
+func pmmServerPostgreSQLOptions(params SetupDBParams) (PostgreSQLOptions, error) {
+	var options PostgreSQLOptions
+	if params.SSLMode == DisableSSLMode {
+		return options, nil
+	}
+	for path, field := range map[string]*string{
+		params.SSLCAPath:   &options.SSLCa,
+		params.SSLCertPath: &options.SSLCert,
+		params.SSLKeyPath:  &options.SSLKey,
+	} {
+		if path == "" {
+			continue
+		}
+		content, err := os.ReadFile(path) //nolint:gosec
+		if err != nil {
+			return PostgreSQLOptions{}, err
+		}
+		*field = string(content)
+	}
+
+	return options, nil
 }
 
 // parsePGAddress parses PostgreSQL address into address:port; if no port specified returns default port number.

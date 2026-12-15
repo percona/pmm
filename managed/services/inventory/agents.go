@@ -18,6 +18,9 @@ package inventory
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -45,6 +48,10 @@ type AgentsService struct {
 	db    *reform.DB
 	cc    connectionChecker
 	sib   serviceInfoBroker
+
+	// protectedNodePrefixes holds the Node name prefixes of the Nodes this PMM deployment
+	// provisioned for itself, whose pmm-agents users cannot remove, see services.CheckPMMAgentRemovable.
+	protectedNodePrefixes []string
 }
 
 // NewAgentsService creates new AgentsService.
@@ -56,15 +63,17 @@ func NewAgentsService(
 	cc connectionChecker,
 	sib serviceInfoBroker,
 	a agentService,
+	protectedNodePrefixes []string,
 ) *AgentsService {
 	return &AgentsService{
-		r:     r,
-		a:     a,
-		state: state,
-		vmdb:  vmdb,
-		db:    db,
-		cc:    cc,
-		sib:   sib,
+		r:                     r,
+		a:                     a,
+		state:                 state,
+		vmdb:                  vmdb,
+		db:                    db,
+		cc:                    cc,
+		sib:                   sib,
+		protectedNodePrefixes: protectedNodePrefixes,
 	}
 }
 
@@ -1823,6 +1832,11 @@ func (as *AgentsService) AddRTAMongoDBAgent(ctx context.Context, p *inventoryv1.
 		params.RTAOptions = *models.RTAOptionsFromRequest(p.RtaOptions)
 	}
 
+	err := as.checkRTASupported(ctx, p.PmmAgentId, p.ServiceId, models.MongoDBServiceType)
+	if err != nil {
+		return nil, err
+	}
+
 	agent, err := as.executeAgentAdd(ctx, models.RTAMongoDBAgentType, params, true)
 	if err != nil {
 		return nil, err
@@ -1841,6 +1855,392 @@ func (as *AgentsService) AddRTAMongoDBAgent(ctx context.Context, p *inventoryv1.
 	}
 
 	return res, nil
+}
+
+// checkRTASupported refuses an RTA agent whose pmm-agent version has no collector for the service
+// type; a pmm-agent that has not reported its version yet is accepted.
+func (as *AgentsService) checkRTASupported(ctx context.Context, pmmAgentID, serviceID string, serviceType models.ServiceType) error {
+	pmmAgent, err := models.FindAgentByID(as.db.WithContext(ctx), pmmAgentID)
+	if err != nil {
+		return err
+	}
+
+	pmmAgentVersion := pointer.GetString(pmmAgent.Version)
+	if pmmAgentVersion == "" || models.IsRTASupported(pmmAgentVersion, serviceType) {
+		return nil
+	}
+
+	service, err := models.FindServiceByID(as.db.WithContext(ctx), serviceID)
+	if err != nil {
+		return err
+	}
+
+	return models.RTANotSupportedError(service.ServiceName, serviceID, pmmAgentVersion, serviceType)
+}
+
+// logSourceEntry is the shape stored in custom_labels["log_sources"] JSON.
+type logSourceEntry struct {
+	Path   string `json:"path"`
+	Preset string `json:"preset"`
+}
+
+func loadOtelLogSourcesFromLabels(labels map[string]string) ([]logSourceEntry, error) {
+	if labels == nil {
+		return nil, nil
+	}
+	const labelLogSources = "log_sources"
+	const labelLogFilePaths = "log_file_paths"
+	if s := labels[labelLogSources]; s != "" {
+		var cur []logSourceEntry
+		err := json.Unmarshal([]byte(s), &cur)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "invalid log_sources JSON on agent: %v", err)
+		}
+		return cur, nil
+	}
+	if s := labels[labelLogFilePaths]; s != "" {
+		var cur []logSourceEntry
+		for path := range strings.SplitSeq(s, ",") {
+			path = strings.TrimSpace(path)
+			if path != "" {
+				cur = append(cur, logSourceEntry{Path: path, Preset: "raw"}) //nolint:goconst
+			}
+		}
+		return cur, nil
+	}
+	return nil, nil
+}
+
+func logSourceEntryFromAPI(q *reform.Querier, ls *inventoryv1.LogSource) (logSourceEntry, error) {
+	path := strings.TrimSpace(ls.Path)
+	preset := strings.TrimSpace(ls.Preset)
+	if preset == "" {
+		preset = "raw"
+	}
+	if preset != "raw" {
+		presetRow, err := models.FindLogParserPresetByName(q, preset)
+		if err != nil {
+			return logSourceEntry{}, err
+		}
+		if presetRow == nil {
+			return logSourceEntry{}, status.Errorf(codes.InvalidArgument, "unknown log parser preset %q", preset)
+		}
+	}
+	return logSourceEntry{Path: path, Preset: preset}, nil
+}
+
+func normalizeOtelLogSources(q *reform.Querier, sources []*inventoryv1.LogSource) ([]logSourceEntry, error) {
+	out := make([]logSourceEntry, 0, len(sources))
+	seen := make(map[string]struct{}, len(sources))
+	for _, ls := range sources {
+		if ls == nil || strings.TrimSpace(ls.Path) == "" {
+			continue
+		}
+		entry, err := logSourceEntryFromAPI(q, ls)
+		if err != nil {
+			return nil, err
+		}
+		if _, dup := seen[entry.Path]; dup {
+			continue
+		}
+		seen[entry.Path] = struct{}{}
+		out = append(out, entry)
+	}
+	return out, nil
+}
+
+// AddOtelCollector adds an OTEL Collector agent (log collection; extensible for traces, profiles later).
+func (as *AgentsService) AddOtelCollector(ctx context.Context, p *inventoryv1.AddOtelCollectorParams) (*inventoryv1.AddAgentResponse, error) { //nolint:gocognit
+	if p == nil {
+		return nil, status.Error(codes.InvalidArgument, "params are required")
+	}
+	existing, err := models.FindAgents(as.db.Querier, models.AgentFilters{
+		PMMAgentID: p.PmmAgentId,
+		AgentType:  pointer.To(models.OtelCollectorType),
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(existing) > 0 {
+		return nil, status.Errorf(codes.AlreadyExists, "An otel_collector agent already exists for pmm-agent %q; use ChangeAgent to update it.", p.PmmAgentId)
+	}
+
+	customLabels := make(map[string]string)
+	if p.CustomLabels != nil {
+		maps.Copy(customLabels, p.CustomLabels)
+	}
+
+	var logSources []logSourceEntry
+	if len(p.LogSources) != 0 {
+		for _, ls := range p.LogSources {
+			if ls == nil || ls.Path == "" {
+				continue
+			}
+			preset := ls.Preset
+			if preset == "" {
+				preset = "raw"
+			}
+			logSources = append(logSources, logSourceEntry{Path: ls.Path, Preset: preset})
+		}
+	} else if len(p.LogFilePaths) != 0 {
+		for _, path := range p.LogFilePaths {
+			if path != "" {
+				logSources = append(logSources, logSourceEntry{Path: strings.TrimSpace(path), Preset: "raw"})
+			}
+		}
+	}
+	if len(logSources) != 0 { //nolint:nestif
+		// Validate preset names and store log_sources JSON.
+		var agent *inventoryv1.OtelCollector
+		e := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+			q := tx.Querier
+			for _, ls := range logSources {
+				if ls.Preset == "raw" {
+					continue
+				}
+				preset, err := models.FindLogParserPresetByName(q, ls.Preset)
+				if err != nil {
+					return err
+				}
+				if preset == nil {
+					return status.Errorf(codes.InvalidArgument, "unknown log parser preset %q", ls.Preset)
+				}
+			}
+			raw, err := json.Marshal(logSources)
+			if err != nil {
+				return err
+			}
+			customLabels["log_sources"] = string(raw)
+			pmmAgent, err := models.FindAgentByID(q, p.PmmAgentId)
+			if err != nil {
+				return err
+			}
+			nodeID := ""
+			if pmmAgent.RunsOnNodeID != nil {
+				nodeID = *pmmAgent.RunsOnNodeID
+			}
+			params := &models.CreateAgentParams{
+				PMMAgentID:   p.PmmAgentId,
+				NodeID:       nodeID,
+				CustomLabels: customLabels,
+			}
+			row, err := models.CreateAgent(q, models.OtelCollectorType, params)
+			if err != nil {
+				return err
+			}
+			aa, err := services.ToAPIAgent(q, row)
+			if err != nil {
+				return err
+			}
+			agent = aa.(*inventoryv1.OtelCollector) //nolint:forcetypeassert
+			return nil
+		})
+		if e != nil {
+			return nil, e
+		}
+		as.state.RequestStateUpdate(ctx, p.PmmAgentId)
+		res := &inventoryv1.AddAgentResponse{
+			Agent: &inventoryv1.AddAgentResponse_OtelCollector{
+				OtelCollector: agent,
+			},
+		}
+		return res, nil
+	}
+
+	// No log sources: keep legacy log_file_paths behavior for backward compat (empty collector).
+	if len(p.LogFilePaths) != 0 {
+		customLabels["log_file_paths"] = strings.Join(p.LogFilePaths, ",")
+	}
+
+	var agent *inventoryv1.OtelCollector
+	e := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		q := tx.Querier
+		pmmAgent, err := models.FindAgentByID(q, p.PmmAgentId)
+		if err != nil {
+			return err
+		}
+		nodeID := ""
+		if pmmAgent.RunsOnNodeID != nil {
+			nodeID = *pmmAgent.RunsOnNodeID
+		}
+		params := &models.CreateAgentParams{
+			PMMAgentID:   p.PmmAgentId,
+			NodeID:       nodeID,
+			CustomLabels: customLabels,
+		}
+		row, err := models.CreateAgent(q, models.OtelCollectorType, params)
+		if err != nil {
+			return err
+		}
+		aa, err := services.ToAPIAgent(q, row)
+		if err != nil {
+			return err
+		}
+		agent = aa.(*inventoryv1.OtelCollector) //nolint:forcetypeassert
+		return nil
+	})
+	if e != nil {
+		return nil, e
+	}
+	as.state.RequestStateUpdate(ctx, p.PmmAgentId)
+	res := &inventoryv1.AddAgentResponse{
+		Agent: &inventoryv1.AddAgentResponse_OtelCollector{
+			OtelCollector: agent,
+		},
+	}
+	return res, nil
+}
+
+// ChangeOtelCollector updates the single otel_collector agent: merges custom labels (except reserved keys)
+// and merges log sources (last wins per path).
+func (as *AgentsService) ChangeOtelCollector( //nolint:cyclop,gocognit
+	ctx context.Context, agentID string, p *inventoryv1.ChangeOtelCollectorParams,
+) (*inventoryv1.ChangeAgentResponse, error) {
+	if p == nil {
+		return nil, status.Error(codes.InvalidArgument, "params are required")
+	}
+
+	const labelLogSources = "log_sources"
+	const labelLogFilePaths = "log_file_paths"
+
+	var out *inventoryv1.OtelCollector
+	e := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		q := tx.Querier
+		row, err := models.FindAgentByID(q, agentID)
+		if err != nil {
+			return err
+		}
+		if row.AgentType != models.OtelCollectorType {
+			return status.Errorf(codes.InvalidArgument, "Expected otel_collector agent type, got %s.", row.AgentType)
+		}
+
+		for k := range p.MergeLabels {
+			if k == labelLogSources || k == labelLogFilePaths {
+				return status.Errorf(codes.InvalidArgument, "merge_labels must not use reserved key %q (use add_log_sources instead)", k)
+			}
+		}
+
+		if p.Enable != nil {
+			row.Disabled = !*p.Enable
+		}
+
+		labels, err := row.GetCustomLabels()
+		if err != nil {
+			return err
+		}
+		if labels == nil {
+			labels = make(map[string]string)
+		}
+		for k, v := range p.MergeLabels {
+			if v == "" {
+				delete(labels, k)
+				continue
+			}
+			labels[k] = v
+		}
+		if p.RemoveLegacyLogFilePaths {
+			delete(labels, labelLogFilePaths)
+		}
+
+		if len(p.SetLogSources) > 0 && len(p.AddLogSources) > 0 {
+			return status.Error(codes.InvalidArgument, "set_log_sources and add_log_sources are mutually exclusive")
+		}
+
+		cur, err := loadOtelLogSourcesFromLabels(labels)
+		if err != nil {
+			return err
+		}
+
+		if p.ReplaceLogSources { //nolint:gocritic,nestif
+			cur, err = normalizeOtelLogSources(q, p.SetLogSources)
+			if err != nil {
+				return err
+			}
+			delete(labels, labelLogFilePaths)
+		} else if len(p.SetLogSources) > 0 {
+			return status.Error(codes.InvalidArgument, "set_log_sources requires replace_log_sources=true")
+		} else {
+			if len(p.RemoveLogSourcePaths) > 0 {
+				remove := make(map[string]struct{}, len(p.RemoveLogSourcePaths))
+				for _, path := range p.RemoveLogSourcePaths {
+					path = strings.TrimSpace(path)
+					if path != "" {
+						remove[path] = struct{}{}
+					}
+				}
+				if len(remove) > 0 {
+					filtered := cur[:0]
+					for _, e := range cur {
+						if _, drop := remove[e.Path]; !drop {
+							filtered = append(filtered, e)
+						}
+					}
+					cur = filtered
+				}
+			}
+
+			if len(p.AddLogSources) > 0 {
+				byPath := make(map[string]int, len(cur))
+				for i := range cur {
+					byPath[cur[i].Path] = i
+				}
+				for _, ls := range p.AddLogSources {
+					if ls == nil || strings.TrimSpace(ls.Path) == "" {
+						continue
+					}
+					entry, nerr := logSourceEntryFromAPI(q, ls)
+					if nerr != nil {
+						return nerr
+					}
+					if idx, ok := byPath[entry.Path]; ok {
+						cur[idx] = entry
+					} else {
+						byPath[entry.Path] = len(cur)
+						cur = append(cur, entry)
+					}
+				}
+				delete(labels, labelLogFilePaths)
+			}
+		}
+
+		if p.ReplaceLogSources || len(p.AddLogSources) > 0 || len(p.RemoveLogSourcePaths) > 0 {
+			raw, mErr := json.Marshal(cur)
+			if mErr != nil {
+				return mErr
+			}
+			labels[labelLogSources] = string(raw)
+		}
+
+		err = row.SetCustomLabels(labels)
+		if err != nil {
+			return err
+		}
+
+		err = q.Update(row)
+		if err != nil {
+			return err
+		}
+		aa, err := services.ToAPIAgent(q, row)
+		if err != nil {
+			return err
+		}
+		var ok bool
+		out, ok = aa.(*inventoryv1.OtelCollector)
+		if !ok {
+			return status.Error(codes.Internal, "unexpected agent type after otel_collector change")
+		}
+		return nil
+	})
+	if e != nil {
+		return nil, e
+	}
+
+	as.state.RequestStateUpdate(ctx, out.PmmAgentId)
+	return &inventoryv1.ChangeAgentResponse{
+		Agent: &inventoryv1.ChangeAgentResponse_OtelCollector{
+			OtelCollector: out,
+		},
+	}, nil
 }
 
 // ChangeRTAMongoDBAgent updates MongoDB Real-Time Analytics Agent with given parameters.
@@ -1890,11 +2290,112 @@ func (as *AgentsService) ChangeRTAMongoDBAgent(
 	return res, nil
 }
 
+// AddRTAMySQLAgent adds MySQL Real-Time Analytics Agent.
+func (as *AgentsService) AddRTAMySQLAgent(ctx context.Context, p *inventoryv1.AddRTAMySQLAgentParams) (*inventoryv1.AddAgentResponse, error) {
+	params := &models.CreateAgentParams{
+		PMMAgentID:    p.PmmAgentId,
+		ServiceID:     p.ServiceId,
+		Username:      p.Username,
+		Password:      p.Password,
+		CustomLabels:  p.CustomLabels,
+		TLS:           p.Tls,
+		TLSSkipVerify: p.TlsSkipVerify,
+		MySQLOptions: models.MySQLOptions{
+			TLSCa:   p.GetTlsCa(),
+			TLSCert: p.GetTlsCert(),
+			TLSKey:  p.GetTlsKey(),
+		},
+		LogLevel:            services.SpecifyLogLevel(p.LogLevel, inventoryv1.LogLevel_LOG_LEVEL_FATAL),
+		SkipConnectionCheck: p.SkipConnectionCheck,
+	}
+
+	if p.RtaOptions != nil {
+		params.RTAOptions = *models.RTAOptionsFromRequest(p.RtaOptions)
+	}
+
+	err := as.checkRTASupported(ctx, p.PmmAgentId, p.ServiceId, models.MySQLServiceType)
+	if err != nil {
+		return nil, err
+	}
+
+	agent, err := as.executeAgentAdd(ctx, models.RTAMySQLAgentType, params, true)
+	if err != nil {
+		return nil, err
+	}
+
+	rtaMySQLAgent, ok := agent.(*inventoryv1.RTAMySQLAgent)
+	if !ok {
+		return nil, unexpectedAgentTypeError(agent)
+	}
+	as.state.RequestStateUpdate(ctx, p.PmmAgentId)
+
+	res := &inventoryv1.AddAgentResponse{
+		Agent: &inventoryv1.AddAgentResponse_RtaMysqlAgent{
+			RtaMysqlAgent: rtaMySQLAgent,
+		},
+	}
+
+	return res, nil
+}
+
+// ChangeRTAMySQLAgent updates MySQL Real-Time Analytics Agent with given parameters.
+func (as *AgentsService) ChangeRTAMySQLAgent(
+	ctx context.Context, agentID string,
+	p *inventoryv1.ChangeRTAMySQLAgentParams,
+) (*inventoryv1.ChangeAgentResponse, error) {
+	changeParams := &models.ChangeAgentParams{
+		Enabled:       p.Enable,
+		Username:      p.Username,
+		Password:      p.Password,
+		TLS:           p.Tls,
+		TLSSkipVerify: p.TlsSkipVerify,
+		LogLevel:      convertLogLevel(p.LogLevel),
+		CustomLabels:  convertCustomLabels(p.CustomLabels),
+		MySQLOptions: &models.ChangeMySQLOptions{
+			TLSCa:   p.TlsCa,
+			TLSCert: p.TlsCert,
+			TLSKey:  p.TlsKey,
+		},
+		SkipConnectionCheck: p.GetSkipConnectionCheck(),
+	}
+
+	if p.RtaOptions != nil {
+		changeParams.RTAOptions = models.RTAOptionsFromRequest(p.RtaOptions)
+	}
+
+	ag, err := as.executeAgentChange(ctx, agentID, models.RTAMySQLAgentType, changeParams)
+	if err != nil {
+		return nil, err
+	}
+
+	agent, ok := ag.(*inventoryv1.RTAMySQLAgent)
+	if !ok {
+		return nil, unexpectedAgentTypeError(ag)
+	}
+	as.state.RequestStateUpdate(ctx, agent.PmmAgentId)
+
+	res := &inventoryv1.ChangeAgentResponse{
+		Agent: &inventoryv1.ChangeAgentResponse_RtaMysqlAgent{
+			RtaMysqlAgent: agent,
+		},
+	}
+
+	return res, nil
+}
+
 // Remove removes Agent, and sends state update to pmm-agent, or kicks it.
 func (as *AgentsService) Remove(ctx context.Context, id string, force bool) error {
 	var removedAgent *models.Agent
 	e := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
+		agent, err := models.FindAgentByID(tx.Querier, id)
+		if err != nil {
+			return err
+		}
+		err = services.CheckPMMAgentRemovable(tx.Querier, as.r, agent, as.protectedNodePrefixes)
+		if err != nil {
+			return err
+		}
+
 		mode := models.RemoveRestrict
 		if force {
 			mode = models.RemoveCascade
@@ -2040,6 +2541,61 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
+// lockForCredentialsChange takes the locks that a change of the agent's credentials needs before its row: a credentials
+// change can reach the RTA agents of its Service, so their lock comes first, then the Service row, in the order that
+// starting a session, and updating and removing the Service take them.
+func lockForCredentialsChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
+	if params.Username == nil && params.Password == nil {
+		return nil
+	}
+
+	agent, err := models.FindAgentByID(q, agentID)
+	if err != nil {
+		return err
+	}
+
+	if agent.ServiceID == nil {
+		return nil
+	}
+
+	err = models.LockRTASessions(q, *agent.ServiceID)
+	if err != nil {
+		return err
+	}
+
+	_, err = models.FindServiceByIDForUpdate(q, *agent.ServiceID)
+	return err
+}
+
+// changeRTACredentials gives the new username and password of the agent to the RTA agents of its service that use its
+// old ones, which starting a session copied; an RTA agent added with credentials of its own keeps them.
+func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, oldPassword string, params *models.ChangeAgentParams) error {
+	// An external exporter's credentials are for its HTTP endpoint, not for the database.
+	if (params.Username == nil && params.Password == nil) || agent.ServiceID == nil ||
+		agent.AgentType == models.ExternalExporterType || slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
+		return nil
+	}
+
+	agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: *agent.ServiceID})
+	if err != nil {
+		return err
+	}
+
+	for _, rtaAgent := range agents {
+		if !slices.Contains(models.GetRTAAgentTypes(), rtaAgent.AgentType) ||
+			rtaAgent.Username.Reveal() != oldUsername || rtaAgent.Password.Reveal() != oldPassword {
+			continue
+		}
+
+		_, err = models.ApplyAgentChange(q, rtaAgent, &models.ChangeAgentParams{Username: params.Username, Password: params.Password})
+		if err != nil {
+			return fmt.Errorf("failed to change the credentials of Real-Time Analytics agent %s: %w", rtaAgent.AgentID, err)
+		}
+	}
+
+	return nil
+}
+
 // executeAgentChangeChecked behaves like executeAgentChange, but if check is non-nil, it is called
 // with the agent's current row, locked (SELECT ... FOR UPDATE) for the rest of the transaction,
 // before the change is applied. Use this when a check's outcome depends on the row's current state
@@ -2056,6 +2612,11 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	var agent inventoryv1.Agent
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := lockForCredentialsChange(tx.Querier, agentID, params)
+		if err != nil {
+			return err
+		}
+
 		findAgent := models.FindAgentByID
 		if check != nil {
 			findAgent = models.FindAgentByIDForUpdate
@@ -2083,7 +2644,14 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 			}
 		}
 
+		oldUsername, oldPassword := currentAgent.Username.Reveal(), currentAgent.Password.Reveal()
+
 		updatedAgent, err := models.ApplyAgentChange(tx.Querier, currentAgent, params)
+		if err != nil {
+			return err
+		}
+
+		err = changeRTACredentials(tx.Querier, updatedAgent, oldUsername, oldPassword, params)
 		if err != nil {
 			return err
 		}

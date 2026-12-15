@@ -97,9 +97,11 @@ func setup(t *testing.T, connect func(context.Context, *Channel) error, expected
 	require.NoError(t, err, "failed to create stream")
 
 	t.Cleanup(func() {
+		// A failed assertion ends this cleanup; without the stop the serveError cleanup would hang.
+		defer server.GracefulStop()
+
 		require.NotNil(t, channel, "Test exited before first message reached connect handler.")
 		require.ErrorContains(t, channel.Wait(), expected.Error())
-		server.GracefulStop()
 	})
 
 	return stream, cc
@@ -597,15 +599,15 @@ func TestUnexpectedResponseIdFromAgent(t *testing.T) {
 	require.NoError(t, err)
 	close(invalidIDSent)
 
-	// This is a request with a proper id.
+	// Reply only after the request arrives, as pmm-managed drops a response it isn't subscribed to yet.
+	_, err = stream.Recv()
+	require.NoError(t, err)
+
 	pong = &agentv1.Pong{}
 	err = stream.Send(&agentv1.AgentMessage{
 		Id:      9898,
 		Payload: pong.AgentMessageResponsePayload(),
 	})
-	require.NoError(t, err)
-
-	_, err = stream.Recv()
 	require.NoError(t, err)
 }
 

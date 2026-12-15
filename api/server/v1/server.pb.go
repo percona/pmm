@@ -20,6 +20,7 @@ import (
 
 	common "github.com/percona/pmm/api/common"
 	_ "github.com/percona/pmm/api/extensions/v1"
+	v1 "github.com/percona/pmm/api/management/v1"
 )
 
 const (
@@ -912,70 +913,6 @@ func (x *MetricsResolutions) GetLr() *durationpb.Duration {
 	return nil
 }
 
-// AdvisorRunIntervals represents intervals between each run of Advisor checks.
-type AdvisorRunIntervals struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Standard check interval.
-	StandardInterval *durationpb.Duration `protobuf:"bytes,1,opt,name=standard_interval,json=standardInterval,proto3" json:"standard_interval,omitempty"`
-	// Interval for rare check runs.
-	RareInterval *durationpb.Duration `protobuf:"bytes,2,opt,name=rare_interval,json=rareInterval,proto3" json:"rare_interval,omitempty"`
-	// Interval for frequent check runs.
-	FrequentInterval *durationpb.Duration `protobuf:"bytes,3,opt,name=frequent_interval,json=frequentInterval,proto3" json:"frequent_interval,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *AdvisorRunIntervals) Reset() {
-	*x = AdvisorRunIntervals{}
-	mi := &file_server_v1_server_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdvisorRunIntervals) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdvisorRunIntervals) ProtoMessage() {}
-
-func (x *AdvisorRunIntervals) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdvisorRunIntervals.ProtoReflect.Descriptor instead.
-func (*AdvisorRunIntervals) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *AdvisorRunIntervals) GetStandardInterval() *durationpb.Duration {
-	if x != nil {
-		return x.StandardInterval
-	}
-	return nil
-}
-
-func (x *AdvisorRunIntervals) GetRareInterval() *durationpb.Duration {
-	if x != nil {
-		return x.RareInterval
-	}
-	return nil
-}
-
-func (x *AdvisorRunIntervals) GetFrequentInterval() *durationpb.Duration {
-	if x != nil {
-		return x.FrequentInterval
-	}
-	return nil
-}
-
 // Settings represents PMM Server settings.
 type Settings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -995,8 +932,6 @@ type Settings struct {
 	AlertingEnabled bool `protobuf:"varint,10,opt,name=alerting_enabled,json=alertingEnabled,proto3" json:"alerting_enabled,omitempty"`
 	// PMM Server public address.
 	PmmPublicAddress string `protobuf:"bytes,11,opt,name=pmm_public_address,json=pmmPublicAddress,proto3" json:"pmm_public_address,omitempty"`
-	// Intervals between Advisor runs.
-	AdvisorRunIntervals *AdvisorRunIntervals `protobuf:"bytes,12,opt,name=advisor_run_intervals,json=advisorRunIntervals,proto3" json:"advisor_run_intervals,omitempty"`
 	// True if Backup Management is enabled.
 	BackupManagementEnabled bool `protobuf:"varint,13,opt,name=backup_management_enabled,json=backupManagementEnabled,proto3" json:"backup_management_enabled,omitempty"`
 	// True if Azure Discover is enabled.
@@ -1016,15 +951,27 @@ type Settings struct {
 	// True if PMM Extensions is enabled. Read-only: it reports how this PMM
 	// Server process was started, and cannot be changed through ChangeSettings.
 	ExtensionsEnabled bool `protobuf:"varint,21,opt,name=extensions_enabled,json=extensionsEnabled,proto3" json:"extensions_enabled,omitempty"`
-	// True if OpenManager is enabled.
-	OmEnabled     bool `protobuf:"varint,22,opt,name=om_enabled,json=omEnabled,proto3" json:"om_enabled,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// True if Operations for MongoDB is enabled.
+	OmEnabled bool `protobuf:"varint,22,opt,name=om_enabled,json=omEnabled,proto3" json:"om_enabled,omitempty"`
+	// True if Advisor email notifications are enabled.
+	AdvisorNotificationsEnabled bool `protobuf:"varint,23,opt,name=advisor_notifications_enabled,json=advisorNotificationsEnabled,proto3" json:"advisor_notifications_enabled,omitempty"`
+	// Severities of the Advisor insights that are emailed.
+	AdvisorNotificationSeverities []v1.Severity `protobuf:"varint,24,rep,packed,name=advisor_notification_severities,json=advisorNotificationSeverities,proto3,enum=management.v1.Severity" json:"advisor_notification_severities,omitempty"`
+	// Email addresses Advisor notifications are sent to.
+	AdvisorNotificationEmailAddresses []string `protobuf:"bytes,25,rep,name=advisor_notification_email_addresses,json=advisorNotificationEmailAddresses,proto3" json:"advisor_notification_email_addresses,omitempty"`
+	// Advisor check results history retention.
+	AdvisorHistoryRetention *durationpb.Duration `protobuf:"bytes,26,opt,name=advisor_history_retention,json=advisorHistoryRetention,proto3" json:"advisor_history_retention,omitempty"`
+	// OTEL collector and ClickHouse retention settings.
+	Otel *OtelSettings `protobuf:"bytes,27,opt,name=otel,proto3" json:"otel,omitempty"`
+	// True if native Query Analytics UI is enabled (Technical Preview).
+	NativeQanEnabled bool `protobuf:"varint,28,opt,name=native_qan_enabled,json=nativeQanEnabled,proto3" json:"native_qan_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Settings) Reset() {
 	*x = Settings{}
-	mi := &file_server_v1_server_proto_msgTypes[16]
+	mi := &file_server_v1_server_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1036,7 +983,7 @@ func (x *Settings) String() string {
 func (*Settings) ProtoMessage() {}
 
 func (x *Settings) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[16]
+	mi := &file_server_v1_server_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1049,7 +996,7 @@ func (x *Settings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Settings.ProtoReflect.Descriptor instead.
 func (*Settings) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{16}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Settings) GetUpdatesEnabled() bool {
@@ -1123,13 +1070,6 @@ func (x *Settings) GetPmmPublicAddress() string {
 	return ""
 }
 
-func (x *Settings) GetAdvisorRunIntervals() *AdvisorRunIntervals {
-	if x != nil {
-		return x.AdvisorRunIntervals
-	}
-	return nil
-}
-
 func (x *Settings) GetBackupManagementEnabled() bool {
 	if x != nil {
 		return x.BackupManagementEnabled
@@ -1194,6 +1134,121 @@ func (x *Settings) GetOmEnabled() bool {
 	return false
 }
 
+func (x *Settings) GetAdvisorNotificationsEnabled() bool {
+	if x != nil {
+		return x.AdvisorNotificationsEnabled
+	}
+	return false
+}
+
+func (x *Settings) GetAdvisorNotificationSeverities() []v1.Severity {
+	if x != nil {
+		return x.AdvisorNotificationSeverities
+	}
+	return nil
+}
+
+func (x *Settings) GetAdvisorNotificationEmailAddresses() []string {
+	if x != nil {
+		return x.AdvisorNotificationEmailAddresses
+	}
+	return nil
+}
+
+func (x *Settings) GetAdvisorHistoryRetention() *durationpb.Duration {
+	if x != nil {
+		return x.AdvisorHistoryRetention
+	}
+	return nil
+}
+
+func (x *Settings) GetOtel() *OtelSettings {
+	if x != nil {
+		return x.Otel
+	}
+	return nil
+}
+
+func (x *Settings) GetNativeQanEnabled() bool {
+	if x != nil {
+		return x.NativeQanEnabled
+	}
+	return false
+}
+
+// OtelSettings configures the server-side OTEL receiver and ClickHouse retention.
+type OtelSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True if the OTEL collector on PMM Server is enabled (OTLP receiver → ClickHouse).
+	CollectorEnabled bool `protobuf:"varint,1,opt,name=collector_enabled,json=collectorEnabled,proto3" json:"collector_enabled,omitempty"`
+	// TTL in days for otel.logs in ClickHouse.
+	LogsRetentionDays int32 `protobuf:"varint,2,opt,name=logs_retention_days,json=logsRetentionDays,proto3" json:"logs_retention_days,omitempty"`
+	// TTL in days for otel.otel_traces in ClickHouse.
+	TracesRetentionDays int32 `protobuf:"varint,3,opt,name=traces_retention_days,json=tracesRetentionDays,proto3" json:"traces_retention_days,omitempty"`
+	// TTL in days for otel.otel_metrics_sum in ClickHouse.
+	MetricsRetentionDays int32 `protobuf:"varint,4,opt,name=metrics_retention_days,json=metricsRetentionDays,proto3" json:"metrics_retention_days,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *OtelSettings) Reset() {
+	*x = OtelSettings{}
+	mi := &file_server_v1_server_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OtelSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OtelSettings) ProtoMessage() {}
+
+func (x *OtelSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OtelSettings.ProtoReflect.Descriptor instead.
+func (*OtelSettings) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *OtelSettings) GetCollectorEnabled() bool {
+	if x != nil {
+		return x.CollectorEnabled
+	}
+	return false
+}
+
+func (x *OtelSettings) GetLogsRetentionDays() int32 {
+	if x != nil {
+		return x.LogsRetentionDays
+	}
+	return 0
+}
+
+func (x *OtelSettings) GetTracesRetentionDays() int32 {
+	if x != nil {
+		return x.TracesRetentionDays
+	}
+	return 0
+}
+
+func (x *OtelSettings) GetMetricsRetentionDays() int32 {
+	if x != nil {
+		return x.MetricsRetentionDays
+	}
+	return 0
+}
+
 // ReadOnlySettings represents a stripped-down version of PMM Server settings that can be accessed by users of all roles.
 type ReadOnlySettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1215,10 +1270,12 @@ type ReadOnlySettings struct {
 	EnableAccessControl bool `protobuf:"varint,8,opt,name=enable_access_control,json=enableAccessControl,proto3" json:"enable_access_control,omitempty"`
 	// True if PMM Extensions is enabled.
 	ExtensionsEnabled bool `protobuf:"varint,9,opt,name=extensions_enabled,json=extensionsEnabled,proto3" json:"extensions_enabled,omitempty"`
-	// True if OpenManager is enabled.
-	OmEnabled     bool `protobuf:"varint,10,opt,name=om_enabled,json=omEnabled,proto3" json:"om_enabled,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// True if Operations for MongoDB is enabled.
+	OmEnabled bool `protobuf:"varint,10,opt,name=om_enabled,json=omEnabled,proto3" json:"om_enabled,omitempty"`
+	// True if native Query Analytics UI is enabled.
+	NativeQanEnabled bool `protobuf:"varint,11,opt,name=native_qan_enabled,json=nativeQanEnabled,proto3" json:"native_qan_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ReadOnlySettings) Reset() {
@@ -1317,6 +1374,13 @@ func (x *ReadOnlySettings) GetExtensionsEnabled() bool {
 func (x *ReadOnlySettings) GetOmEnabled() bool {
 	if x != nil {
 		return x.OmEnabled
+	}
+	return false
+}
+
+func (x *ReadOnlySettings) GetNativeQanEnabled() bool {
+	if x != nil {
+		return x.NativeQanEnabled
 	}
 	return false
 }
@@ -1496,8 +1560,6 @@ type ChangeSettingsRequest struct {
 	EnableAlerting *bool `protobuf:"varint,8,opt,name=enable_alerting,json=enableAlerting,proto3,oneof" json:"enable_alerting,omitempty"`
 	// PMM Server public address.
 	PmmPublicAddress *string `protobuf:"bytes,9,opt,name=pmm_public_address,json=pmmPublicAddress,proto3,oneof" json:"pmm_public_address,omitempty"`
-	// Intervals between Advisor runs.
-	AdvisorRunIntervals *AdvisorRunIntervals `protobuf:"bytes,10,opt,name=advisor_run_intervals,json=advisorRunIntervals,proto3" json:"advisor_run_intervals,omitempty"`
 	// Enable Azure Discover.
 	EnableAzurediscover *bool `protobuf:"varint,11,opt,name=enable_azurediscover,json=enableAzurediscover,proto3,oneof" json:"enable_azurediscover,omitempty"`
 	// Enable Backup Management.
@@ -1506,10 +1568,23 @@ type ChangeSettingsRequest struct {
 	EnableAccessControl *bool `protobuf:"varint,13,opt,name=enable_access_control,json=enableAccessControl,proto3,oneof" json:"enable_access_control,omitempty"`
 	// Enable Query Analytics for PMM's internal PG database.
 	EnableInternalPgQan *bool `protobuf:"varint,14,opt,name=enable_internal_pg_qan,json=enableInternalPgQan,proto3,oneof" json:"enable_internal_pg_qan,omitempty"`
-	// Enable OpenManager.
-	EnableOm      *bool `protobuf:"varint,16,opt,name=enable_om,json=enableOm,proto3,oneof" json:"enable_om,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Enable Operations for MongoDB.
+	EnableOm *bool `protobuf:"varint,16,opt,name=enable_om,json=enableOm,proto3,oneof" json:"enable_om,omitempty"`
+	// A number of full days for Advisor check results history retention, i.e. a multiple of 24h: 2592000s, 43200m, 720h.
+	AdvisorHistoryRetention *durationpb.Duration `protobuf:"bytes,17,opt,name=advisor_history_retention,json=advisorHistoryRetention,proto3" json:"advisor_history_retention,omitempty"`
+	// Enable Advisor email notifications.
+	EnableAdvisorNotifications *bool `protobuf:"varint,18,opt,name=enable_advisor_notifications,json=enableAdvisorNotifications,proto3,oneof" json:"enable_advisor_notifications,omitempty"`
+	// Severities of the Advisor insights that are emailed. Empty leaves them unchanged.
+	AdvisorNotificationSeverities []v1.Severity `protobuf:"varint,19,rep,packed,name=advisor_notification_severities,json=advisorNotificationSeverities,proto3,enum=management.v1.Severity" json:"advisor_notification_severities,omitempty"`
+	// Email addresses Advisor notifications are sent to. Unset leaves them unchanged; an empty
+	// array clears the list.
+	AdvisorNotificationEmailAddresses *common.StringArray `protobuf:"bytes,20,opt,name=advisor_notification_email_addresses,json=advisorNotificationEmailAddresses,proto3,oneof" json:"advisor_notification_email_addresses,omitempty"`
+	// OTEL settings (partial update).
+	Otel *OtelSettings `protobuf:"bytes,21,opt,name=otel,proto3,oneof" json:"otel,omitempty"`
+	// Enable native Query Analytics UI (Technical Preview).
+	EnableNativeQan *bool `protobuf:"varint,22,opt,name=enable_native_qan,json=enableNativeQan,proto3,oneof" json:"enable_native_qan,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ChangeSettingsRequest) Reset() {
@@ -1605,13 +1680,6 @@ func (x *ChangeSettingsRequest) GetPmmPublicAddress() string {
 	return ""
 }
 
-func (x *ChangeSettingsRequest) GetAdvisorRunIntervals() *AdvisorRunIntervals {
-	if x != nil {
-		return x.AdvisorRunIntervals
-	}
-	return nil
-}
-
 func (x *ChangeSettingsRequest) GetEnableAzurediscover() bool {
 	if x != nil && x.EnableAzurediscover != nil {
 		return *x.EnableAzurediscover
@@ -1643,6 +1711,48 @@ func (x *ChangeSettingsRequest) GetEnableInternalPgQan() bool {
 func (x *ChangeSettingsRequest) GetEnableOm() bool {
 	if x != nil && x.EnableOm != nil {
 		return *x.EnableOm
+	}
+	return false
+}
+
+func (x *ChangeSettingsRequest) GetAdvisorHistoryRetention() *durationpb.Duration {
+	if x != nil {
+		return x.AdvisorHistoryRetention
+	}
+	return nil
+}
+
+func (x *ChangeSettingsRequest) GetEnableAdvisorNotifications() bool {
+	if x != nil && x.EnableAdvisorNotifications != nil {
+		return *x.EnableAdvisorNotifications
+	}
+	return false
+}
+
+func (x *ChangeSettingsRequest) GetAdvisorNotificationSeverities() []v1.Severity {
+	if x != nil {
+		return x.AdvisorNotificationSeverities
+	}
+	return nil
+}
+
+func (x *ChangeSettingsRequest) GetAdvisorNotificationEmailAddresses() *common.StringArray {
+	if x != nil {
+		return x.AdvisorNotificationEmailAddresses
+	}
+	return nil
+}
+
+func (x *ChangeSettingsRequest) GetOtel() *OtelSettings {
+	if x != nil {
+		return x.Otel
+	}
+	return nil
+}
+
+func (x *ChangeSettingsRequest) GetEnableNativeQan() bool {
+	if x != nil && x.EnableNativeQan != nil {
+		return *x.EnableNativeQan
 	}
 	return false
 }
@@ -1691,11 +1801,594 @@ func (x *ChangeSettingsResponse) GetSettings() *Settings {
 	return nil
 }
 
+// LogParserPreset is one row in PostgreSQL log_parser_presets (OTEL filelog operator YAML).
+type LogParserPreset struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name         string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description  string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	OperatorYaml string                 `protobuf:"bytes,4,opt,name=operator_yaml,json=operatorYaml,proto3" json:"operator_yaml,omitempty"`
+	BuiltIn      bool                   `protobuf:"varint,5,opt,name=built_in,json=builtIn,proto3" json:"built_in,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Number of OTEL collector agents referencing this preset name (list API only).
+	UsageCount int32 `protobuf:"varint,8,opt,name=usage_count,json=usageCount,proto3" json:"usage_count,omitempty"`
+	// Regex matching the first line of a log entry; lines that don't match join the previous entry. Empty: one line per entry.
+	LineStartPattern string `protobuf:"bytes,9,opt,name=line_start_pattern,json=lineStartPattern,proto3" json:"line_start_pattern,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *LogParserPreset) Reset() {
+	*x = LogParserPreset{}
+	mi := &file_server_v1_server_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogParserPreset) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogParserPreset) ProtoMessage() {}
+
+func (x *LogParserPreset) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogParserPreset.ProtoReflect.Descriptor instead.
+func (*LogParserPreset) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *LogParserPreset) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LogParserPreset) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LogParserPreset) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *LogParserPreset) GetOperatorYaml() string {
+	if x != nil {
+		return x.OperatorYaml
+	}
+	return ""
+}
+
+func (x *LogParserPreset) GetBuiltIn() bool {
+	if x != nil {
+		return x.BuiltIn
+	}
+	return false
+}
+
+func (x *LogParserPreset) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *LogParserPreset) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *LogParserPreset) GetUsageCount() int32 {
+	if x != nil {
+		return x.UsageCount
+	}
+	return 0
+}
+
+func (x *LogParserPreset) GetLineStartPattern() string {
+	if x != nil {
+		return x.LineStartPattern
+	}
+	return ""
+}
+
+type ListLogParserPresetsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLogParserPresetsRequest) Reset() {
+	*x = ListLogParserPresetsRequest{}
+	mi := &file_server_v1_server_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLogParserPresetsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLogParserPresetsRequest) ProtoMessage() {}
+
+func (x *ListLogParserPresetsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLogParserPresetsRequest.ProtoReflect.Descriptor instead.
+func (*ListLogParserPresetsRequest) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{25}
+}
+
+type ListLogParserPresetsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Presets       []*LogParserPreset     `protobuf:"bytes,1,rep,name=presets,proto3" json:"presets,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLogParserPresetsResponse) Reset() {
+	*x = ListLogParserPresetsResponse{}
+	mi := &file_server_v1_server_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLogParserPresetsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLogParserPresetsResponse) ProtoMessage() {}
+
+func (x *ListLogParserPresetsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLogParserPresetsResponse.ProtoReflect.Descriptor instead.
+func (*ListLogParserPresetsResponse) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListLogParserPresetsResponse) GetPresets() []*LogParserPreset {
+	if x != nil {
+		return x.Presets
+	}
+	return nil
+}
+
+type GetLogParserPresetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLogParserPresetRequest) Reset() {
+	*x = GetLogParserPresetRequest{}
+	mi := &file_server_v1_server_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLogParserPresetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLogParserPresetRequest) ProtoMessage() {}
+
+func (x *GetLogParserPresetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLogParserPresetRequest.ProtoReflect.Descriptor instead.
+func (*GetLogParserPresetRequest) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *GetLogParserPresetRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetLogParserPresetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preset        *LogParserPreset       `protobuf:"bytes,1,opt,name=preset,proto3" json:"preset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLogParserPresetResponse) Reset() {
+	*x = GetLogParserPresetResponse{}
+	mi := &file_server_v1_server_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLogParserPresetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLogParserPresetResponse) ProtoMessage() {}
+
+func (x *GetLogParserPresetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLogParserPresetResponse.ProtoReflect.Descriptor instead.
+func (*GetLogParserPresetResponse) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *GetLogParserPresetResponse) GetPreset() *LogParserPreset {
+	if x != nil {
+		return x.Preset
+	}
+	return nil
+}
+
+type AddLogParserPresetRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description      string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	OperatorYaml     string                 `protobuf:"bytes,3,opt,name=operator_yaml,json=operatorYaml,proto3" json:"operator_yaml,omitempty"`
+	LineStartPattern string                 `protobuf:"bytes,4,opt,name=line_start_pattern,json=lineStartPattern,proto3" json:"line_start_pattern,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *AddLogParserPresetRequest) Reset() {
+	*x = AddLogParserPresetRequest{}
+	mi := &file_server_v1_server_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddLogParserPresetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddLogParserPresetRequest) ProtoMessage() {}
+
+func (x *AddLogParserPresetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddLogParserPresetRequest.ProtoReflect.Descriptor instead.
+func (*AddLogParserPresetRequest) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *AddLogParserPresetRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AddLogParserPresetRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *AddLogParserPresetRequest) GetOperatorYaml() string {
+	if x != nil {
+		return x.OperatorYaml
+	}
+	return ""
+}
+
+func (x *AddLogParserPresetRequest) GetLineStartPattern() string {
+	if x != nil {
+		return x.LineStartPattern
+	}
+	return ""
+}
+
+type AddLogParserPresetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preset        *LogParserPreset       `protobuf:"bytes,1,opt,name=preset,proto3" json:"preset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddLogParserPresetResponse) Reset() {
+	*x = AddLogParserPresetResponse{}
+	mi := &file_server_v1_server_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddLogParserPresetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddLogParserPresetResponse) ProtoMessage() {}
+
+func (x *AddLogParserPresetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddLogParserPresetResponse.ProtoReflect.Descriptor instead.
+func (*AddLogParserPresetResponse) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *AddLogParserPresetResponse) GetPreset() *LogParserPreset {
+	if x != nil {
+		return x.Preset
+	}
+	return nil
+}
+
+type ChangeLogParserPresetRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Description      *string                `protobuf:"bytes,2,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	OperatorYaml     *string                `protobuf:"bytes,3,opt,name=operator_yaml,json=operatorYaml,proto3,oneof" json:"operator_yaml,omitempty"`
+	LineStartPattern *string                `protobuf:"bytes,4,opt,name=line_start_pattern,json=lineStartPattern,proto3,oneof" json:"line_start_pattern,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ChangeLogParserPresetRequest) Reset() {
+	*x = ChangeLogParserPresetRequest{}
+	mi := &file_server_v1_server_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeLogParserPresetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeLogParserPresetRequest) ProtoMessage() {}
+
+func (x *ChangeLogParserPresetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeLogParserPresetRequest.ProtoReflect.Descriptor instead.
+func (*ChangeLogParserPresetRequest) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ChangeLogParserPresetRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ChangeLogParserPresetRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *ChangeLogParserPresetRequest) GetOperatorYaml() string {
+	if x != nil && x.OperatorYaml != nil {
+		return *x.OperatorYaml
+	}
+	return ""
+}
+
+func (x *ChangeLogParserPresetRequest) GetLineStartPattern() string {
+	if x != nil && x.LineStartPattern != nil {
+		return *x.LineStartPattern
+	}
+	return ""
+}
+
+type ChangeLogParserPresetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preset        *LogParserPreset       `protobuf:"bytes,1,opt,name=preset,proto3" json:"preset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeLogParserPresetResponse) Reset() {
+	*x = ChangeLogParserPresetResponse{}
+	mi := &file_server_v1_server_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeLogParserPresetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeLogParserPresetResponse) ProtoMessage() {}
+
+func (x *ChangeLogParserPresetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeLogParserPresetResponse.ProtoReflect.Descriptor instead.
+func (*ChangeLogParserPresetResponse) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ChangeLogParserPresetResponse) GetPreset() *LogParserPreset {
+	if x != nil {
+		return x.Preset
+	}
+	return nil
+}
+
+type RemoveLogParserPresetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveLogParserPresetRequest) Reset() {
+	*x = RemoveLogParserPresetRequest{}
+	mi := &file_server_v1_server_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveLogParserPresetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveLogParserPresetRequest) ProtoMessage() {}
+
+func (x *RemoveLogParserPresetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveLogParserPresetRequest.ProtoReflect.Descriptor instead.
+func (*RemoveLogParserPresetRequest) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *RemoveLogParserPresetRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RemoveLogParserPresetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveLogParserPresetResponse) Reset() {
+	*x = RemoveLogParserPresetResponse{}
+	mi := &file_server_v1_server_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveLogParserPresetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveLogParserPresetResponse) ProtoMessage() {}
+
+func (x *RemoveLogParserPresetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveLogParserPresetResponse.ProtoReflect.Descriptor instead.
+func (*RemoveLogParserPresetResponse) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{34}
+}
+
 var File_server_v1_server_proto protoreflect.FileDescriptor
 
 const file_server_v1_server_proto_rawDesc = "" +
 	"\n" +
-	"\x16server/v1/server.proto\x12\tserver.v1\x1a\x13common/common.proto\x1a\x1aextensions/v1/redact.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\"\x84\x01\n" +
+	"\x16server/v1/server.proto\x12\tserver.v1\x1a\x13common/common.proto\x1a\x1aextensions/v1/redact.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cmanagement/v1/severity.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\"\x84\x01\n" +
 	"\vVersionInfo\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12!\n" +
 	"\ffull_version\x18\x02 \x01(\tR\vfullVersion\x128\n" +
@@ -1745,11 +2438,8 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x12MetricsResolutions\x12)\n" +
 	"\x02hr\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x02hr\x12)\n" +
 	"\x02mr\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x02mr\x12)\n" +
-	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\xe5\x01\n" +
-	"\x13AdvisorRunIntervals\x12F\n" +
-	"\x11standard_interval\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x10standardInterval\x12>\n" +
-	"\rrare_interval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\frareInterval\x12F\n" +
-	"\x11frequent_interval\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x10frequentInterval\"\x8a\b\n" +
+	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\xfb\n" +
+	"\n" +
 	"\bSettings\x12'\n" +
 	"\x0fupdates_enabled\x18\x01 \x01(\bR\x0eupdatesEnabled\x12+\n" +
 	"\x11telemetry_enabled\x18\x02 \x01(\bR\x10telemetryEnabled\x12N\n" +
@@ -1761,8 +2451,7 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x0eplatform_email\x18\b \x01(\tB\x02\x18\x01R\rplatformEmail\x12)\n" +
 	"\x10alerting_enabled\x18\n" +
 	" \x01(\bR\x0falertingEnabled\x12,\n" +
-	"\x12pmm_public_address\x18\v \x01(\tR\x10pmmPublicAddress\x12R\n" +
-	"\x15advisor_run_intervals\x18\f \x01(\v2\x1e.server.v1.AdvisorRunIntervalsR\x13advisorRunIntervals\x12:\n" +
+	"\x12pmm_public_address\x18\v \x01(\tR\x10pmmPublicAddress\x12:\n" +
 	"\x19backup_management_enabled\x18\r \x01(\bR\x17backupManagementEnabled\x123\n" +
 	"\x15azurediscover_enabled\x18\x0e \x01(\bR\x14azurediscoverEnabled\x126\n" +
 	"\x15connected_to_platform\x18\x0f \x01(\bB\x02\x18\x01R\x13connectedToPlatform\x12/\n" +
@@ -1772,7 +2461,18 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x16enable_internal_pg_qan\x18\x13 \x01(\bR\x13enableInternalPgQan\x12-\n" +
 	"\x12extensions_enabled\x18\x15 \x01(\bR\x11extensionsEnabled\x12\x1d\n" +
 	"\n" +
-	"om_enabled\x18\x16 \x01(\bR\tomEnabledJ\x04\b\x14\x10\x15R\x16update_snooze_duration\"\xdd\x03\n" +
+	"om_enabled\x18\x16 \x01(\bR\tomEnabled\x12B\n" +
+	"\x1dadvisor_notifications_enabled\x18\x17 \x01(\bR\x1badvisorNotificationsEnabled\x12_\n" +
+	"\x1fadvisor_notification_severities\x18\x18 \x03(\x0e2\x17.management.v1.SeverityR\x1dadvisorNotificationSeverities\x12O\n" +
+	"$advisor_notification_email_addresses\x18\x19 \x03(\tR!advisorNotificationEmailAddresses\x12U\n" +
+	"\x19advisor_history_retention\x18\x1a \x01(\v2\x19.google.protobuf.DurationR\x17advisorHistoryRetention\x12+\n" +
+	"\x04otel\x18\x1b \x01(\v2\x17.server.v1.OtelSettingsR\x04otel\x12,\n" +
+	"\x12native_qan_enabled\x18\x1c \x01(\bR\x10nativeQanEnabledJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15R\x15advisor_run_intervalsR\x16update_snooze_duration\"\xd5\x01\n" +
+	"\fOtelSettings\x12+\n" +
+	"\x11collector_enabled\x18\x01 \x01(\bR\x10collectorEnabled\x12.\n" +
+	"\x13logs_retention_days\x18\x02 \x01(\x05R\x11logsRetentionDays\x122\n" +
+	"\x15traces_retention_days\x18\x03 \x01(\x05R\x13tracesRetentionDays\x124\n" +
+	"\x16metrics_retention_days\x18\x04 \x01(\x05R\x14metricsRetentionDays\"\x8b\x04\n" +
 	"\x10ReadOnlySettings\x12'\n" +
 	"\x0fupdates_enabled\x18\x01 \x01(\bR\x0eupdatesEnabled\x12+\n" +
 	"\x11telemetry_enabled\x18\x02 \x01(\bR\x10telemetryEnabled\x12'\n" +
@@ -1785,13 +2485,14 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x12extensions_enabled\x18\t \x01(\bR\x11extensionsEnabled\x12\x1d\n" +
 	"\n" +
 	"om_enabled\x18\n" +
-	" \x01(\bR\tomEnabled\"\x14\n" +
+	" \x01(\bR\tomEnabled\x12,\n" +
+	"\x12native_qan_enabled\x18\v \x01(\bR\x10nativeQanEnabled\"\x14\n" +
 	"\x12GetSettingsRequest\"\x1c\n" +
 	"\x1aGetReadOnlySettingsRequest\"F\n" +
 	"\x13GetSettingsResponse\x12/\n" +
 	"\bsettings\x18\x01 \x01(\v2\x13.server.v1.SettingsR\bsettings\"V\n" +
 	"\x1bGetReadOnlySettingsResponse\x127\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\xed\b\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\xec\f\n" +
 	"\x15ChangeSettingsRequest\x12*\n" +
 	"\x0eenable_updates\x18\x01 \x01(\bH\x00R\renableUpdates\x88\x01\x01\x12.\n" +
 	"\x10enable_telemetry\x18\x02 \x01(\bH\x01R\x0fenableTelemetry\x88\x01\x01\x12N\n" +
@@ -1801,15 +2502,19 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x0eaws_partitions\x18\x06 \x01(\v2\x13.common.StringArrayH\x03R\rawsPartitions\x88\x01\x01\x12*\n" +
 	"\x0eenable_advisor\x18\a \x01(\bH\x04R\renableAdvisor\x88\x01\x01\x12,\n" +
 	"\x0fenable_alerting\x18\b \x01(\bH\x05R\x0eenableAlerting\x88\x01\x01\x121\n" +
-	"\x12pmm_public_address\x18\t \x01(\tH\x06R\x10pmmPublicAddress\x88\x01\x01\x12R\n" +
-	"\x15advisor_run_intervals\x18\n" +
-	" \x01(\v2\x1e.server.v1.AdvisorRunIntervalsR\x13advisorRunIntervals\x126\n" +
+	"\x12pmm_public_address\x18\t \x01(\tH\x06R\x10pmmPublicAddress\x88\x01\x01\x126\n" +
 	"\x14enable_azurediscover\x18\v \x01(\bH\aR\x13enableAzurediscover\x88\x01\x01\x12=\n" +
 	"\x18enable_backup_management\x18\f \x01(\bH\bR\x16enableBackupManagement\x88\x01\x01\x127\n" +
 	"\x15enable_access_control\x18\r \x01(\bH\tR\x13enableAccessControl\x88\x01\x01\x128\n" +
 	"\x16enable_internal_pg_qan\x18\x0e \x01(\bH\n" +
 	"R\x13enableInternalPgQan\x88\x01\x01\x12 \n" +
-	"\tenable_om\x18\x10 \x01(\bH\vR\benableOm\x88\x01\x01B\x11\n" +
+	"\tenable_om\x18\x10 \x01(\bH\vR\benableOm\x88\x01\x01\x12U\n" +
+	"\x19advisor_history_retention\x18\x11 \x01(\v2\x19.google.protobuf.DurationR\x17advisorHistoryRetention\x12E\n" +
+	"\x1cenable_advisor_notifications\x18\x12 \x01(\bH\fR\x1aenableAdvisorNotifications\x88\x01\x01\x12_\n" +
+	"\x1fadvisor_notification_severities\x18\x13 \x03(\x0e2\x17.management.v1.SeverityR\x1dadvisorNotificationSeverities\x12i\n" +
+	"$advisor_notification_email_addresses\x18\x14 \x01(\v2\x13.common.StringArrayH\rR!advisorNotificationEmailAddresses\x88\x01\x01\x120\n" +
+	"\x04otel\x18\x15 \x01(\v2\x17.server.v1.OtelSettingsH\x0eR\x04otel\x88\x01\x01\x12/\n" +
+	"\x11enable_native_qan\x18\x16 \x01(\bH\x0fR\x0fenableNativeQan\x88\x01\x01B\x11\n" +
 	"\x0f_enable_updatesB\x13\n" +
 	"\x11_enable_telemetryB\n" +
 	"\n" +
@@ -1823,16 +2528,61 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x16_enable_access_controlB\x19\n" +
 	"\x17_enable_internal_pg_qanB\f\n" +
 	"\n" +
-	"_enable_omJ\x04\b\x0f\x10\x10R\x16update_snooze_duration\"I\n" +
+	"_enable_omB\x1f\n" +
+	"\x1d_enable_advisor_notificationsB'\n" +
+	"%_advisor_notification_email_addressesB\a\n" +
+	"\x05_otelB\x14\n" +
+	"\x12_enable_native_qanJ\x04\b\n" +
+	"\x10\vJ\x04\b\x0f\x10\x10R\x15advisor_run_intervalsR\x16update_snooze_duration\"I\n" +
 	"\x16ChangeSettingsResponse\x12/\n" +
-	"\bsettings\x18\x01 \x01(\v2\x13.server.v1.SettingsR\bsettings*\xce\x01\n" +
+	"\bsettings\x18\x01 \x01(\v2\x13.server.v1.SettingsR\bsettings\"\xdc\x02\n" +
+	"\x0fLogParserPreset\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12#\n" +
+	"\roperator_yaml\x18\x04 \x01(\tR\foperatorYaml\x12\x19\n" +
+	"\bbuilt_in\x18\x05 \x01(\bR\abuiltIn\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
+	"\vusage_count\x18\b \x01(\x05R\n" +
+	"usageCount\x12,\n" +
+	"\x12line_start_pattern\x18\t \x01(\tR\x10lineStartPattern\"\x1d\n" +
+	"\x1bListLogParserPresetsRequest\"T\n" +
+	"\x1cListLogParserPresetsResponse\x124\n" +
+	"\apresets\x18\x01 \x03(\v2\x1a.server.v1.LogParserPresetR\apresets\"+\n" +
+	"\x19GetLogParserPresetRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"P\n" +
+	"\x1aGetLogParserPresetResponse\x122\n" +
+	"\x06preset\x18\x01 \x01(\v2\x1a.server.v1.LogParserPresetR\x06preset\"\xa4\x01\n" +
+	"\x19AddLogParserPresetRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12#\n" +
+	"\roperator_yaml\x18\x03 \x01(\tR\foperatorYaml\x12,\n" +
+	"\x12line_start_pattern\x18\x04 \x01(\tR\x10lineStartPattern\"P\n" +
+	"\x1aAddLogParserPresetResponse\x122\n" +
+	"\x06preset\x18\x01 \x01(\v2\x1a.server.v1.LogParserPresetR\x06preset\"\xeb\x01\n" +
+	"\x1cChangeLogParserPresetRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vdescription\x18\x02 \x01(\tH\x00R\vdescription\x88\x01\x01\x12(\n" +
+	"\roperator_yaml\x18\x03 \x01(\tH\x01R\foperatorYaml\x88\x01\x01\x121\n" +
+	"\x12line_start_pattern\x18\x04 \x01(\tH\x02R\x10lineStartPattern\x88\x01\x01B\x0e\n" +
+	"\f_descriptionB\x10\n" +
+	"\x0e_operator_yamlB\x15\n" +
+	"\x13_line_start_pattern\"S\n" +
+	"\x1dChangeLogParserPresetResponse\x122\n" +
+	"\x06preset\x18\x01 \x01(\v2\x1a.server.v1.LogParserPresetR\x06preset\".\n" +
+	"\x1cRemoveLogParserPresetRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1f\n" +
+	"\x1dRemoveLogParserPresetResponse*\xce\x01\n" +
 	"\x12DistributionMethod\x12#\n" +
 	"\x1fDISTRIBUTION_METHOD_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aDISTRIBUTION_METHOD_DOCKER\x10\x01\x12\x1b\n" +
 	"\x17DISTRIBUTION_METHOD_OVF\x10\x02\x12\x1b\n" +
 	"\x17DISTRIBUTION_METHOD_AMI\x10\x03\x12\x1d\n" +
 	"\x19DISTRIBUTION_METHOD_AZURE\x10\x04\x12\x1a\n" +
-	"\x16DISTRIBUTION_METHOD_DO\x10\x052\xc1\x0e\n" +
+	"\x16DISTRIBUTION_METHOD_DO\x10\x052\xaa\x17\n" +
 	"\rServerService\x12\x86\x01\n" +
 	"\aVersion\x12\x19.server.v1.VersionRequest\x1a\x1a.server.v1.VersionResponse\"D\x92A'\x12\aVersion\x1a\x1cReturns PMM Server versions.\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/server/version\x12\xab\x02\n" +
 	"\tReadiness\x12\x1b.server.v1.ReadinessRequest\x1a\x1c.server.v1.ReadinessResponse\"\xe2\x01\x92A\xc5\x01\x12\x16Check server readiness\x1a\xaa\x01Returns an error when Server components being restarted are not ready yet. Use this API for checking the health of Docker containers and for probing Kubernetes readiness.\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/server/readyz\x12\x81\x02\n" +
@@ -1842,7 +2592,12 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\fUpdateStatus\x12\x1e.server.v1.UpdateStatusRequest\x1a\x1f.server.v1.UpdateStatusResponse\"d\x92A:\x12\rUpdate status\x1a)Returns PMM Server initialization status.\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/server/updates:getStatus\x12\xa0\x01\n" +
 	"\vGetSettings\x12\x1d.server.v1.GetSettingsRequest\x1a\x1e.server.v1.GetSettingsResponse\"R\x92A4\x12\fGet settings\x1a$Returns current PMM Server settings.\x82\xd3\xe4\x93\x02\x15\x12\x13/v1/server/settings\x12\xd9\x01\n" +
 	"\x13GetReadOnlySettings\x12%.server.v1.GetReadOnlySettingsRequest\x1a&.server.v1.GetReadOnlySettingsResponse\"s\x92AL\x12\x16Get read-only settings\x1a2Returns a stripped version of PMM Server settings.\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/server/settings/readonly\x12\xa7\x01\n" +
-	"\x0eChangeSettings\x12 .server.v1.ChangeSettingsRequest\x1a!.server.v1.ChangeSettingsResponse\"P\x92A/\x12\x0fChange settings\x1a\x1cChanges PMM Server settings.\x82\xd3\xe4\x93\x02\x18:\x01*\x1a\x13/v1/server/settingsB\x90\x01\n" +
+	"\x0eChangeSettings\x12 .server.v1.ChangeSettingsRequest\x1a!.server.v1.ChangeSettingsResponse\"P\x92A/\x12\x0fChange settings\x1a\x1cChanges PMM Server settings.\x82\xd3\xe4\x93\x02\x18:\x01*\x1a\x13/v1/server/settings\x12\xda\x01\n" +
+	"\x14ListLogParserPresets\x12&.server.v1.ListLogParserPresetsRequest\x1a'.server.v1.ListLogParserPresetsResponse\"q\x92AI\x12\x1cList OTEL log parser presets\x1a)Returns all rows from log_parser_presets.\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/server/log-parser-presets\x12\xcc\x01\n" +
+	"\x12GetLogParserPreset\x12$.server.v1.GetLogParserPresetRequest\x1a%.server.v1.GetLogParserPresetResponse\"i\x92A<\x12\x1aGet OTEL log parser preset\x1a\x1eReturns one log parser preset.\x82\xd3\xe4\x93\x02$\x12\"/v1/server/log-parser-presets/{id}\x12\xcf\x01\n" +
+	"\x12AddLogParserPreset\x12$.server.v1.AddLogParserPresetRequest\x1a%.server.v1.AddLogParserPresetResponse\"l\x92AA\x12\x1aAdd OTEL log parser preset\x1a#Creates a custom log parser preset.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/server/log-parser-presets\x12\xf6\x01\n" +
+	"\x15ChangeLogParserPreset\x12'.server.v1.ChangeLogParserPresetRequest\x1a(.server.v1.ChangeLogParserPresetResponse\"\x89\x01\x92AY\x12\x1dChange OTEL log parser preset\x1a8Updates description and/or operator YAML for any preset.\x82\xd3\xe4\x93\x02':\x01*\x1a\"/v1/server/log-parser-presets/{id}\x12\xef\x01\n" +
+	"\x15RemoveLogParserPreset\x12'.server.v1.RemoveLogParserPresetRequest\x1a(.server.v1.RemoveLogParserPresetResponse\"\x82\x01\x92AU\x12\x1dRemove OTEL log parser preset\x1a4Deletes a non-built-in preset when it is not in use.\x82\xd3\xe4\x93\x02$*\"/v1/server/log-parser-presets/{id}B\x90\x01\n" +
 	"\rcom.server.v1B\vServerProtoP\x01Z-github.com/percona/pmm/api/server/v1;serverv1\xa2\x02\x03SXX\xaa\x02\tServer.V1\xca\x02\tServer\\V1\xe2\x02\x15Server\\V1\\GPBMetadata\xea\x02\n" +
 	"Server::V1b\x06proto3"
 
@@ -1860,89 +2615,119 @@ func file_server_v1_server_proto_rawDescGZIP() []byte {
 
 var (
 	file_server_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-	file_server_v1_server_proto_msgTypes  = make([]protoimpl.MessageInfo, 24)
+	file_server_v1_server_proto_msgTypes  = make([]protoimpl.MessageInfo, 35)
 	file_server_v1_server_proto_goTypes   = []any{
-		DistributionMethod(0),               // 0: server.v1.DistributionMethod
-		(*VersionInfo)(nil),                 // 1: server.v1.VersionInfo
-		(*VersionRequest)(nil),              // 2: server.v1.VersionRequest
-		(*VersionResponse)(nil),             // 3: server.v1.VersionResponse
-		(*ReadinessRequest)(nil),            // 4: server.v1.ReadinessRequest
-		(*ReadinessResponse)(nil),           // 5: server.v1.ReadinessResponse
-		(*LeaderHealthCheckRequest)(nil),    // 6: server.v1.LeaderHealthCheckRequest
-		(*LeaderHealthCheckResponse)(nil),   // 7: server.v1.LeaderHealthCheckResponse
-		(*CheckUpdatesRequest)(nil),         // 8: server.v1.CheckUpdatesRequest
-		(*DockerVersionInfo)(nil),           // 9: server.v1.DockerVersionInfo
-		(*CheckUpdatesResponse)(nil),        // 10: server.v1.CheckUpdatesResponse
-		(*ListChangeLogsRequest)(nil),       // 11: server.v1.ListChangeLogsRequest
-		(*ListChangeLogsResponse)(nil),      // 12: server.v1.ListChangeLogsResponse
-		(*UpdateStatusRequest)(nil),         // 13: server.v1.UpdateStatusRequest
-		(*UpdateStatusResponse)(nil),        // 14: server.v1.UpdateStatusResponse
-		(*MetricsResolutions)(nil),          // 15: server.v1.MetricsResolutions
-		(*AdvisorRunIntervals)(nil),         // 16: server.v1.AdvisorRunIntervals
-		(*Settings)(nil),                    // 17: server.v1.Settings
-		(*ReadOnlySettings)(nil),            // 18: server.v1.ReadOnlySettings
-		(*GetSettingsRequest)(nil),          // 19: server.v1.GetSettingsRequest
-		(*GetReadOnlySettingsRequest)(nil),  // 20: server.v1.GetReadOnlySettingsRequest
-		(*GetSettingsResponse)(nil),         // 21: server.v1.GetSettingsResponse
-		(*GetReadOnlySettingsResponse)(nil), // 22: server.v1.GetReadOnlySettingsResponse
-		(*ChangeSettingsRequest)(nil),       // 23: server.v1.ChangeSettingsRequest
-		(*ChangeSettingsResponse)(nil),      // 24: server.v1.ChangeSettingsResponse
-		(*timestamppb.Timestamp)(nil),       // 25: google.protobuf.Timestamp
-		(*durationpb.Duration)(nil),         // 26: google.protobuf.Duration
-		(*common.StringArray)(nil),          // 27: common.StringArray
+		DistributionMethod(0),                 // 0: server.v1.DistributionMethod
+		(*VersionInfo)(nil),                   // 1: server.v1.VersionInfo
+		(*VersionRequest)(nil),                // 2: server.v1.VersionRequest
+		(*VersionResponse)(nil),               // 3: server.v1.VersionResponse
+		(*ReadinessRequest)(nil),              // 4: server.v1.ReadinessRequest
+		(*ReadinessResponse)(nil),             // 5: server.v1.ReadinessResponse
+		(*LeaderHealthCheckRequest)(nil),      // 6: server.v1.LeaderHealthCheckRequest
+		(*LeaderHealthCheckResponse)(nil),     // 7: server.v1.LeaderHealthCheckResponse
+		(*CheckUpdatesRequest)(nil),           // 8: server.v1.CheckUpdatesRequest
+		(*DockerVersionInfo)(nil),             // 9: server.v1.DockerVersionInfo
+		(*CheckUpdatesResponse)(nil),          // 10: server.v1.CheckUpdatesResponse
+		(*ListChangeLogsRequest)(nil),         // 11: server.v1.ListChangeLogsRequest
+		(*ListChangeLogsResponse)(nil),        // 12: server.v1.ListChangeLogsResponse
+		(*UpdateStatusRequest)(nil),           // 13: server.v1.UpdateStatusRequest
+		(*UpdateStatusResponse)(nil),          // 14: server.v1.UpdateStatusResponse
+		(*MetricsResolutions)(nil),            // 15: server.v1.MetricsResolutions
+		(*Settings)(nil),                      // 16: server.v1.Settings
+		(*OtelSettings)(nil),                  // 17: server.v1.OtelSettings
+		(*ReadOnlySettings)(nil),              // 18: server.v1.ReadOnlySettings
+		(*GetSettingsRequest)(nil),            // 19: server.v1.GetSettingsRequest
+		(*GetReadOnlySettingsRequest)(nil),    // 20: server.v1.GetReadOnlySettingsRequest
+		(*GetSettingsResponse)(nil),           // 21: server.v1.GetSettingsResponse
+		(*GetReadOnlySettingsResponse)(nil),   // 22: server.v1.GetReadOnlySettingsResponse
+		(*ChangeSettingsRequest)(nil),         // 23: server.v1.ChangeSettingsRequest
+		(*ChangeSettingsResponse)(nil),        // 24: server.v1.ChangeSettingsResponse
+		(*LogParserPreset)(nil),               // 25: server.v1.LogParserPreset
+		(*ListLogParserPresetsRequest)(nil),   // 26: server.v1.ListLogParserPresetsRequest
+		(*ListLogParserPresetsResponse)(nil),  // 27: server.v1.ListLogParserPresetsResponse
+		(*GetLogParserPresetRequest)(nil),     // 28: server.v1.GetLogParserPresetRequest
+		(*GetLogParserPresetResponse)(nil),    // 29: server.v1.GetLogParserPresetResponse
+		(*AddLogParserPresetRequest)(nil),     // 30: server.v1.AddLogParserPresetRequest
+		(*AddLogParserPresetResponse)(nil),    // 31: server.v1.AddLogParserPresetResponse
+		(*ChangeLogParserPresetRequest)(nil),  // 32: server.v1.ChangeLogParserPresetRequest
+		(*ChangeLogParserPresetResponse)(nil), // 33: server.v1.ChangeLogParserPresetResponse
+		(*RemoveLogParserPresetRequest)(nil),  // 34: server.v1.RemoveLogParserPresetRequest
+		(*RemoveLogParserPresetResponse)(nil), // 35: server.v1.RemoveLogParserPresetResponse
+		(*timestamppb.Timestamp)(nil),         // 36: google.protobuf.Timestamp
+		(*durationpb.Duration)(nil),           // 37: google.protobuf.Duration
+		v1.Severity(0),                        // 38: management.v1.Severity
+		(*common.StringArray)(nil),            // 39: common.StringArray
 	}
 )
 
 var file_server_v1_server_proto_depIdxs = []int32{
-	25, // 0: server.v1.VersionInfo.timestamp:type_name -> google.protobuf.Timestamp
+	36, // 0: server.v1.VersionInfo.timestamp:type_name -> google.protobuf.Timestamp
 	1,  // 1: server.v1.VersionResponse.server:type_name -> server.v1.VersionInfo
 	1,  // 2: server.v1.VersionResponse.managed:type_name -> server.v1.VersionInfo
 	0,  // 3: server.v1.VersionResponse.distribution_method:type_name -> server.v1.DistributionMethod
-	25, // 4: server.v1.DockerVersionInfo.timestamp:type_name -> google.protobuf.Timestamp
+	36, // 4: server.v1.DockerVersionInfo.timestamp:type_name -> google.protobuf.Timestamp
 	1,  // 5: server.v1.CheckUpdatesResponse.installed:type_name -> server.v1.VersionInfo
 	9,  // 6: server.v1.CheckUpdatesResponse.latest:type_name -> server.v1.DockerVersionInfo
-	25, // 7: server.v1.CheckUpdatesResponse.last_check:type_name -> google.protobuf.Timestamp
+	36, // 7: server.v1.CheckUpdatesResponse.last_check:type_name -> google.protobuf.Timestamp
 	9,  // 8: server.v1.ListChangeLogsResponse.updates:type_name -> server.v1.DockerVersionInfo
-	25, // 9: server.v1.ListChangeLogsResponse.last_check:type_name -> google.protobuf.Timestamp
-	26, // 10: server.v1.MetricsResolutions.hr:type_name -> google.protobuf.Duration
-	26, // 11: server.v1.MetricsResolutions.mr:type_name -> google.protobuf.Duration
-	26, // 12: server.v1.MetricsResolutions.lr:type_name -> google.protobuf.Duration
-	26, // 13: server.v1.AdvisorRunIntervals.standard_interval:type_name -> google.protobuf.Duration
-	26, // 14: server.v1.AdvisorRunIntervals.rare_interval:type_name -> google.protobuf.Duration
-	26, // 15: server.v1.AdvisorRunIntervals.frequent_interval:type_name -> google.protobuf.Duration
-	15, // 16: server.v1.Settings.metrics_resolutions:type_name -> server.v1.MetricsResolutions
-	26, // 17: server.v1.Settings.data_retention:type_name -> google.protobuf.Duration
-	16, // 18: server.v1.Settings.advisor_run_intervals:type_name -> server.v1.AdvisorRunIntervals
-	17, // 19: server.v1.GetSettingsResponse.settings:type_name -> server.v1.Settings
-	18, // 20: server.v1.GetReadOnlySettingsResponse.settings:type_name -> server.v1.ReadOnlySettings
-	15, // 21: server.v1.ChangeSettingsRequest.metrics_resolutions:type_name -> server.v1.MetricsResolutions
-	26, // 22: server.v1.ChangeSettingsRequest.data_retention:type_name -> google.protobuf.Duration
-	27, // 23: server.v1.ChangeSettingsRequest.aws_partitions:type_name -> common.StringArray
-	16, // 24: server.v1.ChangeSettingsRequest.advisor_run_intervals:type_name -> server.v1.AdvisorRunIntervals
-	17, // 25: server.v1.ChangeSettingsResponse.settings:type_name -> server.v1.Settings
-	2,  // 26: server.v1.ServerService.Version:input_type -> server.v1.VersionRequest
-	4,  // 27: server.v1.ServerService.Readiness:input_type -> server.v1.ReadinessRequest
-	6,  // 28: server.v1.ServerService.LeaderHealthCheck:input_type -> server.v1.LeaderHealthCheckRequest
-	8,  // 29: server.v1.ServerService.CheckUpdates:input_type -> server.v1.CheckUpdatesRequest
-	11, // 30: server.v1.ServerService.ListChangeLogs:input_type -> server.v1.ListChangeLogsRequest
-	13, // 31: server.v1.ServerService.UpdateStatus:input_type -> server.v1.UpdateStatusRequest
-	19, // 32: server.v1.ServerService.GetSettings:input_type -> server.v1.GetSettingsRequest
-	20, // 33: server.v1.ServerService.GetReadOnlySettings:input_type -> server.v1.GetReadOnlySettingsRequest
-	23, // 34: server.v1.ServerService.ChangeSettings:input_type -> server.v1.ChangeSettingsRequest
-	3,  // 35: server.v1.ServerService.Version:output_type -> server.v1.VersionResponse
-	5,  // 36: server.v1.ServerService.Readiness:output_type -> server.v1.ReadinessResponse
-	7,  // 37: server.v1.ServerService.LeaderHealthCheck:output_type -> server.v1.LeaderHealthCheckResponse
-	10, // 38: server.v1.ServerService.CheckUpdates:output_type -> server.v1.CheckUpdatesResponse
-	12, // 39: server.v1.ServerService.ListChangeLogs:output_type -> server.v1.ListChangeLogsResponse
-	14, // 40: server.v1.ServerService.UpdateStatus:output_type -> server.v1.UpdateStatusResponse
-	21, // 41: server.v1.ServerService.GetSettings:output_type -> server.v1.GetSettingsResponse
-	22, // 42: server.v1.ServerService.GetReadOnlySettings:output_type -> server.v1.GetReadOnlySettingsResponse
-	24, // 43: server.v1.ServerService.ChangeSettings:output_type -> server.v1.ChangeSettingsResponse
-	35, // [35:44] is the sub-list for method output_type
-	26, // [26:35] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	36, // 9: server.v1.ListChangeLogsResponse.last_check:type_name -> google.protobuf.Timestamp
+	37, // 10: server.v1.MetricsResolutions.hr:type_name -> google.protobuf.Duration
+	37, // 11: server.v1.MetricsResolutions.mr:type_name -> google.protobuf.Duration
+	37, // 12: server.v1.MetricsResolutions.lr:type_name -> google.protobuf.Duration
+	15, // 13: server.v1.Settings.metrics_resolutions:type_name -> server.v1.MetricsResolutions
+	37, // 14: server.v1.Settings.data_retention:type_name -> google.protobuf.Duration
+	38, // 15: server.v1.Settings.advisor_notification_severities:type_name -> management.v1.Severity
+	37, // 16: server.v1.Settings.advisor_history_retention:type_name -> google.protobuf.Duration
+	17, // 17: server.v1.Settings.otel:type_name -> server.v1.OtelSettings
+	16, // 18: server.v1.GetSettingsResponse.settings:type_name -> server.v1.Settings
+	18, // 19: server.v1.GetReadOnlySettingsResponse.settings:type_name -> server.v1.ReadOnlySettings
+	15, // 20: server.v1.ChangeSettingsRequest.metrics_resolutions:type_name -> server.v1.MetricsResolutions
+	37, // 21: server.v1.ChangeSettingsRequest.data_retention:type_name -> google.protobuf.Duration
+	39, // 22: server.v1.ChangeSettingsRequest.aws_partitions:type_name -> common.StringArray
+	37, // 23: server.v1.ChangeSettingsRequest.advisor_history_retention:type_name -> google.protobuf.Duration
+	38, // 24: server.v1.ChangeSettingsRequest.advisor_notification_severities:type_name -> management.v1.Severity
+	39, // 25: server.v1.ChangeSettingsRequest.advisor_notification_email_addresses:type_name -> common.StringArray
+	17, // 26: server.v1.ChangeSettingsRequest.otel:type_name -> server.v1.OtelSettings
+	16, // 27: server.v1.ChangeSettingsResponse.settings:type_name -> server.v1.Settings
+	36, // 28: server.v1.LogParserPreset.created_at:type_name -> google.protobuf.Timestamp
+	36, // 29: server.v1.LogParserPreset.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 30: server.v1.ListLogParserPresetsResponse.presets:type_name -> server.v1.LogParserPreset
+	25, // 31: server.v1.GetLogParserPresetResponse.preset:type_name -> server.v1.LogParserPreset
+	25, // 32: server.v1.AddLogParserPresetResponse.preset:type_name -> server.v1.LogParserPreset
+	25, // 33: server.v1.ChangeLogParserPresetResponse.preset:type_name -> server.v1.LogParserPreset
+	2,  // 34: server.v1.ServerService.Version:input_type -> server.v1.VersionRequest
+	4,  // 35: server.v1.ServerService.Readiness:input_type -> server.v1.ReadinessRequest
+	6,  // 36: server.v1.ServerService.LeaderHealthCheck:input_type -> server.v1.LeaderHealthCheckRequest
+	8,  // 37: server.v1.ServerService.CheckUpdates:input_type -> server.v1.CheckUpdatesRequest
+	11, // 38: server.v1.ServerService.ListChangeLogs:input_type -> server.v1.ListChangeLogsRequest
+	13, // 39: server.v1.ServerService.UpdateStatus:input_type -> server.v1.UpdateStatusRequest
+	19, // 40: server.v1.ServerService.GetSettings:input_type -> server.v1.GetSettingsRequest
+	20, // 41: server.v1.ServerService.GetReadOnlySettings:input_type -> server.v1.GetReadOnlySettingsRequest
+	23, // 42: server.v1.ServerService.ChangeSettings:input_type -> server.v1.ChangeSettingsRequest
+	26, // 43: server.v1.ServerService.ListLogParserPresets:input_type -> server.v1.ListLogParserPresetsRequest
+	28, // 44: server.v1.ServerService.GetLogParserPreset:input_type -> server.v1.GetLogParserPresetRequest
+	30, // 45: server.v1.ServerService.AddLogParserPreset:input_type -> server.v1.AddLogParserPresetRequest
+	32, // 46: server.v1.ServerService.ChangeLogParserPreset:input_type -> server.v1.ChangeLogParserPresetRequest
+	34, // 47: server.v1.ServerService.RemoveLogParserPreset:input_type -> server.v1.RemoveLogParserPresetRequest
+	3,  // 48: server.v1.ServerService.Version:output_type -> server.v1.VersionResponse
+	5,  // 49: server.v1.ServerService.Readiness:output_type -> server.v1.ReadinessResponse
+	7,  // 50: server.v1.ServerService.LeaderHealthCheck:output_type -> server.v1.LeaderHealthCheckResponse
+	10, // 51: server.v1.ServerService.CheckUpdates:output_type -> server.v1.CheckUpdatesResponse
+	12, // 52: server.v1.ServerService.ListChangeLogs:output_type -> server.v1.ListChangeLogsResponse
+	14, // 53: server.v1.ServerService.UpdateStatus:output_type -> server.v1.UpdateStatusResponse
+	21, // 54: server.v1.ServerService.GetSettings:output_type -> server.v1.GetSettingsResponse
+	22, // 55: server.v1.ServerService.GetReadOnlySettings:output_type -> server.v1.GetReadOnlySettingsResponse
+	24, // 56: server.v1.ServerService.ChangeSettings:output_type -> server.v1.ChangeSettingsResponse
+	27, // 57: server.v1.ServerService.ListLogParserPresets:output_type -> server.v1.ListLogParserPresetsResponse
+	29, // 58: server.v1.ServerService.GetLogParserPreset:output_type -> server.v1.GetLogParserPresetResponse
+	31, // 59: server.v1.ServerService.AddLogParserPreset:output_type -> server.v1.AddLogParserPresetResponse
+	33, // 60: server.v1.ServerService.ChangeLogParserPreset:output_type -> server.v1.ChangeLogParserPresetResponse
+	35, // 61: server.v1.ServerService.RemoveLogParserPreset:output_type -> server.v1.RemoveLogParserPresetResponse
+	48, // [48:62] is the sub-list for method output_type
+	34, // [34:48] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_server_v1_server_proto_init() }
@@ -1951,13 +2736,14 @@ func file_server_v1_server_proto_init() {
 		return
 	}
 	file_server_v1_server_proto_msgTypes[22].OneofWrappers = []any{}
+	file_server_v1_server_proto_msgTypes[31].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_server_v1_server_proto_rawDesc), len(file_server_v1_server_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   24,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
