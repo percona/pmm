@@ -818,6 +818,10 @@ func CreateNodeExporter(q *reform.Querier,
 	if err != nil {
 		return nil, err
 	}
+	err = checkPushMetricsAllowed(NodeExporterType, pmmAgentID, pushMetrics)
+	if err != nil {
+		return nil, err
+	}
 	row := &Agent{
 		AgentID:       id,
 		AgentType:     NodeExporterType,
@@ -885,6 +889,10 @@ func CreateExternalExporter(q *reform.Querier, params *CreateExternalExporterPar
 		}
 		pmmAgentID = new(agentIDs[0].AgentID)
 		runsOnNodeID = nil
+	}
+	err = checkPushMetricsAllowed(ExternalExporterType, pointer.GetString(pmmAgentID), params.PushMetrics)
+	if err != nil {
+		return nil, err
 	}
 
 	_, err = FindNodeByID(q, params.RunsOnNodeID)
@@ -1062,6 +1070,11 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 	}
 
 	pmmAgent, err := FindAgentByID(q, params.PMMAgentID)
+	if err != nil {
+		return nil, err
+	}
+
+	err = checkPushMetricsAllowed(agentType, params.PMMAgentID, params.ExporterOptions.PushMetrics)
 	if err != nil {
 		return nil, err
 	}
@@ -1438,6 +1451,10 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 					return nil, fmt.Errorf("failed to update External exporterParams for PushMetrics: %w", err)
 				}
 			}
+			err = checkPushMetricsAllowed(row.AgentType, pointer.GetString(row.PMMAgentID), row.ExporterOptions.PushMetrics)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if params.ExporterOptions.DisabledCollectors != nil {
 			row.ExporterOptions.DisabledCollectors = params.ExporterOptions.DisabledCollectors
@@ -1722,6 +1739,17 @@ func RemoveAgent(q *reform.Querier, id string, mode RemoveMode) (*Agent, error) 
 	}
 
 	return a, nil
+}
+
+// checkPushMetricsAllowed refuses push metrics mode for an exporter of PMM Server's own pmm-agent:
+// its scrape configs carry only pull mode exporters, so nothing would collect the exporter's metrics.
+func checkPushMetricsAllowed(agentType AgentType, pmmAgentID string, pushMetrics bool) error {
+	// With an external VictoriaMetrics, that pmm-agent runs a vmagent which pushes the scraped metrics.
+	if !pushMetrics || agentType == VMAgentType || pmmAgentID != PMMServerAgentID {
+		return nil
+	}
+
+	return status.Error(codes.FailedPrecondition, "push metrics mode is not allowed for exporters running on pmm-server")
 }
 
 // updateExternalExporterParams updates RunsOnNodeID and PMMAgentID params

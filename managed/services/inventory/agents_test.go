@@ -936,10 +936,16 @@ func TestAgents(t *testing.T) {
 		}
 		assert.Equal(t, expectedNode, node)
 
-		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, "pmm-server")
+		as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000006").Return(true).Once()
+		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, "00000000-0000-4000-8000-000000000006").Once()
+
+		pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{
+			RunsOnNodeId: models.PMMServerNodeID,
+		})
+		require.NoError(t, err)
 
 		agent, err := as.AddRDSExporter(ctx, &inventoryv1.AddRDSExporterParams{
-			PmmAgentId:   "pmm-server",
+			PmmAgentId:   pmmAgent.GetPmmAgent().AgentId,
 			NodeId:       node.NodeId,
 			AwsAccessKey: "EXAMPLE_ACCESS_KEY",
 			AwsSecretKey: "EXAMPLE_SECRET_KEY",
@@ -948,8 +954,8 @@ func TestAgents(t *testing.T) {
 		})
 		require.NoError(t, err)
 		expectedAgent := &inventoryv1.RDSExporter{
-			AgentId:            "00000000-0000-4000-8000-000000000006",
-			PmmAgentId:         "pmm-server",
+			AgentId:            "00000000-0000-4000-8000-000000000007",
+			PmmAgentId:         "00000000-0000-4000-8000-000000000006",
 			NodeId:             "00000000-0000-4000-8000-000000000005",
 			AwsAccessKey:       "EXAMPLE_ACCESS_KEY",
 			CustomLabels:       map[string]string{"baz": "qux"},
@@ -960,20 +966,37 @@ func TestAgents(t *testing.T) {
 	})
 
 	t.Run("PushMetricsExternalExporter", func(t *testing.T) {
-		ss, as, _, teardown, ctx, _ := setup(t)
+		ss, as, ns, teardown, ctx, _ := setup(t)
 		t.Cleanup(func() { teardown(t) })
-		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, "pmm-server")
+
+		node, err := ns.AddNode(ctx, &inventoryv1.AddNodeRequest{
+			Node: &inventoryv1.AddNodeRequest_Generic{
+				Generic: &inventoryv1.AddGenericNodeParams{
+					NodeName: "test-bm",
+				},
+			},
+		})
+		require.NoError(t, err)
+		nodeID := node.GetGeneric().NodeId
+
+		as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000006").Return(true).Once()
+		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, "00000000-0000-4000-8000-000000000006").Once()
+
+		_, err = as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{
+			RunsOnNodeId: nodeID,
+		})
+		require.NoError(t, err)
 
 		service, err := ss.AddExternalService(ctx, &models.AddDBMSServiceParams{
 			ServiceName:   "External service",
-			NodeID:        models.PMMServerNodeID,
+			NodeID:        nodeID,
 			ExternalGroup: "external",
 		})
 		require.NoError(t, err)
 		require.NotNil(t, service)
 
 		agent, err := as.AddExternalExporter(ctx, &inventoryv1.AddExternalExporterParams{
-			RunsOnNodeId: models.PMMServerNodeID,
+			RunsOnNodeId: nodeID,
 			ServiceId:    service.ServiceId,
 			Username:     "username",
 			ListenPort:   12345,
@@ -981,8 +1004,8 @@ func TestAgents(t *testing.T) {
 		})
 		require.NoError(t, err)
 		expectedExternalExporter := &inventoryv1.ExternalExporter{
-			AgentId:            "00000000-0000-4000-8000-000000000006",
-			RunsOnNodeId:       models.PMMServerNodeID,
+			AgentId:            "00000000-0000-4000-8000-000000000008",
+			RunsOnNodeId:       nodeID,
 			ServiceId:          service.ServiceId,
 			Username:           "username",
 			Scheme:             "http",
@@ -993,9 +1016,48 @@ func TestAgents(t *testing.T) {
 		}
 		assert.Equal(t, expectedExternalExporter, agent.GetExternalExporter())
 
-		actualAgent, err := as.Get(ctx, "00000000-0000-4000-8000-000000000006")
+		actualAgent, err := as.Get(ctx, "00000000-0000-4000-8000-000000000008")
 		require.NoError(t, err)
 		assert.Equal(t, expectedExternalExporter, actualAgent)
+	})
+
+	t.Run("PushMetricsNotAllowedOnPMMServerAgent", func(t *testing.T) {
+		_, as, ns, teardown, ctx, _ := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		node, err := ns.AddRemoteRDSNode(ctx, &inventoryv1.AddRemoteRDSNodeParams{
+			NodeName:   "rds1",
+			Address:    "rds-mysql57",
+			InstanceId: "rds-mysql57-instance",
+			Region:     "us-east-1",
+		})
+		require.NoError(t, err)
+
+		pushNotAllowed := status.New(codes.FailedPrecondition, "push metrics mode is not allowed for exporters running on pmm-server")
+
+		_, err = as.AddRDSExporter(ctx, &inventoryv1.AddRDSExporterParams{
+			PmmAgentId:  models.PMMServerAgentID,
+			NodeId:      node.NodeId,
+			PushMetrics: true,
+		})
+		tests.AssertGRPCError(t, pushNotAllowed, err)
+
+		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+		agent, err := as.AddRDSExporter(ctx, &inventoryv1.AddRDSExporterParams{
+			PmmAgentId: models.PMMServerAgentID,
+			NodeId:     node.NodeId,
+		})
+		require.NoError(t, err)
+		agentID := agent.GetRdsExporter().AgentId
+
+		_, err = as.ChangeRDSExporter(ctx, agentID, &inventoryv1.ChangeRDSExporterParams{
+			EnablePushMetrics: new(true),
+		})
+		tests.AssertGRPCError(t, pushNotAllowed, err)
+
+		actualAgent, err := as.Get(ctx, agentID)
+		require.NoError(t, err)
+		assert.False(t, actualAgent.(*inventoryv1.RDSExporter).PushMetricsEnabled)
 	})
 
 	t.Run("AddRTAMongoDBAgent", func(t *testing.T) {
