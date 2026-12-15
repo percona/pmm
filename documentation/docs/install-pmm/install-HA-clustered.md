@@ -1233,7 +1233,7 @@ To avoid this, the commands on this page:
 
 #### Scale PMM server replicas
 
-PMM Server nodes in an HA cluster are managed through Helm, not through the PMM UI, so you can't delete them from the **Inventory** page. Deleting a node there would drop it from monitoring without stopping the pod. Use `helm upgrade` to add or remove replicas instead.
+The PMM Server, PMM Client and PostgreSQL nodes that the chart creates are managed through Helm, not through the PMM UI. While a node's pmm-agent is connected, you can't delete it or its pmm-agent from the **Inventory** page, because this would remove its services without stopping the pod. Use `helm upgrade` to add or remove replicas instead.
 
 When you scale PMM HA up or down, **every PMM pod that remains is recreated**. The chart builds the `PMM_HA_PEERS` environment variable from the replica count, so a new count changes it on every pod. Scaling down deletes the surplus pods, highest ordinal first, and recreates the rest. Scaling up adds the new pods and recreates the existing ones.
 
