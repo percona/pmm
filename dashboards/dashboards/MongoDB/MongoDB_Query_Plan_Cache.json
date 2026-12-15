@@ -214,7 +214,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -229,7 +229,7 @@
                 "type": "prometheus",
                 "uid": "PA58DA793C7250F1B"
             },
-            "description": "**What it shows.** Percentage of plan cache lookups that found a reusable entry, summing both engines: `(classic hits + sbe hits) / (hits + misses) × 100`, computed on rates over the *Interval*.\n\n**How to read it.** Shows the latest value. The higher it is, the more queries avoid full planning. A sudden drop usually coincides with a cache clear (restart, `planCacheClear`, index operations) or with many new shapes arriving. There is no universal threshold: compare it with your workload's usual behavior.\n\n**Key details.**\n- *Skipped* queries (ineligible for caching) are excluded from both numerator and denominator.\n- If there are no lookups in the window the ratio is undefined and the panel shows *No data*.\n- A hit does not guarantee a good plan: the cached plan may be discarded right after (see the **Replans** panels).\n- If one engine's series is missing, the sum may be empty: in that case use **Cache hit ratio by engine**.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+            "description": "**What it shows.** Percentage of plan cache lookups that found a reusable entry, summing both engines: `(classic hits + sbe hits) / (hits + misses) × 100`, computed on rates over the *Interval*.\n\n**How to read it.** Shows the value at the end of the selected time range. The higher it is, the more queries avoid full planning. A sudden drop usually coincides with a cache clear (restart, `planCacheClear`, index operations) or with many new shapes arriving. There is no universal threshold: compare it with your workload's usual behavior.\n\n**Key details.**\n- *Skipped* queries (ineligible for caching) are excluded from both numerator and denominator.\n- *No data* does not necessarily mean an idle engine: the ratio is undefined when there are no lookups in the window, but also when only one of the hit/miss counters is exported or there are too few samples. Check the raw **Hits** and **Misses** panels to tell these cases apart.\n- A hit does not guarantee a good plan: the cached plan may be discarded right after (see the **Replans** panels).\n- If one engine's series is missing, the sum may be empty: in that case use **Cache hit ratio by engine**.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -262,7 +262,7 @@
             "id": 5,
             "options": {
                 "colorMode": "value",
-                "graphMode": "area",
+                "graphMode": "none",
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "percentChangeColorMode": "standard",
@@ -285,10 +285,10 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "100 * (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m])))))) / ((((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))) + ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m])))))) > 0)",
-                    "instant": false,
+                    "expr": "100 * (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[5m])))))) / ((((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))))) + ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"$service_name\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"$service_name\"}[5m])))))) > 0)",
+                    "instant": true,
                     "legendFormat": "{{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "A"
                 }
             ],
@@ -355,7 +355,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -402,7 +402,7 @@
             "id": 6,
             "options": {
                 "colorMode": "value",
-                "graphMode": "area",
+                "graphMode": "none",
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "percentChangeColorMode": "standard",
@@ -425,10 +425,10 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "((sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range]))) + (sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range]))))",
-                    "instant": false,
+                    "expr": "((sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[$__range]))) + (sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[$__range]))))",
+                    "instant": true,
                     "legendFormat": "{{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "A"
                 }
             ],
@@ -531,7 +531,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -637,7 +637,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -743,7 +743,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "((sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"${service_name:regex}\"}))) / (((sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}))) > 0)",
+                    "expr": "((sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalSizeEstimateBytes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalSizeEstimateBytes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalSizeEstimateBytes{service_name=~\"$service_name\"}))) / (((sum by (service_name,node_name,instance) (mongodb_ss_planCache_totalQueryShapes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"$service_name\"}))) > 0)",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -858,7 +858,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -866,7 +866,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -968,7 +968,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -976,7 +976,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -987,7 +987,7 @@
             "type": "timeseries"
         },
         {
-            "description": "**What it shows.** Plan cache hit ratio split by engine: `hits / (hits + misses) × 100` for classic and for SBE.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. It helps tell whether a drop in the overall ratio affects only one engine. If a series is missing, there were no lookups for that engine in that window. In 7.0+/8.0 many simple `find` queries use the classic engine, while SBE is used mainly for eligible aggregations (for example with `$group` or `$lookup`).\n\n**Key details.**\n- *Skipped* queries are excluded from the calculation.\n- With zero lookups in the window the ratio is undefined (*No data*).\n- The rate is computed over the window selected in the *Interval* variable.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+            "description": "**What it shows.** Plan cache hit ratio split by engine: `hits / (hits + misses) × 100` for classic and for SBE.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. It helps tell whether a drop in the overall ratio affects only one engine. A missing series can mean no lookups for that engine in the window, but also that its hit or miss counter is not exported or there are too few samples: check the raw **Hits** and **Misses** panels. In 7.0+/8.0 many simple `find` queries use the classic engine, while SBE is used mainly for eligible aggregations (for example with `$group` or `$lookup`).\n\n**Key details.**\n- *Skipped* queries are excluded from the calculation.\n- The ratio is undefined (*No data*) with zero lookups in the window, when a counter is missing, or with insufficient samples.\n- The rate is computed over the window selected in the *Interval* variable.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Slot-Based Execution Engine](https://www.mongodb.com/docs/v8.0/reference/sbe/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1079,7 +1079,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_misses{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"$service_name\"}[5m]))))) > 0)",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -1087,7 +1087,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[5m])))) + (sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_misses{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"$service_name\"}[5m]))))) > 0)",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -1098,7 +1098,7 @@
             "type": "timeseries"
         },
         {
-            "description": "**What it shows.** Queries that **do not even attempt** to use the plan cache because they are ineligible for caching, in events per second. A counter separate from hits and misses.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. A high value compared to hits + misses means a significant part of the workload is planned every time without benefiting from the cache.\n\n**Key details.**\n- Eligibility rules depend on engine and version; typical cases are queries with no filter and no sort, or with options such as `hint`, `min()`/`max()`. Equality queries on `_id` usually follow a fast path that bypasses the plan cache.\n- To check a specific query, use `explain()` and look for `planCacheKey` and the cached plan information.\n- The query reads serverStatus `planCache.*` and, if absent, falls back to `metrics.query.planCache.*`: missing series stay *No data* and are not replaced with zero.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
+            "description": "**What it shows.** Queries that **do not even attempt** to use the plan cache because they are ineligible for caching, in events per second. A counter separate from hits and misses.\n\n**How to read it.** One series per engine (`classic`, `sbe`) and per service/instance: click a legend entry to isolate it. The rate is computed over the window selected in the *Interval* variable. A high value compared to hits + misses means a significant part of the workload is planned every time without benefiting from the cache.\n\n**Key details.**\n- Eligibility rules depend on engine and version; typical cases are queries with no filter and no sort, or with options such as `hint`, `min()`/`max()`. Equality queries on `_id` usually follow a fast path that bypasses the plan cache.\n- To check whether a specific query shape has a cached entry, get its `planCacheKey` from `explain()` (which itself always re-plans and does not reuse the cache), then look it up with `$planCacheStats`.\n- The query reads serverStatus `planCache.*` and, if absent, falls back to `metrics.query.planCache.*`: missing series stay *No data* and are not replaced with zero.\n\n**Documentation:** [Query Plans](https://www.mongodb.com/docs/v8.0/core/query-plans/) · [Explain Results](https://www.mongodb.com/docs/v8.0/reference/explain-results/) · [serverStatus](https://www.mongodb.com/docs/v8.0/reference/command/serverstatus/)",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1189,7 +1189,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_skipped{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_skipped{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -1197,7 +1197,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_skipped{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_skipped{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -1299,7 +1299,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -1307,7 +1307,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))))",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[5m]))))",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -1354,7 +1354,7 @@
             "id": 17,
             "options": {
                 "colorMode": "value",
-                "graphMode": "area",
+                "graphMode": "none",
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "percentChangeColorMode": "standard",
@@ -1377,18 +1377,18 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$__range])))",
-                    "instant": false,
+                    "expr": "(sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[$__range])))",
+                    "instant": true,
                     "legendFormat": "classic — {{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "A"
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$__range])))",
-                    "instant": false,
+                    "expr": "(sum by (service_name,node_name,instance) (increase(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[$__range])) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[$__range])))",
+                    "instant": true,
                     "legendFormat": "sbe — {{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "B"
                 }
             ],
@@ -1491,7 +1491,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}[5m]))))) > 0)",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -1499,7 +1499,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}[5m]))))) > 0)",
+                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[5m]))))) / (((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}[5m]))))) > 0)",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -1605,7 +1605,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_hits{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_hits{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_hits{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "classic hits — {{service_name}}",
                     "range": true,
@@ -1613,7 +1613,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_misses{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_misses{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_misses{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "classic misses — {{service_name}}",
                     "range": true,
@@ -1621,7 +1621,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_skipped{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_skipped{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "classic skipped — {{service_name}}",
                     "range": true,
@@ -1629,7 +1629,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "classic replanned — {{service_name}}",
                     "range": true,
@@ -1637,7 +1637,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_hits{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_hits{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "sbe hits — {{service_name}}",
                     "range": true,
@@ -1645,7 +1645,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_misses{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_misses{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "sbe misses — {{service_name}}",
                     "range": true,
@@ -1653,7 +1653,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_skipped{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_skipped{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "sbe skipped — {{service_name}}",
                     "range": true,
@@ -1661,7 +1661,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}))",
+                    "expr": "(sum by (service_name,node_name,instance) (mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) (mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}))",
                     "instant": false,
                     "legendFormat": "sbe replanned — {{service_name}}",
                     "range": true,
@@ -1767,7 +1767,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_commands_planCacheClear_total{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_commands_planCacheClear_total{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_commands_planCacheClear_total{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_commands_planCacheClear_total{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -1872,7 +1872,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(deriv(mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[$interval]) or deriv(mongodb_ss_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[5m])) or (deriv(mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[$interval]) or deriv(mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"${service_name:regex}\"}[5m]))",
+                    "expr": "(deriv(mongodb_ss_planCache_totalQueryShapes{service_name=~\"$service_name\"}[$interval]) or deriv(mongodb_ss_planCache_totalQueryShapes{service_name=~\"$service_name\"}[5m])) or (deriv(mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"$service_name\"}[$interval]) or deriv(mongodb_ss_metrics_query_planCache_totalQueryShapes{service_name=~\"$service_name\"}[5m]) or (deriv(mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"$service_name\"}[$interval]) or deriv(mongodb_ss_metrics_query_planCacheTotalQueryShapes{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -1987,7 +1987,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -1995,7 +1995,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -2042,7 +2042,7 @@
             "id": 24,
             "options": {
                 "colorMode": "value",
-                "graphMode": "area",
+                "graphMode": "none",
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "percentChangeColorMode": "standard",
@@ -2065,18 +2065,18 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$__range]))",
-                    "instant": false,
+                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[$__range]))",
+                    "instant": true,
                     "legendFormat": "classic — {{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "A"
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$__range]))",
-                    "instant": false,
+                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[$__range]))",
+                    "instant": true,
                     "legendFormat": "sbe — {{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "B"
                 }
             ],
@@ -2179,7 +2179,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+                    "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"$service_name\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -2187,7 +2187,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+                    "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"$service_name\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -2293,7 +2293,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[5m]))) / 1000000",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"$service_name\"}[5m]))) / 1000000",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -2301,7 +2301,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[5m]))) / 1000000",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"$service_name\"}[5m]))) / 1000000",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -2348,7 +2348,7 @@
             "id": 27,
             "options": {
                 "colorMode": "value",
-                "graphMode": "area",
+                "graphMode": "none",
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "percentChangeColorMode": "standard",
@@ -2371,18 +2371,18 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"${service_name:regex}\"}[$__range])) / 1000000",
-                    "instant": false,
+                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_classicMicros{service_name=~\"$service_name\"}[$__range])) / 1000000",
+                    "instant": true,
                     "legendFormat": "classic — {{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "A"
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"${service_name:regex}\"}[$__range])) / 1000000",
-                    "instant": false,
+                    "expr": "sum by (service_name,node_name,instance) (increase(mongodb_ss_metrics_query_multiPlanner_sbeMicros{service_name=~\"$service_name\"}[$__range])) / 1000000",
+                    "instant": true,
                     "legendFormat": "sbe — {{service_name}}",
-                    "range": true,
+                    "range": false,
                     "refId": "B"
                 }
             ],
@@ -2485,7 +2485,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_classic_replanned{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_classic_replanned{service_name=~\"$service_name\"}[5m]))))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -2493,7 +2493,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"${service_name:regex}\"}[5m]))))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+                    "expr": "100 * ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_planCache_sbe_replanned{service_name=~\"$service_name\"}[5m]))) or on (service_name,node_name,instance) sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_planCache_sbe_replanned{service_name=~\"$service_name\"}[5m]))))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -2599,7 +2599,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -2705,7 +2705,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicWorks{service_name=~\"$service_name\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_classicCount{service_name=~\"$service_name\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -2811,7 +2811,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -2917,7 +2917,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"${service_name:regex}\"}[5m])))) > 0)",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeNumReads{service_name=~\"$service_name\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_multiPlanner_sbeCount{service_name=~\"$service_name\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -3036,7 +3036,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_find_classic{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_find_classic{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_find_classic{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_find_classic{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "classic — {{service_name}}",
                     "range": true,
@@ -3044,7 +3044,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_find_sbe{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_find_sbe{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_find_sbe{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_find_sbe{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "sbe — {{service_name}}",
                     "range": true,
@@ -3150,7 +3150,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_classicOnly{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_classicOnly{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_classicOnly{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_classicOnly{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "classicOnly — {{service_name}}",
                     "range": true,
@@ -3158,7 +3158,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_classicHybrid{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_classicHybrid{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_classicHybrid{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_classicHybrid{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "classicHybrid — {{service_name}}",
                     "range": true,
@@ -3166,7 +3166,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeOnly{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeOnly{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeOnly{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeOnly{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "sbeOnly — {{service_name}}",
                     "range": true,
@@ -3174,7 +3174,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeHybrid{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeHybrid{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeHybrid{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_queryFramework_aggregate_sbeHybrid{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "sbeHybrid — {{service_name}}",
                     "range": true,
@@ -3280,7 +3280,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "Keys — {{service_name}}",
                     "range": true,
@@ -3288,7 +3288,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "Documents — {{service_name}}",
                     "range": true,
@@ -3394,7 +3394,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_collectionScans_total{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_collectionScans_total{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_collectionScans_total{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_collectionScans_total{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "Total — {{service_name}}",
                     "range": true,
@@ -3402,7 +3402,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_collectionScans_nonTailable{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_collectionScans_nonTailable{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_collectionScans_nonTailable{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_collectionScans_nonTailable{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "Non-tailable — {{service_name}}",
                     "range": true,
@@ -3508,7 +3508,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"$service_name\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"$service_name\",doc_op_type=\"returned\"}[5m])))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -3614,7 +3614,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[5m])))) > 0)",
+                    "expr": "(sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scannedObjects{service_name=~\"$service_name\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"$service_name\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"$service_name\",doc_op_type=\"returned\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "Documents — {{service_name}}",
                     "range": true,
@@ -3622,7 +3622,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "1 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"${service_name:regex}\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"${service_name:regex}\",doc_op_type=\"returned\"}[5m])))) > 0)",
+                    "expr": "1 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_queryExecutor_scanned{service_name=~\"$service_name\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_document{service_name=~\"$service_name\",doc_op_type=\"returned\"}[$interval]) or irate(mongodb_ss_metrics_document{service_name=~\"$service_name\",doc_op_type=\"returned\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "Keys — {{service_name}}",
                     "range": true,
@@ -3728,7 +3728,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_latency{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_latency{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[5m])))) > 0)",
+                    "expr": "0.001 * (sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_latency{service_name=~\"$service_name\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_latency{service_name=~\"$service_name\",op_type=\"reads\"}[5m])))) / ((sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_ops{service_name=~\"$service_name\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_ops{service_name=~\"$service_name\",op_type=\"reads\"}[5m])))) > 0)",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -3834,7 +3834,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_ops{service_name=~\"${service_name:regex}\",op_type=\"reads\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opLatencies_ops{service_name=~\"$service_name\",op_type=\"reads\"}[$interval]) or irate(mongodb_ss_opLatencies_ops{service_name=~\"$service_name\",op_type=\"reads\"}[5m])))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -3939,7 +3939,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"query\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"query\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"$service_name\",legacy_op_type=\"query\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"$service_name\",legacy_op_type=\"query\"}[5m])))",
                     "instant": false,
                     "legendFormat": "query — {{service_name}}",
                     "range": true,
@@ -3947,7 +3947,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"command\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"command\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"$service_name\",legacy_op_type=\"command\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"$service_name\",legacy_op_type=\"command\"}[5m])))",
                     "instant": false,
                     "legendFormat": "command — {{service_name}}",
                     "range": true,
@@ -3955,7 +3955,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"getmore\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"${service_name:regex}\",legacy_op_type=\"getmore\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_opcounters{service_name=~\"$service_name\",legacy_op_type=\"getmore\"}[$interval]) or irate(mongodb_ss_opcounters{service_name=~\"$service_name\",legacy_op_type=\"getmore\"}[5m])))",
                     "instant": false,
                     "legendFormat": "getmore — {{service_name}}",
                     "range": true,
@@ -4061,7 +4061,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_sort_spillToDisk{service_name=~\"${service_name:regex}\"}[$interval]) or irate(mongodb_ss_metrics_query_sort_spillToDisk{service_name=~\"${service_name:regex}\"}[5m])))",
+                    "expr": "sum by (service_name,node_name,instance) ((rate(mongodb_ss_metrics_query_sort_spillToDisk{service_name=~\"$service_name\"}[$interval]) or irate(mongodb_ss_metrics_query_sort_spillToDisk{service_name=~\"$service_name\"}[5m])))",
                     "instant": false,
                     "legendFormat": "{{service_name}}",
                     "range": true,
@@ -4254,8 +4254,7 @@
         ]
     },
     "timezone": "",
-    "title": "MongoDB Query Plan Cache & Replanning",
-    "uid": "76a129b6-b52a-40d8-86fd-1b2bc0ace429",
-    "version": 14,
+    "title": "MongoDB Query Plan Cache",
+    "uid": "mongodb-query-plan-cache",
     "weekStart": ""
 }
