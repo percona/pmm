@@ -52,6 +52,16 @@ const FONT_SIZE: Record<(typeof SIZES)[number], number> = {
   medium: 13,
   small: 13,
 };
+// PMM's tighter type scale.
+const PMM_FONT_SIZE = { ...FONT_SIZE, large: 14 };
+const BUTTON_TYPOGRAPHY: Record<
+  (typeof THEMES)[number],
+  { fontWeight: number; fontSize: string }
+> = {
+  base: { fontWeight: 600, fontSize: '0.9375rem' },
+  pmm: { fontWeight: 500, fontSize: '0.8125rem' },
+  sep: { fontWeight: 600, fontSize: '0.9375rem' },
+};
 const LINE_HEIGHT: Record<(typeof SIZES)[number], number> = {
   large: 1.0667,
   medium: 1.077,
@@ -61,6 +71,7 @@ const LINE_HEIGHT: Record<(typeof SIZES)[number], number> = {
 describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
   describe.each(MODES)('%s mode', (mode) => {
     const theme = buildTheme(themeName, mode);
+    const fontSize = themeName === 'pmm' ? PMM_FONT_SIZE : FONT_SIZE;
 
     it.each(VARIANTS.flatMap((v) => SIZES.map((s) => [v, s] as const)))(
       'styles %s / %s per the design kit',
@@ -70,7 +81,7 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
         expect(style.borderRadius).toBe(theme.shape.borderRadiusFull);
         expect(style.padding).toBe(PADDING[variant][size]);
         expect(style.minHeight).toBe(MIN_HEIGHT[size]);
-        expect(style.fontSize).toBe(FONT_SIZE[size]);
+        expect(style.fontSize).toBe(fontSize[size]);
         expect(style.lineHeight).toBe(LINE_HEIGHT[size]);
 
         const hover = style['&:hover'] as Record<string, unknown>;
@@ -159,9 +170,13 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
     );
 
     it('uses the design-kit button typography', () => {
-      expect(theme.typography.button.fontWeight).toBe(600);
+      expect(theme.typography.button.fontWeight).toBe(
+        BUTTON_TYPOGRAPHY[themeName].fontWeight
+      );
       expect(theme.typography.button.textTransform).toBe('none');
-      expect(theme.typography.button.fontSize).toBe('0.9375rem');
+      expect(theme.typography.button.fontSize).toBe(
+        BUTTON_TYPOGRAPHY[themeName].fontSize
+      );
     });
 
     it('disables ripples via defaultProps', () => {

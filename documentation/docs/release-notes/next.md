@@ -12,6 +12,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-16200](https://perconadev.atlassian.net/browse/PMM-16200): PMM's own pages, such as Inventory, Advisors and Settings, now use the Inter typeface and a more compact type scale, so text is easier to read and more information fits on screen. Grafana dashboards keep their current look.
+
 ## ✅ Fixed issues
 
 ## 🔶 Known issues

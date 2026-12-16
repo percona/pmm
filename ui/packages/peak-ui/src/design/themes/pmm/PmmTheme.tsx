@@ -1,4 +1,4 @@
-import { PaletteMode, ThemeOptions } from '@mui/material';
+import { PaletteMode, ThemeOptions, createTheme } from '@mui/material';
 import { mergeThemeOptions } from '../../merge-theme-options';
 
 import { iconButtonClasses } from '@mui/material/IconButton';
@@ -38,6 +38,23 @@ export const pmmPrimaryDark = {
 const pmmTokensLight = { ...semanticTokensLight };
 const pmmTokensDark = { ...semanticTokensDark };
 
+const fontBody =
+  "'Inter', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+
+// Base headings carry per-breakpoint sizes; the same media keys must be overridden or they win.
+const { breakpoints } = createTheme();
+const heading = (
+  fontSize: string,
+  lineHeight: string,
+  letterSpacing = '-0.01em'
+) => ({
+  fontSize,
+  lineHeight,
+  letterSpacing,
+  [breakpoints.down('sm')]: { fontSize, lineHeight, letterSpacing },
+  [breakpoints.up('sm')]: { fontSize, lineHeight, letterSpacing },
+});
+
 const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
   const tokens = mode === 'light' ? pmmTokensLight : pmmTokensDark;
   const primary = mode === 'light' ? pmmPrimaryLight : pmmPrimaryDark;
@@ -47,6 +64,37 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       mode,
       surfaces: tokens.surfaces,
       primary,
+    },
+    // Line heights are ratios that land on whole pixels.
+    typography: {
+      fontFamily: fontBody,
+      h1: heading('2rem', '1.1875', '-0.02em'),
+      h2: heading('1.75rem', '1.2143', '-0.02em'),
+      h3: heading('1.5rem', '1.25'),
+      h4: heading('1.5rem', '1.25'),
+      h5: heading('1.0625rem', '1.353', '0'),
+      h6: heading('0.9375rem', '1.4', '0'),
+      subHead1: { fontSize: '1rem', lineHeight: '1.375' },
+      subHead2: { fontSize: '0.875rem', lineHeight: '1.4286' },
+      sectionHeading: { fontSize: '0.9375rem', lineHeight: '1.4' },
+      body1: { fontSize: '0.875rem', lineHeight: '1.5' },
+      body2: { fontSize: '0.8125rem', lineHeight: '1.5385' },
+      caption: { fontSize: '0.75rem', lineHeight: '1.4167' },
+      button: {
+        fontFamily: fontBody,
+        fontWeight: 500,
+        fontSize: '0.8125rem',
+        lineHeight: '1.3847',
+      },
+      menuText: {
+        fontFamily: fontBody,
+        fontWeight: 500,
+        fontSize: '0.8125rem',
+        lineHeight: '1.3847',
+      },
+      inputText: { fontSize: '0.875rem', lineHeight: '1.5' },
+      inputLabel: { fontSize: '0.75rem' },
+      helperText: { fontWeight: 400, fontSize: '0.75rem' },
     },
     components: {
       MuiCssBaseline: {
@@ -58,6 +106,52 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             backgroundColor: theme.palette.background.default,
           },
         }),
+      },
+      MuiInputBase: {
+        styleOverrides: {
+          root: { fontSize: '0.875rem' },
+        },
+      },
+      MuiButton: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            fontSize: ownerState.size === 'large' ? 14 : 13,
+          }),
+        },
+      },
+      MuiMenuItem: {
+        styleOverrides: {
+          root: { fontSize: '0.8125rem' },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          root: {
+            '.MuiButtonBase-root': { fontSize: '0.8125rem' },
+          },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: { fontWeight: 500 },
+        },
+      },
+      MuiTableCell: {
+        styleOverrides: {
+          root: { fontSize: '0.8125rem' },
+          // Nested under the head so it outranks material-react-table's own sx on header cells.
+          head: {
+            '.MuiTableHead-root &': {
+              fontSize: '0.75rem',
+              fontWeight: 500,
+            },
+          },
+        },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: ({ theme }) => ({ ...theme.typography.body2 }),
+        },
       },
       MuiAppBar: {
         styleOverrides: {
