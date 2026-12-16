@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-15962](https://perconadev.atlassian.net/browse/PMM-15962): Fixed an issue where a running exporter or Query Analytics agent could stay **Starting** in **Inventory** and `pmm-admin list`. This happened when [`pmm-admin update`](../use/commands/pmm-admin/update.md) or [editing a service](../use/dashboard-inventory.md#edit-a-service) changed a service during an agent restart.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
