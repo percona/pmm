@@ -110,6 +110,9 @@ packages:
     interfaces:
       client:
       supervisor:
+  github.com/percona/pmm/agent/agents/mongodb/mongolog:
+    interfaces:
+      Mongolog:
   github.com/percona/pmm/agent/client:
     interfaces:
       connectionChecker:
