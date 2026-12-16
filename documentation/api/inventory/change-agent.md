@@ -64,3 +64,23 @@ curl --insecure -X PUT \
 ```
 
 To get the authentication token, check [Authentication](ref:authentication).
+
+### Clear the disabled collectors
+
+`disabled_collectors` replaces the list of collectors an exporter has turned off, and an empty list turns them all back on. It is available for `node_exporter`, `mysqld_exporter`, `mongodb_exporter`, `postgres_exporter`, `proxysql_exporter` and `valkey_exporter`, and takes precedence over `disable_collectors`. An empty `disable_collectors` is the same as leaving it out, so it can't clear the list.
+
+```shell
+curl --insecure -X PUT \
+     --header 'Authorization: Bearer XXXXX' \
+     --header 'Content-Type: application/json' \
+     --url https://127.0.0.1/v1/inventory/agents/13519ec9-eedc-4d21-868c-582e146e1d0e \
+     --data '
+{
+  "mongodb_exporter": {
+    "disabled_collectors": {
+      "values": []
+    }
+  }
+}
+'
+```

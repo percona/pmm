@@ -84,7 +84,7 @@ type ChangeAgentMysqldExporterCommand struct {
 
 	// Exporter options
 	TablestatsGroupTableLimit *int32         `help:"Tablestats group collectors by table limit"`
-	DisableCollectors         []string       `help:"List of collector names to disable"`
+	DisableCollectors         []string       `help:"List of collector names to disable; an empty value clears the list"`
 	ExposeExporter            *bool          `help:"Expose the exporter process on all public interfaces"`
 	PushMetrics               *bool          `help:"Enable push metrics with vmagent"`
 	ConnectionTimeout         *time.Duration `placeholder:"DURATION" help:"Connection timeout to use for exporter (e.g. 1s, 1.5s)"`
@@ -133,6 +133,8 @@ func (cmd *ChangeAgentMysqldExporterCommand) RunCmd() (commands.Result, error) {
 		tlsKey = &content
 	}
 
+	disableCollectors := parseChangeDisableCollectors(cmd.DisableCollectors)
+
 	body := &agents.ChangeAgentParamsBodyMysqldExporter{
 		Enable:                    cmd.Enable,
 		Username:                  cmd.Username,
@@ -143,7 +145,7 @@ func (cmd *ChangeAgentMysqldExporterCommand) RunCmd() (commands.Result, error) {
 		TLSCert:                   tlsCert,
 		TLSKey:                    tlsKey,
 		TablestatsGroupTableLimit: cmd.TablestatsGroupTableLimit,
-		DisableCollectors:         cmd.DisableCollectors,
+		DisableCollectors:         disableCollectors,
 		AgentPassword:             cmd.AgentPassword,
 		ExposeExporter:            cmd.ExposeExporter,
 		EnablePushMetrics:         cmd.PushMetrics,
@@ -158,6 +160,11 @@ func (cmd *ChangeAgentMysqldExporterCommand) RunCmd() (commands.Result, error) {
 		}
 	}
 
+	// An older PMM Server ignores disabled_collectors, but still sets a non-empty disable_collectors.
+	if disableCollectors != nil {
+		body.DisabledCollectors = &agents.ChangeAgentParamsBodyMysqldExporterDisabledCollectors{Values: disableCollectors}
+	}
+
 	params := &agents.ChangeAgentParams{
 		AgentID: cmd.AgentID,
 		Body: agents.ChangeAgentBody{
@@ -169,6 +176,13 @@ func (cmd *ChangeAgentMysqldExporterCommand) RunCmd() (commands.Result, error) {
 	resp, err := client.Default.AgentsService.ChangeAgent(params)
 	if err != nil {
 		return nil, err
+	}
+
+	if disableCollectors != nil {
+		err = checkDisabledCollectorsCleared(disableCollectors, resp.Payload.MysqldExporter.DisabledCollectors)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Track changes
@@ -214,8 +228,8 @@ func (cmd *ChangeAgentMysqldExporterCommand) RunCmd() (commands.Result, error) {
 	if cmd.TablestatsGroupTableLimit != nil {
 		changes = append(changes, fmt.Sprintf("changed tablestats group table limit to %d", *cmd.TablestatsGroupTableLimit))
 	}
-	if cmd.DisableCollectors != nil {
-		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", cmd.DisableCollectors))
+	if disableCollectors != nil {
+		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", disableCollectors))
 	}
 	if cmd.ExposeExporter != nil {
 		if *cmd.ExposeExporter {
