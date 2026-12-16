@@ -114,14 +114,16 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiButton: {
         styleOverrides: {
-          root: ({ ownerState }) => ({
-            fontSize: ownerState.size === 'large' ? 14 : 13,
-          }),
+          // Large keeps its 16px line at 14px text; medium and small stay on 14px lines.
+          root: ({ ownerState }) =>
+            ownerState.size === 'large'
+              ? { fontSize: 14, lineHeight: 1.1429 }
+              : { fontSize: 13 },
         },
       },
       MuiMenuItem: {
         styleOverrides: {
-          root: { fontSize: '0.8125rem' },
+          root: { fontSize: '0.8125rem', lineHeight: '1.5385' },
         },
       },
       MuiTabs: {
@@ -139,6 +141,13 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       MuiTableCell: {
         styleOverrides: {
           root: { fontSize: '0.8125rem' },
+          // Nested under the body so it outranks the peak-ui Table's body1 on its cells.
+          body: {
+            '.MuiTableBody-root &': {
+              fontSize: '0.8125rem',
+              lineHeight: '1.5385',
+            },
+          },
           // Nested under the head so it outranks material-react-table's own sx on header cells.
           head: {
             '.MuiTableHead-root &': {

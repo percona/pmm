@@ -67,11 +67,13 @@ const LINE_HEIGHT: Record<(typeof SIZES)[number], number> = {
   medium: 1.077,
   small: 1.077,
 };
+const PMM_LINE_HEIGHT = { ...LINE_HEIGHT, large: 1.1429 };
 
 describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
   describe.each(MODES)('%s mode', (mode) => {
     const theme = buildTheme(themeName, mode);
     const fontSize = themeName === 'pmm' ? PMM_FONT_SIZE : FONT_SIZE;
+    const lineHeight = themeName === 'pmm' ? PMM_LINE_HEIGHT : LINE_HEIGHT;
 
     it.each(VARIANTS.flatMap((v) => SIZES.map((s) => [v, s] as const)))(
       'styles %s / %s per the design kit',
@@ -82,7 +84,7 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
         expect(style.padding).toBe(PADDING[variant][size]);
         expect(style.minHeight).toBe(MIN_HEIGHT[size]);
         expect(style.fontSize).toBe(fontSize[size]);
-        expect(style.lineHeight).toBe(LINE_HEIGHT[size]);
+        expect(style.lineHeight).toBe(lineHeight[size]);
 
         const hover = style['&:hover'] as Record<string, unknown>;
         const disabled = style['&.Mui-disabled'] as Record<string, unknown>;
