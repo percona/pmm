@@ -393,6 +393,71 @@ func TestUpdateService(t *testing.T) {
 		assert.Equal(t, "prod", service.Environment)
 	})
 
+	t.Run("KeepsConcurrentStatusReport", func(t *testing.T) {
+		ctx, s, m := setupUpdateService(t)
+		serviceID := addTestMongoDB(ctx, t, s, m)
+		agents := serviceAgents(t, s.db.Querier, serviceID)
+
+		// Status reports from pmm-agent that have written the rows but not committed yet.
+		statusTx, err := s.db.Begin()
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = statusTx.Rollback() })
+
+		report := func(agentID string, listenPort uint16) {
+			agent, err := models.FindAgentByID(statusTx.Querier, agentID)
+			require.NoError(t, err)
+			agent.Status = inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String()
+			agent.ListenPort = new(listenPort)
+			require.NoError(t, models.UpdateAgent(statusTx.Querier, agent))
+		}
+		report(agents[models.MongoDBExporterType].AgentID, 42011)
+		report(agents[models.QANMongoDBProfilerAgentType].AgentID, 0)
+
+		m.state.On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+		m.vmdb.On("RequestConfigurationUpdate").Once()
+		var updateErr error
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_, updateErr = s.UpdateService(ctx, &managementv1.UpdateServiceRequest{
+				ServiceId: serviceID,
+				Service: &managementv1.UpdateServiceRequest_Mongodb{
+					Mongodb: &managementv1.UpdateMongoDBServiceParams{MaxQueryLength: new(int32(1024))},
+				},
+			})
+		}()
+		// A failed test must not leave the update running: it logs through t.
+		t.Cleanup(func() {
+			_ = statusTx.Rollback()
+			<-done
+		})
+
+		require.Eventually(t, func() bool {
+			var waiting int
+			err := s.db.QueryRow(
+				"SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()",
+			).Scan(&waiting)
+			return err == nil && waiting > 0
+		}, 5*time.Second, 10*time.Millisecond, "UpdateService never waited for the uncommitted status reports")
+
+		require.NoError(t, statusTx.Commit())
+
+		select {
+		case <-done:
+			require.NoError(t, updateErr)
+		case <-time.After(5 * time.Second):
+			t.Fatal("UpdateService did not return after the status reports were committed")
+		}
+
+		after := serviceAgents(t, s.db.Querier, serviceID)
+		exporter := after[models.MongoDBExporterType]
+		assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String(), exporter.Status)
+		assert.Equal(t, uint16(42011), pointer.GetUint16(exporter.ListenPort))
+		qan := after[models.QANMongoDBProfilerAgentType]
+		assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String(), qan.Status)
+		assert.Equal(t, int32(1024), qan.QANOptions.MaxQueryLength)
+	})
+
 	t.Run("SkipConnectionCheck", func(t *testing.T) {
 		ctx, s, m := setupUpdateService(t)
 		serviceID := addTestMongoDB(ctx, t, s, m)
