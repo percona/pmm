@@ -12,6 +12,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-15743](https://perconadev.atlassian.net/browse/PMM-15743): The **PMM Upgrade** panel is no longer on the **Home** and **Environments Overview** dashboards. To see whether a new version is available, open the **Updates** page. If you saved a copy of either dashboard, delete the **PMM Upgrade** panel from it. To upgrade, see [About PMM Server upgrade](../pmm-upgrade/index.md).
+
 ## ✅ Fixed issues
 
 ## 🔶 Known issues
