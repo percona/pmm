@@ -39,6 +39,7 @@ import (
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/utils/logger"
 )
 
 const (
@@ -326,7 +327,7 @@ func (s *AuthServer) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		if err != nil {
 			s.l.Errorf("Failed to dump request: %v.", err)
 		}
-		s.l.Debugf("Request:\n%s", b)
+		s.l.Debugf("Request:\n%s", logger.RedactHTTPDump(b))
 	}
 
 	err := extractOriginalRequest(req)

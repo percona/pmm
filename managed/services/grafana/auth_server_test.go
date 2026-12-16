@@ -28,6 +28,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/genproto/googleapis/api/annotations"
@@ -80,6 +81,30 @@ func TestHealthCheckRulesMatchTheProto(t *testing.T) {
 			require.True(t, found, "%s serves %s, which the rules map does not name", method, path)
 			assert.Equal(t, none, got, "%s must stay reachable without authentication", path)
 		})
+	}
+}
+
+func TestServeHTTPDebugLogHidesCredentials(t *testing.T) {
+	t.Parallel()
+
+	l, hook := logtest.NewNullLogger()
+	l.SetLevel(logrus.DebugLevel)
+	s := NewAuthServer(nil, nil)
+	s.l = logrus.NewEntry(l)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth_request", nil)
+	req.Header.Set("Authorization", "Bearer glsa_secret")
+	req.Header.Set("Cookie", "pmm_session=session-secret")
+	rw := httptest.NewRecorder()
+	s.ServeHTTP(rw, req)
+
+	require.Equal(t, http.StatusBadRequest, rw.Code)
+	entries := hook.AllEntries()
+	require.NotEmpty(t, entries)
+	assert.Contains(t, entries[0].Message, "Authorization: ***REDACTED***")
+	for _, e := range entries {
+		assert.NotContains(t, e.Message, "glsa_secret")
+		assert.NotContains(t, e.Message, "session-secret")
 	}
 }
 
