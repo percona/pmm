@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-16157](https://perconadev.atlassian.net/browse/PMM-16157): Fixed an issue where opening [Operations for MongoDB](../use/mongodb-operations.md) or one of its pages from the **MongoDB** menu briefly flashed the whole page, as if it had reloaded.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
