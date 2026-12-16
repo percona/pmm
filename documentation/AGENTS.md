@@ -144,7 +144,7 @@ Types in use: `note`, `caution`, `warning`, `hint`, `tip`, `seealso`, `danger`, 
 
 **Code, commands, flags, paths, filenames, environment variables** go in backticks. **UI element names** go in bold and match the interface capitalization exactly: `**Query Analytics > Real-Time**`.
 
-**Images** live in `docs/images/` and are embedded with plain `![alt](../images/name.png)` — no sizing attributes are used anywhere in the corpus. Delete the image when you delete its last reference. Images used only by the root `README.md` live in `api/images/` instead: the API reference sync uploads only Markdown, so they never reach the API docs.
+**Images** live in `docs/images/` and are embedded with plain `![alt](../images/name.png)`, with no sizing attributes. The only exception is release highlights, where screenshots and videos take the `wn-shot` class (and `wn-annotated` for an annotated screenshot) so they fill the content width. Delete the image when you delete its last reference. Images used only by the root `README.md` live in `api/images/` instead: the API reference sync uploads only Markdown, so they never reach the API docs.
 
 **Do not hard-wrap** — not at 80 columns, not at any width. One paragraph is one line. Editors soft-wrap, and a hard wrap makes every later diff touch the whole paragraph.
 
@@ -186,9 +186,9 @@ Every user-facing change gets one release-note entry on the page for the version
 
 Rules for the entry:
 
-- It goes under one of `## 📈 Improvements` (Feature and Improvement tickets), `## ✅ Fixed issues` (Bug tickets) or `## 🔶 Known issues` (a defect you are shipping knowingly). The emoji are part of the heading — match the scaffolded template exactly. Other top-level sections in the template: `## 📋 Release summary`, `## ✨ Release highlights`, `## 🔒 Security updates`, `## 🚀 Ready to upgrade to PMM X.Y.Z`.
+- It goes under `## 📝 Changelog`, in one of `### 📈 Improvements` (Feature and Improvement tickets), `### ✅ Fixed issues` (Bug tickets) or `### 🔶 Known issues` (a defect you are shipping knowingly). The emoji are part of the heading — match the scaffolded template exactly. The other top-level sections are `## ✨ Release highlights`, `## 🔒 Security`, `## ⚠️ Breaking changes` and `## 🚀 Ready to upgrade to PMM X.Y.Z`, after a two-sentence intro.
 - Improvements and fixed issues are a single bullet opening with the linked ticket key: `- [PMM-XXXXX](https://perconadev.atlassian.net/browse/PMM-XXXXX): `.
-- Known issues take a `### Title ([PMM-XXXXX](url))` heading followed by prose — what the reader sees, and what to do about it.
+- A known issue starts with its `[PMM-XXXXX](url): ` link, like other entries, followed by what the reader sees and what to do about it.
 - Write the user-visible effect, not the implementation. If the fix changes something the reader already did, say what they have to redo.
 - Link to the documentation page that covers it, relative from `release-notes/` (`../reference/nomad.md`).
 

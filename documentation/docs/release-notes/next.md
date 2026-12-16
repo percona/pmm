@@ -20,6 +20,16 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 🔶 Known issues
 
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+### 🗓️ Plan ahead
+
+PMM 3.15.0 removes PostgreSQL 14 from PMM Server, which [PMM 3.11.0 deprecated](3.11.0.md#postgresql-14-deprecated-in-pmm-server). Check whether this affects you, so you can prepare before you upgrade to it:
+
+| What's removed | What to do |
+|----------------|------------|
+| PostgreSQL 14 in PMM Server. External PostgreSQL needs version 15 or later. | [Upgrade from PMM 3.9.1 or earlier](../pmm-upgrade/prepare_postgresql_14_removal.md) and [check your external PostgreSQL version](../pmm-upgrade/prepare_postgresql_14_removal.md#external-database) before 3.15.0 |
+
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
 - [New installation](../quickstart/quickstart.md)
