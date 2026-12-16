@@ -68,6 +68,18 @@ describe('PTSummaryDataSource', () => {
     );
   });
 
+  it('shows the partial output and the action error', async () => {
+    startMock.mockResolvedValueOnce('a1');
+    resultMock.mockResolvedValueOnce({
+      value: 'partial out',
+      error: 'signal: killed',
+    });
+
+    await expect(query({ queryType: { type: 'mysql' } })).resolves.toEqual(
+      expected('partial out\n\nsignal: killed')
+    );
+  });
+
   it('shows the message when starting the action fails', async () => {
     startMock.mockRejectedValueOnce(new Error('Service not found'));
 

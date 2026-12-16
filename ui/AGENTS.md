@@ -58,7 +58,7 @@ PMM UI is the top frame and Grafana runs inside its `#grafana-iframe`; the `pmm-
 - Each folder under `ui/apps/pmm-compat/src/plugins/` with a `plugin.json` and a `module.ts(x)` is built as a plugin nested in `pmm-compat-app`, and ships with it.
 - Never change a plugin's `id`: saved dashboards refer to it.
 - Grafana checks an unsigned nested plugin by its own ID, so list every nested ID in `allow_loading_unsigned_plugins` in `build/ansible/roles/grafana/files/grafana.ini`.
-- Import only from `@grafana/*`, and call the PMM API with `fetch` on `/v1/…` paths, not `getBackendSrv()`, which resolves them under `/graph/`.
+- Use Grafana only through its public `@grafana/*` packages, since a nested plugin can't import Grafana's internal `app/…` modules. Call the PMM API with `fetch` on `/v1/…` paths, not `getBackendSrv()`, which resolves them under `/graph/`.
 
 ## Routing
 

@@ -6,8 +6,8 @@ jest.mock('@grafana/runtime', () => ({
     replace: (target: string) =>
       ({
         $node_id: 'node-1',
-        $service_name: 'svc-1',
-        '$service-name': 'mongo-1',
+        $service_name: 'svc-name',
+        $service_id: 'svc-id',
         $custom: 'custom-1',
       })[target],
   }),
@@ -66,10 +66,10 @@ describe('startPTSummaryAction', () => {
   });
 
   it.each([
-    [DatasourceType.mysql, 'pt_mysql_summary', 'svc-1'],
-    [DatasourceType.postgresql, 'pt_postgres_summary', 'svc-1'],
-    [DatasourceType.mongodb, 'pt_mongodb_summary', 'mongo-1'],
-  ])('starts the %s service action', async (type, key, serviceId) => {
+    [DatasourceType.mysql, 'pt_mysql_summary'],
+    [DatasourceType.postgresql, 'pt_postgres_summary'],
+    [DatasourceType.mongodb, 'pt_mongodb_summary'],
+  ])('starts the %s service action for $service_id', async (type, key) => {
     fetchMock.mockResolvedValueOnce(
       ok({ [key]: { action_id: `${type}-action`, pmm_agent_id: 'p1' } })
     );
@@ -82,7 +82,7 @@ describe('startPTSummaryAction', () => {
       expect.objectContaining({
         method: 'POST',
         credentials: 'same-origin',
-        body: JSON.stringify({ [key]: { service_id: serviceId } }),
+        body: JSON.stringify({ [key]: { service_id: 'svc-id' } }),
       })
     );
   });

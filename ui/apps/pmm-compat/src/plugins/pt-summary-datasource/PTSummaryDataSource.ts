@@ -32,7 +32,9 @@ export class PTSummaryDataSource extends DataSourceApi {
 
       const result = await getActionResult(actionId);
 
-      return newDataFrame(result.value ? result.value : result.error);
+      return newDataFrame(
+        [result.value, result.error].filter(Boolean).join('\n\n')
+      );
     } catch (error) {
       return newDataFrame(
         error instanceof Error ? error.message : String(error)

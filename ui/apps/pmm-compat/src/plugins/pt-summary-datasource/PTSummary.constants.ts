@@ -8,9 +8,9 @@ export const ACTION_POLL_ATTEMPTS = 10;
 
 export const DEFAULT_VARIABLE_NAMES: Record<DatasourceType, string> = {
   [DatasourceType.node]: 'node_id',
-  [DatasourceType.mysql]: 'service_name',
-  [DatasourceType.postgresql]: 'service_name',
-  [DatasourceType.mongodb]: 'service-name',
+  [DatasourceType.mysql]: 'service_id',
+  [DatasourceType.postgresql]: 'service_id',
+  [DatasourceType.mongodb]: 'service_id',
 };
 
 export const SERVICE_ACTION_KEYS: Partial<
