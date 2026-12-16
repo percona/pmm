@@ -1200,7 +1200,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "mongodb_mongod_replset_my_state{service_name=~\"$service_name\"}[1m]*0 + on(node_id) group_left(node_id) (max by (node_id) (rate(node_disk_io_time_seconds_total{device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_io_time_seconds_total{device!~\"dm-.+|md.+\"}[5m])))",
+                    "expr": "mongodb_mongod_replset_my_state{service_name=~\"$service_name\"}[1m]*0 + on(node_id) group_left(node_id) clamp_max(max by (node_id) (rate(node_disk_io_time_seconds_total{device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_io_time_seconds_total{device!~\"dm-.+|md.+\"}[5m])),1)",
                     "interval": "$interval",
                     "legendFormat": "{{ node_name }}",
                     "range": true,

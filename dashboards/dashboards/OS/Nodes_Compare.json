@@ -2485,7 +2485,7 @@
                     "steppedLine": false,
                     "targets": [
                         {
-                            "expr": "avg by (node_name,device) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\"}[5m]) or\n(max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[5m]))/100)",
+                            "expr": "clamp_max(avg by (node_name,device) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\"}[5m]) or\n(max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[5m]))/100),1)",
                             "format": "time_series",
                             "interval": "$interval",
                             "intervalFactor": 1,

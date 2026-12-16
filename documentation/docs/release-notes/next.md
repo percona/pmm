@@ -16,6 +16,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-15999](https://perconadev.atlassian.net/browse/PMM-15999): Fixed an issue where **Disk IO Utilization** could show values above 100%, for example 722%, on a busy disk at short time ranges. This happened when a late metric sample counted several seconds of disk busy time in one short interval. Disk IO Utilization now stays between 0% and 100% in [Node Summary](../reference/dashboards/dashboard-node-summary.md), [Disk Details](../reference/dashboards/dashboard-disk-details.md), [Nodes Compare](../reference/dashboards/dashboard-nodes-compare.md), [MongoDB ReplSet Summary](../reference/dashboards/dashboard-mongodb-replset-summary.md) and [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md).
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
