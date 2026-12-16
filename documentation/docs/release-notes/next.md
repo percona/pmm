@@ -16,6 +16,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-15887](https://perconadev.atlassian.net/browse/PMM-15887): Fixed scrape timeouts and constant load on PostgreSQL instances with many databases. PMM measured the size of every database three times, once at each metrics resolution. PMM now measures database sizes only at low resolution, for the [**Top 10 Biggest Databases**](../reference/dashboards/dashboard-postgresql-instance-summary.md#top-10-biggest-databases) panel. It also skips `template0`, `template1` and the administration databases of cloud providers. PMM no longer collects the `pg_database_size_bytes` metric. If your own dashboards or alerts use it, switch them to `pg_custom_database_size_custom_bytes`. For services that an older PMM Client monitors, upgrade that PMM Client as well: until then, it keeps collecting `pg_database_size_bytes` every 10 seconds by default.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
