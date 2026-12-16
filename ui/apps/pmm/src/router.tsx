@@ -53,6 +53,13 @@ import {
 import { ExtensionsPage } from './extensions/ExtensionsPage';
 import { ExtensionsAppRoute } from './extensions/ExtensionsAppRoute';
 import { ExtensionsAppGuard } from './extensions/ExtensionsAppGuard';
+import {
+  AppDetail,
+  Apps,
+  AppsDiscover,
+  AppsEnabled,
+  AppsUpdates,
+} from 'pages/apps';
 
 // Route paths below are relative to the `PMM_NEW_NAV_PATH` parent, while the
 // shared PMM Extensions constants are absolute (the nav and each plugin's `routeBase` need
@@ -193,6 +200,16 @@ const router = createBrowserRouter(
                   path: 'scheduler',
                   element: <AdvisorScheduler />,
                 },
+              ],
+            },
+            {
+              path: 'apps',
+              element: <Apps />,
+              children: [
+                { path: '', element: <AppsDiscover /> },
+                { path: 'enabled', element: <AppsEnabled /> },
+                { path: 'updates', element: <AppsUpdates /> },
+                { path: ':slug', element: <AppDetail /> },
               ],
             },
             // PMM Extensions apps mounted as native routes. Every plugin composes its own

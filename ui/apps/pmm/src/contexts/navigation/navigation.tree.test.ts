@@ -281,11 +281,15 @@ describe('buildNavTree', () => {
     ]);
   });
 
-  it('lists the real apps only, each app with several pages as a group', () => {
+  it('lists the catalog first, then the real apps, each app with several pages as a group', () => {
     const apps = findById(build(), 'apps')?.children;
     const om = findById(apps, 'om');
 
-    expect(ids(apps)).toEqual(['extensions-mysql-backups', 'om']);
+    expect(ids(apps)).toEqual([
+      'apps-catalog',
+      'extensions-mysql-backups',
+      'om',
+    ]);
     expect(ids(om?.children)).toEqual([
       'om-fleet',
       'om-nodes',
@@ -346,7 +350,7 @@ describe('buildNavTree', () => {
     }
   );
 
-  it('drops Apps when no app is available', () => {
+  it('keeps only the catalog under Apps when no app is available', () => {
     const tree = build({
       settings: {
         ...SETTINGS,
@@ -355,7 +359,7 @@ describe('buildNavTree', () => {
       },
     });
 
-    expect(ids(tree)).not.toContain('apps');
+    expect(ids(findById(tree, 'apps')?.children)).toEqual(['apps-catalog']);
   });
 
   describe('once the PMM Extensions app list arrives', () => {
@@ -367,6 +371,7 @@ describe('buildNavTree', () => {
 
       expect(ids(tree)).toContain('extensions-atw');
       expect(ids(apps)).toEqual([
+        'apps-catalog',
         'extensions-mysql-backups',
         'extensions-pg-backups',
         'om',
@@ -387,18 +392,19 @@ describe('buildNavTree', () => {
 
       expect(ids(tree)).not.toContain('extensions-atw');
       expect(ids(findById(tree, 'apps')?.children)).toEqual([
+        'apps-catalog',
         'extensions-mysql-backups',
         'om',
       ]);
     });
 
-    it('drops Apps when the list enables no app and OM is off', () => {
+    it('keeps only the catalog under Apps when the list enables no app and OM is off', () => {
       const tree = build({
         settings: { ...SETTINGS, omEnabled: false },
         extensionsApps: [listedApp({ enabled: false })],
       });
 
-      expect(ids(tree)).not.toContain('apps');
+      expect(ids(findById(tree, 'apps')?.children)).toEqual(['apps-catalog']);
     });
 
     it('withholds the listed apps while PMM Extensions is disabled', () => {
@@ -408,7 +414,10 @@ describe('buildNavTree', () => {
       });
 
       expect(ids(tree)).not.toContain('extensions-atw');
-      expect(ids(findById(tree, 'apps')?.children)).toEqual(['om']);
+      expect(ids(findById(tree, 'apps')?.children)).toEqual([
+        'apps-catalog',
+        'om',
+      ]);
     });
 
     it('highlights a listed app on the pages below it', () => {
@@ -532,6 +541,7 @@ describe('buildNavTree', () => {
     expect(ids(tree)).not.toContain('explore');
     expect(ids(tree)).not.toContain('inventory');
     expect(ids(findById(tree, 'apps')?.children)).toEqual([
+      'apps-catalog',
       'extensions-mysql-backups',
       'om',
     ]);

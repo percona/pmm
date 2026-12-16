@@ -11,6 +11,7 @@ import type { User } from 'types/user.types';
 import {
   METRICS_DRILLDOWN_APP,
   NAV_APPS,
+  NAV_APPS_CATALOG,
   NAV_BACKUPS,
   NAV_DIAGNOSTICS,
   NAV_EXPLORE,
@@ -144,7 +145,10 @@ export const buildNavTree = ({
     analysis.push(NAV_DIAGNOSTICS);
   }
 
-  const apps = extensionsItems.filter((item) => item !== NAV_DIAGNOSTICS);
+  const apps: NavItem[] = [
+    ...(user ? [NAV_APPS_CATALOG] : []),
+    ...extensionsItems.filter((item) => item !== NAV_DIAGNOSTICS),
+  ];
 
   // OM is served by pmm-managed, so it is not gated with PMM Extensions: any
   // signed-in user while the switch is on. Actions inside are admin-only.
