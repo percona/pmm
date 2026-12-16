@@ -16940,6 +16940,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15403">PMM-15403</a>: In PMM HA, you can no longer remove the PMM Client nodes that the <code>pmm-ha</code> chart creates from <strong>Inventory</strong> while their pmm-agent is connected, because this also removed all their services. To remove them, <a href="../install-pmm/install-HA-clustered.html#scale-pmm-server-replicas">scale down with Helm</a>.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14738">PMM-14738</a>: The PMM HA documentation now lists the <a href="../install-pmm/install-HA-clustered.html#supported-scaling-range">supported scaling range</a> of each component and the <a href="../install-pmm/install-HA-clustered.html#scaling-limitations">scaling limitations</a>, such as the odd replica counts that PMM Server and ClickHouse Keeper need.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15948">PMM-15948</a>: You can now open every app that&rsquo;s enabled in <a href="../apps/index.html">PMM Extensions</a> from the <strong>Apps</strong> menu, including new apps from a PMM Extensions update, without upgrading PMM. Apps you disable leave the menu, and if you open one from a bookmark, its page says it&rsquo;s disabled.</li>
+<li><a href="https://perconadev.atlassian.net/browse/PMM-15974">PMM-15974</a>: Scans in <a href="../use/mongodb-operations.html">Operations for MongoDB</a> no longer log in to MongoDB or read the <code>/root/.mongodb_uri</code> file. Scans no longer show the running version of MongoDB 8.1 or later with authentication turned on.</li>
+<li><a href="https://perconadev.atlassian.net/browse/PMM-15683">PMM-15683</a>: Each number setting of Operations for MongoDB now has a range, such as 10 minutes to 1 day for the <a href="../use/mongodb-operations.html#change-the-scan-schedule">scan schedule</a>. If <code>settings.yaml</code> or an environment variable of PMM Extensions sets a value outside its range, PMM Extensions doesn&rsquo;t start, so <a href="#breaking-changes">check these values before you upgrade</a>.</li>
 </ul>
 <h3 id="fixed-issues">✅ Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h3>
 <h4 id="dashboards">Dashboards<a data-markdown-ignore class="headerlink" href="#dashboards" title="Permanent link">&para;</a></h4>
@@ -16956,6 +16958,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15249">PMM-15249</a>: Fixed an issue where MongoDB 8.3 services could send no system metrics, because two network card counters mapped to the same metric name and the whole collection failed. These counters now share one metric, with a <code>metric_field</code> label that names each one.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-16036">PMM-16036</a>: Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. <a href="../advisors/checks/mongodb-non-default-runtime-write-tickets.html"><strong>MongoDB Configuration Write ticket Check</strong></a> no longer warns on default 8.3 settings, and <strong>MongoDB Replication Lag</strong> now shows the lag in seconds.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15641">PMM-15641</a>: Fixed an issue where PMM never collected the WAL file metrics of PostgreSQL, <code>pg_wal_segments</code> and <code>pg_wal_size_bytes</code>, although it treated the <code>wal</code> collector as on by default. The collector stays off by default. To collect these metrics, add <code>wal</code> to <a href="../use/commands/pmm-admin/add.html#turn-collectors-on-or-off"><code>--enable-collectors</code></a>.</li>
+<li><a href="https://perconadev.atlassian.net/browse/PMM-15923">PMM-15923</a>: Fixed an issue where installing Percona Server for MongoDB with <a href="../use/mongodb-operations.html">Operations for MongoDB</a> on an Ubuntu node left the downloaded packages in <code>/var/cache/apt/archives/</code>, whether the install succeeded or rolled back. Packages that earlier installs left there stay until you remove them.</li>
 </ul>
 <h4 id="pmm-server-and-pmm-client">PMM Server and PMM Client<a data-markdown-ignore class="headerlink" href="#pmm-server-and-pmm-client" title="Permanent link">&para;</a></h4>
 <ul>
@@ -17025,6 +17028,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ul>
 <li><strong>Encryption key:</strong> PMM now also encrypts the credentials of your backup storage locations and your Valkey TLS certificates and keys, and you can&rsquo;t downgrade after this upgrade. <a href="../admin/security/data_encryption.html#upgrade-from-pmm-3110-or-earlier">Back up your encryption key file</a> first. In PMM HA, also stop all PMM Server nodes.</li>
 <li><strong>VictoriaMetrics URL:</strong> if you set <code>PMM_VM_URL</code>, <a href="../admin/security/credentials_as_files.html#check-your-environment-variables-before-you-upgrade">check it before you upgrade</a>, so that PMM Server starts.</li>
+<li>
+<p><strong>Operations for MongoDB settings:</strong> if you set them in <code>settings.yaml</code> of PMM Extensions or in <code>EXTENSIONS__OM_INVENTORY__*</code> environment variables, check that each value is in its range. Otherwise, PMM Extensions and all its apps don&rsquo;t start:</p>
+<ul>
+<li><code>SCHEDULE</code>: from 10 minutes to 1 day, in minutes, hours or days</li>
+<li><code>REPO_TIMEOUT</code>: from 2 to 30 seconds</li>
+<li><code>CONNECT_TIMEOUT</code> and <code>POLL_INTERVAL</code>: from 1 to 30 seconds</li>
+<li><code>TASK_TIMEOUT</code>: from 60 to 300 seconds, and at least twice the sum of <code>REPO_TIMEOUT</code> and <code>CONNECT_TIMEOUT</code></li>
+<li><code>MAX_CONCURRENT_PROBES</code>: from 1 to 8</li>
+<li><code>RUN_RETENTION</code>: from 10 to 1000</li>
+<li><code>STALE_RUN_AFTER</code>: longer than <code>TASK_TIMEOUT</code>, up to 86400 seconds</li>
+</ul>
+</li>
 </ul>
 </div>
 <div class="tabbed-block">
@@ -17039,6 +17054,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ul>
 <li><strong>Percona Toolkit summaries:</strong> Viewers now see <strong>Access denied</strong> in the <strong>System Summary</strong> and <strong>Service Summary</strong> panels. To run these summaries, users need the <a href="../admin/roles/index.html">Editor or Admin role</a>.</li>
 <li><strong>Valkey exporter:</strong> it now needs credentials. If you read its metrics yourself, use the <a href="../reference/faq.html#what-are-my-login-credentials-when-i-try-to-connect-to-a-prometheus-exporter">exporter credentials</a>.</li>
+</ul>
+<p><strong>Operations for MongoDB</strong></p>
+<ul>
+<li><strong>Saved settings:</strong> a value you saved in <strong>MongoDB &gt; Operations &gt; Settings</strong> that&rsquo;s now outside its range is ignored. For example, a scan schedule in seconds goes back to the configured schedule, 10 minutes by default. <strong>Period</strong> still offers seconds, but you can&rsquo;t save it.</li>
 </ul>
 <p><strong>PMM Server on Podman</strong></p>
 <ul>
@@ -17097,7 +17116,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 16, 2026 09:12:11 UTC">December 16, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 16, 2026 11:33:07 UTC">December 16, 2026</span>
   </span>
 
     

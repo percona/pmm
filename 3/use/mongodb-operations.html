@@ -5096,22 +5096,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#provide-mongodb-credentials-for-scans" class="md-nav__link">
+  <a href="#how-scans-connect-to-mongodb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Provide MongoDB credentials for scans
+        How scans connect to MongoDB
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Provide MongoDB credentials for scans">
+    <nav class="md-nav" aria-label="How scans connect to MongoDB">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#scan-without-credentials" class="md-nav__link">
+  <a href="#scan-without-connecting-to-mongodb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Scan without credentials
+        Scan without connecting to MongoDB
       
     </span>
   </a>
@@ -5295,6 +5295,17 @@
     <span class="md-ellipsis">
       
         A node shows no data or Needs attention
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scans-use-a-credentials-file-before-pmm-3120" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scans use a credentials file before PMM 3.12.0
       
     </span>
   </a>
@@ -16577,22 +16588,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#provide-mongodb-credentials-for-scans" class="md-nav__link">
+  <a href="#how-scans-connect-to-mongodb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Provide MongoDB credentials for scans
+        How scans connect to MongoDB
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Provide MongoDB credentials for scans">
+    <nav class="md-nav" aria-label="How scans connect to MongoDB">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#scan-without-credentials" class="md-nav__link">
+  <a href="#scan-without-connecting-to-mongodb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Scan without credentials
+        Scan without connecting to MongoDB
       
     </span>
   </a>
@@ -16776,6 +16787,17 @@
     <span class="md-ellipsis">
       
         A node shows no data or Needs attention
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scans-use-a-credentials-file-before-pmm-3120" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scans use a credentials file before PMM 3.12.0
       
     </span>
   </a>
@@ -17167,7 +17189,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Settings</strong>: control how PMM scans your nodes and what it collects.</li>
 </ul>
 <h2 id="prepare-your-nodes">Prepare your nodes<a data-markdown-ignore class="headerlink" href="#prepare-your-nodes" title="Permanent link">&para;</a></h2>
-<p>Before you scan or install on a node, make sure it meets the requirements and, if you want scans to connect to MongoDB, that you&rsquo;ve provided credentials.</p>
+<p>Before you scan or install on a node, make sure that it meets the requirements.</p>
 <h3 id="node-requirements">Node requirements<a data-markdown-ignore class="headerlink" href="#node-requirements" title="Permanent link">&para;</a></h3>
 <p>PMM checks these requirements during scans and reports the results so you can fix issues before you install. <strong>Reported only</strong> means the scan checks and reports the requirement but doesn&rsquo;t block on it. The install enforces it and fails if it isn&rsquo;t met.</p>
 <details class="info">
@@ -17229,37 +17251,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 </details>
-<h3 id="provide-mongodb-credentials-for-scans">Provide MongoDB credentials for scans<a data-markdown-ignore class="headerlink" href="#provide-mongodb-credentials-for-scans" title="Permanent link">&para;</a></h3>
-<p>Scans log in to MongoDB on each node to read the replica set state. They don&rsquo;t use the monitoring credentials that PMM already holds, so provide credentials even for instances that PMM monitors.</p>
-<p class="power-number">To provide credentials:</p>
-<ol>
-<li>Choose a MongoDB user with the <code>clusterMonitor</code> role. You can reuse the PMM monitoring user, which already has this role.</li>
-<li>
-<p>On every node that runs MongoDB, create the <code>.mongodb_uri</code> file in root&rsquo;s home directory (<code>/root/.mongodb_uri</code>), because pmm-agent runs as root. Give the file one line:</p>
-<div class="language-text highlight"><pre><span></span><code>mongodb://&lt;user&gt;:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;
-</code></pre></div>
-<p>Scans read only the user and password from this line and log in to the <code>admin</code> database. Nodes without MongoDB don&rsquo;t need this file.</p>
-</li>
-<li>
-<p>Make the file readable only by root, because it contains a password:</p>
-<div class="language-sh highlight"><pre><span></span><code>chown<span class="w"> </span>root:root<span class="w"> </span>/root/.mongodb_uri
-chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/root/.mongodb_uri
-</code></pre></div>
-</li>
-<li>
-<p>To check the credentials, click <strong>Scan</strong> in the node&rsquo;s row on the <strong>Nodes</strong> page.</p>
-</li>
-<li>
-<p>Go to <strong>MongoDB &gt; Operations &gt; Automations</strong>, select the <strong>Scans</strong> tab, and expand the latest scan:</p>
-<ul>
-<li>If the scan shows <strong>Partial</strong> and the service shows <strong>(no answer)</strong> in red, MongoDB may have rejected the password. To see the error, hover over the service.</li>
-<li>If the scan shows the running version but no replica set state, and no error, check that the file exists.</li>
-</ul>
-</li>
-</ol>
-<h4 id="scan-without-credentials">Scan without credentials<a data-markdown-ignore class="headerlink" href="#scan-without-credentials" title="Permanent link">&para;</a></h4>
-<p>To skip MongoDB login entirely, go to <strong>MongoDB &gt; Operations &gt; Settings &gt; General</strong>, turn off <strong>Connect to MongoDB</strong>, and click <strong>Save</strong>. The change applies to the next scan, without a restart. A scan that starts within about 30 seconds of saving can still use the previous setting.</p>
-<p>With <strong>Connect to MongoDB</strong> off, scans collect only process and OS details and the installed MongoDB version, without connecting to <code>mongod</code>. No credentials needed, but scans won&rsquo;t report replica set state or running version.</p>
+<h3 id="how-scans-connect-to-mongodb">How scans connect to MongoDB<a data-markdown-ignore class="headerlink" href="#how-scans-connect-to-mongodb" title="Permanent link">&para;</a></h3>
+<p>Starting with PMM 3.12.0, scans connect to each <code>mongod</code> without credentials, so you don&rsquo;t need a MongoDB user for them. They read the replica set state with <code>hello</code> and the running version with <code>buildInfo</code>. For earlier versions, see <a href="#provide-mongodb-credentials-for-scans">Scans use a credentials file before PMM 3.12.0</a>.</p>
+<p>On MongoDB 8.1 and later, a server that requires a login answers <code>buildInfo</code> only after one. Because scans no longer log in, they can&rsquo;t show that server&rsquo;s running version.</p>
+<p>To check which services a scan reached, go to <strong>MongoDB &gt; Operations &gt; Automations</strong>, select the <strong>Scans</strong> tab, and expand the latest scan. If the scan shows <strong>Partial</strong> and a service shows <strong>(no answer)</strong> in red, the scan got no answer from that <code>mongod</code>. To see why, hover over the service.</p>
+<h4 id="scan-without-connecting-to-mongodb">Scan without connecting to MongoDB<a data-markdown-ignore class="headerlink" href="#scan-without-connecting-to-mongodb" title="Permanent link">&para;</a></h4>
+<p>To keep scans from connecting to <code>mongod</code>, go to <strong>MongoDB &gt; Operations &gt; Settings &gt; General</strong>, turn off <strong>Connect to MongoDB</strong>, and click <strong>Save</strong>. The change applies to the next scan, without a restart. A scan that starts within about 30 seconds of saving can still use the previous setting.</p>
+<p>With <strong>Connect to MongoDB</strong> off, scans collect only process and OS details and the installed MongoDB version. Scans don&rsquo;t report the replica set state or the running version.</p>
 <h2 id="scan-nodes">Scan nodes<a data-markdown-ignore class="headerlink" href="#scan-nodes" title="Permanent link">&para;</a></h2>
 <p>A scan checks what runs on a node and whether you can install MongoDB on it. Until PMM scans a node, the node shows no data.</p>
 <p>With automatic scans on, PMM scans every node every 10 minutes by default. PMM also scans every node after each restart and when Operations for MongoDB is turned on.</p>
@@ -17420,13 +17418,16 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 <ol>
 <li>Read the reason under the node&rsquo;s status, and fix it on the node.</li>
 <li>If the reason isn&rsquo;t clear, open <strong>MongoDB &gt; Operations &gt; Automations</strong>, select the <strong>Scans</strong> tab, and check the scan errors for the node.</li>
-<li>If a scan shows <strong>Partial</strong>, MongoDB may be rejecting the scan credentials. Check <a href="#a-service-is-failing">the node&rsquo;s service</a>.</li>
+<li>If a scan shows <strong>Partial</strong>, some nodes or services didn&rsquo;t answer. Check <a href="#a-service-is-failing">the node&rsquo;s service</a>.</li>
 </ol>
+<p><a id="provide-mongodb-credentials-for-scans"></a></p>
+<h3 id="scans-use-a-credentials-file-before-pmm-3120">Scans use a credentials file before PMM 3.12.0<a data-markdown-ignore class="headerlink" href="#scans-use-a-credentials-file-before-pmm-3120" title="Permanent link">&para;</a></h3>
+<p>Before PMM 3.12.0, scans log in to MongoDB with the <code>/root/.mongodb_uri</code> file on each MongoDB node, when the file exists. If MongoDB rejects that login, scans of that service fail with an authentication error. To scan without credentials, upgrade to PMM 3.12.0 or later.</p>
 <h3 id="a-service-is-failing">A service is failing<a data-markdown-ignore class="headerlink" href="#a-service-is-failing" title="Permanent link">&para;</a></h3>
 <p class="power-number">If a service shows <strong>Down</strong> or no data on <strong>MongoDB &gt; Operations &gt; Fleet</strong>:</p>
 <ol>
 <li>Select the <strong>Services</strong> tab and find the service.</li>
-<li>Read the reason in the <strong>Collected</strong> column, for example <strong>Database unreachable</strong> or <strong>Database authentication failed</strong>.</li>
+<li>Read the reason in the <strong>Collected</strong> column, for example <strong>Database unreachable</strong> or <strong>Database error</strong>.</li>
 <li>Click the service&rsquo;s status to see the full error and what to do about it.</li>
 </ol>
 <p>A service marked <strong>not running</strong> had no <code>mongod</code> or <code>mongos</code> running when PMM last scanned its node.</p>
@@ -17464,7 +17465,7 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 26, 2026 11:37:30 UTC">November 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 16, 2026 11:33:07 UTC">December 16, 2026</span>
   </span>
 
     
