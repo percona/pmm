@@ -32,7 +32,7 @@ const (
 // createConnection opens and pings a MySQL connection, returning it with the DSN's host:port.
 func createConnection(ctx context.Context, dsn string, files map[string]string, tlsSkipVerify bool) (*sql.DB, string, error) {
 	if files != nil {
-		err := tlshelpers.RegisterMySQLCerts(files, tlsSkipVerify)
+		err := tlshelpers.RegisterMySQLCerts(ctx, files, tlsSkipVerify)
 		if err != nil {
 			return nil, "", fmt.Errorf("failed to register MySQL TLS certificates: %w", err)
 		}

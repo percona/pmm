@@ -443,6 +443,7 @@ func createRTAAgent(q *reform.Querier, service *models.Service, rtaAgentType mod
 		ServiceID:         service.ServiceID,
 		Username:          existingAgent.Username.Reveal(),
 		Password:          existingAgent.Password.Reveal(),
+		VaultPath:         pointer.GetString(existingAgent.VaultPath),
 		TLS:               existingAgent.TLS,
 		TLSSkipVerify:     existingAgent.TLSSkipVerify,
 		MongoDBOptions:    existingAgent.MongoDBOptions,

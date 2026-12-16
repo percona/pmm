@@ -13,7 +13,8 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-// Package secrets resolves PMM Server credentials to files under one canonical directory and reads them.
+// Package secrets resolves PMM Server credentials to files under one canonical directory and reads them, and reads the
+// secrets given as Vault references that PMM Server uses itself.
 package secrets
 
 import (
