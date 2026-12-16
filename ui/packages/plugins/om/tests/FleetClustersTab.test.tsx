@@ -29,7 +29,11 @@ import {
   createMemoryRouter,
 } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FLEET_NOT_COLLECTED, OPERATIONS_DOC_URL } from '../src/constants';
+import {
+  FLEET_NOT_COLLECTED,
+  OPERATIONS_DOC_URL,
+  UNAVAILABLE_PHRASE,
+} from '../src/constants';
 import { FleetClustersTab } from '../src/FleetClustersTab';
 import { cluster, mixedEstate, service, topology } from './fixtures';
 
@@ -229,6 +233,27 @@ describe('FleetClustersTab', () => {
     expect(members[3]).not.toHaveTextContent(/PRIMARY|SECONDARY/);
     expect(
       screen.getByRole('columnheader', { name: 'Member state' })
+    ).toBeInTheDocument();
+  });
+
+  it("says why a cluster's and a primary's lag is a dash, apart from the oplog window's", () => {
+    renderPage();
+
+    expect(
+      within(clusterRows()[0]).getByLabelText(
+        UNAVAILABLE_PHRASE.no_replication_lag
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(clusterRows()[0]).getByRole('button', { name: /expand/i })
+    );
+    const primary = memberRows()[1];
+    expect(primary).toHaveTextContent('PRIMARY');
+    expect(
+      within(primary).getByLabelText(UNAVAILABLE_PHRASE.no_replication_lag)
+    ).toBeInTheDocument();
+    expect(
+      within(primary).getByLabelText(UNAVAILABLE_PHRASE.not_applicable)
     ).toBeInTheDocument();
   });
 
