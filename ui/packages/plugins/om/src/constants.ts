@@ -494,6 +494,7 @@ export const BOOTSTRAP_RUN_COLOR: Record<
 /** An operation's lifecycle status, as a short label: what the Uninstalls tab's chip says. */
 export const OPERATION_STATUS_LABEL: Record<OmOperationStatus, string> = {
   checking: 'Checking',
+  verify_pending: 'Awaiting command',
   awaiting_confirmation: 'Awaiting confirmation',
   queued: 'Queued',
   running: 'Running',
@@ -512,6 +513,7 @@ export const OPERATION_STATUS_COLOR: Record<
   ChipProps['color']
 > = {
   checking: 'info',
+  verify_pending: 'info',
   awaiting_confirmation: 'default',
   queued: 'info',
   running: 'info',

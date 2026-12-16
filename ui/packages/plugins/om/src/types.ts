@@ -869,6 +869,7 @@ export interface OmInventorySetting {
  */
 export type OmOperationStatus =
   | 'checking'
+  | 'verify_pending'
   | 'awaiting_confirmation'
   | 'queued'
   | 'running'
@@ -1048,11 +1049,6 @@ export interface OmProject {
 /** A checking import operation, from `POST /v1/om/clusters:import`. */
 export interface OmTriggerImportResponse {
   operation_id: string;
-  /**
-   * The mongosh createUser command to run, for the show-a-command route. Carries the automation user's
-   * generated password, so it is returned only here; unset for the admin-credential route.
-   */
-  show_command?: string | null;
 }
 
 /**
@@ -1101,4 +1097,9 @@ export interface OmImportReport {
   /** Whether the replica set is ready and the import can be confirmed. */
   ready: boolean;
   members: OmImportReportMember[];
+  /**
+   * The mongosh createUser command to run for the show-a-command route, carrying the automation user's
+   * generated password, served only while the operation is verify_pending once the checks pass.
+   */
+  show_command?: string | null;
 }

@@ -132,14 +132,15 @@ func ImportKind() OperationKind {
 			}
 			return resources
 		},
-		Steps:          importSteps,
-		OnEnterRunning: importOnEnterRunning,
-		OnSucceeded:    importOnSucceeded,
-		OnTerminal:     importOnTerminal,
-		CheckSet:       importCheckSet,
-		SealPlan:       importSealPlan,
-		Subjects:       importSubjects,
-		RequiresVerify: importRequiresVerify,
+		Steps:           importSteps,
+		OnVerifyPending: importMintAutomationSecret,
+		OnEnterRunning:  importOnEnterRunning,
+		OnSucceeded:     importOnSucceeded,
+		OnTerminal:      importOnTerminal,
+		CheckSet:        importCheckSet,
+		SealPlan:        importSealPlan,
+		Subjects:        importSubjects,
+		RequiresVerify:  importRequiresVerify,
 	}
 }
 

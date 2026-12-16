@@ -1978,6 +1978,14 @@ END $$`,
 		// so the driver judges a member only on a reading collected after it, never one from before the fix.
 		`ALTER TABLE om_operations ADD COLUMN rescan_requested_at TIMESTAMPTZ`,
 	},
+	{
+		// Operations for MongoDB (PMM-16016): an import holds in verify_pending once its checks pass,
+		// while the operator runs the shown createUser command, before it can be confirmed.
+		`ALTER TABLE om_operations DROP CONSTRAINT om_operations_status_check`,
+		`ALTER TABLE om_operations ADD CONSTRAINT om_operations_status_check CHECK (status IN (
+  'checking', 'verify_pending', 'awaiting_confirmation', 'queued', 'running', 'cancelling',
+  'succeeded', 'failed', 'cancelled', 'rolled_back', 'abandoned', 'external'))`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

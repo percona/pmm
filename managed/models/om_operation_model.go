@@ -30,6 +30,7 @@ type OmOperationStatus string
 // Operation statuses; external is a non-driver lock hold a PMM backup writer uses, never the driver.
 const (
 	OmOperationChecking             = OmOperationStatus("checking")
+	OmOperationVerifyPending        = OmOperationStatus("verify_pending")
 	OmOperationAwaitingConfirmation = OmOperationStatus("awaiting_confirmation")
 	OmOperationQueued               = OmOperationStatus("queued")
 	OmOperationRunning              = OmOperationStatus("running")

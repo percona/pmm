@@ -113,6 +113,65 @@ func TestGetImportReportIsNotReadyWhileChecking(t *testing.T) {
 	assert.False(t, resp.Report.Ready, "a checking import is not yet ready to confirm")
 }
 
+func insertShowCommandImportOp(t *testing.T, db *reform.DB, st models.OmOperationStatus) *models.OmOperation {
+	t.Helper()
+	params, err := json.Marshal(importParams{
+		Route: importRouteShowCommand, Origin: importOriginImported,
+		ReplicaSetName: "rs0", ReplicaSetID: uuid.New().String(), ClusterID: uuid.New().String(),
+		Members: []importMember{{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0}},
+	})
+	require.NoError(t, err)
+	op := &models.OmOperation{
+		ID: uuid.New().String(), Kind: importKind, KindVersion: 1,
+		Status: st, Version: 1, ParamsRevision: 1,
+		Trigger: models.OmTriggerUser, Principal: []byte(`{}`), Params: params, ErrorFields: []byte("{}"),
+	}
+	require.NoError(t, db.Insert(op))
+	return op
+}
+
+func TestGetImportReportServesTheCommandOnlyWhileVerifyPending(t *testing.T) {
+	db := lockTestDB(t)
+	svc := importReportService(t, db)
+
+	t.Run("verify_pending serves the minted createUser command", func(t *testing.T) {
+		op := insertShowCommandImportOp(t, db, models.OmOperationVerifyPending)
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return importMintAutomationSecret(tx, op)
+		}))
+
+		resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
+		require.NoError(t, err)
+		require.NotNil(t, resp.Report.ShowCommand)
+		assert.Contains(t, *resp.Report.ShowCommand, automationUsername)
+	})
+
+	t.Run("an awaiting-confirmation import serves no command", func(t *testing.T) {
+		op := insertShowCommandImportOp(t, db, models.OmOperationAwaitingConfirmation)
+		resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
+		require.NoError(t, err)
+		assert.Nil(t, resp.Report.ShowCommand, "the command is served only while verify_pending")
+	})
+}
+
+func TestImportMintAutomationSecretIsIdempotent(t *testing.T) {
+	db := lockTestDB(t)
+	op := insertShowCommandImportOp(t, db, models.OmOperationVerifyPending)
+	mint := func() {
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return importMintAutomationSecret(tx, op)
+		}))
+	}
+	mint()
+	mint()
+
+	var secrets int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(*) FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND generation = $3",
+		op.ID, importSecretAutomation, models.OmSecretPending).Scan(&secrets))
+	assert.Equal(t, 1, secrets, "a resume back through verify_pending mints no second secret")
+}
+
 func TestGetImportReportRefusesANonImportOperation(t *testing.T) {
 	db := lockTestDB(t)
 	svc := importReportService(t, db)

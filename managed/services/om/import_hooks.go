@@ -128,8 +128,31 @@ func automationPasswordForRoute(tx *reform.TX, op *models.OmOperation, params im
 	return password, nil
 }
 
-// operationScopedAutomationPassword reads the password the trigger generated and stored operation-scoped
-// for the show-a-command route, the one the shown command set on the database.
+// importMintAutomationSecret stores a pending operation-scoped automation password once the import
+// reaches verify_pending, so the credential exists only after the gate passed; idempotent on resume.
+func importMintAutomationSecret(tx *reform.TX, op *models.OmOperation) error {
+	if importParamsOf(op).Route != importRouteShowCommand {
+		return nil
+	}
+	var secretID string
+	err := tx.QueryRow(
+		"SELECT id FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND cluster_id IS NULL AND generation = $3",
+		op.ID, importSecretAutomation, models.OmSecretPending).Scan(&secretID)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, reform.ErrNoRows) {
+		return status.Errorf(codes.Internal, "failed to check the import automation secret: %s", err)
+	}
+	password, err := newRandomPassword()
+	if err != nil {
+		return status.Errorf(codes.Internal, "failed to generate the automation password: %s", err)
+	}
+	return storeImportAutomationSecret(tx, op.ID, password)
+}
+
+// operationScopedAutomationPassword reads the password minted when the import reached verify_pending and
+// stored operation-scoped for the show-a-command route, the one the shown command set on the database.
 func operationScopedAutomationPassword(q *reform.Querier, operationID string) (string, error) {
 	var secretID string
 	err := q.QueryRow(

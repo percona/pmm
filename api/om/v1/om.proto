@@ -1072,15 +1072,13 @@ message TriggerImportRequest {
   string project_id = 8;
 }
 
-// TriggerImportResponse acknowledges a checking import operation, before any credential is used.
+// TriggerImportResponse acknowledges a checking import operation, before any credential is minted.
 message TriggerImportResponse {
-  // The import operation's id. Poll GetOperation for its progress.
+  // The import operation's id, polled via GetOperation, with the show-a-command route's createUser
+  // command served by GetImportReport once the checks pass.
   string operation_id = 1;
-  // The mongosh createUser command to run on the database, for the show-a-command route (no admin
-  // credential given). It carries the automation user's PMM-generated password, so it is returned
-  // only here, never read back; run it on the primary, then PMM verifies the user before confirming.
-  // Unset for the admin-credential route.
-  optional string show_command = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  reserved 2;
+  reserved "show_command";
 }
 
 // TriggerReleaseRequest asks to release one managed cluster back to monitored.
@@ -1206,6 +1204,9 @@ message ImportReport {
   bool ready = 7;
   // Each member PMM discovered in the replica set.
   repeated ImportReportMember members = 8;
+  // The mongosh createUser command for the show-a-command route; set only while the operation is
+  // verify_pending, with the automation user's generated password.
+  optional string show_command = 9 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
 // ImportReportMember is one member in an import review report: the member PMM discovered and whether PMM

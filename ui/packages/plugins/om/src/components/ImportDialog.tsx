@@ -93,16 +93,8 @@ const MemberRow = ({ member }: { member: OmImportReportMember }) => (
 );
 
 /**
- * The wizard that imports a monitored replica set as a managed cluster.
- *
- * It follows the import lifecycle on either credential route. With administrator credentials PMM creates
- * its automation user itself; with show-a-command PMM generates the user's password, shows the mongosh
- * createUser command for the operator to run, and verifies it ran before the import can be confirmed. The
- * operator reviews the discovered members and confirms (no typed phrase - import restarts no member and
- * changes no data); then the dialog watches the import to a result. When the import is blocked because a
- * member's pmm-agent cannot become root, the dialog shows the sudoers drop-in to run and a re-check that
- * re-probes the host and retries. Credentials and the shown command are sent or returned once and never
- * read back. Dismissing before the run cancels the operation so it does not hold the seed.
+ * The wizard that imports a monitored replica set as a managed cluster, on either credential route:
+ * admin-credential, or show-a-command where PMM checks the agents first, then shows a createUser to verify.
  */
 export const ImportDialog = ({
   seedServiceId,
@@ -117,7 +109,6 @@ export const ImportDialog = ({
   const resume = useResumeOperation();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [route, setRoute] = useState<ImportRoute>('admin_creds');
-  const [command, setCommand] = useState<string | null>(null);
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [authSource, setAuthSource] = useState('admin');
@@ -144,6 +135,7 @@ export const ImportDialog = ({
   const status = operation?.status;
   const beforeTrigger = operationId === null;
   const awaiting = status === 'awaiting_confirmation';
+  const verifyPending = status === 'verify_pending';
   const running =
     status === 'running' || status === 'queued' || status === 'cancelling';
   const terminal =
@@ -152,7 +144,8 @@ export const ImportDialog = ({
     status === 'cancelled' ||
     status === 'rolled_back' ||
     status === 'abandoned';
-  const scanning = !beforeTrigger && !awaiting && !running && !terminal;
+  const scanning =
+    !beforeTrigger && !awaiting && !verifyPending && !running && !terminal;
 
   const elevationBlocked =
     status === 'failed' &&
@@ -176,6 +169,7 @@ export const ImportDialog = ({
 
   const reportEnabled =
     status === 'checking' ||
+    verifyPending ||
     status === 'awaiting_confirmation' ||
     elevationBlocked;
   const { data: report } = useImportReport(
@@ -184,11 +178,13 @@ export const ImportDialog = ({
     operation?.version
   );
   const blockedMembers = report?.members.filter(needsElevation) ?? [];
+  // Served only while verify_pending, once the elevation checks pass: no credential is minted,
+  // and no command shown, for a member whose pmm-agent cannot elevate.
+  const command = report?.show_command ?? null;
 
   const startImport = (body: OmTriggerImportRequest) => {
     trigger.mutate(body, {
       onSuccess: (response) => {
-        setCommand(response.show_command ?? null);
         setOperationId(response.operation_id);
       },
     });
@@ -318,11 +314,12 @@ export const ImportDialog = ({
           </Stack>
         )}
 
-        {command && (scanning || awaiting) && (
+        {verifyPending && command && (
           <Stack spacing={1} sx={{ mb: 2 }}>
             <Typography variant="body2">
-              Run this on the replica set's primary as an administrator, then
-              PMM verifies it. It is shown only once.
+              The members&apos; agents can manage the cluster. Run this on the
+              replica set&apos;s primary as an administrator; PMM verifies it
+              ran and then continues. It is shown only once.
             </Typography>
             <TextField
               value={command}
@@ -355,6 +352,7 @@ export const ImportDialog = ({
                 },
               }}
             />
+            <LinearProgress />
           </Stack>
         )}
 
@@ -369,7 +367,7 @@ export const ImportDialog = ({
           <Stack spacing={1}>
             <Typography variant="body2">
               {route === 'show_command'
-                ? 'Waiting for the command to run. PMM is verifying…'
+                ? "Checking the members' agents…"
                 : 'Scanning the replica set…'}
             </Typography>
             <LinearProgress />
