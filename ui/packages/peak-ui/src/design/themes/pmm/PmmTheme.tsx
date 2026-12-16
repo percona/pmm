@@ -109,7 +109,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiInputBase: {
         styleOverrides: {
-          root: { fontSize: '0.875rem' },
+          root: { fontSize: '0.875rem', lineHeight: '1.5' },
         },
       },
       MuiButton: {
@@ -129,7 +129,10 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       MuiTabs: {
         styleOverrides: {
           root: {
-            '.MuiButtonBase-root': { fontSize: '0.8125rem' },
+            '.MuiButtonBase-root': {
+              fontSize: '0.8125rem',
+              lineHeight: '1.2308',
+            },
           },
         },
       },
