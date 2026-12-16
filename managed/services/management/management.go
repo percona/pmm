@@ -136,6 +136,10 @@ func isPushMode(variant managementv1.MetricsMode) bool {
 
 // Automatically pick metrics mode.
 func supportedMetricsMode(q *reform.Querier, metricsMode managementv1.MetricsMode, pmmAgentID string) (managementv1.MetricsMode, error) {
+	if metricsMode == managementv1.MetricsMode_METRICS_MODE_PULL {
+		return metricsMode, nil
+	}
+
 	onPMMServer, err := models.RunsOnPMMServerNode(q, pmmAgentID)
 	if err != nil {
 		return metricsMode, err

@@ -1764,8 +1764,8 @@ func RunsOnPMMServerNode(q *reform.Querier, pmmAgentID string) (bool, error) {
 	return node.NodeID == defaultPMMServerNodeID || node.IsPMMServerNode, nil
 }
 
-// checkPushMetricsAllowed refuses push metrics mode for an exporter of a pmm-agent on a PMM Server Node:
-// PMM Server scrapes those exporters itself, and its own pmm-agent has no vmagent that would collect pushed metrics.
+// checkPushMetricsAllowed refuses push metrics mode for an exporter of a pmm-agent on a PMM Server Node,
+// as PMM Server collects the metrics of exporters on its own Nodes by pulling them.
 func checkPushMetricsAllowed(q *reform.Querier, agentType AgentType, pmmAgentID string, pushMetrics bool) error {
 	// With an external VictoriaMetrics, PMM Server's pmm-agent runs a vmagent which pushes the scraped metrics.
 	if !pushMetrics || agentType == VMAgentType {

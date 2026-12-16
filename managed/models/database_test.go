@@ -28,8 +28,6 @@ import (
 	"github.com/lib/pq/pqerror"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gopkg.in/reform.v1"
-	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
@@ -609,76 +607,73 @@ func TestDatabaseMigrations(t *testing.T) {
 		t.Cleanup(func() {
 			assert.NoError(t, sqlDB.Close())
 		})
-		q := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)).Querier
 
-		push := models.ExporterOptions{PushMetrics: true, DisabledCollectors: []string{"textfile"}}
-		for _, str := range []reform.Struct{
-			// the Node of a PMM Server installed before Nodes had the is_pmm_server_node flag
-			&models.Node{NodeID: "pmm-server", NodeType: models.ContainerNodeType, NodeName: "pmm-server"},
-			&models.Node{NodeID: "ha-2", NodeType: models.ContainerNodeType, NodeName: "pmm-server-ha-2", IsPMMServerNode: true},
-			&models.Node{NodeID: "client", NodeType: models.GenericNodeType, NodeName: "client"},
-			&models.Agent{AgentID: "pmm-server", AgentType: models.PMMAgentType, RunsOnNodeID: new("pmm-server")},
-			&models.Agent{AgentID: "ha-2-pmm-agent", AgentType: models.PMMAgentType, RunsOnNodeID: new("ha-2")},
-			&models.Agent{AgentID: "client-pmm-agent", AgentType: models.PMMAgentType, RunsOnNodeID: new("client")},
-			&models.Agent{
-				AgentID:         "server-node-exporter",
-				AgentType:       models.NodeExporterType,
-				PMMAgentID:      new("pmm-server"),
-				NodeID:          new("pmm-server"),
-				ExporterOptions: push,
-			},
-			&models.Agent{
-				AgentID:         "ha-2-node-exporter",
-				AgentType:       models.NodeExporterType,
-				PMMAgentID:      new("ha-2-pmm-agent"),
-				NodeID:          new("ha-2"),
-				ExporterOptions: push,
-			},
-			&models.Agent{
-				AgentID:         "server-external-exporter",
-				AgentType:       models.ExternalExporterType,
-				PMMAgentID:      new("pmm-server"),
-				NodeID:          new("pmm-server"),
-				ExporterOptions: push,
-			},
-			&models.Agent{
-				AgentID:         "server-vmagent",
-				AgentType:       models.VMAgentType,
-				PMMAgentID:      new("pmm-server"),
-				NodeID:          new("pmm-server"),
-				ExporterOptions: push,
-			},
-			&models.Agent{
-				AgentID:         "client-node-exporter",
-				AgentType:       models.NodeExporterType,
-				PMMAgentID:      new("client-pmm-agent"),
-				NodeID:          new("client"),
-				ExporterOptions: push,
-			},
-		} {
-			require.NoError(t, q.Insert(str))
-		}
+		now := models.Now()
+
+		// pmm-server is the Node of a PMM Server installed before Nodes had the is_pmm_server_node flag.
+		_, err := sqlDB.ExecContext(
+			t.Context(),
+			`INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, is_pmm_server_node, created_at, updated_at)
+			VALUES
+			('pmm-server', 'container', 'pmm-server', '', '', '', '127.0.0.1', false, $1, $1),
+			('ha-2', 'container', 'pmm-server-ha-2', '', '', '', '127.0.0.1', true, $1, $1),
+			('client', 'generic', 'client', '', '', '', '10.0.0.1', false, $1, $1)`,
+			now,
+		)
+		require.NoError(t, err)
+
+		_, err = sqlDB.ExecContext(
+			t.Context(),
+			`INSERT INTO services (service_id, service_type, service_name, node_id, environment, cluster, replication_set, address, port, socket, external_group, created_at, updated_at)
+			VALUES ('external', 'external', 'external', 'pmm-server', '', '', '', NULL, NULL, NULL, 'external', $1, $1)`,
+			now,
+		)
+		require.NoError(t, err)
+
+		_, err = sqlDB.ExecContext(
+			t.Context(),
+			`INSERT INTO agents (agent_id, agent_type, runs_on_node_id, pmm_agent_id, node_id, service_id, disabled, status, created_at, updated_at, tls, tls_skip_verify, qan_options, mysql_options, aws_options, exporter_options)
+			VALUES
+			('pmm-server', 'pmm-agent', 'pmm-server', NULL, NULL, NULL, false, '', $1, $1, false, false, '{}', '{}', '{}', '{}'),
+			('ha-2-pmm-agent', 'pmm-agent', 'ha-2', NULL, NULL, NULL, false, '', $1, $1, false, false, '{}', '{}', '{}', '{}'),
+			('client-pmm-agent', 'pmm-agent', 'client', NULL, NULL, NULL, false, '', $1, $1, false, false, '{}', '{}', '{}', '{}'),
+			('server-node-exporter', 'node_exporter', NULL, 'pmm-server', 'pmm-server', NULL, false, '', $1, $1, false, false, '{}', '{}', '{}', $2),
+			('ha-2-node-exporter', 'node_exporter', NULL, 'ha-2-pmm-agent', 'ha-2', NULL, false, '', $1, $1, false, false, '{}', '{}', '{}', $2),
+			('server-external-exporter', 'external-exporter', NULL, 'pmm-server', NULL, 'external', false, '', $1, $1, false, false, '{}', '{}', '{}', $2),
+			('server-vmagent', 'vmagent', NULL, 'pmm-server', 'pmm-server', NULL, false, '', $1, $1, false, false, '{}', '{}', '{}', $2),
+			('client-node-exporter', 'node_exporter', NULL, 'client-pmm-agent', 'client', NULL, false, '', $1, $1, false, false, '{}', '{}', '{}', $2)`,
+			now, `{"push_metrics": true, "disabled_collectors": ["textfile"]}`,
+		)
+		require.NoError(t, err)
 
 		testdb.SetupDB(t, sqlDB, models.SkipFixtures, new(132))
 
-		for agentID, expectedPush := range map[string]bool{
-			"server-node-exporter":     false,
-			"ha-2-node-exporter":       false,
-			"server-external-exporter": false,
-			"server-vmagent":           true,
-			"client-node-exporter":     true,
+		for agentID, expectedPush := range map[string]string{
+			"server-node-exporter":     "false",
+			"ha-2-node-exporter":       "false",
+			"server-external-exporter": "false",
+			"server-vmagent":           "true",
+			"client-node-exporter":     "true",
 		} {
-			agent, err := models.FindAgentByID(q, agentID)
-			require.NoError(t, err)
-			assert.Equal(t, expectedPush, agent.ExporterOptions.PushMetrics, agentID)
-			assert.Equal(t, []string{"textfile"}, []string(agent.ExporterOptions.DisabledCollectors), agentID)
+			var push, disabledCollectors string
+			err = sqlDB.QueryRowContext(
+				t.Context(),
+				`SELECT exporter_options ->> 'push_metrics', exporter_options ->> 'disabled_collectors' FROM agents WHERE agent_id = $1`, agentID,
+			).Scan(&push, &disabledCollectors)
+			require.NoError(t, err, agentID)
+			assert.Equal(t, expectedPush, push, agentID)
+			assert.JSONEq(t, `["textfile"]`, disabledCollectors, agentID)
 		}
 
-		// a pull mode external exporter is scraped on its Node and has no pmm-agent
-		external, err := models.FindAgentByID(q, "server-external-exporter")
+		// A pull mode external exporter is scraped on its Node and has no pmm-agent.
+		var runsOnNodeID, pmmAgentID sql.NullString
+		err = sqlDB.QueryRowContext(
+			t.Context(),
+			`SELECT runs_on_node_id, pmm_agent_id FROM agents WHERE agent_id = 'server-external-exporter'`,
+		).Scan(&runsOnNodeID, &pmmAgentID)
 		require.NoError(t, err)
-		assert.Equal(t, new("pmm-server"), external.RunsOnNodeID)
-		assert.Nil(t, external.PMMAgentID)
+		assert.Equal(t, sql.NullString{String: "pmm-server", Valid: true}, runsOnNodeID)
+		assert.False(t, pmmAgentID.Valid)
 	})
 }
 

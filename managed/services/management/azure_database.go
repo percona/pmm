@@ -204,11 +204,6 @@ func (s *ManagementService) AddAzureDatabase(ctx context.Context, req *managemen
 	if err != nil {
 		return nil, err
 	}
-	// As for RDS: PMM Server's own pmm-agent is scraped, others push, since HA scrapes no pull-mode Agents.
-	metricsMode, err := supportedMetricsMode(s.db.WithContext(ctx), managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED, pmmAgentID)
-	if err != nil {
-		return nil, err
-	}
 
 	// tweak according to API docs
 	if req.NodeName == "" {
@@ -246,6 +241,12 @@ func (s *ManagementService) AddAzureDatabase(ctx context.Context, req *managemen
 	}
 
 	e := s.db.InTransaction(func(tx *reform.TX) error {
+		// As for RDS: a pmm-agent on a PMM Server Node is scraped, others push, since HA scrapes no pull-mode Agents.
+		metricsMode, err := supportedMetricsMode(tx.Querier, managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED, pmmAgentID)
+		if err != nil {
+			return err
+		}
+
 		// add Remote Azure Database Node
 		node, err := models.CreateNode(tx.Querier, models.RemoteAzureDatabaseNodeType, &models.CreateNodeParams{
 			NodeName:     req.NodeName,
