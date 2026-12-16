@@ -4,13 +4,15 @@
 
 ## Mountpoint Usage
 
-Shows the percentage of disk space utilization for every mountpoint defined on the system. The value matches the `Use%` column of `df`: space the filesystem reserves for the root user counts as used, so a mountpoint shows 100% when applications can no longer write to it. Having mountpoints close to 100% space utilization is not good because of the risk of a "disk full" error that can block services or cause a system crash.
+Shows the percentage of disk space used on every mountpoint, the same as the `Use%` column of `df`. Space reserved for the root user counts as used, so a mountpoint shows 100% when applications can no longer write to it. A full disk can block services or crash the system.
 
 If a mountpoint is close to 100%, consider removing unused files or expanding the space allocated to the mountpoint.
 
+The disk space panels don't include temporary and virtual filesystems, such as `tmpfs`, `overlay` and `squashfs`.
+
 ## Mountpoint
 
-Shows disk space usage for the specified mountpoint. Disk space is displayed in gigabytes (GB) for easier interpretation.
+Shows disk space usage for the specified mountpoint. Disk space is shown in bytes, scaled to KiB, MiB, GiB or TiB.
 
 **Used** is the amount of space used.
 
@@ -18,13 +20,11 @@ Shows disk space usage for the specified mountpoint. Disk space is displayed in 
 
 **Total** is the total disk space allocated to the mountpoint.
 
-Having *Free* close to zero is not good because of the risk of a "disk full" error that can block services or cause a system crash.
-
-If Free is close to zero, consider removing unused files or expanding the space allocated to the mountpoint.
+If **Free** is close to 0 B, remove unused files or expand the mountpoint. A full disk can block services or crash the system.
 
 ## Disk Latency
 
-Shows average latency for read and write IO operations. Higher than typical latency for highly loaded storage indicates saturation (overload) and is a frequent cause of performance problems. Higher than normal latency can also indicate internal storage problems.
+Shows average latency for read and write IO operations, per operation across all selected devices. On heavily loaded storage, higher than typical latency means saturation, a frequent cause of performance problems. It can also mean an internal storage problem.
 
 ## Disk Operations
 
@@ -40,12 +40,12 @@ Shows how much disk was loaded for reads or writes as the average number of outs
 
 ## Disk IO Utilization
 
-Shows disk utilization as the percentage of time when there was at least one IO request in flight. It is designed to match utilization available in the iostat tool. When more than one device is selected, the panel shows the busiest device. It is not a very good measure of true IO capacity utilization. Consider looking at the **Disk Latency** and **Disk Load** panels instead.
+Shows the percentage of time when at least one IO request was in flight, the same value as `%util` in `iostat`. When more than one device is selected, it shows the busiest device. This isn't a good measure of true IO capacity, so check the **Disk Latency** and **Disk Load** panels instead.
 
 ## Avg Disks Operations Merge Ratio
 
-Shows how effectively the operating system is able to merge logical IO requests into physical requests. This is a good measure of IO locality, which can be used for workload characterization.
+Shows how effectively the operating system is able to merge logical IO requests into physical requests. This is a good measure of IO locality, which can be used for workload characterization. When more than one device is selected, it shows the ratio across them.
 
 ## Disk IO Size
 
-Shows the average size of a single disk operation.
+Shows the average size of a single disk operation. When more than one device is selected, it shows the average across them.

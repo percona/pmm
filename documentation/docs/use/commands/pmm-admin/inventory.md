@@ -402,7 +402,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-ca-file` | All | Path to the TLS CA certificate file. |
     | `--tls-cert-file` | All | Path to the TLS certificate file. |
     | `--tls-key-file` | All | Path to the TLS key file. |
-    | `--disable-collectors` | `postgres-exporter` | Comma-separated list of collectors to turn off. |
+    | `--disable-collectors` | `postgres-exporter` | Comma-separated list of collectors to turn off. To turn on collectors that are off by default, use [`pmm-admin update postgresql --enable-collectors`](update.md). |
     | `--expose-exporter` | `postgres-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `postgres-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--auto-discovery-limit` | `postgres-exporter` | If the instance has more databases than this, the exporter stops discovering databases automatically. |
