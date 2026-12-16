@@ -93,6 +93,9 @@ export const initialize = () => {
 
   messenger.sendMessage({ type: 'MESSENGER_READY' });
 
+  // PROTOTYPE: restyle Grafana with the PMM theme from the first render, before PMM UI asks.
+  changeTheme((config?.theme2?.colors?.mode ?? 'light') as ColorMode);
+
   updateBodyClassByLocation(window.location);
   applyCustomStyles();
   adjustToolbar();
