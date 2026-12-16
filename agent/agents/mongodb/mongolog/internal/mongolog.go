@@ -91,7 +91,7 @@ func (l *Mongolog) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	logsPath, err := getLogFilePath(ctx, client)
+	logsPath, quiet, err := getLogSettings(ctx, client)
 	if err != nil {
 		return err
 	}
@@ -104,6 +104,10 @@ func (l *Mongolog) Start(ctx context.Context) error {
 	reader, err := filereader.NewContinuousFileReader(logsPathWithPrefix, l.logger)
 	if err != nil {
 		return err
+	}
+	if quiet {
+		l.logger.Warn("mongod runs with systemLog.quiet and doesn't log closed connections: " +
+			"Query Analytics may show no user for queries from connections that stay idle for a long time.")
 	}
 
 	// create aggregator which collects documents and aggregates them into qan report
@@ -238,13 +242,31 @@ func createSession(ctx context.Context, dsn string, agentID string) (*mongo.Clie
 	return client, nil
 }
 
-func getLogFilePath(ctx context.Context, client *mongo.Client) (string, error) {
+// getLogSettings returns the mongod log file path and whether mongod runs with systemLog.quiet.
+func getLogSettings(ctx context.Context, client *mongo.Client) (string, bool, error) {
 	var result bson.M
 	err := client.Database("admin").RunCommand(ctx, bson.M{"getCmdLineOpts": 1}).Decode(&result)
 	if err != nil {
-		return "", fmt.Errorf("failed to run command getCmdLineOpts %w", err)
+		return "", false, fmt.Errorf("failed to run command getCmdLineOpts %w", err)
 	}
 
+	logPath, err := logFilePath(result)
+	if err != nil {
+		return "", false, err
+	}
+
+	return logPath, quietLogging(result), nil
+}
+
+// quietLogging reports whether getCmdLineOpts output has systemLog.quiet set, which covers both --quiet and the config file.
+func quietLogging(result bson.M) bool {
+	parsed, _ := result["parsed"].(bson.M)
+	systemLog, _ := parsed["systemLog"].(bson.M)
+	quiet, _ := systemLog["quiet"].(bool)
+	return quiet
+}
+
+func logFilePath(result bson.M) (string, error) {
 	if parsed, ok := result["parsed"].(bson.M); ok {
 		if systemLog, ok := parsed["systemLog"].(bson.M); ok {
 			if logPath, ok := systemLog["path"].(string); ok {
