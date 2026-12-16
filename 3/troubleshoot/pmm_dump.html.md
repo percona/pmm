@@ -26,10 +26,10 @@ If you cannot see the **PMM Dump** option under **Help > Help Center** or receiv
 
 The **dump.tar.gz** dump file is a .TAR archive compressed via Gzip. Here’s what’s inside the folders it contains:
 
-- **meta.json**: metadata about the data dump
+- **meta.json**: metadata about the data dump, including the options it was created with. Tokens, cookies and passwords are masked.
 - **vm**: Victoria Metrics data chunks in native VM format, organized by timeframe
 - **ch**: Query Analytics (QAN) data stored in ClickHouse format, organized by row count
-- **log.json**: logs detailing the export and archive creation process. Passwords and credentials are automatically masked.
+- **log.json**: logs detailing the export and archive creation process. Passwords, including those in the ClickHouse and VictoriaMetrics addresses, are masked.
 
 ## Create a data dump
 

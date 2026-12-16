@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
+        <meta name="description" content="You can monitor Amazon RDS instances with PMM without installing PMM Client on the database host. Give PMM an IAM user access key or an IAM role, and PMM finds the RDS instances you can monitor so you can add them from the PMM web interface.">
       
       
         <meta name="author" content="Percona LLC">
@@ -2704,9 +2704,20 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="mongodb.html" class="md-nav__link">
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
         
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4_4_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4_4_1_3" id="__nav_5_4_4_1_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -2720,7 +2731,79 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_4_4_1_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4_4_1_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    MongoDB
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="mongodb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect MongoDB
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="mongodb-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitor Percona Search for MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2906,10 +2989,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#required-settings" class="md-nav__link">
+  <a href="#prepare-pmm-server-and-your-rds-instances" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Required settings
+        Prepare PMM Server and your RDS instances
       
     </span>
   </a>
@@ -2917,10 +3000,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#creating-an-iam-user-with-permission-to-access-amazon-rds-db-instances" class="md-nav__link">
+  <a href="#create-an-iam-user-with-permission-to-access-amazon-rds-db-instances" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Creating an IAM user with permission to access Amazon RDS DB instances
+        Create an IAM user with permission to access Amazon RDS DB instances
       
     </span>
   </a>
@@ -2928,10 +3011,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#creating-a-policy" class="md-nav__link">
+  <a href="#create-a-policy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Creating a policy
+        Create a policy
       
     </span>
   </a>
@@ -2939,10 +3022,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#creating-an-iam-user" class="md-nav__link">
+  <a href="#create-an-iam-user" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Creating an IAM user
+        Create an IAM user
       
     </span>
   </a>
@@ -2950,10 +3033,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#creating-an-access-key-for-an-iam-user" class="md-nav__link">
+  <a href="#create-an-access-key-for-an-iam-user" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Creating an access key for an IAM user
+        Create an access key for an IAM user
       
     </span>
   </a>
@@ -2961,10 +3044,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#attaching-a-policy-to-an-iam-user" class="md-nav__link">
+  <a href="#attach-a-policy-to-an-iam-user" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Attaching a policy to an IAM user
+        Attach a policy to an IAM user
       
     </span>
   </a>
@@ -2972,10 +3055,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#creating-an-iam-role" class="md-nav__link">
+  <a href="#create-an-iam-role" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Creating an IAM role
+        Create an IAM role
       
     </span>
   </a>
@@ -2983,22 +3066,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#setting-up-the-amazon-rds-db-instance" class="md-nav__link">
+  <a href="#assume-an-iam-role" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Setting up the Amazon RDS DB instance
+        Assume an IAM role
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Setting up the Amazon RDS DB instance">
+    <nav class="md-nav" aria-label="Assume an IAM role">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#tlsssl-configuration-for-rds" class="md-nav__link">
+  <a href="#set-the-sts-region-for-discovery" class="md-nav__link">
     <span class="md-ellipsis">
       
-        TLS/SSL configuration for RDS
+        Set the STS region for discovery
       
     </span>
   </a>
@@ -3011,34 +3094,101 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#adding-an-amazon-rds-aurora-or-remote-instance" class="md-nav__link">
+  <a href="#migrate-an-existing-instance-to-an-iam-role" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Adding an Amazon RDS, Aurora or remote instance
+        Migrate an existing instance to an IAM role
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Adding an Amazon RDS, Aurora or remote instance">
+    <nav class="md-nav" aria-label="Migrate an existing instance to an IAM role">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#adding-an-rds-instance-via-command-line" class="md-nav__link">
+  <a href="#check-the-migration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Adding an RDS instance via command line
+        Check the migration
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Adding an RDS instance via command line">
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#switch-back-to-an-access-key-or-host-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Switch back to an access key or host credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-up-the-amazon-rds-db-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set up the Amazon RDS DB instance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Set up the Amazon RDS DB instance">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#certificate-file-location" class="md-nav__link">
+  <a href="#connect-to-amazon-rds-for-mysql-over-tls" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Certificate file location
+        Connect to Amazon RDS for MySQL over TLS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-an-amazon-rds-aurora-or-remote-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add an Amazon RDS, Aurora or remote instance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add an Amazon RDS, Aurora or remote instance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#add-an-rds-instance-via-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add an RDS instance via command line
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add an RDS instance via command line">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#provide-the-rds-ca-certificate-to-pmm-admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provide the RDS CA certificate to pmm-admin
       
     </span>
   </a>
@@ -3056,10 +3206,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#adding-an-amazon-rds-postgresql-instance" class="md-nav__link">
+  <a href="#add-an-amazon-rds-postgresql-instance" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Adding an Amazon RDS PostgreSQL instance
+        Add an Amazon RDS PostgreSQL instance
       
     </span>
   </a>
@@ -4957,9 +5107,20 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../use/qan/QAN-realtime-analytics.html" class="md-nav__link">
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
         
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_6_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_6_3" id="__nav_6_6_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -4973,7 +5134,107 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_6_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Real-time analytics
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/qan/QAN-realtime-analytics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for MongoDB
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/qan/QAN-realtime-analytics-mysql.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for MySQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/qan/QAN-realtime-analytics-postgresql.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -10027,6 +10288,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/security/advisories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security advisories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -11853,6 +12142,34 @@
     
   
     Release notes index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../release-notes/3.12.0.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PMM 3.12.0 (2026-12-16)
   
 
     
@@ -14999,6 +15316,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dashboards/dashboard-mongodb-search-health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB Search Health
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dashboards/dashboard-mongodb-search-details.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB Search Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -16043,6 +16416,254 @@
                 <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
                   <div class="md-sidebar__scrollwrap">
                     <div class="md-sidebar__inner">
+                      
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#prepare-pmm-server-and-your-rds-instances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepare PMM Server and your RDS instances
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-an-iam-user-with-permission-to-access-amazon-rds-db-instances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create an IAM user with permission to access Amazon RDS DB instances
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-an-iam-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create an IAM user
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-an-access-key-for-an-iam-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create an access key for an IAM user
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#attach-a-policy-to-an-iam-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Attach a policy to an IAM user
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-an-iam-role" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create an IAM role
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#assume-an-iam-role" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Assume an IAM role
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Assume an IAM role">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#set-the-sts-region-for-discovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set the STS region for discovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#migrate-an-existing-instance-to-an-iam-role" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Migrate an existing instance to an IAM role
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Migrate an existing instance to an IAM role">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-the-migration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the migration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#switch-back-to-an-access-key-or-host-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Switch back to an access key or host credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-up-the-amazon-rds-db-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set up the Amazon RDS DB instance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Set up the Amazon RDS DB instance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connect-to-amazon-rds-for-mysql-over-tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connect to Amazon RDS for MySQL over TLS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-an-amazon-rds-aurora-or-remote-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add an Amazon RDS, Aurora or remote instance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add an Amazon RDS, Aurora or remote instance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#add-an-rds-instance-via-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add an RDS instance via command line
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add an RDS instance via command line">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#provide-the-rds-ca-certificate-to-pmm-admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provide the RDS CA certificate to pmm-admin
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-an-amazon-rds-postgresql-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add an Amazon RDS PostgreSQL instance
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                    </div>
+                    <div class="md-sidebar__inner">
                       <!-- Feedback Widget -->
 <div class="rating-widget" style="
   background: var(--md-default-bg-color);
@@ -16267,7 +16888,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
                       <div data-banner="data-banner" class="edit-contrib-banner">
   <div class="banner-content">
     <!-- Edit link centered -->
-    <a href="https://github.com/percona/pmm/edit/pmm-3.11.0/documentation/docs/install-pmm/install-pmm-client/connect-database/aws.md" title="Edit this page on GitHub" class="edit-page-link">
+    <a href="https://github.com/percona/pmm/edit/pmm-3.12.0/documentation/docs/install-pmm/install-pmm-client/connect-database/aws.md" title="Edit this page on GitHub" class="edit-page-link">
       <span class="edit-page-icon">
         
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
@@ -16301,187 +16922,6 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     </div>
     </div>
                     </div>
-                    <div class="md-sidebar__inner">
-                      
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#required-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Required settings
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#creating-an-iam-user-with-permission-to-access-amazon-rds-db-instances" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating an IAM user with permission to access Amazon RDS DB instances
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#creating-a-policy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating a policy
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#creating-an-iam-user" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating an IAM user
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#creating-an-access-key-for-an-iam-user" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating an access key for an IAM user
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#attaching-a-policy-to-an-iam-user" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Attaching a policy to an IAM user
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#creating-an-iam-role" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating an IAM role
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#setting-up-the-amazon-rds-db-instance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Setting up the Amazon RDS DB instance
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Setting up the Amazon RDS DB instance">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#tlsssl-configuration-for-rds" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        TLS/SSL configuration for RDS
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#adding-an-amazon-rds-aurora-or-remote-instance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adding an Amazon RDS, Aurora or remote instance
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Adding an Amazon RDS, Aurora or remote instance">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#adding-an-rds-instance-via-command-line" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adding an RDS instance via command line
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Adding an RDS instance via command line">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#certificate-file-location" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Certificate file location
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#adding-an-amazon-rds-postgresql-instance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adding an Amazon RDS PostgreSQL instance
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-                    </div>
                   </div>
                 </div>
               
@@ -16499,7 +16939,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     
       
     
-    <a href="https://github.com/percona/pmm/raw/pmm-3.11.0/documentation/docs/install-pmm/install-pmm-client/connect-database/aws.md" title="View source of this page" class="md-content__button md-icon">
+    <a href="https://github.com/percona/pmm/raw/pmm-3.12.0/documentation/docs/install-pmm/install-pmm-client/connect-database/aws.md" title="View source of this page" class="md-content__button md-icon">
       
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 18c.56 0 1 .44 1 1s-.44 1-1 1-1-.44-1-1 .44-1 1-1m0-3c-2.73 0-5.06 1.66-6 4 .94 2.34 3.27 4 6 4s5.06-1.66 6-4c-.94-2.34-3.27-4-6-4m0 6.5a2.5 2.5 0 0 1-2.5-2.5 2.5 2.5 0 0 1 2.5-2.5 2.5 2.5 0 0 1 2.5 2.5 2.5 2.5 0 0 1-2.5 2.5M9.27 20H6V4h7v5h5v4.07c.7.08 1.36.25 2 .49V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4.5a8.2 8.2 0 0 1-1.23-2"/></svg>
     </a>
@@ -16507,18 +16947,26 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 
 
 <h1 id="connect-amazon-rds-instance">Connect Amazon RDS instance<a data-markdown-ignore class="headerlink" href="#connect-amazon-rds-instance" title="Permanent link">&para;</a></h1>
-<h2 id="required-settings">Required settings<a data-markdown-ignore class="headerlink" href="#required-settings" title="Permanent link">&para;</a></h2>
-<p>It is possible to use PMM for monitoring <a href="https://aws.amazon.com/rds/">Amazon RDS</a>. In this case, the PMM Client is not installed on the host where the database server is deployed. By using the PMM web interface, you connect to the Amazon RDS DB instance. You only need to provide the IAM user access key (or assign an IAM role) and PMM discovers the Amazon RDS DB instances available for monitoring.</p>
-<p>First of all, ensure that there is the minimal latency between PMM Server and the Amazon RDS instance.</p>
-<p>Network connectivity can become an issue for VictoriaMetrics to scrape metrics with 1 second resolution.  We strongly suggest that you run PMM Server on AWS (Amazon Web Services) in the same availability zone as Amazon RDS instances.</p>
-<p>It is crucial that <strong>enhanced monitoring</strong> be enabled for the Amazon RDS DB instances you intend to monitor.</p>
-<p>Set the <strong>Enable Enhanced Monitoring</strong> option in the settings of your Amazon RDS DB instance.</p>
+<p>You can monitor <a href="https://aws.amazon.com/rds/">Amazon RDS</a> instances with PMM without installing PMM Client on the database host. Give PMM an IAM user access key or an IAM role, and PMM finds the RDS instances you can monitor so you can add them from the PMM web interface.</p>
+<p><a id="required-settings"></a></p>
+<h2 id="prepare-pmm-server-and-your-rds-instances">Prepare PMM Server and your RDS instances<a data-markdown-ignore class="headerlink" href="#prepare-pmm-server-and-your-rds-instances" title="Permanent link">&para;</a></h2>
+<p class="power-number">Before you add RDS instances to PMM:</p>
+<ol>
+<li>
+<p>Run PMM Server on AWS, in the same availability zone as your RDS instances. PMM collects metrics every second, so high network latency between PMM Server and RDS can cause it to miss metrics.</p>
+</li>
+<li>
+<p>Turn on <strong>Enable Enhanced Monitoring</strong> in the settings of each RDS instance you want to monitor. PMM needs Enhanced Monitoring to show operating system metrics for the instance.</p>
+</li>
+</ol>
 <p><img alt="!image" src="../../../images/amazon-rds.modify-db-instance.2.png" /></p>
-<h2 id="creating-an-iam-user-with-permission-to-access-amazon-rds-db-instances">Creating an IAM user with permission to access Amazon RDS DB instances<a data-markdown-ignore class="headerlink" href="#creating-an-iam-user-with-permission-to-access-amazon-rds-db-instances" title="Permanent link">&para;</a></h2>
+<p><a id="creating-an-iam-user-with-permission-to-access-amazon-rds-db-instances"></a></p>
+<h2 id="create-an-iam-user-with-permission-to-access-amazon-rds-db-instances">Create an IAM user with permission to access Amazon RDS DB instances<a data-markdown-ignore class="headerlink" href="#create-an-iam-user-with-permission-to-access-amazon-rds-db-instances" title="Permanent link">&para;</a></h2>
 <p>It is recommended that you use an IAM user account to access Amazon RDS DB instances instead of using your AWS account. This measure improves security as the permissions of an IAM user account can be limited so that this account only grants access to your Amazon RDS DB instances. On the other hand, you use your AWS account to access all AWS services.</p>
 <p>The procedure for creating IAM user accounts is well described in the Amazon RDS documentation. This section only goes through the essential steps and points out the steps required for using Amazon RDS with Percona Monitoring and Management.</p>
 <p>The first step is to define a policy which will hold all the necessary permissions. Then, you need to associate this policy with the IAM user or group. In this section, we will create a new user for this purpose.</p>
-<h2 id="creating-a-policy">Creating a policy<a data-markdown-ignore class="headerlink" href="#creating-a-policy" title="Permanent link">&para;</a></h2>
+<p><a id="creating-a-policy"></a></p>
+<h2 id="create-a-policy">Create a policy<a data-markdown-ignore class="headerlink" href="#create-a-policy" title="Permanent link">&para;</a></h2>
 <p class="power-number">A policy defines how AWS services can be accessed. Once defined it can be associated with an existing user or group.</p>
 <ol>
 <li>
@@ -16552,7 +17000,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><img alt="!image" src="../../../images/aws.iam.create-policy.png" /></p>
 </li>
 </ol>
-<h2 id="creating-an-iam-user">Creating an IAM user<a data-markdown-ignore class="headerlink" href="#creating-an-iam-user" title="Permanent link">&para;</a></h2>
+<p><a id="creating-an-iam-user"></a></p>
+<h2 id="create-an-iam-user">Create an IAM user<a data-markdown-ignore class="headerlink" href="#create-an-iam-user" title="Permanent link">&para;</a></h2>
 <p class="power-number">Policies are attached to existing IAM users or groups. To create a new IAM user, select <em>Users</em> on the Identity and Access Management page at AWS. Then click <em>Add user</em> and complete the following steps:</p>
 <ol>
 <li>
@@ -16566,11 +17015,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>On the <strong>Add user</strong> page, click <strong>Create user</strong>.</p>
 </li>
 </ol>
-<h2 id="creating-an-access-key-for-an-iam-user">Creating an access key for an IAM user<a data-markdown-ignore class="headerlink" href="#creating-an-access-key-for-an-iam-user" title="Permanent link">&para;</a></h2>
+<p><a id="creating-an-access-key-for-an-iam-user"></a></p>
+<h2 id="create-an-access-key-for-an-iam-user">Create an access key for an IAM user<a data-markdown-ignore class="headerlink" href="#create-an-access-key-for-an-iam-user" title="Permanent link">&para;</a></h2>
 <p>To discover an Amazon RDS DB instance in PMM, you either need to use the access key and secret access key of an existing IAM user or an IAM role. To create an access key for use with PMM, open the IAM console and click <strong>Users</strong> on the navigation pane. Then, select your IAM user.</p>
 <p>To create the access key, open the <strong>Security credentials</strong> tab and click the <strong>Create access key</strong> button. The system automatically generates a new access key ID and a secret access key that you can provide on the <strong>PMM Add Instance</strong> dashboard to have your Amazon RDS DB instances discovered.</p>
 <p>In case, the PMM Server and Amazon RDS DB instance were created by using the same AWS account, you do not need create the access key ID and secret access key manually. PMM retrieves this information automatically and attempts to discover your Amazon RDS DB instances.</p>
-<h2 id="attaching-a-policy-to-an-iam-user">Attaching a policy to an IAM user<a data-markdown-ignore class="headerlink" href="#attaching-a-policy-to-an-iam-user" title="Permanent link">&para;</a></h2>
+<p><a id="attaching-a-policy-to-an-iam-user"></a></p>
+<h2 id="attach-a-policy-to-an-iam-user">Attach a policy to an IAM user<a data-markdown-ignore class="headerlink" href="#attach-a-policy-to-an-iam-user" title="Permanent link">&para;</a></h2>
 <p>The last step before you are ready to create an Amazon RDS DB instance is to attach the policy with the required permissions to the IAM user.</p>
 <p class="power-number">First, make sure that the Identity and Access Management page is open and open <em>Users</em>. Then, locate and open the IAM user that you plan to use with Amazon RDS DB instances. Complete the following steps, to apply the policy:</p>
 <ol>
@@ -16592,8 +17043,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ol>
 <p>The <code>AmazonRDSforPMMPolicy</code> is now added to your IAM user.</p>
 <p><img alt="!image" src="../../../images/aws.iam.add-permissions.png" /></p>
-<h2 id="creating-an-iam-role">Creating an IAM role<a data-markdown-ignore class="headerlink" href="#creating-an-iam-role" title="Permanent link">&para;</a></h2>
-<p>Instead of creating an IAM user you can create an IAM role for a service, to discover Amazon RDS DB instances automatically without the need for access and secret keys. (But this only works if you are running PMM through AWS.)</p>
+<p><a id="creating-an-iam-role"></a></p>
+<h2 id="create-an-iam-role">Create an IAM role<a data-markdown-ignore class="headerlink" href="#create-an-iam-role" title="Permanent link">&para;</a></h2>
+<p>If PMM Server runs on Amazon EC2 in the same AWS account as your RDS instances, you can give it an IAM role instead of creating an IAM user. PMM then discovers your RDS instances with the role&rsquo;s permissions, so you don&rsquo;t need to create or store an access key and secret key. If PMM runs outside AWS, or your RDS instances are in a different AWS account, <a href="#assume-an-iam-role">assume an IAM role</a> instead.</p>
 <p class="power-number">To create an IAM role open the IAM console and click <strong>Roles</strong> on the navigation pane.</p>
 <ol>
 <li>
@@ -16606,7 +17058,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Click the <strong>Next: Permissions</strong> button.</p>
 </li>
 <li>
-<p>Find the policy created previously and select it.</p>
+<p>Find the <a href="#create-a-policy">policy you created</a> and select it.</p>
 </li>
 <li>
 <p>Click the <strong>Next: Tags</strong> button.</p>
@@ -16623,12 +17075,176 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>
 <p>Click the <strong>Create role</strong> button.</p>
 </li>
+<li>
+<p><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/attach-iam-role.html">Attach the role to the EC2 instance</a> that runs PMM Server, so PMM can discover your RDS instances.</p>
+</li>
 </ol>
-<p>After the role is created EC2 instances running PMM will have permissions to discover RDS DB instances.</p>
-<div class="admonition note alert alert-primary">
-<p>It’s also possible to create an IAM role to delegate permissions to an IAM user or to add permissions to a user belonging to another AWS account. See the <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create.html">official AWS documentation on creating IAM roles</a>.</p>
+<p>You can also <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create.html">use IAM roles in other ways</a>, for example to give an IAM user extra permissions.</p>
+<h2 id="assume-an-iam-role">Assume an IAM role<a data-markdown-ignore class="headerlink" href="#assume-an-iam-role" title="Permanent link">&para;</a></h2>
+<p>If you monitor Amazon RDS instances in a different AWS account, or your security policy doesn&rsquo;t allow long-lived access keys, PMM can assume an IAM role instead.</p>
+<p>You give PMM the role&rsquo;s ARN, and PMM assumes the role with the AWS identity of the machine it runs on, such as its EC2 instance profile. PMM refreshes the temporary credentials automatically and never stores an access key.</p>
+<p>Two parts of PMM assume the role, each with the identity of the machine it runs on:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Runs on</th>
+<th>Identity that assumes the role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Discovering RDS instances, from the <strong>Add Instance</strong> page or the PMM API</td>
+<td>PMM Server</td>
+<td>The identity of the PMM Server machine</td>
+</tr>
+<tr>
+<td>Collecting metrics with <code>rds_exporter</code></td>
+<td>The PMM Client host where you registered the instance</td>
+<td>The identity of that host</td>
+</tr>
+</tbody>
+</table>
+<p>If PMM Server and PMM Client run on the same machine, or under the same AWS identity, you only need to trust one identity. Otherwise, trust both.</p>
+<p>Assuming a role needs PMM Client 3.4.0 or later on the host that collects the metrics. PMM rejects a role ARN for an older PMM Client.</p>
+<p class="power-number">To assume a role:</p>
+<ol>
+<li>
+<p>In the AWS account that owns the RDS instances, attach the <a href="#create-a-policy"><code>AmazonRDSforPMMPolicy</code> policy</a> to the role you want PMM to assume.</p>
+</li>
+<li>
+<p>Add a trust policy to that role that allows the identities from the previous table to assume it:</p>
+<div class="language-json highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;Version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2012-10-17&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;Statement&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span>
+<span class="w">        </span><span class="nt">&quot;Effect&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Allow&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;Principal&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nt">&quot;AWS&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">                </span><span class="s2">&quot;arn:aws:iam::&lt;pmm-account-id&gt;:role/&lt;pmm-server-role&gt;&quot;</span><span class="p">,</span>
+<span class="w">                </span><span class="s2">&quot;arn:aws:iam::&lt;pmm-account-id&gt;:role/&lt;pmm-agent-host-role&gt;&quot;</span>
+<span class="w">            </span><span class="p">]</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">&quot;Action&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sts:AssumeRole&quot;</span>
+<span class="w">    </span><span class="p">}]</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>
+<p>Allow the same identities to call <code>sts:AssumeRole</code> on that role:</p>
+<div class="language-json highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;Version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2012-10-17&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;Statement&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span>
+<span class="w">        </span><span class="nt">&quot;Effect&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Allow&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;Action&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sts:AssumeRole&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;Resource&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;arn:aws:iam::&lt;rds-account-id&gt;:role/&lt;role-to-assume&gt;&quot;</span>
+<span class="w">    </span><span class="p">}]</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>
+<p>Add the instance with the role ARN. Use the role ARN instead of an access key and secret key, because PMM rejects both together:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">PMM web interface</label><label for="__tabbed_1_2">Command line</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>On the <strong>Add Instance</strong> page, enter the role ARN in the <strong>AWS IAM role ARN</strong> field of the Amazon RDS discovery form. Discovery fills in the other details.</p>
 </div>
-<h2 id="setting-up-the-amazon-rds-db-instance">Setting up the Amazon RDS DB instance<a data-markdown-ignore class="headerlink" href="#setting-up-the-amazon-rds-db-instance" title="Permanent link">&para;</a></h2>
+<div class="tabbed-block">
+<ol>
+<li>
+<p>Register the RDS instance as a node. For <code>--instance-id</code>, use the DB instance identifier exactly as it appears in the AWS console, for example <code>my-database</code>, not the endpoint hostname:</p>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>node<span class="w"> </span>remote-rds<span class="w"> </span>&lt;node-name&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--instance-id<span class="o">=</span>&lt;db-instance-identifier&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--address<span class="o">=</span>&lt;endpoint-hostname&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--region<span class="o">=</span>&lt;aws-region&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--az<span class="o">=</span>&lt;availability-zone&gt;
+</code></pre></div>
+<p>Without the right identifier, the exporter starts and reports <code>RUNNING</code> but collects no metrics. For all options, see <a href="../../../use/commands/pmm-admin/inventory.html#pmm-admin-inventory-add-node-remote-rds">pmm-admin inventory add node remote-rds</a>.</p>
+</li>
+<li>
+<p>Add the exporter to the node that the previous command returned, with the role ARN:</p>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rds-exporter<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--aws-role-arn<span class="o">=</span>arn:aws:iam::&lt;rds-account-id&gt;:role/&lt;role-to-assume&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;pmm-agent-id&gt;<span class="w"> </span>&lt;node-id&gt;
+</code></pre></div>
+</li>
+</ol>
+</div>
+</div>
+</div>
+</li>
+</ol>
+<p>If PMM already monitors the instance with an access key, <a href="#migrate-an-existing-instance-to-an-iam-role">migrate it to the role</a> instead of adding it again.</p>
+<h3 id="set-the-sts-region-for-discovery">Set the STS region for discovery<a data-markdown-ignore class="headerlink" href="#set-the-sts-region-for-discovery" title="Permanent link">&para;</a></h3>
+<p>To discover RDS instances, PMM Server assumes the role through one AWS Security Token Service (STS) endpoint. By default, this is the endpoint in the home region of the role&rsquo;s partition, <code>us-east-1</code> for standard AWS. PMM Server needs outbound HTTPS access to it, even if your RDS instances are in other regions.</p>
+<p>If PMM Server can only reach one region, set <code>AWS_REGION</code> or <code>AWS_DEFAULT_REGION</code> to that region on PMM Server. For example, add <code>-e AWS_REGION=eu-west-1</code> to <code>docker run</code>, or add the variable to <code>pmmEnv</code> for every replica in the Helm chart. PMM Server then uses the STS endpoint in that region.</p>
+<p>The region must belong to the role&rsquo;s partition, and its STS endpoint must be active for your account. All regions are active by default. If discovery reports <code>RegionDisabledException</code>, check <strong>Account settings</strong> in the IAM console. If you set a region from a different partition, PMM rejects it with a message that names the variable.</p>
+<p>This setting doesn&rsquo;t affect metrics collection: <code>rds_exporter</code> always assumes the role through the region of the instance it monitors.</p>
+<h2 id="migrate-an-existing-instance-to-an-iam-role">Migrate an existing instance to an IAM role<a data-markdown-ignore class="headerlink" href="#migrate-an-existing-instance-to-an-iam-role" title="Permanent link">&para;</a></h2>
+<p>If PMM already monitors an Amazon RDS instance with an access key, you can switch it to an IAM role without removing and adding the service again. The service keeps its ID, labels and metrics history.</p>
+<p>Before you start, <a href="#assume-an-iam-role">prepare the role</a>: attach the RDS policy, add a trust policy for PMM&rsquo;s identities, and allow them to call <code>sts:AssumeRole</code>.</p>
+<p>PMM doesn&rsquo;t accept a role ARN and an access key at the same time, so you must set the role and remove the key in one change. Otherwise, PMM rejects the change with this message:</p>
+<div class="language-text highlight"><pre><span></span><code>Both AWS role ARN and AWS access key/secret key are set; they are mutually exclusive.
+</code></pre></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">PMM web interface</label><label for="__tabbed_2_2">Command line</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p class="power-number">To switch an instance to a role from the web interface:</p>
+<ol>
+<li>
+<p>Go to <strong>Inventory &gt; Services</strong> and select <strong>Edit</strong> from the row menu of the service.</p>
+</li>
+<li>
+<p>In the <strong>Amazon RDS credentials</strong> section, select <strong>IAM role</strong> under <strong>Authenticate with</strong>, and enter the role ARN. The section appears only for services monitored by an <code>rds_exporter</code>.</p>
+</li>
+<li>
+<p>Select <strong>Save changes</strong>, then <strong>Confirm and save changes</strong>. PMM removes the stored access key and secret key.</p>
+</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<p class="power-number">To switch an instance to a role with <code>pmm-admin</code>:</p>
+<ol>
+<li>
+<p>Find the <code>rds_exporter</code> agent that monitors the instance:</p>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents<span class="w"> </span>--agent-type<span class="o">=</span>rds-exporter
+</code></pre></div>
+</li>
+<li>
+<p>Set the role ARN and remove the stored key pair in the same command. The empty <code>--aws-access-key</code> and <code>--aws-secret-key</code> values remove the keys:</p>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>rds-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--aws-role-arn<span class="o">=</span>arn:aws:iam::&lt;rds-account-id&gt;:role/&lt;role-to-assume&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--aws-access-key<span class="o">=</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--aws-secret-key<span class="o">=</span>
+</code></pre></div>
+<p>The output lists what changed:</p>
+<div class="language-text highlight"><pre><span></span><code>Configuration changes applied:
+  - updated AWS access key
+  - updated AWS secret key
+  - updated AWS role ARN
+</code></pre></div>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<p>PMM restarts the RDS exporter to use the new credentials, so expect a short gap in the CloudWatch metrics for that service. Metrics resume automatically.</p>
+<h3 id="check-the-migration">Check the migration<a data-markdown-ignore class="headerlink" href="#check-the-migration" title="Permanent link">&para;</a></h3>
+<p>To check that the exporter uses the role, go to <strong>Inventory &gt; Nodes</strong>, select the node of the instance, open the <strong>Agents</strong> tab, and expand the <code>rds_exporter</code> row. <strong>Properties</strong> lists <code>aws_role_arn</code> with your role, and no <code>aws_access_key</code>.</p>
+<p>To check from the command line, run:</p>
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>https://&lt;pmm-server&gt;/v1/inventory/agents/&lt;agent-id&gt;
+</code></pre></div>
+<p>In the <code>rds_exporter</code> object, <code>aws_role_arn</code> shows your role and <code>aws_access_key</code> is empty.</p>
+<h3 id="switch-back-to-an-access-key-or-host-credentials">Switch back to an access key or host credentials<a data-markdown-ignore class="headerlink" href="#switch-back-to-an-access-key-or-host-credentials" title="Permanent link">&para;</a></h3>
+<p>To go back to an access key, set the key pair and remove the role in one command:</p>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>rds-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--aws-access-key<span class="o">=</span>&lt;key&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--aws-secret-key<span class="o">=</span>&lt;secret&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--aws-role-arn<span class="o">=</span>
+</code></pre></div>
+<p>In the web interface, select <strong>Access key</strong> under <strong>Authenticate with</strong> and enter the key pair. To keep the secret key that PMM already stores, leave the secret key field empty. If you change the access key, you must also enter its secret key.</p>
+<p>To stop PMM from storing any AWS credentials for the service, select <strong>Host credentials</strong>, or set all three values to empty from the command line. The exporter then uses the credentials that the PMM Client host provides, such as an EC2 instance profile, environment variables or a credentials file. If the host provides none, monitoring for the service stops.</p>
+<p><a id="setting-up-the-amazon-rds-db-instance"></a></p>
+<h2 id="set-up-the-amazon-rds-db-instance">Set up the Amazon RDS DB instance<a data-markdown-ignore class="headerlink" href="#set-up-the-amazon-rds-db-instance" title="Permanent link">&para;</a></h2>
 <p>Query Analytics requires Configuring Performance Schema as the query source, because the slow query log is stored on the AWS (Amazon Web Services) side, and QAN agent is not able to read it.  Enable the <code>performance_schema</code> option under <code>Parameter Groups</code> in Amazon RDS.</p>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Important</p>
@@ -16636,12 +17252,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <p>When adding a monitoring instance for Amazon RDS, specify a unique name to distinguish it from the local instance.  If you do not specify a name, it will use the client’s host name.</p>
 <p>Create the <code>pmm</code> user with the following privileges on the Amazon RDS instance that you want to monitor:</p>
-<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;pass&#39;</span><span class="p">;</span>
+<p><div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;pass&#39;</span><span class="p">;</span>
 <span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="n">PROCESS</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="o">*</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="p">;</span>
 <span class="k">ALTER</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">MAX_USER_CONNECTIONS</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
 <span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">performance_schema</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="p">;</span>
 </code></pre></div>
-<h3 id="tlsssl-configuration-for-rds">TLS/SSL configuration for RDS<a data-markdown-ignore class="headerlink" href="#tlsssl-configuration-for-rds" title="Permanent link">&para;</a></h3>
+<a id="tlsssl-configuration-for-rds"></a></p>
+<h3 id="connect-to-amazon-rds-for-mysql-over-tls">Connect to Amazon RDS for MySQL over TLS<a data-markdown-ignore class="headerlink" href="#connect-to-amazon-rds-for-mysql-over-tls" title="Permanent link">&para;</a></h3>
 <p>Amazon RDS MySQL instances support TLS connections using the RDS CA certificate bundle.</p>
 <div class="admonition note">
 <p class="admonition-title">Partial certificate support</p>
@@ -16659,7 +17276,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>When adding the RDS instance to PMM, enable TLS and provide the CA certificate.</p>
 </li>
 </ol>
-<h2 id="adding-an-amazon-rds-aurora-or-remote-instance">Adding an Amazon RDS, Aurora or remote instance<a data-markdown-ignore class="headerlink" href="#adding-an-amazon-rds-aurora-or-remote-instance" title="Permanent link">&para;</a></h2>
+<p><a id="adding-an-amazon-rds-aurora-or-remote-instance"></a></p>
+<h2 id="add-an-amazon-rds-aurora-or-remote-instance">Add an Amazon RDS, Aurora or remote instance<a data-markdown-ignore class="headerlink" href="#add-an-amazon-rds-aurora-or-remote-instance" title="Permanent link">&para;</a></h2>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Important</p>
 <p>It may take longer for PMM to discover Amazon RDS instances in the <code>creating</code> state. You must wait a bit longer until PMM discovers these instances.</p>
@@ -16715,9 +17333,10 @@ instances.</p>
 <p>Finally press the <strong>Add service</strong> button to start monitoring your instance.</p>
 </li>
 </ol>
-<h3 id="adding-an-rds-instance-via-command-line">Adding an RDS instance via command line<a data-markdown-ignore class="headerlink" href="#adding-an-rds-instance-via-command-line" title="Permanent link">&para;</a></h3>
+<p><a id="adding-an-rds-instance-via-command-line"></a></p>
+<h3 id="add-an-rds-instance-via-command-line">Add an RDS instance via command line<a data-markdown-ignore class="headerlink" href="#add-an-rds-instance-via-command-line" title="Permanent link">&para;</a></h3>
 <p>You can also add Amazon RDS MySQL instances using the <code>pmm-admin</code> command line tool.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">With TLS (CA certificate only - recommended)</label><label for="__tabbed_1_2">With TLS and client authentication (if configured)</label><label for="__tabbed_1_3">Without TLS</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">With TLS (CA certificate only - recommended)</label><label for="__tabbed_3_2">With TLS and client authentication (if configured)</label><label for="__tabbed_3_3">Without TLS</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>This is the recommended approach for Amazon RDS instances. Provide only the CA certificate to establish encrypted connections:</p>
@@ -16760,15 +17379,16 @@ instances.</p>
 </div>
 </div>
 </div>
-<h4 id="certificate-file-location">Certificate file location<a data-markdown-ignore class="headerlink" href="#certificate-file-location" title="Permanent link">&para;</a></h4>
-<p>When using TLS certificates with Amazon RDS MySQL, make sure to:</p>
+<p><a id="certificate-file-location"></a></p>
+<h4 id="provide-the-rds-ca-certificate-to-pmm-admin">Provide the RDS CA certificate to pmm-admin<a data-markdown-ignore class="headerlink" href="#provide-the-rds-ca-certificate-to-pmm-admin" title="Permanent link">&para;</a></h4>
+<p>To connect to Amazon RDS for MySQL over TLS from the command line:</p>
 <ul>
-<li>download the RDS CA certificate bundle from <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html">AWS RDS SSL/TLS documentation</a></li>
-<li>store the certificate file on the server where PMM Client is installed</li>
-<li>provide the full path to the certificate in the <code>--tls-ca</code> parameter</li>
-<li>use <code>--tls-skip-verify</code> only in development/testing environments</li>
+<li>Download the <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html">RDS CA certificate bundle</a> to the server where PMM Client is installed.</li>
+<li>Pass the full path to the certificate in <code>--tls-ca</code>.</li>
+<li>Use <code>--tls-skip-verify</code> only in development or test environments.</li>
 </ul>
-<h2 id="adding-an-amazon-rds-postgresql-instance">Adding an Amazon RDS PostgreSQL instance<a data-markdown-ignore class="headerlink" href="#adding-an-amazon-rds-postgresql-instance" title="Permanent link">&para;</a></h2>
+<p><a id="adding-an-amazon-rds-postgresql-instance"></a></p>
+<h2 id="add-an-amazon-rds-postgresql-instance">Add an Amazon RDS PostgreSQL instance<a data-markdown-ignore class="headerlink" href="#add-an-amazon-rds-postgresql-instance" title="Permanent link">&para;</a></h2>
 <p class="power-number">For PostgreSQL, use the same method described above.</p>
 <ol>
 <li>
@@ -16806,7 +17426,7 @@ instances.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="May 28, 2026 10:01:59 UTC">May 28, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 16, 2026 08:51:17 UTC">December 16, 2026</span>
   </span>
 
     

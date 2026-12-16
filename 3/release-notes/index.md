@@ -2,6 +2,7 @@
 
 # Release notes
 
+- [Percona Monitoring and Management 3.12.0](https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.12.0.md)
 - [Percona Monitoring and Management 3.11.0](https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.11.0.md)
 - [Percona Monitoring and Management 3.10.0](https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.10.0.md)
 - [Percona Monitoring and Management 3.9.1](https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.9.1.md)

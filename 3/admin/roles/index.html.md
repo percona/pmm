@@ -31,21 +31,23 @@ Dashboard creators in PMM automatically get Admin permissions for the dashboards
 
 ## Permission matrix
 
-Use the matrix below to check which permissions users have based on their assigned role:
+Use the following matrix to check which permissions users have based on their assigned role:
 
 **Dashboard & Monitoring**
 
-| Permission                   | Viewer | Editor | Admin |
-| ---------------------------- | ------ | ------ | ----- |
-| View dashboards              | ✓      | ✓      | ✓     |
-| Add, edit, delete dashboards | ✗      | ✓      | ✓     |
-| Add, edit, delete folders    | ✗      | ✓      | ✓     |
-| View playlists               | ✓      | ✓      | ✓     |
-| Add, edit, delete playlists  | ✗      | ✓      | ✓     |
-| Access Explore               | ✗      | ✓      | ✓     |
-| Query data sources           | ✓      | ✓      | ✓     |
-| View Query Analytics (QAN)   | ✓      | ✓      | ✓     |
-| View Insights                | ✓      | ✓      | ✓     |
+| Permission                                                                  | Viewer | Editor | Admin |
+| --------------------------------------------------------------------------- | ------ | ------ | ----- |
+| View dashboards                                                             | ✓      | ✓      | ✓     |
+| Add, edit, delete dashboards                                                | ✗      | ✓      | ✓     |
+| Add, edit, delete folders                                                   | ✗      | ✓      | ✓     |
+| View playlists                                                              | ✓      | ✓      | ✓     |
+| Add, edit, delete playlists                                                 | ✗      | ✓      | ✓     |
+| Access Explore                                                              | ✗      | ✓      | ✓     |
+| Query data sources                                                          | ✓      | ✓      | ✓     |
+| View Query Analytics (QAN)                                                  | ✓      | ✓      | ✓     |
+| Run `EXPLAIN` and view table details in QAN                                 | ✓      | ✓      | ✓     |
+| View Percona Toolkit summaries, such as `pt-summary`, on summary dashboards | ✗      | ✓      | ✓     |
+| View Insights                                                               | ✓      | ✓      | ✓     |
 
 **Alerting & Advisors**
 
@@ -68,18 +70,17 @@ Use the matrix below to check which permissions users have based on their assign
 
 **Configuration & Management**
 
-| Permission                  | Viewer | Editor | Admin |
-| --------------------------- | ------ | ------ | ----- |
-| View inventory              | ✗      | ✗      | ✓     |
-| Add, edit, delete services  | ✗      | ✗      | ✓     |
-| View and run system actions | ✗      | ✗      | ✓     |
-| View server settings        | ✗      | ✗      | ✓     |
-| Modify server settings      | ✗      | ✗      | ✓     |
-| Add, edit, delete users     | ✗      | ✗      | ✓     |
-| Add, edit, delete teams     | ✗      | ✗      | ✓     |
-| View backups                | ✗      | ✗      | ✓     |
-| Manage backups              | ✗      | ✗      | ✓     |
-| View update status          | ✗      | ✗      | ✓     |
+| Permission                 | Viewer | Editor | Admin |
+| -------------------------- | ------ | ------ | ----- |
+| View inventory             | ✗      | ✗      | ✓     |
+| Add, edit, delete services | ✗      | ✗      | ✓     |
+| View server settings       | ✗      | ✗      | ✓     |
+| Modify server settings     | ✗      | ✗      | ✓     |
+| Add, edit, delete users    | ✗      | ✗      | ✓     |
+| Add, edit, delete teams    | ✗      | ✗      | ✓     |
+| View backups               | ✗      | ✗      | ✓     |
+| Manage backups             | ✗      | ✗      | ✓     |
+| View update status         | ✗      | ✗      | ✓     |
 
 **Data sources**
 
@@ -91,22 +92,24 @@ Use the matrix below to check which permissions users have based on their assign
 
 **API access**
 
-| API Path                                                                       | Minimum role required | Purpose                                       |
-| ------------------------------------------------------------------------------ | --------------------- | --------------------------------------------- |
-| `/v1/alerting`                                                                 | Viewer                | Access alert information                      |
-| `/v1/advisors`                                                                 | Editor                | Access advisor functionality                  |
-| `/v1/advisors/checks:`                                                         | Editor                | Run, enable and disable Advisor checks        |
-| `/v1/advisors/checks` (`POST`), `/v1/advisors/checks/{name}` (`PUT`, `DELETE`) | Admin                 | Create, edit and delete custom Advisor checks |
-| `/v1/advisors/checks:test`                                                     | Admin                 | Test Advisor checks                           |
-| `/v1/actions/`                                                                 | Viewer                | View and execute actions                      |
-| `/v1/backups`                                                                  | Admin                 | Manage backups                                |
-| `/v1/inventory/`                                                               | Admin                 | Manage inventory items                        |
-| `/v1/inventory/services:getTypes`                                              | Viewer                | View service types                            |
-| `/v1/management/`                                                              | Admin                 | Server management functions                   |
-| `/v1/management/Jobs`                                                          | Viewer                | View management jobs                          |
-| `/v1/server/updates`                                                           | Viewer                | Check for updates                             |
-| `/v1/server/settings/readonly`                                                 | Viewer                | View read-only settings                       |
-| `/v1/server/settings`                                                          | Admin                 | Configure server settings                     |
-| `/v1/platform:`                                                                | Admin                 | Platform management                           |
-| `/v1/platform/`                                                                | Viewer                | Platform information                          |
-| `/v1/qan`                                                                      | Viewer                | Query Analytics (QAN)                         |
+| API Path                                                                                                | Minimum role required | Purpose                                                                 |
+| ------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------- |
+| `/v1/alerting`                                                                                          | Viewer                | Access alert information                                                |
+| `/v1/advisors`                                                                                          | Editor                | Access advisor functionality                                            |
+| `/v1/advisors/checks:`                                                                                  | Editor                | Run, enable and disable Advisor checks                                  |
+| `/v1/advisors/checks` (`POST`), `/v1/advisors/checks/{name}` (`PUT`, `DELETE`)                          | Admin                 | Create, edit and delete custom Advisor checks                           |
+| `/v1/advisors/checks:test`                                                                              | Admin                 | Test Advisor checks                                                     |
+| `/v1/actions`                                                                                           | Viewer                | View, run and cancel actions, such as `EXPLAIN` and `SHOW CREATE TABLE` |
+| `/v1/actions:startNodeAction`                                                                           | Editor                | Run `pt-summary` on a node                                              |
+| `/v1/actions:startServiceAction` with `pt_mysql_summary`, `pt_mongodb_summary` or `pt_postgres_summary` | Editor                | Run Percona Toolkit database summaries                                  |
+| `/v1/backups`                                                                                           | Admin                 | Manage backups                                                          |
+| `/v1/inventory/`                                                                                        | Admin                 | Manage inventory items                                                  |
+| `/v1/inventory/services:getTypes`                                                                       | Viewer                | View service types                                                      |
+| `/v1/management/`                                                                                       | Admin                 | Server management functions                                             |
+| `/v1/management/Jobs`                                                                                   | Viewer                | View management jobs                                                    |
+| `/v1/server/updates`                                                                                    | Viewer                | Check for updates                                                       |
+| `/v1/server/settings/readonly`                                                                          | Viewer                | View read-only settings                                                 |
+| `/v1/server/settings`                                                                                   | Admin                 | Configure server settings                                               |
+| `/v1/platform:`                                                                                         | Admin                 | Platform management                                                     |
+| `/v1/platform/`                                                                                         | Viewer                | Platform information                                                    |
+| `/v1/qan`                                                                                               | Viewer                | Query Analytics (QAN)                                                   |

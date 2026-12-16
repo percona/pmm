@@ -159,3 +159,7 @@ ClickHouse merges drop-ins over the profile in use, so the same files apply to b
 Set `PMM_CLICKHOUSE_DATASOURCE_PASSWORD` to the same password so Grafana connects with the new credentials, then restart ClickHouse. Drop-ins are not preserved when the container is recreated, so mount them from the host if you need them to persist.
 
 If you set `PMM_CLICKHOUSE_DATABASE` to something other than `pmm`, use a drop-in to update the data source user’s grant, since the shipped grant names `pmm` explicitly.
+
+## Real-time Query Analytics (RTA) issues
+
+To fix problems with RTA sessions, such as a session that won’t start or a table that stays empty, use the troubleshooting steps for your database: [MongoDB](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics.md#troubleshooting), [MySQL](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-mysql.md#troubleshooting) or [PostgreSQL](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-postgresql.md#troubleshooting).

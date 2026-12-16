@@ -228,10 +228,10 @@ Configure connections to external database services:
 
 Use these variables to provide PMM Server’s credentials in files instead of environment variables. To choose the credentials and name their files, [provide PMM Server credentials in files](https://docs.percona.com/percona-monitoring-and-management/3/admin/security/credentials_as_files.md).
 
-| Variable                                                                                                                                                                                          | Description                                                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `PMM_SECRETS_DIR`                                                                                                                                                                                 | Directory with one file per credential, named after the credential, for example `admin-password` |
-| `PMM_ADMIN_PASSWORD_FILE`, `PMM_GRAFANA_SECRET_KEY_FILE`, `PMM_POSTGRES_PASSWORD_FILE`, `PMM_GRAFANA_DB_PASSWORD_FILE`, `PMM_CLICKHOUSE_PASSWORD_FILE`, `PMM_CLICKHOUSE_DATASOURCE_PASSWORD_FILE` | Path to the file of one credential. Takes precedence over `PMM_SECRETS_DIR`                      |
+| Variable                                                                                                                                                                                                                  | Description                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `PMM_SECRETS_DIR`                                                                                                                                                                                                         | Directory with one file per credential, named after the credential, for example `admin-password` |
+| `PMM_ADMIN_PASSWORD_FILE`, `PMM_GRAFANA_SECRET_KEY_FILE`, `PMM_POSTGRES_PASSWORD_FILE`, `PMM_GRAFANA_DB_PASSWORD_FILE`, `PMM_CLICKHOUSE_PASSWORD_FILE`, `PMM_CLICKHOUSE_DATASOURCE_PASSWORD_FILE`, `PMM_VM_PASSWORD_FILE` | Path to the file of one credential. Takes precedence over `PMM_SECRETS_DIR`                      |
 
 ### HA variables
 

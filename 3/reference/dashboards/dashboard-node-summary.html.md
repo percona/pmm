@@ -2,11 +2,33 @@
 
 # Node Summary
 
+This dashboard shows the system details, monitored services and resource usage of the node that you select in the **Node Name** list.
+
 *Image: !image*
+
+## Load Average
+
+The average number of processes that are running or waiting for CPU. The value turns orange when the load reaches the number of virtual CPUs, and red at twice that number.
+
+## Min Space Available
+
+Shows the free space on the node’s fullest filesystem, as a percentage. The value matches `df`: space reserved for the root user counts as used, so 0% means applications can no longer write to that filesystem.
+
+## Time before run out of space
+
+Shows the estimated hours until the first filesystem on the node fills up, based on how fast its free space shrank over the last hour. It shows 0 for a filesystem that is already full for applications, and infinity when no filesystem is filling up. The value turns orange below 24 hours and red below 12. Free up space or expand that filesystem before it runs out.
 
 ## System Summary
 
-The output from `pt-summary`, one of the [Percona Toolkit utilities](https://www.percona.com/doc/percona-toolkit/LATEST/pt-summary.html).
+Shows the [`pt-summary`](https://docs.percona.com/percona-toolkit/pt-summary.html) report for the node that you select in the **Node Name** list. This panel needs the [Editor or Admin role](https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md) and shows **Access denied** to Viewers.
+
+## Service Types
+
+The number of monitored services on the node, by type. Arbiters and services that are down are counted too.
+
+## Services
+
+Whether each monitored service on the node is running. The **Status** column shows **UP** when the service is reachable, and **DOWN** when it isn’t or when PMM can’t reach its exporter. For external services and HAProxy, **UP** means that PMM can collect metrics from their exporter. If the node has no monitored services, the panel shows **No services monitored on this node**.
 
 ## CPU Usage
 
@@ -30,13 +52,25 @@ Swap Activity is memory management that involves swapping sections of memory to 
 
 Disk I/O includes read or write or input/output operations involving a physical disk. It is the speed with which the data transfer takes place between the hard disk drive and RAM.
 
+## Disk Operations
+
+The number of read and write operations per second on the node’s disks. Reads are shown above the axis and writes below it. Sudden spikes often mean that the disks are overloaded. Logical Volume Manager (LVM) and software RAID devices (`dm-*` and `md*`) aren’t included, so the same operation isn’t counted twice.
+
 ## Disk IO Latency
 
 Shows average latency for Reads and Writes IO Devices. Higher than typical latency for highly loaded storage indicates saturation (overload) and is frequent cause of performance problems. Higher than normal latency also can indicate internal storage problems.
 
+## Disk IO Utilization
+
+The percentage of time that each disk was busy with at least one I/O request. It’s the same value as `%util` in `iostat`. The higher it is, the more likely requests are to wait in a queue, so check it together with **Disk IO Latency** and **Disk IO Load**.
+
 ## Disk IO Load
 
 Shows how much disk was loaded for reads or writes as average number of outstanding requests at different period of time. High disk load is a good measure of actual storage utilization. Different storage types handle load differently - some will show latency increases on low loads others can handle higher load with no problems.
+
+## Global File Descriptors Usage
+
+The number of files open on the node. If the system has no real limit, the limit isn’t shown, so the chart stays readable.
 
 ## Network Traffic
 

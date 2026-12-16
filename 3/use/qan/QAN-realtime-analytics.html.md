@@ -2,132 +2,212 @@
 
 # Real-time Query Analytics for MongoDB
 
-MongoDB only
+Use Real-time Query Analytics (RTA) to see what your MongoDB services are doing right now. RTA shows the operations that are running, so you can find the ones that are slow, scanning whole collections or waiting for a lock.
 
-Real-time Query Analytics (RTA) currently supports **MongoDB only**. Support for **MySQL** and **PostgreSQL** is planned for future releases.
+RTA also supports MySQL, Percona Server for MySQL, MariaDB and PostgreSQL, but shows different data for them. For those services, follow the [MySQL instructions](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-mysql.md) or the [PostgreSQL instructions](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-postgresql.md) instead.
 
-While [Query Analytics (QAN) Stored metrics](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-stored-metrics.md) capture queries after they complete so you can analyze and optimize past performance, Real-time Query Analytics (RTA) displays queries as they execute. This allows you to identify problematic operations immediately and take action before they affect users.
+## Choose between RTA and QAN
 
-RTA displays live query data, updated every 1-5 seconds. Data is held in memory only and refreshes with each update.
+Use RTA when you’re troubleshooting a problem as it happens. For example, if your application slows down or stops responding, RTA shows you the operations that are running, how long they’ve been running and where they come from.
 
-Use the **Pause** button to freeze the view for investigation or to export a snapshot of the current data.
+[Query Analytics (QAN)](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-stored-metrics.md) works differently. It stores metrics for queries after they finish, so you can find slow, frequent or resource-intensive queries and spot trends over time. Because it relies on finished queries, QAN can’t show you what’s stuck right now.
 
-## Before you start
+In short, use QAN to understand query performance over time, and RTA to investigate what’s happening right now.
 
-### Service requirements
+## Prerequisites
 
-RTA requires at least one MongoDB service monitored by PMM. If you haven’t set this up yet, see [Connect MongoDB to PMM](https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mongodb.md).
+### Check the service requirements
 
-RTA reuses your existing MongoDB exporter credentials, so you don’t need to configure anything else.
+RTA needs at least one MongoDB service monitored by PMM. If you haven’t set one up yet, [connect MongoDB to PMM](https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mongodb.md).
 
-### Role requirements
+You need:
 
-Starting and stopping RTA sessions requires the **Admin** role. Users with other roles have View-only access to sessions that an Admin has already started. For details on PMM roles, see [Standard role permissions](https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md).
+- **PMM Client 3.7.0 or later** on the host that monitors the service. That’s the host where you ran `pmm-admin add`, or PMM Server for a service added in the PMM UI. To check the version, run `pmm-admin status` there.
+- **A running MongoDB exporter** for the service. RTA reuses its credentials, so you don’t need to configure anything else.
+
+### Check your role
+
+Starting and stopping RTA sessions requires the **Admin** role. Users with other roles can view sessions that an Admin has already started.
+
+To check what each role can do, [review the standard role permissions](https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md).
+
+### Review privacy implications
+
+RTA displays operations as MongoDB reports them, which may include:
+
+- filter criteria and update values with sensitive information
+- credentials passed in queries
+- personal or confidential data used in query conditions
+
+Any PMM user who can open the **Query Analytics > Real-time** page can see this data. If you use [access control](https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
+
+RTA displays what MongoDB returns and exposes nothing beyond what `db.currentOp()` already provides.
 
 ## Start an RTA session
 
-You can start RTA from the PMM UI or from the command line.
+You can start RTA from the PMM UI or from the command line:
 
-### From the UI
+**From the UI**
 
 To start monitoring a MongoDB service:
 
 1. Go to **Query Analytics** in the sidebar.
-1. Select the **Real-time** tab.
-1. If no sessions are active, select a MongoDB service from the dropdown and click **Start session**.
+1. Select the **Real-time** tab. If sessions are already running, the tab opens the sessions list. Click **+ New session** there.
+1. Select a MongoDB service from the **Cluster/Service** drop-down and click **Start session**. The **Real-time sessions** list opens, with a row for each session you started.
+1. To open the live operations table, click the session’s name in the **Session** column. The table starts updating automatically.
+1. (Optional) To watch more services at once, for example all members of a replica set, select all of them in step 3. To add a service later, click **All sessions**, then **+ New session**.
 
-The live operations table appears and begins updating automatically:
+**From the command line**
 
-*Image: RTA live table*
+To start RTA on a specific MongoDB service from the command line:
 
-### From the command line
+1. If you haven’t already, [add the MongoDB service](https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/add.md#add-mongodb).
 
-Use `pmm-admin inventory add agent rta-mongodb-agent` to start RTA on a specific MongoDB service:
+1. Get the IDs you need:
 
-```bash
-# Unlike the UI, this command does not reuse exporter connection settings.
-# For username/password authentication:
-pmm-admin inventory add agent rta-mongodb-agent <pmm-agent-id> <service-id> <mongodb-user> --password='<mongodb-password>'
-# If TLS is required, also supply --tls and the necessary certificate options,
-# such as --tls-ca-file and --tls-certificate-key-file.
-```
+   ```bash
+   # Get your PMM Agent ID
+   pmm-admin status
 
-Get the required IDs with:
+   # Get the MongoDB service ID
+   pmm-admin inventory list services
+   ```
 
-```bash
-# Get your PMM Agent ID
-pmm-admin status
+1. Prepare the command that adds the RTA agent. Unlike the UI, this command doesn’t reuse the exporter’s connection settings, so pass the MongoDB user and password:
 
-# Get the MongoDB service ID
-pmm-admin inventory list services
-```
+   ```bash
+   pmm-admin inventory add agent rta-mongodb-agent <pmm-agent-id> <service-id> <mongodb-user> --password='<mongodb-password>'
+   ```
 
-Make sure to [add the MongoDB service](https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/add.md#add-mongodb) first if you haven’t already.
+1. If the server requires TLS, add `--tls` and the certificate options to the command, such as `--tls-ca-file` and `--tls-certificate-key-file`.
 
-The output includes the RTA agent ID. Save it, as you will need it to stop RTA later. For the full flag reference, see [pmm-admin inventory add agent rta-mongodb-agent](https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/inventory.md#pmm-admin-inventory-add-agent-rta-mongodb-agent).
+1. Run the command. The output includes the RTA agent ID. Save it, because you need it to stop RTA later.
 
-## Stop an RTA session
+For all the options, see [pmm-admin inventory add agent rta-mongodb-agent](https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/inventory.md#pmm-admin-inventory-add-agent-rta-mongodb-agent).
 
-### From the UI
+## Find operations that need attention
 
-To stop an RTA session, click **All sessions** in the **Real-time** view and click **Stop** next to the session, or click **Stop all sessions** to stop all at once.
+When something is slow or stuck, start with the live operations table. It lists the operations running right now, with the longest-running ones at the top, so the most likely causes come first:
 
-### From the command line
+*Image: RTA live table for a MongoDB service*
 
-Remove the RTA agent to stop Real-Time Analytics for that service:
+To find the operations behind your problem:
 
-```bash
-# 1. Find the RTA agent ID
-pmm-admin inventory list agents
+1. Start at the top of the table. An operation with a high **Elapsed time** has been running for a long time and is a likely cause.
+1. If you’re watching several services, check **Host** to see which one the operation is running on.
+1. When you’ve found the operation, [investigate it](#investigate-an-operation). If it has to stop right away, [kill it](#stop-a-problematic-operation).
 
-# 2. Remove it
-pmm-admin inventory remove agent <rta-agent-id>
-```
+### Narrow down the operations
 
-For the full flag reference, see [pmm-admin inventory remove agent](https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/inventory.md#pmm-admin-inventory-remove-agent).
+On a busy server, the live operations table can list many operations at once. To narrow it down to the ones behind your problem:
 
-This stops Real-Time Analytics for that service but does not affect the MongoDB exporter or stored QAN metrics. To restart RTA, use `pmm-admin inventory add agent rta-mongodb-agent`.
+1. If several sessions are running, select only the services you’re investigating in **Cluster/Service**. The view shows one database type at a time, so you can’t combine MongoDB services with MySQL or PostgreSQL services in it.
+1. To find specific operations, click **Show/Hide filters** and filter by query text, or by a **Min** and **Max** elapsed time.
 
-## Explore the Real-time view
+### Pause the view
 
-### Filter by service
+If an operation you want to check keeps moving or disappears on the next refresh, pause the view:
 
-If you have multiple MongoDB services registered, click **+ New session** to run sessions simultaneously. This lets you monitor multiple replica set members at once or track several services during an incident.
-
-Use the **Cluster/Service** drop-down to focus on specific MongoDB services. You can select multiple services to monitor activity across replica set members.
+1. Click **Pause**. The view stops updating, but PMM Client keeps collecting in the background.
+1. Check the operations you need. To see the latest data without resuming live updates, click **Refresh**. To keep a copy of what you see, [export it](#export-rta-data).
+1. To go back to live updates, click **Resume**.
 
 ### Control the refresh rate
 
-Use the **Auto-refresh** drop-down to adjust how often the view updates. By default, RTA updates every 2 seconds, but you can set it anywhere from 1 to 5 seconds. Faster updates show more activity but add a small load to your database.
+Use **Auto-refresh** to adjust how often the view updates. The refresh rate only controls how often your browser reads the data that PMM Server already holds, so a faster refresh adds no load to your database.
 
-### Pause the stream
+PMM Client reads operations from the database at its own collect interval, every 2 seconds by default.
 
-Click **Pause** to freeze the current view. This lets you investigate a specific operation without it disappearing when the next refresh happens.
+To change the collect interval:
 
-While paused, the display stops updating but the RTA agent continues collecting data in the background. Click **Resume** or use **Auto-refresh** for a one-time update while staying paused.
+1. On the host that monitors the service, run `pmm-admin list` and find the agent ID of the `rta_mongodb_agent`.
 
-Pausing also makes the **Export** button available, so you can export data as a snapshot of the current operations to CSV.
+1. Set the new interval, 1 second or more:
 
-### Export RTA data
+   ```sh
+   pmm-admin inventory change agent rta-mongodb-agent <agent-id> --collect-interval=5s
+   ```
 
-You can export a snapshot of the current RTA view to a CSV file. This is useful for capturing query data that is still in progress and may never appear in QAN.
+## Investigate an operation
 
-For example, a long-running query that is killed before it completes will never appear in QAN, because QAN only records queries that finish. Exporting the RTA view captures its data at the moment of the snapshot, before it disappears.
+The **Details** tab of an operation shows what it’s doing and where it comes from:
 
-The **Export** button is hidden while auto-refresh is active and only appears once you pause.
+*Image: Details tab of a MongoDB operation whose Plan summary is COLLSCAN*
 
-To export data:
+To check an operation:
+
+1. Click the operation’s row. The view pauses while the pane is open, so the operation stays in place, and the **Details** tab shows the operation as it was when you clicked it. If live updates were running, they resume when you close the pane.
+1. To check whether the operation is still running, click **Refresh**. If it has finished, the pane says so.
+1. To see newer values for the operation, close the pane and click the row again.
+
+### Find out who sent an operation
+
+Killing a problem operation helps only until it runs again. To fix it at the source, find the application or person behind it:
+
+1. In the operation’s **Details** tab, check **Client app name**, **User name** and **Client address** to find the application and host that sent it.
+1. Check **Database name** and **Collection** to see which part of your database it affects. If the same collection keeps showing up in slow operations, it may need better indexing.
+
+### Spot inefficient operations
+
+A slow operation is often doing more work than it should. To find out why, check its **Details** tab:
+
+- To check for a missing index, look at **Plan summary**. `COLLSCAN` means that the operation scanned the whole collection, which often means that an index is missing.
+- To check what kind of work it’s doing, look at **Operation**: query, insert, update or command. This tells you whether the slowdown comes from heavy writes, complex reads or unexpected administrative commands.
+
+### Find out when an operation started
+
+To connect a slow operation with other events, such as a deployment, a traffic spike or an alert, compare its timestamps in the **Details** tab:
+
+- **Operation start time**: when MongoDB started running the operation
+- **Data capture time**: when PMM captured this snapshot
+
+### Check for lock contention
+
+If operations seem stuck, check whether they’re waiting for a lock. In the operation’s **Raw data** tab, look for:
+
+- `waitingForLock: true`, which means that the operation is waiting for a lock
+- `locks`, which shows the lock types the operation holds
+
+*Image: Raw data tab of a MongoDB operation, showing the currentOp document*
+
+Operations waiting for locks often point to write contention, or to a long-running operation that blocks others.
+
+### View raw data
+
+View the raw data when you need a value that the **Details** tab doesn’t show, or want to confirm exactly what MongoDB reported. The raw data is the complete `currentOp` document for the operation, including the full command structure, driver version and platform details. These can help you find problems caused by outdated drivers or specific client configurations.
+
+To view it, click the operation’s row and open the **Raw data** tab.
+
+## Stop a problematic operation
+
+Killing an operation can leave data in an inconsistent state, so be careful, especially with writes. To stop an operation:
+
+1. Click the row to open the **Details** tab.
+
+1. Copy the **Operation ID**.
+
+1. Connect to your MongoDB instance and run:
+
+   ```javascript
+   db.killOp(<operation_id>)
+   ```
+
+## Export RTA data
+
+You can export a snapshot of the current view to CSV. This captures operations that are still running and may never appear in QAN. For example, a long-running operation that’s killed before it finishes never reaches QAN, because QAN only records queries that finish.
+
+To export the current view:
 
 1. Go to **Query Analytics > Real-time**.
-1. Click **Pause** to freeze the live feed.
+1. Click **Pause**.
 1. Apply any filters or sort order you want reflected in the export.
-1. Click **Export** to download the file.
+1. Click **Export**.
 
-The export includes all records across all pages, respects active filters and sort order, and is saved as `mongodb_rta_export_{timestamp}.csv`.
+The export includes all records across all pages and is saved as `mongodb_rta_export_{timestamp}.csv`.
 
-#### Exported fields
+### Exported fields
 
-The columns are generated from the query data that PMM returns, so the exact set depends on your PMM version. Most column names match the API field names; a few keep shorter established names (`operation_id`, `elapsed_exec_time_sec`, `service`, `user_name`, `data_capture_time` and `raw_query`).
+The columns are generated from the query data that PMM returns, so the exact set depends on your PMM version. Most column names match the API field names. A few keep shorter names: `operation_id`, `elapsed_exec_time_sec`, `service`, `user_name`, `data_capture_time` and `raw_query`.
 
 When a PMM version returns additional query data, the new columns are appended after the ones listed below. If you process the file automatically, match columns by header name rather than by position or column count.
 
@@ -148,136 +228,74 @@ A MongoDB export currently contains:
 - `data_capture_time`: when PMM captured this snapshot
 - `raw_query`: reconstructed query text
 - `service_id`: identifier of the PMM service
-- `query_text`: query as shown in the **Query** column
+- `query_text`: query as shown in the **Query text** column
 
-### Share your view
+## Share your view
 
-Click the **Share** icon to copy a link to your clipboard. The link preserves your selected cluster or service filter, query text filter, and page size.
+To show a colleague what you’re looking at, click **Share session settings** in the page header. PMM copies a link that keeps your selected services, query text filter and page size.
 
-When someone opens your link, they see live data with your filters applied, not the exact operations you were viewing, since RTA data updates continuously.
+The link opens live data with your filters applied, not the exact operations you were viewing, because RTA data updates continuously.
 
-### View all sessions
+## Stop an RTA session
 
-Click **All sessions** to see and manage all running RTA sessions. From here you can stop individual sessions or stop all sessions at once:
+Each running session adds load to the monitored database and to PMM Server, so stop sessions you no longer need.
 
-*Image: Stop RTA session*
+**From the UI**
 
-## Monitor and investigate operations
+Click **All sessions** in the **Real-time** view. To stop one session, click **Stop** next to it. To stop several, select them and click **Stop selected**, or click **Stop all**:
 
-### Find slow operations
+*Image: Sessions list with one session selected and the Stop selected, Stop all and New session buttons*
 
-To identify operations that are taking too long:
+**From the command line**
 
-1. Click the **Elapsed time** column header to sort by duration, longest first.
+To stop RTA on a service, remove its RTA agent:
 
-1. Click an operation to open the **Details** tab, then check **Plan summary** for `COLLSCAN`. This means the query scanned the entire collection, often a sign that an index is missing.
+1. Find the RTA agent ID:
 
-   *Image: RTA Details tab*
-
-Repeated slow queries on the same collection often indicate it needs better indexing.
-
-### Trace an operation to its source
-
-When you spot a problematic operation:
-
-1. Click the row to open the **Details** tab.
-
-1. Check **Client app name**, **User name**, and **Client address** to identify which application or server sent the query.
-
-1. Check **Database name** and **Collection** to see which part of your database is affected.
-
-   If the same collection appears repeatedly in slow operations, it may be a hotspot that needs optimization.
-
-### Understand workload patterns
-
-In the **Details** tab, check the **Operation** field to see what type of action the database is performing: query, insert, update, or command.
-
-This helps you understand whether slow performance is caused by heavy writes, complex reads, or unexpected administrative commands.
-
-### Check for lock contention
-
-If operations seem stuck, open the **Raw data** tab and look for:
-
-- `waitingForLock: true`: the operation is blocked waiting for a lock
-- `locks`: shows which lock types the operation holds
-
-*Image: RTA Raw Data tab*
-
-Operations waiting for locks may indicate write contention or long-running operations blocking others.
-
-### Correlate with other events
-
-Use the timestamps in the **Details** tab to connect slow operations with other events:
-
-- **Operation start time**: when the database started executing this operation
-- **Data capture time**: when PMM captured this snapshot
-
-Compare these with deployment times, traffic spikes, or alerts to understand what triggered the problem.
-
-### Stop a problematic operation
-
-Caution
-
-Killing operations can leave data in an inconsistent state. Use carefully, especially for Write operations.
-
-If you need to kill a long-running operation:
-
-1. Click the operation to open the **Details** tab.
-
-1. Copy the **Operation ID** value.
-
-1. Connect to your MongoDB instance and run:
-
-   ```javascript
-   db.killOp(<operation_id>)
+   ```bash
+   pmm-admin inventory list agents
    ```
 
-### View raw data
+1. Remove the agent:
 
-The **Details** tab shows a reconstructed version of the query, which may differ slightly from what you originally sent.
+   ```bash
+   pmm-admin inventory remove agent <rta-agent-id>
+   ```
 
-For the complete diagnostic information from MongoDB’s currentOp command, click the **Raw data** tab. The raw data also includes additional information not shown in the **Details** tab, such as driver version, platform details, and the full command structure. This can help identify issues caused by outdated drivers or specific client configurations.
-
-## Privacy considerations
-
-Sensitive data may be visible
-
-RTA displays raw query data from MongoDB, which may include:
-
-- filter criteria and update values containing sensitive information
-- user credentials passed in queries
-- personal or confidential data used in query conditions
-
-This data is visible to any PMM user who can access the QAN Real-time page. Consider your security requirements before enabling RTA in production environments.
-
-RTA displays exactly what MongoDB returns and does not expose any additional information beyond what `db.currentOp()` provides.
+This stops RTA for that service but doesn’t affect the MongoDB exporter or stored QAN metrics. To restart RTA, [start a new session](#start-an-rta-session). For all the options, see [pmm-admin inventory remove agent](https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/inventory.md#pmm-admin-inventory-remove-agent).
 
 ## Troubleshooting
 
-### No data appears
+### Session won’t start
 
-Start a session, then in **Inventory > Services**, click the **Monitoring** status of your MongoDB service and verify that the **Real-Time Analytics MongoDB agent** shows **Running**. When no session runs, it shows **Done**. Make sure your database has active queries since RTA won’t display operations that finish between collection intervals.
+When a session can’t start, or stops collecting while it runs, its status shows **Error** until it can collect again.
+
+To fix it:
+
+1. Check the PMM Client version: run `pmm-admin status` on the host that monitors the service. If PMM Client is older than 3.7.0, upgrade it. In that case, hovering over the **Error** status also shows the reason.
+1. If PMM Client is up to date, find the reason in the [pmm-agent log](https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-agent.md#logging) on that host.
+1. Check the MongoDB exporter: go to **Inventory > Services**, click the **Monitoring** status of your MongoDB service, and check that the **MongoDB exporter** shows **Running**.
+1. Check your role: only users with the **Admin** [role](https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md) can start or stop sessions. If you’re not an Admin, ask one to start the session.
+1. Start the session again.
+
+### No operations appear
+
+If the Real-time view stays empty, click **All sessions** and check the session’s status. If it shows **Error**, see [Session won’t start](#session-wont-start).
+
+If the session is running but the view is still empty, your database may have no operations that run long enough to catch. RTA sees only operations that are running at the moment PMM Client collects, so quick operations that start and finish between two collections never show up. To catch them, lower the collect interval, as described in [Control the refresh rate](#control-the-refresh-rate). The interval can’t be shorter than 1 second, so use [Query Analytics](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-stored-metrics.md) for shorter operations.
 
 ### Some fields show “Unavailable”
 
-Not all operations have all fields. For example, a `hello` command (like a ping) won’t have a **Collection**, **User name**, or **Plan summary**.
+Not every operation has every field. For example, a `hello` command, which works like a ping, has no **Collection**, **User name** or **Plan summary**.
 
 ### The query text looks different from what I sent
 
-MongoDB’s `currentOp()` doesn’t return the original query text. RTA reconstructs it from the command structure, which may look different from your original query.
+MongoDB’s `currentOp()` doesn’t return the original query text, so RTA reconstructs it from the command structure. To see exactly what MongoDB returned, check the **Raw data** tab.
 
-Check the **Raw data** tab to see exactly what MongoDB returned.
+## Related topics
 
-### Session won’t start
-
-Check the following requirements:
-
-- **PMM Client version**: 3.7.0 or later. Run `pmm-admin status` on the monitored host to check.
-- **MongoDB exporter**: Must be configured and running. Go to **Inventory > Services**, click the **Monitoring** status of your MongoDB service, and check that the **MongoDB exporter** shows **Running**.
-- **Admin role**: Only users with the **Admin** [role](https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md) can start or stop sessions. Users with other roles can view live data from running sessions.
-
-## See also
-
+- [Real-time Query Analytics for MySQL](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-mysql.md)
+- [Real-time Query Analytics for PostgreSQL](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-postgresql.md)
 - [Query Analytics overview](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/index.md)
 - [Connect MongoDB to PMM](https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mongodb.md)
 - [MongoDB dashboards](https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-instance-summary.md)

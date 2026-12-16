@@ -59,14 +59,15 @@ Control connection settings, TLS, query collection, metric collectors, and servi
 
 ### Collector flags
 
-| Flag                                                 | MySQL | PostgreSQL | MongoDB | Valkey | ProxySQL | HAProxy |
-| ---------------------------------------------------- | ----- | ---------- | ------- | ------ | -------- | ------- |
-| `--disable-collectors` Exclude collectors            | ✓     |            | ✓       |        | ✓        |         |
-| `--enable-all-collectors` Enable all collectors      |       |            | ✓       |        |          |         |
-| `--max-collections-limit` Max collections to monitor |       |            | ✓       |        |          |         |
-| `--stats-collections` Collections for stats          |       |            | ✓       |        |          |         |
-| `--disable-tablestats` Disable table statistics      | ✓     |            |         |        |          |         |
-| `--disable-tablestats-limit` Table count limit       | ✓     |            |         |        |          |         |
+| Flag                                                             | MySQL | PostgreSQL | MongoDB | Valkey | ProxySQL | HAProxy |
+| ---------------------------------------------------------------- | ----- | ---------- | ------- | ------ | -------- | ------- |
+| `--disable-collectors` Exclude collectors                        | ✓     | ✓          | ✓       |        | ✓        |         |
+| `--enable-collectors` Include collectors that are off by default |       | ✓          |         |        |          |         |
+| `--enable-all-collectors` Enable all collectors                  |       |            | ✓       |        |          |         |
+| `--max-collections-limit` Max collections to monitor             |       |            | ✓       |        |          |         |
+| `--stats-collections` Collections for stats                      |       |            | ✓       |        |          |         |
+| `--disable-tablestats` Disable table statistics                  | ✓     |            |         |        |          |         |
+| `--disable-tablestats-limit` Table count limit                   | ✓     |            |         |        |          |         |
 
 ### Service organization flags
 
@@ -258,6 +259,37 @@ Control how PMM collects query data for Query Analytics (QAN):
 - `--max-query-length`: Maximum query length in QAN. Set to `-1` for unlimited, `0` for the default (2048 characters), or a specific number to truncate after that many characters. Do not set to 1, 2, or 3 as these values will cause the PMM agent to terminate.
 - `--comments-parsing`: Enable or disable parsing comments from queries into QAN filter groups: `on` or `off` (default).
 
+### Turn collectors on or off
+
+PMM runs the collectors that postgres_exporter runs by default. To change them, use these options:
+
+- `--enable-collectors`: Comma-separated list of collectors to turn on, from the table below.
+- `--disable-collectors`: Comma-separated list of collectors to turn off, such as `locks`. A collector can’t be in both lists.
+
+PMM refuses a name that isn’t a postgres_exporter collector, and a collector that the PMM Client’s exporter doesn’t have yet.
+
+You can turn on these collectors:
+
+| Collector                   | Adds metrics for                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `long_running_transactions` | The number of sessions that aren’t idle                                                                                                     |
+| `postmaster`                | The start time of the PostgreSQL server                                                                                                     |
+| `process_idle`              | How long connections stay idle                                                                                                              |
+| `stat_activity_autovacuum`  | When each running autovacuum started                                                                                                        |
+| `stat_io`                   | I/O statistics from `pg_stat_io`. Needs PMM Client 3.6.0 or later and PostgreSQL 16 or later                                                |
+| `stat_statements`           | The 100 queries in `pg_stat_statements` with the highest total time. [Adds many time series](#turn-on-collectors-that-add-many-time-series) |
+| `stat_wal_receiver`         | The WAL receiver of a replica                                                                                                               |
+| `statio_user_indexes`       | The I/O of each index. [Adds many time series](#turn-on-collectors-that-add-many-time-series)                                               |
+| `wal`                       | The number and size of the WAL files. [Check the `wal` requirements](#turn-on-the-wal-collector)                                            |
+
+#### Turn on collectors that add many time series
+
+`stat_statements` adds time series for every query that it reports, up to 100, and `statio_user_indexes` for every index. The collectors run together at high resolution, so turn these two on only for a server with few distinct queries and indexes.
+
+#### Turn on the `wal` collector
+
+The `wal` collector needs a superuser or a member of `pg_monitor`, which the [PMM database user](https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/postgresql.md#create-a-database-account-for-pmm) is. On an Amazon Aurora version that doesn’t support `pg_ls_waldir()`, the collector fails on every scrape.
+
 ### Examples
 
 - Add PostgreSQL with `pg_stat_statements`:
@@ -300,6 +332,16 @@ Control how PMM collects query data for Query Analytics (QAN):
     --password=pass \
     --tls \
     --tls-ca-file=/path/to/ca.pem
+  ```
+
+- Add PostgreSQL with collectors that postgres_exporter doesn’t run by default:
+
+  ```bash
+  pmm-admin add postgresql \
+    postgres-prod 192.168.1.30:5432 \
+    --username=pmm \
+    --password=pass \
+    --enable-collectors=wal,stat_io
   ```
 
 ## Add MongoDB

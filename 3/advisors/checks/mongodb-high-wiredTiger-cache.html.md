@@ -4,7 +4,7 @@
 
 ## Description
 
-This advisor warns if the configured WiredTiger cache size is greater than 50% of server memory.
+This advisor warns if the configured WiredTiger cache size is greater than 50% of server memory. It skips `mongos`, which has no WiredTiger cache.
 
 This is important because MongoDB uses the remaining available memory (filesystem cache) beyond its own storage engine cache to maintain connections, aggregation/sort operations, cursors, etc.
 

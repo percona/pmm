@@ -15,17 +15,17 @@ Query Analytics offers two ways to analyze queries:
 
 ### Real-time vs. Stored metrics capabilities
 
-| Feature              | Real-time Analytics (RTA)                                                          | Stored metrics (QAN)                         |
-| -------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Data type**        | Currently executing queries                                                        | Completed queries                            |
-| **Purpose**          | Live troubleshooting                                                               | Performance optimization                     |
-| **Time range**       | Live data (updates every 1-5 seconds)                                              | Historical data (configurable retention)     |
-| **Use case**         | Spot problematic operations during incidents                                       | Analyze trends and optimize past performance |
-| **Database support** | MongoDB (Technical Preview)                                                        | MySQL, PostgreSQL, MongoDB                   |
-| **Data retention**   | Temporary (refreshes with new data)                                                | Persistent (stored for analysis)             |
-| **Refresh rate**     | Live updates (1-5 seconds, configurable)                                           | Historical snapshots                         |
-| **Query details**    | Raw operation data from `db.currentOp()` (no aggregation, grouping, or processing) | Aggregated metrics and query fingerprints    |
-| **Best for**         | “What’s slowing down my database right now?”                                       | “Which queries should I optimize?”           |
+| Feature              | Real-time Analytics (RTA)                                                                                                                                                       | Stored metrics (QAN)                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Data type**        | Currently executing queries                                                                                                                                                     | Completed queries                            |
+| **Purpose**          | Live troubleshooting                                                                                                                                                            | Performance optimization                     |
+| **Time range**       | Live data (updates every 1-5 seconds)                                                                                                                                           | Historical data (configurable retention)     |
+| **Use case**         | Spot problematic operations during incidents                                                                                                                                    | Analyze trends and optimize past performance |
+| **Database support** | MongoDB (Technical Preview), MySQL, PostgreSQL (Technical Preview)                                                                                                              | MySQL, PostgreSQL, MongoDB                   |
+| **Data retention**   | Temporary (refreshes with new data)                                                                                                                                             | Persistent (stored for analysis)             |
+| **Refresh rate**     | Live updates (1-5 seconds, configurable)                                                                                                                                        | Historical snapshots                         |
+| **Query details**    | One row per running operation, not aggregated. Read from `db.currentOp()` for MongoDB, the process list and Performance Schema for MySQL, and `pg_stat_activity` for PostgreSQL | Aggregated metrics and query fingerprints    |
+| **Best for**         | “What’s slowing down my database right now?”                                                                                                                                    | “Which queries should I optimize?”           |
 
 ### Requirements for Profiler
 
@@ -73,3 +73,5 @@ If you experience Query Analytics performance issues in low-memory environments 
 
 - [Stored metrics QAN](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-stored-metrics.md)
 - [Real-time analytics for MongoDB](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics.md)
+- [Real-time analytics for MySQL](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-mysql.md)
+- [Real-time analytics for PostgreSQL](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-postgresql.md)

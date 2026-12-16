@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="While Query Analytics (QAN) Stored metrics capture queries after they complete so you can analyze and optimize past performance, Real-time Query Analytics (RTA) displays queries as they execute. This allows you to identify problematic operations immediately and take action before they affect users.">
+        <meta name="description" content="Use Real-time Query Analytics (RTA) to see what your MongoDB services are doing right now. RTA shows the operations that are running, so you can find the ones that are slow, scanning whole collections or waiting for a lock.">
       
       
         <meta name="author" content="Percona LLC">
@@ -20,7 +20,7 @@
         <link rel="prev" href="qan_mongo.html">
       
       
-        <link rel="next" href="../mongodb-operations.html">
+        <link rel="next" href="QAN-realtime-analytics-mysql.html">
       
       
         
@@ -48,7 +48,7 @@
 
     
       
-        <title>Real-time analytics - Percona Monitoring and Management</title>
+        <title>Real-time Query Analytics for MongoDB - Percona Monitoring and Management</title>
       
     
     
@@ -110,7 +110,7 @@
                  
                  
                  <meta property="og:type" content="website" />
-                 <meta property="og:title" content="Percona Monitoring and Management - Real-time analytics" />
+                 <meta property="og:title" content="Percona Monitoring and Management - Real-time Query Analytics for MongoDB" />
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
@@ -208,7 +208,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Real-time analytics
+              Real-time Query Analytics for MongoDB
             
           </span>
         </div>
@@ -2698,9 +2698,20 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html" class="md-nav__link">
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
         
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4_4_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4_4_1_3" id="__nav_5_4_4_1_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -2714,7 +2725,79 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_4_4_1_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4_4_1_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    MongoDB
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect MongoDB
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install-pmm/install-pmm-client/connect-database/mongodb-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitor Percona Search for MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -4747,6 +4830,55 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_6_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6_6_3" id="__nav_6_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time analytics
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_6_6_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Real-time analytics
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
     <li class="md-nav__item md-nav__item--active">
       
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
@@ -4762,7 +4894,7 @@
   <span class="md-ellipsis">
     
   
-    Real-time analytics
+    Real-time Query Analytics for MongoDB
   
 
     
@@ -4780,7 +4912,7 @@
   <span class="md-ellipsis">
     
   
-    Real-time analytics
+    Real-time Query Analytics for MongoDB
   
 
     
@@ -4806,22 +4938,33 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#before-you-start" class="md-nav__link">
+  <a href="#choose-between-rta-and-qan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Before you start
+        Choose between RTA and QAN
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Before you start">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prerequisites
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prerequisites">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#service-requirements" class="md-nav__link">
+  <a href="#check-the-service-requirements" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Service requirements
+        Check the service requirements
       
     </span>
   </a>
@@ -4829,10 +4972,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#role-requirements" class="md-nav__link">
+  <a href="#check-your-role" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Role requirements
+        Check your role
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#review-privacy-implications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review privacy implications
       
     </span>
   </a>
@@ -4853,53 +5007,25 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Start an RTA session">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#from-the-ui" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the UI
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#from-the-command-line" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the command line
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
-  <a href="#stop-an-rta-session" class="md-nav__link">
+  <a href="#find-operations-that-need-attention" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Stop an RTA session
+        Find operations that need attention
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Stop an RTA session">
+    <nav class="md-nav" aria-label="Find operations that need attention">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#from-the-ui_1" class="md-nav__link">
+  <a href="#narrow-down-the-operations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        From the UI
+        Narrow down the operations
       
     </span>
   </a>
@@ -4907,38 +5033,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#from-the-command-line_1" class="md-nav__link">
+  <a href="#pause-the-view" class="md-nav__link">
     <span class="md-ellipsis">
       
-        From the command line
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#explore-the-real-time-view" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Explore the Real-time view
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Explore the Real-time view">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#filter-by-service" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Filter by service
+        Pause the view
       
     </span>
   </a>
@@ -4956,11 +5054,28 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#pause-the-stream" class="md-nav__link">
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#investigate-an-operation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Pause the stream
+        Investigate an operation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Investigate an operation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#find-out-who-sent-an-operation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find out who sent an operation
       
     </span>
   </a>
@@ -4968,6 +5083,66 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#spot-inefficient-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spot inefficient operations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#find-out-when-an-operation-started" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find out when an operation started
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-for-lock-contention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check for lock contention
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#view-raw-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        View raw data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-a-problematic-operation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stop a problematic operation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#export-rta-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4994,8 +5169,8 @@
     </nav>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#share-your-view" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5005,122 +5180,12 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#view-all-sessions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        View all sessions
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
       
         <li class="md-nav__item">
-  <a href="#monitor-and-investigate-operations" class="md-nav__link">
+  <a href="#stop-an-rta-session" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Monitor and investigate operations
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Monitor and investigate operations">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#find-slow-operations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Find slow operations
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#trace-an-operation-to-its-source" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Trace an operation to its source
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#understand-workload-patterns" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Understand workload patterns
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#check-for-lock-contention" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check for lock contention
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#correlate-with-other-events" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Correlate with other events
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stop-a-problematic-operation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stop a problematic operation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#view-raw-data" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        View raw data
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#privacy-considerations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Privacy considerations
+        Stop an RTA session
       
     </span>
   </a>
@@ -5140,10 +5205,21 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#no-data-appears" class="md-nav__link">
+  <a href="#session-wont-start" class="md-nav__link">
     <span class="md-ellipsis">
       
-        No data appears
+        Session won't start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-operations-appear" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No operations appear
       
     </span>
   </a>
@@ -5172,27 +5248,16 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#session-wont-start" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Session won't start
-      
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#related-topics" class="md-nav__link">
     <span class="md-ellipsis">
       
-        See also
+        Related topics
       
     </span>
   </a>
@@ -5202,6 +5267,70 @@
     </ul>
   
 </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="QAN-realtime-analytics-mysql.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for MySQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="QAN-realtime-analytics-postgresql.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
       
     </li>
   
@@ -10256,6 +10385,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/security/advisories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security advisories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -12082,6 +12239,34 @@
     
   
     Release notes index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/3.12.0.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PMM 3.12.0 (2026-12-16)
   
 
     
@@ -15228,6 +15413,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/dashboards/dashboard-mongodb-search-health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB Search Health
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/dashboards/dashboard-mongodb-search-details.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB Search Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -16272,6 +16513,353 @@
                 <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
                   <div class="md-sidebar__scrollwrap">
                     <div class="md-sidebar__inner">
+                      
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#choose-between-rta-and-qan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose between RTA and QAN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prerequisites
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prerequisites">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-the-service-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the service requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-your-role" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check your role
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#review-privacy-implications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review privacy implications
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-an-rta-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start an RTA session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#find-operations-that-need-attention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find operations that need attention
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Find operations that need attention">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#narrow-down-the-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Narrow down the operations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pause-the-view" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pause the view
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#control-the-refresh-rate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Control the refresh rate
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#investigate-an-operation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Investigate an operation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Investigate an operation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#find-out-who-sent-an-operation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find out who sent an operation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spot-inefficient-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spot inefficient operations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#find-out-when-an-operation-started" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find out when an operation started
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-for-lock-contention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check for lock contention
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#view-raw-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        View raw data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-a-problematic-operation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stop a problematic operation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-rta-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export RTA data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Export RTA data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#exported-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exported fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#share-your-view" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Share your view
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-an-rta-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stop an RTA session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Troubleshooting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#session-wont-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Session won't start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-operations-appear" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No operations appear
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-fields-show-unavailable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Some fields show "Unavailable"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-query-text-looks-different-from-what-i-sent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The query text looks different from what I sent
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#related-topics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Related topics
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                    </div>
+                    <div class="md-sidebar__inner">
                       <!-- Feedback Widget -->
 <div class="rating-widget" style="
   background: var(--md-default-bg-color);
@@ -16496,7 +17084,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
                       <div data-banner="data-banner" class="edit-contrib-banner">
   <div class="banner-content">
     <!-- Edit link centered -->
-    <a href="https://github.com/percona/pmm/edit/pmm-3.11.0/documentation/docs/use/qan/QAN-realtime-analytics.md" title="Edit this page on GitHub" class="edit-page-link">
+    <a href="https://github.com/percona/pmm/edit/pmm-3.12.0/documentation/docs/use/qan/QAN-realtime-analytics.md" title="Edit this page on GitHub" class="edit-page-link">
       <span class="edit-page-icon">
         
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
@@ -16530,420 +17118,6 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     </div>
     </div>
                     </div>
-                    <div class="md-sidebar__inner">
-                      
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#before-you-start" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Before you start
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Before you start">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#service-requirements" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Service requirements
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#role-requirements" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Role requirements
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#start-an-rta-session" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Start an RTA session
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Start an RTA session">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#from-the-ui" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the UI
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#from-the-command-line" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the command line
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#stop-an-rta-session" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stop an RTA session
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Stop an RTA session">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#from-the-ui_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the UI
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#from-the-command-line_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the command line
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#explore-the-real-time-view" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Explore the Real-time view
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Explore the Real-time view">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#filter-by-service" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Filter by service
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#control-the-refresh-rate" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Control the refresh rate
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#pause-the-stream" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Pause the stream
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#export-rta-data" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Export RTA data
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Export RTA data">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#exported-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Exported fields
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#share-your-view" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Share your view
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#view-all-sessions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        View all sessions
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#monitor-and-investigate-operations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Monitor and investigate operations
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Monitor and investigate operations">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#find-slow-operations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Find slow operations
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#trace-an-operation-to-its-source" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Trace an operation to its source
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#understand-workload-patterns" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Understand workload patterns
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#check-for-lock-contention" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check for lock contention
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#correlate-with-other-events" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Correlate with other events
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stop-a-problematic-operation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stop a problematic operation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#view-raw-data" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        View raw data
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#privacy-considerations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Privacy considerations
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#troubleshooting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Troubleshooting
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Troubleshooting">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#no-data-appears" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        No data appears
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#some-fields-show-unavailable" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Some fields show "Unavailable"
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-query-text-looks-different-from-what-i-sent" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The query text looks different from what I sent
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#session-wont-start" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Session won't start
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        See also
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-                    </div>
                   </div>
                 </div>
               
@@ -16961,7 +17135,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     
       
     
-    <a href="https://github.com/percona/pmm/raw/pmm-3.11.0/documentation/docs/use/qan/QAN-realtime-analytics.md" title="View source of this page" class="md-content__button md-icon">
+    <a href="https://github.com/percona/pmm/raw/pmm-3.12.0/documentation/docs/use/qan/QAN-realtime-analytics.md" title="View source of this page" class="md-content__button md-icon">
       
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 18c.56 0 1 .44 1 1s-.44 1-1 1-1-.44-1-1 .44-1 1-1m0-3c-2.73 0-5.06 1.66-6 4 .94 2.34 3.27 4 6 4s5.06-1.66 6-4c-.94-2.34-3.27-4-6-4m0 6.5a2.5 2.5 0 0 1-2.5-2.5 2.5 2.5 0 0 1 2.5-2.5 2.5 2.5 0 0 1 2.5 2.5 2.5 2.5 0 0 1-2.5 2.5M9.27 20H6V4h7v5h5v4.07c.7.08 1.36.25 2 .49V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4.5a8.2 8.2 0 0 1-1.23-2"/></svg>
     </a>
@@ -16969,85 +17143,170 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 
 
 <h1 id="real-time-query-analytics-for-mongodb">Real-time Query Analytics for MongoDB<a data-markdown-ignore class="headerlink" href="#real-time-query-analytics-for-mongodb" title="Permanent link">&para;</a></h1>
-<div class="admonition warning">
-<p class="admonition-title">MongoDB only</p>
-<p>Real-time Query Analytics (RTA) currently supports <strong>MongoDB only</strong>. Support for <strong>MySQL</strong> and <strong>PostgreSQL</strong> is planned for future releases.</p>
-</div>
-<p>While <a href="QAN-stored-metrics.html">Query Analytics (QAN) Stored metrics</a> capture queries after they complete so you can analyze and optimize past performance, Real-time Query Analytics (RTA) displays queries as they execute. This allows you to identify problematic operations immediately and take action before they affect users.</p>
-<p>RTA displays live query data, updated every 1-5 seconds. Data is held in memory only and refreshes with each update. </p>
-<p>Use the <strong>Pause</strong> button to freeze the view for investigation or to export a snapshot of the current data.</p>
-<h2 id="before-you-start">Before you start<a data-markdown-ignore class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
-<h3 id="service-requirements">Service requirements<a data-markdown-ignore class="headerlink" href="#service-requirements" title="Permanent link">&para;</a></h3>
-<p>RTA requires at least one MongoDB service monitored by PMM. If you haven&rsquo;t set this up yet, see <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html">Connect MongoDB to PMM</a>.</p>
-<p>RTA reuses your existing MongoDB exporter credentials, so you don&rsquo;t need to configure anything else.</p>
-<h3 id="role-requirements">Role requirements<a data-markdown-ignore class="headerlink" href="#role-requirements" title="Permanent link">&para;</a></h3>
-<p>Starting and stopping RTA sessions requires the <strong>Admin</strong> role. Users with other roles have View-only access to sessions that an Admin has already started.
-For details on PMM roles, see <a href="../../admin/roles/index.html">Standard role permissions</a>.</p>
+<p>Use Real-time Query Analytics (RTA) to see what your MongoDB services are doing right now. RTA shows the operations that are running, so you can find the ones that are slow, scanning whole collections or waiting for a lock.</p>
+<p>RTA also supports MySQL, Percona Server for MySQL, MariaDB and PostgreSQL, but shows different data for them. For those services, follow the <a href="QAN-realtime-analytics-mysql.html">MySQL instructions</a> or the <a href="QAN-realtime-analytics-postgresql.html">PostgreSQL instructions</a> instead.</p>
+<h2 id="choose-between-rta-and-qan">Choose between RTA and QAN<a data-markdown-ignore class="headerlink" href="#choose-between-rta-and-qan" title="Permanent link">&para;</a></h2>
+<p>Use RTA when you&rsquo;re troubleshooting a problem as it happens. For example, if your application slows down or stops responding, RTA shows you the operations that are running, how long they&rsquo;ve been running and where they come from.</p>
+<p><a href="QAN-stored-metrics.html">Query Analytics (QAN)</a> works differently. It stores metrics for queries after they finish, so you can find slow, frequent or resource-intensive queries and spot trends over time. Because it relies on finished queries, QAN can&rsquo;t show you what&rsquo;s stuck right now.</p>
+<p>In short, use QAN to understand query performance over time, and RTA to investigate what&rsquo;s happening right now.</p>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h3 id="check-the-service-requirements">Check the service requirements<a data-markdown-ignore class="headerlink" href="#check-the-service-requirements" title="Permanent link">&para;</a></h3>
+<p>RTA needs at least one MongoDB service monitored by PMM. If you haven&rsquo;t set one up yet, <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html">connect MongoDB to PMM</a>.</p>
+<p>You need:</p>
+<ul>
+<li><strong>PMM Client 3.7.0 or later</strong> on the host that monitors the service. That&rsquo;s the host where you ran <code>pmm-admin add</code>, or PMM Server for a service added in the PMM UI. To check the version, run <code>pmm-admin status</code> there.</li>
+<li><strong>A running MongoDB exporter</strong> for the service. RTA reuses its credentials, so you don&rsquo;t need to configure anything else.</li>
+</ul>
+<h3 id="check-your-role">Check your role<a data-markdown-ignore class="headerlink" href="#check-your-role" title="Permanent link">&para;</a></h3>
+<p>Starting and stopping RTA sessions requires the <strong>Admin</strong> role. Users with other roles can view sessions that an Admin has already started.</p>
+<p>To check what each role can do, <a href="../../admin/roles/index.html">review the standard role permissions</a>.</p>
+<h3 id="review-privacy-implications">Review privacy implications<a data-markdown-ignore class="headerlink" href="#review-privacy-implications" title="Permanent link">&para;</a></h3>
+<p>RTA displays operations as MongoDB reports them, which may include:</p>
+<ul>
+<li>filter criteria and update values with sensitive information</li>
+<li>credentials passed in queries</li>
+<li>personal or confidential data used in query conditions</li>
+</ul>
+<p>Any PMM user who can open the <strong>Query Analytics &gt; Real-time</strong> page can see this data. If you use <a href="../../admin/roles/access-control/intro.html">access control</a>, a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.</p>
+<p>RTA displays what MongoDB returns and exposes nothing beyond what <code>db.currentOp()</code> already provides.</p>
 <h2 id="start-an-rta-session">Start an RTA session<a data-markdown-ignore class="headerlink" href="#start-an-rta-session" title="Permanent link">&para;</a></h2>
-<p>You can start RTA from the PMM UI or from the command line.</p>
-<h3 id="from-the-ui">From the UI<a data-markdown-ignore class="headerlink" href="#from-the-ui" title="Permanent link">&para;</a></h3>
+<p>You can start RTA from the PMM UI or from the command line:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">From the UI</label><label for="__tabbed_1_2">From the command line</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
 <p class="power-number">To start monitoring a MongoDB service:</p>
 <ol>
 <li>Go to <strong>Query Analytics</strong> in the sidebar.</li>
-<li>Select the <strong>Real-time</strong> tab.</li>
-<li>If no sessions are active, select a MongoDB service from the dropdown and click <strong>Start session</strong>.</li>
+<li>Select the <strong>Real-time</strong> tab. If sessions are already running, the tab opens the sessions list. Click <strong>+ New session</strong> there.</li>
+<li>Select a MongoDB service from the <strong>Cluster/Service</strong> drop-down and click <strong>Start session</strong>. The <strong>Real-time sessions</strong> list opens, with a row for each session you started.</li>
+<li>To open the live operations table, click the session&rsquo;s name in the <strong>Session</strong> column. The table starts updating automatically.</li>
+<li>(Optional) To watch more services at once, for example all members of a replica set, select all of them in step 3. To add a service later, click <strong>All sessions</strong>, then <strong>+ New session</strong>.</li>
 </ol>
-<p>The live operations table appears and begins updating automatically:</p>
-<p><img alt="RTA live table" src="../../images/RTA_live.png" /></p>
-<h3 id="from-the-command-line">From the command line<a data-markdown-ignore class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h3>
-<p>Use <code>pmm-admin inventory add agent rta-mongodb-agent</code> to start RTA on a specific MongoDB service:</p>
-<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Unlike the UI, this command does not reuse exporter connection settings.</span>
-<span class="c1"># For username/password authentication:</span>
-pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span>&lt;pmm-agent-id&gt;<span class="w"> </span>&lt;service-id&gt;<span class="w"> </span>&lt;mongodb-user&gt;<span class="w"> </span>--password<span class="o">=</span><span class="s1">&#39;&lt;mongodb-password&gt;&#39;</span>
-<span class="c1"># If TLS is required, also supply --tls and the necessary certificate options,</span>
-<span class="c1"># such as --tls-ca-file and --tls-certificate-key-file.</span>
-</code></pre></div>
-<p>Get the required IDs with:</p>
+</div>
+<div class="tabbed-block">
+<p class="power-number">To start RTA on a specific MongoDB service from the command line:</p>
+<ol>
+<li>If you haven&rsquo;t already, <a href="../commands/pmm-admin/add.html#add-mongodb">add the MongoDB service</a>.</li>
+<li>
+<p>Get the IDs you need:</p>
 <div class="language-bash highlight"><pre><span></span><code><span class="c1"># Get your PMM Agent ID</span>
 pmm-admin<span class="w"> </span>status
 
 <span class="c1"># Get the MongoDB service ID</span>
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
 </code></pre></div>
-<p>Make sure to <a href="../commands/pmm-admin/add.html#add-mongodb">add the MongoDB service</a> first if you haven&rsquo;t already. </p>
-<p>The output includes the RTA agent ID. Save it, as you will need it to stop RTA later. For the full flag reference, see <a href="../commands/pmm-admin/inventory.html#pmm-admin-inventory-add-agent-rta-mongodb-agent">pmm-admin inventory add agent rta-mongodb-agent</a>.</p>
-<h2 id="stop-an-rta-session">Stop an RTA session<a data-markdown-ignore class="headerlink" href="#stop-an-rta-session" title="Permanent link">&para;</a></h2>
-<h3 id="from-the-ui_1">From the UI<a data-markdown-ignore class="headerlink" href="#from-the-ui_1" title="Permanent link">&para;</a></h3>
-<p>To stop an RTA session, click <strong>All sessions</strong> in the <strong>Real-time</strong> view and click <strong>Stop</strong> next to the session, or click <strong>Stop all sessions</strong> to stop all at once.</p>
-<h3 id="from-the-command-line_1">From the command line<a data-markdown-ignore class="headerlink" href="#from-the-command-line_1" title="Permanent link">&para;</a></h3>
-<p>Remove the RTA agent to stop Real-Time Analytics for that service:</p>
-<div class="language-bash highlight"><pre><span></span><code><span class="c1"># 1. Find the RTA agent ID</span>
-pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
-
-<span class="c1"># 2. Remove it</span>
-pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span class="w"> </span>agent<span class="w"> </span>&lt;rta-agent-id&gt;
+</li>
+<li>
+<p>Prepare the command that adds the RTA agent. Unlike the UI, this command doesn&rsquo;t reuse the exporter&rsquo;s connection settings, so pass the MongoDB user and password:</p>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span>&lt;pmm-agent-id&gt;<span class="w"> </span>&lt;service-id&gt;<span class="w"> </span>&lt;mongodb-user&gt;<span class="w"> </span>--password<span class="o">=</span><span class="s1">&#39;&lt;mongodb-password&gt;&#39;</span>
 </code></pre></div>
-<p>For the full flag reference, see <a href="../commands/pmm-admin/inventory.html#pmm-admin-inventory-remove-agent">pmm-admin inventory remove agent</a>.</p>
-<p>This stops Real-Time Analytics for that service but does not affect the MongoDB exporter or stored QAN metrics. To restart RTA, use <code>pmm-admin inventory add agent rta-mongodb-agent</code>.</p>
-<h2 id="explore-the-real-time-view">Explore the Real-time view<a data-markdown-ignore class="headerlink" href="#explore-the-real-time-view" title="Permanent link">&para;</a></h2>
-<h3 id="filter-by-service">Filter by service<a data-markdown-ignore class="headerlink" href="#filter-by-service" title="Permanent link">&para;</a></h3>
-<p>If you have multiple MongoDB services registered, click <strong>+ New session</strong> to run sessions simultaneously. This lets you monitor multiple replica set members at once or track several services during an incident.</p>
-<p>Use the <strong>Cluster/Service</strong> drop-down to focus on specific MongoDB services. You can select multiple services to monitor activity across replica set members.</p>
+</li>
+<li>
+<p>If the server requires TLS, add <code>--tls</code> and the certificate options to the command, such as <code>--tls-ca-file</code> and <code>--tls-certificate-key-file</code>.</p>
+</li>
+<li>
+<p>Run the command. The output includes the RTA agent ID. Save it, because you need it to stop RTA later.</p>
+</li>
+</ol>
+<p>For all the options, see <a href="../commands/pmm-admin/inventory.html#pmm-admin-inventory-add-agent-rta-mongodb-agent">pmm-admin inventory add agent rta-mongodb-agent</a>.</p>
+</div>
+</div>
+</div>
+<h2 id="find-operations-that-need-attention">Find operations that need attention<a data-markdown-ignore class="headerlink" href="#find-operations-that-need-attention" title="Permanent link">&para;</a></h2>
+<p>When something is slow or stuck, start with the live operations table. It lists the operations running right now, with the longest-running ones at the top, so the most likely causes come first:</p>
+<p><img alt="RTA live table for a MongoDB service" src="../../images/RTA_live.png" /></p>
+<p class="power-number">To find the operations behind your problem:</p>
+<ol>
+<li>Start at the top of the table. An operation with a high <strong>Elapsed time</strong> has been running for a long time and is a likely cause.</li>
+<li>If you&rsquo;re watching several services, check <strong>Host</strong> to see which one the operation is running on.</li>
+<li>When you&rsquo;ve found the operation, <a href="#investigate-an-operation">investigate it</a>. If it has to stop right away, <a href="#stop-a-problematic-operation">kill it</a>.</li>
+</ol>
+<h3 id="narrow-down-the-operations">Narrow down the operations<a data-markdown-ignore class="headerlink" href="#narrow-down-the-operations" title="Permanent link">&para;</a></h3>
+<p class="power-number">On a busy server, the live operations table can list many operations at once. To narrow it down to the ones behind your problem:</p>
+<ol>
+<li>If several sessions are running, select only the services you&rsquo;re investigating in <strong>Cluster/Service</strong>. The view shows one database type at a time, so you can&rsquo;t combine MongoDB services with MySQL or PostgreSQL services in it.</li>
+<li>To find specific operations, click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 13h12v-2H6M3 6v2h18V6M10 18h4v-2h-4z"/></svg></span> <strong>Show/Hide filters</strong> and filter by query text, or by a <strong>Min</strong> and <strong>Max</strong> elapsed time.</li>
+</ol>
+<h3 id="pause-the-view">Pause the view<a data-markdown-ignore class="headerlink" href="#pause-the-view" title="Permanent link">&para;</a></h3>
+<p class="power-number">If an operation you want to check keeps moving or disappears on the next refresh, pause the view:</p>
+<ol>
+<li>Click <strong>Pause</strong>. The view stops updating, but PMM Client keeps collecting in the background.</li>
+<li>Check the operations you need. To see the latest data without resuming live updates, click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></span> <strong>Refresh</strong>. To keep a copy of what you see, <a href="#export-rta-data">export it</a>.</li>
+<li>To go back to live updates, click <strong>Resume</strong>.</li>
+</ol>
 <h3 id="control-the-refresh-rate">Control the refresh rate<a data-markdown-ignore class="headerlink" href="#control-the-refresh-rate" title="Permanent link">&para;</a></h3>
-<p>Use the <strong>Auto-refresh</strong> drop-down to adjust how often the view updates. By default, RTA updates every 2 seconds, but you can set it anywhere from 1 to 5 seconds. Faster updates show more activity but add a small load to your database.</p>
-<h3 id="pause-the-stream">Pause the stream<a data-markdown-ignore class="headerlink" href="#pause-the-stream" title="Permanent link">&para;</a></h3>
-<p>Click <strong>Pause</strong> to freeze the current view. This lets you investigate a specific operation without it disappearing when the next refresh happens.</p>
-<p>While paused, the display stops updating but the RTA agent continues collecting data in the background. Click <strong>Resume</strong> or use <strong>Auto-refresh</strong> for a one-time update while staying paused.</p>
-<p>Pausing also makes the <strong>Export</strong> button available, so you can export data as a snapshot of the current operations to CSV.</p>
-<h3 id="export-rta-data">Export RTA data<a data-markdown-ignore class="headerlink" href="#export-rta-data" title="Permanent link">&para;</a></h3>
-<p>You can export a snapshot of the current RTA view to a CSV file. This is useful for capturing query data that is still in progress and may never appear in QAN. </p>
-<p>For example, a long-running query that is killed before it completes will never appear in QAN, because QAN only records queries that finish. Exporting the RTA view captures its data at the moment of the snapshot, before it disappears.</p>
-<p>The <strong>Export</strong> button is hidden while auto-refresh is active and only appears once you pause.</p>
-<p class="power-number">To export data:</p>
+<p>Use <strong>Auto-refresh</strong> to adjust how often the view updates. The refresh rate only controls how often your browser reads the data that PMM Server already holds, so a faster refresh adds no load to your database.</p>
+<p>PMM Client reads operations from the database at its own collect interval, every 2 seconds by default.</p>
+<p class="power-number">To change the collect interval:</p>
+<ol>
+<li>On the host that monitors the service, run <code>pmm-admin list</code> and find the agent ID of the <code>rta_mongodb_agent</code>.</li>
+<li>
+<p>Set the new interval, 1 second or more:</p>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span>--collect-interval<span class="o">=</span>5s
+</code></pre></div>
+</li>
+</ol>
+<h2 id="investigate-an-operation">Investigate an operation<a data-markdown-ignore class="headerlink" href="#investigate-an-operation" title="Permanent link">&para;</a></h2>
+<p>The <strong>Details</strong> tab of an operation shows what it&rsquo;s doing and where it comes from:</p>
+<p><img alt="Details tab of a MongoDB operation whose Plan summary is COLLSCAN" src="../../images/RTA_Details_tab.png" /></p>
+<p class="power-number">To check an operation:</p>
+<ol>
+<li>Click the operation&rsquo;s row. The view pauses while the pane is open, so the operation stays in place, and the <strong>Details</strong> tab shows the operation as it was when you clicked it. If live updates were running, they resume when you close the pane.</li>
+<li>To check whether the operation is still running, click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></span> <strong>Refresh</strong>. If it has finished, the pane says so.</li>
+<li>To see newer values for the operation, close the pane and click the row again.</li>
+</ol>
+<h3 id="find-out-who-sent-an-operation">Find out who sent an operation<a data-markdown-ignore class="headerlink" href="#find-out-who-sent-an-operation" title="Permanent link">&para;</a></h3>
+<p class="power-number">Killing a problem operation helps only until it runs again. To fix it at the source, find the application or person behind it:</p>
+<ol>
+<li>In the operation&rsquo;s <strong>Details</strong> tab, check <strong>Client app name</strong>, <strong>User name</strong> and <strong>Client address</strong> to find the application and host that sent it.</li>
+<li>Check <strong>Database name</strong> and <strong>Collection</strong> to see which part of your database it affects. If the same collection keeps showing up in slow operations, it may need better indexing.</li>
+</ol>
+<h3 id="spot-inefficient-operations">Spot inefficient operations<a data-markdown-ignore class="headerlink" href="#spot-inefficient-operations" title="Permanent link">&para;</a></h3>
+<p>A slow operation is often doing more work than it should. To find out why, check its <strong>Details</strong> tab:</p>
+<ul>
+<li>To check for a missing index, look at <strong>Plan summary</strong>. <code>COLLSCAN</code> means that the operation scanned the whole collection, which often means that an index is missing.</li>
+<li>To check what kind of work it&rsquo;s doing, look at <strong>Operation</strong>: query, insert, update or command. This tells you whether the slowdown comes from heavy writes, complex reads or unexpected administrative commands.</li>
+</ul>
+<h3 id="find-out-when-an-operation-started">Find out when an operation started<a data-markdown-ignore class="headerlink" href="#find-out-when-an-operation-started" title="Permanent link">&para;</a></h3>
+<p>To connect a slow operation with other events, such as a deployment, a traffic spike or an alert, compare its timestamps in the <strong>Details</strong> tab:</p>
+<ul>
+<li><strong>Operation start time</strong>: when MongoDB started running the operation</li>
+<li><strong>Data capture time</strong>: when PMM captured this snapshot</li>
+</ul>
+<h3 id="check-for-lock-contention">Check for lock contention<a data-markdown-ignore class="headerlink" href="#check-for-lock-contention" title="Permanent link">&para;</a></h3>
+<p>If operations seem stuck, check whether they&rsquo;re waiting for a lock. In the operation&rsquo;s <strong>Raw data</strong> tab, look for:</p>
+<ul>
+<li><code>waitingForLock: true</code>, which means that the operation is waiting for a lock</li>
+<li><code>locks</code>, which shows the lock types the operation holds</li>
+</ul>
+<p><img alt="Raw data tab of a MongoDB operation, showing the currentOp document" src="../../images/Raw_data_RTA.png" /></p>
+<p>Operations waiting for locks often point to write contention, or to a long-running operation that blocks others.</p>
+<h3 id="view-raw-data">View raw data<a data-markdown-ignore class="headerlink" href="#view-raw-data" title="Permanent link">&para;</a></h3>
+<p>View the raw data when you need a value that the <strong>Details</strong> tab doesn&rsquo;t show, or want to confirm exactly what MongoDB reported. The raw data is the complete <code>currentOp</code> document for the operation, including the full command structure, driver version and platform details. These can help you find problems caused by outdated drivers or specific client configurations.</p>
+<p>To view it, click the operation&rsquo;s row and open the <strong>Raw data</strong> tab.</p>
+<h2 id="stop-a-problematic-operation">Stop a problematic operation<a data-markdown-ignore class="headerlink" href="#stop-a-problematic-operation" title="Permanent link">&para;</a></h2>
+<p class="power-number">Killing an operation can leave data in an inconsistent state, so be careful, especially with writes. To stop an operation:</p>
+<ol>
+<li>Click the row to open the <strong>Details</strong> tab.</li>
+<li>Copy the <strong>Operation ID</strong>.</li>
+<li>
+<p>Connect to your MongoDB instance and run:</p>
+<div class="language-javascript highlight"><pre><span></span><code><span class="nx">db</span><span class="p">.</span><span class="nx">killOp</span><span class="p">(</span><span class="o">&lt;</span><span class="nx">operation_id</span><span class="o">&gt;</span><span class="p">)</span>
+</code></pre></div>
+</li>
+</ol>
+<h2 id="export-rta-data">Export RTA data<a data-markdown-ignore class="headerlink" href="#export-rta-data" title="Permanent link">&para;</a></h2>
+<p>You can export a snapshot of the current view to CSV. This captures operations that are still running and may never appear in QAN. For example, a long-running operation that&rsquo;s killed before it finishes never reaches QAN, because QAN only records queries that finish.</p>
+<p class="power-number">To export the current view:</p>
 <ol>
 <li>Go to <strong>Query Analytics &gt; Real-time</strong>.</li>
-<li>Click <strong>Pause</strong> to freeze the live feed.</li>
+<li>Click <strong>Pause</strong>.</li>
 <li>Apply any filters or sort order you want reflected in the export.</li>
-<li>Click <strong>Export</strong> to download the file.</li>
+<li>Click <strong>Export</strong>.</li>
 </ol>
-<p>The export includes all records across all pages, respects active filters and sort order, and is saved as <code>mongodb_rta_export_{timestamp}.csv</code>.</p>
-<h4 id="exported-fields">Exported fields<a data-markdown-ignore class="headerlink" href="#exported-fields" title="Permanent link">&para;</a></h4>
-<p>The columns are generated from the query data that PMM returns, so the exact set depends on your PMM version. Most column names match the API field names; a few keep shorter established names (<code>operation_id</code>, <code>elapsed_exec_time_sec</code>, <code>service</code>, <code>user_name</code>, <code>data_capture_time</code> and <code>raw_query</code>).</p>
+<p>The export includes all records across all pages and is saved as <code>mongodb_rta_export_{timestamp}.csv</code>.</p>
+<h3 id="exported-fields">Exported fields<a data-markdown-ignore class="headerlink" href="#exported-fields" title="Permanent link">&para;</a></h3>
+<p>The columns are generated from the query data that PMM returns, so the exact set depends on your PMM version. Most column names match the API field names. A few keep shorter names: <code>operation_id</code>, <code>elapsed_exec_time_sec</code>, <code>service</code>, <code>user_name</code>, <code>data_capture_time</code> and <code>raw_query</code>.</p>
 <p>When a PMM version returns additional query data, the new columns are appended after the ones listed below. If you process the file automatically, match columns by header name rather than by position or column count.</p>
 <p>A MongoDB export currently contains:</p>
 <!-- The CSV columns are built at runtime from the API response, so this list documents the
@@ -17061,7 +17320,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 <li><code>db_instance_address</code>: address of the MongoDB instance</li>
 <li><code>client_address</code>: address of the client that sent the query</li>
 <li><code>database_name</code>: database the operation is running against</li>
-<li><code>service</code>:  PMM service name</li>
+<li><code>service</code>: PMM service name</li>
 <li><code>user_name</code>: MongoDB user who issued the query</li>
 <li><code>collection</code>: collection the operation is targeting</li>
 <li><code>operation</code>: type of operation (query, insert, update, command)</li>
@@ -17071,99 +17330,59 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 <li><code>data_capture_time</code>: when PMM captured this snapshot</li>
 <li><code>raw_query</code>: reconstructed query text</li>
 <li><code>service_id</code>: identifier of the PMM service</li>
-<li><code>query_text</code>: query as shown in the <strong>Query</strong> column</li>
+<li><code>query_text</code>: query as shown in the <strong>Query text</strong> column</li>
 </ul>
-<h3 id="share-your-view">Share your view<a data-markdown-ignore class="headerlink" href="#share-your-view" title="Permanent link">&para;</a></h3>
-<p>Click the <strong>Share</strong> icon to copy a link to your clipboard. The link preserves your selected cluster or service filter, query text filter, and page size.</p>
-<p>When someone opens your link, they see live data with your filters applied, not the exact operations you were viewing, since RTA data updates continuously.</p>
-<h3 id="view-all-sessions">View all sessions<a data-markdown-ignore class="headerlink" href="#view-all-sessions" title="Permanent link">&para;</a></h3>
-<p>Click <strong>All sessions</strong> to see and manage all running RTA sessions. From here you can stop individual sessions or stop all sessions at once:</p>
-<p><img alt="Stop RTA session" src="../../images/stop_RTA_session.png" /></p>
-<h2 id="monitor-and-investigate-operations">Monitor and investigate operations<a data-markdown-ignore class="headerlink" href="#monitor-and-investigate-operations" title="Permanent link">&para;</a></h2>
-<h3 id="find-slow-operations">Find slow operations<a data-markdown-ignore class="headerlink" href="#find-slow-operations" title="Permanent link">&para;</a></h3>
-<p class="power-number">To identify operations that are taking too long:</p>
+<h2 id="share-your-view">Share your view<a data-markdown-ignore class="headerlink" href="#share-your-view" title="Permanent link">&para;</a></h2>
+<p>To show a colleague what you&rsquo;re looking at, click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg></span> <strong>Share session settings</strong> in the page header. PMM copies a link that keeps your selected services, query text filter and page size.</p>
+<p>The link opens live data with your filters applied, not the exact operations you were viewing, because RTA data updates continuously.</p>
+<h2 id="stop-an-rta-session">Stop an RTA session<a data-markdown-ignore class="headerlink" href="#stop-an-rta-session" title="Permanent link">&para;</a></h2>
+<p>Each running session adds load to the monitored database and to PMM Server, so stop sessions you no longer need.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">From the UI</label><label for="__tabbed_2_2">From the command line</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Click <strong>All sessions</strong> in the <strong>Real-time</strong> view. To stop one session, click <strong>Stop</strong> next to it. To stop several, select them and click <strong>Stop selected</strong>, or click <strong>Stop all</strong>:</p>
+<p><img alt="Sessions list with one session selected and the Stop selected, Stop all and New session buttons" src="../../images/stop_RTA_session.png" /></p>
+</div>
+<div class="tabbed-block">
+<p class="power-number">To stop RTA on a service, remove its RTA agent:</p>
 <ol>
-<li>Click the <strong>Elapsed time</strong> column header to sort by duration, longest first.</li>
 <li>
-<p>Click an operation to open the <strong>Details</strong> tab, then check <strong>Plan summary</strong> for <code>COLLSCAN</code>. This means the query scanned the entire collection, often a sign that an index is missing.</p>
-<p><img alt="RTA Details tab" src="../../images/RTA_Details_tab.png" /></p>
+<p>Find the RTA agent ID:</p>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
+</code></pre></div>
+</li>
+<li>
+<p>Remove the agent:</p>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span class="w"> </span>agent<span class="w"> </span>&lt;rta-agent-id&gt;
+</code></pre></div>
 </li>
 </ol>
-<p>Repeated slow queries on the same collection often indicate it needs better indexing.</p>
-<h3 id="trace-an-operation-to-its-source">Trace an operation to its source<a data-markdown-ignore class="headerlink" href="#trace-an-operation-to-its-source" title="Permanent link">&para;</a></h3>
-<p class="power-number">When you spot a problematic operation:</p>
-<ol>
-<li>Click the row to open the <strong>Details</strong> tab. </li>
-<li>Check <strong>Client app name</strong>, <strong>User name</strong>, and <strong>Client address</strong> to identify which application or server sent the query.</li>
-<li>
-<p>Check <strong>Database name</strong> and <strong>Collection</strong> to see which part of your database is affected. </p>
-<p>If the same collection appears repeatedly in slow operations, it may be a hotspot that needs optimization.</p>
-</li>
-</ol>
-<h3 id="understand-workload-patterns">Understand workload patterns<a data-markdown-ignore class="headerlink" href="#understand-workload-patterns" title="Permanent link">&para;</a></h3>
-<p>In the <strong>Details</strong> tab, check the <strong>Operation</strong> field to see what type of action the database is performing: query, insert, update, or command. </p>
-<p>This helps you understand whether slow performance is caused by heavy writes, complex reads, or unexpected administrative commands.</p>
-<h3 id="check-for-lock-contention">Check for lock contention<a data-markdown-ignore class="headerlink" href="#check-for-lock-contention" title="Permanent link">&para;</a></h3>
-<p>If operations seem stuck, open the <strong>Raw data</strong> tab and look for:</p>
-<ul>
-<li><code>waitingForLock: true</code>: the operation is blocked waiting for a lock</li>
-<li><code>locks</code>: shows which lock types the operation holds</li>
-</ul>
-<p><img alt="RTA Raw Data tab" src="../../images/Raw_data_RTA.png" /></p>
-<p>Operations waiting for locks may indicate write contention or long-running operations blocking others.</p>
-<h3 id="correlate-with-other-events">Correlate with other events<a data-markdown-ignore class="headerlink" href="#correlate-with-other-events" title="Permanent link">&para;</a></h3>
-<p>Use the timestamps in the <strong>Details</strong> tab to connect slow operations with other events:</p>
-<ul>
-<li><strong>Operation start time</strong>: when the database started executing this operation</li>
-<li><strong>Data capture time</strong>: when PMM captured this snapshot</li>
-</ul>
-<p>Compare these with deployment times, traffic spikes, or alerts to understand what triggered the problem.</p>
-<h3 id="stop-a-problematic-operation">Stop a problematic operation<a data-markdown-ignore class="headerlink" href="#stop-a-problematic-operation" title="Permanent link">&para;</a></h3>
-<div class="admonition caution">
-<p class="admonition-title">Caution</p>
-<p>Killing operations can leave data in an inconsistent state. Use carefully, especially for Write operations.</p>
+<p>This stops RTA for that service but doesn&rsquo;t affect the MongoDB exporter or stored QAN metrics. To restart RTA, <a href="#start-an-rta-session">start a new session</a>. For all the options, see <a href="../commands/pmm-admin/inventory.html#pmm-admin-inventory-remove-agent">pmm-admin inventory remove agent</a>.</p>
 </div>
-<p class="power-number">If you need to kill a long-running operation:</p>
-<ol>
-<li>Click the operation to open the <strong>Details</strong> tab.</li>
-<li>Copy the <strong>Operation ID</strong> value.</li>
-<li>Connect to your MongoDB instance and run:
-<div class="language-javascript highlight"><pre><span></span><code><span class="nx">db</span><span class="p">.</span><span class="nx">killOp</span><span class="p">(</span><span class="o">&lt;</span><span class="nx">operation_id</span><span class="o">&gt;</span><span class="p">)</span>
-</code></pre></div></li>
-</ol>
-<h3 id="view-raw-data">View raw data<a data-markdown-ignore class="headerlink" href="#view-raw-data" title="Permanent link">&para;</a></h3>
-<p>The <strong>Details</strong> tab shows a reconstructed version of the query, which may differ slightly from what you originally sent. </p>
-<p>For the complete diagnostic information from MongoDB&rsquo;s currentOp command, click the <strong>Raw data</strong> tab.
-The raw data also includes additional information not shown in the <strong>Details</strong> tab, such as driver version, platform details, and the full command structure. This can help identify issues caused by outdated drivers or specific client configurations.</p>
-<h2 id="privacy-considerations">Privacy considerations<a data-markdown-ignore class="headerlink" href="#privacy-considerations" title="Permanent link">&para;</a></h2>
-<div class="admonition caution">
-<p class="admonition-title">Sensitive data may be visible</p>
-<p>RTA displays raw query data from MongoDB, which may include:</p>
-<ul>
-<li>filter criteria and update values containing sensitive information</li>
-<li>user credentials passed in queries</li>
-<li>personal or confidential data used in query conditions</li>
-</ul>
-<p>This data is visible to any PMM user who can access the QAN Real-time page. Consider your security requirements before enabling RTA in production environments.</p>
 </div>
-<p>RTA displays exactly what MongoDB returns and does not expose any additional information beyond what <code>db.currentOp()</code> provides.</p>
+</div>
 <h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
-<h3 id="no-data-appears">No data appears<a data-markdown-ignore class="headerlink" href="#no-data-appears" title="Permanent link">&para;</a></h3>
-<p>Start a session, then in <strong>Inventory &gt; Services</strong>, click the <strong>Monitoring</strong> status of your MongoDB service and verify that the <strong>Real-Time Analytics MongoDB agent</strong> shows <strong>Running</strong>. When no session runs, it shows <strong>Done</strong>. Make sure your database has active queries since RTA won&rsquo;t display operations that finish between collection intervals.</p>
-<h3 id="some-fields-show-unavailable">Some fields show &ldquo;Unavailable&rdquo;<a data-markdown-ignore class="headerlink" href="#some-fields-show-unavailable" title="Permanent link">&para;</a></h3>
-<p>Not all operations have all fields. For example, a <code>hello</code> command (like a ping) won&rsquo;t have a <strong>Collection</strong>, <strong>User name</strong>, or <strong>Plan summary</strong>.</p>
-<h3 id="the-query-text-looks-different-from-what-i-sent">The query text looks different from what I sent<a data-markdown-ignore class="headerlink" href="#the-query-text-looks-different-from-what-i-sent" title="Permanent link">&para;</a></h3>
-<p>MongoDB&rsquo;s <code>currentOp()</code> doesn&rsquo;t return the original query text. RTA reconstructs it from the command structure, which may look different from your original query. </p>
-<p>Check the <strong>Raw data</strong> tab to see exactly what MongoDB returned.</p>
 <h3 id="session-wont-start">Session won&rsquo;t start<a data-markdown-ignore class="headerlink" href="#session-wont-start" title="Permanent link">&para;</a></h3>
-<p>Check the following requirements:</p>
+<p>When a session can&rsquo;t start, or stops collecting while it runs, its status shows <strong>Error</strong> until it can collect again.</p>
+<p class="power-number">To fix it:</p>
+<ol>
+<li>Check the PMM Client version: run <code>pmm-admin status</code> on the host that monitors the service. If PMM Client is older than 3.7.0, upgrade it. In that case, hovering over the <strong>Error</strong> status also shows the reason.</li>
+<li>If PMM Client is up to date, find the reason in the <a href="../commands/pmm-agent.html#logging">pmm-agent log</a> on that host.</li>
+<li>Check the MongoDB exporter: go to <strong>Inventory &gt; Services</strong>, click the <strong>Monitoring</strong> status of your MongoDB service, and check that the <strong>MongoDB exporter</strong> shows <strong>Running</strong>.</li>
+<li>Check your role: only users with the <strong>Admin</strong> <a href="../../admin/roles/index.html">role</a> can start or stop sessions. If you&rsquo;re not an Admin, ask one to start the session.</li>
+<li>Start the session again.</li>
+</ol>
+<h3 id="no-operations-appear">No operations appear<a data-markdown-ignore class="headerlink" href="#no-operations-appear" title="Permanent link">&para;</a></h3>
+<p>If the Real-time view stays empty, click <strong>All sessions</strong> and check the session&rsquo;s status. If it shows <strong>Error</strong>, see <a href="#session-wont-start">Session won&rsquo;t start</a>.</p>
+<p>If the session is running but the view is still empty, your database may have no operations that run long enough to catch. RTA sees only operations that are running at the moment PMM Client collects, so quick operations that start and finish between two collections never show up. To catch them, lower the collect interval, as described in <a href="#control-the-refresh-rate">Control the refresh rate</a>. The interval can&rsquo;t be shorter than 1 second, so use <a href="QAN-stored-metrics.html">Query Analytics</a> for shorter operations.</p>
+<h3 id="some-fields-show-unavailable">Some fields show &ldquo;Unavailable&rdquo;<a data-markdown-ignore class="headerlink" href="#some-fields-show-unavailable" title="Permanent link">&para;</a></h3>
+<p>Not every operation has every field. For example, a <code>hello</code> command, which works like a ping, has no <strong>Collection</strong>, <strong>User name</strong> or <strong>Plan summary</strong>.</p>
+<h3 id="the-query-text-looks-different-from-what-i-sent">The query text looks different from what I sent<a data-markdown-ignore class="headerlink" href="#the-query-text-looks-different-from-what-i-sent" title="Permanent link">&para;</a></h3>
+<p>MongoDB&rsquo;s <code>currentOp()</code> doesn&rsquo;t return the original query text, so RTA reconstructs it from the command structure. To see exactly what MongoDB returned, check the <strong>Raw data</strong> tab.</p>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>PMM Client version</strong>: 3.7.0 or later. Run <code>pmm-admin status</code> on the monitored host to check.</li>
-<li><strong>MongoDB exporter</strong>: Must be configured and running. Go to <strong>Inventory &gt; Services</strong>, click the <strong>Monitoring</strong> status of your MongoDB service, and check that the <strong>MongoDB exporter</strong> shows <strong>Running</strong>.</li>
-<li><strong>Admin role</strong>: Only users with the <strong>Admin</strong> <a href="../../admin/roles/index.html">role</a> can start or stop sessions. Users with other roles can view live data from running sessions.</li>
-</ul>
-<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
-<ul>
+<li><a href="QAN-realtime-analytics-mysql.html">Real-time Query Analytics for MySQL</a></li>
+<li><a href="QAN-realtime-analytics-postgresql.html">Real-time Query Analytics for PostgreSQL</a></li>
 <li><a href="index.html">Query Analytics overview</a></li>
 <li><a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html">Connect MongoDB to PMM</a></li>
 <li><a href="../../reference/dashboards/dashboard-mongodb-instance-summary.html">MongoDB dashboards</a></li>
@@ -17191,7 +17410,7 @@ The raw data also includes additional information not shown in the <strong>Detai
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 11, 2026 12:26:18 UTC">November 11, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 08:27:01 UTC">December 11, 2026</span>
   </span>
 
     

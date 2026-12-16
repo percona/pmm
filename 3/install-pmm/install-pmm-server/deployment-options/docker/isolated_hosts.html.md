@@ -7,8 +7,8 @@ To deploy [PMM Server](https://hub.docker.com/r/percona/pmm-server) in air-gappe
 1. On an internet-connected host, download the [Docker](https://docs.docker.com/get-docker/) image and its checksum file:
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/docker/pmm-server-3.11.0.docker
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/docker/pmm-server-3.11.0.sha256sum
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/docker/pmm-server-3.12.0.docker
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/docker/pmm-server-3.12.0.sha256sum
    ```
 
 1. Transfer both files to the target host where you’ll run PMM Server using a secure method (such as `scp`, physical media, or your organization’s approved file transfer mechanism).
@@ -18,13 +18,13 @@ To deploy [PMM Server](https://hub.docker.com/r/percona/pmm-server) in air-gappe
 1. Verify the Docker image file integrity (recommended):
 
    ```sh
-   shasum -ca 256 pmm-server-3.11.0.sha256sum
+   shasum -ca 256 pmm-server-3.12.0.sha256sum
    ```
 
 1. Load the Docker image:
 
    ```sh
-   docker load -i pmm-server-3.11.0.docker
+   docker load -i pmm-server-3.12.0.docker
    ```
 
 1. [Run the PMM Server container](https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/easy-install.md) as if your image is already pulled using your desired method for a storage volume. Skip any `docker pull` commands as the image has been pre-staged and available locally.

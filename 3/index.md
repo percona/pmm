@@ -2,7 +2,7 @@
 
 # About PMM
 
-*Info:* This is the documentation for the latest PMM 3 release. For details, see the [PMM 3.11.0 release notes](https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.11.0.md).
+*Info:* This is the documentation for the latest PMM 3 release. For details, see the [PMM 3.12.0 release notes](https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.12.0.md).
 
 Percona Monitoring and Management (PMM) is an open source database observability, monitoring, and management platform that gives you a single view of performance metrics - from entire database clusters down to individual queries.
 

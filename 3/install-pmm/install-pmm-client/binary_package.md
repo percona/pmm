@@ -49,13 +49,13 @@ To install with root/administrator privileges:
    **For x86_64 (AMD64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-x86_64.tar.gz
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-aarch64.tar.gz
    ```
 
 1. Download the corresponding checksum file to verify integrity:
@@ -63,13 +63,13 @@ To install with root/administrator privileges:
    **For x86_64 (AMD64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-x86_64.tar.gz.sha256sum
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-aarch64.tar.gz.sha256sum
    ```
 
 1. Verify the download:
@@ -77,13 +77,13 @@ To install with root/administrator privileges:
    **For x86_64 (AMD64)**
 
    ```sh
-   sha256sum -c pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+   sha256sum -c pmm-client-3.12.0-x86_64.tar.gz.sha256sum
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   sha256sum -c pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+   sha256sum -c pmm-client-3.12.0-aarch64.tar.gz.sha256sum
    ```
 
 1. Unpack the package and move into the directory:
@@ -91,13 +91,13 @@ To install with root/administrator privileges:
    **For x86_64 (AMD64)**
 
    ```sh
-   tar xfz pmm-client-3.11.0-x86_64.tar.gz && cd pmm-client-3.11.0
+   tar xfz pmm-client-3.12.0-x86_64.tar.gz && cd pmm-client-3.12.0
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   tar xfz pmm-client-3.11.0-aarch64.tar.gz && cd pmm-client-3.11.0
+   tar xfz pmm-client-3.12.0-aarch64.tar.gz && cd pmm-client-3.12.0
    ```
 
 1. Set the installation directory:
@@ -146,13 +146,13 @@ Follow these steps for environments where you don’t have root access:
    **For x86_64 (AMD64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-x86_64.tar.gz
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-aarch64.tar.gz
    ```
 
 1. Download the corresponding checksum file to verify integrity:
@@ -160,13 +160,13 @@ Follow these steps for environments where you don’t have root access:
    **For x86_64 (AMD64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-x86_64.tar.gz.sha256sum
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   wget https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+   wget https://downloads.percona.com/downloads/pmm3/3.12.0/binary/tarball/pmm-client-3.12.0-aarch64.tar.gz.sha256sum
    ```
 
 1. Verify the download:
@@ -174,13 +174,13 @@ Follow these steps for environments where you don’t have root access:
    **For x86_64 (AMD64)**
 
    ```sh
-   sha256sum -c pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+   sha256sum -c pmm-client-3.12.0-x86_64.tar.gz.sha256sum
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   sha256sum -c pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+   sha256sum -c pmm-client-3.12.0-aarch64.tar.gz.sha256sum
    ```
 
 1. Unpack the package and move into the directory:
@@ -188,13 +188,13 @@ Follow these steps for environments where you don’t have root access:
    **For x86_64 (AMD64)**
 
    ```sh
-   tar xfz pmm-client-3.11.0-x86_64.tar.gz && cd pmm-client-3.11.0
+   tar xfz pmm-client-3.12.0-x86_64.tar.gz && cd pmm-client-3.12.0
    ```
 
    **For ARM64 (aarch64)**
 
    ```sh
-   tar xfz pmm-client-3.11.0-aarch64.tar.gz && cd pmm-client-3.11.0
+   tar xfz pmm-client-3.12.0-aarch64.tar.gz && cd pmm-client-3.12.0
    ```
 
 1. Set the installation directory:

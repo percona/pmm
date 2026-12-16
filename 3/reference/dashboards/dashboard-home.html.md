@@ -198,7 +198,7 @@ Shows disk queue depth from one week ago. Use this to confirm whether the curren
 
 ### Top 20 Write Latency
 
-Shows average disk write latency for the 20 nodes with the highest write latency over the last hour.
+Shows average disk write latency for the 20 disks with the highest write latency over the last hour. Each line is labeled with the node and the device.
 
 Latency above typical values on heavily loaded storage may indicate saturation or internal storage problems.
 
@@ -212,7 +212,7 @@ Shows write latency from one week ago, for baseline comparison.
 
 ### Top 20 Read Latency
 
-Shows average disk read latency for the 20 nodes with the highest read latency over the last hour.
+Shows average disk read latency for the 20 disks with the highest read latency over the last hour. Each line is labeled with the node and the device.
 
 ### Read Latency Anomaly
 

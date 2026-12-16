@@ -15,6 +15,8 @@ PMM Apps extend PMM with database management capabilities. They enable you to ru
 
 More operations and database types will be added in future releases.
 
+The **Apps** menu lists the apps that are enabled in PMM Extensions. An app you disable leaves the menu, and its page says that it’s disabled. If PMM can’t reach PMM Extensions, the menu shows **Support diagnostics** and **MySQL Backups**.
+
 ## Get started
 
 To enable the available apps and the **Apps** menu, [deploy PMM Extensions](https://docs.percona.com/percona-monitoring-and-management/3/apps/deploy-pmm-extensions.md).

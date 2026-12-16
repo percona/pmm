@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Percona Monitoring and Management (PMM) encrypts the sensitive data it stores in its internal database, such as the access credentials and configuration details of monitored services.">
+        <meta name="description" content="Percona Monitoring and Management (PMM) encrypts the credentials it stores in its internal database. These include database access credentials, TLS client certificates and keys, cloud credentials and backup location secrets. For the full list, see What PMM encrypts.">
       
       
         <meta name="author" content="Percona LLC">
@@ -2698,9 +2698,20 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html" class="md-nav__link">
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
         
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4_4_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4_4_1_3" id="__nav_5_4_4_1_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -2714,7 +2725,79 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_4_4_1_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4_4_1_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    MongoDB
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect MongoDB
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install-pmm/install-pmm-client/connect-database/mongodb-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitor Percona Search for MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -4741,9 +4824,20 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../use/qan/QAN-realtime-analytics.html" class="md-nav__link">
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
         
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_6_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_6_3" id="__nav_6_6_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -4757,7 +4851,107 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_6_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Real-time analytics
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/qan/QAN-realtime-analytics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for MongoDB
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/qan/QAN-realtime-analytics-mysql.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for MySQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/qan/QAN-realtime-analytics-postgresql.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Real-time Query Analytics for PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -9809,6 +10003,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-pmm-encrypts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What PMM encrypts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#use-a-custom-encryption-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -9866,6 +10071,95 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-from-pmm-3110-or-earlier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade from PMM 3.11.0 or earlier
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Upgrade from PMM 3.11.0 or earlier">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#prepare-for-the-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepare for the upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#start-the-upgraded-pmm-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start the upgraded PMM Server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#clean-up-after-the-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clean up after the upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#find-and-protect-the-migration-backup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find and protect the migration backup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-pmm-server-refuses-to-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When PMM Server refuses to start
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When PMM Server refuses to start">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#recover-from-a-lost-encryption-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recover from a lost encryption key
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -9970,10 +10264,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#related-topics" class="md-nav__link">
     <span class="md-ellipsis">
       
-        See also
+        Related topics
       
     </span>
   </a>
@@ -10032,6 +10326,34 @@
     
   
     Provide PMM Server credentials in files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="advisories.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security advisories
   
 
     
@@ -11871,6 +12193,34 @@
     
   
     Release notes index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/3.12.0.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PMM 3.12.0 (2026-12-16)
   
 
     
@@ -15017,6 +15367,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/dashboards/dashboard-mongodb-search-health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB Search Health
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/dashboards/dashboard-mongodb-search-details.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB Search Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -16061,6 +16467,309 @@
                 <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
                   <div class="md-sidebar__scrollwrap">
                     <div class="md-sidebar__inner">
+                      
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#default-encryption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Default encryption
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-pmm-encrypts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What PMM encrypts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-a-custom-encryption-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use a custom encryption key
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Use a custom encryption key">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#key-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key format
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#set-up-a-custom-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set up a custom key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keep-the-key-safe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the key safe
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ha-clusters-use-the-same-key-on-every-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HA clusters: use the same key on every node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-from-pmm-3110-or-earlier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade from PMM 3.11.0 or earlier
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Upgrade from PMM 3.11.0 or earlier">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#prepare-for-the-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepare for the upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#start-the-upgraded-pmm-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start the upgraded PMM Server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#clean-up-after-the-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clean up after the upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#find-and-protect-the-migration-backup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find and protect the migration backup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-pmm-server-refuses-to-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When PMM Server refuses to start
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When PMM Server refuses to start">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#recover-from-a-lost-encryption-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recover from a lost encryption key
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rotate-the-encryption-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotate the encryption key
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rotate the encryption key">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#prepare-a-custom-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepare a custom setup
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prepare a custom setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#custom-key-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom key path
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-database-credentials-or-ssl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom database credentials or SSL
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rotate-the-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotate the key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rotate-the-key-on-ha-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotate the key on HA nodes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recover-from-a-failed-rotation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recover from a failed rotation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recover-from-a-corrupted-rotation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recover from a corrupted rotation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#related-topics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Related topics
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                    </div>
+                    <div class="md-sidebar__inner">
                       <!-- Feedback Widget -->
 <div class="rating-widget" style="
   background: var(--md-default-bg-color);
@@ -16285,7 +16994,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
                       <div data-banner="data-banner" class="edit-contrib-banner">
   <div class="banner-content">
     <!-- Edit link centered -->
-    <a href="https://github.com/percona/pmm/edit/pmm-3.11.0/documentation/docs/admin/security/data_encryption.md" title="Edit this page on GitHub" class="edit-page-link">
+    <a href="https://github.com/percona/pmm/edit/pmm-3.12.0/documentation/docs/admin/security/data_encryption.md" title="Edit this page on GitHub" class="edit-page-link">
       <span class="edit-page-icon">
         
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
@@ -16319,209 +17028,6 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     </div>
     </div>
                     </div>
-                    <div class="md-sidebar__inner">
-                      
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#default-encryption" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Default encryption
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#use-a-custom-encryption-key" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Use a custom encryption key
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Use a custom encryption key">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#key-format" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key format
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#set-up-a-custom-key" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Set up a custom key
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#keep-the-key-safe" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Keep the key safe
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ha-clusters-use-the-same-key-on-every-node" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        HA clusters: use the same key on every node
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#rotate-the-encryption-key" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rotate the encryption key
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Rotate the encryption key">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#prepare-a-custom-setup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Prepare a custom setup
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Prepare a custom setup">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#custom-key-path" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Custom key path
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#custom-database-credentials-or-ssl" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Custom database credentials or SSL
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#rotate-the-key" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rotate the key
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#rotate-the-key-on-ha-nodes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rotate the key on HA nodes
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#recover-from-a-failed-rotation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Recover from a failed rotation
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#recover-from-a-corrupted-rotation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Recover from a corrupted rotation
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        See also
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-                    </div>
                   </div>
                 </div>
               
@@ -16539,7 +17045,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     
       
     
-    <a href="https://github.com/percona/pmm/raw/pmm-3.11.0/documentation/docs/admin/security/data_encryption.md" title="View source of this page" class="md-content__button md-icon">
+    <a href="https://github.com/percona/pmm/raw/pmm-3.12.0/documentation/docs/admin/security/data_encryption.md" title="View source of this page" class="md-content__button md-icon">
       
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 18c.56 0 1 .44 1 1s-.44 1-1 1-1-.44-1-1 .44-1 1-1m0-3c-2.73 0-5.06 1.66-6 4 .94 2.34 3.27 4 6 4s5.06-1.66 6-4c-.94-2.34-3.27-4-6-4m0 6.5a2.5 2.5 0 0 1-2.5-2.5 2.5 2.5 0 0 1 2.5-2.5 2.5 2.5 0 0 1 2.5 2.5 2.5 2.5 0 0 1-2.5 2.5M9.27 20H6V4h7v5h5v4.07c.7.08 1.36.25 2 .49V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4.5a8.2 8.2 0 0 1-1.23-2"/></svg>
     </a>
@@ -16547,15 +17053,79 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 
 
 <h1 id="pmm-data-encryption">PMM data encryption<a data-markdown-ignore class="headerlink" href="#pmm-data-encryption" title="Permanent link">&para;</a></h1>
-<p>Percona Monitoring and Management (PMM) encrypts the sensitive data it stores in its internal database, such as the access credentials and configuration details of monitored services.</p>
+<p>Percona Monitoring and Management (PMM) encrypts the credentials it stores in its internal database. These include database access credentials, TLS client certificates and keys, cloud credentials and backup location secrets. For the full list, see <a href="#what-pmm-encrypts">What PMM encrypts</a>.</p>
 <h2 id="default-encryption">Default encryption<a data-markdown-ignore class="headerlink" href="#default-encryption" title="Permanent link">&para;</a></h2>
-<p>PMM automatically manages encryption using a key file located at <code>/srv/pmm-encryption.key</code>. PMM generates this file upon the initial launch of PMM 3 or when upgrading from the latest version of PMM 2.</p>
+<p>PMM automatically manages encryption using a keyset file located at <code>/srv/pmm-encryption.key</code>. PMM generates this file upon the initial launch of PMM 3 or when upgrading from the latest version of PMM 2.</p>
+<p>PMM encrypts each value with AES-256-GCM and stores it with the <code>pmm1$</code> prefix. Each value records which key encrypted it, so PMM can still decrypt it during key rotation.</p>
+<p>Each encrypted value is also bound to the field it is stored in. A value copied into another field, for example a password into a username, doesn&rsquo;t decrypt there.</p>
+<h2 id="what-pmm-encrypts">What PMM encrypts<a data-markdown-ignore class="headerlink" href="#what-pmm-encrypts" title="Permanent link">&para;</a></h2>
+<p>PMM encrypts these fields of its internal database (<code>pmm-managed</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Stored in</th>
+<th>Encrypted fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Service and agent credentials</td>
+<td><code>agents</code></td>
+<td><code>username</code>, <code>password</code>, <code>agent_password</code></td>
+</tr>
+<tr>
+<td>Amazon RDS credentials</td>
+<td><code>agents.aws_options</code></td>
+<td><code>aws_access_key</code>, <code>aws_secret_key</code></td>
+</tr>
+<tr>
+<td>Microsoft Azure credentials</td>
+<td><code>agents.azure_options</code></td>
+<td><code>subscription_id</code>, <code>client_id</code>, <code>client_secret</code>, <code>tenant_id</code></td>
+</tr>
+<tr>
+<td>MongoDB TLS client key</td>
+<td><code>agents.mongo_options</code></td>
+<td><code>tls_certificate_key</code>, <code>tls_certificate_key_file_password</code></td>
+</tr>
+<tr>
+<td>MySQL TLS client certificate and key</td>
+<td><code>agents.mysql_options</code></td>
+<td><code>tls_cert</code>, <code>tls_key</code></td>
+</tr>
+<tr>
+<td>PostgreSQL TLS client certificate and key</td>
+<td><code>agents.postgresql_options</code></td>
+<td><code>ssl_cert</code>, <code>ssl_key</code></td>
+</tr>
+<tr>
+<td>Valkey TLS client certificate and key</td>
+<td><code>agents.valkey_options</code></td>
+<td><code>ssl_cert</code>, <code>ssl_key</code></td>
+</tr>
+<tr>
+<td>Backup location S3 credentials</td>
+<td><code>backup_locations.s3_config</code></td>
+<td><code>access_key</code>, <code>secret_key</code></td>
+</tr>
+<tr>
+<td>MongoDB users and keyfile of replica sets that <a href="../../use/mongodb-operations.html">Operations for MongoDB</a> installs</td>
+<td><code>om_bootstrap_secrets</code></td>
+<td><code>mongodb_username</code>, <code>mongodb_password</code>, <code>key_file</code>, <code>admin_username</code>, <code>admin_password</code></td>
+</tr>
+</tbody>
+</table>
+<p>Not encrypted, because they are not secret:</p>
+<ul>
+<li>CA certificates (<code>tls_ca</code>, <code>ssl_ca</code>): they only verify the database server&rsquo;s certificate and are public.</li>
+<li>The SSH public key that can be set on AMI deployments: PMM writes it to the <code>authorized_keys</code> file, and it is public by design.</li>
+<li>Other settings and inventory data, such as addresses, ports, service names and labels.</li>
+</ul>
+<p>Grafana stores its own secrets in its own database and encrypts them with its own key. To encrypt the PMM Client configuration file, see <a href="client_config_encryption.html">Encrypt the PMM Client configuration file</a>.</p>
 <h2 id="use-a-custom-encryption-key">Use a custom encryption key<a data-markdown-ignore class="headerlink" href="#use-a-custom-encryption-key" title="Permanent link">&para;</a></h2>
 <p>By default, PMM generates its own encryption key. To manage the key yourself, for example to keep it in your own secrets store, provide a custom key instead.</p>
-<div class="admonition hint alert alert-success">
-<p class="admonition-title">Important</p>
-<p>Set up the custom key <strong>before</strong> PMM encrypts any data: before you upgrade to PMM 3, or before you start a new PMM 3 instance for the first time.</p>
-</div>
+<p>Set up the custom key before PMM encrypts any data, so before you start a new PMM 3 instance for the first time.</p>
 <h3 id="key-format">Key format<a data-markdown-ignore class="headerlink" href="#key-format" title="Permanent link">&para;</a></h3>
 <p>If you provide your own key, it must be in the format PMM expects: a base64-encoded <a href="https://developers.google.com/tink">Tink</a> keyset created from the <code>AES256GCMKeyTemplate</code>. A raw 32-byte value doesn&rsquo;t work, so don&rsquo;t create the key with a general-purpose tool such as <code>openssl rand</code>. If PMM can&rsquo;t read the key file, it doesn&rsquo;t start.</p>
 <p>To get a key in the right format, generate it with the <a href="#set-up-a-custom-key">Encryption Rotation Tool</a>.</p>
@@ -16580,11 +17150,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>PMM uses the custom key to encrypt and decrypt all credentials it stores. If you lose the key, PMM can&rsquo;t decrypt those credentials. To avoid this:</p>
 <ul>
 <li>store the key securely and keep a backup of it outside PMM.</li>
-<li>in containerized environments, set <code>PMM_ENCRYPTION_KEY_PATH</code> in the container configuration so it persists across restarts.</li>
+<li>in containers, set <code>PMM_ENCRYPTION_KEY_PATH</code> in the container configuration so it persists across restarts.</li>
 <li>test key rotation in a staging environment before you rotate the key in production.</li>
+<li>keep retired keys in the keyset, without <code>--prune</code>, until you have checked a rotation.</li>
+<li>if PMM Server doesn&rsquo;t start because the key file is missing or was replaced, see <a href="#when-pmm-server-refuses-to-start">When PMM Server refuses to start</a>.</li>
 </ul>
 <h2 id="ha-clusters-use-the-same-key-on-every-node">HA clusters: use the same key on every node<a data-markdown-ignore class="headerlink" href="#ha-clusters-use-the-same-key-on-every-node" title="Permanent link">&para;</a></h2>
-<p>In a <a href="../../install-pmm/install-HA-clustered.html">high availability (HA) cluster</a>, all PMM Server nodes share one PostgreSQL database, but each node reads the encryption key from its own local file. This means every node must use the <strong>same</strong> key.</p>
+<p>In a <a href="../../install-pmm/install-HA-clustered.html">high availability (HA) cluster</a>, all PMM Server nodes share one PostgreSQL database, but each node reads the encryption key from its own local file. So every node must use the <strong>same</strong> key.</p>
 <p>A node with a different key can&rsquo;t decrypt the credentials that other nodes stored. PMM detects the mismatch and stops that node from starting. Otherwise, the node would send unusable credentials to PMM Clients, and monitoring would stop for those services.</p>
 <p>The <a href="../../install-pmm/install-HA-clustered.html#manage-the-encryption-key">PMM HA Helm chart</a> manages the shared key for you, including across upgrades and rescaling.</p>
 <p class="power-number">If you set up HA nodes yourself with the <a href="../../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#ha-variables">HA variables</a>:</p>
@@ -16602,18 +17174,92 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Start the nodes.</p>
 </li>
 </ol>
-<p>If a node has a different key, it logs <code>encryption key does not match the database</code> and doesn&rsquo;t start. To fix it, copy the key file from a node that works to the same path on that node, then restart the node.</p>
+<p>If a node has a different key, it logs that the encryption key <code>cannot decrypt stored credentials</code> and doesn&rsquo;t start. To fix it, copy the key file from a node that works to the same path on that node, then restart the node.</p>
+<h2 id="upgrade-from-pmm-3110-or-earlier">Upgrade from PMM 3.11.0 or earlier<a data-markdown-ignore class="headerlink" href="#upgrade-from-pmm-3110-or-earlier" title="Permanent link">&para;</a></h2>
+<p>The first start after the upgrade re-encrypts every stored credential in the new format, with your existing key file. This includes the S3 credentials of backup locations and Valkey TLS certificates and keys, which earlier versions stored unencrypted.</p>
+<p>After the upgrade, earlier PMM versions can&rsquo;t read the stored credentials, so you can&rsquo;t downgrade. To go back, restore the PMM data backup that you took before the upgrade.</p>
+<h3 id="prepare-for-the-upgrade">Prepare for the upgrade<a data-markdown-ignore class="headerlink" href="#prepare-for-the-upgrade" title="Permanent link">&para;</a></h3>
+<p class="power-number">Before you upgrade:</p>
+<ol>
+<li>
+<p>Back up the key file together with your PMM data. A database backup can&rsquo;t be read without it. The key file is <code>/srv/pmm-encryption.key</code>, or the path in <code>PMM_ENCRYPTION_KEY_PATH</code>.</p>
+</li>
+<li>
+<p>If PMM runs in <a href="#ha-clusters-use-the-same-key-on-every-node">high availability mode</a>, stop every node that runs the previous version before an upgraded node starts. Those nodes can&rsquo;t read the re-encrypted credentials, and would send unusable credentials to PMM Clients.</p>
+<ul>
+<li>
+<p>With the PMM HA Helm chart, <a href="../../pmm-upgrade/upgrade_helm_ha.html#prerequisites">stop the PMM Server pods before you run <code>helm upgrade</code></a>, instead of letting the chart upgrade them one at a time.</p>
+</li>
+<li>
+<p>With nodes that you set up with the <a href="../../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#ha-variables">HA variables</a>, stop all PMM Server nodes, upgrade them, then start them.</p>
+</li>
+</ul>
+</li>
+<li>
+<p>If you rotated the key with PMM 3.9.0 or earlier, check that the previous key is still next to the key file, as <code>pmm-encryption_old.key</code> or <code>&lt;name&gt;_old.key</code> for a custom key path. If you deleted it or moved it to offline storage, put it back. PMM Server needs it to repair the credentials that the rotation corrupted.</p>
+</li>
+</ol>
+<h3 id="start-the-upgraded-pmm-server">Start the upgraded PMM Server<a data-markdown-ignore class="headerlink" href="#start-the-upgraded-pmm-server" title="Permanent link">&para;</a></h3>
+<p>During the first start, PMM Server saves the values it re-encrypts in a <a href="#find-and-protect-the-migration-backup">migration backup file</a>, exactly as they were stored. It also <a href="#recover-from-a-corrupted-rotation">repairs credentials that key rotation corrupted</a> in PMM 3.9.0 and earlier, if the previous key is still next to the key file.</p>
+<p>If PMM Server can&rsquo;t decrypt the stored data, for example because the key file was replaced, it doesn&rsquo;t start and changes nothing. The error lists the affected credentials. To fix this, <a href="#when-pmm-server-refuses-to-start">restore the original key file</a> and restart PMM Server.</p>
+<h3 id="clean-up-after-the-upgrade">Clean up after the upgrade<a data-markdown-ignore class="headerlink" href="#clean-up-after-the-upgrade" title="Permanent link">&para;</a></h3>
+<p>When PMM works again, check that <code>/srv/logs/pmm-managed.log</code> has no <code>cannot be recovered</code> warning. Then move the migration backup file and <code>pmm-encryption_old.key</code> to offline storage. The previous key is stored in plain text, and PMM Server reads it at every start. The values in the backup file may need that key.</p>
+<h3 id="find-and-protect-the-migration-backup">Find and protect the migration backup<a data-markdown-ignore class="headerlink" href="#find-and-protect-the-migration-backup" title="Permanent link">&para;</a></h3>
+<p>PMM Server writes the backup to <code>pmm-encryption-migration-backup-&lt;timestamp&gt;-&lt;digest&gt;.json</code>, next to the key file. If that directory is read-only, for example for a key mounted from a secret, the file goes to <code>/srv</code>.</p>
+<ul>
+<li>If PMM Server can&rsquo;t write the file, it refuses to start and changes nothing.</li>
+<li>If the first start is interrupted, the next start reuses the same file.</li>
+<li>Only the file&rsquo;s owner can read it. It can hold secrets in plain text, so protect it like the database itself.</li>
+</ul>
+<h2 id="when-pmm-server-refuses-to-start">When PMM Server refuses to start<a data-markdown-ignore class="headerlink" href="#when-pmm-server-refuses-to-start" title="Permanent link">&para;</a></h2>
+<p>PMM Server checks at every start that its encryption key is the key that the stored data was encrypted with, and that the stored credentials decrypt with it. It refuses to start, and changes nothing, in these cases:</p>
+<ul>
+<li>The key file is missing, but the database contains data encrypted with the key. PMM Server doesn&rsquo;t generate a new key, because that would make the stored data unreadable.</li>
+<li>The key file contains a different key. The error lists the affected credentials. PMM Server detects a different key even before any credentials are stored.</li>
+<li>A stored credential doesn&rsquo;t decrypt even though the key is right, because it is corrupted or was copied from another field. On a standalone server, it may also come from a database backup taken before the upgrade. The error lists the affected credentials.</li>
+</ul>
+<p>If the key file is missing or different, restore the original key file, or point <code>PMM_ENCRYPTION_KEY_PATH</code> at it, and restart PMM Server. In <a href="#ha-clusters-use-the-same-key-on-every-node">high availability mode</a>, copy the key file from a node that works.</p>
+<p>If the key file is the right one, the listed credentials themselves were changed. Restoring the key or <a href="#recover-from-a-lost-encryption-key">accepting a lost key</a> doesn&rsquo;t help. The PMM API isn&rsquo;t available while PMM Server refuses to start, so restore the PMM data from a backup taken before they changed.</p>
+<h3 id="recover-from-a-lost-encryption-key">Recover from a lost encryption key<a data-markdown-ignore class="headerlink" href="#recover-from-a-lost-encryption-key" title="Permanent link">&para;</a></h3>
+<p>If the original key is permanently lost, you can start a standalone PMM Server without it. You then re-enter the credentials that the lost key encrypted. This recovery isn&rsquo;t available in high availability mode, because the other nodes still hold the key.</p>
+<p class="power-number">To start PMM Server without the lost key:</p>
+<ol>
+<li>
+<p>If the key file is missing, create a new key file in its place in the container that runs PMM Server:</p>
+<div class="language-bash highlight"><pre><span></span><code>pmm-encryption-rotation<span class="w"> </span>--generate-key<span class="w"> </span>&gt;<span class="w"> </span>/srv/pmm-encryption.key
+</code></pre></div>
+<p>For a custom location, use the path in <code>PMM_ENCRYPTION_KEY_PATH</code>.</p>
+</li>
+<li>
+<p>Restart PMM Server. It refuses to start, and <code>/srv/logs/pmm-managed.log</code> names the setting that accepts the loss for the current key, for example <code>PMM_ENCRYPTION_ACCEPT_KEY_LOSS=3749982648</code>.</p>
+</li>
+<li>
+<p>Start PMM Server with that environment variable set to the value from the log. With Docker, re-create the container with the same data volume and add <code>-e PMM_ENCRYPTION_ACCEPT_KEY_LOSS=&lt;ID from the log&gt;</code>.</p>
+<p>PMM Server starts, keeps the values that it can&rsquo;t decrypt in <code>pmm-encryption-migration-backup-&lt;timestamp&gt;-&lt;digest&gt;.json</code>, and logs the credentials it can&rsquo;t recover, for example <code>agent &lt;ID&gt; password</code> or <code>backup location &lt;ID&gt; s3_config</code>.</p>
+</li>
+<li>
+<p>Re-enter the credentials that the log lists:</p>
+<ul>
+<li><code>agent &lt;ID&gt; &lt;field&gt;</code>: re-enter the credentials of the service that the agent monitors, or remove and re-add the service. PMM Server restores the credentials for its own PostgreSQL database itself, and doesn&rsquo;t list them.</li>
+<li><code>backup location &lt;ID&gt; s3_config</code>: go to <strong>Backup &gt; Storage locations</strong>, edit the location, and enter its access key and secret key again.</li>
+<li><code>OM bootstrap secret &lt;run ID&gt; &lt;field&gt;</code>: the users and keyfile of a replica set that <a href="../../use/mongodb-operations.html">Operations for MongoDB</a> installs. They matter only until PMM has registered the services of that replica set.</li>
+</ul>
+</li>
+<li>
+<p>Remove <code>PMM_ENCRYPTION_ACCEPT_KEY_LOSS</code> from the container configuration. The setting accepts the loss only for the key that it names, so a key file that is replaced later is refused again.</p>
+</li>
+</ol>
+<p>If you find the lost key later, place it next to the key file as <code>pmm-encryption_old.key</code>, or <code>&lt;name&gt;_old.key</code> for a custom key path, and restart PMM Server. The credentials become readable again.</p>
 <h2 id="rotate-the-encryption-key">Rotate the encryption key<a data-markdown-ignore class="headerlink" href="#rotate-the-encryption-key" title="Permanent link">&para;</a></h2>
 <p>Rotate the encryption key when it is compromised or as part of your regular security maintenance. The <code>pmm-encryption-rotation</code> tool generates a new key and re-encrypts all stored credentials with it.</p>
-<div class="admonition note">
-<p>PMM Server stops briefly and restarts during rotation. Plan for a short monitoring gap.</p>
-</div>
+<p>The tool adds a new key to the keyset and makes it the primary key. The previous keys stay in the keyset, so all stored data stays readable during the rotation, and none of it is stored decrypted. The tool then restarts PMM Server, which re-encrypts the stored credentials with the new key.</p>
+<p>PMM Server stops briefly during the rotation, so plan for a short gap in monitoring.</p>
 <h3 id="prepare-a-custom-setup">Prepare a custom setup<a data-markdown-ignore class="headerlink" href="#prepare-a-custom-setup" title="Permanent link">&para;</a></h3>
 <p>Skip this section if you use the default key path and default database settings.</p>
 <h4 id="custom-key-path">Custom key path<a data-markdown-ignore class="headerlink" href="#custom-key-path" title="Permanent link">&para;</a></h4>
 <ul>
-<li>Make sure <code>PMM_ENCRYPTION_KEY_PATH</code> points to the current key, so the tool can decrypt existing data.</li>
-<li>Make sure the <code>pmm</code> user (UID 1000) can write to the directory that contains the key file. Otherwise, the rotation fails with a <code>permission denied</code> error and leaves <code>pmm-managed</code> stopped. To fix this, see <a href="#recover-from-a-failed-rotation">Recover from a failed rotation</a>.</li>
+<li>Make sure <code>PMM_ENCRYPTION_KEY_PATH</code> points to the current key, so the tool adds the new key to the keyset that PMM Server uses.</li>
+<li>Make sure the <code>pmm</code> user, UID 1000, can write to the directory that contains the key file. Otherwise, the rotation fails with a <code>permission denied</code> error before it changes anything. Fix the permissions and run it again.</li>
 </ul>
 <h4 id="custom-database-credentials-or-ssl">Custom database credentials or SSL<a data-markdown-ignore class="headerlink" href="#custom-database-credentials-or-ssl" title="Permanent link">&para;</a></h4>
 <ul>
@@ -16629,7 +17275,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Run the rotation tool. If you use custom database credentials or SSL, add them as options:</p>
 <div class="language-bash highlight"><pre><span></span><code>pmm-encryption-rotation
 </code></pre></div>
-<p>The tool saves the new key to the same location as the old one: <code>/srv/pmm-encryption.key</code>, or the path set in <code>PMM_ENCRYPTION_KEY_PATH</code>. The previous key is saved as <code>pmm-encryption_old.key</code> in the same directory.</p>
+<p>Add <code>--prune</code> to remove the retired keys from the keyset, once the tool has checked that no stored data uses them.</p>
+<p>Pruning also removes keys that some values in the migration backup files need. While such files exist, add <code>--migration-backup-key-saved</code> as well, to confirm that you keep a copy of the current key file elsewhere. Otherwise, the tool refuses <code>--prune</code>.</p>
 </li>
 <li>
 <p>If you installed PMM Server with the <a href="../../install-pmm/install-pmm-server/deployment-options/helm/index.html#manage-the-encryption-key">Helm chart</a>, restart the pod so the chart updates its backup copy of the key:</p>
@@ -16639,19 +17286,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>
 <p>Confirm that PMM is working: check that your services appear as connected in <strong>Inventory &gt; Services</strong> and that metrics are visible in your dashboards.</p>
 </li>
-<li>
-<p>Delete <code>pmm-encryption_old.key</code> or move it to secure offline storage. This file contains the previous key in plain text.</p>
-</li>
 </ol>
 <h3 id="rotate-the-key-on-ha-nodes">Rotate the key on HA nodes<a data-markdown-ignore class="headerlink" href="#rotate-the-key-on-ha-nodes" title="Permanent link">&para;</a></h3>
 <p>Key rotation isn&rsquo;t supported yet for the PMM HA Helm chart. The chart mounts the key from a read-only Kubernetes secret, which the rotation tool can&rsquo;t replace.</p>
 <p class="power-number">If you set up HA nodes yourself with the <a href="../../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#ha-variables">HA variables</a>, all nodes must switch to the new key together. Rotate it on one node, then copy it to the others:</p>
 <ol>
 <li>
-<p>Stop PMM Server on every node except one. Any node left running keeps using the old key, which leaves the database encrypted with two different keys.</p>
+<p>Stop PMM Server on every node except one. A node left running can&rsquo;t read the values encrypted with the new key.</p>
 </li>
 <li>
-<p>On the remaining node, <a href="#rotate-the-encryption-key">rotate the encryption key</a>.</p>
+<p>On the remaining node, <a href="#rotate-the-encryption-key">rotate the encryption key</a> and add <code>--ha-other-nodes-stopped</code> to the command. Without it, the tool refuses to run in HA mode.</p>
 </li>
 <li>
 <p>Copy the new key file from that node to every other node, using the same path.</p>
@@ -16661,7 +17305,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <h2 id="recover-from-a-failed-rotation">Recover from a failed rotation<a data-markdown-ignore class="headerlink" href="#recover-from-a-failed-rotation" title="Permanent link">&para;</a></h2>
-<p>If PMM Server stops while <code>pmm-encryption-rotation</code> is running, your data remains intact and encrypted with the previous key.</p>
+<p>If PMM Server stops while <code>pmm-encryption-rotation</code> is running, your data remains intact. The keyset still holds the previous key, so all stored values stay readable.</p>
 <p class="power-number">To bring PMM back up and retry:</p>
 <ol>
 <li>
@@ -16670,18 +17314,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 <li>
-<p>If the directory containing your key file is not writable by the <code>pmm</code> user (UID 1000), fix the permissions:</p>
-<div class="language-bash highlight"><pre><span></span><code>chown<span class="w"> </span>pmm:pmm<span class="w"> </span>/path/to/key/directory
-</code></pre></div>
-</li>
-<li>
 <p>Run the rotation tool again.</p>
 </li>
 </ol>
+<p>If the tool exits with code <code>4</code>, PMM Server didn&rsquo;t finish re-encrypting the stored values within the 2 minutes that the tool waits. Check <code>/srv/logs/pmm-managed.log</code> for the reason before you run the tool again, because each run adds another key to the keyset.</p>
 <h2 id="recover-from-a-corrupted-rotation">Recover from a corrupted rotation<a data-markdown-ignore class="headerlink" href="#recover-from-a-corrupted-rotation" title="Permanent link">&para;</a></h2>
-<p>PMM versions before 3.9.1 contained a bug that corrupted certain credentials during key rotation. If you rotated the encryption key before upgrading to 3.9.1, see <a href="../../troubleshoot/upgrade_issues.html#corrupted-credentials-after-encryption-key-rotation">Corrupted credentials after encryption key rotation</a> for recovery steps.</p>
-<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
-<p><a href="client_config_encryption.html">Encrypt the PMM Client configuration file</a></p>
+<p>PMM versions before 3.9.1 contained a bug that corrupted certain credentials during key rotation: TLS certificates and keys and cloud credentials were encrypted more than once.</p>
+<p>When you upgrade from such a version, PMM Server repairs these credentials automatically, with the previous key that the rotation left next to the key file.</p>
+<p>After more than one such rotation, the key of the innermost layer is no longer available. PMM Server then logs a warning during the upgrade that names the affected agents. To fix them:</p>
+<ul>
+<li>if you have that key, place it at the <code>_old.key</code> path from the warning and restart PMM Server.</li>
+<li>otherwise, <a href="../../troubleshoot/upgrade_issues.html#corrupted-credentials-after-encryption-key-rotation">re-add the affected services</a>.</li>
+</ul>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="client_config_encryption.html">Encrypt the PMM Client configuration file</a></li>
+<li><a href="../../troubleshoot/upgrade_issues.html">Upgrade issues</a></li>
+</ul>
 
 
 
@@ -16704,7 +17353,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 22, 2026 13:41:16 UTC">October 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 16, 2026 09:12:11 UTC">December 16, 2026</span>
   </span>
 
     

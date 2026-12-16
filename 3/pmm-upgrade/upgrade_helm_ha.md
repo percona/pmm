@@ -4,10 +4,6 @@
 
 Upgrade a [PMM Server High Availability (HA) Cluster](https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA-clustered.md) deployed with the [`percona/pmm-ha` chart](https://github.com/percona/percona-helm-charts/tree/main/charts/pmm-ha) when you want to move to a new PMM release.
 
-Requires PMM 3.10.0 and `percona/pmm-ha` chart 1.8.0 or later
-
-In-place Helm upgrades for HA clusters are not supported on earlier versions. If you’re running an earlier version, you cannot use this procedure.
-
 ## How PMM HA Helm upgrades work
 
 The upgrade restarts each of the three PMM Server pods one at a time, waiting for each to become ready before restarting the next. HAProxy, PostgreSQL, VictoriaMetrics, ClickHouse, and the operators keep running, unless the new chart version changes their image or configuration. In that case, those pods restart too. If this PMM release updated operator versions, make sure to first [upgrade the operators](#upgrade-the-operators).
@@ -17,6 +13,8 @@ Traffic flows only to the active leader pod. When that pod restarts, your PMM da
 ## Prerequisites
 
 To avoid losing data or a long outage, follow these steps before you upgrade:
+
+1. Check that you run PMM 3.10.0 or later with the `percona/pmm-ha` chart 1.8.0 or later. You can’t upgrade earlier versions in place with this procedure.
 
 1. Check that your cluster runs Kubernetes 1.32 or later and that you use Helm 3.17.0 or later. The PMM 3.10.0 chart doesn’t install on earlier versions:
 
@@ -35,7 +33,18 @@ To avoid losing data or a long outage, follow these steps before you upgrade:
 
 1. Check whether this PMM release updated operator versions. Compare the operator versions in the [supported platforms table](https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA-clustered.md#check-if-your-platform-is-supported) for your current and target chart versions. If they differ, complete [Upgrade the operators](#upgrade-the-operators) before running `helm upgrade pmm-ha`.
 
-1. Keep all custom settings in your `values.yaml` file. Settings applied with `kubectl patch` are silently reset on every upgrade.
+1. Keep all custom settings in your `values.yaml` file. Every upgrade resets settings applied with `kubectl patch`, without a warning.
+
+1. If you upgrade from PMM 3.11.0 or earlier, stop the PMM Server pods right before you run `helm upgrade`. Pods that still run the earlier version can’t read the [re-encrypted credentials](https://docs.percona.com/percona-monitoring-and-management/3/admin/security/data_encryption.md#upgrade-from-pmm-3110-or-earlier). PMM is unavailable until the first upgraded pod is ready:
+
+   ```sh
+   kubectl scale statefulset/pmm-ha -n <namespace> --replicas=0
+   kubectl wait --for=delete pod/pmm-ha-0 pod/pmm-ha-1 pod/pmm-ha-2 -n <namespace> --timeout=300s
+   ```
+
+   These commands use the release name `pmm-ha`. For another release name, find the StatefulSet with `kubectl get statefulset -n <namespace>`, and use your release name in the `helm upgrade` commands.
+
+   Helm sets the replica count back from your values when you run the upgrade, so all pods start with the new version.
 
 ## Upgrade the operators
 
