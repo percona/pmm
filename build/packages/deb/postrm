@@ -20,8 +20,13 @@ case "$1" in
 
 esac
 
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    rm -rf /usr/local/percona/pmm/tmp
+fi
+
 if [ "$1" = "purge" ]; then
     userdel pmm-agent || true
+    rm -rf /usr/local/percona/pmm/data
     if [ -f /usr/local/percona/pmm/config/pmm-agent.yaml ]; then
         rm -f /usr/local/percona/pmm/config/pmm-agent.yaml
     fi

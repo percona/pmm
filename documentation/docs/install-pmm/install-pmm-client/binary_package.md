@@ -36,6 +36,9 @@ Complete these essential steps before installation:
 Binary installation adapts to your environment's permission model. Complete the installation first, then register your node for monitoring.
 
 ### Install PMM Client
+
+These steps are for a new installation, and the installer replaces the configuration file. To update an existing installation, or to switch one that ran as `root` to the `pmm-agent` user, [upgrade PMM Client from the tarball](../../pmm-upgrade/upgrade_client.md#2-tarball-method) instead.
+
 Select the appropriate instructions based on your access level:
 
 === "With root permissions"
@@ -90,40 +93,40 @@ Select the appropriate instructions based on your access level:
             tar xfz pmm-client-{{release}}-aarch64.tar.gz && cd pmm-client-{{release}}
             ```
 
-    5. Set the installation directory:
+    5. Create a system user that runs `pmm-agent`:
 
         ```sh
-        export PMM_DIR=/usr/local/percona/pmm
+        sudo useradd --system --no-create-home --shell /sbin/nologin --user-group pmm-agent
         ```
 
-    6. Run the installer:
+    6. Run the installer, then give the `pmm-agent` user the directories that `pmm-agent` writes to. The PMM Client binaries stay owned by `root`. `PMM_DIR` sets the installation directory. Pass it on the `sudo` command line, because `sudo` doesn't keep variables that you export in your shell:
 
         ```sh
-        sudo ./install_tarball
+        sudo PMM_DIR=/usr/local/percona/pmm ./install_tarball
+        sudo install -d -o pmm-agent -g pmm-agent -m 0700 /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+        sudo chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config
         ```
 
-    7. Update your PATH:
-
-        ```sh
-        PATH=$PATH:$PMM_DIR/bin
-        ```
-    8. Create symbolic links to make PMM commands available system-wide:
+    7. Create symbolic links to make PMM commands available system-wide:
 
         ```sh
         sudo ln -s /usr/local/percona/pmm/bin/pmm-agent /usr/local/bin/pmm-agent
         sudo ln -s /usr/local/percona/pmm/bin/pmm-admin /usr/local/bin/pmm-admin
         ```
-    9. Set up the agent:
+
+    8. Set up the agent as the `pmm-agent` user:
 
         ```sh
-        sudo pmm-agent setup --config-file=/usr/local/percona/pmm/config/pmm-agent.yaml --server-address=192.168.1.123 --server-insecure-tls --server-username=admin --server-password=admin
+        sudo -u pmm-agent /usr/local/percona/pmm/bin/pmm-agent setup --config-file=/usr/local/percona/pmm/config/pmm-agent.yaml --server-address=192.168.1.123 --server-insecure-tls --server-username=admin --server-password=admin
         ```
 
-    10. Run the agent:
+    9. Run the agent as the `pmm-agent` user:
 
         ```sh
-        sudo pmm-agent --config-file=${PMM_DIR}/config/pmm-agent.yaml
+        sudo -u pmm-agent /usr/local/percona/pmm/bin/pmm-agent --config-file=/usr/local/percona/pmm/config/pmm-agent.yaml
         ```
+
+    Some features need the `pmm-agent` user to have access to database files, such as the MySQL slow query log. For the list, see [PMM Client service user and permissions](service-permissions.md#features-that-need-more-access). The steps on that page are written for the `pmm-agent` service from the RPM and DEB packages. With a binary installation, the user that runs `pmm-agent` needs the same access to the files.
 
 === "Without root permissions"
 

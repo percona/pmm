@@ -240,7 +240,7 @@ PMM offers two methods for collecting MongoDB queries. Choose based on your envi
 
     - MongoDB 5.0+ (tested with 5.0.20-17)
     - Write access to the configured log directory for MongoDB process
-    - Read access to log file for PMM Agent user
+    - Read access to the log file for the user that runs `pmm-agent`. See [Give access to the MongoDB socket and log file](../service-permissions.md#give-access-to-the-mongodb-socket-and-log-file).
 
     To configure mongolog for MongoDB: 
     {.power-number}
@@ -442,7 +442,7 @@ After configuring your database server, add a MongoDB service with one of these 
     --password=your_secure_password \
     --host=127.0.0.1 \
     --port=27017 \
-    --agent-env-vars="KRB5_KTNAME,KRB5_CONFIG"
+    --agent-env-vars="KRB5_CLIENT_KTNAME,KRB5_CONFIG"
     ```
     
     PMM passes only variables that are already set in the `pmm-agent` environment to the exporter. To change the list later without re-adding the service, see [Pass environment variables to the exporter](../../../use/commands/pmm-admin/inventory.md#pass-environment-variables-to-the-exporter).

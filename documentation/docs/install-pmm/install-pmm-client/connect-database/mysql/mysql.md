@@ -66,7 +66,7 @@ Before connecting MySQL to PMM, review the prerequisites for your monitoring set
 === "Local MySQL monitoring"
     - [PMM Server is installed](../../../install-pmm-server/index.md) and running.
     - [PMM Client is installed](../../../install-pmm-client/index.md) and the nodes are registered with PMM Server.
-    - `Root`/`sudo` access is required if PMM Client was installed from packages (RPM/DEB) or if you need to access MySQL slow query logs. Non-root access may be sufficient if PMM Client was installed via tarball or if you're only monitoring performance schema metrics
+    - To use the slow query log as the query source, the user that runs `pmm-agent` needs read access to the log file. See [PMM Client service user and permissions](../../service-permissions.md).
 
 === "Remote MySQL monitoring"
     - [PMM Server is installed](../../../install-pmm-server/index.md) and running
@@ -74,10 +74,7 @@ Before connecting MySQL to PMM, review the prerequisites for your monitoring set
     - You have a MySQL user with appropriate permissions on the remote MySQL instance.
 
 !!! note "When is `root` access required?"
-    Root or `sudo` access on the client host is needed when:
-    - PMM Client was installed from RPM or DEB packages
-    - you want to monitor MySQL slow query logs (requires file system access)
-    - you need to configure system-level monitoring (CPU, memory, disk I/O)
+    You need root or `sudo` access on the client host to install PMM Client from RPM or DEB packages, and to [give the `pmm-agent` service access to the slow query log](../../service-permissions.md#give-access-to-the-mysql-slow-query-log). The service itself runs as the `pmm-agent` user, and system-level monitoring (CPU, memory, disk I/O) doesn't need `root`.
 
 For remote monitoring or when using only Performance Schema metrics, `root` access on the database server itself is not required.
 
@@ -235,6 +232,8 @@ Here are the benefits and drawbacks of Slow query log and Performance Schema met
         To configure automatic rotation when adding a service, use the `--size-slow-logs` option with the `pmm-admin` command. This option sets the size threshold at which the slow query log file will be rotated. 
         
         The size is specified as a number followed by a suffix (e.g., `10M` for 10 megabytes). For detailed syntax, see [pmm-admin add mysql](../../../../use/commands/pmm-admin/pmm-admin.md#add-a-mysql-database).
+
+        For a service that you already added, set the same option with [`pmm-admin update mysql`](../../../../use/commands/pmm-admin/update.md).
     
         When the log reaches the specified size, PMM Client will:
     
@@ -244,7 +243,7 @@ Here are the benefits and drawbacks of Slow query log and Performance Schema met
         - Only one `.old` file is retained at a time, and older versions are automatically deleted.
     
     === "Manual log rotation" 
-        If you prefer to handle log rotation manually, such as with [logrotate][LOGROTATE], you can disable PMM Client's automatic log rotation. To do this, set a negative value for the `--size-slow-logs` option when adding a service with the `pmm-admin add` command.
+        If you prefer to handle log rotation manually, such as with [logrotate][LOGROTATE], you can disable PMM Client's automatic log rotation. To do this, set a negative value with a unit for the `--size-slow-logs` option, for example `--size-slow-logs=-1B`, when adding a service with the `pmm-admin add` command. For a service that you already added, set the same value with `pmm-admin update mysql`.
 
 === "Performance Schema"
         

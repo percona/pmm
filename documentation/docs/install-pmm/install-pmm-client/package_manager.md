@@ -102,6 +102,8 @@ Check that PMM Client installed correctly:
 pmm-admin --version
 ```
 
+The package creates the `pmm-agent` system user, and the `pmm-agent` service runs as that user. Some features need more access on the host. See [PMM Client service user and permissions](service-permissions.md).
+
 ### Step 4: Register the node
 
 After installing PMM Client, register your node with PMM Server to begin monitoring. This enables PMM Server to collect metrics and provide monitoring dashboards for your database infrastructure.

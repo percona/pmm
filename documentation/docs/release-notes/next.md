@@ -14,9 +14,21 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-12362](https://perconadev.atlassian.net/browse/PMM-12362): PMM Client from RPM or DEB packages no longer runs as `root`, so a security flaw in PMM Client can't give an attacker full control of your hosts. Some features need more access after the upgrade. See [Breaking changes](#breaking-changes).
+
 ## ✅ Fixed issues
 
 ## 🔶 Known issues
+
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+Check these changes before you upgrade. Some need you to do something first, and others change how PMM works afterwards.
+
+=== "Before you upgrade"
+
+    Do these first, so that PMM starts and works as expected after the upgrade:
+
+    - **PMM Client no longer runs as `root`:** if you installed it from RPM or DEB packages, some features stop working until you [give PMM Client access to them](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access), such as Query Analytics from the MySQL slow query log, MySQL backups and MongoDB Operations.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 

@@ -191,6 +191,7 @@ If PMM Client is already set up, you can enable encryption without re-registerin
       -aes256 -pass env:OPENSSL_PASSWORD \
       -out /etc/pmm-agent-key.pem
     chmod 600 /etc/pmm-agent-key.pem
+    chown pmm-agent:pmm-agent /etc/pmm-agent-key.pem
     ```
 
 2. Stop PMM Client:

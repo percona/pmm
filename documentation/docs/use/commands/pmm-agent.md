@@ -22,7 +22,7 @@ You typically don't interact with pmm-agent directly, `pmm-admin` communicates w
 : Run pmm-agent (default).
 
 `pmm-agent setup [node-address] [node-type] [node-name]`
-: Configure local pmm-agent (requires root permissions)
+: Configure local pmm-agent. The user that runs the command needs write access to the configuration file.
 
     Running `setup` again for a registered pmm-agent keeps its registration, along with the Node and every Service on it:
 
