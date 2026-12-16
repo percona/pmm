@@ -92,16 +92,7 @@ jobs:
           echo "Changelog content preview:"
           head -5 ${{ github.workspace }}-CHANGELOG.txt
 
-      - name: Convert from mkdocs to GitHub markdown
-        shell: bash --noprofile --norc -ex {0}
-        run: |
-          grep -rl '!!! caution' ${{ github.workspace }}-CHANGELOG.txt | xargs --no-run-if-empty sed -i 's/\!\!\! caution alert alert-warning "\(.*\)"/\> \:warning\: **\1**/g'
-          grep -rl '!!! caution' ${{ github.workspace }}-CHANGELOG.txt | xargs --no-run-if-empty sed -i 's/\!\!\! caution alert alert-warning/\> \:warning\:/g'
-          grep -rl '!!! alert alert-info' ${{ github.workspace }}-CHANGELOG.txt | xargs --no-run-if-empty sed -i 's/\!\!\! alert alert-info/\>/g'
-          grep -rl '!!! note alert alert-primary' ${{ github.workspace }}-CHANGELOG.txt | xargs --no-run-if-empty sed -i 's/\!\!\! note alert alert-primary "\(.*\)"/\> \:memo\: **\1**/g'
-          grep -rl '!!! note alert alert-primary' ${{ github.workspace }}-CHANGELOG.txt | xargs --no-run-if-empty sed -i 's/\!\!\! note alert alert-primary/\> \:memo\: **Note**/g'
-
-      - name: Point links and images to the published docs
+      - name: Convert the release notes to GitHub markdown
         shell: bash
         env:
           VERSION: ${{ steps.set_version.outputs.version }}
@@ -116,21 +107,122 @@ jobs:
           text = open(path, encoding='utf-8').read()
 
           def absolute(url):
-              if re.match(r'[a-z][a-z0-9+.-]*:', url, re.I):
+              if re.match(r'[a-z][a-z0-9+.-]*:', url, re.I) or url.startswith('//'):
                   return url
               page, _, anchor = url.partition('#')
               page = posixpath.normpath(posixpath.join('release-notes', page or f'{version}.md'))
               page = re.sub(r'\.md$', '.html', page)
               return f'{base}{page}{"#" + anchor if anchor else ""}'
 
-          def inline(match):
-              bang, label, url, title = match.groups()
-              return f'{bang}[{label}]({absolute(url)}{title or ""})'
+          # {% raw %} and {% endraw %} only guard heading anchors such as {#security} from mkdocs-macros.
+          text = re.sub(r'\{%-?\s*(?:raw|endraw)\s*-?%\}', '', text)
 
+          # mkdocs blocks: admonitions such as !!! warning "Title" or the old
+          # !!! caution alert alert-warning, and content tabs such as === "Before you upgrade".
+          # The indented lines under them would show as code on GitHub.
+          admonition_opener = re.compile(
+              r'^([ \t]*)(?:!!!|\?\?\?\+?)[ \t]+([\w-]+)(?:[ \t]+alert[\w-]*)*'
+              r'(?:[ \t]+inline(?:[ \t]+end)?)?(?:[ \t]+"([^"]*)")?[ \t]*$')
+          tab_opener = re.compile(r'^([ \t]*)===[!+]*[ \t]+"([^"]*)"[ \t]*$')
+          fence_opener = re.compile(r'^[ \t>]*(`{3,}|~{3,})')
+          icons = {'warning': ':warning:', 'caution': ':warning:', 'danger': ':warning:',
+                   'hint': ':bulb:', 'tip': ':bulb:', 'note': ':memo:', 'info': ':memo:'}
+
+          def blocks(lines):
+              # Converts every block, nested ones too: each body is converted again
+              # before it's rendered.
+              out, i, fence = [], 0, None
+              while i < len(lines):
+                  line = lines[i]
+                  if fence:
+                      out.append(line)
+                      if re.match(r'^[ \t>]*' + re.escape(fence) + r'[ \t]*$', line):
+                          fence = None
+                      i += 1
+                      continue
+                  start = fence_opener.match(line)
+                  if start:
+                      fence = start.group(1)
+                      out.append(line)
+                      i += 1
+                      continue
+                  admonition, tab = admonition_opener.match(line), tab_opener.match(line)
+                  match = admonition or tab
+                  if not match:
+                      out.append(line)
+                      i += 1
+                      continue
+                  indent = match.group(1)
+                  i += 1
+                  body = []
+                  while i < len(lines) and (lines[i].startswith(indent + '    ') or not lines[i].strip()):
+                      body.append(lines[i][len(indent) + 4:])
+                      i += 1
+                  while body and not body[0].strip():
+                      body.pop(0)
+                  tail = []
+                  while body and not body[-1].strip():
+                      tail.append('')
+                      body.pop()
+                  body = blocks(body)
+                  if admonition:
+                      kind, title = admonition.group(2), admonition.group(3)
+                      icon = icons.get(kind, ':memo:')
+                      head = f'> {icon} **{title}**' if title else f'> {icon}'
+                      rendered = [head, '>'] + [f'> {l}'.rstrip() for l in body]
+                  else:
+                      rendered = [f'**{tab.group(2)}**', ''] + body
+                  # Start each block on its own paragraph, even right after a list.
+                  if out and out[-1].strip():
+                      out.append('')
+                  out += [indent + l if l else l for l in rendered] + tail
+              return out
+
+          text = '\n'.join(blocks(text.split('\n')))
+
+          # Keep code samples as they are: hide fenced blocks and inline code
+          # from the rewrites below, and put them back at the end.
+          saved = []
+
+          def hide(chunk):
+              saved.append(chunk)
+              return f'\x00{len(saved) - 1}\x00'
+
+          lines, out, fence, chunk = text.split('\n'), [], None, []
+          for line in lines:
+              if fence:
+                  chunk.append(line)
+                  if re.match(r'^[ \t>]*' + re.escape(fence) + r'[ \t]*$', line):
+                      out.append(hide('\n'.join(chunk)))
+                      fence, chunk = None, []
+                  continue
+              start = fence_opener.match(line)
+              if start:
+                  fence, chunk = start.group(1), [line]
+                  continue
+              out.append(line)
+          if chunk:
+              out.append(hide('\n'.join(chunk)))
+          text = '\n'.join(out)
+          text = re.sub(r'(?<!`)(`+)(?!`)(?:(?!\n[ \t>]*\n)[\s\S])*?(?<!`)\1(?!`)',
+                        lambda m: hide(m.group(0)), text)
+
+          # GitHub doesn't play videos from another site, so link to the file instead.
+          def video(match):
+              src = re.search(r'\bsrc\s*=\s*(["\'])(.*?)\1', match.group(0))
+              if not src:
+                  return ''
+              return f'[▶ Watch the video]({absolute(src.group(2))})'
+
+          text = re.sub(r'<video\b.*?</video>', video, text, flags=re.S)
+
+          # Relative links and images only resolve on the docs site.
           inline_link = r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s<]+)(\s+"[^"]*")?\)'
+          text = re.sub(inline_link, lambda m: f'{m[1]}[{m[2]}]({absolute(m[3])}{m[4] or ""})', text)
+
           # Reference definitions such as [Previous]: 3.10.0.md or [Previous]: <3.10.0.md>,
-          # but not footnotes.
-          definition = r'^( {0,3}\[(?!\^)[^\]]+\]:[ \t]*)(<[^>\n]*>|\S+)'
+          # also inside a quote, but not footnotes.
+          definition = r'^((?:[ \t]*>)*[ \t]{0,3}\[(?!\^)[^\]]+\]:[ \t]*)(<[^>\n]*>|\S+)'
 
           def reference(match):
               prefix, url = match.groups()
@@ -138,20 +230,62 @@ jobs:
                   return f'{prefix}<{absolute(url[1:-1])}>'
               return prefix + absolute(url)
 
-          # Relative links and images only resolve on the docs site.
-          text = re.sub(inline_link, inline, text)
           text = re.sub(definition, reference, text, flags=re.M)
-          # mkdocs attribute lists such as {.power-number} have no meaning on GitHub.
-          text = re.sub(r'^[ \t]*\{\.[\w-]+\}[ \t]*\n', '', text, flags=re.M)
-          text = re.sub(r'\{\.[\w-]+\}', '', text)
 
-          open(path, 'w', encoding='utf-8').write(text)
+          # HTML attributes, quoted or not. srcset holds a list of URLs.
+          html_attr = r'\b(src|href|poster|srcset)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>"\']+)'
+
+          def html_urls(attr, value):
+              if attr == 'srcset':
+                  return [part.split()[0] for part in value.split(',') if part.strip()]
+              return [value]
+
+          def html_url(match):
+              attr, value = match.groups()
+              quote = value[0] if value[0] in '"\'' else ''
+              value = value[1:-1] if quote else value
+              if attr == 'srcset':
+                  value = ', '.join(' '.join([absolute(p.split()[0])] + p.split()[1:])
+                                    for p in value.split(',') if p.strip())
+              else:
+                  value = absolute(value)
+              return f'{attr}={quote or chr(34)}{value}{quote or chr(34)}'
+
+          text = re.sub(html_attr, html_url, text)
+
+          # Material icons such as :material-arrow-right: don't render on GitHub.
+          text = re.sub(r':material-arrow-right:', '→', text)
+          text = re.sub(r'[ \t]*:(?:material|octicons|fontawesome|simple)-[\w-]+:', '', text)
+
+          # mkdocs attribute lists such as {.power-number}, { .wn-shot .wn-annotated }
+          # or { width="600" } have no meaning on GitHub. Remove them only where
+          # attr_list reads them: on their own line, right after an image or link,
+          # or at the end of a heading.
+          item = r'(?:[.#][\w-]+|[\w-]+=(?:"[^"]*"|\'[^\']*\'|[^\s}]+))'
+          attrs = r'\{:?[ \t]*' + item + r'(?:[ \t]+' + item + r')*[ \t]*\}'
+          text = re.sub(r'^[ \t>]*' + attrs + r'[ \t]*\n', '', text, flags=re.M)
+          text = re.sub(r'(?<=[)\]])' + attrs, '', text)
+          text = re.sub(r'^(#{1,6}[ \t].*?)[ \t]*' + attrs + r'[ \t]*$', r'\1', text, flags=re.M)
+
+          # Check what's left, outside code samples.
           urls = re.findall(r'\]\(\s*<?([^)\s>]*)', text)
-          urls += re.findall(r'^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?([^\s>]*)', text, flags=re.M)
-          left = [url for url in urls if absolute(url) != url]
+          urls += re.findall(definition, text, flags=re.M)
+          urls = [u if isinstance(u, str) else u[1].strip('<>') for u in urls]
+          for attr, value in re.findall(html_attr, text):
+              urls += html_urls(attr, value.strip('"\''))
+          left = [url for url in urls if url and absolute(url) != url]
+          raw = re.findall(r'^[ >\t]*(?:!!!|\?\?\?|===).*$', text, flags=re.M)
+
+          text = re.sub(r'\x00(\d+)\x00', lambda m: saved[int(m.group(1))], text)
+          text = re.sub(r'\x00(\d+)\x00', lambda m: saved[int(m.group(1))], text)
+          open(path, 'w', encoding='utf-8').write(text)
+
           print(f'Relative links left: {len(left)}')
+          print(f'Unconverted mkdocs blocks: {len(raw)}')
           if left:
               raise SystemExit('Some links were not converted: ' + ', '.join(left[:5]))
+          if raw:
+              raise SystemExit('Some mkdocs blocks were not converted: ' + ' | '.join(raw[:5]))
           EOF
 
       - name: Create Release
