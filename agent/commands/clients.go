@@ -52,12 +52,11 @@ func setLocalTransport(host string, port uint16, l *logrus.Entry) {
 	// use JSON APIs over HTTP/1.1
 	address := net.JoinHostPort(host, strconv.Itoa(int(port)))
 	transport := httptransport.New(address, "/", []string{"http"})
-	transport.SetLogger(l)
-	transport.SetDebug(l.Logger.GetLevel() >= logrus.DebugLevel)
 
 	// disable HTTP/2 on a transport of our own: go-openapi hands out http.DefaultTransport,
 	// and disabling it there would do so for every other HTTP client in the process
 	apitransport.ConfigureLocal(transport)
+	apitransport.SetDebug(transport, l, l.Logger.GetLevel() >= logrus.DebugLevel)
 
 	agentlocalClient.Default.SetTransport(transport)
 }
@@ -96,8 +95,6 @@ func setServerTransport(u *url.URL, insecureTLS bool, l *logrus.Entry) {
 	// use JSON APIs over HTTP/1.1
 	transport := httptransport.New(u.Host, u.Path, []string{u.Scheme})
 	apitransport.SetAuth(transport, u.User)
-	transport.SetLogger(l)
-	transport.SetDebug(l.Logger.GetLevel() >= logrus.DebugLevel)
 
 	// set error handlers for nginx responses if pmm-managed is down
 	nginxConsumer := servererror.NginxConsumer()
@@ -130,6 +127,7 @@ func setServerTransport(u *url.URL, insecureTLS bool, l *logrus.Entry) {
 
 	// disable HTTP/2, set TLS config
 	apitransport.Configure(transport, u.Scheme, u.Hostname(), insecureTLS)
+	apitransport.SetDebug(transport, l, l.Logger.GetLevel() >= logrus.DebugLevel)
 
 	managementClient.Default.SetTransport(transport)
 	inventoryClient.Default.SetTransport(transport)

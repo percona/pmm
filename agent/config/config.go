@@ -202,6 +202,18 @@ type Config struct {
 	Encryption Encryption `yaml:"-"`
 }
 
+// Redacted returns a copy of the configuration which is safe to log.
+func (c *Config) Redacted() *Config {
+	res := *c
+	for _, password := range []*string{&res.Server.Password, &res.Setup.AgentPassword, &res.Encryption.KeyFilePassword} {
+		if *password != "" {
+			*password = "***"
+		}
+	}
+
+	return &res
+}
+
 // ConfigFileDoesNotExistError error is returned from Get method if configuration file is expected,
 // but does not exist.
 type ConfigFileDoesNotExistError string //nolint:revive
