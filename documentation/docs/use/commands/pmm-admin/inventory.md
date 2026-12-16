@@ -70,7 +70,7 @@ pmm-admin inventory add node remote-rds --instance-id=STRING [<name>] [flags]
 ### Flags
 
 - `--instance-id`
-:   **Required.** The AWS DB instance identifier, as shown in the **DB identifier** column of the RDS console. PMM sends it to CloudWatch as the `DBInstanceIdentifier` dimension.
+:   **Required.** The AWS DB instance identifier, as shown in the **DB identifier** column of the RDS console. Use the identifier, such as `my-database`, not the endpoint hostname. PMM rejects a value that contains dots.
 
 - `--address`
 :   Endpoint hostname PMM connects to for database-level metrics.
@@ -86,9 +86,6 @@ pmm-admin inventory add node remote-rds --instance-id=STRING [<name>] [flags]
 
 - `--custom-labels`
 :   Custom user-assigned labels in `key=value,key=value` format.
-
-!!! caution "Give the identifier, not the endpoint"
-    `--instance-id` takes `my-database`, not `my-database.abc123.eu-north-1.rds.amazonaws.com`. PMM rejects a value containing dots for this reason. It is required because an `rds_exporter` on a node without an identifier starts, reports RUNNING and collects nothing; PMM refuses to create such an agent rather than leave you with a monitor that silently does nothing.
 
 ### Examples
 

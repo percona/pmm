@@ -2,6 +2,8 @@
 
 You can monitor [Amazon RDS](https://aws.amazon.com/rds/) instances with PMM without installing PMM Client on the database host. Give PMM an IAM user access key or an IAM role, and PMM finds the RDS instances you can monitor so you can add them from the PMM web interface.
 
+<a id="required-settings"></a>
+
 ## Prepare PMM Server and your RDS instances
 
 Before you add RDS instances to PMM:
@@ -13,6 +15,8 @@ Before you add RDS instances to PMM:
 
 ![!image](../../../images/amazon-rds.modify-db-instance.2.png)
 
+<a id="creating-an-iam-user-with-permission-to-access-amazon-rds-db-instances"></a>
+
 ## Create an IAM user with permission to access Amazon RDS DB instances
 
 It is recommended that you use an IAM user account to access Amazon RDS DB instances instead of using your AWS account. This measure improves security as the permissions of an IAM user account can be limited so that this account only grants access to your Amazon RDS DB instances. On the other hand, you use your AWS account to access all AWS services.
@@ -20,6 +24,8 @@ It is recommended that you use an IAM user account to access Amazon RDS DB insta
 The procedure for creating IAM user accounts is well described in the Amazon RDS documentation. This section only goes through the essential steps and points out the steps required for using Amazon RDS with Percona Monitoring and Management.
 
 The first step is to define a policy which will hold all the necessary permissions. Then, you need to associate this policy with the IAM user or group. In this section, we will create a new user for this purpose.
+
+<a id="creating-a-policy"></a>
 
 ## Create a policy
 
@@ -56,6 +62,8 @@ A policy defines how AWS services can be accessed. Once defined it can be associ
 
     ![!image](../../../images/aws.iam.create-policy.png)
 
+<a id="creating-an-iam-user"></a>
+
 ## Create an IAM user
 
 Policies are attached to existing IAM users or groups. To create a new IAM user, select *Users* on the Identity and Access Management page at AWS. Then click *Add user* and complete the following steps:
@@ -69,6 +77,8 @@ Policies are attached to existing IAM users or groups. To create a new IAM user,
 
 3. On the **Add user** page, click **Create user**.
 
+<a id="creating-an-access-key-for-an-iam-user"></a>
+
 ## Create an access key for an IAM user
 
 To discover an Amazon RDS DB instance in PMM, you either need to use the access key and secret access key of an existing IAM user or an IAM role. To create an access key for use with PMM, open the IAM console and click **Users** on the navigation pane. Then, select your IAM user.
@@ -76,6 +86,8 @@ To discover an Amazon RDS DB instance in PMM, you either need to use the access 
 To create the access key, open the **Security credentials** tab and click the **Create access key** button. The system automatically generates a new access key ID and a secret access key that you can provide on the **PMM Add Instance** dashboard to have your Amazon RDS DB instances discovered.
 
 In case, the PMM Server and Amazon RDS DB instance were created by using the same AWS account, you do not need create the access key ID and secret access key manually. PMM retrieves this information automatically and attempts to discover your Amazon RDS DB instances.
+
+<a id="attaching-a-policy-to-an-iam-user"></a>
 
 ## Attach a policy to an IAM user
 
@@ -97,6 +109,8 @@ First, make sure that the Identity and Access Management page is open and open *
 The `AmazonRDSforPMMPolicy` is now added to your IAM user.
 
 ![!image](../../../images/aws.iam.add-permissions.png)
+
+<a id="creating-an-iam-role"></a>
 
 ## Create an IAM role
 
@@ -137,12 +151,12 @@ Two parts of PMM assume the role, each with the identity of the machine it runs 
 
 | Operation | Runs on | Identity that assumes the role |
 |-----------|---------|--------------------------------|
-| Discovering RDS instances (from the **Add Instance** page or the PMM API) | PMM Server | The identity of the PMM Server machine |
-| Collecting metrics (`rds_exporter`) | The PMM Client host where you registered the instance | The identity of that host |
+| Discovering RDS instances, from the **Add Instance** page or the PMM API | PMM Server | The identity of the PMM Server machine |
+| Collecting metrics with `rds_exporter` | The PMM Client host where you registered the instance | The identity of that host |
 
 If PMM Server and PMM Client run on the same machine, or under the same AWS identity, you only need to trust one identity. Otherwise, trust both.
 
-Assuming a role requires pmm-agent 3.4.0 or later. PMM rejects a role ARN for an older agent.
+Assuming a role needs PMM Client 3.4.0 or later on the host that collects the metrics. PMM rejects a role ARN for an older PMM Client.
 
 To assume a role:
 {.power-number}
@@ -182,7 +196,7 @@ To assume a role:
 
 4. Add the instance with the role ARN. Use the role ARN instead of an access key and secret key, because PMM rejects both together:
 
-    === "PMM web UI"
+    === "PMM web interface"
 
         On the **Add Instance** page, enter the role ARN in the **AWS IAM role ARN** field of the Amazon RDS discovery form. Discovery fills in the other details.
 
@@ -214,7 +228,7 @@ If PMM already monitors the instance with an access key, [migrate it to the role
 
 To discover RDS instances, PMM Server assumes the role through one AWS Security Token Service (STS) endpoint. By default, this is the endpoint in the home region of the role's partition, `us-east-1` for standard AWS. PMM Server needs outbound HTTPS access to it, even if your RDS instances are in other regions.
 
-If PMM Server can only reach one region, set `AWS_REGION` (or `AWS_DEFAULT_REGION`) to that region on PMM Server. For example, add `-e AWS_REGION=eu-west-1` to `docker run`, or add the variable to `pmmEnv` for every replica in the Helm chart. PMM Server then uses the STS endpoint in that region.
+If PMM Server can only reach one region, set `AWS_REGION` or `AWS_DEFAULT_REGION` to that region on PMM Server. For example, add `-e AWS_REGION=eu-west-1` to `docker run`, or add the variable to `pmmEnv` for every replica in the Helm chart. PMM Server then uses the STS endpoint in that region.
 
 The region must belong to the role's partition, and its STS endpoint must be active for your account. All regions are active by default. If discovery reports `RegionDisabledException`, check **Account settings** in the IAM console. If you set a region from a different partition, PMM rejects it with a message that names the variable.
 
@@ -241,7 +255,7 @@ Both AWS role ARN and AWS access key/secret key are set; they are mutually exclu
 
     2. In the **Amazon RDS credentials** section, select **IAM role** under **Authenticate with**, and enter the role ARN. The section appears only for services monitored by an `rds_exporter`.
 
-    3. Select **Save Changes**, then **Confirm and save changes**. PMM removes the stored access key and secret key.
+    3. Select **Save changes**, then **Confirm and save changes**. PMM removes the stored access key and secret key.
 
 === "Command line"
 
@@ -274,7 +288,7 @@ Both AWS role ARN and AWS access key/secret key are set; they are mutually exclu
 
 PMM restarts the RDS exporter to use the new credentials, so expect a short gap in the CloudWatch metrics for that service. Metrics resume automatically.
 
-### Verify the migration
+### Check the migration
 
 To check that the exporter uses the role, go to **Inventory > Nodes**, select the node of the instance, open the **Agents** tab, and expand the `rds_exporter` row. **Properties** lists `aws_role_arn` with your role, and no `aws_access_key`.
 
@@ -301,6 +315,8 @@ In the web interface, select **Access key** under **Authenticate with** and ente
 
 To stop PMM from storing any AWS credentials for the service, select **Host credentials**, or set all three values to empty from the command line. The exporter then uses the credentials that the PMM Client host provides, such as an EC2 instance profile, environment variables or a credentials file. If the host provides none, monitoring for the service stops.
 
+<a id="setting-up-the-amazon-rds-db-instance"></a>
+
 ## Set up the Amazon RDS DB instance
 
 Query Analytics requires Configuring Performance Schema as the query source, because the slow query log is stored on the AWS (Amazon Web Services) side, and QAN agent is not able to read it.  Enable the `performance_schema` option under `Parameter Groups` in Amazon RDS.
@@ -318,6 +334,8 @@ GRANT SELECT, PROCESS, REPLICATION CLIENT ON *.* TO 'pmm'@'%';
 ALTER USER 'pmm'@'%' WITH MAX_USER_CONNECTIONS 10;
 GRANT SELECT ON performance_schema.* TO 'pmm'@'%';
 ```
+<a id="tlsssl-configuration-for-rds"></a>
+
 ### Connect to Amazon RDS for MySQL over TLS
 
 Amazon RDS MySQL instances support TLS connections using the RDS CA certificate bundle.
@@ -333,6 +351,8 @@ To configure TLS for your RDS instance:
 2. Store the certificate file on the server where PMM Client or PMM Server is installed.
 
 3. When adding the RDS instance to PMM, enable TLS and provide the CA certificate.
+
+<a id="adding-an-amazon-rds-aurora-or-remote-instance"></a>
 
 ## Add an Amazon RDS, Aurora or remote instance
 
@@ -390,6 +410,8 @@ instances.
 
 6. Finally press the **Add service** button to start monitoring your instance.
 
+<a id="adding-an-rds-instance-via-command-line"></a>
+
 ### Add an RDS instance via command line
 
 You can also add Amazon RDS MySQL instances using the `pmm-admin` command line tool.
@@ -441,6 +463,8 @@ You can also add Amazon RDS MySQL instances using the `pmm-admin` command line t
       --query-source=perfschema
     ```
 
+<a id="certificate-file-location"></a>
+
 #### Provide the RDS CA certificate to pmm-admin
 
 To connect to Amazon RDS for MySQL over TLS from the command line:
@@ -448,6 +472,8 @@ To connect to Amazon RDS for MySQL over TLS from the command line:
 - Download the [RDS CA certificate bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html) to the server where PMM Client is installed.
 - Pass the full path to the certificate in `--tls-ca`.
 - Use `--tls-skip-verify` only in development or test environments.
+
+<a id="adding-an-amazon-rds-postgresql-instance"></a>
 
 ## Add an Amazon RDS PostgreSQL instance
 
