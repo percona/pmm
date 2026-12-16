@@ -23,6 +23,7 @@ import Typography from '@mui/material/Typography';
 import { StatusIcon, type StatusIconSeverity } from '@percona/peak-ui';
 import { Unavailable } from '../../../components/Unavailable';
 import type { MetricsStatus } from '../../ClusterDetails.types';
+import { missingReason } from '../../ClusterDetails.utils';
 
 export type TileStatus = Extract<StatusIconSeverity, 'success' | 'error'>;
 
@@ -71,15 +72,7 @@ export const GlanceTile = ({
         {pending ? (
           <Skeleton width={80} />
         ) : (
-          (value ?? (
-            <Unavailable
-              reason={
-                metricsStatus === 'unavailable'
-                  ? 'metrics_unavailable'
-                  : 'metric_not_collected'
-              }
-            />
-          ))
+          (value ?? <Unavailable reason={missingReason(metricsStatus)} />)
         )}
       </Typography>
       {metricsStatus === 'ready' &&

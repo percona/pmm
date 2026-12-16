@@ -93,16 +93,23 @@ const withMetrics = (
     ...rest,
   });
 
+const tile = (title: string) =>
+  screen
+    .getAllByTestId('om-glance-tile')
+    .find((element) => element.textContent?.includes(title)) as HTMLElement;
+
 const withTrends = ({
   history,
   workload,
   historyError = null,
   workloadError = null,
+  workloadStatus = workloadError ? 'unavailable' : 'ready',
 }: {
   history?: ClusterHistory;
   workload?: ClusterWorkload;
   historyError?: Error | null;
   workloadError?: Error | null;
+  workloadStatus?: MetricsStatus;
 } = {}) =>
   useClusterTrends.mockReturnValue({
     history: {
@@ -113,7 +120,7 @@ const withTrends = ({
     },
     workload: {
       data: workload,
-      status: workloadError ? 'unavailable' : 'ready',
+      status: workloadStatus,
       error: workloadError,
     },
   });
@@ -459,6 +466,7 @@ describe('ClusterDetailsPage', () => {
       withTrends({
         workload: {
           readsByMember: { 'rpt-1-id': 120, 'rpt-3-id': 30, 'rpt-2-id': 0 },
+          readsIdle: false,
           operationsPerSecond: 200,
           readsPerSecond: 150,
           writesPerSecond: 50,
@@ -477,7 +485,9 @@ describe('ClusterDetailsPage', () => {
     });
 
     it('says so when no member served a read', () => {
-      withTrends({ workload: { readsByMember: { 'rpt-1-id': 0 } } });
+      withTrends({
+        workload: { readsByMember: { 'rpt-1-id': 0 }, readsIdle: true },
+      });
       renderPage('rs-id');
 
       expect(
@@ -485,6 +495,47 @@ describe('ClusterDetailsPage', () => {
           'No reads in the last hour.'
         )
       ).toBeVisible();
+    });
+
+    it('says an idle cluster has no reads rather than an uncollected latency', () => {
+      withTrends({
+        workload: { readsByMember: { 'rpt-1-id': 0 }, readsIdle: true },
+      });
+      renderPage('rs-id');
+
+      expect(tile('Read latency (avg)')).toHaveTextContent('No reads');
+      expect(
+        within(tile('Read latency (avg)')).queryByLabelText(/^Not collected/)
+      ).toBeNull();
+    });
+
+    it('holds the read routing place while the workload loads', () => {
+      withTrends({ workloadStatus: 'pending' });
+      renderPage('rs-id');
+
+      expect(
+        screen.getByTestId('om-read-routing').querySelector('.MuiSkeleton-root')
+      ).not.toBeNull();
+    });
+
+    it('marks the read routing unavailable when the workload fails', () => {
+      withTrends({ workloadError: new Error('workload failed') });
+      renderPage('rs-id');
+
+      expect(
+        within(screen.getByTestId('om-read-routing')).getByLabelText(
+          /^Metrics unavailable/
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('marks the read routing not collected rather than idle without read counters', () => {
+      withTrends({ workload: { readsByMember: {}, readsIdle: false } });
+      renderPage('rs-id');
+
+      const routing = within(screen.getByTestId('om-read-routing'));
+      expect(routing.getByLabelText(/^Not collected/)).toBeInTheDocument();
+      expect(routing.queryByText('No reads in the last hour.')).toBeNull();
     });
 
     it('opens Query Analytics on the cluster’s members', () => {
@@ -517,11 +568,6 @@ describe('ClusterDetailsPage', () => {
   });
 
   describe('metrics', () => {
-    const tile = (title: string) =>
-      screen
-        .getAllByTestId('om-glance-tile')
-        .find((element) => element.textContent?.includes(title)) as HTMLElement;
-
     it('adds FCV and region to the header', () => {
       renderPage('rs-id');
 

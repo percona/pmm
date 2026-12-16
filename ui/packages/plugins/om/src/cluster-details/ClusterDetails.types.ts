@@ -70,6 +70,8 @@ export interface ClusterHistory {
 export interface ClusterWorkload {
   /** Queries and getMores per second, keyed by service id. */
   readsByMember: Record<string, number>;
+  /** No member read in the hour, so there is no latency to average. */
+  readsIdle: boolean;
   /** Reads and writes. */
   operationsPerSecond?: number;
   readsPerSecond?: number;

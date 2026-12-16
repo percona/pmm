@@ -20,11 +20,13 @@ import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
+import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { DistributionBar, QueryStatsIcon } from '@percona/peak-ui';
 import { memberHost } from '../../../cluster-events';
 import { OmError } from '../../../components/OmError';
+import { Unavailable } from '../../../components/Unavailable';
 import {
   formatCompactNumber,
   formatMillis,
@@ -39,6 +41,7 @@ import type {
 import {
   compareMembers,
   memberRole,
+  missingReason,
   qanPath,
 } from '../../ClusterDetails.utils';
 import { GlanceTile } from '../glance-tile';
@@ -71,12 +74,17 @@ const ReadRouting = ({
             },
           ];
     });
-  return segments.some((segment) => segment.value > 0) ? (
+  if (workload.readsIdle) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {copy.noReadsInPeriod}
+      </Typography>
+    );
+  }
+  return segments.length > 0 ? (
     <DistributionBar segments={segments} ariaLabel={copy.routingLabel} />
   ) : (
-    <Typography variant="body2" color="text.secondary">
-      {copy.noReads}
-    </Typography>
+    <Unavailable reason="metric_not_collected" />
   );
 };
 
@@ -106,10 +114,18 @@ export const WorkloadRouting = ({
           messages={workload.error.message}
         />
       )}
-      <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-        {copy.routing}
-      </Typography>
-      {data && <ReadRouting cluster={cluster} workload={data} />}
+      <Box data-testid="om-read-routing">
+        <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+          {copy.routing}
+        </Typography>
+        {status === 'pending' ? (
+          <Skeleton variant="rounded" height={32} />
+        ) : data ? (
+          <ReadRouting cluster={cluster} workload={data} />
+        ) : (
+          <Unavailable reason={missingReason(status)} />
+        )}
+      </Box>
       <Stack
         direction="row"
         alignItems="baseline"
@@ -171,7 +187,10 @@ export const WorkloadRouting = ({
         />
         <GlanceTile
           title={copy.readLatency}
-          value={ifRead(data?.readLatencyMs, formatMillis)}
+          value={
+            ifRead(data?.readLatencyMs, formatMillis) ??
+            (data?.readsIdle ? copy.noReads : undefined)
+          }
           details={[
             ifRead(data?.readLatencyBaselineMs, (baseline) =>
               Messages.glance.baseline(formatMillis(baseline))

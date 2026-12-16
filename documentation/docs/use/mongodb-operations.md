@@ -270,7 +270,7 @@ The header shows the cluster's health, type, replica set name, number of members
 
 ### Check the replica set at a glance
 
-For a replica set or a standalone instance, the **at a glance** section shows the following tiles:
+For a replica set or a standalone instance, the **at a glance** section shows the following tiles. **Failover candidate** and **Members up** are shown for replica sets only:
 
 - **Min oplog window**: the shortest oplog window among the members, and which member has it. A window shorter than 1 hour is marked in red.
 - **Last successful backup**: the time of the newest completed Percona Backup for MongoDB (PBM) backup, and whether point-in-time recovery (PITR) is on.
@@ -310,7 +310,7 @@ The **Oplog window vs replication lag** section shows the last 7 days, one point
 The **Workload and read routing** section covers the last hour:
 
 - **Read routing** shows how the reads split across the members, so you can see whether secondaries take a share of the reads.
-- **Workload** shows operations per second, documents examined per document returned, transactions per second with the share aborted, the average read latency against its 7-day average, and write conflicts per second.
+- **Workload** shows operations per second, documents examined per document returned, transactions per second with the share aborted, the average read latency against its 7-day average (or **No reads** if no member read in the last hour), and write conflicts per second.
 
 PMM doesn't count slow operations in metrics, so **Slow ops > 100 ms** shows **Not collected**. To find slow queries, click **Analyze slow queries in QAN**, which opens Query Analytics (QAN) for the cluster's members.
 

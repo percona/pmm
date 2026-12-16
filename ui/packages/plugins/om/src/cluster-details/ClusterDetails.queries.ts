@@ -201,7 +201,7 @@ export const toClusterMetrics = (
     fcv: only(live.fcv),
     writeLatencyMs: microsToMillis(live.writeLatency),
     writeLatencyBaselineMs: microsToMillis(slow?.writeLatencyBaseline),
-    writesIdle: writes.length > 0 && sumOf(writes) === 0,
+    writesIdle: sumOf(writes) === 0,
     lastBackupAt: lastBackupAt(live.backups),
     pitrEnabled: pitr === undefined ? undefined : pitr > 0,
   };
@@ -215,20 +215,16 @@ export const toClusterHistory = (history: HistoryResults): ClusterHistory => ({
 export const toClusterWorkload = (
   workload: WorkloadResults
 ): ClusterWorkload => {
+  const reads = workload.reads ?? [];
   const transactions = only(workload.transactions);
   const aborted = only(workload.aborted);
   return {
     readsByMember: Object.fromEntries(
-      (workload.reads ?? []).map((entry) => [
-        entry.labels.service_id,
-        entry.value,
-      ])
+      reads.map((entry) => [entry.labels.service_id, entry.value])
     ),
-    operationsPerSecond: sumOf([
-      ...(workload.reads ?? []),
-      ...(workload.writes ?? []),
-    ]),
-    readsPerSecond: sumOf(workload.reads ?? []),
+    readsIdle: sumOf(reads) === 0,
+    operationsPerSecond: sumOf([...reads, ...(workload.writes ?? [])]),
+    readsPerSecond: sumOf(reads),
     writesPerSecond: only(workload.writes),
     examinedPerSecond: only(workload.examined),
     returnedPerSecond: only(workload.returned),

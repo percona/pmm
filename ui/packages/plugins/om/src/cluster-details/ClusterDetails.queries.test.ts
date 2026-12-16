@@ -227,6 +227,7 @@ describe('toClusterWorkload', () => {
       })
     ).toEqual({
       readsByMember: { s1: 30, s2: 10 },
+      readsIdle: false,
       operationsPerSecond: 45,
       readsPerSecond: 40,
       writesPerSecond: 5,
@@ -240,11 +241,19 @@ describe('toClusterWorkload', () => {
     });
   });
 
+  it('tells an idle cluster from one whose reads were not collected', () => {
+    expect(
+      toClusterWorkload({ reads: [series(0, { service_id: 's1' })] })
+    ).toMatchObject({ readsIdle: true, readLatencyMs: undefined });
+    expect(toClusterWorkload({}).readsIdle).toBe(false);
+  });
+
   it('leaves out what was not collected, and the aborted share without transactions', () => {
     expect(
       toClusterWorkload({ transactions: [series(0)], aborted: [series(0)] })
     ).toEqual({
       readsByMember: {},
+      readsIdle: false,
       operationsPerSecond: undefined,
       readsPerSecond: undefined,
       writesPerSecond: undefined,

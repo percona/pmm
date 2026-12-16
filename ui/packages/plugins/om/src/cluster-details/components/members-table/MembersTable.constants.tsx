@@ -50,6 +50,7 @@ import {
   memberGroup,
   memberLag,
   memberRole,
+  missingReason,
   roleRank,
 } from '../../ClusterDetails.utils';
 
@@ -84,14 +85,11 @@ const metricColumn = (
     if (value !== undefined) {
       return render(value);
     }
-    switch (original.metricsStatus) {
-      case 'pending':
-        return <Skeleton width={40} />;
-      case 'unavailable':
-        return <Unavailable reason="metrics_unavailable" />;
-      default:
-        return <Unavailable reason="metric_not_collected" />;
-    }
+    return original.metricsStatus === 'pending' ? (
+      <Skeleton width={40} />
+    ) : (
+      <Unavailable reason={missingReason(original.metricsStatus)} />
+    );
   },
 });
 

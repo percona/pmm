@@ -29,6 +29,7 @@ import type {
   MemberGroup,
   MemberMetrics,
   MemberRole,
+  MetricsStatus,
 } from './ClusterDetails.types';
 
 /** A replica set's name; null for any other type, or when its members disagree. */
@@ -217,3 +218,7 @@ export const lowestFreeDisk = (
   }
   return min;
 };
+
+/** Why a reading is missing once the readings have stopped loading. */
+export const missingReason = (status: MetricsStatus) =>
+  status === 'unavailable' ? 'metrics_unavailable' : 'metric_not_collected';

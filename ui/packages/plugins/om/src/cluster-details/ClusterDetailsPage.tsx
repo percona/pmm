@@ -108,13 +108,7 @@ const ClusterDetails = ({
   const replicaSetLike = cluster.type !== 'CLUSTER_TYPE_SHARDED';
 
   return (
-    <Stack
-      gap={3}
-      data-testid="om-cluster-details"
-      sx={{
-        scrollBehavior: 'smooth',
-      }}
-    >
+    <Stack gap={3} data-testid="om-cluster-details">
       <ClusterHeader
         cluster={cluster}
         clusters={clusters}
