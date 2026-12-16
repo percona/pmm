@@ -45,9 +45,9 @@ For information on the various config parameters for telemetry, see the [config 
 
 ## Check for updates
 
-When active, PMM will automatically check for updates and put a notification in the home page **Updates** dashboard if any are available.
+When this option is on, PMM checks for new versions and shows them in the **PMM Upgrade** panel on the Home dashboard and on **Configuration > Updates**.
 
-If PMM Server can't reach the Percona version service, the update check stops after 10 seconds. PMM then shows **Failed to check for PMM Server updates.** In an air-gapped environment, turn off **Check for updates** to skip the check.
+If PMM Server can't reach the Percona version service, the check stops after 10 seconds and PMM shows **Couldn't check for PMM Server updates. Check that PMM Server can reach check.percona.com.** In an air-gapped environment, turn off **Check for updates** to skip the check, or start PMM Server with [`PMM_ENABLE_UPDATES=0`](../install-pmm/install-pmm-server/deployment-options/docker/env_var.md#feature-controls).
 
 ## Advisors
 
