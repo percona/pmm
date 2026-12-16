@@ -165,6 +165,8 @@ jobs:
           # mkdocs attribute lists such as {.power-number} have no meaning on GitHub.
           text = re.sub(r'^[ \t]*\{\.[\w-]+\}[ \t]*\n', '', text, flags=re.M)
           text = re.sub(r'\{\.[\w-]+\}', '', text)
+          # Heading IDs such as {#security}, wrapped in raw tags for mkdocs-macros, show as text on GitHub.
+          text = re.sub(r'\s*\{% raw %\}\{#[\w-]+\}\{% endraw %\}', '', text)
 
           open(path, 'w', encoding='utf-8').write(text)
           urls = re.findall(r'\]\(\s*<?([^)\s>]*)', text)
