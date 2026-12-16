@@ -107,7 +107,7 @@ func (l *Mongolog) Start(ctx context.Context) error {
 	}
 	if quiet {
 		l.logger.Warn("mongod runs with systemLog.quiet and doesn't log closed connections: " +
-			"Query Analytics may show no user for queries from connections that stay idle for a long time.")
+			"Query Analytics may show no user for queries from connections that rarely run slow queries.")
 	}
 
 	// create aggregator which collects documents and aggregates them into qan report

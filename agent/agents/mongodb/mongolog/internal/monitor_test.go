@@ -326,15 +326,15 @@ func readSourceWriteDestination(ctx context.Context, t *testing.T, errChan chan 
 func TestReadFileBoundsConnections(t *testing.T) {
 	t.Parallel()
 
-	auth := func(client, user string) string {
+	authLine := func(client, user string) string {
 		return fmt.Sprintf(`{"t":{"$date":"2026-12-16T10:00:00.000+00:00"},"s":"I","c":"ACCESS","id":5286306,"ctx":"conn1",`+
 			`"msg":"Successfully authenticated","attr":{"client":"%s","mechanism":"SCRAM-SHA-256","user":"%s","db":"admin"}}`, client, user)
 	}
-	query := func(remote string) string {
+	queryLine := func(remote string) string {
 		return fmt.Sprintf(`{"t":{"$date":"2026-12-16T10:00:01.000+00:00"},"s":"I","c":"COMMAND","id":51803,"ctx":"conn1",`+
 			`"msg":"Slow query","attr":{"type":"command","ns":"test.coll","command":{"find":"coll","$db":"test"},"remote":"%s","durationMillis":1}}`, remote)
 	}
-	ended := func(remote string) string {
+	endedLine := func(remote string) string {
 		return fmt.Sprintf(`{"t":{"$date":"2026-12-16T10:00:02.000+00:00"},"s":"I","c":"NETWORK","id":22944,"ctx":"conn1",`+
 			`"msg":"Connection ended","attr":{"remote":"%s","connectionId":1,"connectionCount":1}}`, remote)
 	}
@@ -346,14 +346,14 @@ func TestReadFileBoundsConnections(t *testing.T) {
 		idle   = "10.0.0.2:40000"
 	)
 	lines := make([]string, 0, 2*churn+5)
-	lines = append(lines, auth(idle, "carol"), auth(pooled, "alice"))
+	lines = append(lines, authLine(idle, "carol"), authLine(pooled, "alice"))
 	expectedUsers := make([]string, 0, churn+2)
 	// Short-lived connections without a "Connection ended" line, as mongod logs them with systemLog.quiet.
 	for i := range churn {
-		lines = append(lines, auth(fmt.Sprintf("10.0.0.3:%d", 40000+i), "bob"), query(pooled))
+		lines = append(lines, authLine(fmt.Sprintf("10.0.0.3:%d", 40000+i), "bob"), queryLine(pooled))
 		expectedUsers = append(expectedUsers, "alice")
 	}
-	lines = append(lines, query(idle), ended(pooled), query(pooled))
+	lines = append(lines, queryLine(idle), endedLine(pooled), queryLine(pooled))
 	expectedUsers = append(expectedUsers, "", "")
 
 	path := filepath.Join(t.TempDir(), "mongod.log")
