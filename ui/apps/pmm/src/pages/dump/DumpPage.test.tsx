@@ -137,13 +137,13 @@ describe('DumpPage', () => {
     );
   });
 
-  it('warns that deleting a dataset being created does not stop its export', async () => {
+  it('warns that deleting a dataset being created stops its export', async () => {
     renderPage([CREATING]);
 
     await openRowAction('creating', 'Delete');
 
     expect(await screen.findByTestId('dump-delete-modal')).toHaveTextContent(
-      "Deleting a dataset that is still being created doesn't stop its export."
+      'Deleting a dataset that is still being created also stops its export.'
     );
   });
 

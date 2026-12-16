@@ -53,7 +53,7 @@ export const Messages = {
     confirm: (count: number) =>
       count === 1 ? 'Delete dataset' : `Delete ${count} datasets`,
     creatingWarning:
-      "Deleting a dataset that is still being created doesn't stop its export.",
+      'Deleting a dataset that is still being created also stops its export.',
     success: 'Dataset deleted',
     multipleSuccess: 'Datasets deleted',
   },

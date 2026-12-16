@@ -64,7 +64,7 @@ Click :material-download: in a row to download its archive. The :material-dots-v
 
 To act on several datasets at once, select their rows and use **Download**, **Send to Support** or **Delete** above the table. If your browser asks, allow it to download multiple files.
 
-Deleting a dataset removes its archive from PMM Server. Copies you already downloaded aren't affected. Deleting a dataset that is still being created doesn't stop its export.
+Deleting a dataset removes its archive from PMM Server. Copies you already downloaded aren't affected. Deleting a dataset that is still being created also stops its export.
 
 <a id="send-a-data-dump-to-percona-support"></a>
 
