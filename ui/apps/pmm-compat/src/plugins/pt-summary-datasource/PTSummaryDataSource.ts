@@ -5,6 +5,7 @@ import {
   FieldType,
   toDataFrame,
 } from '@grafana/data';
+import { Messages } from './PTSummary.messages';
 import { getActionResult, startPTSummaryAction } from './PTSummary.service';
 import { DatasourceType } from './PTSummary.types';
 import { getQueryType } from './PTSummary.utils';
@@ -27,7 +28,7 @@ export class PTSummaryDataSource extends DataSourceApi {
       const actionId = await startPTSummaryAction(type, variableName);
 
       if (!actionId) {
-        return newDataFrame('error');
+        return newDataFrame(Messages.actionNotStarted);
       }
 
       const result = await getActionResult(actionId);
@@ -43,6 +44,6 @@ export class PTSummaryDataSource extends DataSourceApi {
   }
 
   async testDatasource() {
-    return { status: 'success', message: 'Success' } as const;
+    return { status: 'success', message: Messages.testSuccess } as const;
   }
 }

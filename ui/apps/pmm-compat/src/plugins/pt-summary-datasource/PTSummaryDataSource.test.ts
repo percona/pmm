@@ -88,11 +88,11 @@ describe('PTSummaryDataSource', () => {
     );
   });
 
-  it('shows "error" when no action was started', async () => {
+  it('says so when no action was started', async () => {
     startMock.mockResolvedValueOnce(undefined);
 
     await expect(query({ queryType: { type: 'mysql' } })).resolves.toEqual(
-      expected('error')
+      expected("PMM didn't start the action")
     );
 
     expect(resultMock).not.toHaveBeenCalled();

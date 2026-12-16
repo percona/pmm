@@ -10,7 +10,7 @@ export const getStyles = (theme: GrafanaTheme2) => ({
   `,
   ptSummary: css`
     border: none;
-    color: ${theme.colors.text};
+    color: ${theme.colors.text.primary};
     height: 100%;
     margin: 0;
   `,
