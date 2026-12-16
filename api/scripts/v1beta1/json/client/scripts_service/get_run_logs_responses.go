@@ -544,6 +544,12 @@ type GetRunLogsOKBodyLogsItems0 struct {
 
 	// Bytes of the run's output that were dropped between the previous chunk and this one.
 	DroppedBefore string `json:"dropped_before,omitempty"`
+
+	// When pmm-agent read the end of this data from the process, by the host's clock.
+	// If pmm-agent sent no valid time, when PMM Server received the chunk.
+	// It does not order the chunks: chunk_id does.
+	// Format: date-time
+	ReadAt strfmt.DateTime `json:"read_at,omitempty"`
 }
 
 // Validate validates this get run logs OK body logs items0
@@ -551,6 +557,10 @@ func (o *GetRunLogsOKBodyLogsItems0) Validate(formats strfmt.Registry) error {
 	var res []error
 
 	if err := o.validateStream(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateReadAt(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -599,6 +609,18 @@ func (o *GetRunLogsOKBodyLogsItems0) validateStream(formats strfmt.Registry) err
 
 	// value enum
 	if err := o.validateStreamEnum("stream", "body", *o.Stream); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *GetRunLogsOKBodyLogsItems0) validateReadAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.ReadAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("read_at", "body", "date-time", o.ReadAt.String(), formats); err != nil {
 		return err
 	}
 

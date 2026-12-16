@@ -1008,6 +1008,10 @@ type LogChunk struct {
 	Data string `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
 	// Bytes of the run's output that were dropped between the previous chunk and this one.
 	DroppedBefore int64 `protobuf:"varint,4,opt,name=dropped_before,json=droppedBefore,proto3" json:"dropped_before,omitempty"`
+	// When pmm-agent read the end of this data from the process, by the host's clock.
+	// If pmm-agent sent no valid time, when PMM Server received the chunk.
+	// It does not order the chunks: chunk_id does.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1068,6 +1072,13 @@ func (x *LogChunk) GetDroppedBefore() int64 {
 		return x.DroppedBefore
 	}
 	return 0
+}
+
+func (x *LogChunk) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
+	}
+	return nil
 }
 
 type GetRunLogsRequest struct {
@@ -1851,12 +1862,13 @@ const file_scripts_v1beta1_scripts_proto_rawDesc = "" +
 	"\vtotal_items\x18\x02 \x01(\x05R\n" +
 	"totalItems\x12\x1f\n" +
 	"\vtotal_pages\x18\x03 \x01(\x05R\n" +
-	"totalPages\"\x94\x01\n" +
+	"totalPages\"\xc9\x01\n" +
 	"\bLogChunk\x12\x19\n" +
 	"\bchunk_id\x18\x01 \x01(\rR\achunkId\x122\n" +
 	"\x06stream\x18\x02 \x01(\x0e2\x1a.scripts.v1beta1.LogStreamR\x06stream\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\tR\x04data\x12%\n" +
-	"\x0edropped_before\x18\x04 \x01(\x03R\rdroppedBefore\"l\n" +
+	"\x0edropped_before\x18\x04 \x01(\x03R\rdroppedBefore\x123\n" +
+	"\aread_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"l\n" +
 	"\x11GetRunLogsRequest\x12\x1f\n" +
 	"\x06run_id\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x05runId\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\rR\x06offset\x12\x1e\n" +
@@ -1998,31 +2010,32 @@ var file_scripts_v1beta1_scripts_proto_depIdxs = []int32{
 	5,  // 17: scripts.v1beta1.GetRunResponse.run:type_name -> scripts.v1beta1.Run
 	5,  // 18: scripts.v1beta1.ListRunsResponse.runs:type_name -> scripts.v1beta1.Run
 	1,  // 19: scripts.v1beta1.LogChunk.stream:type_name -> scripts.v1beta1.LogStream
-	12, // 20: scripts.v1beta1.GetRunLogsResponse.logs:type_name -> scripts.v1beta1.LogChunk
-	5,  // 21: scripts.v1beta1.StopRunResponse.run:type_name -> scripts.v1beta1.Run
-	17, // 22: scripts.v1beta1.ListRunFilesResponse.files:type_name -> scripts.v1beta1.RunFileInfo
-	22, // 23: scripts.v1beta1.ListHostsResponse.hosts:type_name -> scripts.v1beta1.Host
-	6,  // 24: scripts.v1beta1.ScriptsService.StartRun:input_type -> scripts.v1beta1.StartRunRequest
-	8,  // 25: scripts.v1beta1.ScriptsService.GetRun:input_type -> scripts.v1beta1.GetRunRequest
-	10, // 26: scripts.v1beta1.ScriptsService.ListRuns:input_type -> scripts.v1beta1.ListRunsRequest
-	13, // 27: scripts.v1beta1.ScriptsService.GetRunLogs:input_type -> scripts.v1beta1.GetRunLogsRequest
-	15, // 28: scripts.v1beta1.ScriptsService.StopRun:input_type -> scripts.v1beta1.StopRunRequest
-	18, // 29: scripts.v1beta1.ScriptsService.ListRunFiles:input_type -> scripts.v1beta1.ListRunFilesRequest
-	20, // 30: scripts.v1beta1.ScriptsService.ReadRunFile:input_type -> scripts.v1beta1.ReadRunFileRequest
-	23, // 31: scripts.v1beta1.ScriptsService.ListHosts:input_type -> scripts.v1beta1.ListHostsRequest
-	7,  // 32: scripts.v1beta1.ScriptsService.StartRun:output_type -> scripts.v1beta1.StartRunResponse
-	9,  // 33: scripts.v1beta1.ScriptsService.GetRun:output_type -> scripts.v1beta1.GetRunResponse
-	11, // 34: scripts.v1beta1.ScriptsService.ListRuns:output_type -> scripts.v1beta1.ListRunsResponse
-	14, // 35: scripts.v1beta1.ScriptsService.GetRunLogs:output_type -> scripts.v1beta1.GetRunLogsResponse
-	16, // 36: scripts.v1beta1.ScriptsService.StopRun:output_type -> scripts.v1beta1.StopRunResponse
-	19, // 37: scripts.v1beta1.ScriptsService.ListRunFiles:output_type -> scripts.v1beta1.ListRunFilesResponse
-	21, // 38: scripts.v1beta1.ScriptsService.ReadRunFile:output_type -> scripts.v1beta1.ReadRunFileResponse
-	24, // 39: scripts.v1beta1.ScriptsService.ListHosts:output_type -> scripts.v1beta1.ListHostsResponse
-	32, // [32:40] is the sub-list for method output_type
-	24, // [24:32] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	26, // 20: scripts.v1beta1.LogChunk.read_at:type_name -> google.protobuf.Timestamp
+	12, // 21: scripts.v1beta1.GetRunLogsResponse.logs:type_name -> scripts.v1beta1.LogChunk
+	5,  // 22: scripts.v1beta1.StopRunResponse.run:type_name -> scripts.v1beta1.Run
+	17, // 23: scripts.v1beta1.ListRunFilesResponse.files:type_name -> scripts.v1beta1.RunFileInfo
+	22, // 24: scripts.v1beta1.ListHostsResponse.hosts:type_name -> scripts.v1beta1.Host
+	6,  // 25: scripts.v1beta1.ScriptsService.StartRun:input_type -> scripts.v1beta1.StartRunRequest
+	8,  // 26: scripts.v1beta1.ScriptsService.GetRun:input_type -> scripts.v1beta1.GetRunRequest
+	10, // 27: scripts.v1beta1.ScriptsService.ListRuns:input_type -> scripts.v1beta1.ListRunsRequest
+	13, // 28: scripts.v1beta1.ScriptsService.GetRunLogs:input_type -> scripts.v1beta1.GetRunLogsRequest
+	15, // 29: scripts.v1beta1.ScriptsService.StopRun:input_type -> scripts.v1beta1.StopRunRequest
+	18, // 30: scripts.v1beta1.ScriptsService.ListRunFiles:input_type -> scripts.v1beta1.ListRunFilesRequest
+	20, // 31: scripts.v1beta1.ScriptsService.ReadRunFile:input_type -> scripts.v1beta1.ReadRunFileRequest
+	23, // 32: scripts.v1beta1.ScriptsService.ListHosts:input_type -> scripts.v1beta1.ListHostsRequest
+	7,  // 33: scripts.v1beta1.ScriptsService.StartRun:output_type -> scripts.v1beta1.StartRunResponse
+	9,  // 34: scripts.v1beta1.ScriptsService.GetRun:output_type -> scripts.v1beta1.GetRunResponse
+	11, // 35: scripts.v1beta1.ScriptsService.ListRuns:output_type -> scripts.v1beta1.ListRunsResponse
+	14, // 36: scripts.v1beta1.ScriptsService.GetRunLogs:output_type -> scripts.v1beta1.GetRunLogsResponse
+	16, // 37: scripts.v1beta1.ScriptsService.StopRun:output_type -> scripts.v1beta1.StopRunResponse
+	19, // 38: scripts.v1beta1.ScriptsService.ListRunFiles:output_type -> scripts.v1beta1.ListRunFilesResponse
+	21, // 39: scripts.v1beta1.ScriptsService.ReadRunFile:output_type -> scripts.v1beta1.ReadRunFileResponse
+	24, // 40: scripts.v1beta1.ScriptsService.ListHosts:output_type -> scripts.v1beta1.ListHostsResponse
+	33, // [33:41] is the sub-list for method output_type
+	25, // [25:33] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_scripts_v1beta1_scripts_proto_init() }

@@ -230,6 +230,10 @@ message LogChunk {
   string data = 3;
   // Bytes of the run's output that were dropped between the previous chunk and this one.
   int64 dropped_before = 4;
+  // When pmm-agent read the end of this data from the process, by the host's clock.
+  // If pmm-agent sent no valid time, when PMM Server received the chunk.
+  // It does not order the chunks: chunk_id does.
+  google.protobuf.Timestamp read_at = 5;
 }
 
 message GetRunLogsRequest {

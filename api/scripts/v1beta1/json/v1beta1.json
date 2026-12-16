@@ -1226,6 +1226,12 @@
                         "type": "string",
                         "format": "int64",
                         "x-order": 3
+                      },
+                      "read_at": {
+                        "description": "When pmm-agent read the end of this data from the process, by the host's clock.\nIf pmm-agent sent no valid time, when PMM Server received the chunk.\nIt does not order the chunks: chunk_id does.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 4
                       }
                     }
                   },
