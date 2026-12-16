@@ -28,10 +28,10 @@ If you don't have access, ask your PMM administrator for the Admin role or Grafa
 
 Before you share a dataset, check what's in it. A dataset is a `.tar.gz` archive that contains:
 
- - `meta.json`: metadata about the dataset
+ - `meta.json`: metadata about the dataset, including the options it was created with. Tokens, cookies and passwords are masked.
  - `vm`: VictoriaMetrics data chunks in VictoriaMetrics native format, organized by timeframe
  - `ch`: QAN data in ClickHouse format, organized by row count
- - `log.json`: logs detailing the export and archive creation process. Passwords and credentials are automatically masked.
+ - `log.json`: logs detailing the export and archive creation process. Passwords, including those in the ClickHouse and VictoriaMetrics addresses, are masked.
 
 <a id="create-a-data-dump"></a>
 
