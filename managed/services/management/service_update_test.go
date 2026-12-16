@@ -413,7 +413,8 @@ func TestUpdateService(t *testing.T) {
 		report(agents[models.MongoDBExporterType].AgentID, 42011)
 		report(agents[models.QANMongoDBProfilerAgentType].AgentID, 0)
 
-		m.expectApplied()
+		m.state.On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+		m.vmdb.On("RequestConfigurationUpdate").Once()
 		var updateErr error
 		done := make(chan struct{})
 		go func() {
