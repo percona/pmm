@@ -10,7 +10,7 @@ Before you start, ensure you have:
 - [PMM Client installed](../../install-pmm-client/index.md) and the nodes are registered with PMM Server.
 - admin privileges to install and configure PMM Client on the host.
 - preconfigured MongoDB user with appropriate monitoring privileges, or sufficient privileges to create the required roles and users.
-- MongoDB 6.0 or later, including 8.3. PMM may work with MongoDB 4.4 and 5.0, but we recommend MongoDB 6.0 or later for full feature support.
+- MongoDB 6.0 or later, including 8.3. On 8.3, dashboards, Query Analytics and Real-time Query Analytics work, but PMM doesn't collect the metrics that are new in 8.3 yet. PMM may work with MongoDB 4.4 and 5.0, but we recommend MongoDB 6.0 or later for full feature support.
 
 ## Step 1: Set up MongoDB monitoring permissions
 
@@ -533,6 +533,7 @@ If you need to remove MongoDB service from PMM, follow these steps:
 
 - [`pmm-admin add mongodb`](../../../use/commands/pmm-admin/add.md)
 - [Troubleshooting connection difficulties]
+- [Monitor Percona Search for MongoDB](mongodb-search.md)
 
 [MongoDB]: https://www.mongodb.com/
 [Percona Server for MongoDB]: https://docs.percona.com/percona-server-for-mongodb/
