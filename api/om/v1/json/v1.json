@@ -2427,7 +2427,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
+                        "description": "RunStatus is the state of a topology collection run or an inventory refresh.",
                         "type": "string",
                         "default": "RUN_STATUS_UNSPECIFIED",
                         "enum": [
@@ -2617,7 +2617,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
+                      "description": "RunStatus is the state of a topology collection run or an inventory refresh.",
                       "type": "string",
                       "default": "RUN_STATUS_UNSPECIFIED",
                       "enum": [
@@ -2914,7 +2914,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
+                  "description": "RunStatus is the state of a topology collection run or an inventory refresh.",
                   "type": "string",
                   "default": "RUN_STATUS_UNSPECIFIED",
                   "enum": [
@@ -3761,7 +3761,7 @@
                               "x-order": 3
                             },
                             "health": {
-                              "description": "ClusterHealth is a cluster's health verdict.",
+                              "description": "ClusterHealth is a cluster's health verdict, not yet computed, so always UNSPECIFIED.",
                               "type": "string",
                               "default": "CLUSTER_HEALTH_UNSPECIFIED",
                               "enum": [
@@ -3851,7 +3851,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
+                        "description": "RunStatus is the state of a topology collection run or an inventory refresh.",
                         "type": "string",
                         "default": "RUN_STATUS_UNSPECIFIED",
                         "enum": [
@@ -4063,7 +4063,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
+                      "description": "RunStatus is the state of a topology collection run or an inventory refresh.",
                       "type": "string",
                       "default": "RUN_STATUS_UNSPECIFIED",
                       "enum": [
@@ -4273,7 +4273,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.",
+                  "description": "RunStatus is the state of a topology collection run or an inventory refresh.",
                   "type": "string",
                   "default": "RUN_STATUS_UNSPECIFIED",
                   "enum": [

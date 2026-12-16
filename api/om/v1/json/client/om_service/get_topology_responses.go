@@ -781,7 +781,7 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
 	// Enum: ["CLUSTER_TYPE_UNSPECIFIED","CLUSTER_TYPE_REPLICA_SET","CLUSTER_TYPE_SHARDED","CLUSTER_TYPE_STANDALONE"]
 	Type *string `json:"type,omitempty"`
 
-	// ClusterHealth is a cluster's health verdict.
+	// ClusterHealth is a cluster's health verdict, not yet computed, so always UNSPECIFIED.
 	// Enum: ["CLUSTER_HEALTH_UNSPECIFIED"]
 	Health *string `json:"health,omitempty"`
 }
