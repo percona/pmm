@@ -738,7 +738,7 @@
             "type": "stat"
         },
         {
-            "description": "Estimated time of Disk usage based on trend",
+            "description": "Estimated hours until the PMM Server root or data filesystem fills up, based on the recent trend. If it drops to a few hours, free up space, add disk or shorten retention before PMM stops storing metrics.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
