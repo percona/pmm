@@ -8,7 +8,7 @@ Open it from **MongoDB > Top queries** in the main menu. Use the filters at the 
 
 The dashboard combines two data sources:
 
-- QAN data for the **Top Queries**, **Missing Indexes / Collection Scans**, and **Users** rows. Configure a [query source for MongoDB](../../install-pmm/install-pmm-client/connect-database/mongodb.md#step-2-configure-query-source-for-mongodb-query-analytics) on each service.
+- QAN data for the **Top Queries**, **Missing Indexes / Collection Scans**, and **Users** rows. Configure a [query source for MongoDB](../../install-pmm/install-pmm-client/connect-database/mongodb.md#step-1-configure-query-analytics) on each service.
 - MongoDB exporter metrics for the **Overview** and **Hottest Collections** rows. **Hottest Collections** needs the `topmetrics` collector, which is disabled by default. Enable it with [`--enable-all-collectors`](../../use/commands/pmm-admin/add.md#collector-options) when you add the service. Without it, both **Hottest Collections** panels show **No data**.
 
 ## Overview
