@@ -119,8 +119,8 @@ github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be h1:9AeTilPcZAjCFI
 github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be/go.mod h1:ySMOLuWl6zY27l47sB3qLNK6tF2fkHG55UZxx8oIVo4=
 github.com/antlr4-go/antlr/v4 v4.13.1 h1:SqQKkuVZ+zWkMMNkjy5FZe5mr5WURWnlpmOuzYWrPrQ=
 github.com/antlr4-go/antlr/v4 v4.13.1/go.mod h1:GKmUxMtwp6ZgGwZSva4eWPC5mS6vUAmOABFgjdkM7Nw=
-github.com/apache/skywalking-eyes v0.8.0 h1:zvqGIxVV+bm3Y/7SUMUkrTqzqBrQKOeww7CvzilTOdE=
-github.com/apache/skywalking-eyes v0.8.0/go.mod h1:LcVQprCeg/csB6gQJr3tSiHQOezetAwko2jTBa9zD0U=
+github.com/apache/skywalking-eyes v0.9.0 h1:XWp8XROyPX1k7UJI5+p2oatx9kGw1YSCtM2wi6G4k9A=
+github.com/apache/skywalking-eyes v0.9.0/go.mod h1:tc2RJF2zBeJjlEhbqP/1iOhyuJ9XJkrwmeyAQq3IIqY=
 github.com/armon/go-metrics v0.4.1 h1:hR91U9KYmb6bLBYLQjyM+3j+rcd/UhE+G78SFnF8gJA=
 github.com/armon/go-metrics v0.4.1/go.mod h1:E6amYzXo6aW1tqzoZGT755KkbgrJsSdpwZ+3JqfkOG4=
 github.com/armon/go-socks5 v0.0.0-20160902184237-e75332964ef5 h1:0CwZNZbxp69SHPdPJAN/hZIm0C4OItdklCFmMRWYpio=
