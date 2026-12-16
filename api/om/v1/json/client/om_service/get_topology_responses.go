@@ -1242,7 +1242,7 @@ type GetTopologyOKBodySnapshot struct {
 	// Format: date-time
 	ObservedAt strfmt.DateTime `json:"observed_at,omitempty"`
 
-	// Whether the newest observation is more than 5 minutes old, or there is none yet.
+	// Whether the newest observation is more than 5 minutes old; also true before any collection has completed.
 	Stale bool `json:"stale,omitempty"`
 
 	// The document schema version.

@@ -36924,7 +36924,7 @@
         "operationId": "UpdateInventoryConfig",
         "parameters": [
           {
-            "description": "The fields to change as `{key: value}`, 1 to 100 of them; one invalid field rejects them all.",
+            "description": "The 1 to 100 fields other than ENABLED to change as `{key: value}`, nested at most 10 levels; one invalid field rejects them all.",
             "name": "values",
             "in": "body",
             "required": true,
@@ -38168,7 +38168,7 @@
                   "x-order": 10
                 },
                 "admin_password": {
-                  "description": "Administrator's password, 8 to 128 characters, only with admin_username; empty to generate one.",
+                  "description": "Administrator's password, 8 to 128 characters valid under SASLprep, only with admin_username; empty to generate one.",
                   "type": "string",
                   "x-order": 11
                 }
@@ -39418,7 +39418,7 @@
                       "x-order": 1
                     },
                     "stale": {
-                      "description": "Whether the newest observation is more than 5 minutes old, or there is none yet.",
+                      "description": "Whether the newest observation is more than 5 minutes old; also true before any collection has completed.",
                       "type": "boolean",
                       "x-order": 2
                     },
