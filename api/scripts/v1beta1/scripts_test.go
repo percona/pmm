@@ -17,6 +17,7 @@ package scriptsv1beta1
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,6 +46,14 @@ func runIDs(count int) []string {
 	return ids
 }
 
+func runFiles(count int) []*RunFile {
+	files := make([]*RunFile, count)
+	for i := range files {
+		files[i] = &RunFile{Name: fmt.Sprintf("file-%d", i)}
+	}
+	return files
+}
+
 func TestStartRunRequestValidation(t *testing.T) {
 	t.Parallel()
 
@@ -58,6 +67,14 @@ func TestStartRunRequestValidation(t *testing.T) {
 		})
 	}
 
+	t.Run("valid with a file name of 255 bytes", func(t *testing.T) {
+		t.Parallel()
+
+		request := validStartRunRequest()
+		request.Files[0].Name = strings.Repeat("é", 127) + "a"
+		require.NoError(t, request.ValidateAll())
+	})
+
 	invalid := map[string]func(*StartRunRequest){
 		"empty run_id":                   func(r *StartRunRequest) { r.RunId = "" },
 		"run_id that is not a UUID":      func(r *StartRunRequest) { r.RunId = "not-a-uuid" },
@@ -66,6 +83,7 @@ func TestStartRunRequestValidation(t *testing.T) {
 		"empty command item":             func(r *StartRunRequest) { r.Command = []string{"/bin/sh", ""} },
 		"empty file name":                func(r *StartRunRequest) { r.Files[0].Name = "" },
 		"file name with a path":          func(r *StartRunRequest) { r.Files[0].Name = "a/b" },
+		"file name of 256 bytes":         func(r *StartRunRequest) { r.Files[0].Name = strings.Repeat("é", 128) },
 		"file mode 0644":                 func(r *StartRunRequest) { r.Files[0].Mode = 0o644 },
 		"file mode 0200":                 func(r *StartRunRequest) { r.Files[0].Mode = 0o200 },
 		"file mode 01600":                func(r *StartRunRequest) { r.Files[0].Mode = 0o1600 },
@@ -136,6 +154,18 @@ func TestDefinitionMatchesLimits(t *testing.T) {
 			require.Error(t, pastLimit.ValidateAll())
 		})
 	}
+
+	t.Run("files", func(t *testing.T) {
+		t.Parallel()
+
+		atLimit := validStartRunRequest()
+		atLimit.Files = runFiles(agentv1.RunScriptMaxFiles)
+		require.NoError(t, atLimit.ValidateAll())
+
+		pastLimit := validStartRunRequest()
+		pastLimit.Files = runFiles(agentv1.RunScriptMaxFiles + 1)
+		require.Error(t, pastLimit.ValidateAll())
+	})
 
 	t.Run("max_output_bytes", func(t *testing.T) {
 		t.Parallel()

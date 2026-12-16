@@ -59,10 +59,21 @@ func (m *RunFile) validate(all bool) error {
 
 	var errors []error
 
-	if l := utf8.RuneCountInString(m.GetName()); l < 1 || l > 255 {
+	if utf8.RuneCountInString(m.GetName()) < 1 {
 		err := RunFileValidationError{
 			field:  "Name",
-			reason: "value length must be between 1 and 255 runes, inclusive",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(m.GetName()) > 255 {
+		err := RunFileValidationError{
+			field:  "Name",
+			reason: "value length must be at most 255 bytes",
 		}
 		if !all {
 			return err
@@ -855,6 +866,17 @@ func (m *StartRunRequest) validate(all bool) error {
 		err := StartRunRequestValidationError{
 			field:  "PmmAgentId",
 			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(m.GetFiles()) > 64 {
+		err := StartRunRequestValidationError{
+			field:  "Files",
+			reason: "value must contain no more than 64 item(s)",
 		}
 		if !all {
 			return err

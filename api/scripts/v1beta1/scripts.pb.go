@@ -165,7 +165,7 @@ func (LogStream) EnumDescriptor() ([]byte, []int) {
 // RunFile is a file written into the run directory before the start.
 type RunFile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A name without a path.
+	// A name without a path, of at most 255 bytes.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// Text. Never stored on PMM Server.
 	Content string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
@@ -605,7 +605,7 @@ type StartRunRequest struct {
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// The pmm-agent to run on. ListHosts gives the id of a host.
 	PmmAgentId string `protobuf:"bytes,2,opt,name=pmm_agent_id,json=pmmAgentId,proto3" json:"pmm_agent_id,omitempty"`
-	// Files to write into the run directory, which is the program's working directory.
+	// Files to write into the run directory, which is the program's working directory: at most 64.
 	Files []*RunFile `protobuf:"bytes,3,rep,name=files,proto3" json:"files,omitempty"`
 	// The program and its arguments. They are never passed through a shell.
 	Command []string `protobuf:"bytes,4,rep,name=command,proto3" json:"command,omitempty"`
@@ -1773,7 +1773,7 @@ const file_scripts_v1beta1_scripts_proto_rawDesc = "" +
 	"\n" +
 	"\x1dscripts/v1beta1/scripts.proto\x12\x0fscripts.v1beta1\x1a\x1aextensions/v1/redact.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x17validate/validate.proto\"v\n" +
 	"\aRunFile\x12\"\n" +
-	"\x04name\x18\x01 \x01(\tB\x0e\xfaB\vr\t\x10\x01\x18\xff\x01\xba\x01\x01/R\x04name\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\x0e\xfaB\vr\t\x10\x01(\xff\x01\xba\x01\x01/R\x04name\x12\x1e\n" +
 	"\acontent\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\acontent\x12'\n" +
 	"\x04mode\x18\x03 \x01(\rB\x13\xfaB\x10*\x0e0\x000\x80\x020\xc0\x020\x80\x030\xc0\x03R\x04mode\"Y\n" +
 	"\x06EnvVar\x123\n" +
@@ -1814,12 +1814,12 @@ const file_scripts_v1beta1_scripts_proto_rawDesc = "" +
 	"\x0fagent_connected\x18\x17 \x01(\bR\x0eagentConnected\x12%\n" +
 	"\x0eoutput_deleted\x18\x18 \x01(\bR\routputDeletedB\f\n" +
 	"\n" +
-	"_exit_code\"\xfe\x03\n" +
+	"_exit_code\"\x88\x04\n" +
 	"\x0fStartRunRequest\x12\x1f\n" +
 	"\x06run_id\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x05runId\x12)\n" +
 	"\fpmm_agent_id\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\n" +
-	"pmmAgentId\x12.\n" +
-	"\x05files\x18\x03 \x03(\v2\x18.scripts.v1beta1.RunFileR\x05files\x12(\n" +
+	"pmmAgentId\x128\n" +
+	"\x05files\x18\x03 \x03(\v2\x18.scripts.v1beta1.RunFileB\b\xfaB\x05\x92\x01\x02\x10@R\x05files\x12(\n" +
 	"\acommand\x18\x04 \x03(\tB\x0e\xfaB\v\x92\x01\b\b\x01\"\x04r\x02\x10\x01R\acommand\x12)\n" +
 	"\x03env\x18\x05 \x03(\v2\x17.scripts.v1beta1.EnvVarR\x03env\x12C\n" +
 	"\atimeout\x18\x06 \x01(\v2\x19.google.protobuf.DurationB\x0e\xfaB\v\xaa\x01\b\"\x04\b\x80\xf5$2\x00R\atimeout\x12L\n" +

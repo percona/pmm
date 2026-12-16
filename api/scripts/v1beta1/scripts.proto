@@ -44,10 +44,10 @@ enum LogStream {
 
 // RunFile is a file written into the run directory before the start.
 message RunFile {
-  // A name without a path.
+  // A name without a path, of at most 255 bytes.
   string name = 1 [(validate.rules).string = {
     min_len: 1
-    max_len: 255
+    max_bytes: 255
     not_contains: "/"
   }];
   // Text. Never stored on PMM Server.
@@ -140,8 +140,8 @@ message StartRunRequest {
   string run_id = 1 [(validate.rules).string.uuid = true];
   // The pmm-agent to run on. ListHosts gives the id of a host.
   string pmm_agent_id = 2 [(validate.rules).string.min_len = 1];
-  // Files to write into the run directory, which is the program's working directory.
-  repeated RunFile files = 3;
+  // Files to write into the run directory, which is the program's working directory: at most 64.
+  repeated RunFile files = 3 [(validate.rules).repeated.max_items = 64];
   // The program and its arguments. They are never passed through a shell.
   repeated string command = 4 [(validate.rules).repeated = {
     min_items: 1

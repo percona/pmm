@@ -44098,14 +44098,14 @@
                   "x-order": 1
                 },
                 "files": {
-                  "description": "Files to write into the run directory, which is the program's working directory.",
+                  "description": "Files to write into the run directory, which is the program's working directory: at most 64.",
                   "type": "array",
                   "items": {
                     "description": "RunFile is a file written into the run directory before the start.",
                     "type": "object",
                     "properties": {
                       "name": {
-                        "description": "A name without a path.",
+                        "description": "A name without a path, of at most 255 bytes.",
                         "type": "string",
                         "x-order": 0
                       },

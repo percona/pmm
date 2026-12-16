@@ -196,7 +196,7 @@ type StartRunBody struct {
 	// The pmm-agent to run on. ListHosts gives the id of a host.
 	PMMAgentID string `json:"pmm_agent_id,omitempty"`
 
-	// Files to write into the run directory, which is the program's working directory.
+	// Files to write into the run directory, which is the program's working directory: at most 64.
 	Files []*StartRunParamsBodyFilesItems0 `json:"files"`
 
 	// The program and its arguments. They are never passed through a shell.
@@ -1169,7 +1169,7 @@ StartRunParamsBodyFilesItems0 RunFile is a file written into the run directory b
 swagger:model StartRunParamsBodyFilesItems0
 */
 type StartRunParamsBodyFilesItems0 struct {
-	// A name without a path.
+	// A name without a path, of at most 255 bytes.
 	Name string `json:"name,omitempty"`
 
 	// Text. Never stored on PMM Server.
