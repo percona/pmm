@@ -139,7 +139,7 @@ func (ProcessRole) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{1}
 }
 
-// RunStatus is how a topology collection run or an inventory refresh ended.
+// RunStatus is the state of a topology collection run or an inventory refresh.
 type RunStatus int32
 
 const (
@@ -308,7 +308,7 @@ func (ClusterType) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{4}
 }
 
-// ClusterHealth is a cluster's health verdict.
+// ClusterHealth is a cluster's health verdict, not yet computed, so always UNSPECIFIED.
 type ClusterHealth int32
 
 const (
@@ -697,7 +697,7 @@ type Cluster struct {
 	Id string `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
 	// The shape inferred from this group's services.
 	Type ClusterType `protobuf:"varint,4,opt,name=type,proto3,enum=om.v1.ClusterType" json:"type,omitempty"`
-	// The cluster's health verdict, always UNSPECIFIED.
+	// The cluster's health verdict.
 	Health        ClusterHealth `protobuf:"varint,5,opt,name=health,proto3,enum=om.v1.ClusterHealth" json:"health,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2672,7 +2672,7 @@ type InventoryRun struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run's ID.
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// How it ended.
+	// Where it stands, or how it ended.
 	Status RunStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.RunStatus" json:"status,omitempty"`
 	// When it began.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`

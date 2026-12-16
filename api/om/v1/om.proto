@@ -27,7 +27,7 @@ enum ProcessRole {
   PROCESS_ROLE_ARBITER = 5;
 }
 
-// RunStatus is how a topology collection run or an inventory refresh ended.
+// RunStatus is the state of a topology collection run or an inventory refresh.
 enum RunStatus {
   RUN_STATUS_UNSPECIFIED = 0;
   RUN_STATUS_RUNNING = 1;
@@ -105,7 +105,7 @@ enum ClusterType {
   CLUSTER_TYPE_STANDALONE = 3;
 }
 
-// ClusterHealth is a cluster's health verdict.
+// ClusterHealth is a cluster's health verdict, not yet computed, so always UNSPECIFIED.
 enum ClusterHealth {
   CLUSTER_HEALTH_UNSPECIFIED = 0;
 }
@@ -121,7 +121,7 @@ message Cluster {
   string id = 3;
   // The shape inferred from this group's services.
   ClusterType type = 4;
-  // The cluster's health verdict, always UNSPECIFIED.
+  // The cluster's health verdict.
   ClusterHealth health = 5;
 }
 
@@ -486,7 +486,7 @@ message InventoryRunEntity {
 message InventoryRun {
   // The run's ID.
   string run_id = 1;
-  // How it ended.
+  // Where it stands, or how it ended.
   RunStatus status = 2;
   // When it began.
   google.protobuf.Timestamp start_time = 3;

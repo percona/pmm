@@ -421,7 +421,7 @@ type TriggerTopologyCollectionOKBody struct {
 	// The run's ID.
 	RunID string `json:"run_id,omitempty"`
 
-	// RunStatus is how a topology collection run or an inventory refresh ended.
+	// RunStatus is the state of a topology collection run or an inventory refresh.
 	// Enum: ["RUN_STATUS_UNSPECIFIED","RUN_STATUS_RUNNING","RUN_STATUS_SUCCESS","RUN_STATUS_PARTIAL","RUN_STATUS_FAILED","RUN_STATUS_SKIPPED"]
 	Status *string `json:"status,omitempty"`
 
