@@ -90,7 +90,17 @@ After you choose the credentials, put them in files that the PMM Server containe
             grafanaSecretKeyKey: GF_SECURITY_SECRET_KEY
         ```
 
-        The settings in `secret.secretKeys` are `adminPasswordKey`, `grafanaSecretKeyKey`, `postgresPasswordKey`, `grafanaDbPasswordKey`, `clickhousePasswordKey`, `clickhouseDatasourcePasswordKey` and `vmPasswordKey`, one for each row of the previous table. The chart mounts only the keys that you name. The other keys of the Secret no longer reach PMM Server as environment variables, so the chart stops when the Secret has a key that you didn't name. Set such a setting in `pmmEnv` instead, with a `$__file{<path>}` reference if it holds a secret, or remove the key if PMM Server doesn't need it.
+        The settings in `secret.secretKeys` are `adminPasswordKey`, `grafanaSecretKeyKey`, `postgresPasswordKey`, `grafanaDbPasswordKey`, `clickhousePasswordKey`, `clickhouseDatasourcePasswordKey` and `vmPasswordKey`, one for each row of the previous table. The chart mounts only the keys that you name. The other keys of the Secret no longer reach PMM Server as environment variables, so the chart stops when the Secret has a key that you didn't name. Map a Grafana setting that holds a secret, such as the OAuth client secret, to its key in `secret.secretKeys.grafanaSettings`, set any other setting in `pmmEnv`, or remove the key if PMM Server doesn't need it:
+
+        ```yaml
+        secret:
+          create: false
+          name: pmm-secret
+          usePasswordFiles: true
+          secretKeys:
+            grafanaSettings:
+              GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+        ```
 
         To use files that another tool puts into the pod, such as Vault Agent Injector or a CSI volume, leave `secret.name` empty, and set the file variable of each credential to the path of its file:
 
@@ -171,7 +181,7 @@ After you choose the credentials, put them in files that the PMM Server containe
           usePasswordFiles: true
         ```
 
-    2. Check `pmm-secret` for keys that the chart doesn't require, such as `GF_SECURITY_SECRET_KEY` or `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET`. With the option, these keys no longer reach PMM Server as environment variables, so the chart stops and lists them. Name the key of Grafana's secret key in `secret.secretKeys.grafanaSecretKeyKey`. Set any other setting in `pmmEnv` instead, with a `$__file{<path>}` reference if it holds a secret.
+    2. Check `pmm-secret` for keys that the chart doesn't require, such as `GF_SECURITY_SECRET_KEY` or `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET`. With the option, these keys no longer reach PMM Server as environment variables, so the chart stops and lists them. Name the key of Grafana's secret key in `secret.secretKeys.grafanaSecretKeyKey`. Map any other Grafana setting that holds a secret to its key in `secret.secretKeys.grafanaSettings`, for example `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET`, and set any other setting in `pmmEnv`.
     3. Install or upgrade PMM Server with your values:
 
         ```sh
