@@ -7,7 +7,7 @@
 
 Peak UI (`@percona/peak-ui`) is Percona's React component library built on top of [MUI v7](https://mui.com/). It provides themed UI components, design tokens, and [react-hook-form](https://react-hook-form.com/)-integrated form inputs for Percona products, with theme variants, such as PMM (for Percona Monitoring and Management native UI).
 
-Browse the components in [Storybook](https://main--6a31152ea29e3a78e1060595.chromatic.com/).
+Browse the components in [Storybook](https://storybook-url-tbd.onrender.com/).
 
 ## Usage
 

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": false,
   "description": "PEAK UI lib",
-  "homepage": "https://main--6a31152ea29e3a78e1060595.chromatic.com/",
+  "homepage": "https://storybook-url-tbd.onrender.com/",
   "bugs": {
     "url": "https://perconadev.atlassian.net/projects/PMM"
   },
@@ -88,7 +88,6 @@
     "@testing-library/react": "^16.3.2",
     "@types/node": "^22.10.0",
     "@types/react": "^19.1.0",
-    "chromatic": "18.14.1",
     "date-fns": "4.1.0",
     "jsdom": "^29.1.1",
     "notistack": "^3.0.2",
