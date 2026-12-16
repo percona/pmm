@@ -7259,6 +7259,9 @@ type JobProgress_RunScript_Chunk struct {
 	Data string `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
 	// Bytes of this run's output that were dropped between the previous chunk and this one.
 	DroppedBefore int64 `protobuf:"varint,4,opt,name=dropped_before,json=droppedBefore,proto3" json:"dropped_before,omitempty"`
+	// When pmm-agent read the end of this data from the process, by the host's clock.
+	// It does not order the chunks: chunk_id does.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7319,6 +7322,13 @@ func (x *JobProgress_RunScript_Chunk) GetDroppedBefore() int64 {
 		return x.DroppedBefore
 	}
 	return 0
+}
+
+func (x *JobProgress_RunScript_Chunk) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
+	}
+	return nil
 }
 
 // Message is one item of the batch.
@@ -8343,7 +8353,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x0fOUTCOME_EXPIRED\x10\x04\x12\x1a\n" +
 	"\x16OUTCOME_PREPARE_FAILED\x10\x05\x12\x10\n" +
 	"\fOUTCOME_LOST\x10\x06B\b\n" +
-	"\x06result\"\xbd\x06\n" +
+	"\x06result\"\xf2\x06\n" +
 	"\vJobProgress\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x128\n" +
 	"\ttimestamp\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12F\n" +
@@ -8357,15 +8367,16 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x04Logs\x12\x19\n" +
 	"\bchunk_id\x18\x01 \x01(\rR\achunkId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\tR\x04data\x12\x12\n" +
-	"\x04done\x18\x03 \x01(\bR\x04done\x1a\xc8\x02\n" +
+	"\x04done\x18\x03 \x01(\bR\x04done\x1a\xfd\x02\n" +
 	"\tRunScript\x12\x18\n" +
 	"\astarted\x18\x01 \x01(\bR\astarted\x129\n" +
-	"\x04logs\x18\x02 \x03(\v2%.agent.v1.JobProgress.RunScript.ChunkR\x04logs\x1a\x9d\x01\n" +
+	"\x04logs\x18\x02 \x03(\v2%.agent.v1.JobProgress.RunScript.ChunkR\x04logs\x1a\xd2\x01\n" +
 	"\x05Chunk\x12\x19\n" +
 	"\bchunk_id\x18\x01 \x01(\rR\achunkId\x12>\n" +
 	"\x06stream\x18\x02 \x01(\x0e2&.agent.v1.JobProgress.RunScript.StreamR\x06stream\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\tR\x04data\x12%\n" +
-	"\x0edropped_before\x18\x04 \x01(\x03R\rdroppedBefore\"F\n" +
+	"\x0edropped_before\x18\x04 \x01(\x03R\rdroppedBefore\x123\n" +
+	"\aread_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"F\n" +
 	"\x06Stream\x12\x16\n" +
 	"\x12STREAM_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSTREAM_STDOUT\x10\x01\x12\x11\n" +
@@ -8807,22 +8818,23 @@ var file_agent_v1_agent_proto_depIdxs = []int32{
 	113, // 156: agent.v1.JobResult.RunScript.finished_at:type_name -> google.protobuf.Timestamp
 	101, // 157: agent.v1.JobProgress.RunScript.logs:type_name -> agent.v1.JobProgress.RunScript.Chunk
 	3,   // 158: agent.v1.JobProgress.RunScript.Chunk.stream:type_name -> agent.v1.JobProgress.RunScript.Stream
-	43,  // 159: agent.v1.JobMessagesRequest.Message.progress:type_name -> agent.v1.JobProgress
-	42,  // 160: agent.v1.JobMessagesRequest.Message.result:type_name -> agent.v1.JobResult
-	5,   // 161: agent.v1.ListRunsResponse.Run.phase:type_name -> agent.v1.ListRunsResponse.Phase
-	105, // 162: agent.v1.GetVersionsRequest.Software.mysqld:type_name -> agent.v1.GetVersionsRequest.MySQLd
-	106, // 163: agent.v1.GetVersionsRequest.Software.xtrabackup:type_name -> agent.v1.GetVersionsRequest.Xtrabackup
-	107, // 164: agent.v1.GetVersionsRequest.Software.xbcloud:type_name -> agent.v1.GetVersionsRequest.Xbcloud
-	108, // 165: agent.v1.GetVersionsRequest.Software.qpress:type_name -> agent.v1.GetVersionsRequest.Qpress
-	109, // 166: agent.v1.GetVersionsRequest.Software.mongod:type_name -> agent.v1.GetVersionsRequest.MongoDB
-	110, // 167: agent.v1.GetVersionsRequest.Software.pbm:type_name -> agent.v1.GetVersionsRequest.PBM
-	52,  // 168: agent.v1.AgentService.Connect:input_type -> agent.v1.AgentMessage
-	53,  // 169: agent.v1.AgentService.Connect:output_type -> agent.v1.ServerMessage
-	169, // [169:170] is the sub-list for method output_type
-	168, // [168:169] is the sub-list for method input_type
-	168, // [168:168] is the sub-list for extension type_name
-	168, // [168:168] is the sub-list for extension extendee
-	0,   // [0:168] is the sub-list for field type_name
+	113, // 159: agent.v1.JobProgress.RunScript.Chunk.read_at:type_name -> google.protobuf.Timestamp
+	43,  // 160: agent.v1.JobMessagesRequest.Message.progress:type_name -> agent.v1.JobProgress
+	42,  // 161: agent.v1.JobMessagesRequest.Message.result:type_name -> agent.v1.JobResult
+	5,   // 162: agent.v1.ListRunsResponse.Run.phase:type_name -> agent.v1.ListRunsResponse.Phase
+	105, // 163: agent.v1.GetVersionsRequest.Software.mysqld:type_name -> agent.v1.GetVersionsRequest.MySQLd
+	106, // 164: agent.v1.GetVersionsRequest.Software.xtrabackup:type_name -> agent.v1.GetVersionsRequest.Xtrabackup
+	107, // 165: agent.v1.GetVersionsRequest.Software.xbcloud:type_name -> agent.v1.GetVersionsRequest.Xbcloud
+	108, // 166: agent.v1.GetVersionsRequest.Software.qpress:type_name -> agent.v1.GetVersionsRequest.Qpress
+	109, // 167: agent.v1.GetVersionsRequest.Software.mongod:type_name -> agent.v1.GetVersionsRequest.MongoDB
+	110, // 168: agent.v1.GetVersionsRequest.Software.pbm:type_name -> agent.v1.GetVersionsRequest.PBM
+	52,  // 169: agent.v1.AgentService.Connect:input_type -> agent.v1.AgentMessage
+	53,  // 170: agent.v1.AgentService.Connect:output_type -> agent.v1.ServerMessage
+	170, // [170:171] is the sub-list for method output_type
+	169, // [169:170] is the sub-list for method input_type
+	169, // [169:169] is the sub-list for extension type_name
+	169, // [169:169] is the sub-list for extension extendee
+	0,   // [0:169] is the sub-list for field type_name
 }
 
 func init() { file_agent_v1_agent_proto_init() }

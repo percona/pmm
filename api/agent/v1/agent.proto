@@ -764,6 +764,9 @@ message JobProgress {
       string data = 3;
       // Bytes of this run's output that were dropped between the previous chunk and this one.
       int64 dropped_before = 4;
+      // When pmm-agent read the end of this data from the process, by the host's clock.
+      // It does not order the chunks: chunk_id does.
+      google.protobuf.Timestamp read_at = 5;
     }
     // The process is running.
     bool started = 1;
