@@ -58,7 +58,8 @@ query($owner: String!, $name: String!, $context: String!, $after: String) {
 # sha<TAB>pr<TAB>head_ref<TAB>head_repo<TAB>pushed<TAB>docs_only<TAB>cur_state<TAB>cur_desc,
 # pushed: the head's first check suite on the PR branch, which GitHub creates when the branch
 # gets the commit; a commit made before a build but pushed after it has an older committer
-# date, and one pushed to another branch first has older suites there.
+# date, and one pushed to another branch first has older suites there. "unknown" when the
+# branch has no suite yet, which keeps a pass pending.
 # "-" for an empty field since read collapses adjacent tabs.
 pmm_list="${work}/pmm.tsv"
 : >"${pmm_list}"
@@ -74,9 +75,8 @@ while :; do
     | (.files.totalCount <= 100 and .files.totalCount > 0
        and all(.files.nodes[].path; test("^(documentation|\\.github)/"))) as $docs
     | [.headRefOid, .number, .headRefName, ((.headRepository.nameWithOwner // "-") | ascii_downcase),
-       ([$c.committedDate,
-         ([$c.checkSuites.nodes[] | select(.branch.name == $branch) | .createdAt] | min
-          // ([$c.checkSuites.nodes[].createdAt] | max) // empty)] | max),
+       (([$c.checkSuites.nodes[] | select(.branch.name == $branch) | .createdAt] | min) as $own
+        | if $own then [$c.committedDate, $own] | max else "unknown" end),
        (if $docs then 1 else 0 end),
        (($s.state // "-") | ascii_downcase), ($s.description // "-")] | @tsv' <<<"${page}" >>"${pmm_list}"
   [[ "$(jq -r '.data.repository.pullRequests.pageInfo.hasNextPage' <<<"${page}")" = true ]] || break
@@ -162,7 +162,10 @@ done <"${fb_list}"
 evaluate() {
   local key="$1" pushed="$2" docs_only="$3" rank best=-1 fb verdict started url desc
   while IFS=$'\t' read -r _ fb verdict started url desc; do
-    if [[ "${verdict}" = success && ! "${started}" > "${pushed}" ]]; then
+    if [[ "${verdict}" = success && "${pushed}" = unknown ]]; then
+      verdict=pending
+      desc="No CI on the PR branch yet, so its push time is unknown"
+    elif [[ "${verdict}" = success && ! "${started}" > "${pushed}" ]]; then
       verdict=pending
       desc="FB build started before the PR's last push: rebuild ${FB_REPO}#${fb}"
     fi
