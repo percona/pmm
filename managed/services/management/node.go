@@ -94,6 +94,7 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			InstanceID:    req.InstanceId,
 			Address:       req.Address,
 			Region:        pointer.ToStringOrNil(req.Region),
+			Environment:   req.Environment,
 		})
 		if err != nil {
 			return err
@@ -365,6 +366,7 @@ func (s *ManagementService) ListNodes(ctx context.Context, req *managementv1.Lis
 			IsPmmServerNode:    node.IsPMMServerNode,
 			IsPmmInternalNode:  s.isInternalNode(node),
 			IsPmmProtectedNode: protected,
+			Environment:        node.Environment,
 		}
 
 		freshUp, hasFresh := metrics[node.NodeID]
@@ -451,6 +453,7 @@ func (s *ManagementService) GetNode(ctx context.Context, req *managementv1.GetNo
 		IsPmmServerNode:    node.IsPMMServerNode,
 		IsPmmInternalNode:  s.isInternalNode(node),
 		IsPmmProtectedNode: protected,
+		Environment:        node.Environment,
 	}
 
 	freshUp, hasFresh := metrics[node.NodeID]

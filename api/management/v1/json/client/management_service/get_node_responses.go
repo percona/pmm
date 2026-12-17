@@ -592,6 +592,9 @@ type GetNodeOKBodyNode struct {
 	// True if this node was provisioned by a PMM deployment for itself (e.g. the PMM Client pods
 	// of the HA Helm chart) and cannot be removed while its pmm-agent is connected.
 	IsPMMProtectedNode bool `json:"is_pmm_protected_node,omitempty"`
+
+	// Environment name.
+	Environment string `json:"environment,omitempty"`
 }
 
 // Validate validates this get node OK body node
