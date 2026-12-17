@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-15153](https://perconadev.atlassian.net/browse/PMM-15153): Fixed an issue where the **Service Summary** panel on the [PostgreSQL Instance Summary](../reference/dashboards/dashboard-postgresql-instance-summary.md) dashboard showed **all available agents are outdated** for Amazon RDS and Azure Database services, although no agent was outdated. The summary now runs on the agent that monitors the service: the one built into PMM Server by default, or the PMM Client configured to monitor the service. The MySQL summary is still not available for remote services, including Amazon RDS and Azure. For these services, the **Service Summary** panel on the [MySQL Instance Summary](../reference/dashboards/dashboard-mysql-instance-summary.md) dashboard now says so instead of reporting outdated agents.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
