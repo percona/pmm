@@ -28,7 +28,7 @@ require (
 	github.com/go-co-op/gocron v1.37.0
 	github.com/go-openapi/errors v0.22.9
 	github.com/go-openapi/runtime v0.33.3
-	github.com/go-openapi/strfmt v0.27.4
+	github.com/go-openapi/strfmt v0.28.0
 	github.com/go-openapi/swag v0.29.2
 	github.com/go-openapi/validate v1.0.1
 	github.com/go-sql-driver/mysql v1.11.0
