@@ -12,6 +12,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-16041](https://perconadev.atlassian.net/browse/PMM-16041): [Operations for MongoDB](../use/mongodb-operations.md) now deletes the MongoDB passwords and replica set keyfile that it generates for an install when the install no longer needs them. That happens after PMM registers the replica set's services, or when the install fails or starts rolling back. After the upgrade, PMM also deletes those that earlier installs no longer need.
+
 ## ✅ Fixed issues
 
 ## 🔶 Known issues
