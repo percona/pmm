@@ -57,7 +57,6 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 	arbiters := s.discoverUnmonitoredArbiters(ctx, seedServiceID)
 
 	var operationID string
-	var showCommand string
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		origin, boundClusterID, txErr := classifyImportSeed(tx, seedServiceID)
 		if txErr != nil {
@@ -152,18 +151,6 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 			}
 			params.TLSClientRef = ref
 		}
-		if route == importRouteShowCommand {
-			automationPassword, pwErr := newRandomPassword()
-			if pwErr != nil {
-				return status.Errorf(codes.Internal, "failed to generate the automation password: %s", pwErr)
-			}
-			secretErr := storeImportAutomationSecret(tx, operationID, automationPassword)
-			if secretErr != nil {
-				return secretErr
-			}
-			showCommand = buildCreateUserCommand(automationUsername, automationPassword, automationUserRoles)
-		}
-
 		encoded, marshalErr := json.Marshal(params)
 		if marshalErr != nil {
 			return status.Errorf(codes.Internal, "failed to seal the import plan: %s", marshalErr)
@@ -178,11 +165,7 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 	if err != nil {
 		return nil, err
 	}
-	resp := &omv1.TriggerImportResponse{OperationId: operationID}
-	if showCommand != "" {
-		resp.ShowCommand = &showCommand
-	}
-	return resp, nil
+	return &omv1.TriggerImportResponse{OperationId: operationID}, nil
 }
 
 // storeImportAutomationSecret stores the automation user's generated password operation-scoped and

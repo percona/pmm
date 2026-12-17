@@ -52,6 +52,14 @@ func (s *Service) GetImportReport(_ context.Context, req *omv1.GetImportReportRe
 	for _, member := range params.Members {
 		report.Members = append(report.Members, importReportMember(member))
 	}
+	if op.Status == models.OmOperationVerifyPending && params.Route == importRouteShowCommand {
+		password, pwErr := operationScopedAutomationPassword(s.db.Querier, op.ID)
+		if pwErr != nil {
+			return nil, status.Errorf(codes.Internal, "failed to read the import automation secret: %s", pwErr)
+		}
+		command := buildCreateUserCommand(automationUsername, password, automationUserRoles)
+		report.ShowCommand = &command
+	}
 	return &omv1.GetImportReportResponse{Report: report}, nil
 }
 
