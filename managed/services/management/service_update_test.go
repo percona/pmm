@@ -238,6 +238,17 @@ func TestAddServiceMetricsModeOnPMMServerNode(t *testing.T) {
 	})
 	tests.AssertGRPCError(t, otherInstanceNode, err)
 
+	// A Node given by name finds no pmm-agent by ID and would otherwise fall back to pull.
+	_, err = s.AddService(ctx, &managementv1.AddServiceRequest{
+		Service: &managementv1.AddServiceRequest_Haproxy{Haproxy: &managementv1.AddHAProxyServiceParams{
+			NodeName:            "pmm-server-ha-2",
+			ServiceName:         "haproxy-by-name",
+			ListenPort:          8404,
+			SkipConnectionCheck: true,
+		}},
+	})
+	tests.AssertGRPCError(t, otherInstanceNode, err)
+
 	m.vmdb.On("RequestConfigurationUpdate").Once()
 
 	resp, err = addExternal("external-pull", managementv1.MetricsMode_METRICS_MODE_PULL)
