@@ -19,7 +19,6 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
-	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
@@ -102,26 +101,6 @@ func TestOmBootstrapSecret(t *testing.T) {
 		assert.NotContains(t, runIDs, "run-delete")
 	})
 
-	t.Run("deletes a run's secret only if it was created before the given time", func(t *testing.T) {
-		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-old")))
-		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-new")))
-		_, err := db.Exec("UPDATE om_bootstrap_secrets SET created_at = created_at - INTERVAL '2 hours' WHERE run_id = 'run-old'")
-		require.NoError(t, err)
-		before := models.Now().Add(-time.Hour)
-
-		deleted, err := models.DeleteOmBootstrapSecretCreatedBefore(db.Querier, "run-new", before)
-		require.NoError(t, err)
-		assert.False(t, deleted)
-		deleted, err = models.DeleteOmBootstrapSecretCreatedBefore(db.Querier, "run-old", before)
-		require.NoError(t, err)
-		assert.True(t, deleted)
-
-		runIDs, err := models.FindOmBootstrapSecretRunIDs(db.Querier)
-		require.NoError(t, err)
-		assert.Contains(t, runIDs, "run-new")
-		assert.NotContains(t, runIDs, "run-old")
-	})
-
 	t.Run("reports a run with no secret as not found", func(t *testing.T) {
 		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-missing")
 		require.ErrorIs(t, err, models.ErrNotFound)
@@ -183,17 +162,6 @@ func TestOmBootstrapSecretQueryErrors(t *testing.T) {
 			},
 			call: func(q *reform.Querier) error {
 				return models.DeleteOmBootstrapSecret(q, "run-abc")
-			},
-			want: "failed to delete OM bootstrap secret: boom",
-		},
-		{
-			name: "deleting an old secret fails",
-			expect: func(mock sqlmock.Sqlmock) {
-				mock.ExpectExec("DELETE FROM").WithArgs("run-abc", time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)).WillReturnError(boom)
-			},
-			call: func(q *reform.Querier) error {
-				_, err := models.DeleteOmBootstrapSecretCreatedBefore(q, "run-abc", time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-				return err
 			},
 			want: "failed to delete OM bootstrap secret: boom",
 		},

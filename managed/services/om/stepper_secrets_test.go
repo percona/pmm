@@ -18,8 +18,11 @@ package om
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/sirupsen/logrus"
 	logrustest "github.com/sirupsen/logrus/hooks/test"
@@ -166,6 +169,8 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		logger.SetLevel(logrus.DebugLevel)
 		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
+		earlier := time.Now().Add(-time.Hour)
+		svc.unknownRuns = map[string]time.Time{"run-flaky": earlier, "run-going": earlier, "run-listed": earlier, "run-registered": earlier}
 
 		svc.stepBootstrapRuns(asService(t.Context()))
 
@@ -190,6 +195,9 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		runIDs, err := models.FindOmBootstrapSecretRunIDs(db.Querier)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"run-flaky", "run-going", "run-listed", "run-unknown"}, runIDs)
+		assert.Equal(t, []string{"run-flaky", "run-unknown"}, slices.Sorted(maps.Keys(svc.unknownRuns)),
+			"only a 404 starts or a failed fetch keeps a run's wait")
+		assert.Equal(t, earlier, svc.unknownRuns["run-flaky"])
 	})
 
 	t.Run("skips the sweep on a tick where listing runs failed", func(t *testing.T) {
@@ -243,26 +251,24 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 			}
 		}
 		assert.Equal(t, []string{
-			"bootstrap run run-unknown: PMM Extensions does not know this run; keeping its stored secrets until they are 24 hours old",
+			"bootstrap run run-unknown: PMM Extensions does not know this run; deleting its stored secrets if it still does not in 24 hours",
 		}, warnings)
 		assert.Len(t, stub.calls, 6)
 		assert.True(t, secretStored(t, db, "run-unknown"))
 	})
 
-	t.Run("deletes the secret of a run PMM Extensions does not know once it is a day old", func(t *testing.T) {
+	t.Run("deletes the secret of a run PMM Extensions has not known for a day", func(t *testing.T) {
 		db := storeTestDB(t)
 		storeSecret(t, db, "run-old")
 		storeSecret(t, db, "run-recent")
-		_, err := db.Exec(`UPDATE om_bootstrap_secrets SET created_at = created_at - INTERVAL '25 hours' WHERE run_id = 'run-old'`)
-		require.NoError(t, err)
-		_, err = db.Exec(`UPDATE om_bootstrap_secrets SET created_at = created_at - INTERVAL '23 hours' WHERE run_id = 'run-recent'`)
-		require.NoError(t, err)
 		stub := newSEPStubSeqCodes(t,
 			[]int{http.StatusOK, http.StatusOK, http.StatusNotFound, http.StatusNotFound},
 			[]string{`[]`, `[]`, `{"detail": "No run with id run-old"}`, `{"detail": "No run with id run-recent"}`})
 		logger, hook := logrustest.NewNullLogger()
 		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
+		recent := time.Now().Add(-23 * time.Hour)
+		svc.unknownRuns = map[string]time.Time{"run-old": time.Now().Add(-25 * time.Hour), "run-recent": recent}
 
 		svc.stepBootstrapRuns(asService(t.Context()))
 
@@ -273,20 +279,18 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 			}
 		}
 		assert.Equal(t, []string{
-			"bootstrap run run-old: PMM Extensions does not know this run, and its stored secrets are over 24 hours old; deleted them",
-			"bootstrap run run-recent: PMM Extensions does not know this run; keeping its stored secrets until they are 24 hours old",
+			"bootstrap run run-old: PMM Extensions has not known this run for 24 hours; deleted its stored secrets",
 		}, warnings)
 		assert.False(t, secretStored(t, db, "run-old"))
 		assert.True(t, secretStored(t, db, "run-recent"))
+		assert.Equal(t, map[string]time.Time{"run-recent": recent}, svc.unknownRuns)
 	})
 
-	t.Run("warns when it cannot delete the secret of a run PMM Extensions does not know", func(t *testing.T) {
+	t.Run("keeps waiting when it cannot delete the secret of a run PMM Extensions does not know", func(t *testing.T) {
 		db := storeTestDB(t)
 		storeSecret(t, db, "run-old")
-		_, err := db.Exec(`UPDATE om_bootstrap_secrets SET created_at = created_at - INTERVAL '25 hours' WHERE run_id = 'run-old'`)
-		require.NoError(t, err)
 		// A row that references the secret makes its delete fail.
-		_, err = db.Exec(`CREATE TABLE secret_hold (run_id VARCHAR REFERENCES om_bootstrap_secrets (run_id))`)
+		_, err := db.Exec(`CREATE TABLE secret_hold (run_id VARCHAR REFERENCES om_bootstrap_secrets (run_id))`)
 		require.NoError(t, err)
 		_, err = db.Exec(`INSERT INTO secret_hold (run_id) VALUES ('run-old')`)
 		require.NoError(t, err)
@@ -296,11 +300,14 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		logger, hook := logrustest.NewNullLogger()
 		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
+		old := time.Now().Add(-25 * time.Hour)
+		svc.unknownRuns = map[string]time.Time{"run-old": old}
 
 		svc.stepBootstrapRuns(asService(t.Context()))
 
 		require.NotNil(t, hook.LastEntry())
 		assert.Contains(t, hook.LastEntry().Message, "bootstrap run run-old: failed to delete its stored secrets: failed to delete OM bootstrap secret")
 		assert.True(t, secretStored(t, db, "run-old"))
+		assert.Equal(t, map[string]time.Time{"run-old": old}, svc.unknownRuns)
 	})
 }

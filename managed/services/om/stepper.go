@@ -43,8 +43,8 @@ func refreshRetryWindowOpen(run *extensionsBootstrapRun, now time.Time) bool {
 	return now.Sub(*run.FinishedAt) < bootstrapInventoryRefreshWindow
 }
 
-// unknownRunSecretsMaxAge is longer than any install takes, so an unknown run's secrets this old are unused.
-const unknownRunSecretsMaxAge = 24 * time.Hour
+// unknownRunSecretsWait is how long PMM Extensions answers 404 for a run, tick after tick, before its secrets go.
+const unknownRunSecretsWait = 24 * time.Hour
 
 const (
 	bootstrapMongoDBUsername = "pmm"
@@ -123,6 +123,8 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 		return
 	}
 
+	now := time.Now()
+	unknown := make(map[string]time.Time)
 	for _, runID := range runIDs {
 		if _, ok := stepped[runID]; ok {
 			continue
@@ -133,36 +135,45 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 		}
 		run, err := s.bootstrap.getRun(ctx, runID)
 		if status.Code(err) == codes.NotFound {
-			s.dropUnknownRunSecrets(runID)
+			since, seen := s.unknownRuns[runID]
+			if !seen {
+				since = now
+				s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; deleting its stored secrets if it still does not in %.0f hours",
+					runID, unknownRunSecretsWait.Hours())
+			}
+			if !s.dropUnknownRunSecrets(runID, now.Sub(since)) {
+				unknown[runID] = since
+			}
 			continue
 		}
 		if err != nil {
 			s.l.Debugf("bootstrap run %s: failed to fetch to check its stored secrets: %s", runID, err)
+			if since, seen := s.unknownRuns[runID]; seen {
+				unknown[runID] = since
+			}
 			continue
 		}
 		if runSecretsSpent(*run) {
 			s.dropRunSecrets(runID)
 		}
 	}
+	// A run this sweep did not get a 404 for waits the full time again if it is unknown later.
+	s.unknownRuns = unknown
 }
 
-// dropUnknownRunSecrets deletes the stored secrets of a run PMM Extensions does not know once they reach unknownRunSecretsMaxAge.
-func (s *Service) dropUnknownRunSecrets(runID string) {
-	deleted, err := models.DeleteOmBootstrapSecretCreatedBefore(s.db.Querier, runID, models.Now().Add(-unknownRunSecretsMaxAge))
+// dropUnknownRunSecrets deletes the stored secrets of a run unknown to PMM Extensions for unknownRunSecretsWait, and reports whether it did.
+func (s *Service) dropUnknownRunSecrets(runID string, unknownFor time.Duration) bool {
+	if unknownFor < unknownRunSecretsWait {
+		return false
+	}
+	err := models.DeleteOmBootstrapSecret(s.db.Querier, runID)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
-		return
+		return false
 	}
-	if deleted {
-		s.unknownRuns.Delete(runID)
-		s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run, and its stored secrets are over %.0f hours old; deleted them",
-			runID, unknownRunSecretsMaxAge.Hours())
-		return
-	}
-	if _, warned := s.unknownRuns.LoadOrStore(runID, struct{}{}); !warned {
-		s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; keeping its stored secrets until they are %.0f hours old",
-			runID, unknownRunSecretsMaxAge.Hours())
-	}
+	s.l.Warnf("bootstrap run %s: PMM Extensions has not known this run for %.0f hours; deleted its stored secrets",
+		runID, unknownRunSecretsWait.Hours())
+	return true
 }
 
 func (s *Service) dropRunSecrets(runID string) {
