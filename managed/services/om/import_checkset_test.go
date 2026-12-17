@@ -105,11 +105,13 @@ func TestImportElevationRule(t *testing.T) {
 		assert.False(t, result.Blocked)
 	})
 
-	t.Run("passes when a member has no elevation fact yet", func(t *testing.T) {
+	t.Run("blocks a member whose elevation fact is missing", func(t *testing.T) {
 		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
 			"mongo-1:27017": {factAgentElevation: elevationRoot},
 		}})
-		assert.False(t, result.Blocked)
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, "mongo-2:27017", result.Path)
 	})
 
 	t.Run("blocks a member whose agent cannot escalate", func(t *testing.T) {

@@ -59,12 +59,12 @@ func TestCheckInputsAggregatesAndPasses(t *testing.T) {
 	}
 	provider := &factCheckProvider{reader: reader, now: func() time.Time { return now }}
 
-	set, facts, ages, _, err := provider.CheckInputs(t.Context(), installOp(t, "node-a", "node-b"), InstallKind())
+	set, facts, ages, subjectFacts, err := provider.CheckInputs(t.Context(), installOp(t, "node-a", "node-b"), InstallKind())
 	require.NoError(t, err)
 	assert.Equal(t, true, facts[factRepoReachable])
 	assert.InDelta(t, float64(6<<30), facts[factFreeSpaceBytes], 0, "the least free space wins")
 	assert.Equal(t, 2*time.Minute, ages[factFreeSpaceBytes], "the oldest age wins")
-	assert.False(t, runBlockingRules(set, CheckContext{Facts: facts}).Blocked)
+	assert.False(t, runBlockingRules(set, CheckContext{Facts: facts, SubjectFacts: subjectFacts}).Blocked)
 }
 
 func TestCheckInputsBuildsCheckSetWithTheOperation(t *testing.T) {
