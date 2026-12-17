@@ -169,14 +169,14 @@ All nodes in one install must run the same OS, because PMM doesn't start an inst
 
 #### Reduce security exposure
 
-Starting with PMM 3.12.0, PMM starts `mongod` on every node with authentication and the keyfile on from its first start. It forms the replica set and creates the users from one node, connecting to that node's `mongod` over `127.0.0.1` only.
+Starting with PMM 3.13.0, PMM starts `mongod` on every node with authentication and the keyfile on from its first start. It forms the replica set and creates the users from one node, connecting to that node's `mongod` over `127.0.0.1` only.
 
 To reduce the exposure further:
 
 - Make sure the nodes aren't reachable from untrusted networks before you start the install.
 - Keep the default **Listen on** setting. By default, each member listens only on its own address and on `127.0.0.1`. Listen on all interfaces only if you need it.
 
-In PMM 3.11.0 and earlier, `mongod` runs without authentication until the last install step. While an install is running on those versions, don't turn off Operations for MongoDB or restart PMM Server. If the install stops, `mongod` stays without authentication until the install resumes.
+In PMM 3.12.0 and earlier, `mongod` runs without authentication until the last install step. While an install is running on those versions, don't turn off Operations for MongoDB or restart PMM Server. If the install stops, `mongod` stays without authentication until the install resumes.
 
 ### Run the install
 
