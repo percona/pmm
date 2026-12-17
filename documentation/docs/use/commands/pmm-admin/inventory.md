@@ -360,7 +360,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--stats-collections` | `mongodb-exporter` | Comma-separated list of databases and collections to collect statistics for, for example `db1,db2.col1`. |
     | `--collections-limit` | `mongodb-exporter` | If the instance has more collections than this, the exporter stops collecting `collstats`, `dbstats`, `topmetrics` and `indexstats`. `0` means no limit, and `-1` lets PMM decide. |
     | `--enable-diagnostic-data-histograms` | `mongodb-exporter` | Collect histogram bucket metrics from `getDiagnosticData`. |
-    | `--disable-collectors` | `mongodb-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value turns them all back on. |
+    | `--disable-collectors` | `mongodb-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value restores the PMM defaults. |
     | `--expose-exporter` | `mongodb-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `mongodb-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--connection-timeout` | `mongodb-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
@@ -381,7 +381,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-cert-file` | All | Path to the TLS certificate file. |
     | `--tls-key-file` | All | Path to the TLS key file. |
     | `--tablestats-group-table-limit` | `mysqld-exporter` | If the instance has more tables than this, the exporter stops collecting per-table statistics. |
-    | `--disable-collectors` | `mysqld-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value turns them all back on. |
+    | `--disable-collectors` | `mysqld-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value restores the PMM defaults. |
     | `--expose-exporter` | `mysqld-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `mysqld-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--connection-timeout` | `mysqld-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
@@ -402,7 +402,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-ca-file` | All | Path to the TLS CA certificate file. |
     | `--tls-cert-file` | All | Path to the TLS certificate file. |
     | `--tls-key-file` | All | Path to the TLS key file. |
-    | `--disable-collectors` | `postgres-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value turns them all back on. To turn on collectors that are off by default, use [`pmm-admin update postgresql --enable-collectors`](update.md). |
+    | `--disable-collectors` | `postgres-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value restores the PMM defaults. To turn on collectors that are off by default, use [`pmm-admin update postgresql --enable-collectors`](update.md). |
     | `--expose-exporter` | `postgres-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `postgres-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--auto-discovery-limit` | `postgres-exporter` | If the instance has more databases than this, the exporter stops discovering databases automatically. |
@@ -421,7 +421,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--agent-password` | `proxysql-exporter` | Custom password for the exporter's `/metrics` endpoint. |
     | `--tls` | `proxysql-exporter` | Use TLS to connect to the database. |
     | `--tls-skip-verify` | `proxysql-exporter` | Skip TLS certificate and hostname validation. |
-    | `--disable-collectors` | `proxysql-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value turns them all back on. |
+    | `--disable-collectors` | `proxysql-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value restores the PMM defaults. |
     | `--expose-exporter` | `proxysql-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `proxysql-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--connection-timeout` | `proxysql-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |
@@ -438,7 +438,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-ca-file` | `valkey-exporter` | Path to the TLS CA certificate file. |
     | `--tls-cert-file` | `valkey-exporter` | Path to the TLS certificate file. |
     | `--tls-key-file` | `valkey-exporter` | Path to the TLS key file. |
-    | `--disable-collectors` | `valkey-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value turns them all back on. |
+    | `--disable-collectors` | `valkey-exporter` | Comma-separated list of collectors to turn off. The list replaces the stored one, and an empty value restores the PMM defaults. |
     | `--expose-exporter` | `valkey-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `valkey-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--connection-timeout` | `valkey-exporter` | Timeout for connecting to the database, for example `1s` or `1.5s`. |

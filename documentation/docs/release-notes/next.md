@@ -14,7 +14,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
-- [PMM-15837](https://perconadev.atlassian.net/browse/PMM-15837): An empty `--disable-collectors=` on `pmm-admin inventory change agent` now [turns all disabled collectors back on](../use/commands/pmm-admin/inventory.md#pmm-admin-inventory-change-agent). Before, the command reported the list as cleared, but PMM Server kept it. This needs both PMM Server and PMM Client to be upgraded. With an older PMM Server, `pmm-admin` now fails with an error that says the list was kept. In the API, send an empty `disabled_collectors` instead of an empty `disable_collectors`, which still leaves the list unchanged.
+- [PMM-15837](https://perconadev.atlassian.net/browse/PMM-15837): An empty `--disable-collectors=` on `pmm-admin inventory change agent` now [clears the disabled collectors](../use/commands/pmm-admin/inventory.md#pmm-admin-inventory-change-agent), so the exporter runs with the PMM defaults again. Before, the command reported the list as cleared, but PMM Server kept it. This needs both PMM Server and PMM Client to be upgraded. With an older PMM Server, `pmm-admin` now fails with an error that says the list was kept. In the API, send an empty `disabled_collectors` instead of an empty `disable_collectors`, which still leaves the list unchanged.
 
 ## 🔶 Known issues
 
