@@ -16,16 +16,20 @@ package channel
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
+	"github.com/percona/pmm/utils/logger"
 )
 
 const (
@@ -135,6 +139,8 @@ func (c *RTAChannel) Wait() error {
 
 // Send sends message to pmm-managed. It is no-op once channel is closed (see Wait).
 func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
+	toValidUTF8(msg.ProtoReflect())
+
 	c.sendM.Lock()
 
 	select {
@@ -149,9 +155,9 @@ func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
 	if c.l.Logger.IsLevelEnabled(logrus.DebugLevel) {
 		// do not use default compact representation for large/complex messages
 		if size := proto.Size(msg); size < 100 { //nolint:mnd
-			c.l.Debugf("Sending message (%d bytes): %s.", size, msg)
+			c.l.Debugf("Sending message (%d bytes): %s.", size, logger.RedactMessage(msg))
 		} else {
-			c.l.Debugf("Sending message (%d bytes):\n%s\n", size, prototext.Format(msg))
+			c.l.Debugf("Sending message (%d bytes):\n%s\n", size, prototext.Format(logger.RedactMessage(msg)))
 		}
 	}
 
@@ -166,6 +172,32 @@ func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
 	}
 
 	c.mSend.Inc()
+}
+
+// toValidUTF8 replaces invalid UTF-8 in the string fields of msg, which would fail marshaling and close the stream
+// that the RTA agents of every service share; a database not encoded in UTF-8 returns such text.
+func toValidUTF8(msg protoreflect.Message) {
+	msg.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList():
+			list := v.List()
+			for i := range list.Len() {
+				if fd.Kind() == protoreflect.StringKind {
+					list.Set(i, protoreflect.ValueOfString(strings.ToValidUTF8(list.Get(i).String(), string(utf8.RuneError))))
+				} else if fd.Message() != nil {
+					toValidUTF8(list.Get(i).Message())
+				}
+			}
+		case fd.Kind() == protoreflect.StringKind:
+			if !utf8.ValidString(v.String()) {
+				msg.Set(fd, protoreflect.ValueOfString(strings.ToValidUTF8(v.String(), string(utf8.RuneError))))
+			}
+		case fd.Message() != nil && !fd.IsMap():
+			toValidUTF8(v.Message())
+		}
+
+		return true
+	})
 }
 
 // Describe implements prometheus.Collector.
