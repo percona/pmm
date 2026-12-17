@@ -8,6 +8,7 @@
 #   FB_REPO       default Percona-Lab/pmm-submodules
 #   FB_WORKFLOW   default pmm-qa-fb-checks.yml (the "FB Tests" workflow)
 #   FB_RUN_PAGES  pages of 100 FB Tests runs to read, newest first, default 3
+#   JENKINS_CONTEXT  default continuous-integration/jenkins/pr-head (FB build status)
 #   DRY_RUN       when set, prints the statuses and writes none
 
 set -euo pipefail
@@ -17,6 +18,7 @@ PMM_REPO="${PMM_REPO,,}"
 FB_REPO="${FB_REPO:-Percona-Lab/pmm-submodules}"
 FB_WORKFLOW="${FB_WORKFLOW:-pmm-qa-fb-checks.yml}"
 FB_RUN_PAGES="${FB_RUN_PAGES:-3}"
+JENKINS_CONTEXT="${JENKINS_CONTEXT:-continuous-integration/jenkins/pr-head}"
 DRY_RUN="${DRY_RUN:-}"
 CONTEXT="FB Tests"
 SUBMODULE="pmm"
@@ -45,6 +47,7 @@ query($owner: String!, $name: String!, $context: String!, $after: String) {
         files(first: 100) { totalCount nodes { path } }
         commits(last: 1) { nodes { commit {
           committedDate
+          checkSuites(first: 20) { nodes { createdAt } }
           status { context(name: $context) { state description } }
         } } }
       }
@@ -52,7 +55,9 @@ query($owner: String!, $name: String!, $context: String!, $after: String) {
   }
 }'
 
-# sha<TAB>pr<TAB>head_ref<TAB>head_repo<TAB>committed<TAB>docs_only<TAB>cur_state<TAB>cur_desc,
+# sha<TAB>pr<TAB>head_ref<TAB>head_repo<TAB>pushed<TAB>docs_only<TAB>cur_state<TAB>cur_desc,
+# pushed: the head's first check suite, which GitHub creates on push; a commit made before a
+# build but pushed after it has an older committer date.
 # "-" for an empty field since read collapses adjacent tabs.
 pmm_list="${work}/pmm.tsv"
 : >"${pmm_list}"
@@ -67,7 +72,8 @@ while :; do
     | (.files.totalCount <= 100 and .files.totalCount > 0
        and all(.files.nodes[].path; test("^(documentation|\\.github)/"))) as $docs
     | [.headRefOid, .number, .headRefName, ((.headRepository.nameWithOwner // "-") | ascii_downcase),
-       $c.committedDate, (if $docs then 1 else 0 end),
+       ([$c.committedDate, ([$c.checkSuites.nodes[].createdAt] | min // empty)] | max),
+       (if $docs then 1 else 0 end),
        (($s.state // "-") | ascii_downcase), ($s.description // "-")] | @tsv' <<<"${page}" >>"${pmm_list}"
   [[ "$(jq -r '.data.repository.pullRequests.pageInfo.hasNextPage' <<<"${page}")" = true ]] || break
   after="$(jq -r '.data.repository.pullRequests.pageInfo.endCursor' <<<"${page}")"
@@ -97,8 +103,9 @@ if (( ${#refspecs[@]} )); then
 fi
 
 # One line per FB that builds a percona/pmm branch:
-#   head_repo:branch<TAB>fb<TAB>verdict<TAB>run_created<TAB>url<TAB>description
-# verdict: success, pending or failure; a success still needs to postdate the PR's last commit.
+#   head_repo:branch<TAB>fb<TAB>verdict<TAB>build_started<TAB>url<TAB>description
+# verdict: success, pending or failure; a success still needs a build that started after the PR
+# head was pushed, since Jenkins builds whatever the branch holds when the build starts.
 fbs="${work}/fbs.tsv"
 : >"${fbs}"
 while IFS=$'\t' read -r number fb_ref fb_sha; do
@@ -115,7 +122,7 @@ while IFS=$'\t' read -r number fb_ref fb_sha; do
 
   run="$(awk -F'\t' -v b="${fb_ref}" '($1 "") == (b "") { print; exit }' "${runs}")"
   fb_url="https://github.com/${FB_REPO}/pull/${number}"
-  run_created="-"
+  build_started="-"
   if [[ -z "${run}" ]]; then
     verdict=pending url="${fb_url}" desc="Waiting for FB Tests of ${FB_REPO}#${number}"
   else
@@ -127,22 +134,29 @@ while IFS=$'\t' read -r number fb_ref fb_sha; do
       verdict=pending desc="FB Tests running on ${FB_REPO}#${number}"
     elif [[ "${run_conclusion}" = success ]]; then
       verdict=success desc="FB Tests passed on ${FB_REPO}#${number}"
+      build_started="$(gh api --paginate "repos/${FB_REPO}/commits/${fb_sha}/statuses?per_page=100" \
+        --jq ".[] | select(.context == \"${JENKINS_CONTEXT}\" and .state == \"pending\"
+                    and .created_at <= \"${run_created}\") | .created_at" | sort | tail -n1)"
+      if [[ -z "${build_started}" ]]; then
+        build_started="-"
+        verdict=pending desc="Cannot find when the build of ${FB_REPO}#${number} started"
+      fi
     else
       verdict=failure desc="FB Tests ${run_conclusion} on ${FB_REPO}#${number}"
     fi
   fi
   printf '%s:%s\t%s\t%s\t%s\t%s\t%s\n' "${head_repo}" "${branch}" "${number}" "${verdict}" \
-    "${run_created}" "${url}" "${desc}" >>"${fbs}"
+    "${build_started}" "${url}" "${desc}" >>"${fbs}"
 done <"${fb_list}"
 
 # Sets gate_state, gate_desc and gate_url for one PR. Across several FBs a fresh pass wins,
 # then a wait, then a failure.
 evaluate() {
-  local key="$1" committed="$2" docs_only="$3" rank best=-1 fb verdict created url desc
-  while IFS=$'\t' read -r _ fb verdict created url desc; do
-    if [[ "${verdict}" = success && ! "${created}" > "${committed}" ]]; then
+  local key="$1" pushed="$2" docs_only="$3" rank best=-1 fb verdict started url desc
+  while IFS=$'\t' read -r _ fb verdict started url desc; do
+    if [[ "${verdict}" = success && ! "${started}" > "${pushed}" ]]; then
       verdict=pending
-      desc="FB Tests predate the PR's last commit: rebuild ${FB_REPO}#${fb}"
+      desc="FB build started before the PR's last push: rebuild ${FB_REPO}#${fb}"
     fi
     case "${verdict}" in
       success) rank=2 ;;
@@ -169,8 +183,8 @@ evaluate() {
 # verdict among them wins, so one PR's exemption never passes another.
 declare -A sha_rank sha_state sha_desc sha_url sha_pr sha_cur_state sha_cur_desc
 shas=()
-while IFS=$'\t' read -r sha number head_ref head_repo committed docs_only cur_state cur_desc; do
-  evaluate "${head_repo}:${head_ref}" "${committed}" "${docs_only}"
+while IFS=$'\t' read -r sha number head_ref head_repo pushed docs_only cur_state cur_desc; do
+  evaluate "${head_repo}:${head_ref}" "${pushed}" "${docs_only}"
   case "${gate_state}" in
     failure) rank=2 ;;
     pending) rank=1 ;;
