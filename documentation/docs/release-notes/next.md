@@ -8,13 +8,28 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✨ Release highlights
 
+### Create PMM Dump datasets in native PMM UI
+
+[**PMM Dump**](../troubleshoot/pmm_dump.md) now runs in native PMM UI, like [**Inventory**](3.11.0.md#inventory-in-native-pmm-ui) and [**Settings**](3.8.0.md#settings-page-now-in-native-pmm-ui), so preparing a dataset for Percona Support looks and works like the rest of PMM. Your PMM Dump bookmarks keep working.
+
+The datasets list shows each dataset's status, services and time window, and says why an action isn't available yet. The create form groups its options into sections, with the time range in your PMM time zone.
+
+![PMM Dump datasets list with Creating, Ready, encrypted and Failed datasets, and two rows selected for Download, Send to Support or Delete](../images/PMM_Dump_datasets.png){ .wn-shot }
+
+[Read more :material-arrow-right:](../troubleshoot/pmm_dump.md)
+
 ## 🔒 Security updates
+
+- [PMM-15927](https://perconadev.atlassian.net/browse/PMM-15927): Fixed an issue where [PMM Dump](../troubleshoot/pmm_dump.md) datasets included the passwords of PMM's ClickHouse and VictoriaMetrics databases and the login token of the user who created them, so anyone with the dataset could use them. If you shared a dataset from PMM 3.11.0 or earlier, [revoke these credentials](../troubleshoot/pmm_dump.md#revoke-credentials-from-datasets-created-in-pmm-3110-or-earlier).
 
 ## 📈 Improvements
 
 - [PMM-15483](https://perconadev.atlassian.net/browse/PMM-15483): Added a **PBM agent versions** section to the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#pbm-agent-versions) dashboard. It shows how many PBM agents run each version and lists the agents that aren't on the newest version in their environment, so you can plan PBM upgrades across your fleet. Agent versions need PMM Client 3.11.0 or later on the monitored nodes, or on a `mongos` of the cluster.
+- [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 
 ## ✅ Fixed issues
+
+- [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
 
 ## 🔶 Known issues
 
