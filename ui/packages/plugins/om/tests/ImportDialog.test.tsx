@@ -270,22 +270,39 @@ describe('ImportDialog', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the createUser command the trigger returns and verifies it ran', () => {
-    triggerMutate.mockImplementation((_body, opts) =>
-      opts?.onSuccess?.({
-        operation_id: 'op-1',
+  it('checks the agents before showing any command on the show-a-command route', () => {
+    withOperation(operation({ status: 'checking' }));
+    useImportReport.mockReturnValue({
+      data: report({ route: 'show_command', show_command: null }),
+    });
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show a command to run/i })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Show command$/i }));
+    expect(
+      screen.getByText(/Checking the members' agents/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByDisplayValue(/createUser/)).not.toBeInTheDocument();
+  });
+
+  it('shows the createUser command once verify_pending and verifies it ran', () => {
+    withOperation(operation({ status: 'verify_pending' }));
+    useImportReport.mockReturnValue({
+      data: report({
+        route: 'show_command',
+        ready: false,
         show_command:
           'db.getSiblingDB("admin").createUser({user: "pmm_automation"})',
-      })
-    );
-    withOperation(operation({ status: 'checking' }));
+      }),
+    });
     open();
     fireEvent.click(
       screen.getByRole('button', { name: /Show a command to run/i })
     );
     fireEvent.click(screen.getByRole('button', { name: /^Show command$/i }));
     expect(screen.getByDisplayValue(/createUser/)).toBeInTheDocument();
-    expect(screen.getByText(/PMM is verifying/i)).toBeInTheDocument();
+    expect(screen.getByText(/PMM verifies it ran/i)).toBeInTheDocument();
   });
 
   const blockedReport = () =>
