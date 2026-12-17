@@ -29,6 +29,9 @@ describe('Agents utils', () => {
     expect(getAgentTypeName(AgentType.rtaMongodbAgent)).toBe(
       'Real-Time Analytics MongoDB agent'
     );
+    expect(getAgentTypeName(AgentType.rtaPostgresqlAgent)).toBe(
+      'Real-Time Analytics PostgreSQL agent'
+    );
     expect(getAgentTypeName('future_agent-type' as AgentType)).toBe(
       'Future agent type'
     );
