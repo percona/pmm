@@ -103,6 +103,8 @@ fbs="${work}/fbs.tsv"
 : >"${fbs}"
 while IFS=$'\t' read -r number fb_ref fb_sha; do
   ref="refs/fb/${number}"
+  # A push between the listing and the fetch would pair this ci.yml with another commit's run.
+  [[ "$(git -C "${work}" rev-parse --verify -q "${ref}^{commit}")" = "${fb_sha}" ]] || continue
   git -C "${work}" cat-file -e "${ref}:ci.yml" 2>/dev/null || continue
   entry="$(git -C "${work}" show "${ref}:ci.yml" |
     yq -r ".deps // [] | .[] | select(.name == \"${SUBMODULE}\") | [(.branch // \"\"), (.url // \"\")] | join(\" \")" \
@@ -163,19 +165,35 @@ evaluate() {
   fi
 }
 
-# Only the first PR of a shared head commit sets its status.
-declare -A seen
+# A commit status belongs to the commit, not the PR: when PRs share a head, the strictest
+# verdict among them wins, so one PR's exemption never passes another.
+declare -A sha_rank sha_state sha_desc sha_url sha_pr sha_cur_state sha_cur_desc
+shas=()
 while IFS=$'\t' read -r sha number head_ref head_repo committed docs_only cur_state cur_desc; do
-  [[ -z "${seen[${sha}]+x}" ]] || continue
-  seen[${sha}]=1
   evaluate "${head_repo}:${head_ref}" "${committed}" "${docs_only}"
-  gate_desc="${gate_desc:0:140}"
-  if [[ "${cur_state}" = "${gate_state}" && "${cur_desc}" = "${gate_desc:--}" ]]; then
+  case "${gate_state}" in
+    failure) rank=2 ;;
+    pending) rank=1 ;;
+    *) rank=0 ;;
+  esac
+  if [[ -z "${sha_rank[${sha}]+x}" ]]; then
+    shas+=("${sha}")
+    sha_cur_state[${sha}]="${cur_state}" sha_cur_desc[${sha}]="${cur_desc}"
+  elif (( rank <= sha_rank[${sha}] )); then
     continue
   fi
-  echo "#${number} (${sha:0:12}): ${gate_state} -- ${gate_desc}"
+  sha_rank[${sha}]=${rank} sha_state[${sha}]=${gate_state} sha_desc[${sha}]="${gate_desc:0:140}"
+  sha_url[${sha}]="${gate_url}" sha_pr[${sha}]="${number}"
+done <"${pmm_list}"
+
+for sha in "${shas[@]}"; do
+  state="${sha_state[${sha}]}" desc="${sha_desc[${sha}]}"
+  if [[ "${sha_cur_state[${sha}]}" = "${state}" && "${sha_cur_desc[${sha}]}" = "${desc:--}" ]]; then
+    continue
+  fi
+  echo "#${sha_pr[${sha}]} (${sha:0:12}): ${state} -- ${desc}"
   [[ -z "${DRY_RUN}" ]] || continue
   gh api -X POST "repos/${PMM_REPO}/statuses/${sha}" \
-    -f state="${gate_state}" -f context="${CONTEXT}" -f description="${gate_desc}" \
-    -f target_url="${gate_url}" --silent
-done <"${pmm_list}"
+    -f state="${state}" -f context="${CONTEXT}" -f description="${desc}" \
+    -f target_url="${sha_url[${sha}]}" --silent
+done
