@@ -296,6 +296,48 @@ func TestNodeExporter(t *testing.T) {
 		assert.False(t, changeNodeExporterOK.Payload.NodeExporter.Disabled)
 	})
 
+	t.Run("ClearDisabledCollectors", func(t *testing.T) {
+		t.Parallel()
+
+		nodeID := pmmapitests.AddRemoteNode(t, pmmapitests.TestString(t, "Remote node for Node exporter")).NodeID
+		pmmAgentID := pmmapitests.AddPMMAgent(t, nodeID).AgentID
+		agentID := pmmapitests.AddNodeExporter(t, pmmAgentID, map[string]string{}).AgentID
+
+		change := func(t *testing.T, body *agents.ChangeAgentParamsBodyNodeExporter) []string {
+			t.Helper()
+
+			_, err := client.Default.AgentsService.ChangeAgent(&agents.ChangeAgentParams{
+				AgentID: agentID,
+				Body:    agents.ChangeAgentBody{NodeExporter: body},
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+
+			getAgentRes, err := client.Default.AgentsService.GetAgent(&agents.GetAgentParams{
+				AgentID: agentID,
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			require.NotNil(t, getAgentRes.Payload.NodeExporter)
+
+			return getAgentRes.Payload.NodeExporter.DisabledCollectors
+		}
+
+		disabled := change(t, &agents.ChangeAgentParamsBodyNodeExporter{
+			DisabledCollectors: &agents.ChangeAgentParamsBodyNodeExporterDisabledCollectors{Values: []string{"cpu", "diskstats"}},
+		})
+		assert.Equal(t, []string{"cpu", "diskstats"}, disabled)
+
+		// an empty disable_collectors is the same as an unset one, so it cannot clear the list
+		disabled = change(t, &agents.ChangeAgentParamsBodyNodeExporter{DisableCollectors: []string{}})
+		assert.Equal(t, []string{"cpu", "diskstats"}, disabled)
+
+		disabled = change(t, &agents.ChangeAgentParamsBodyNodeExporter{
+			DisabledCollectors: &agents.ChangeAgentParamsBodyNodeExporterDisabledCollectors{Values: []string{}},
+		})
+		assert.Empty(t, disabled)
+	})
+
 	t.Run("ChangeMetricsResolutions", func(t *testing.T) {
 		t.Parallel()
 

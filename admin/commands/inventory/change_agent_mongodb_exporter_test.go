@@ -74,6 +74,7 @@ func TestMongodbExporterChangeAgent(t *testing.T) {
 					"collections_limit": 100,
 					"enable_diagnostic_data_histograms": true,
 					"disable_collectors": ["general_stats", "index_stats"],
+					"disabled_collectors": {"values": ["general_stats", "index_stats"]},
 					"expose_exporter": true,
 					"enable_push_metrics": false,
 					"log_level": "LOG_LEVEL_DEBUG",
@@ -110,6 +111,7 @@ func TestMongodbExporterChangeAgent(t *testing.T) {
 				"mongodb_exporter": {
 					"enable": false,
 					"disable_collectors": ["general_stats"],
+					"disabled_collectors": {"values": ["general_stats"]},
 					"enable_push_metrics": true,
 					"stats_collections": null
 				}
@@ -193,6 +195,7 @@ func TestMongodbExporterChangeAgent(t *testing.T) {
 				"collections_limit": 50,
 				"enable_diagnostic_data_histograms": true,
 				"disable_collectors": ["general_stats", "index_stats"],
+				"disabled_collectors": {"values": ["general_stats", "index_stats"]},
 				"expose_exporter": true,
 				"enable_push_metrics": true,
 				"log_level": "LOG_LEVEL_INFO",

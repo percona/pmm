@@ -9415,6 +9415,37 @@ func (m *ChangeNodeExporterParams) validate(all bool) error {
 		// no validation rules for ExposeExporter
 	}
 
+	if m.DisabledCollectors != nil {
+		if all {
+			switch v := interface{}(m.GetDisabledCollectors()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangeNodeExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangeNodeExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetDisabledCollectors()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangeNodeExporterParamsValidationError{
+					field:  "DisabledCollectors",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
 	if len(errors) > 0 {
 		return ChangeNodeExporterParamsMultiError(errors)
 	}
@@ -9854,6 +9885,37 @@ func (m *ChangeMySQLdExporterParams) validate(all bool) error {
 
 	if m.ExposeExporter != nil {
 		// no validation rules for ExposeExporter
+	}
+
+	if m.DisabledCollectors != nil {
+		if all {
+			switch v := interface{}(m.GetDisabledCollectors()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangeMySQLdExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangeMySQLdExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetDisabledCollectors()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangeMySQLdExporterParamsValidationError{
+					field:  "DisabledCollectors",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
 	}
 
 	if len(errors) > 0 {
@@ -10341,6 +10403,37 @@ func (m *ChangeMongoDBExporterParams) validate(all bool) error {
 		}
 	}
 
+	if m.DisabledCollectors != nil {
+		if all {
+			switch v := interface{}(m.GetDisabledCollectors()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangeMongoDBExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangeMongoDBExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetDisabledCollectors()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangeMongoDBExporterParamsValidationError{
+					field:  "DisabledCollectors",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
 	if len(errors) > 0 {
 		return ChangeMongoDBExporterParamsMultiError(errors)
 	}
@@ -10787,6 +10880,37 @@ func (m *ChangePostgresExporterParams) validate(all bool) error {
 		// no validation rules for MaxExporterConnections
 	}
 
+	if m.DisabledCollectors != nil {
+		if all {
+			switch v := interface{}(m.GetDisabledCollectors()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangePostgresExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangePostgresExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetDisabledCollectors()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangePostgresExporterParamsValidationError{
+					field:  "DisabledCollectors",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
 	if len(errors) > 0 {
 		return ChangePostgresExporterParamsMultiError(errors)
 	}
@@ -11201,6 +11325,37 @@ func (m *ChangeProxySQLExporterParams) validate(all bool) error {
 
 	if m.SkipConnectionCheck != nil {
 		// no validation rules for SkipConnectionCheck
+	}
+
+	if m.DisabledCollectors != nil {
+		if all {
+			switch v := interface{}(m.GetDisabledCollectors()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangeProxySQLExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangeProxySQLExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetDisabledCollectors()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangeProxySQLExporterParamsValidationError{
+					field:  "DisabledCollectors",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
 	}
 
 	if len(errors) > 0 {
@@ -15089,6 +15244,37 @@ func (m *ChangeValkeyExporterParams) validate(all bool) error {
 
 	if m.SkipConnectionCheck != nil {
 		// no validation rules for SkipConnectionCheck
+	}
+
+	if m.DisabledCollectors != nil {
+		if all {
+			switch v := interface{}(m.GetDisabledCollectors()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangeValkeyExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangeValkeyExporterParamsValidationError{
+						field:  "DisabledCollectors",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetDisabledCollectors()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangeValkeyExporterParamsValidationError{
+					field:  "DisabledCollectors",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
 	}
 
 	if len(errors) > 0 {
