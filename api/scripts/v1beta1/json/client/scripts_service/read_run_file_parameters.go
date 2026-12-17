@@ -59,7 +59,7 @@ ReadRunFileParams contains all the parameters to send to the API endpoint
 type ReadRunFileParams struct {
 	/* Length.
 
-	   How many bytes to read: at most 2 MiB.
+	   How many bytes to read: from 1 to 2 MiB. 0 is not valid.
 
 	   Format: int64
 	*/
@@ -67,7 +67,7 @@ type ReadRunFileParams struct {
 
 	/* Name.
 
-	   The file's name, without a path.
+	   The file's name, without a path. Not "." or "..".
 	*/
 	Name string
 

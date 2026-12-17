@@ -75,6 +75,16 @@ func TestStartRunRequestValidation(t *testing.T) {
 		require.NoError(t, request.ValidateAll())
 	})
 
+	for _, name := range []string{".env", "..report", "a.b"} {
+		t.Run("valid with the file name "+name, func(t *testing.T) {
+			t.Parallel()
+
+			request := validStartRunRequest()
+			request.Files[0].Name = name
+			require.NoError(t, request.ValidateAll())
+		})
+	}
+
 	invalid := map[string]func(*StartRunRequest){
 		"empty run_id":                   func(r *StartRunRequest) { r.RunId = "" },
 		"run_id that is not a UUID":      func(r *StartRunRequest) { r.RunId = "not-a-uuid" },
@@ -84,6 +94,8 @@ func TestStartRunRequestValidation(t *testing.T) {
 		"empty file name":                func(r *StartRunRequest) { r.Files[0].Name = "" },
 		"file name with a path":          func(r *StartRunRequest) { r.Files[0].Name = "a/b" },
 		"file name of 256 bytes":         func(r *StartRunRequest) { r.Files[0].Name = strings.Repeat("é", 128) },
+		"file name of one dot":           func(r *StartRunRequest) { r.Files[0].Name = "." },
+		"file name of two dots":          func(r *StartRunRequest) { r.Files[0].Name = ".." },
 		"file mode 0644":                 func(r *StartRunRequest) { r.Files[0].Mode = 0o644 },
 		"file mode 0200":                 func(r *StartRunRequest) { r.Files[0].Mode = 0o200 },
 		"file mode 01600":                func(r *StartRunRequest) { r.Files[0].Mode = 0o1600 },
@@ -127,6 +139,9 @@ func TestReadRunFileRequestValidation(t *testing.T) {
 	require.Error(t, (&ReadRunFileRequest{RunId: testRunID, Name: "report.txt", Length: 2097153}).ValidateAll())
 	require.Error(t, (&ReadRunFileRequest{RunId: testRunID, Name: "report.txt"}).ValidateAll())
 	require.Error(t, (&ReadRunFileRequest{RunId: testRunID, Name: "a/b", Length: 1}).ValidateAll())
+	require.Error(t, (&ReadRunFileRequest{RunId: testRunID, Name: ".", Length: 1}).ValidateAll())
+	require.Error(t, (&ReadRunFileRequest{RunId: testRunID, Name: "..", Length: 1}).ValidateAll())
+	require.NoError(t, (&ReadRunFileRequest{RunId: testRunID, Name: "..report", Length: 1}).ValidateAll())
 	require.Error(t, (&ReadRunFileRequest{RunId: testRunID, Name: "report.txt", Offset: -1, Length: 1}).ValidateAll())
 }
 

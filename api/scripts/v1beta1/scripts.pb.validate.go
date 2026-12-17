@@ -59,6 +59,17 @@ func (m *RunFile) validate(all bool) error {
 
 	var errors []error
 
+	if _, ok := _RunFile_Name_NotInLookup[m.GetName()]; ok {
+		err := RunFileValidationError{
+			field:  "Name",
+			reason: "value must not be in list [. ..]",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
 	if utf8.RuneCountInString(m.GetName()) < 1 {
 		err := RunFileValidationError{
 			field:  "Name",
@@ -181,6 +192,11 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = RunFileValidationError{}
+
+var _RunFile_Name_NotInLookup = map[string]struct{}{
+	".":  {},
+	"..": {},
+}
 
 var _RunFile_Mode_InLookup = map[uint32]struct{}{
 	0:   {},
@@ -2908,6 +2924,17 @@ func (m *ReadRunFileRequest) validate(all bool) error {
 		errors = append(errors, err)
 	}
 
+	if _, ok := _ReadRunFileRequest_Name_NotInLookup[m.GetName()]; ok {
+		err := ReadRunFileRequestValidationError{
+			field:  "Name",
+			reason: "value must not be in list [. ..]",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
 	if utf8.RuneCountInString(m.GetName()) < 1 {
 		err := ReadRunFileRequestValidationError{
 			field:  "Name",
@@ -3039,6 +3066,11 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = ReadRunFileRequestValidationError{}
+
+var _ReadRunFileRequest_Name_NotInLookup = map[string]struct{}{
+	".":  {},
+	"..": {},
+}
 
 // Validate checks the field values on ReadRunFileResponse with the rules
 // defined in the proto definition for this message. If any rules are

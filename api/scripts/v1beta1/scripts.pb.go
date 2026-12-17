@@ -165,7 +165,7 @@ func (LogStream) EnumDescriptor() ([]byte, []int) {
 // RunFile is a file written into the run directory before the start.
 type RunFile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A name without a path, of at most 255 bytes.
+	// A name without a path, of at most 255 bytes. Not "." or "..".
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// Text. Never stored on PMM Server.
 	Content string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
@@ -857,7 +857,7 @@ type ListRunsRequest struct {
 	PmmAgentId string `protobuf:"bytes,1,opt,name=pmm_agent_id,json=pmmAgentId,proto3" json:"pmm_agent_id,omitempty"`
 	// Only runs in a final state, or only runs that are not.
 	Final *bool `protobuf:"varint,2,opt,name=final,proto3,oneof" json:"final,omitempty"`
-	// How many runs a page holds.
+	// How many runs a page holds: from 1 to 1000. Unset means 100, unless run_ids is given.
 	PageSize *int32 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
 	// The page to return, counted from 0.
 	PageIndex *int32 `protobuf:"varint,4,opt,name=page_index,json=pageIndex,proto3,oneof" json:"page_index,omitempty"`
@@ -1087,7 +1087,7 @@ type GetRunLogsRequest struct {
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// The first chunk to return, counted from 0.
 	Offset uint32 `protobuf:"varint,2,opt,name=offset,proto3" json:"offset,omitempty"`
-	// The most chunks to return.
+	// The most chunks to return: at most 1000. 0 means 100.
 	Limit         uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1448,11 +1448,11 @@ type ReadRunFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run's id.
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// The file's name, without a path.
+	// The file's name, without a path. Not "." or "..".
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Where in the file to start reading.
 	Offset int64 `protobuf:"varint,3,opt,name=offset,proto3" json:"offset,omitempty"`
-	// How many bytes to read: at most 2 MiB.
+	// How many bytes to read: from 1 to 2 MiB. 0 is not valid.
 	Length        int64 `protobuf:"varint,4,opt,name=length,proto3" json:"length,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1782,9 +1782,9 @@ var File_scripts_v1beta1_scripts_proto protoreflect.FileDescriptor
 
 const file_scripts_v1beta1_scripts_proto_rawDesc = "" +
 	"\n" +
-	"\x1dscripts/v1beta1/scripts.proto\x12\x0fscripts.v1beta1\x1a\x1aextensions/v1/redact.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x17validate/validate.proto\"v\n" +
-	"\aRunFile\x12\"\n" +
-	"\x04name\x18\x01 \x01(\tB\x0e\xfaB\vr\t\x10\x01(\xff\x01\xba\x01\x01/R\x04name\x12\x1e\n" +
+	"\x1dscripts/v1beta1/scripts.proto\x12\x0fscripts.v1beta1\x1a\x1aextensions/v1/redact.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x17validate/validate.proto\"}\n" +
+	"\aRunFile\x12)\n" +
+	"\x04name\x18\x01 \x01(\tB\x15\xfaB\x12r\x10\x10\x01(\xff\x01Z\x01.Z\x02..\xba\x01\x01/R\x04name\x12\x1e\n" +
 	"\acontent\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\acontent\x12'\n" +
 	"\x04mode\x18\x03 \x01(\rB\x13\xfaB\x10*\x0e0\x000\x80\x020\xc0\x020\x80\x030\xc0\x03R\x04mode\"Y\n" +
 	"\x06EnvVar\x123\n" +
@@ -1887,10 +1887,10 @@ const file_scripts_v1beta1_scripts_proto_rawDesc = "" +
 	"\x13ListRunFilesRequest\x12\x1f\n" +
 	"\x06run_id\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x05runId\"J\n" +
 	"\x14ListRunFilesResponse\x122\n" +
-	"\x05files\x18\x01 \x03(\v2\x1c.scripts.v1beta1.RunFileInfoR\x05files\"\x9d\x01\n" +
+	"\x05files\x18\x01 \x03(\v2\x1c.scripts.v1beta1.RunFileInfoR\x05files\"\xa4\x01\n" +
 	"\x12ReadRunFileRequest\x12\x1f\n" +
-	"\x06run_id\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x05runId\x12\x1f\n" +
-	"\x04name\x18\x02 \x01(\tB\v\xfaB\br\x06\x10\x01\xba\x01\x01/R\x04name\x12\x1f\n" +
+	"\x06run_id\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x05runId\x12&\n" +
+	"\x04name\x18\x02 \x01(\tB\x12\xfaB\x0fr\r\x10\x01Z\x01.Z\x02..\xba\x01\x01/R\x04name\x12\x1f\n" +
 	"\x06offset\x18\x03 \x01(\x03B\a\xfaB\x04\"\x02(\x00R\x06offset\x12$\n" +
 	"\x06length\x18\x04 \x01(\x03B\f\xfaB\t\"\a\x18\x80\x80\x80\x01(\x01R\x06length\";\n" +
 	"\x13ReadRunFileResponse\x12\x12\n" +

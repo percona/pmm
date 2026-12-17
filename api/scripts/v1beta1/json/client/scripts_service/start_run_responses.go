@@ -1169,7 +1169,7 @@ StartRunParamsBodyFilesItems0 RunFile is a file written into the run directory b
 swagger:model StartRunParamsBodyFilesItems0
 */
 type StartRunParamsBodyFilesItems0 struct {
-	// A name without a path, of at most 255 bytes.
+	// A name without a path, of at most 255 bytes. Not "." or "..".
 	Name string `json:"name,omitempty"`
 
 	// Text. Never stored on PMM Server.

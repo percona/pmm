@@ -44,11 +44,15 @@ enum LogStream {
 
 // RunFile is a file written into the run directory before the start.
 message RunFile {
-  // A name without a path, of at most 255 bytes.
+  // A name without a path, of at most 255 bytes. Not "." or "..".
   string name = 1 [(validate.rules).string = {
     min_len: 1
     max_bytes: 255
     not_contains: "/"
+    not_in: [
+      ".",
+      ".."
+    ]
   }];
   // Text. Never stored on PMM Server.
   string content = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
@@ -193,7 +197,7 @@ message ListRunsRequest {
   string pmm_agent_id = 1;
   // Only runs in a final state, or only runs that are not.
   optional bool final = 2;
-  // How many runs a page holds.
+  // How many runs a page holds: from 1 to 1000. Unset means 100, unless run_ids is given.
   optional int32 page_size = 3 [(validate.rules).int32 = {
     gte: 1
     lte: 1000
@@ -241,7 +245,7 @@ message GetRunLogsRequest {
   string run_id = 1 [(validate.rules).string.uuid = true];
   // The first chunk to return, counted from 0.
   uint32 offset = 2;
-  // The most chunks to return.
+  // The most chunks to return: at most 1000. 0 means 100.
   uint32 limit = 3 [(validate.rules).uint32.lte = 1000];
 }
 
@@ -287,14 +291,18 @@ message ListRunFilesResponse {
 message ReadRunFileRequest {
   // The run's id.
   string run_id = 1 [(validate.rules).string.uuid = true];
-  // The file's name, without a path.
+  // The file's name, without a path. Not "." or "..".
   string name = 2 [(validate.rules).string = {
     min_len: 1
     not_contains: "/"
+    not_in: [
+      ".",
+      ".."
+    ]
   }];
   // Where in the file to start reading.
   int64 offset = 3 [(validate.rules).int64.gte = 0];
-  // How many bytes to read: at most 2 MiB.
+  // How many bytes to read: from 1 to 2 MiB. 0 is not valid.
   int64 length = 4 [(validate.rules).int64 = {
     gte: 1
     lte: 2097152

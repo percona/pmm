@@ -60,7 +60,7 @@ GetRunLogsParams contains all the parameters to send to the API endpoint
 type GetRunLogsParams struct {
 	/* Limit.
 
-	   The most chunks to return.
+	   The most chunks to return: at most 1000. 0 means 100.
 
 	   Format: int64
 	*/

@@ -43812,7 +43812,7 @@
           {
             "type": "integer",
             "format": "int32",
-            "description": "How many runs a page holds.",
+            "description": "How many runs a page holds: from 1 to 1000. Unset means 100, unless run_ids is given.",
             "name": "page_size",
             "in": "query"
           },
@@ -44105,7 +44105,7 @@
                     "type": "object",
                     "properties": {
                       "name": {
-                        "description": "A name without a path, of at most 255 bytes.",
+                        "description": "A name without a path, of at most 255 bytes. Not \".\" or \"..\".",
                         "type": "string",
                         "x-order": 0
                       },
@@ -44742,7 +44742,7 @@
           },
           {
             "type": "string",
-            "description": "The file's name, without a path.",
+            "description": "The file's name, without a path. Not \".\" or \"..\".",
             "name": "name",
             "in": "path",
             "required": true
@@ -44757,7 +44757,7 @@
           {
             "type": "string",
             "format": "int64",
-            "description": "How many bytes to read: at most 2 MiB.",
+            "description": "How many bytes to read: from 1 to 2 MiB. 0 is not valid.",
             "name": "length",
             "in": "query"
           }
@@ -44842,7 +44842,7 @@
           {
             "type": "integer",
             "format": "int64",
-            "description": "The most chunks to return.",
+            "description": "The most chunks to return: at most 1000. 0 means 100.",
             "name": "limit",
             "in": "query"
           }

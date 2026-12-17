@@ -74,7 +74,7 @@ type ListRunsParams struct {
 
 	/* PageSize.
 
-	   How many runs a page holds.
+	   How many runs a page holds: from 1 to 1000. Unset means 100, unless run_ids is given.
 
 	   Format: int32
 	*/
