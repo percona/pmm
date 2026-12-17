@@ -53,6 +53,11 @@ export const ConnectionStringField = ({ value }: { value: string }) => (
         tabIndex={0}
         sx={{
           px: 1.5,
+          py: 0,
+          alignSelf: 'stretch',
+          alignContent: 'center',
+          border: 0,
+          borderRadius: 0,
           flex: 1,
           minWidth: 0,
           overflow: 'hidden',
