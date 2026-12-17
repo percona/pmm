@@ -12,6 +12,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-15718](https://perconadev.atlassian.net/browse/PMM-15718): The [MySQL Group Replication Summary](../reference/dashboards/dashboard-mysql-group-replication-summary.md) dashboard now shows when flow control throttles writes, how close each secondary is to the Resource Manager's lag and memory limits, when a member was expelled, and each automatic primary election. These panels need MySQL or Percona Server 9.7 or later, with the Group Replication components that the dashboard page lists.
+
 ## ✅ Fixed issues
 
 ## 🔶 Known issues
