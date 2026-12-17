@@ -15,84 +15,58 @@
 package mongolog
 
 import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	driverbson "go.mongodb.org/mongo-driver/bson"
-	"gopkg.in/mgo.v2/bson"
+	"go.mongodb.org/mongo-driver/bson"
+
+	"github.com/percona/pmm/agent/agents/mongodb/shared/report"
+	"github.com/percona/pmm/agent/utils/tests"
 )
 
-func TestQuietLogging(t *testing.T) {
-	t.Parallel()
+type discardWriter struct{}
 
-	for _, tc := range []struct {
-		name        string
-		cmdLineOpts driverbson.D
-		expected    bool
-	}{
-		{
-			name: "CommandLine",
-			cmdLineOpts: driverbson.D{
-				{Key: "argv", Value: driverbson.A{"mongod", "--quiet", "--logpath", "/var/log/mongod.log"}},
-				{Key: "parsed", Value: driverbson.D{
-					{Key: "systemLog", Value: driverbson.D{{Key: "path", Value: "/var/log/mongod.log"}, {Key: "quiet", Value: true}}},
-				}},
-			},
-			expected: true,
-		},
-		{
-			name: "ConfigFile",
-			cmdLineOpts: driverbson.D{
-				{Key: "argv", Value: driverbson.A{"mongod", "--config", "/etc/mongod.conf"}},
-				{Key: "parsed", Value: driverbson.D{
-					{Key: "config", Value: "/etc/mongod.conf"},
-					{Key: "systemLog", Value: driverbson.D{
-						{Key: "destination", Value: "file"},
-						{Key: "path", Value: "/var/log/mongod.log"},
-						{Key: "quiet", Value: true},
-					}},
-				}},
-			},
-			expected: true,
-		},
-		{
-			name: "Disabled",
-			cmdLineOpts: driverbson.D{
-				{Key: "argv", Value: driverbson.A{"mongod", "--config", "/etc/mongod.conf"}},
-				{Key: "parsed", Value: driverbson.D{
-					{Key: "systemLog", Value: driverbson.D{{Key: "path", Value: "/var/log/mongod.log"}, {Key: "quiet", Value: false}}},
-				}},
-			},
-			expected: false,
-		},
-		{
-			name: "NotSet",
-			cmdLineOpts: driverbson.D{
-				{Key: "argv", Value: driverbson.A{"mongod", "--logpath", "/var/log/mongod.log"}},
-				{Key: "parsed", Value: driverbson.D{
-					{Key: "systemLog", Value: driverbson.D{{Key: "destination", Value: "file"}, {Key: "path", Value: "/var/log/mongod.log"}}},
-				}},
-			},
-			expected: false,
-		},
-		{
-			name: "NoParsed",
-			cmdLineOpts: driverbson.D{
-				{Key: "argv", Value: driverbson.A{"mongod"}},
-			},
-			expected: false,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			raw, err := driverbson.Marshal(tc.cmdLineOpts)
-			require.NoError(t, err)
-			// getLogSettings decodes the getCmdLineOpts reply the same way.
-			var result bson.M
-			require.NoError(t, driverbson.Unmarshal(raw, &result))
+func (discardWriter) Write(*report.Report) error {
+	return nil
+}
 
-			assert.Equal(t, tc.expected, quietLogging(result))
+func TestStartWarnsOnQuiet(t *testing.T) {
+	dsn := tests.GetTestMongoDBDSN(t)
+	logFilePrefix, err := filepath.Abs("../../../../testdata/mongo")
+	require.NoError(t, err)
+	client := tests.OpenTestMongoDB(t, dsn)
+
+	setQuiet := func(ctx context.Context, quiet bool) error {
+		return client.Database("admin").RunCommand(ctx, bson.D{{Key: "setParameter", Value: 1}, {Key: "quiet", Value: quiet}}).Err()
+	}
+	t.Cleanup(func() {
+		// t.Context() is already canceled when cleanup runs.
+		ctx := context.Background()
+		assert.NoError(t, setQuiet(ctx, false))
+		assert.NoError(t, client.Disconnect(ctx))
+	})
+
+	for _, quiet := range []bool{false, true} {
+		t.Run(fmt.Sprintf("quiet=%t", quiet), func(t *testing.T) {
+			require.NoError(t, setQuiet(t.Context(), quiet))
+			logger, hook := logrustest.NewNullLogger()
+			l := New(dsn, logrus.NewEntry(logger), discardWriter{}, "test", logFilePrefix, 0)
+
+			require.NoError(t, l.Start(t.Context()))
+			l.Stop()
+
+			warned := slices.ContainsFunc(hook.AllEntries(), func(e *logrus.Entry) bool {
+				return e.Level == logrus.WarnLevel && strings.Contains(e.Message, "systemLog.quiet")
+			})
+			assert.Equal(t, quiet, warned)
 		})
 	}
 }

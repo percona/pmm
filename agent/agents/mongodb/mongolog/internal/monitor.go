@@ -146,12 +146,12 @@ func readFile(ctx context.Context, reader *filereader.ContinuousFileReader, conn
 				if connection, ok := getConnection(l.Attr, logger); ok {
 					connections.add(connection.Client, connection.User)
 				}
-				logger.Debugf("connections: %d", connections.len())
+				logger.WithField("connections", connections.len()).Debug("tracked connections")
 			case disconnectQuery:
 				if connection, ok := getConnection(l.Attr, logger); ok {
 					connections.remove(connection.Remote)
 				}
-				logger.Debugf("connections: %d", connections.len())
+				logger.WithField("connections", connections.len()).Debug("tracked connections")
 			}
 		}
 	}

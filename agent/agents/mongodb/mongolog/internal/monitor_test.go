@@ -373,6 +373,11 @@ func TestReadFileBoundsConnections(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go readFile(t.Context(), reader, connections, docsChan, doneChan, &wg, l)
+	t.Cleanup(func() {
+		close(doneChan)
+		assert.NoError(t, reader.Close())
+		wg.Wait()
+	})
 
 	users := make([]string, 0, len(expectedUsers))
 	for range expectedUsers {
@@ -383,10 +388,6 @@ func TestReadFileBoundsConnections(t *testing.T) {
 			require.FailNow(t, "timed out waiting for slow queries")
 		}
 	}
-	close(doneChan)
-	require.NoError(t, reader.Close())
-	wg.Wait()
-
 	assert.Equal(t, expectedUsers, users)
 	assert.Equal(t, limit-1, connections.len())
 }

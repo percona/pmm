@@ -22,12 +22,12 @@ const maxConnectionUsers = 100_000
 // connectionUsers maps client addresses to authenticated users, evicting the least recently used entry when full.
 type connectionUsers struct {
 	limit int
-	// order holds *connection values, most recently used first.
+	// order holds *connectionEntry values, most recently used first.
 	order   *list.List
 	entries map[string]*list.Element
 }
 
-type connection struct {
+type connectionEntry struct {
 	remote string
 	user   string
 }
@@ -43,19 +43,15 @@ func newConnectionUsers(limit int) *connectionUsers {
 // add stores the user of the connection from remote.
 func (c *connectionUsers) add(remote, user string) {
 	if e, ok := c.entries[remote]; ok {
-		if conn, ok := e.Value.(*connection); ok {
-			conn.user = user
-		}
+		e.Value.(*connectionEntry).user = user //nolint:forcetypeassert
 		c.order.MoveToFront(e)
 		return
 	}
 
 	if c.order.Len() >= c.limit {
-		if conn, ok := c.order.Remove(c.order.Back()).(*connection); ok {
-			delete(c.entries, conn.remote)
-		}
+		delete(c.entries, c.order.Remove(c.order.Back()).(*connectionEntry).remote) //nolint:forcetypeassert
 	}
-	c.entries[remote] = c.order.PushFront(&connection{remote: remote, user: user})
+	c.entries[remote] = c.order.PushFront(&connectionEntry{remote: remote, user: user})
 }
 
 // user returns the user of the connection from remote.
@@ -65,11 +61,7 @@ func (c *connectionUsers) user(remote string) (string, bool) {
 		return "", false
 	}
 	c.order.MoveToFront(e)
-	conn, ok := e.Value.(*connection)
-	if !ok {
-		return "", false
-	}
-	return conn.user, true
+	return e.Value.(*connectionEntry).user, true //nolint:forcetypeassert
 }
 
 // remove forgets the connection from remote.

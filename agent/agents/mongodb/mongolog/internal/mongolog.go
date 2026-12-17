@@ -26,6 +26,7 @@ import (
 
 	"github.com/percona/percona-toolkit/src/go/mongolib/proto"
 	"github.com/sirupsen/logrus"
+	driverbson "go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/readpref"
 	"gopkg.in/mgo.v2/bson"
@@ -91,9 +92,13 @@ func (l *Mongolog) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	logsPath, quiet, err := getLogSettings(ctx, client)
+	logsPath, err := getLogFilePath(ctx, client)
 	if err != nil {
 		return err
+	}
+	quiet, err := quietLogging(ctx, client)
+	if err != nil {
+		l.logger.Warnln(err)
 	}
 	err = client.Disconnect(ctx)
 	if err != nil {
@@ -242,31 +247,13 @@ func createSession(ctx context.Context, dsn string, agentID string) (*mongo.Clie
 	return client, nil
 }
 
-// getLogSettings returns the mongod log file path and whether mongod runs with systemLog.quiet.
-func getLogSettings(ctx context.Context, client *mongo.Client) (string, bool, error) {
+func getLogFilePath(ctx context.Context, client *mongo.Client) (string, error) {
 	var result bson.M
 	err := client.Database("admin").RunCommand(ctx, bson.M{"getCmdLineOpts": 1}).Decode(&result)
 	if err != nil {
-		return "", false, fmt.Errorf("failed to run command getCmdLineOpts %w", err)
+		return "", fmt.Errorf("failed to run command getCmdLineOpts %w", err)
 	}
 
-	logPath, err := logFilePath(result)
-	if err != nil {
-		return "", false, err
-	}
-
-	return logPath, quietLogging(result), nil
-}
-
-// quietLogging reports whether getCmdLineOpts output has systemLog.quiet set, which covers both --quiet and the config file.
-func quietLogging(result bson.M) bool {
-	parsed, _ := result["parsed"].(bson.M)
-	systemLog, _ := parsed["systemLog"].(bson.M)
-	quiet, _ := systemLog["quiet"].(bool)
-	return quiet
-}
-
-func logFilePath(result bson.M) (string, error) {
 	if parsed, ok := result["parsed"].(bson.M); ok {
 		if systemLog, ok := parsed["systemLog"].(bson.M); ok {
 			if logPath, ok := systemLog["path"].(string); ok {
@@ -286,4 +273,16 @@ func logFilePath(result bson.M) (string, error) {
 	}
 
 	return "", errors.New("no log path found, logs may go to stdout")
+}
+
+// quietLogging reports whether mongod runs with quiet, set by systemLog.quiet, --quiet or setParameter.
+func quietLogging(ctx context.Context, client *mongo.Client) (bool, error) {
+	var result struct {
+		Quiet bool `bson:"quiet"`
+	}
+	err := client.Database("admin").RunCommand(ctx, driverbson.D{{Key: "getParameter", Value: 1}, {Key: "quiet", Value: 1}}).Decode(&result)
+	if err != nil {
+		return false, fmt.Errorf("failed to run command getParameter: %w", err)
+	}
+	return result.Quiet, nil
 }
