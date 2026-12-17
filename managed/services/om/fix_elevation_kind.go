@@ -129,7 +129,7 @@ func fixElevationRule(params fixElevationParams) BlockingRule {
 			if !ok || elevation == "" {
 				continue
 			}
-			if reason := importElevationReason(elevation); reason != "" {
+			if reason := agentElevationBlockReason(elevation); reason != "" {
 				return RuleResult{Blocked: true, Reason: reason, Path: member.MemberID}
 			}
 		}

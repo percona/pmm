@@ -249,7 +249,7 @@ func TestInstallDriverBlocksWhenANodeCannotElevate(t *testing.T) {
 	require.Equal(t, string(models.OmOperationFailed), state)
 	var code string
 	require.NoError(t, db.QueryRow("SELECT error_code FROM om_operations WHERE id = $1", op.ID).Scan(&code))
-	assert.Contains(t, code, importReasonCannotElevate)
+	assert.Contains(t, code, elevationReasonCannotElevate)
 	assert.Equal(t, 0, heldLocks(t, db, op.ID))
 }
 

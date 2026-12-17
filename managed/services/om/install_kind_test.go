@@ -84,7 +84,7 @@ func TestInstallElevationRule(t *testing.T) {
 			"node-a": {factAgentElevation: elevationRoot},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 		assert.Equal(t, "node-b", result.Path)
 	})
 
@@ -94,7 +94,7 @@ func TestInstallElevationRule(t *testing.T) {
 			"node-b": {factAgentElevation: elevationNone},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 		assert.Equal(t, "node-b", result.Path)
 	})
 
@@ -103,7 +103,7 @@ func TestInstallElevationRule(t *testing.T) {
 			"node-a": {factAgentElevation: elevationNoNewPrivileges},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonNoNewPrivileges, result.Reason)
+		assert.Equal(t, elevationReasonNoNewPrivileges, result.Reason)
 	})
 
 	t.Run("blocks a limited sudo agent as not the sanctioned config", func(t *testing.T) {
@@ -111,7 +111,7 @@ func TestInstallElevationRule(t *testing.T) {
 			"node-a": {factAgentElevation: elevationSudoLimited},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonSudoLimited, result.Reason)
+		assert.Equal(t, elevationReasonSudoLimited, result.Reason)
 	})
 
 	t.Run("fails closed on an unrecognised elevation value", func(t *testing.T) {
@@ -119,7 +119,7 @@ func TestInstallElevationRule(t *testing.T) {
 			"node-a": {factAgentElevation: "something-new"},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 	})
 }
 
@@ -136,7 +136,7 @@ func TestInstallReadinessDeclaresElevationWhenNodesPresent(t *testing.T) {
 		SubjectFacts: map[string]map[string]any{"node-a": {factAgentElevation: elevationNone}},
 	})
 	assert.True(t, blocked.Blocked)
-	assert.Equal(t, importReasonCannotElevate, blocked.Reason)
+	assert.Equal(t, elevationReasonCannotElevate, blocked.Reason)
 }
 
 func TestInstallKindLocksTargetNodesExclusively(t *testing.T) {
