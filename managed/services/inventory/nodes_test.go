@@ -352,6 +352,27 @@ func TestNodes(t *testing.T) {
 		ns.grafanaClient.(*mockGrafanaClient).AssertNotCalled(t, "DeleteServiceAccount")
 	})
 
+	t.Run("RemoveDoesNotAskGrafanaAboutANodeWithAPMMToken", func(t *testing.T) {
+		_, _, ns, teardown, ctx, _ := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		addNodeResponse, err := ns.AddNode(ctx, &inventoryv1.AddNodeRequest{
+			Node: &inventoryv1.AddNodeRequest_Generic{
+				Generic: &inventoryv1.AddGenericNodeParams{NodeName: "test-bm"},
+			},
+		})
+		require.NoError(t, err)
+		nodeID := addNodeResponse.GetGeneric().NodeId
+		_, _, err = models.CreateAgentToken(ns.db.Querier, nodeID)
+		require.NoError(t, err)
+
+		// Its pmm-agent authenticates with a token PMM issued, which goes with the Node, so there is no
+		// service account to delete. The mock has no expectation, so any call fails the test.
+		warning, err := ns.Remove(ctx, nodeID, false)
+		require.NoError(t, err)
+		assert.Empty(t, warning)
+	})
+
 	t.Run("RemoveKeepsForeignServiceAccountTokens", func(t *testing.T) {
 		_, _, ns, teardown, ctx, vmdb := setup(t)
 		t.Cleanup(func() { teardown(t) })

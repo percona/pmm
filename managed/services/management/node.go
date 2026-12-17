@@ -18,6 +18,8 @@ package management
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/AlekSi/pointer"
@@ -36,27 +38,44 @@ import (
 
 // RegisterNode performs the registration of a new node.
 func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.RegisterNodeRequest) (*managementv1.RegisterNodeResponse, error) { //nolint:gocognit
+	// Re-registering cascades to everything on the existing Node, so an enrollment token may only add Nodes.
+	_, enrolling := enrollmentTokenFromContext(ctx)
+	if enrolling && req.Reregister {
+		return nil, status.Error(codes.PermissionDenied, "An enrollment token may not re-register an existing Node.")
+	}
+
 	res := &managementv1.RegisterNodeResponse{}
 
-	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		// Re-registration replaces the Node, taking its Services along. A protected Node's pmm-agent
-		// is not connected when its own pod registers again, which is how the chart recovers a pod
-		// that lost its volume, so only replacing a live one is rejected.
-		replace := func(node *models.Node) error {
-			err := services.CheckNodeRemovable(tx.Querier, s.r, node, s.protectedNodePrefixes)
-			if err != nil {
-				return err
-			}
-			return models.RemoveNode(tx.Querier, node.NodeID, models.RemoveCascade)
+	// The Nodes this registration replaces whose pmm-agents authenticate with a Grafana service account.
+	var serviceAccounts []string
+	// Re-registration replaces the Node, taking its Services along. A protected Node's pmm-agent
+	// is not connected when its own pod registers again, which is how the chart recovers a pod
+	// that lost its volume, so only replacing a live one is rejected.
+	replace := func(q *reform.Querier, node *models.Node) error {
+		err := services.CheckNodeRemovable(q, s.r, node, s.protectedNodePrefixes)
+		if err != nil {
+			return err
 		}
 
+		hasServiceAccount, err := services.HasServiceAccount(q, node)
+		if err != nil {
+			return err
+		}
+		if hasServiceAccount {
+			serviceAccounts = append(serviceAccounts, node.NodeName)
+		}
+
+		return models.RemoveNode(q, node.NodeID, models.RemoveCascade)
+	}
+
+	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		node, err := models.FindNodeByName(tx.Querier, req.NodeName)
 		switch status.Code(err) { //nolint:exhaustive
 		case codes.OK:
 			if !req.Reregister {
 				return status.Errorf(codes.AlreadyExists, "Node with name %s already exists.", req.NodeName)
 			}
-			err = replace(node)
+			err = replace(tx.Querier, node)
 		case codes.NotFound:
 			err = nil
 		}
@@ -72,7 +91,7 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			if !req.Reregister {
 				return err
 			}
-			err = replace(node)
+			err = replace(tx.Querier, node)
 		}
 		if err != nil {
 			return err
@@ -129,30 +148,39 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			return err
 		}
 
-		// Inside the transaction, so that a registration Grafana cannot complete registers nothing. A Node
-		// which keeps the name while the account its pmm-agent authenticates with was never created is one
-		// nothing can take back: pmm-agent stores no ID until the registration succeeds, so it registers
-		// again on every start, and every attempt meets the name the failed one left behind.
-		authHeaders, _ := auth.GetHeadersFromContext(ctx)
-		token := auth.GetTokenFromHeaders(authHeaders)
-		if token != "" {
-			res.Token = token
-			return nil
+		// Issued in the transaction, so a failed registration leaves no Node to block the retry, and an
+		// enrollment token's use counts only when registration succeeds.
+		err = s.useEnrollmentToken(ctx, tx.Querier)
+		if err != nil {
+			return err
 		}
 
-		_, res.Token, err = services.CreateNodeServiceAccount(ctx, s.grafanaClient, req.NodeName, req.Reregister)
-
+		_, res.Token, err = models.CreateAgentToken(tx.Querier, node.NodeID)
 		return err
 	})
 	if e != nil {
 		return nil, e
 	}
 
+	warnings := make([]string, 0, len(serviceAccounts))
+	for _, nodeName := range serviceAccounts {
+		warning := services.RemoveNodeServiceAccount(ctx, s.grafanaClient, nodeName)
+		if warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+	res.Warning = strings.Join(warnings, " ")
+
 	return res, nil
 }
 
 // UnregisterNode unregisters the node.
 func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv1.UnregisterNodeRequest) (*managementv1.UnregisterNodeResponse, error) {
+	err := auth.CheckNodeScope(ctx, req.NodeId)
+	if err != nil {
+		return nil, err
+	}
+
 	idsToKick := make(map[string]struct{})
 	idsToSetState := make(map[string]struct{})
 
@@ -161,6 +189,7 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 		return nil, err
 	}
 
+	var hasServiceAccount bool
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		err := services.CheckNodeRemovable(tx.Querier, s.r, node, s.protectedNodePrefixes)
 		if err != nil {
@@ -197,6 +226,12 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 				idsToSetState[a.AgentID] = struct{}{}
 			}
 		}
+
+		hasServiceAccount, err = services.HasServiceAccount(tx.Querier, node)
+		if err != nil {
+			return err
+		}
+
 		return models.RemoveNode(tx.Querier, node.NodeID, mode)
 	})
 	if e != nil {
@@ -215,25 +250,12 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 		s.vmdb.RequestConfigurationUpdate()
 	}
 
-	// pmm-agent authenticates with a token of the Grafana service account named after the Node. Drop the
-	// account, so that the token does not outlive the Node. The removal is already committed here, so a
-	// client which gave up on the request must not leave the account behind.
-	//
-	// req.Force is deliberately not passed on: here it means "unregister the Node with everything on it",
-	// while DeleteServiceAccount reads it as "delete the account even when it holds tokens nobody here
-	// created". Decommissioning a host is not a licence to drop someone else's credentials. Grafana keeps
-	// such an account, deletes only pmm-agent's own token, and says so in the warning returned below.
-	warning, err := services.RemoveNodeServiceAccount(context.WithoutCancel(ctx), s.grafanaClient, node.NodeName, false)
-	if err != nil {
-		// TODO: need to pass the logger to the service
-		// s.l.WithError(err).Error("deleting service account")
-		return &managementv1.UnregisterNodeResponse{ //nolint:nilerr
-			Warning: err.Error(),
-		}, nil
+	if !hasServiceAccount {
+		return &managementv1.UnregisterNodeResponse{}, nil
 	}
 
 	return &managementv1.UnregisterNodeResponse{
-		Warning: warning,
+		Warning: services.RemoveNodeServiceAccount(ctx, s.grafanaClient, node.NodeName),
 	}, nil
 }
 
@@ -257,6 +279,11 @@ func (s *ManagementService) ListNodes(ctx context.Context, req *managementv1.Lis
 		nodes, err = models.FindNodes(tx.Querier, filters)
 		if err != nil {
 			return err
+		}
+
+		// A node's own token only sees its own node.
+		if scoped, ok := auth.NodeScope(ctx); ok {
+			nodes = slices.DeleteFunc(nodes, func(n *models.Node) bool { return n.NodeID != scoped })
 		}
 
 		agentFilters := models.AgentFilters{}
@@ -398,6 +425,11 @@ const nodeUpQuery = `up{job=~".*_hr$",node_id=%q}`
 
 // GetNode returns a single Node by ID.
 func (s *ManagementService) GetNode(ctx context.Context, req *managementv1.GetNodeRequest) (*managementv1.GetNodeResponse, error) {
+	err := auth.CheckNodeScope(ctx, req.NodeId)
+	if err != nil {
+		return nil, err
+	}
+
 	node, err := models.FindNodeByID(s.db.Querier, req.NodeId)
 	if err != nil {
 		return nil, err
@@ -534,4 +566,31 @@ func (s *ManagementService) nodeHasConnectedPMMAgent(agents []*models.Agent, nod
 		}
 	}
 	return false
+}
+
+// enrollmentTokenFromContext returns the caller's enrollment token, and whether they used
+// one at all. Callers authenticated any other way get false.
+func enrollmentTokenFromContext(ctx context.Context) (string, bool) {
+	authHeaders, err := auth.GetHeadersFromContext(ctx)
+	if err != nil {
+		return "", false
+	}
+
+	token := auth.GetTokenFromHeaders(authHeaders)
+	if !models.IsEnrollmentToken(token) {
+		return "", false
+	}
+
+	return token, true
+}
+
+// useEnrollmentToken records a use when the caller enrolled with an enrollment token.
+// Callers authenticated any other way are unaffected.
+func (s *ManagementService) useEnrollmentToken(ctx context.Context, q *reform.Querier) error {
+	token, ok := enrollmentTokenFromContext(ctx)
+	if !ok {
+		return nil
+	}
+
+	return models.UseEnrollmentToken(q, token)
 }

@@ -1098,7 +1098,7 @@ var File_management_v1_service_proto protoreflect.FileDescriptor
 
 const file_management_v1_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1bmanagement/v1/service.proto\x12\rmanagement.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1binventory/v1/services.proto\x1a\x19management/v1/agent.proto\x1a\x1emanagement/v1/annotation.proto\x1a\x19management/v1/azure.proto\x1a\x1cmanagement/v1/external.proto\x1a\x1bmanagement/v1/haproxy.proto\x1a\x1bmanagement/v1/mongodb.proto\x1a\x19management/v1/mysql.proto\x1a\x18management/v1/node.proto\x1a\x1emanagement/v1/postgresql.proto\x1a\x1cmanagement/v1/proxysql.proto\x1a\x17management/v1/rds.proto\x1a\x1amanagement/v1/valkey.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x17validate/validate.proto\"\xb8\x04\n" +
+	"\x1bmanagement/v1/service.proto\x12\rmanagement.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1binventory/v1/services.proto\x1a\x19management/v1/agent.proto\x1a\x1emanagement/v1/annotation.proto\x1a\x19management/v1/azure.proto\x1a\x1emanagement/v1/enrollment.proto\x1a\x1cmanagement/v1/external.proto\x1a\x1bmanagement/v1/haproxy.proto\x1a\x1bmanagement/v1/mongodb.proto\x1a\x19management/v1/mysql.proto\x1a\x18management/v1/node.proto\x1a\x1emanagement/v1/postgresql.proto\x1a\x1cmanagement/v1/proxysql.proto\x1a\x17management/v1/rds.proto\x1a\x1amanagement/v1/valkey.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x17validate/validate.proto\"\xb8\x04\n" +
 	"\x11AddServiceRequest\x12<\n" +
 	"\x05mysql\x18\x01 \x01(\v2$.management.v1.AddMySQLServiceParamsH\x00R\x05mysql\x12B\n" +
 	"\amongodb\x18\x02 \x01(\v2&.management.v1.AddMongoDBServiceParamsH\x00R\amongodb\x12K\n" +
@@ -1183,7 +1183,7 @@ const file_management_v1_service_proto_rawDesc = "" +
 	"\fservice_type\x18\x02 \x01(\x0e2\x19.inventory.v1.ServiceTypeR\vserviceType\x12%\n" +
 	"\x0eexternal_group\x18\x03 \x01(\tR\rexternalGroup\"S\n" +
 	"\x14ListServicesResponse\x12;\n" +
-	"\bservices\x18\x01 \x03(\v2\x1f.management.v1.UniversalServiceR\bservices2\xc8\x16\n" +
+	"\bservices\x18\x01 \x03(\v2\x1f.management.v1.UniversalServiceR\bservices2\x99\x1d\n" +
 	"\x11ManagementService\x12\xac\x01\n" +
 	"\rAddAnnotation\x12#.management.v1.AddAnnotationRequest\x1a$.management.v1.AddAnnotationResponse\"P\x92A(\x12\x11Add an Annotation\x1a\x13Adds an annotation.\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/v1/management/annotations\x12\x9b\x01\n" +
 	"\n" +
@@ -1201,7 +1201,10 @@ const file_management_v1_service_proto_rawDesc = "" +
 	"\x15DiscoverAzureDatabase\x12+.management.v1.DiscoverAzureDatabaseRequest\x1a,.management.v1.DiscoverAzureDatabaseResponse\"\x9a\x01\x92Ag\x12\x17Discover Azure Database\x1aLDiscovers Azure Database for MySQL, MariaDB and PostgreSQL Server instances.\x82\xd3\xe4\x93\x02*:\x01*\"%/v1/management/services:discoverAzure\x12\xc6\x01\n" +
 	"\x10AddAzureDatabase\x12&.management.v1.AddAzureDatabaseRequest\x1a'.management.v1.AddAzureDatabaseResponse\"a\x92A6\x12\x12Add Azure Database\x1a Adds an Azure Database instance.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/management/services/azure\x12\xc7\x01\n" +
 	"\rRemoveService\x12#.management.v1.RemoveServiceRequest\x1a$.management.v1.RemoveServiceResponse\"k\x92A<\x12\x10Remove a Service\x1a(Removes a Service along with its Agents.\x82\xd3\xe4\x93\x02&*$/v1/management/services/{service_id}\x12\xa3\x03\n" +
-	"\rUpdateService\x12#.management.v1.UpdateServiceRequest\x1a$.management.v1.UpdateServiceResponse\"\xc6\x02\x92A\x93\x02\x12\x10Update a Service\x1a\xfe\x01Changes the settings of a Service and its Agents in place. Only the fields that are set are changed. The Service and the Agents that stay keep their IDs; QAN Agents that the change turns off are removed, and the ones it turns on are created with new IDs.\x82\xd3\xe4\x93\x02):\x01*\x1a$/v1/management/services/{service_id}B\xad\x01\n" +
+	"\rUpdateService\x12#.management.v1.UpdateServiceRequest\x1a$.management.v1.UpdateServiceResponse\"\xc6\x02\x92A\x93\x02\x12\x10Update a Service\x1a\xfe\x01Changes the settings of a Service and its Agents in place. Only the fields that are set are changed. The Service and the Agents that stay keep their IDs; QAN Agents that the change turns off are removed, and the ones it turns on are created with new IDs.\x82\xd3\xe4\x93\x02):\x01*\x1a$/v1/management/services/{service_id}\x12\xbf\x02\n" +
+	"\x15CreateEnrollmentToken\x12+.management.v1.CreateEnrollmentTokenRequest\x1a,.management.v1.CreateEnrollmentTokenResponse\"\xca\x01\x92A\x9c\x01\x12\x1aCreate an enrollment token\x1a~Mints a token that authorizes enrolling Nodes and nothing else. The token is returned once and cannot be retrieved afterwards.\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/management/enrollmentTokens\x12\x82\x02\n" +
+	"\x14ListEnrollmentTokens\x12*.management.v1.ListEnrollmentTokensRequest\x1a+.management.v1.ListEnrollmentTokensResponse\"\x90\x01\x92Af\x12\x16List enrollment tokens\x1aLLists enrollment tokens. Token values are not stored and are never returned.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/management/enrollmentTokens\x12\x87\x02\n" +
+	"\x15DeleteEnrollmentToken\x12+.management.v1.DeleteEnrollmentTokenRequest\x1a,.management.v1.DeleteEnrollmentTokenResponse\"\x92\x01\x92A[\x12\x1aRevoke an enrollment token\x1a=Revokes an enrollment token so it can no longer enroll Nodes.\x82\xd3\xe4\x93\x02.*,/v1/management/enrollmentTokens/{token_hash}B\xad\x01\n" +
 	"\x11com.management.v1B\fServiceProtoP\x01Z5github.com/percona/pmm/api/management/v1;managementv1\xa2\x02\x03MXX\xaa\x02\rManagement.V1\xca\x02\rManagement\\V1\xe2\x02\x19Management\\V1\\GPBMetadata\xea\x02\x0eManagement::V1b\x06proto3"
 
 var (
@@ -1267,16 +1270,22 @@ var (
 		(*DiscoverRDSRequest)(nil),            // 44: management.v1.DiscoverRDSRequest
 		(*DiscoverAzureDatabaseRequest)(nil),  // 45: management.v1.DiscoverAzureDatabaseRequest
 		(*AddAzureDatabaseRequest)(nil),       // 46: management.v1.AddAzureDatabaseRequest
-		(*AddAnnotationResponse)(nil),         // 47: management.v1.AddAnnotationResponse
-		(*ListAgentsResponse)(nil),            // 48: management.v1.ListAgentsResponse
-		(*ListAgentVersionsResponse)(nil),     // 49: management.v1.ListAgentVersionsResponse
-		(*RegisterNodeResponse)(nil),          // 50: management.v1.RegisterNodeResponse
-		(*UnregisterNodeResponse)(nil),        // 51: management.v1.UnregisterNodeResponse
-		(*ListNodesResponse)(nil),             // 52: management.v1.ListNodesResponse
-		(*GetNodeResponse)(nil),               // 53: management.v1.GetNodeResponse
-		(*DiscoverRDSResponse)(nil),           // 54: management.v1.DiscoverRDSResponse
-		(*DiscoverAzureDatabaseResponse)(nil), // 55: management.v1.DiscoverAzureDatabaseResponse
-		(*AddAzureDatabaseResponse)(nil),      // 56: management.v1.AddAzureDatabaseResponse
+		(*CreateEnrollmentTokenRequest)(nil),  // 47: management.v1.CreateEnrollmentTokenRequest
+		(*ListEnrollmentTokensRequest)(nil),   // 48: management.v1.ListEnrollmentTokensRequest
+		(*DeleteEnrollmentTokenRequest)(nil),  // 49: management.v1.DeleteEnrollmentTokenRequest
+		(*AddAnnotationResponse)(nil),         // 50: management.v1.AddAnnotationResponse
+		(*ListAgentsResponse)(nil),            // 51: management.v1.ListAgentsResponse
+		(*ListAgentVersionsResponse)(nil),     // 52: management.v1.ListAgentVersionsResponse
+		(*RegisterNodeResponse)(nil),          // 53: management.v1.RegisterNodeResponse
+		(*UnregisterNodeResponse)(nil),        // 54: management.v1.UnregisterNodeResponse
+		(*ListNodesResponse)(nil),             // 55: management.v1.ListNodesResponse
+		(*GetNodeResponse)(nil),               // 56: management.v1.GetNodeResponse
+		(*DiscoverRDSResponse)(nil),           // 57: management.v1.DiscoverRDSResponse
+		(*DiscoverAzureDatabaseResponse)(nil), // 58: management.v1.DiscoverAzureDatabaseResponse
+		(*AddAzureDatabaseResponse)(nil),      // 59: management.v1.AddAzureDatabaseResponse
+		(*CreateEnrollmentTokenResponse)(nil), // 60: management.v1.CreateEnrollmentTokenResponse
+		(*ListEnrollmentTokensResponse)(nil),  // 61: management.v1.ListEnrollmentTokensResponse
+		(*DeleteEnrollmentTokenResponse)(nil), // 62: management.v1.DeleteEnrollmentTokenResponse
 	}
 )
 
@@ -1328,22 +1337,28 @@ var file_management_v1_service_proto_depIdxs = []int32{
 	46, // 44: management.v1.ManagementService.AddAzureDatabase:input_type -> management.v1.AddAzureDatabaseRequest
 	3,  // 45: management.v1.ManagementService.RemoveService:input_type -> management.v1.RemoveServiceRequest
 	5,  // 46: management.v1.ManagementService.UpdateService:input_type -> management.v1.UpdateServiceRequest
-	47, // 47: management.v1.ManagementService.AddAnnotation:output_type -> management.v1.AddAnnotationResponse
-	48, // 48: management.v1.ManagementService.ListAgents:output_type -> management.v1.ListAgentsResponse
-	49, // 49: management.v1.ManagementService.ListAgentVersions:output_type -> management.v1.ListAgentVersionsResponse
-	50, // 50: management.v1.ManagementService.RegisterNode:output_type -> management.v1.RegisterNodeResponse
-	51, // 51: management.v1.ManagementService.UnregisterNode:output_type -> management.v1.UnregisterNodeResponse
-	52, // 52: management.v1.ManagementService.ListNodes:output_type -> management.v1.ListNodesResponse
-	53, // 53: management.v1.ManagementService.GetNode:output_type -> management.v1.GetNodeResponse
-	2,  // 54: management.v1.ManagementService.AddService:output_type -> management.v1.AddServiceResponse
-	9,  // 55: management.v1.ManagementService.ListServices:output_type -> management.v1.ListServicesResponse
-	54, // 56: management.v1.ManagementService.DiscoverRDS:output_type -> management.v1.DiscoverRDSResponse
-	55, // 57: management.v1.ManagementService.DiscoverAzureDatabase:output_type -> management.v1.DiscoverAzureDatabaseResponse
-	56, // 58: management.v1.ManagementService.AddAzureDatabase:output_type -> management.v1.AddAzureDatabaseResponse
-	4,  // 59: management.v1.ManagementService.RemoveService:output_type -> management.v1.RemoveServiceResponse
-	6,  // 60: management.v1.ManagementService.UpdateService:output_type -> management.v1.UpdateServiceResponse
-	47, // [47:61] is the sub-list for method output_type
-	33, // [33:47] is the sub-list for method input_type
+	47, // 47: management.v1.ManagementService.CreateEnrollmentToken:input_type -> management.v1.CreateEnrollmentTokenRequest
+	48, // 48: management.v1.ManagementService.ListEnrollmentTokens:input_type -> management.v1.ListEnrollmentTokensRequest
+	49, // 49: management.v1.ManagementService.DeleteEnrollmentToken:input_type -> management.v1.DeleteEnrollmentTokenRequest
+	50, // 50: management.v1.ManagementService.AddAnnotation:output_type -> management.v1.AddAnnotationResponse
+	51, // 51: management.v1.ManagementService.ListAgents:output_type -> management.v1.ListAgentsResponse
+	52, // 52: management.v1.ManagementService.ListAgentVersions:output_type -> management.v1.ListAgentVersionsResponse
+	53, // 53: management.v1.ManagementService.RegisterNode:output_type -> management.v1.RegisterNodeResponse
+	54, // 54: management.v1.ManagementService.UnregisterNode:output_type -> management.v1.UnregisterNodeResponse
+	55, // 55: management.v1.ManagementService.ListNodes:output_type -> management.v1.ListNodesResponse
+	56, // 56: management.v1.ManagementService.GetNode:output_type -> management.v1.GetNodeResponse
+	2,  // 57: management.v1.ManagementService.AddService:output_type -> management.v1.AddServiceResponse
+	9,  // 58: management.v1.ManagementService.ListServices:output_type -> management.v1.ListServicesResponse
+	57, // 59: management.v1.ManagementService.DiscoverRDS:output_type -> management.v1.DiscoverRDSResponse
+	58, // 60: management.v1.ManagementService.DiscoverAzureDatabase:output_type -> management.v1.DiscoverAzureDatabaseResponse
+	59, // 61: management.v1.ManagementService.AddAzureDatabase:output_type -> management.v1.AddAzureDatabaseResponse
+	4,  // 62: management.v1.ManagementService.RemoveService:output_type -> management.v1.RemoveServiceResponse
+	6,  // 63: management.v1.ManagementService.UpdateService:output_type -> management.v1.UpdateServiceResponse
+	60, // 64: management.v1.ManagementService.CreateEnrollmentToken:output_type -> management.v1.CreateEnrollmentTokenResponse
+	61, // 65: management.v1.ManagementService.ListEnrollmentTokens:output_type -> management.v1.ListEnrollmentTokensResponse
+	62, // 66: management.v1.ManagementService.DeleteEnrollmentToken:output_type -> management.v1.DeleteEnrollmentTokenResponse
+	50, // [50:67] is the sub-list for method output_type
+	33, // [33:50] is the sub-list for method input_type
 	33, // [33:33] is the sub-list for extension type_name
 	33, // [33:33] is the sub-list for extension extendee
 	0,  // [0:33] is the sub-list for field type_name
@@ -1357,6 +1372,7 @@ func file_management_v1_service_proto_init() {
 	file_management_v1_agent_proto_init()
 	file_management_v1_annotation_proto_init()
 	file_management_v1_azure_proto_init()
+	file_management_v1_enrollment_proto_init()
 	file_management_v1_external_proto_init()
 	file_management_v1_haproxy_proto_init()
 	file_management_v1_mongodb_proto_init()

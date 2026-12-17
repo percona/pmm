@@ -30,6 +30,7 @@ import (
 
 	managementv1 "github.com/percona/pmm/api/management/v1"
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/utils/auth"
 	"github.com/percona/pmm/managed/utils/testdb"
 	"github.com/percona/pmm/managed/utils/tests"
 	"github.com/percona/pmm/utils/logger"
@@ -273,5 +274,31 @@ func TestAnnotations(t *testing.T) {
 			ServiceNames: []string{"service-test", "no-service"},
 		})
 		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name "no-service" not found.`), err)
+	})
+
+	t.Run("Node token on its own node", func(t *testing.T) {
+		ctx, s, db, _, teardown := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
+			NodeName: "node-test",
+		})
+		require.NoError(t, err)
+
+		_, err = models.AddNewService(db.Querier, models.MySQLServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "service-test",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(3306)),
+		})
+		require.NoError(t, err)
+
+		_, err = s.AddAnnotation(auth.WithNodeScope(ctx, node.NodeID), &managementv1.AddAnnotationRequest{
+			Text:         "Some text",
+			ServiceNames: []string{"service-test"},
+			NodeName:     "node-test",
+		})
+		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "Node tokens can't add annotations yet. "+
+			"Use the credentials of a user with the Admin role, for example in pmm-admin's --server-url flag."), err)
 	})
 }

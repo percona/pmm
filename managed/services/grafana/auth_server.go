@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -39,9 +40,13 @@ import (
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/utils/auth"
 )
 
 const (
+	// The one operation an enrollment token authorizes.
+	registerNodePath = "/v1/management/nodes"
+
 	connectionEndpointV2 = "/agent.Agent/Connect"
 	connectionEndpoint   = "/agent.v1.AgentService/Connect"
 	rtaCollectEndpoint   = "/realtimeanalytics.v1.CollectorService/Collect"
@@ -152,6 +157,36 @@ var rules = map[string]role{
 	// "/auth_request"  has auth_request disabled in nginx config
 
 	// "/" is a special case in this code
+}
+
+// boundGrant is one operation a node's own token may perform: an empty method matches any method,
+// and a path ending in "/" matches by prefix.
+type boundGrant struct {
+	method string
+	path   string
+}
+
+// boundGrants is everything a PMM-issued node token may do; whatever isn't listed stays denied.
+var boundGrants = []boundGrant{
+	// The pmm-agent daemon.
+	{"", connectionEndpointV2},
+	{"", connectionEndpoint},
+	{"", rtaCollectEndpoint},
+	{http.MethodPost, "/victoriametrics/api/v1/write"},
+
+	// The operations pmm-admin performs for its node. RegisterNode is absent: creating a node takes
+	// Grafana Org Admin or an enrollment token.
+	{http.MethodDelete, "/v1/management/nodes/"},
+	{http.MethodGet, "/v1/management/nodes"},
+	{http.MethodGet, "/v1/management/nodes/"},
+	{http.MethodGet, "/v1/management/agents"},
+	{http.MethodGet, "/v1/management/agents/"},
+	{http.MethodPost, "/v1/management/services"},
+	{http.MethodGet, "/v1/management/services"},
+	{http.MethodPut, "/v1/management/services/"},
+	{http.MethodDelete, "/v1/management/services/"},
+	{http.MethodPost, "/v1/management/annotations"},
+	{"", "/v1/inventory/"},
 }
 
 // methodRules maps "METHOD url-prefix" to the minimal role. Entries take precedence
@@ -659,16 +694,32 @@ func resolveRule(method, cleanedPath string, l *logrus.Entry) (role, string) {
 	}
 }
 
+// isLocalAgentConnection reports whether the caller is PMM Server's own pmm-agent, which holds no
+// credentials, judged by X-Real-IP since every auth_request subrequest comes from nginx on loopback.
 func isLocalAgentConnection(req *http.Request) bool {
-	ip, _, _ := strings.Cut(req.RemoteAddr, ":")
-	// pmmAgent := req.Header.Get("Pmm-Agent-Id")
 	path := req.Header.Get("X-Original-Uri")
-	if ip == "127.0.0.1" &&
-		(path == connectionEndpoint || path == rtaCollectEndpoint) {
-		return true
+	if path != connectionEndpoint && path != rtaCollectEndpoint {
+		return false
 	}
 
-	return false
+	return isLoopback(req.Header.Get("X-Real-IP"))
+}
+
+func isLoopback(addr string) bool {
+	if addr == "" {
+		return false
+	}
+
+	// Tolerate a port and IPv6 brackets, since what nginx sets is not guaranteed to be bare.
+	host, _, err := net.SplitHostPort(addr)
+	if err == nil {
+		addr = host
+	}
+	addr = strings.Trim(addr, "[]")
+
+	ip := net.ParseIP(addr)
+
+	return ip != nil && ip.IsLoopback()
 }
 
 // authenticate checks if user has access to a specific path, given as the unescaped
@@ -685,6 +736,29 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 	if minRole == none {
 		l.Debugf("Minimal required role is %s, granting access without checking Grafana.", minRole)
 		return nil, nil, nil
+	}
+
+	// An enrollment token authorizes creating a node and nothing else. It is what lets an
+	// operator add hosts without holding Grafana Org Admin.
+	if s.authenticateEnrollmentToken(req, l) {
+		if req.Method == http.MethodPost && cleanedPath == registerNodePath {
+			l.Debugf("Enrollment token, granting node registration.")
+			return &authUser{role: none}, nil, nil
+		}
+
+		l.Warnf("Enrollment token may only register a node, denying access.")
+		return nil, nil, &authError{code: codes.PermissionDenied, message: "Access denied"}
+	}
+
+	// PMM-issued tokens never reach Grafana, so agents keep working while Grafana is down.
+	if user, ok := s.authenticateAgentToken(req, l); ok {
+		if isGrantedByBinding(req.Method, cleanedPath) {
+			l.WithField("node_id", user.nodeID).Debugf("Agent token, granting access.")
+			return user, nil, nil
+		}
+
+		l.Warnf("Agent token may not call this path, denying access.")
+		return nil, nil, &authError{code: codes.PermissionDenied, message: "Access denied"}
 	}
 
 	var user *authUser
@@ -725,6 +799,77 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 
 	l.Warnf("Minimal required role is %s, denying access.", minRole)
 	return nil, newCookies, &authError{code: codes.PermissionDenied, message: "Access denied"}
+}
+
+// authenticateAgentToken resolves a PMM-issued agent token to its node; false sends the request
+// on to the Grafana path, which refuses an unknown PMM token too.
+func (s *AuthServer) authenticateAgentToken(req *http.Request, l *logrus.Entry) (*authUser, bool) {
+	if s.db == nil {
+		return nil, false
+	}
+
+	token := auth.GetTokenFromHeaders(s.authHeaders(req))
+	if !models.IsAgentToken(token) {
+		return nil, false
+	}
+
+	nodeID, err := models.FindNodeIDByAgentToken(s.db.Querier, token)
+	if err != nil {
+		if !errors.Is(err, models.ErrInvalidAgentToken) {
+			l.Warnf("Failed to look up agent token: %s", err)
+		}
+		return nil, false
+	}
+
+	return &authUser{role: none, nodeID: nodeID}, true
+}
+
+// authenticateEnrollmentToken reports whether the request carries a usable enrollment token;
+// registration counts the use, in its own transaction.
+func (s *AuthServer) authenticateEnrollmentToken(req *http.Request, l *logrus.Entry) bool {
+	if s.db == nil {
+		return false
+	}
+
+	token := auth.GetTokenFromHeaders(s.authHeaders(req))
+	if !models.IsEnrollmentToken(token) {
+		return false
+	}
+
+	row, err := models.FindEnrollmentToken(s.db.Querier, token)
+	if err != nil {
+		if !errors.Is(err, models.ErrInvalidEnrollmentToken) {
+			l.Warnf("Failed to look up enrollment token: %s", err)
+		}
+		return false
+	}
+
+	if !row.Usable() {
+		l.Warnf("Enrollment token is expired or exhausted.")
+		return false
+	}
+
+	return true
+}
+
+// isGrantedByBinding reports whether a node's own token may perform this operation.
+func isGrantedByBinding(method, cleanedPath string) bool {
+	for _, g := range boundGrants {
+		if g.method != "" && g.method != method {
+			continue
+		}
+		if strings.HasSuffix(g.path, "/") {
+			if strings.HasPrefix(cleanedPath, g.path) {
+				return true
+			}
+			continue
+		}
+		if cleanedPath == g.path {
+			return true
+		}
+	}
+
+	return false
 }
 
 // cleanPath returns the unescaped, normalized path of the original URI, without its query
@@ -788,6 +933,31 @@ func (s *AuthServer) getAuthUser(ctx context.Context, req *http.Request, l *logr
 	}
 
 	return s.retrieveRole(ctx, hash, authHeaders, l)
+}
+
+// BoundNodeID returns the node whose PMM-issued token the caller presented, or an empty string
+// for every other caller. Handlers use it to confine a node's own token to that node.
+func (s *AuthServer) BoundNodeID(ctx context.Context) string {
+	if s.db == nil {
+		return ""
+	}
+
+	authHeaders, err := auth.GetHeadersFromContext(ctx)
+	if err != nil {
+		return ""
+	}
+
+	token := auth.GetTokenFromHeaders(authHeaders)
+	if !models.IsAgentToken(token) {
+		return ""
+	}
+
+	nodeID, err := models.FindNodeIDByAgentToken(s.db.Querier, token)
+	if err != nil {
+		return ""
+	}
+
+	return nodeID
 }
 
 func (s *AuthServer) authHeaders(req *http.Request) http.Header {

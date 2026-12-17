@@ -87,6 +87,8 @@ Choose your deployment approach:
         --from-literal=PMM_AGENT_SERVER_PASSWORD=admin
         ```
 
+        To register without an admin account, store `service_token` as the username and an [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) as the password instead. Each pod uses it only on its first start, to register its Node.
+
     3. Create `pmm-client.yaml` to define the StatefulSet and its volume. Replace `X.X.X.X:443` with [the address of your PMM Server](#configure-the-pmm-server-address):
 
         ```yaml
@@ -195,14 +197,9 @@ Choose your deployment approach:
     !!! hint alert-success "Adding services automatically"
         You can set the container environment variable `PMM_AGENT_PRERUN_SCRIPT` to a shell script to automatically add services to PMM for monitoring. Because this deployment keeps the Services you add, a prerun script is only needed if you would rather declare them in the manifest than add them once. The script runs on every start of the pod, after setup. `pmm-admin add` reports a Service which exists already as an error, and a failing script stops the container, so make the script tolerate the Services it added on an earlier start, for example by appending `|| true` to each command.
 
-    !!! caution alert alert-warning "Recovering a Node after losing the volume"
-        If the volume is deleted while the Node still exists in PMM, the Client cannot register that
-        Node name again and the pod fails to start. Add `PMM_AGENT_SETUP_FORCE=1` to the `env`
-        section for one start to take the name over. PMM Server then removes the old Node together
-        with every Service on it, so remove the variable again afterwards.
-
-
 === "Deploy PMM Client as a Sidecar container"
+    Deploy the database as a StatefulSet with PMM Client in the same pod. The pod keeps its name when it restarts, and the PMM Client volume preserves the identity PMM Server issued to the agent, so the Node and its Services survive restarts and image upgrades.
+
     Follow these steps to deploy PMM Client as a sidecar alongside MySQL using `kubectl`:
     {.power-number}
 
@@ -213,48 +210,7 @@ Choose your deployment approach:
         kubectl config set-context --current --namespace=pmm-client-test
         ```
 
-    2. Create `mysql-pmm-client-volume.yaml` to define persistent storage for MySQL data between pod restarts:
-
-        The PMM Client sidecar deliberately gets no volume of its own. It keeps its configuration in
-        the container, registers with `PMM_AGENT_SETUP_FORCE=1` and re-adds the database service from
-        `PMM_AGENT_PRERUN_SCRIPT` on every start, so it rebuilds its state instead of persisting it.
-
-        ```yaml
-        apiVersion: v1
-        kind: PersistentVolume
-        metadata:
-          name: mysql-pv-volume
-          labels:
-            type: local
-        spec:
-          storageClassName: manual
-          capacity:
-            storage: 20Gi
-          accessModes:
-            - ReadWriteOnce
-          hostPath:
-            path: "/mnt/data/mysql"
-        ---
-        apiVersion: v1
-        kind: PersistentVolumeClaim
-        metadata:
-          name: mysql-pv-claim
-        spec:
-          storageClassName: manual
-          accessModes:
-            - ReadWriteOnce
-          resources:
-            requests:
-              storage: 20Gi
-        ```
-
-    3. Create the resources defined in `mysql-pmm-client-volume.yaml`
-
-        ```sh
-        kubectl apply -f mysql-pmm-client-volume.yaml
-        ```
-
-    4. Create a Secret to store the credentials for PMM Server authentication. Update `PMM_AGENT_SERVER_PASSWORD` value if you changed the default `admin` password during setup:
+    2. Create a Secret to store the credentials for PMM Server authentication. Update `PMM_AGENT_SERVER_PASSWORD` value if you changed the default `admin` password during setup:
 
         ```sh
         kubectl create secret generic pmm-secret \
@@ -262,35 +218,41 @@ Choose your deployment approach:
          --from-literal=PMM_AGENT_SERVER_PASSWORD=admin
         ```
 
-    5. Create a Secret to store the MySQL root password:
+        To register without an admin account, store `service_token` as the username and an [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) as the password instead. Each pod uses it only on its first start, to register its Node.
+
+    3. Create a Secret to store the MySQL root password:
 
         ```sh
         kubectl create secret generic mysql-secret \
          --from-literal=MYSQL_ROOT_PASSWORD=very_secure_password
         ```
-    
-    6. Create `mysql-pmm-client-pod.yaml` to define a Pod running MySQL 9.0 with PMM Client as a sidecar. Replace `X.X.X.X:443` with [the address of your PMM Server](#configure-the-pmm-server-address):
+
+    4. Create `mysql-pmm-client.yaml` to define a StatefulSet running MySQL 9 with PMM Client as a sidecar, and the volumes of both. Replace `X.X.X.X:443` with [the address of your PMM Server](#configure-the-pmm-server-address):
 
         ```yaml
         apiVersion: apps/v1
-        kind: Deployment
+        kind: StatefulSet
         metadata:
           name: mysql
         spec:
+          serviceName: mysql
+          replicas: 1
           selector:
             matchLabels:
               app: mysql
-          strategy:
-            type: Recreate
           template:
             metadata:
               labels:
                 app: mysql
             spec:
+              securityContext:
+                # The PMM Client image runs as this user, which has to own its volume to write to it.
+                fsGroup: 1002
+                # Skips re-setting the group on every file of the database volume on each start.
+                fsGroupChangePolicy: OnRootMismatch
               containers:
                 - name: mysql
                   image: mysql:9
-                  resources: {}
                   env:
                     - name: MYSQL_ROOT_PASSWORD
                       valueFrom:
@@ -301,10 +263,19 @@ Choose your deployment approach:
                     - containerPort: 3306
                       name: mysql
                   volumeMounts:
-                    - name: mysql-persistent-storage
+                    - name: mysql-data
                       mountPath: /var/lib/mysql
                 - name: pmm-client
                   image: percona/pmm-client:3
+                  volumeMounts:
+                    # Holds the Agent identity, so the pod keeps its Node and the Services on it.
+                    - name: pmm-agent
+                      mountPath: /usr/local/percona/pmm/config
+                      subPath: config
+                    # Holds the metrics buffered on disk while PMM Server is unreachable.
+                    - name: pmm-agent
+                      mountPath: /usr/local/percona/pmm/tmp
+                      subPath: tmp
                   env:
                     - name: PMM_AGENT_SERVER_ADDRESS
                       value: X.X.X.X:443
@@ -326,29 +297,62 @@ Choose your deployment approach:
                     - name: PMM_AGENT_SERVER_INSECURE_TLS
                       value: "1"
                     - name: PMM_AGENT_CONFIG_FILE
-                      value: config/pmm-agent.yaml
+                      value: /usr/local/percona/pmm/config/pmm-agent.yaml
                     - name: PMM_AGENT_SETUP
                       value: "1"
-                    - name: PMM_AGENT_SETUP_FORCE
-                      value: "1"
+                    - name: PMM_AGENT_SETUP_NODE_TYPE
+                      value: container
+                    - name: PMM_AGENT_SETUP_NODE_NAME
+                      valueFrom:
+                        fieldRef:
+                          fieldPath: metadata.name
                     - name: PMM_AGENT_SIDECAR
                       value: "1"
+                    # Adds MySQL once it accepts connections, unless an earlier start added it.
                     - name: PMM_AGENT_PRERUN_SCRIPT
-                      value: "pmm-admin status --wait=10s; pmm-admin add mysql --username=root --password=${MYSQL_ROOT_PASSWORD} --query-source=perfschema"
-              volumes:
-                - name: mysql-persistent-storage
-                  persistentVolumeClaim:
-                    claimName: mysql-pv-claim
+                      value: |
+                        pmm-admin status --wait=10s
+                        pmm-admin list | grep -q '^MySQL ' || until pmm-admin add mysql --username=root --password="${MYSQL_ROOT_PASSWORD}" --query-source=perfschema; do sleep 5; done
+          volumeClaimTemplates:
+            - metadata:
+                name: mysql-data
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 20Gi
+            - metadata:
+                name: pmm-agent
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 2Gi
         ```
 
         !!! warning alert alert-warning "Security note"
             The `PMM_AGENT_SERVER_INSECURE_TLS=1` setting disables TLS certificate verification. For production environments, configure proper TLS certificates and remove this setting.
 
-    7. Deploy MySQL and PMM Client pod:
+    5. Deploy MySQL and PMM Client:
 
-          ```sh
-          kubectl apply -f mysql-pmm-client-pod.yaml
-          ```
+        ```sh
+        kubectl apply -f mysql-pmm-client.yaml
+        ```
+
+    6. Check that the Node registered, and that a restart keeps it:
+
+        ```sh
+        kubectl logs mysql-0 -c pmm-client
+        kubectl delete pod mysql-0
+        kubectl logs mysql-0 -c pmm-client
+        ```
+
+        On the first start the Client registers the Node, and adds the MySQL Service once MySQL accepts connections. After the restart it reports that the Node is registered already, and the Service remains.
+
+!!! caution "Recovering a Node after losing the volume"
+    If the PMM Client volume is deleted while the Node still exists in PMM, the Client can't register that Node name again. Add `PMM_AGENT_SETUP_FORCE=1` to the `env` section of the `pmm-client` container for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so remove the variable again afterwards. Taking a name over needs Admin credentials, because PMM Server refuses it with an enrollment token.
 
 ## View your monitored node
 
@@ -393,7 +397,7 @@ A `200` response means PMM Server is reachable at that address. The endpoint nee
 
 ### Pod stuck in Pending state
 
-Check that the volume was bound. The standalone StatefulSet claims it through its volume claim template, which names the claim after the template and the pod:
+Check that the volumes were bound. Both StatefulSets claim them through volume claim templates, which name each claim after the template and the pod:
 
 ```sh
 kubectl get pvc

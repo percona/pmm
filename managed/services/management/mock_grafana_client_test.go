@@ -42,41 +42,6 @@ func (_m *mockGrafanaClient) CreateAnnotation(ctx context.Context, tags []string
 	return r0, r1
 }
 
-// CreateServiceAccount provides a mock function with given fields: ctx, noneName, reregister
-func (_m *mockGrafanaClient) CreateServiceAccount(ctx context.Context, noneName string, reregister bool) (int, string, error) {
-	ret := _m.Called(ctx, noneName, reregister)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CreateServiceAccount")
-	}
-
-	var r0 int
-	var r1 string
-	var r2 error
-	if rf, ok := ret.Get(0).(func(context.Context, string, bool) (int, string, error)); ok {
-		return rf(ctx, noneName, reregister)
-	}
-	if rf, ok := ret.Get(0).(func(context.Context, string, bool) int); ok {
-		r0 = rf(ctx, noneName, reregister)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-
-	if rf, ok := ret.Get(1).(func(context.Context, string, bool) string); ok {
-		r1 = rf(ctx, noneName, reregister)
-	} else {
-		r1 = ret.Get(1).(string)
-	}
-
-	if rf, ok := ret.Get(2).(func(context.Context, string, bool) error); ok {
-		r2 = rf(ctx, noneName, reregister)
-	} else {
-		r2 = ret.Error(2)
-	}
-
-	return r0, r1, r2
-}
-
 // DeleteServiceAccount provides a mock function with given fields: ctx, noneName, force
 func (_m *mockGrafanaClient) DeleteServiceAccount(ctx context.Context, noneName string, force bool) (string, error) {
 	ret := _m.Called(ctx, noneName, force)

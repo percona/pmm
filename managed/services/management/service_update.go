@@ -30,6 +30,7 @@ import (
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/services"
 	"github.com/percona/pmm/managed/services/management/common"
+	"github.com/percona/pmm/managed/utils/auth"
 )
 
 // errDryRun rolls back the transaction of a dry run.
@@ -50,6 +51,16 @@ func (s *ManagementService) UpdateService(ctx context.Context, req *managementv1
 	}
 
 	current, err := s.findService(s.db.Querier, req.ServiceId)
+	if err != nil {
+		return nil, err
+	}
+
+	err = auth.CheckNodeScope(ctx, current.NodeID)
+	if err != nil {
+		return nil, err
+	}
+
+	err = auth.CheckClusterChange(ctx, s.db.Querier, current.ServiceID, c.service.Cluster)
 	if err != nil {
 		return nil, err
 	}

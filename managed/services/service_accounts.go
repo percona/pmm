@@ -18,7 +18,13 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
+
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/utils/logger"
 )
 
 // ErrServiceAccountNotFound reports that Grafana holds no service account for the Node. A Node which no
@@ -26,8 +32,8 @@ import (
 // failure leaves a live token behind and is, so the two must not look alike to the caller.
 var ErrServiceAccountNotFound = errors.New("service account not found")
 
-// serviceAccountTimeout bounds the Grafana calls of this file, so that an unresponsive Grafana holds
-// neither the caller nor a transaction the caller runs this in.
+// serviceAccountTimeout bounds the Grafana calls of this file, so that an unresponsive Grafana does not
+// hold the caller.
 const serviceAccountTimeout = 10 * time.Second
 
 // ServiceAccountRemover deletes the Grafana service account of a Node.
@@ -35,35 +41,44 @@ type ServiceAccountRemover interface {
 	DeleteServiceAccount(ctx context.Context, nodeName string, force bool) (string, error)
 }
 
-// ServiceAccountCreator creates the Grafana service account of a Node.
-type ServiceAccountCreator interface {
-	CreateServiceAccount(ctx context.Context, nodeName string, reregister bool) (int, string, error)
+// HasServiceAccount reports whether the Node's pmm-agent may authenticate with a Grafana service account
+// token, as on Nodes registered before PMM issued its own tokens. Call it before removing the Node.
+func HasServiceAccount(q *reform.Querier, node *models.Node) (bool, error) {
+	if node.NodeType != models.GenericNodeType && node.NodeType != models.ContainerNodeType {
+		return false, nil
+	}
+
+	issued, err := models.NodeHasAgentToken(q, node.NodeID)
+	if err != nil {
+		return false, err
+	}
+
+	return !issued, nil
 }
 
-// CreateNodeServiceAccount creates the Grafana service account named after a Node being registered,
-// together with the token its pmm-agent then authenticates with.
-//
-// The caller runs this inside the transaction which creates the Node, so that a registration Grafana
-// cannot complete registers nothing: a Node left behind without its account holds the name every later
-// attempt needs, and pmm-agent, which stores nothing until the registration succeeds, has no way back.
-func CreateNodeServiceAccount(ctx context.Context, c ServiceAccountCreator, nodeName string, reregister bool) (int, string, error) {
-	createCtx, cancel := context.WithTimeout(ctx, serviceAccountTimeout)
+// RemoveNodeServiceAccount deletes the Grafana service account of a Node whose removal is committed, and
+// returns a warning for the caller; the Node is gone, so neither cancellation nor a failure stops that.
+func RemoveNodeServiceAccount(ctx context.Context, c ServiceAccountRemover, nodeName string) string {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), serviceAccountTimeout)
 	defer cancel()
 
-	return c.CreateServiceAccount(createCtx, nodeName, reregister)
-}
+	l := logger.Get(ctx)
+	// Without force, Grafana keeps an account holding tokens pmm-agent did not create, and warns.
+	warning, err := c.DeleteServiceAccount(cleanupCtx, nodeName, false)
+	switch {
+	case errors.Is(err, ErrServiceAccountNotFound):
+		// A Node no pmm-agent ever registered, one added through the inventory API among them, has none.
+		l.Debugf("Node %s had no service account to delete.", nodeName)
+		return ""
+	case err != nil:
+		l.Warnf("Failed to delete the service account of node %s: %s", nodeName, err)
+		return fmt.Sprintf("Node %s was removed, but its Grafana service account was not deleted, so the"+
+			" token of its pmm-agent is still live: %s", nodeName, err)
+	case warning != "":
+		// Also on the record here: the response reaches one caller, who may discard it, while a credential
+		// outliving its Node is worth being able to find afterwards.
+		l.Warnf("Service account of node %s: %s", nodeName, warning)
+	}
 
-// RemoveNodeServiceAccount deletes the Grafana service account named after a Node being removed, so that
-// the token its pmm-agent authenticates with does not outlive the Node. The returned warning is what
-// Grafana reports when it keeps an account holding tokens pmm-agent did not create.
-//
-// Cancellation is the caller's to decide, and the two callers differ. A caller which can still abort the
-// removal passes ctx as it is, so that a client giving up takes the whole removal with it. A caller which
-// has already committed passes context.WithoutCancel(ctx), because by then the Node is gone and leaving
-// the account behind is the worse outcome; deriving from ctx keeps the auth headers Grafana needs.
-func RemoveNodeServiceAccount(ctx context.Context, c ServiceAccountRemover, nodeName string, force bool) (string, error) {
-	cleanupCtx, cancel := context.WithTimeout(ctx, serviceAccountTimeout)
-	defer cancel()
-
-	return c.DeleteServiceAccount(cleanupCtx, nodeName, force)
+	return warning
 }
