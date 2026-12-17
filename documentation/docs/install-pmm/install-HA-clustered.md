@@ -1105,11 +1105,11 @@ To set other PMM environment variables, add them to `pmmEnv`. For all available 
 | `secret.name` | Name of the PMM secret | `pmm-secret` |
 | `storage.size` | PVC size | `40Gi` |
 | `storage.storageClassName` | Storage class name | `""` |
-| `maxReplicas` | HAProxy `server-template` slots; caps how far `replicas` can grow | `10` |
+| `maxReplicas` | Number of HAProxy `server-template` slots, which caps `replicas`. At most `100` | `10` |
 | `haproxy.replicaCount` | Number of HAProxy replicas | `3` |
 | `haproxy.service.type` | HAProxy service type | `ClusterIP` |
 | `clickhouse.cluster.replicas` | ClickHouse replicas | `3` |
-| `clickhouse.keeper.replicasCount` | ClickHouse Keeper replicas (note the `s`) | `3` |
+| `clickhouse.keeper.replicasCount` | ClickHouse Keeper replicas. Note the `s` in `replicasCount` | `3` |
 | `victoriaMetrics.vmstorage.replicaCount` | VictoriaMetrics storage replicas | `3` |
 | `victoriaMetrics.vmselect.replicaCount` | VictoriaMetrics select replicas | `2` |
 | `victoriaMetrics.vminsert.replicaCount` | VictoriaMetrics insert replicas | `2` |
@@ -1210,51 +1210,39 @@ Backups are turned off by default. To back up PMM HA to S3-compatible storage or
 
 #### Supported scaling range
 
-| Component | Value | Supported range | Enforced |
-|-----------|-------|-----------------|----------|
-| PMM server | `replicas` | Any odd value from `1` to `maxReplicas`. `3` (default) and `5` are the counts QA certifies | Yes — the chart refuses to render |
-| HAProxy | `haproxy.replicaCount` | `1` or more. Up to the number of worker nodes, each replica gets its own node | No — extra replicas share a node |
-| ClickHouse | `clickhouse.cluster.replicas` | `3` (default) or higher. Scaling up is supported | No |
-| ClickHouse Keeper | `clickhouse.keeper.replicasCount` | Any odd value from `1` to `9`. `3` is the default | Yes — the chart refuses to render |
-| VictoriaMetrics | `victoriaMetrics.*.replicaCount` | Defaults, or higher for larger fleets. Scale up only | No |
+| Component | Value | Supported range | Enforced by the chart |
+|-----------|-------|-----------------|-----------------------|
+| PMM Server | `replicas` | An odd number from `1` to `maxReplicas`. QA certifies `3`, the default, and `5` | Yes, the chart refuses to render other values |
+| HAProxy | `haproxy.replicaCount` | `1` or more. Up to the number of worker nodes, each replica gets its own node | No, extra replicas share a node |
+| ClickHouse | `clickhouse.cluster.replicas` | `3`, the default, or more. You can scale up | No |
+| ClickHouse Keeper | `clickhouse.keeper.replicasCount` | An odd number from `1` to `9`. The default is `3` | Yes, the chart refuses to render other values |
+| VictoriaMetrics | `victoriaMetrics.*.replicaCount` | The defaults, or more for larger fleets. Scale up only | No |
 
-`replicas` controls availability, not capacity. Additional PMM servers let the cluster survive more simultaneous failures; they do not raise how many nodes you can monitor. To monitor a larger fleet, increase the CPU, memory and storage of the components instead.
+`replicas` controls availability, not capacity. More PMM Server replicas let the cluster survive more failures at the same time, but they don't let you monitor more nodes. To monitor a larger fleet, give the components more CPU, memory and storage instead.
 
-Each constraint in the table is described under [Limitations](#limitations).
+Each limit in the table is explained under [Limitations](#limitations).
 
-!!! warning "Keep your existing values when scaling"
-    `helm upgrade` with `--set` and no values flag rebuilds the release from the chart defaults plus that one `--set`, so every other value you set at install time is reverted. A `LoadBalancer` service goes back to `ClusterIP`, and scaling HAProxy resets `replicas` to `3`. The commands below pass `--reuse-values` to keep them. If you keep your settings in a values file, change the count there and pass `-f values.yaml` instead.
+#### Keep your existing values when you scale
 
-    The commands also pin `--version` to the chart you already run. Without it, `percona/pmm-ha` resolves to the newest chart in the repository, so scaling also upgrades the chart. The `CHART` column of `helm list --namespace pmm` shows your version, for example `pmm-ha-1.8.0`.
+`helm upgrade` with `--set` and no values flag rebuilds the release from the chart defaults plus that one `--set`. Every other value that you set at install time is reverted. For example, a `LoadBalancer` service goes back to `ClusterIP`, and scaling HAProxy resets `replicas` to `3`.
+
+To avoid this, the commands on this page:
+
+- pass `--reuse-values`. If all your settings are in a values file, change the count there and pass `-f values.yaml` instead.
+- pin `--version` to the chart you already run. Without it, `percona/pmm-ha` resolves to the newest chart in the repository, so scaling also upgrades the chart. The `CHART` column of `helm list --namespace pmm` shows your version, for example `pmm-ha-1.8.0`.
 
 #### Scale PMM server replicas
 
-PMM Server nodes in an HA cluster are managed through Helm, not through the PMM UI. This means you cannot delete them from the **Inventory** page. 
-
-Deleting a node would drop it from monitoring without stopping the pod. Use `helm upgrade` to add or remove replicas instead.
+The PMM Server, PMM Client and PostgreSQL nodes that the chart creates are managed through Helm, not through the PMM UI. While a node's pmm-agent is connected, you can't delete it or its pmm-agent from the **Inventory** page, because this would remove its services without stopping the pod. Use `helm upgrade` to add or remove replicas instead.
 
 When you scale PMM HA up or down, **every PMM pod that remains is recreated**. The chart builds the `PMM_HA_PEERS` environment variable from the replica count, so a new count changes it on every pod. Scaling down deletes the surplus pods, highest ordinal first, and recreates the rest. Scaling up adds the new pods and recreates the existing ones.
-    
-**Impact**:
-    
-  - Brief service interruption during pod recreation (typically < 1 minute per pod)
-  - HAProxy routes only to the Raft leader, and follows it to another pod when the leader's pod is recreated
-  - No data loss (distributed storage)
-  - Rolling update strategy minimizes downtime
-  - The Nodes of removed replicas get removed from **Inventory > Nodes** once the remaining pods restart, unless one of the conditions in the note below applies
 
-!!! info "When PMM keeps a stale Node"
-    The cleanup runs on each replica at startup, so its log messages appear on whichever pod restarted first. PMM logs a warning (`component=ha`) and keeps the Node when:
+What to expect:
 
-    - the Node still monitors services, for example a remote instance that was added from that replica. Re-add those services from a running replica; the next restart removes the Node
-    - `PMM_HA_PEERS` carries no readable node names, for example bare IP addresses
-    - `PMM_HA_PEERS` names no peers at all, or does not list the pod doing the cleanup. Both contradict the peer list the chart generates, so they are reported as a failure to look for stale Nodes
-
-    To see what was skipped:
-
-    ```sh
-    kubectl exec <pmm-pod> -n pmm -c pmm-ha -- grep -i "stale HA node" /srv/logs/pmm-managed.log
-    ```
+- PMM is briefly unavailable while the pods are recreated, typically for less than a minute per pod.
+- HAProxy routes only to the Raft leader, and follows it to another pod when the leader's pod is recreated.
+- No data is lost, because it's stored in the distributed databases.
+- PMM removes the Nodes of removed replicas from **Inventory > Nodes** once the remaining pods restart, unless it [keeps a stale Node](#check-for-stale-nodes-after-scaling-down).
 
 To scale PMM server replicas:
 
@@ -1264,6 +1252,20 @@ helm upgrade pmm-ha percona/pmm-ha \
   --version <chart-version> \
   --reuse-values \
   --set replicas=5
+```
+
+#### Check for stale Nodes after scaling down
+
+The cleanup runs on each replica at startup, so its log messages appear on whichever pod restarted first. PMM logs a warning with `component=ha` and keeps a Node when:
+
+- the Node still monitors services, for example a remote instance that was added from that replica. Remove those services, add them again from a running replica, and the next restart removes the Node.
+- an entry in `PMM_HA_PEERS` has no readable node name, for example a bare IP address.
+- `PMM_HA_PEERS` names no peers at all, or doesn't list the pod doing the cleanup. Both contradict the peer list that the chart generates, so PMM reports them as a failure to look for stale Nodes.
+
+To see what PMM skipped:
+
+```sh
+kubectl exec <pmm-pod> -n pmm -c pmm-ha -- grep -i "stale HA node" /srv/logs/pmm-managed.log
 ```
 
 #### Scale HAProxy replicas
@@ -1306,13 +1308,13 @@ helm upgrade pmm-ha percona/pmm-ha \
 
 #### Pre-pull images before scaling
 
-PMM images can be large (several GB). Before performing upgrades or scaling operations, pre-pull images on all nodes to avoid timeout issues:
+PMM images are several GB. Before you upgrade or scale, pre-pull the images on all nodes to avoid timeouts:
 
 ```sh
 # Get list of nodes
 kubectl get nodes
 
-# For each node, pre-pull the image (example for node1)
+# For each node, pre-pull the image, for example on node1
 kubectl debug node/node1 -it --image=percona/pmm-server:3.10.0  # use the tag your chart deploys
 ```
 
@@ -1451,18 +1453,16 @@ This restores your previous Helm release configuration, reverting any settings c
 
 ## Limitations
 
-Constraints to plan around when running PMM HA. Each scaling limitation says whether it is intended behaviour or a current gap.
+Plan around these limits when you run PMM HA. Each scaling limitation says whether it is intended behavior or a current gap.
 
 ### Scaling limitations
 
-#### Scaling down to single replica
+#### Scaling down to a single replica
 
-*Current gap.* When scaling down to a single PMM replica (from 3 to 1), ensure the **Raft leader is on `pmm-ha-0`** before scaling. Kubernetes StatefulSets remove pods in reverse ordinal order (highest first).
-    
-  - Scaling 3→1 removes `pmm-ha-2` and `pmm-ha-1`, keeping only `pmm-ha-0`
-  - **If the Raft leader is on `pmm-ha-1` or `pmm-ha-2` when you scale down, PMM can become unreachable**
-    
-**Workaround**: Check which pod is the leader before scaling. Only the leader answers `200`:
+*Current gap.* Before you scale down to a single PMM replica, check that the Raft leader is on `pmm-ha-0`. Kubernetes StatefulSets remove pods highest ordinal first, so scaling from 3 to 1 removes `pmm-ha-2` and `pmm-ha-1`. If the leader is on one of them, PMM can become unreachable.
+
+To check which pod is the leader, run this loop. Only the leader answers `200`:
+
 ```sh
 for i in 0 1 2; do
   printf 'pmm-ha-%s: ' "$i"
@@ -1470,28 +1470,28 @@ for i in 0 1 2; do
     curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/v1/server/leaderHealthCheck
 done
 ```
-    
-Only scale down after confirming `pmm-ha-0` is the leader. Pod names follow the StatefulSet, so they are `pmm-ha-N` for a release installed as `pmm-ha`.
 
-Even with the leader on `pmm-ha-0`, expect PMM to be unavailable for about a minute. Scaling changes `PMM_HA_PEERS`, so the upgrade also recreates `pmm-ha-0`, which is by then the only PMM server.
+Pod names follow the StatefulSet, so they are `pmm-ha-N` for a release installed as `pmm-ha`. Scale down only after you've confirmed that `pmm-ha-0` is the leader.
+
+Even then, expect PMM to be unavailable for about a minute. Scaling changes `PMM_HA_PEERS`, so the upgrade also recreates `pmm-ha-0`, which is by then the only PMM Server.
 
 #### HAProxy replicas beyond the worker node count share a node
 
-*Intended behaviour.* HAProxy pods use a soft topology spread on `kubernetes.io/hostname`: each replica gets its own node while there are enough worker nodes, and extra replicas are scheduled next to an existing one instead of staying `Pending`. Replicas beyond the node count add throughput, not fault tolerance, because they share a failure domain with another replica.
+*Intended behavior.* HAProxy pods use a soft topology spread on `kubernetes.io/hostname`. Each replica gets its own node while there are enough worker nodes. Extra replicas are scheduled next to an existing one instead of staying `Pending`. They add throughput, not fault tolerance, because they share a failure domain with another replica.
 
 The PostgreSQL instances and pgBouncer still use required anti-affinity, so each of their replicas needs its own worker node. Replicas beyond the node count stay `Pending` indefinitely, and Helm still reports the upgrade as successful.
 
 #### Even replica counts are rejected
 
-*Intended behaviour.* Raft elects a leader by majority vote, so an even number of PMM servers needs more votes to elect a leader without surviving any more failures: `replicas=4` tolerates one loss, exactly like `replicas=3`. `replicas=2` tolerates none at all, so a single pod restart stops the cluster.
+*Intended behavior.* Raft elects a leader by majority vote. An even number of PMM servers needs more votes to elect a leader, but survives no more failures: `replicas=4` tolerates one loss, exactly like `replicas=3`. With `replicas=2`, a single pod restart stops the cluster.
 
-The chart rejects even values with an error rather than deploying them. `clickhouse.keeper.replicasCount` is a Raft ensemble too and is validated the same way.
+The chart rejects even values with an error rather than deploying them. `clickhouse.keeper.replicasCount` is also a Raft ensemble, and the chart checks it the same way.
 
 #### Raising `maxReplicas` requires an HAProxy restart
 
-*Intended behaviour.* `replicas` cannot exceed `maxReplicas` (default `10`), because HAProxy renders only `maxReplicas` `server-template` slots and fills them from a headless-service DNS answer in arbitrary order. HAProxy also marks a backend UP only when that pod answers `/v1/server/leaderHealthCheck`. A pod left without a slot is therefore invisible to HAProxy, and if the Raft leader lands on it, **every backend is DOWN and PMM returns 503** — not merely one pod missing traffic. The chart rejects this combination.
+*Intended behavior.* `replicas` can't exceed `maxReplicas`, which defaults to `10` and can be at most `100`. HAProxy has only `maxReplicas` slots for PMM pods and fills them in arbitrary order, so a pod left without a slot is invisible to it. If the Raft leader lands on that pod, every backend is down and PMM returns `503`. So the chart rejects this combination.
 
-`maxReplicas` is rendered into the `pmm-ha-haproxy` ConfigMap, and the chart does not roll the HAProxy pods when that ConfigMap changes. Routing is DNS-based, so changing `replicas` alone needs no restart. When you raise `maxReplicas`, set a pod annotation of your own to the new value in the same upgrade, so HAProxy restarts and picks up the new `server-template`:
+The chart doesn't restart the HAProxy pods when `maxReplicas` changes. Changing `replicas` alone needs no restart. When you raise `maxReplicas`, set a pod annotation of your own to the new value in the same upgrade, so HAProxy restarts and picks up the new slots:
 
 ```sh
 helm upgrade pmm-ha percona/pmm-ha --namespace pmm \
@@ -1501,14 +1501,13 @@ helm upgrade pmm-ha percona/pmm-ha --namespace pmm \
   --set-string 'haproxy.podAnnotations.pmm\.percona\.com/max-replicas=20'
 ```
 
-Do not use `pmm.percona.com/config-version` for this. The chart raises that annotation itself when a release changes the HAProxy configuration. A value you set is kept by later upgrades with `--reset-then-reuse-values` or the same values file and overrides those raises, so HAProxy would no longer restart on later chart upgrades.
+Don't use `pmm.percona.com/config-version` for this. The chart raises that annotation itself when a release changes the HAProxy configuration. A value that you set is kept by later upgrades that reuse your values, and overrides those raises, so HAProxy would no longer restart on later chart upgrades.
 
-!!! note "Why not `kubectl rollout restart`?"
-    It works — `helm upgrade` has already written the new ConfigMap, so any restart picks it up. Setting the annotation is preferable because it is part of the same declarative upgrade and reproducible from your values, whereas a GitOps controller such as Argo CD or Flux strips the `restartedAt` annotation on its next sync and triggers a second, pointless rollout.
+`kubectl rollout restart` also works, but a GitOps controller such as Argo CD or Flux removes its annotation on the next sync and rolls the pods a second time.
 
 #### VictoriaMetrics storage cannot be scaled down
 
-*Current gap.* Metrics are sharded across `vmstorage` pods, and removing a pod does not migrate its data elsewhere. Lowering `victoriaMetrics.vmstorage.replicaCount` therefore makes the metrics held by the removed pods unreadable. Scale `vmstorage` up only.
+*Current gap.* Metrics are split across the `vmstorage` pods, and removing a pod doesn't move its data elsewhere. If you lower `victoriaMetrics.vmstorage.replicaCount`, the metrics on the removed pods become unreadable. Scale `vmstorage` up only.
 
 ### VictoriaMetrics limitations
 
