@@ -172,6 +172,8 @@ func (h *Handler) Run(stream agentv1.AgentService_ConnectServer) error { //nolin
 				h.jobsService.handleJobResult(ctx, l, p)
 			case *agentv1.JobProgress:
 				h.jobsService.handleJobProgress(ctx, p)
+			case *agentv1.JobMessagesRequest:
+				l.Warnf("Script messages are not handled yet: %d left unanswered.", len(p.GetMessages()))
 			case nil:
 				l.Errorf("Unexpected request: %+v.", req)
 			}

@@ -631,6 +631,7 @@ LOOP:
 				}
 			default:
 				c.l.Errorf("Unhandled server request: %v.", req)
+				status = grpcstatus.New(codes.Unimplemented, "can't handle message type sent, it is not implemented")
 			}
 			c.cus.RegisterConnectionStatus(time.Now(), true)
 

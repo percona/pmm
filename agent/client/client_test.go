@@ -323,6 +323,75 @@ func TestUnexpectedActionType(t *testing.T) {
 	assert.Equal(t, serverMD, client.GetServerConnectMetadata())
 }
 
+// TestUnhandledRequestIsUnimplemented covers the requests the channel passes to the request loop
+// before the loop has a handler for them.
+func TestUnhandledRequestIsUnimplemented(t *testing.T) {
+	serverMD := &agentv1.ServerConnectMetadata{
+		ServerVersion: t.Name(),
+	}
+	connect := func(stream agentv1.AgentService_ConnectServer) error {
+		md, err := agentv1.ReceiveAgentConnectMetadata(stream)
+		require.NoError(t, err)
+		assert.Equal(t, &agentv1.AgentConnectMetadata{ID: "agent_id"}, md)
+		err = agentv1.SendServerConnectMetadata(stream, serverMD)
+		require.NoError(t, err)
+		msg, err := stream.Recv()
+		require.NoError(t, err)
+		require.NotNil(t, msg.GetPing())
+		err = stream.Send(&agentv1.ServerMessage{
+			Id:      msg.Id,
+			Payload: (&agentv1.Pong{CurrentTime: timestamppb.Now()}).ServerMessageResponsePayload(),
+		})
+		require.NoError(t, err)
+
+		cases := []struct {
+			name    string
+			id      uint32
+			payload agentv1.ServerRequestPayload
+		}{
+			{name: "list runs", id: 4242, payload: &agentv1.ListRunsRequest{}},
+			{name: "read run file", id: 4243, payload: &agentv1.ReadRunFileRequest{}},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				err = stream.Send(&agentv1.ServerMessage{Id: tc.id, Payload: tc.payload.ServerMessageRequestPayload()})
+				require.NoError(t, err)
+
+				msg, err = stream.Recv()
+				require.NoError(t, err)
+				assert.Equal(t, tc.id, msg.GetId())
+				assert.Equal(t, int32(codes.Unimplemented), msg.GetStatus().GetCode())
+				assert.Nil(t, msg.GetPayload())
+			})
+		}
+		return nil
+	}
+	port, teardown := setup(t, connect)
+	defer teardown()
+
+	cfgStorage := config.NewStorage(&config.Config{
+		ID: "agent_id",
+		Server: config.Server{
+			Address:    fmt.Sprintf("127.0.0.1:%d", port),
+			WithoutTLS: true,
+		},
+	})
+
+	s := &mockSupervisor{}
+	s.On("Changes").Return(make(<-chan *agentv1.StateChangedRequest))
+	s.On("QANRequests").Return(make(<-chan *agentv1.QANCollectRequest))
+	s.On("RTARequests").Return(make(<-chan *rtav1.CollectRequest))
+	s.On("AgentsList").Return([]*agentlocal.AgentInfo{})
+	s.On("ClearChangesChannel").Return()
+
+	r := runner.New(cfgStorage.Get().RunnerCapacity, cfgStorage.Get().RunnerMaxConnectionsPerService)
+	client := New(cfgStorage, s, r, nil, nil, nil, connectionuptime.NewService(time.Hour), nil)
+	err := client.Run(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, serverMD, client.GetServerConnectMetadata())
+}
+
 // TestSetStateDoesNotBlockRequestLoop is the regression test for PMM-15431: SetState used to be
 // applied inline on the request loop, so one that could not finish stopped the agent answering
 // anything at all, pings included, with no way back except restarting pmm-agent.

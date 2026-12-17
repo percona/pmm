@@ -289,6 +289,11 @@ func (c *Channel) runReceiver() {
 				ID:      msg.Id,
 				Payload: p.ActionResult,
 			}
+		case *agentv1.AgentMessage_JobMessages:
+			c.requests <- &AgentRequest{
+				ID:      msg.Id,
+				Payload: p.JobMessages,
+			}
 
 		// simple messages
 		case *agentv1.AgentMessage_JobResult:
@@ -327,6 +332,10 @@ func (c *Channel) runReceiver() {
 			c.publish(msg.Id, msg.Status, p.AgentLogs)
 		case *agentv1.AgentMessage_ServiceInfo:
 			c.publish(msg.Id, msg.Status, p.ServiceInfo)
+		case *agentv1.AgentMessage_ListRuns:
+			c.publish(msg.Id, msg.Status, p.ListRuns)
+		case *agentv1.AgentMessage_ReadRunFile:
+			c.publish(msg.Id, msg.Status, p.ReadRunFile)
 
 		case nil:
 			c.cancel(msg.Id, fmt.Errorf("unimplemented: failed to handle received message %s", msg))
@@ -447,7 +456,11 @@ func (c *Channel) cancel(id uint32, err error) {
 
 func (c *Channel) publish(id uint32, status *protostatus.Status, resp agentv1.AgentResponsePayload) {
 	if status != nil && grpcstatus.FromProto(status).Code() != codes.OK {
-		c.l.Errorf("got response %v with status %v", resp, status)
+		var logged any = resp
+		if m, ok := resp.(proto.Message); ok {
+			logged = logger.RedactMessage(m)
+		}
+		c.l.Errorf("got response %v with status %v", logged, status)
 		c.cancel(id, grpcstatus.FromProto(status).Err())
 		return
 	}
