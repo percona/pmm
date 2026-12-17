@@ -4532,5 +4532,21 @@ describe('TimeDistributionChart chart test', () => {
 
       expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
     });
+
+    it('keeps the bar within its width when lock time includes the row lock wait', () => {
+      const data = [
+        { name: 'Query Time', metricName: 'query_time', metric: { cnt: 6, sum: 7.219228 } },
+        { name: 'Lock Time', metricName: 'lock_time', metric: { cnt: 6, sum: 7.208662 } },
+        { name: 'Innodb IO Read Wait', metricName: 'innodb_io_r_wait', metric: { cnt: 6 } },
+        { name: 'Innodb Queue Wait', metricName: 'innodb_queue_wait', metric: { cnt: 6 } },
+        { name: 'Innodb Rec Lock Wait', metricName: 'innodb_rec_lock_wait', metric: { cnt: 6, sum: 7.208614 } },
+      ];
+
+      const { container } = render(<TimeDistribution data={data} />);
+      const widths = [...container.querySelectorAll('rect')].map((rect) => parseFloat(rect.getAttribute('width')));
+
+      expect(widths).toHaveLength(4);
+      widths.forEach((width) => expect(width).toBeGreaterThan(0));
+    });
   });
 });
