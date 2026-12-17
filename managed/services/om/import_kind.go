@@ -190,7 +190,7 @@ func importCheckSet(op *models.OmOperation) CheckSet {
 }
 
 // importElevationRule refuses an import whose data member reports a pmm-agent that cannot become root to
-// manage its mongod; a member with no elevation fact is left for a later scan, and an arbiter is skipped.
+// manage its mongod; an arbiter is skipped, and a member with a missing or unreadable fact fails closed.
 func importElevationRule(params importParams) BlockingRule {
 	sharedHosts := membersSharingHost(params.Members)
 	return func(ctx CheckContext) RuleResult {
@@ -198,16 +198,22 @@ func importElevationRule(params importParams) BlockingRule {
 			if member.IsArbiter || (!sharedHosts[member.Host] && subjectReportsArbiter(ctx.SubjectFacts[member.Host])) {
 				continue
 			}
-			elevation, ok := ctx.SubjectFacts[member.Host][factAgentElevation].(string)
-			if !ok || elevation == "" {
-				continue
-			}
-			if reason := importElevationReason(elevation); reason != "" {
-				return RuleResult{Blocked: true, Reason: reason, Path: member.Host}
+			if res := elevationResult(ctx.SubjectFacts[member.Host], member.Host); res.Blocked {
+				return res
 			}
 		}
 		return RuleResult{}
 	}
+}
+
+// elevationResult blocks when a subject's agent elevation cannot manage its mongod, failing closed on a
+// missing or unreadable fact; a check set's MaxAge keeps a truly unmeasured subject in checking instead.
+func elevationResult(facts map[string]any, path string) RuleResult {
+	elevation, _ := facts[factAgentElevation].(string)
+	if reason := importElevationReason(elevation); reason != "" {
+		return RuleResult{Blocked: true, Reason: reason, Path: path}
+	}
+	return RuleResult{}
 }
 
 // subjectReportsArbiter reports whether a member's own import_check facts mark it an arbiter, which its

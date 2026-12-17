@@ -79,11 +79,13 @@ func TestInstallElevationRule(t *testing.T) {
 		assert.False(t, result.Blocked)
 	})
 
-	t.Run("passes when a node has no elevation fact yet", func(t *testing.T) {
+	t.Run("blocks a node whose elevation fact is missing", func(t *testing.T) {
 		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
 			"node-a": {factAgentElevation: elevationRoot},
 		}})
-		assert.False(t, result.Blocked)
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, "node-b", result.Path)
 	})
 
 	t.Run("blocks a node whose agent cannot escalate", func(t *testing.T) {
