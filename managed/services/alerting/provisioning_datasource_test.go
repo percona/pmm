@@ -18,6 +18,7 @@ package alerting
 import (
 	"database/sql"
 	"errors"
+	"regexp"
 	"testing"
 	"time"
 
@@ -430,4 +431,51 @@ func TestCatalogUIDs(t *testing.T) {
 	assert.Subset(t, uids, retiredRuleUIDs)
 	assert.Contains(t, uids, "pmm-ha-no-leader")
 	assert.Contains(t, uids, "pmm-qan-api2-down")
+}
+
+func TestBoundIdleSessions(t *testing.T) {
+	t.Parallel()
+
+	newReader := func(t *testing.T, db *sql.DB) *grafanaReader {
+		t.Helper()
+		r := newGrafanaReader("dsn-not-used", logrus.WithField("test", t.Name()))
+		r.db = db
+		return r
+	}
+
+	t.Run("sets the timeout as a default of Grafana's own role", func(t *testing.T) {
+		t.Parallel()
+
+		db, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		defer db.Close()
+
+		mock.ExpectExec(regexp.QuoteMeta("ALTER ROLE CURRENT_USER SET idle_session_timeout = '15min'")).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+
+		err = newReader(t, db).BoundIdleSessions(t.Context())
+		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("returns the database's refusal", func(t *testing.T) {
+		t.Parallel()
+
+		db, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		defer db.Close()
+
+		mock.ExpectExec("ALTER ROLE").WillReturnError(errors.New(`unrecognized configuration parameter "idle_session_timeout"`))
+
+		err = newReader(t, db).BoundIdleSessions(t.Context())
+		require.EqualError(t, err, `unrecognized configuration parameter "idle_session_timeout"`)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("fails without a database to connect to", func(t *testing.T) {
+		t.Parallel()
+
+		err := newGrafanaReader("", logrus.WithField("test", t.Name())).BoundIdleSessions(t.Context())
+		require.EqualError(t, err, "no Grafana database DSN configured")
+	})
 }

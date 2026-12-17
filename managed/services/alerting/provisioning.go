@@ -202,6 +202,10 @@ type Provisioner struct {
 	// reportedConflicts is the set of squatted UIDs last logged, so a standing conflict is reported
 	// once rather than on every tick.
 	reportedConflicts string
+	// idleSessionsBounded records that Grafana's role carries the idle session timeout, and
+	// idleSessionsErr the last failure to set it, so each distinct failure is logged once.
+	idleSessionsBounded bool
+	idleSessionsErr     error
 	// retryBackoff is how long to wait before trying again after a reconcile that could not finish:
 	// an unresolvable datasource UID, a squatted rule UID, or an apply action that failed. Zero
 	// means no retry is owed. It is held through the recovery that follows, so the whole recovery
@@ -424,6 +428,8 @@ func (p *Provisioner) reconcile(ctx context.Context, trigger provisioningTrigger
 	}
 	defer p.m.Unlock()
 
+	p.boundIdleSessionsLocked(ctx)
+
 	if trigger == triggerStartup {
 		// Nothing has shown yet that this node's Grafana runs on the file currently on disk.
 		p.startupApplyOwed = true
@@ -549,6 +555,28 @@ func (p *Provisioner) reconcile(ctx context.Context, trigger provisioningTrigger
 		p.armRetryLocked()
 		p.l.Warnf("Alert rules are written but not applied yet: %s.", err)
 	}
+}
+
+// boundIdleSessionsLocked sets the idle session timeout of Grafana's role once per process, trying again on every
+// reconcile until Grafana's database accepts it. Called with m held.
+func (p *Provisioner) boundIdleSessionsLocked(ctx context.Context) {
+	if p.idleSessionsBounded {
+		return
+	}
+
+	err := p.grafanaDB.BoundIdleSessions(ctx)
+	if err != nil {
+		if p.idleSessionsErr == nil || p.idleSessionsErr.Error() != err.Error() {
+			p.l.Warnf("Cannot set idle_session_timeout for Grafana's database role, so a lost database reply "+
+				"can stop Grafana's alert evaluation until Grafana is restarted: %s.", err)
+		}
+		p.idleSessionsErr = err
+		return
+	}
+
+	p.idleSessionsBounded = true
+	p.idleSessionsErr = nil
+	p.l.Info("Set idle_session_timeout for Grafana's database role.")
 }
 
 // deferralOwedLocked reports whether an apply this node left to the leader is now its own to do,
