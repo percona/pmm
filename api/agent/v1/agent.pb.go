@@ -3435,7 +3435,7 @@ type ReadRunFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Why the read failed. Empty when it did not.
 	Error string `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	// The bytes read. Not set when the directory was listed.
+	// The bytes read. Not set when the directory was listed. Kept out of logs.
 	Data []byte `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
 	// Size of the whole file.
 	Size int64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
@@ -6689,7 +6689,7 @@ type StartJobRequest_RunScript_File struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A name without a path.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// Text: valid UTF-8. A string, not bytes: the log redaction covers string fields only.
+	// Text: valid UTF-8.
 	Content string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
 	// Owner bits only: 0400, 0500, 0600 or 0700. 0 means 0600.
 	Mode          uint32 `protobuf:"varint,3,opt,name=mode,proto3" json:"mode,omitempty"`
@@ -7255,7 +7255,7 @@ type JobProgress_RunScript_Chunk struct {
 	ChunkId uint32 `protobuf:"varint,1,opt,name=chunk_id,json=chunkId,proto3" json:"chunk_id,omitempty"`
 	// The stream the data was read from.
 	Stream JobProgress_RunScript_Stream `protobuf:"varint,2,opt,name=stream,proto3,enum=agent.v1.JobProgress_RunScript_Stream" json:"stream,omitempty"`
-	// The output, as valid UTF-8 without NUL bytes.
+	// The output, as valid UTF-8 without NUL bytes. Kept out of logs: pmm-managed stores it.
 	Data string `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
 	// Bytes of this run's output that were dropped between the previous chunk and this one.
 	DroppedBefore int64 `protobuf:"varint,4,opt,name=dropped_before,json=droppedBefore,proto3" json:"dropped_before,omitempty"`
@@ -8353,7 +8353,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x0fOUTCOME_EXPIRED\x10\x04\x12\x1a\n" +
 	"\x16OUTCOME_PREPARE_FAILED\x10\x05\x12\x10\n" +
 	"\fOUTCOME_LOST\x10\x06B\b\n" +
-	"\x06result\"\xf2\x06\n" +
+	"\x06result\"\xf8\x06\n" +
 	"\vJobProgress\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x128\n" +
 	"\ttimestamp\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12F\n" +
@@ -8367,14 +8367,14 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x04Logs\x12\x19\n" +
 	"\bchunk_id\x18\x01 \x01(\rR\achunkId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\tR\x04data\x12\x12\n" +
-	"\x04done\x18\x03 \x01(\bR\x04done\x1a\xfd\x02\n" +
+	"\x04done\x18\x03 \x01(\bR\x04done\x1a\x83\x03\n" +
 	"\tRunScript\x12\x18\n" +
 	"\astarted\x18\x01 \x01(\bR\astarted\x129\n" +
-	"\x04logs\x18\x02 \x03(\v2%.agent.v1.JobProgress.RunScript.ChunkR\x04logs\x1a\xd2\x01\n" +
+	"\x04logs\x18\x02 \x03(\v2%.agent.v1.JobProgress.RunScript.ChunkR\x04logs\x1a\xd8\x01\n" +
 	"\x05Chunk\x12\x19\n" +
 	"\bchunk_id\x18\x01 \x01(\rR\achunkId\x12>\n" +
-	"\x06stream\x18\x02 \x01(\x0e2&.agent.v1.JobProgress.RunScript.StreamR\x06stream\x12\x12\n" +
-	"\x04data\x18\x03 \x01(\tR\x04data\x12%\n" +
+	"\x06stream\x18\x02 \x01(\x0e2&.agent.v1.JobProgress.RunScript.StreamR\x06stream\x12\x18\n" +
+	"\x04data\x18\x03 \x01(\tB\x04\x88\xb5\x18\x01R\x04data\x12%\n" +
 	"\x0edropped_before\x18\x04 \x01(\x03R\rdroppedBefore\x123\n" +
 	"\aread_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"F\n" +
 	"\x06Stream\x12\x16\n" +
@@ -8411,10 +8411,10 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06offset\x18\x03 \x01(\x03R\x06offset\x12\x16\n" +
-	"\x06length\x18\x04 \x01(\x03R\x06length\"\xbd\x01\n" +
+	"\x06length\x18\x04 \x01(\x03R\x06length\"\xc3\x01\n" +
 	"\x13ReadRunFileResponse\x12\x14\n" +
-	"\x05error\x18\x01 \x01(\tR\x05error\x12\x12\n" +
-	"\x04data\x18\x02 \x01(\fR\x04data\x12\x12\n" +
+	"\x05error\x18\x01 \x01(\tR\x05error\x12\x18\n" +
+	"\x04data\x18\x02 \x01(\fB\x04\x88\xb5\x18\x01R\x04data\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x03R\x04size\x128\n" +
 	"\x05files\x18\x04 \x03(\v2\".agent.v1.ReadRunFileResponse.FileR\x05files\x1a.\n" +
 	"\x04File\x12\x12\n" +

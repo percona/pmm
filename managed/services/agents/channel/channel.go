@@ -456,7 +456,11 @@ func (c *Channel) cancel(id uint32, err error) {
 
 func (c *Channel) publish(id uint32, status *protostatus.Status, resp agentv1.AgentResponsePayload) {
 	if status != nil && grpcstatus.FromProto(status).Code() != codes.OK {
-		c.l.Errorf("got response %v with status %v", resp, status)
+		var logged any = resp
+		if m, ok := resp.(proto.Message); ok {
+			logged = logger.RedactMessage(m)
+		}
+		c.l.Errorf("got response %v with status %v", logged, status)
 		c.cancel(id, grpcstatus.FromProto(status).Err())
 		return
 	}

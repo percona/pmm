@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/testing/protocmp"
@@ -430,6 +431,89 @@ func TestRedactRunScript(t *testing.T) {
 	runScript := msg.GetStartJob().GetRunScript()
 	assert.Equal(t, envSecret, runScript.GetEnv()["DB_PASSWORD"])
 	assert.Equal(t, fileSecret, runScript.GetFiles()[0].GetContent())
+}
+
+func TestRedactRunScriptOutput(t *testing.T) {
+	t.Parallel()
+
+	const (
+		output   = "line-the-script-printed"
+		fileData = "bytes-the-script-wrote"
+	)
+
+	t.Run("a chunk of output", func(t *testing.T) {
+		t.Parallel()
+
+		msg := &agentv1.AgentMessage{
+			Id: 7,
+			Payload: &agentv1.AgentMessage_JobMessages{
+				JobMessages: &agentv1.JobMessagesRequest{
+					Messages: []*agentv1.JobMessagesRequest_Message{{
+						Message: &agentv1.JobMessagesRequest_Message_Progress{
+							Progress: &agentv1.JobProgress{
+								JobId: "run-1",
+								Result: &agentv1.JobProgress_RunScript_{
+									RunScript: &agentv1.JobProgress_RunScript{
+										Logs: []*agentv1.JobProgress_RunScript_Chunk{{
+											ChunkId:       42,
+											Stream:        agentv1.JobProgress_RunScript_STREAM_STDERR,
+											Data:          output,
+											DroppedBefore: 1234,
+										}},
+									},
+								},
+							},
+						},
+					}},
+				},
+			},
+		}
+
+		redacted, ok := RedactMessage(msg).(*agentv1.AgentMessage)
+		require.True(t, ok)
+		assert.NotContains(t, prototext.Format(redacted), output)
+
+		progress := redacted.GetJobMessages().GetMessages()[0].GetProgress()
+		assert.Equal(t, "run-1", progress.GetJobId())
+		chunk := progress.GetRunScript().GetLogs()[0]
+		assert.Equal(t, maskedString, chunk.GetData())
+		assert.Equal(t, uint32(42), chunk.GetChunkId())
+		assert.Equal(t, agentv1.JobProgress_RunScript_STREAM_STDERR, chunk.GetStream())
+		assert.Equal(t, int64(1234), chunk.GetDroppedBefore())
+
+		original := msg.GetJobMessages().GetMessages()[0].GetProgress().GetRunScript().GetLogs()[0]
+		assert.Equal(t, output, original.GetData())
+	})
+
+	t.Run("the bytes of a file", func(t *testing.T) {
+		t.Parallel()
+
+		msg := &agentv1.AgentMessage{
+			Id: 8,
+			Payload: &agentv1.AgentMessage_ReadRunFile{
+				ReadRunFile: &agentv1.ReadRunFileResponse{Data: []byte(fileData), Size: 5678},
+			},
+		}
+
+		redacted, ok := RedactMessage(msg).(*agentv1.AgentMessage)
+		require.True(t, ok)
+		assert.NotContains(t, prototext.Format(redacted), fileData)
+		assert.Equal(t, []byte(maskedString), redacted.GetReadRunFile().GetData())
+		assert.Equal(t, int64(5678), redacted.GetReadRunFile().GetSize())
+
+		assert.Equal(t, []byte(fileData), msg.GetReadRunFile().GetData())
+	})
+
+	t.Run("a listing has no bytes to hide", func(t *testing.T) {
+		t.Parallel()
+
+		msg := &agentv1.ReadRunFileResponse{Files: []*agentv1.ReadRunFileResponse_File{{Name: "result.json", Size: 9}}}
+
+		redacted, ok := RedactMessage(msg).(*agentv1.ReadRunFileResponse)
+		require.True(t, ok)
+		assert.Empty(t, redacted.GetData())
+		assert.Equal(t, "result.json", redacted.GetFiles()[0].GetName())
+	})
 }
 
 func Test_maskString(t *testing.T) {

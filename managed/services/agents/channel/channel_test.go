@@ -508,6 +508,31 @@ func TestAbandon(t *testing.T) {
 	})
 }
 
+func TestPublishErrorHidesRunData(t *testing.T) {
+	t.Parallel()
+
+	const fileData = "bytes-the-script-wrote"
+
+	l, hook := logrustest.NewNullLogger()
+	c := &Channel{
+		responses: make(map[uint32]chan Response),
+		l:         l.WithField("test", t.Name()),
+	}
+	ch := c.subscribe(1)
+
+	failed := status.New(codes.Internal, "the read failed").Proto()
+	c.publish(1, failed, &agentv1.ReadRunFileResponse{Data: []byte(fileData), Size: 5678})
+
+	resp := <-ch
+	require.Error(t, resp.Error)
+
+	require.Len(t, hook.Entries, 1)
+	assert.Equal(t, logrus.ErrorLevel, hook.Entries[0].Level)
+	assert.NotContains(t, hook.Entries[0].Message, fileData)
+	assert.Contains(t, hook.Entries[0].Message, "5678")
+	assert.Contains(t, hook.Entries[0].Message, "the read failed")
+}
+
 func TestDeliver(t *testing.T) {
 	t.Parallel()
 

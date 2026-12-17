@@ -47,11 +47,13 @@ var (
 	// because we will also reflect on nested messages(md) when we redact them, and cache their plans as well.
 	planCache sync.Map // map[protoreflect.FullName]*messagePlan
 
-	// A maskedString is used to replace sensitive string fields.
+	// A maskedString is used to replace sensitive string and bytes fields.
 	maskedString = "***REDACTED***"
 )
 
-// RedactMessage returns a cloned message where annotated string fields are redacted.
+// RedactMessage returns a cloned message where annotated fields are redacted: a string, a list of
+// strings, a map with string values, or a single bytes field. A bytes field is replaced whole,
+// whatever its redact type. A list of bytes and a map with bytes values are left as they are.
 func RedactMessage(msg proto.Message) proto.Message { //nolint:ireturn
 	if msg == nil {
 		return nil
@@ -163,6 +165,8 @@ func applySensitive(m protoreflect.Message, fd protoreflect.FieldDescriptor, val
 		}
 	case fd.Kind() == protoreflect.StringKind:
 		m.Set(fd, protoreflect.ValueOfString(RedactString(value.String(), rt)))
+	case fd.Kind() == protoreflect.BytesKind:
+		m.Set(fd, protoreflect.ValueOfBytes([]byte(maskedString)))
 	}
 }
 

@@ -617,7 +617,7 @@ message StartJobRequest {
     message File {
       // A name without a path.
       string name = 1;
-      // Text: valid UTF-8. A string, not bytes: the log redaction covers string fields only.
+      // Text: valid UTF-8.
       string content = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
       // Owner bits only: 0400, 0500, 0600 or 0700. 0 means 0600.
       uint32 mode = 3;
@@ -760,8 +760,8 @@ message JobProgress {
       uint32 chunk_id = 1;
       // The stream the data was read from.
       Stream stream = 2;
-      // The output, as valid UTF-8 without NUL bytes.
-      string data = 3;
+      // The output, as valid UTF-8 without NUL bytes. Kept out of logs: pmm-managed stores it.
+      string data = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
       // Bytes of this run's output that were dropped between the previous chunk and this one.
       int64 dropped_before = 4;
       // When pmm-agent read the end of this data from the process, by the host's clock.
@@ -865,8 +865,8 @@ message ReadRunFileResponse {
   }
   // Why the read failed. Empty when it did not.
   string error = 1;
-  // The bytes read. Not set when the directory was listed.
-  bytes data = 2;
+  // The bytes read. Not set when the directory was listed. Kept out of logs.
+  bytes data = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Size of the whole file.
   int64 size = 3;
   // The entries of the directory. Set only when it was listed.
