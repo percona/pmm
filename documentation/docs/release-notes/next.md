@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-16194](https://perconadev.atlassian.net/browse/PMM-16194): Fixed an issue where PMM Client memory kept growing until a restart. This happened when Query Analytics read the MongoDB [log file](../install-pmm/install-pmm-client/connect-database/mongodb.md#step-2-configure-query-source-for-mongodb-query-analytics) (`mongolog`) and `mongod` ran with `systemLog.quiet`. Memory usage now stays bounded. With `systemLog.quiet`, the pmm-agent log shows a warning at startup: Query Analytics can show no user for queries from connections that rarely run slow queries.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?

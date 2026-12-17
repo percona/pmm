@@ -26,6 +26,7 @@ import (
 
 	"github.com/percona/percona-toolkit/src/go/mongolib/proto"
 	"github.com/sirupsen/logrus"
+	driverbson "go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/readpref"
 	"gopkg.in/mgo.v2/bson"
@@ -95,6 +96,10 @@ func (l *Mongolog) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	quiet, err := quietLogging(ctx, client)
+	if err != nil {
+		l.logger.Warnln(err)
+	}
 	err = client.Disconnect(ctx)
 	if err != nil {
 		l.logger.Warningln(err)
@@ -104,6 +109,10 @@ func (l *Mongolog) Start(ctx context.Context) error {
 	reader, err := filereader.NewContinuousFileReader(logsPathWithPrefix, l.logger)
 	if err != nil {
 		return err
+	}
+	if quiet {
+		l.logger.Warn("mongod runs with systemLog.quiet and doesn't log closed connections: " +
+			"Query Analytics may show no user for queries from connections that rarely run slow queries.")
 	}
 
 	// create aggregator which collects documents and aggregates them into qan report
@@ -264,4 +273,16 @@ func getLogFilePath(ctx context.Context, client *mongo.Client) (string, error) {
 	}
 
 	return "", errors.New("no log path found, logs may go to stdout")
+}
+
+// quietLogging reports whether mongod runs with quiet, set by systemLog.quiet, --quiet or setParameter.
+func quietLogging(ctx context.Context, client *mongo.Client) (bool, error) {
+	var result struct {
+		Quiet bool `bson:"quiet"`
+	}
+	err := client.Database("admin").RunCommand(ctx, driverbson.D{{Key: "getParameter", Value: 1}, {Key: "quiet", Value: 1}}).Decode(&result)
+	if err != nil {
+		return false, fmt.Errorf("failed to run command getParameter: %w", err)
+	}
+	return result.Quiet, nil
 }
