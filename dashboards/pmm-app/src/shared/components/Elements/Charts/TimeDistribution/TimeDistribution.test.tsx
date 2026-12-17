@@ -4543,7 +4543,7 @@ describe('TimeDistributionChart chart test', () => {
       ];
 
       const { container } = render(<TimeDistribution data={data} />);
-      const widths = [...container.querySelectorAll('rect')].map((rect) => parseFloat(rect.getAttribute('width')));
+      const widths = [...container.querySelectorAll('rect')].map((rect) => parseFloat(rect.getAttribute('width') ?? ''));
 
       expect(widths).toHaveLength(4);
       widths.forEach((width) => expect(width).toBeGreaterThan(0));
