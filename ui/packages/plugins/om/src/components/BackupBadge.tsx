@@ -24,11 +24,19 @@ const knownState = (state: OmPbmState): OmPbmState =>
 
 /**
  * A managed cluster's backup state as a chip, with a Stale marker when the last read has
- * aged out; a monitored cluster, which has no summary, shows nothing.
+ * aged out; a monitored cluster, which has no summary, reads as Unknown.
  */
 export const BackupBadge = ({ summary }: { summary?: OmPbmSummary }) => {
   if (!summary) {
-    return null;
+    return (
+      <Chip
+        size="small"
+        variant="outlined"
+        label={PBM_STATE_LABEL.unknown}
+        color={PBM_STATE_COLOR.unknown}
+        data-testid="om-pbm-state"
+      />
+    );
   }
   const state = knownState(summary.state);
   const chip = (

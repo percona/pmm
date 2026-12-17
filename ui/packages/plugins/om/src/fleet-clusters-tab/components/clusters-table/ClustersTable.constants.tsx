@@ -16,6 +16,7 @@
  */
 
 import type { ReactNode } from 'react';
+import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import type { MRT_ColumnDef, MRT_SortingFn } from 'material-react-table';
 import { withTooltip } from '../../../components/HeaderTooltip';
@@ -70,14 +71,24 @@ export const DEFAULT_COLUMN: Partial<MRT_ColumnDef<OmClusterRow>> = {
     }) ?? (cell.renderValue() as ReactNode),
 };
 
-export const CLUSTER_COLUMNS: MRT_ColumnDef<OmClusterRow>[] = [
+/** The cluster columns; `showManagedBadge` marks managed rows, for the mixed "All projects" view. */
+export const clusterColumns = (
+  showManagedBadge: boolean
+): MRT_ColumnDef<OmClusterRow>[] => [
   {
     accessorKey: 'cluster_name',
     header: columns.cluster,
     size: 160,
     // The only column the search reads.
     enableGlobalFilter: true,
-    Cell: ({ row: { original } }) => <ClusterNameLink cluster={original} />,
+    Cell: ({ row: { original } }) => (
+      <Stack direction="row" alignItems="center" gap={0.75}>
+        <ClusterNameLink cluster={original} />
+        {showManagedBadge && original.managed ? (
+          <Chip size="small" color="success" label="Managed" />
+        ) : null}
+      </Stack>
+    ),
   },
   {
     accessorFn: GROUP_VALUE.type,

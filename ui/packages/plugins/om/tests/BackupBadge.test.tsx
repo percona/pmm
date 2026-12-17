@@ -31,9 +31,9 @@ const summary = (over: Partial<OmPbmSummary> = {}): OmPbmSummary => ({
 });
 
 describe('BackupBadge', () => {
-  it('renders nothing for a monitored cluster with no summary', () => {
-    const { container } = render(<BackupBadge summary={undefined} />);
-    expect(container).toBeEmptyDOMElement();
+  it('reads a monitored cluster with no summary as Unknown', () => {
+    render(<BackupBadge summary={undefined} />);
+    expect(screen.getByTestId('om-pbm-state')).toHaveTextContent('Unknown');
   });
 
   it.each([

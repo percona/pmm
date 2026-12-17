@@ -119,6 +119,7 @@ export const FleetClustersTab = ({
           rows={visibleRows}
           updatedAt={dataUpdatedAt}
           rowActions={rowActions}
+          showManagedBadge={!filterProjectId}
         />
       )}
       {operations.dialogs}

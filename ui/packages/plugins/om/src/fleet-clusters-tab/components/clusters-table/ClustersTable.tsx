@@ -46,19 +46,26 @@ import { FleetEventsCard } from '../fleet-events-card';
 import { FleetHealthCard } from '../fleet-health-card';
 import { GroupByBar } from '../group-by-bar';
 import { GroupHeader } from '../group-header';
-import { CLUSTER_COLUMNS, DEFAULT_COLUMN } from './ClustersTable.constants';
+import { clusterColumns, DEFAULT_COLUMN } from './ClustersTable.constants';
 
 export const ClustersTable = ({
   rows,
   updatedAt,
   rowActions,
+  showManagedBadge = false,
 }: {
   rows: OmClusterRow[];
   /** When the rows were fetched, as a timestamp. */
   updatedAt: number;
   /** A row's operations menu, or null when the cluster offers none. */
   rowActions?: (row: OmClusterRow) => ReactNode;
+  /** Mark managed rows with a Managed badge; on only in the "All projects" view. */
+  showManagedBadge?: boolean;
 }) => {
+  const columns = useMemo(
+    () => clusterColumns(showManagedBadge),
+    [showManagedBadge]
+  );
   const [grouping, setGrouping] = useSessionGrouping<ClusterGrouping>(
     GROUPING_STORAGE_KEY,
     GROUP_BY_OPTIONS,
@@ -76,7 +83,7 @@ export const ClustersTable = ({
     <Table
       {...tableProps}
       tableName={CLUSTERS_TABLE_NAME}
-      columns={CLUSTER_COLUMNS}
+      columns={columns}
       data={data}
       enablePagination={false}
       // Only groups fold: a cluster's members are on its own page.
