@@ -30,7 +30,6 @@ export const ClusterTrends = ({ cluster }: { cluster: OmClusterRow }) => {
         display: 'grid',
         gap: 3,
         gridTemplateColumns: { xs: '1fr', xl: 'repeat(2, minmax(0, 1fr))' },
-        alignItems: 'start',
       }}
     >
       <OplogVsLag history={history} />

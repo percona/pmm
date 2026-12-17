@@ -132,7 +132,6 @@ const ClusterDetails = ({
             xs: '1fr',
             xl: replicaSetLike ? 'minmax(0, 3fr) minmax(0, 2fr)' : '1fr',
           },
-          alignItems: 'start',
         }}
       >
         {replicaSetLike && (
