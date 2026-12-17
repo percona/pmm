@@ -67,7 +67,7 @@ To get the authentication token, check [Authentication](ref:authentication).
 
 ### Clear the disabled collectors
 
-`disabled_collectors` replaces the list of collectors an exporter has turned off, and an empty list restores the PMM defaults. It is available for `node_exporter`, `mysqld_exporter`, `mongodb_exporter`, `postgres_exporter`, `proxysql_exporter` and `valkey_exporter`, and takes precedence over `disable_collectors`. An empty `disable_collectors` is the same as leaving it out, so it can't clear the list.
+`disabled_collectors` replaces the stored list of collectors to turn off, and an empty list clears it. It works for `node_exporter`, `mysqld_exporter`, `mongodb_exporter`, `postgres_exporter` and `proxysql_exporter`, and takes precedence over `disable_collectors`. An empty `disable_collectors` is the same as leaving it out, so it can't clear the list.
 
 ```shell
 curl --insecure -X PUT \
