@@ -152,7 +152,7 @@ describe('restartPendingFindings', () => {
         id: 'restart-pending-rpt-2-id',
         severity: 'critical',
         title: 'Restart pending after upgrade',
-        detail: 'rpt-2.eu · 8.0.4-1 installed, 8.0.3-1 running',
+        detail: 'rpt-2.eu:27017 · 8.0.4-1 installed, 8.0.3-1 running',
       },
     ]);
   });

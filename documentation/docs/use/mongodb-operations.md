@@ -296,7 +296,7 @@ Advisor results require the **Editor** role. If you have the **Viewer** role, th
 
 The **Members** table lists each member with its role, health, oplog window and replication lag. Select a view to see more readings:
 
-- **Database metrics**: operations per second, errors, and current connections. **Errors** is regular and user assertions as a share of all operations, commands included, over the last 5 minutes.
+- **Database metrics**: operations per second, errors, and current connections. Operations per second counts queries, inserts, updates, and deletes. It leaves out commands and getMore batches, which include the oplog reads that secondaries make to replicate. **Errors** is regular and user assertions as a share of all operations, commands included, over the last 5 minutes.
 - **Infrastructure metrics**: CPU, memory, disk used and free on the data directory's filesystem, and network traffic of the node that the member runs on.
 
 **Priority** and **Votes** show **Not collected**, because PMM doesn't collect the replica set configuration yet. To open a member's dashboard, click its hostname, or click **⋮** at the end of its row and select **Open in PMM dashboards**.
@@ -305,11 +305,11 @@ For a sharded cluster, the table groups members into routers, config servers, an
 
 ### Check trends and workload
 
-The **Oplog window vs replication lag** section shows the last 7 days, one point per hour. The oplog window chart shows the shortest window among the members against a 1-hour target. The replication lag chart shows the largest lag that any member reports. A window that shrinks while lag stays low usually means that the oplog is too small for the write volume.
+The **Oplog window vs replication lag** section shows the last 7 days, one point every 15 minutes. Each point is the worst reading in its 15 minutes, so a short lag spike still shows. The oplog window chart shows the shortest window among the members against a 1-hour target. The replication lag chart shows the largest lag that any member reports. A window that shrinks while lag stays low usually means that the oplog is too small for the write volume.
 
 The **Workload and read routing** section covers the last hour:
 
-- **Read routing** shows how the reads split across the members, so you can see whether secondaries take a share of the reads.
+- **Read routing** shows how client queries split across the members, so you can see whether secondaries take a share of the reads.
 - **Workload** shows operations per second, documents examined per document returned, transactions per second with the share aborted, the average read latency against its 7-day average (or **No reads** if no member read in the last hour), and write conflicts per second.
 
 PMM doesn't count slow operations in metrics, so **Slow ops > 100 ms** shows **Not collected**. To find slow queries, click **Analyze slow queries in QAN**, which opens Query Analytics (QAN) for the cluster's members.

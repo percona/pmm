@@ -24,7 +24,7 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OmTopologyResponse } from '../types';
+import type { OmServiceStatus, OmTopologyResponse } from '../types';
 import type {
   ClusterHistory,
   ClusterMetrics,
@@ -143,6 +143,24 @@ const readings = (): ClusterMetrics => ({
   lastBackupAt: null,
   pitrEnabled: true,
 });
+
+/** The replica set with its third member in this status. */
+const withThirdMember = (status: OmServiceStatus) =>
+  loaded(
+    topology([
+      {
+        env_name: 'production',
+        clusters: [
+          replicaSetCluster({
+            id: 'rs-id',
+            services: replicaSetCluster().services.map((member, index) =>
+              index === 2 ? { ...member, status } : member
+            ),
+          }),
+        ],
+      },
+    ])
+  );
 
 const estate = () =>
   topology([
@@ -377,7 +395,9 @@ describe('ClusterDetailsPage', () => {
     it('links each hostname to the member’s dashboard', () => {
       renderPage('rs-id');
 
-      expect(screen.getByRole('link', { name: 'rpt-2.eu' })).toHaveAttribute(
+      expect(
+        screen.getByRole('link', { name: 'rpt-2.eu:27017' })
+      ).toHaveAttribute(
         'href',
         '/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=rpt-2'
       );
@@ -386,7 +406,7 @@ describe('ClusterDetailsPage', () => {
     it('opens a member’s dashboards from its menu', () => {
       renderPage('rs-id');
       fireEvent.click(
-        screen.getByRole('button', { name: 'Actions for rpt-1.eu' })
+        screen.getByRole('button', { name: 'Actions for rpt-1.eu:27017' })
       );
 
       const items = screen.getAllByRole('menuitem');
@@ -478,15 +498,19 @@ describe('ClusterDetailsPage', () => {
       expect(
         workload.getByRole('list', { name: 'Reads by member' })
       ).toBeInTheDocument();
-      expect(workload.getByText('rpt-1.eu (primary) · 120/s')).toBeVisible();
-      expect(workload.getByText('rpt-3.eu (secondary) · 30/s')).toBeVisible();
+      expect(
+        workload.getByText('rpt-1.eu:27017 (primary) · 120/s')
+      ).toBeVisible();
+      expect(
+        workload.getByText('rpt-3.eu:27017 (secondary) · 30/s')
+      ).toBeVisible();
       expect(workload.getByText('150 reads')).toBeVisible();
       expect(workload.getByText('50 writes')).toBeVisible();
     });
 
-    it('says so when no member served a read', () => {
+    it('says so when no member served a read, from the routing counters alone', () => {
       withTrends({
-        workload: { readsByMember: { 'rpt-1-id': 0 }, readsIdle: true },
+        workload: { readsByMember: { 'rpt-1-id': 0 }, readsIdle: false },
       });
       renderPage('rs-id');
 
@@ -580,7 +604,7 @@ describe('ClusterDetailsPage', () => {
       renderPage('rs-id');
 
       expect(tile('Min oplog window')).toHaveTextContent(
-        /55m.*rpt-1\.eu.*target ≥ 1h/
+        /55m.*rpt-1\.eu:27017.*target ≥ 1h/
       );
       expect(
         within(tile('Min oplog window')).getByTestId('om-glance-status-error')
@@ -589,13 +613,13 @@ describe('ClusterDetailsPage', () => {
         '—No PBM backup foundPITR continuous'
       );
       expect(tile('Lowest free disk')).toHaveTextContent(
-        '61 GiBrpt-3.eu~26 days at current growth'
+        '61 GiBrpt-3.eu:27017~26 days at current growth'
       );
       expect(tile('Write latency (avg)')).toHaveTextContent(
         '31 mslast 5 min7-day average 18 ms'
       );
       expect(tile('Failover candidate')).toHaveTextContent(
-        /rpt-2\.eu.*lag 0s.*next: rpt-3\.eu \(lag 45s\)/
+        /rpt-2\.eu:27017.*lag 0s.*next: rpt-3\.eu:27017 \(lag 45s\)/
       );
       expect(tile('Members up')).toHaveTextContent(
         '3 / 3majority needs 2tolerates 1 failure'
@@ -603,23 +627,7 @@ describe('ClusterDetailsPage', () => {
     });
 
     it('marks Members up as critical once any member is down', () => {
-      loaded(
-        topology([
-          {
-            env_name: 'production',
-            clusters: [
-              replicaSetCluster({
-                id: 'rs-id',
-                services: replicaSetCluster().services.map((member, index) =>
-                  index === 2
-                    ? { ...member, status: 'SERVICE_STATUS_DOWN' as const }
-                    : member
-                ),
-              }),
-            ],
-          },
-        ])
-      );
+      withThirdMember('SERVICE_STATUS_DOWN');
       renderPage('rs-id');
 
       expect(tile('Members up')).toHaveTextContent('2 / 3');
@@ -640,6 +648,20 @@ describe('ClusterDetailsPage', () => {
       expect(screen.getByTestId('om-cluster-diagram')).toHaveTextContent(
         'reporting'
       );
+    });
+
+    it('draws an unknown cluster in the same neutral tone as a healthy one', () => {
+      const { unmount } = renderPage('rs-id');
+      const healthy = getComputedStyle(
+        screen.getByTestId('om-cluster-diagram')
+      ).color;
+      unmount();
+      withThirdMember('SERVICE_STATUS_UNSPECIFIED');
+      renderPage('rs-id');
+
+      expect(screen.getByTestId('om-cluster-diagram')).toHaveStyle({
+        color: healthy,
+      });
     });
 
     it('says an idle cluster has no writes rather than an uncollected latency', () => {
@@ -728,6 +750,21 @@ describe('ClusterDetailsPage', () => {
       expect(memberRows()).toHaveLength(3);
       expect(screen.queryByText('No PBM backup found')).toBeNull();
     });
+
+    it('keeps the details of readings that loaded when another read fails', () => {
+      withMetrics(readings(), {
+        status: 'unavailable',
+        error: new Error('baseline timed out'),
+      });
+      renderPage('rs-id');
+
+      expect(tile('Lowest free disk')).toHaveTextContent(
+        '61 GiBrpt-3.eu:27017~26 days at current growth'
+      );
+      expect(tile('Last successful backup')).not.toHaveTextContent(
+        'No PBM backup found'
+      );
+    });
   });
 
   describe('needs attention and events', () => {
@@ -786,7 +823,7 @@ describe('ClusterDetailsPage', () => {
       renderPage('rs-id');
 
       expect(section('Host findings')).toHaveTextContent(
-        'Restart pending after upgraderpt-1.eu · 8.0.4-1 installed, 8.0.3-1 running'
+        'Restart pending after upgraderpt-1.eu:27017 · 8.0.4-1 installed, 8.0.3-1 running'
       );
     });
 

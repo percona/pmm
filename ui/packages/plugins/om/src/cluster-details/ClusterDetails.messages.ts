@@ -157,7 +157,7 @@ export const Messages = {
   history: {
     title: 'Oplog window vs replication lag',
     period: 'last 7 days',
-    step: 'hourly',
+    step: 'every 15 minutes',
     oplogWindow: 'Oplog window (min across members)',
     oplogSeries: 'Oplog window',
     target: (target: string) => `${target} target`,

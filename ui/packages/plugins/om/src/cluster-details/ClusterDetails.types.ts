@@ -58,7 +58,7 @@ export interface ClusterMetrics {
   pitrEnabled?: boolean;
 }
 
-/** The last 7 days, hourly, oldest point first. */
+/** The last 7 days, every 15 minutes, oldest point first. */
 export interface ClusterHistory {
   /** The smallest window across the members. */
   oplogWindowSeconds: TimePoint[];
@@ -68,7 +68,7 @@ export interface ClusterHistory {
 
 /** The last hour's rates across the members; a missing one was not collected. */
 export interface ClusterWorkload {
-  /** Queries and getMores per second, keyed by service id. */
+  /** Queries per second, keyed by service id. */
   readsByMember: Record<string, number>;
   /** No member read in the hour, so there is no latency to average. */
   readsIdle: boolean;

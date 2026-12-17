@@ -16,15 +16,20 @@
  */
 
 import { TimeSeriesChartThreshold } from '@percona/peak-ui';
-import { HISTORY_DAYS, SECONDS_PER_HOUR } from '../../ClusterDetails.constants';
+import {
+  HISTORY_DAYS,
+  HISTORY_STEP_SECONDS,
+  SECONDS_PER_DAY,
+  SECONDS_PER_HOUR,
+} from '../../ClusterDetails.constants';
 import { OPLOG_WARN_SECONDS } from '../../../fleet-clusters-tab/FleetClustersTab.constants';
 import { Messages } from '../../ClusterDetails.messages';
 import { formatCompactDuration } from '../../../format';
 
 const { history: copy } = Messages;
 
-export const STEP_MS = SECONDS_PER_HOUR * 1000;
-export const WINDOW_MS = HISTORY_DAYS * 24 * STEP_MS;
+export const STEP_MS = HISTORY_STEP_SECONDS * 1000;
+export const WINDOW_MS = HISTORY_DAYS * SECONDS_PER_DAY * 1000;
 
 export const OPLOG_TARGET: TimeSeriesChartThreshold = {
   value: OPLOG_WARN_SECONDS / SECONDS_PER_HOUR,

@@ -75,7 +75,9 @@ export const GlanceTile = ({
           (value ?? <Unavailable reason={missingReason(metricsStatus)} />)
         )}
       </Typography>
-      {metricsStatus === 'ready' &&
+      {/* A failed read keeps the details of readings that loaded, not the claims about missing ones. */}
+      {!pending &&
+        (metricsStatus === 'ready' || value != null) &&
         details.filter(Boolean).map((detail, index) => (
           <Typography key={index} variant="body2" color="text.secondary">
             {detail}

@@ -65,7 +65,7 @@ export const OplogVsLag = ({
     }),
     [data]
   );
-  // The window the query asked for, so missing hours show as gaps rather than off the axis.
+  // The window the query asked for, so missing points show as gaps rather than off the axis.
   const window = useMemo(
     () => ({
       from: history.fetchedAt - WINDOW_MS,

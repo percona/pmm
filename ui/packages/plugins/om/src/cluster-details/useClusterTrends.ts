@@ -20,7 +20,7 @@ import { queryInstant, queryRange } from '../metrics/grafanaQuery';
 import type { OmClusterRow } from '../types';
 import {
   HISTORY_DAYS,
-  SECONDS_PER_HOUR,
+  HISTORY_STEP_SECONDS,
   SLOW_REFRESH_MS,
 } from './ClusterDetails.constants';
 import {
@@ -44,7 +44,7 @@ export const useClusterTrends = (cluster: OmClusterRow) => {
       toClusterHistory(
         await queryRange(uid, historyQueries(serviceIds), {
           from: HISTORY_FROM,
-          stepSeconds: SECONDS_PER_HOUR,
+          stepSeconds: HISTORY_STEP_SECONDS,
         })
       ),
     enabled,

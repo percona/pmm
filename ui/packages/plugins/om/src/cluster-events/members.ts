@@ -17,11 +17,9 @@
 
 import type { OmClusterRow, OmInventoryService, OmService } from '../types';
 
-/** The host the member runs on, as the design names it, else where it listens. */
+/** Where the replica set addresses the member, as host:port, else its node or name. */
 export const memberHost = (service: OmService) =>
-  service.host ||
-  service.endpoint?.replace(/:\d+$/, '') ||
-  service.service_name;
+  service.endpoint || service.host || service.service_name;
 
 /** The inventory rows by service id, built once for {@link memberInventory}. */
 export const inventoryById = (inventoryServices: OmInventoryService[]) =>

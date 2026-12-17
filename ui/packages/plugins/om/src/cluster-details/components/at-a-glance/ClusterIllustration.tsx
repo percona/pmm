@@ -22,7 +22,8 @@ import { Messages } from '../../ClusterDetails.messages';
 
 const HEALTH_TONE: Record<OmClusterHealth, string> = {
   critical: 'error.light',
-  unknown: 'warning.main',
+  // Neutral, as the header's health badge draws unknown.
+  unknown: 'text.secondary',
   healthy: 'text.secondary',
 };
 

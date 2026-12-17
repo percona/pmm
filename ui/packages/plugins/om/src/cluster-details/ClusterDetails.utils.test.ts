@@ -159,11 +159,11 @@ describe('members', () => {
     ).toEqual(['primary', 'secondary', 'arbiter', 'router', null]);
   });
 
-  it('reads the host, then the endpoint, then the service name', () => {
-    expect(memberHost(service({ host: 'h1' }))).toBe('h1');
-    expect(memberHost(service({ host: null, endpoint: 'h2:27017' }))).toBe(
-      'h2'
-    );
+  it('reads the endpoint, then the host, then the service name', () => {
+    expect(
+      memberHost(service({ host: 'pmm-node', endpoint: 'h1:27018' }))
+    ).toBe('h1:27018');
+    expect(memberHost(service({ host: 'h2', endpoint: null }))).toBe('h2');
     expect(
       memberHost(service({ host: null, endpoint: null, service_name: 's' }))
     ).toBe('s');
@@ -172,7 +172,7 @@ describe('members', () => {
   it('orders the primary first, then secondaries by host', () => {
     expect(
       [...replicaSetCluster().services].sort(compareMembers).map(memberHost)
-    ).toEqual(['rpt-1.eu', 'rpt-2.eu', 'rpt-3.eu']);
+    ).toEqual(['rpt-1.eu:27017', 'rpt-2.eu:27017', 'rpt-3.eu:27017']);
   });
 
   it('groups routers, then config servers, then each shard', () => {
@@ -251,7 +251,7 @@ describe('glance readings', () => {
         'rpt-1-id': { diskFreeBytes: 500 },
         'rpt-2-id': { diskFreeBytes: 100, diskDaysLeft: 12 },
       })
-    ).toEqual({ bytes: 100, host: 'rpt-2.eu', daysLeft: 12 });
+    ).toEqual({ bytes: 100, host: 'rpt-2.eu:27017', daysLeft: 12 });
     expect(lowestFreeDisk(rs, undefined)).toBeNull();
   });
 });

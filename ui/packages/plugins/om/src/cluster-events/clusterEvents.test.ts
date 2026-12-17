@@ -91,7 +91,7 @@ describe('clusterEvents', () => {
         ...replicaSetCluster().services,
         service({
           service_name: 'rpt-4',
-          host: 'rpt-4.eu',
+          endpoint: 'rpt-4.eu:27017',
           status: 'SERVICE_STATUS_DOWN',
           last_up_at: '2026-11-30T11:00:00Z',
         }),
@@ -126,7 +126,7 @@ describe('clusterEvents', () => {
     ).toEqual([
       [
         'stateChange',
-        'rpt-4.eu',
+        'rpt-4.eu:27017',
         'Stopped reporting; last seen up',
         'Monitoring',
       ],
@@ -344,7 +344,7 @@ describe('clusterEvents', () => {
         [
           '2026-11-30T10:00:00.000Z',
           'stateChange',
-          'rpt-1.eu',
+          'rpt-1.eu:27017',
           'mongod restarted, running 8.0.4',
         ],
       ]);
@@ -356,7 +356,7 @@ describe('clusterEvents', () => {
           service({
             service_name: 'mongos-1',
             service_id: 'rpt-1-id',
-            host: 'mongos-1',
+            endpoint: 'mongos-1:27017',
             process_role: 'PROCESS_ROLE_MONGOS',
           }),
         ],
@@ -373,7 +373,7 @@ describe('clusterEvents', () => {
             }),
           ],
         }).map((event) => [event.entity, event.text])
-      ).toEqual([['mongos-1', 'mongos restarted, running 8.0.4']]);
+      ).toEqual([['mongos-1:27017', 'mongos restarted, running 8.0.4']]);
     });
 
     it('skips the first start, a stopped server and a missing uptime', () => {

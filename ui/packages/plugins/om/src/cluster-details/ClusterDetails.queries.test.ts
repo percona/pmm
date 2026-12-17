@@ -51,6 +51,16 @@ describe('cluster queries', () => {
     }
   });
 
+  it('takes the worst oplog window and lag within each 15-minute step', () => {
+    const { oplogWindow, replicationLag } = historyQueries(['s1']);
+    expect(oplogWindow).toMatch(/^min\(min_over_time\(.*\[900s:1m\]\)\)$/);
+    expect(replicationLag).toMatch(/^max\(max_over_time\(.*\[900s\]\)\)$/);
+  });
+
+  it('counts client reads as queries, not the secondaries’ oplog getmores', () => {
+    expect(workloadQueries(['s1']).reads).toContain('type=~"query"');
+  });
+
   it('scopes node readings to the members’ nodes, and skips them until known', () => {
     const { memory, network } = liveQueries(['s1'], ['n1', 'n2']);
     expect(memory).toContain('node_id=~"n1|n2"');
@@ -66,7 +76,8 @@ describe('toClusterMetrics', () => {
       {
         ops: [
           series(150, { service_id: 's1', type: 'query' }),
-          series(50, { service_id: 's1', type: 'command' }),
+          series(10, { service_id: 's1', type: 'command' }),
+          series(40, { service_id: 's1', type: 'getmore' }),
           series(0, { service_id: 's2', type: 'query' }),
         ],
         asserts: [series(2, { service_id: 's1' })],
@@ -158,18 +169,14 @@ describe('toClusterMetrics', () => {
     });
   });
 
-  it('tells an idle cluster from one whose write latency was not collected', () => {
-    const ops = (inserts: number) => [
-      series(inserts, { service_id: 's1', type: 'insert' }),
-      series(0, { service_id: 's1', type: 'update' }),
-      series(30, { service_id: 's1', type: 'query' }),
-    ];
-    expect(toClusterMetrics(['s1'], { ops: ops(0) }, undefined)).toMatchObject({
-      writeLatencyMs: undefined,
-      writesIdle: true,
-    });
+  it('takes idle writes from the counter the latency divides by', () => {
+    // Background writes (TTL, sessions) keep the opcounters above 0.
+    const ops = [series(0.005, { service_id: 's1', type: 'update' })];
     expect(
-      toClusterMetrics(['s1'], { ops: ops(4) }, undefined).writesIdle
+      toClusterMetrics(['s1'], { ops, writeOps: [series(0)] }, undefined)
+    ).toMatchObject({ writeLatencyMs: undefined, writesIdle: true });
+    expect(
+      toClusterMetrics(['s1'], { writeOps: [series(4)] }, undefined).writesIdle
     ).toBe(false);
   });
 
@@ -243,8 +250,12 @@ describe('toClusterWorkload', () => {
 
   it('tells an idle cluster from one whose reads were not collected', () => {
     expect(
-      toClusterWorkload({ reads: [series(0, { service_id: 's1' })] })
+      toClusterWorkload({
+        reads: [series(0.01, { service_id: 's1' })],
+        readOps: [series(0)],
+      })
     ).toMatchObject({ readsIdle: true, readLatencyMs: undefined });
+    expect(toClusterWorkload({ readOps: [series(3)] }).readsIdle).toBe(false);
     expect(toClusterWorkload({}).readsIdle).toBe(false);
   });
 

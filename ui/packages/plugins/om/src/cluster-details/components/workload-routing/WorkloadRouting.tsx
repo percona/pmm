@@ -74,18 +74,17 @@ const ReadRouting = ({
             },
           ];
     });
-  if (workload.readsIdle) {
+  if (segments.length === 0) {
+    return <Unavailable reason="metric_not_collected" />;
+  }
+  if (segments.every((segment) => segment.value === 0)) {
     return (
       <Typography variant="body2" color="text.secondary">
         {copy.noReadsInPeriod}
       </Typography>
     );
   }
-  return segments.length > 0 ? (
-    <DistributionBar segments={segments} ariaLabel={copy.routingLabel} />
-  ) : (
-    <Unavailable reason="metric_not_collected" />
-  );
+  return <DistributionBar segments={segments} ariaLabel={copy.routingLabel} />;
 };
 
 export const WorkloadRouting = ({

@@ -23,11 +23,15 @@ export const CLUSTER_DASHBOARD = {
 };
 
 export const SECONDS_PER_HOUR = 60 * 60;
+export const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
 
 export const QAN_PATH = '/graph/d/pmm-qan/pmm-query-analytics';
 
 /** How far back the oplog window and lag history reaches. */
 export const HISTORY_DAYS = 7;
+
+/** One history point per this many seconds, each the worst reading within it. */
+export const HISTORY_STEP_SECONDS = 15 * 60;
 
 /** The Events section and its heading, which "All events" jumps to and focuses. */
 export const EVENTS_SECTION_ID = 'om-events-table';

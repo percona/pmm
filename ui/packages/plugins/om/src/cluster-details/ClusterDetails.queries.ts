@@ -16,6 +16,10 @@
  */
 
 import type { RangeSeries, Series } from '../metrics/grafanaQuery';
+import {
+  HISTORY_STEP_SECONDS,
+  SECONDS_PER_DAY,
+} from './ClusterDetails.constants';
 import type {
   ClusterHistory,
   ClusterMetrics,
@@ -23,9 +27,10 @@ import type {
   MemberMetrics,
 } from './ClusterDetails.types';
 
-const SECONDS_PER_DAY = 24 * 60 * 60;
-
+const READ_OPS = ['query'];
 const WRITE_OPS = ['insert', 'update', 'delete'];
+/** getmore continues a counted query, and on a sync source counts the secondaries' oplog fetches. */
+const CLIENT_OPS = [...READ_OPS, ...WRITE_OPS];
 
 /** A PromQL regex, inside a double-quoted string, that matches exactly these values. */
 export const anyOf = (values: string[]) =>
@@ -38,9 +43,15 @@ export const anyOf = (values: string[]) =>
 const serviceScope = (serviceIds: string[]) =>
   `service_id=~"${anyOf(serviceIds)}"`;
 
+type OpType = 'reads' | 'writes';
+
+/** Each member's operations per second, as the latency counters count them. */
+const opRate = (scope: string, opType: OpType, window: string) =>
+  `rate(mongodb_ss_opLatencies_ops{${scope},op_type="${opType}"}[${window}])`;
+
 /** The slowest member's average latency, in microseconds. */
-const opLatency = (scope: string, opType: 'reads' | 'writes', window: string) =>
-  `max(rate(mongodb_ss_opLatencies_latency{${scope},op_type="${opType}"}[${window}]) / (rate(mongodb_ss_opLatencies_ops{${scope},op_type="${opType}"}[${window}]) > 0))`;
+const opLatency = (scope: string, opType: OpType, window: string) =>
+  `max(rate(mongodb_ss_opLatencies_latency{${scope},op_type="${opType}"}[${window}]) / (${opRate(scope, opType, window)} > 0))`;
 
 /** Readings that change slowly, among them the nodes the members run on. */
 export const slowQueries = (serviceIds: string[]) => {
@@ -64,6 +75,7 @@ export const liveQueries = (serviceIds: string[], nodeIds: string[]) => {
     diskTotal: `max by (service_id) (mongodb_dbstats_fsTotalSize{${scope}})`,
     fcv: `min(mongodb_fcv_feature_compatibility_version{${scope}})`,
     writeLatency: opLatency(scope, 'writes', '5m'),
+    writeOps: `sum(${opRate(scope, 'writes', '5m')})`,
     backups: `max by (name) (mongodb_pbm_backup_size_bytes{${scope},status="done"})`,
     pitr: `max(mongodb_pbm_cluster_pitr_backup_enabled{${scope}})`,
     ...(nodeIds.length > 0 && {
@@ -73,12 +85,14 @@ export const liveQueries = (serviceIds: string[], nodeIds: string[]) => {
   };
 };
 
-/** The oplog window and replication lag over time. */
+/** The worst oplog window and replication lag within each history step. */
 export const historyQueries = (serviceIds: string[]) => {
   const scope = serviceScope(serviceIds);
+  const step = `${HISTORY_STEP_SECONDS}s`;
   return {
-    oplogWindow: `min(mongodb_mongod_replset_oplog_head_timestamp{${scope}} - mongodb_mongod_replset_oplog_tail_timestamp{${scope}})`,
-    replicationLag: `max(mongodb_mongod_replset_member_replication_lag{${scope}})`,
+    // VictoriaMetrics' default subquery resolution is the range step, which would leave one sample.
+    oplogWindow: `min(min_over_time((mongodb_mongod_replset_oplog_head_timestamp{${scope}} - mongodb_mongod_replset_oplog_tail_timestamp{${scope}})[${step}:1m]))`,
+    replicationLag: `max(max_over_time(mongodb_mongod_replset_member_replication_lag{${scope}}[${step}]))`,
   };
 };
 
@@ -88,10 +102,10 @@ export const workloadQueries = (serviceIds: string[]) => {
   const perSecond = (metric: string, filter = '') =>
     `sum(rate(${metric}{${scope}${filter}}[1h]))`;
   return {
-    reads: `sum by (service_id) (rate(mongodb_op_counters_total{${scope},type=~"query|getmore"}[1h]))`,
+    reads: `sum by (service_id) (rate(mongodb_op_counters_total{${scope},type=~"${anyOf(READ_OPS)}"}[1h]))`,
     writes: perSecond(
       'mongodb_op_counters_total',
-      ',type=~"insert|update|delete"'
+      `,type=~"${anyOf(WRITE_OPS)}"`
     ),
     examined: perSecond('mongodb_ss_metrics_queryExecutor_scannedObjects'),
     returned: perSecond(
@@ -101,6 +115,7 @@ export const workloadQueries = (serviceIds: string[]) => {
     transactions: perSecond('mongodb_ss_transactions_totalStarted'),
     aborted: perSecond('mongodb_ss_transactions_totalAborted'),
     readLatency: opLatency(scope, 'reads', '1h'),
+    readOps: `sum(${opRate(scope, 'reads', '1h')})`,
     readLatencyBaseline: opLatency(scope, 'reads', '7d'),
     writeConflicts: perSecond('mongodb_ss_metrics_operation_writeConflicts'),
   };
@@ -169,7 +184,7 @@ export const toClusterMetrics = (
     const node = nodes.get(id);
     members[id] = {
       opsPerSecond: sumOf(
-        opsByType.filter((entry) => entry.labels.type !== 'command')
+        opsByType.filter((entry) => CLIENT_OPS.includes(entry.labels.type))
       ),
       // Assertions come from commands as much as from reads and writes.
       errorRatio:
@@ -191,9 +206,6 @@ export const toClusterMetrics = (
   }
 
   const pitr = only(live.pitr);
-  const writes = (live.ops ?? []).filter((entry) =>
-    WRITE_OPS.includes(entry.labels.type)
-  );
   return {
     members,
     region: slow?.placement?.find((entry) => entry.labels.region)?.labels
@@ -201,7 +213,7 @@ export const toClusterMetrics = (
     fcv: only(live.fcv),
     writeLatencyMs: microsToMillis(live.writeLatency),
     writeLatencyBaselineMs: microsToMillis(slow?.writeLatencyBaseline),
-    writesIdle: sumOf(writes) === 0,
+    writesIdle: only(live.writeOps) === 0,
     lastBackupAt: lastBackupAt(live.backups),
     pitrEnabled: pitr === undefined ? undefined : pitr > 0,
   };
@@ -222,7 +234,7 @@ export const toClusterWorkload = (
     readsByMember: Object.fromEntries(
       reads.map((entry) => [entry.labels.service_id, entry.value])
     ),
-    readsIdle: sumOf(reads) === 0,
+    readsIdle: only(workload.readOps) === 0,
     operationsPerSecond: sumOf([...reads, ...(workload.writes ?? [])]),
     readsPerSecond: sumOf(reads),
     writesPerSecond: only(workload.writes),
