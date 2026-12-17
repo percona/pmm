@@ -170,6 +170,7 @@ func TestAddServiceMetricsModeOnPMMServerNode(t *testing.T) {
 			NodeID:          "HA2",
 			NodeType:        models.ContainerNodeType,
 			NodeName:        "pmm-server-ha-2",
+			Address:         models.LocalhostAddr,
 			IsPMMServerNode: true,
 		},
 		&models.Agent{
@@ -206,6 +207,42 @@ func TestAddServiceMetricsModeOnPMMServerNode(t *testing.T) {
 	resp, err := addMySQL("mysql-default", managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED)
 	require.NoError(t, err)
 	assert.False(t, resp.GetMysql().MysqldExporter.PushMetricsEnabled)
+
+	// Only the other instance reaches the loopback address of an External or HAProxy exporter on its Node.
+	otherInstanceNode := status.New(codes.FailedPrecondition,
+		"Node 'pmm-server-ha-2' belongs to another PMM Server instance; this instance can't check or scrape an exporter on it.")
+
+	addExternal := func(serviceName string, mode managementv1.MetricsMode) (*managementv1.AddServiceResponse, error) {
+		return s.AddService(ctx, &managementv1.AddServiceRequest{
+			Service: &managementv1.AddServiceRequest_External{External: &managementv1.AddExternalServiceParams{
+				RunsOnNodeId:        "HA2",
+				NodeId:              "HA2",
+				ServiceName:         serviceName,
+				ListenPort:          9100,
+				SkipConnectionCheck: true,
+				MetricsMode:         mode,
+			}},
+		})
+	}
+
+	_, err = addExternal("external-default", managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED)
+	tests.AssertGRPCError(t, otherInstanceNode, err)
+
+	_, err = s.AddService(ctx, &managementv1.AddServiceRequest{
+		Service: &managementv1.AddServiceRequest_Haproxy{Haproxy: &managementv1.AddHAProxyServiceParams{
+			NodeId:              "HA2",
+			ServiceName:         "haproxy-default",
+			ListenPort:          8404,
+			SkipConnectionCheck: true,
+		}},
+	})
+	tests.AssertGRPCError(t, otherInstanceNode, err)
+
+	m.vmdb.On("RequestConfigurationUpdate").Once()
+
+	resp, err = addExternal("external-pull", managementv1.MetricsMode_METRICS_MODE_PULL)
+	require.NoError(t, err)
+	assert.False(t, resp.GetExternal().ExternalExporter.PushMetricsEnabled)
 }
 
 func TestUpdateService(t *testing.T) {

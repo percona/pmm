@@ -134,6 +134,22 @@ func isPushMode(variant managementv1.MetricsMode) bool {
 	return variant == managementv1.MetricsMode_METRICS_MODE_PUSH || variant == managementv1.MetricsMode_METRICS_MODE_UNSPECIFIED
 }
 
+// checkNotOtherPMMServerNode refuses to pick the metrics mode of an External or HAProxy exporter on another PMM Server
+// instance's Node, as this instance would check its own loopback address instead and only that instance scrapes it.
+func checkNotOtherPMMServerNode(q *reform.Querier, nodeID string) error {
+	node, err := models.FindNodeByID(q, nodeID)
+	if err != nil {
+		return err
+	}
+
+	if node.IsPMMServerNode && node.NodeID != models.PMMServerNodeID {
+		return status.Errorf(codes.FailedPrecondition,
+			"Node '%s' belongs to another PMM Server instance; this instance can't check or scrape an exporter on it.", node.NodeName)
+	}
+
+	return nil
+}
+
 // Automatically pick metrics mode.
 func supportedMetricsMode(q *reform.Querier, metricsMode managementv1.MetricsMode, pmmAgentID string) (managementv1.MetricsMode, error) {
 	if metricsMode == managementv1.MetricsMode_METRICS_MODE_PULL {
