@@ -110,7 +110,7 @@ func TestImportElevationRule(t *testing.T) {
 			"mongo-1:27017": {factAgentElevation: elevationRoot},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 		assert.Equal(t, "mongo-2:27017", result.Path)
 	})
 
@@ -120,7 +120,7 @@ func TestImportElevationRule(t *testing.T) {
 			"mongo-2:27017": {factAgentElevation: elevationNone},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 		assert.Equal(t, "mongo-2:27017", result.Path)
 	})
 
@@ -129,7 +129,7 @@ func TestImportElevationRule(t *testing.T) {
 			"mongo-1:27017": {factAgentElevation: elevationNoNewPrivileges},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonNoNewPrivileges, result.Reason)
+		assert.Equal(t, elevationReasonNoNewPrivileges, result.Reason)
 	})
 
 	t.Run("blocks a limited sudo agent as not the sanctioned config", func(t *testing.T) {
@@ -137,7 +137,7 @@ func TestImportElevationRule(t *testing.T) {
 			"mongo-1:27017": {factAgentElevation: elevationSudoLimited},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonSudoLimited, result.Reason)
+		assert.Equal(t, elevationReasonSudoLimited, result.Reason)
 	})
 
 	t.Run("fails closed on an unrecognised elevation value", func(t *testing.T) {
@@ -145,7 +145,7 @@ func TestImportElevationRule(t *testing.T) {
 			"mongo-1:27017": {factAgentElevation: "something-new"},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 	})
 
 	t.Run("skips an arbiter whose agent cannot escalate", func(t *testing.T) {

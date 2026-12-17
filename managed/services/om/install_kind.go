@@ -142,13 +142,12 @@ func installReadinessCheckSet(params installParams) CheckSet {
 // installElevationRule refuses an install whose target node runs a pmm-agent that cannot become root to
 // install and manage mongod; a node with a missing or unreadable elevation fact fails closed.
 func installElevationRule(params installParams) BlockingRule {
+	subjects := make([]elevationSubject, 0, len(params.NodeIDs))
+	for _, nodeID := range params.NodeIDs {
+		subjects = append(subjects, elevationSubject{Key: nodeID})
+	}
 	return func(ctx CheckContext) RuleResult {
-		for _, nodeID := range params.NodeIDs {
-			if res := elevationResult(ctx.SubjectFacts[nodeID], nodeID); res.Blocked {
-				return res
-			}
-		}
-		return RuleResult{}
+		return blockOnElevation(ctx, subjects)
 	}
 }
 

@@ -52,14 +52,6 @@ const (
 	factImportIsArbiter = "import.is_arbiter"
 )
 
-// Import eligibility reason-codes stored in om_operations.error_code when the elevation gate refuses an
-// import whose member runs a pmm-agent that cannot escalate to manage its mongod.
-const (
-	importReasonCannotElevate   = "agent_cannot_elevate"
-	importReasonSudoLimited     = "agent_sudo_limited"
-	importReasonNoNewPrivileges = "agent_no_new_privileges"
-)
-
 // importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
 const (
 	importFactMaxAge = 5 * time.Minute
@@ -194,26 +186,13 @@ func importCheckSet(op *models.OmOperation) CheckSet {
 func importElevationRule(params importParams) BlockingRule {
 	sharedHosts := membersSharingHost(params.Members)
 	return func(ctx CheckContext) RuleResult {
+		subjects := make([]elevationSubject, 0, len(params.Members))
 		for _, member := range params.Members {
-			if member.IsArbiter || (!sharedHosts[member.Host] && subjectReportsArbiter(ctx.SubjectFacts[member.Host])) {
-				continue
-			}
-			if res := elevationResult(ctx.SubjectFacts[member.Host], member.Host); res.Blocked {
-				return res
-			}
+			skip := member.IsArbiter || (!sharedHosts[member.Host] && subjectReportsArbiter(ctx.SubjectFacts[member.Host]))
+			subjects = append(subjects, elevationSubject{Key: member.Host, Skip: skip})
 		}
-		return RuleResult{}
+		return blockOnElevation(ctx, subjects)
 	}
-}
-
-// elevationResult blocks when a subject's agent elevation cannot manage its mongod, failing closed on a
-// missing or unreadable fact; a check set's MaxAge keeps a truly unmeasured subject in checking instead.
-func elevationResult(facts map[string]any, path string) RuleResult {
-	elevation, _ := facts[factAgentElevation].(string)
-	if reason := importElevationReason(elevation); reason != "" {
-		return RuleResult{Blocked: true, Reason: reason, Path: path}
-	}
-	return RuleResult{}
 }
 
 // subjectReportsArbiter reports whether a member's own import_check facts mark it an arbiter, which its
@@ -237,22 +216,6 @@ func membersSharingHost(members []importMember) map[string]bool {
 		}
 	}
 	return shared
-}
-
-// importElevationReason returns the reason a measured elevation blocks an import, or empty when the
-// agent runs as root or full sudo and so can manage the member; an unrecognised value fails closed.
-func importElevationReason(elevation string) string {
-	if elevationManages(elevation) {
-		return ""
-	}
-	switch elevation {
-	case elevationNoNewPrivileges:
-		return importReasonNoNewPrivileges
-	case elevationSudoLimited:
-		return importReasonSudoLimited
-	default:
-		return importReasonCannotElevate
-	}
 }
 
 // seedConfigReadableRule blocks when the seed's scanned replica-set configuration is present but yields no

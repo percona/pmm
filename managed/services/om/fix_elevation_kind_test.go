@@ -76,7 +76,7 @@ func TestFixElevationRule(t *testing.T) {
 			"m-2": {factAgentElevation: elevationNone},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 		assert.Equal(t, "m-2", result.Path)
 	})
 
@@ -85,7 +85,7 @@ func TestFixElevationRule(t *testing.T) {
 			"m-1": {factAgentElevation: elevationNoNewPrivileges},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonNoNewPrivileges, result.Reason)
+		assert.Equal(t, elevationReasonNoNewPrivileges, result.Reason)
 	})
 
 	t.Run("blocks a limited sudo agent as not the sanctioned config", func(t *testing.T) {
@@ -93,7 +93,7 @@ func TestFixElevationRule(t *testing.T) {
 			"m-1": {factAgentElevation: elevationSudoLimited},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonSudoLimited, result.Reason)
+		assert.Equal(t, elevationReasonSudoLimited, result.Reason)
 	})
 
 	t.Run("fails closed on an unrecognised elevation value", func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestFixElevationRule(t *testing.T) {
 			"m-1": {factAgentElevation: "something-new"},
 		}})
 		assert.True(t, result.Blocked)
-		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, elevationReasonCannotElevate, result.Reason)
 	})
 
 	t.Run("skips an arbiter whose agent cannot escalate", func(t *testing.T) {
