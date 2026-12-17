@@ -16,7 +16,6 @@
 package telemetry
 
 import (
-	"context"
 	"database/sql"
 	"slices"
 	"strconv"
@@ -32,19 +31,9 @@ import (
 	"gopkg.in/reform.v1/dialects/postgresql"
 
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
-	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 	"github.com/percona/pmm/managed/models"
-	"github.com/percona/pmm/managed/services/realtimeanalytics"
 	"github.com/percona/pmm/managed/utils/testdb"
 )
-
-type stubRegistry struct{}
-
-func (stubRegistry) IsConnected(string) bool { return true }
-
-type stubUpdater struct{}
-
-func (stubUpdater) RequestStateUpdate(context.Context, string) {}
 
 func rtaItem(t *testing.T, telemetry []Config, id string) Config {
 	t.Helper()
@@ -85,16 +74,12 @@ func TestDefaultConfigReportsRTA(t *testing.T) {
 	require.NoError(t, err)
 
 	sqlDB := testdb.Open(t, models.SetupFixtures, nil)
-	db := reform.NewDB(sqlDB, postgresql.Dialect, nil)
-	q := db.Querier
-	rta := realtimeanalytics.NewService(db, stubRegistry{}, stubUpdater{}, realtimeanalytics.NewStore())
+	q := reform.NewDB(sqlDB, postgresql.Dialect, nil).Querier
 
 	node, err := models.CreateNode(q, models.GenericNodeType, &models.CreateNodeParams{NodeName: "rta-node", Address: "127.0.0.1"})
 	require.NoError(t, err)
 	pmmAgent, err := models.CreatePMMAgent(q, node.NodeID, nil)
 	require.NoError(t, err)
-	pmmAgent.Version = new("3.12.0")
-	require.NoError(t, q.Update(pmmAgent))
 
 	addService := func(name string, serviceType models.ServiceType, exporterType models.AgentType, version string, port uint16) *models.Service {
 		service, err := models.AddNewService(q, serviceType, &models.AddDBMSServiceParams{
@@ -133,7 +118,7 @@ func TestDefaultConfigReportsRTA(t *testing.T) {
 	report := func(t *testing.T, ids ...string) []*telemetryv1.GenericReport_Metric {
 		t.Helper()
 
-		var metrics []*telemetryv1.GenericReport_Metric
+		metrics := make([]*telemetryv1.GenericReport_Metric, 0, len(ids))
 		for _, id := range ids {
 			metrics = append(metrics, rtaReport(t, sqlDB, rtaItem(t, telemetry, id))...)
 		}
@@ -150,14 +135,6 @@ func TestDefaultConfigReportsRTA(t *testing.T) {
 	})
 
 	t.Run("sessions", func(t *testing.T) {
-		start := func(service *models.Service) {
-			_, err := rta.StartSession(t.Context(), &rtav1.StartSessionRequest{ServiceId: service.ServiceID})
-			require.NoError(t, err)
-		}
-		stop := func(service *models.Service) {
-			_, err := rta.StopSession(t.Context(), &rtav1.StopSessionRequest{ServiceId: service.ServiceID})
-			require.NoError(t, err)
-		}
 		rtaAgent := func(service *models.Service) *models.Agent {
 			agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: service.ServiceID})
 			require.NoError(t, err)
@@ -168,16 +145,31 @@ func TestDefaultConfigReportsRTA(t *testing.T) {
 
 			return agents[0]
 		}
+		// The services packages may not import each other, so these repeat the agent writes of
+		// realtimeanalytics' StartSession (a first start) and StopSession.
+		start := func(service *models.Service, agentType models.AgentType) {
+			_, err := models.CreateAgent(q, agentType, &models.CreateAgentParams{
+				PMMAgentID: pmmAgent.AgentID,
+				ServiceID:  service.ServiceID,
+				Username:   "user",
+				Password:   "password",
+			})
+			require.NoError(t, err)
+		}
+		stop := func(service *models.Service) {
+			agent := rtaAgent(service)
+			agent.Disabled = true
+			require.NoError(t, q.UpdateColumns(agent, "disabled", "status", "updated_at"))
+		}
 
-		start(mysql1)
-		start(pg1)
-		start(mongo1)
-		start(pg2)
+		start(mysql1, models.RTAMySQLAgentType)
+		start(pg1, models.RTAPostgreSQLAgentType)
+		start(mongo1, models.RTAMongoDBAgentType)
+		start(pg2, models.RTAPostgreSQLAgentType)
 		stop(pg2)
-		// StartSession on a stopped agent writes created_at in the process time zone, so the
-		// second session of mysql2 comes from the inventory API, which keeps created_at.
-		start(mysql2)
+		start(mysql2, models.RTAMySQLAgentType)
 		stop(mysql2)
+		// pmm-admin inventory change agent rta-mysql-agent --enable
 		_, err := models.ApplyAgentChange(q, rtaAgent(mysql2), &models.ChangeAgentParams{Enabled: new(true)})
 		require.NoError(t, err)
 
