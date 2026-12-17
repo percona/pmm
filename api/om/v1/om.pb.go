@@ -4852,16 +4852,12 @@ func (x *TriggerImportRequest) GetProjectId() string {
 	return ""
 }
 
-// TriggerImportResponse acknowledges a checking import operation, before any credential is used.
+// TriggerImportResponse acknowledges a checking import operation, before any credential is minted.
 type TriggerImportResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The import operation's id. Poll GetOperation for its progress.
-	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
-	// The mongosh createUser command to run on the database, for the show-a-command route (no admin
-	// credential given). It carries the automation user's PMM-generated password, so it is returned
-	// only here, never read back; run it on the primary, then PMM verifies the user before confirming.
-	// Unset for the admin-credential route.
-	ShowCommand   *string `protobuf:"bytes,2,opt,name=show_command,json=showCommand,proto3,oneof" json:"show_command,omitempty"`
+	// The import operation's id, polled via GetOperation, with the show-a-command route's createUser
+	// command served by GetImportReport once the checks pass.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4899,13 +4895,6 @@ func (*TriggerImportResponse) Descriptor() ([]byte, []int) {
 func (x *TriggerImportResponse) GetOperationId() string {
 	if x != nil {
 		return x.OperationId
-	}
-	return ""
-}
-
-func (x *TriggerImportResponse) GetShowCommand() string {
-	if x != nil && x.ShowCommand != nil {
-		return *x.ShowCommand
 	}
 	return ""
 }
@@ -5545,7 +5534,10 @@ type ImportReport struct {
 	// Whether the replica set is ready and the import can be confirmed.
 	Ready bool `protobuf:"varint,7,opt,name=ready,proto3" json:"ready,omitempty"`
 	// Each member PMM discovered in the replica set.
-	Members       []*ImportReportMember `protobuf:"bytes,8,rep,name=members,proto3" json:"members,omitempty"`
+	Members []*ImportReportMember `protobuf:"bytes,8,rep,name=members,proto3" json:"members,omitempty"`
+	// The mongosh createUser command for the show-a-command route; set only while the operation is
+	// verify_pending, with the automation user's generated password.
+	ShowCommand   *string `protobuf:"bytes,9,opt,name=show_command,json=showCommand,proto3,oneof" json:"show_command,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5634,6 +5626,13 @@ func (x *ImportReport) GetMembers() []*ImportReportMember {
 		return x.Members
 	}
 	return nil
+}
+
+func (x *ImportReport) GetShowCommand() string {
+	if x != nil && x.ShowCommand != nil {
+		return *x.ShowCommand
+	}
+	return ""
 }
 
 // ImportReportMember is one member in an import review report: the member PMM discovered and whether PMM
@@ -8975,11 +8974,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\n" +
 	"tls_client\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\ttlsClient\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\b \x01(\tR\tprojectId\"y\n" +
+	"project_id\x18\b \x01(\tR\tprojectId\"N\n" +
 	"\x15TriggerImportResponse\x12!\n" +
-	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12,\n" +
-	"\fshow_command\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01H\x00R\vshowCommand\x88\x01\x01B\x0f\n" +
-	"\r_show_command\"?\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationIdJ\x04\b\x02\x10\x03R\fshow_command\"?\n" +
 	"\x15TriggerReleaseRequest\x12&\n" +
 	"\n" +
 	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\";\n" +
@@ -9027,7 +9024,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x16GetImportReportRequest\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"F\n" +
 	"\x17GetImportReportResponse\x12+\n" +
-	"\x06report\x18\x01 \x01(\v2\x13.om.v1.ImportReportR\x06report\"\xc3\x02\n" +
+	"\x06report\x18\x01 \x01(\v2\x13.om.v1.ImportReportR\x06report\"\x82\x03\n" +
 	"\fImportReport\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\"\n" +
 	"\n" +
@@ -9037,9 +9034,11 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x06origin\x18\x05 \x01(\tR\x06origin\x12(\n" +
 	"\rreport_digest\x18\x06 \x01(\tH\x01R\freportDigest\x88\x01\x01\x12\x14\n" +
 	"\x05ready\x18\a \x01(\bR\x05ready\x123\n" +
-	"\amembers\x18\b \x03(\v2\x19.om.v1.ImportReportMemberR\amembersB\r\n" +
+	"\amembers\x18\b \x03(\v2\x19.om.v1.ImportReportMemberR\amembers\x12,\n" +
+	"\fshow_command\x18\t \x01(\tB\x04\x88\xb5\x18\x01H\x02R\vshowCommand\x88\x01\x01B\r\n" +
 	"\v_cluster_idB\x10\n" +
-	"\x0e_report_digest\"\xf4\x02\n" +
+	"\x0e_report_digestB\x0f\n" +
+	"\r_show_command\"\xf4\x02\n" +
 	"\x12ImportReportMember\x12\x1b\n" +
 	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12 \n" +
@@ -9734,7 +9733,6 @@ func file_om_v1_om_proto_init() {
 	file_om_v1_om_proto_msgTypes[34].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[46].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[47].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[52].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[59].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[60].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[63].OneofWrappers = []any{}
