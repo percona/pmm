@@ -47,7 +47,7 @@ query($owner: String!, $name: String!, $context: String!, $after: String) {
         files(first: 100) { totalCount nodes { path } }
         commits(last: 1) { nodes { commit {
           committedDate
-          checkSuites(first: 20) { nodes { createdAt } }
+          checkSuites(first: 50) { nodes { createdAt branch { name } } }
           status { context(name: $context) { state description } }
         } } }
       }
@@ -56,8 +56,9 @@ query($owner: String!, $name: String!, $context: String!, $after: String) {
 }'
 
 # sha<TAB>pr<TAB>head_ref<TAB>head_repo<TAB>pushed<TAB>docs_only<TAB>cur_state<TAB>cur_desc,
-# pushed: the head's first check suite, which GitHub creates on push; a commit made before a
-# build but pushed after it has an older committer date.
+# pushed: the head's first check suite on the PR branch, which GitHub creates when the branch
+# gets the commit; a commit made before a build but pushed after it has an older committer
+# date, and one pushed to another branch first has older suites there.
 # "-" for an empty field since read collapses adjacent tabs.
 pmm_list="${work}/pmm.tsv"
 : >"${pmm_list}"
@@ -68,11 +69,14 @@ while :; do
   page="$(gh api graphql "${args[@]}")"
   jq -r '.data.repository.pullRequests.nodes[]
     | (.commits.nodes[0].commit) as $c
+    | .headRefName as $branch
     | ($c.status.context // {}) as $s
     | (.files.totalCount <= 100 and .files.totalCount > 0
        and all(.files.nodes[].path; test("^(documentation|\\.github)/"))) as $docs
     | [.headRefOid, .number, .headRefName, ((.headRepository.nameWithOwner // "-") | ascii_downcase),
-       ([$c.committedDate, ([$c.checkSuites.nodes[].createdAt] | min // empty)] | max),
+       ([$c.committedDate,
+         ([$c.checkSuites.nodes[] | select(.branch.name == $branch) | .createdAt] | min
+          // ([$c.checkSuites.nodes[].createdAt] | max) // empty)] | max),
        (if $docs then 1 else 0 end),
        (($s.state // "-") | ascii_downcase), ($s.description // "-")] | @tsv' <<<"${page}" >>"${pmm_list}"
   [[ "$(jq -r '.data.repository.pullRequests.pageInfo.hasNextPage' <<<"${page}")" = true ]] || break
@@ -121,6 +125,10 @@ while IFS=$'\t' read -r number fb_ref fb_sha; do
   head_repo="$(repo_of "${url:-https://github.com/${PMM_REPO}}")"
 
   run="$(awk -F'\t' -v b="${fb_ref}" '($1 "") == (b "") { print; exit }' "${runs}")"
+  if [[ -z "${run}" ]]; then
+    run="$(gh api "repos/${FB_REPO}/actions/workflows/${FB_WORKFLOW}/runs?head_sha=${fb_sha}&per_page=1" \
+      --jq '.workflow_runs[] | [.head_branch, .head_sha, .created_at, .status, (.conclusion // "-"), .html_url] | @tsv')"
+  fi
   fb_url="https://github.com/${FB_REPO}/pull/${number}"
   build_started="-"
   if [[ -z "${run}" ]]; then
