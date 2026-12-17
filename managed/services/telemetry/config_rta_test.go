@@ -252,3 +252,51 @@ func TestDefaultConfigReportsRTA(t *testing.T) {
 		}
 	})
 }
+
+func TestDefaultConfigRTAVictoriaMetricsItems(t *testing.T) {
+	logger, _ := test.NewNullLogger()
+	cfg := ServiceConfig{l: logger.WithField("test", t.Name())}
+
+	telemetry, err := cfg.loadMetricsConfig("")
+	require.NoError(t, err)
+
+	value := func(metric string) ConfigData { return ConfigData{MetricName: metric, Value: "1"} }
+	versions := func(engine, label string) []ConfigData {
+		return []ConfigData{
+			{MetricName: "rta_" + engine + "_active_24h_db_version", Label: label},
+			value("rta_" + engine + "_active_24h_db_version_services"),
+		}
+	}
+
+	for _, tc := range []struct {
+		id        string
+		agentType string
+		data      []ConfigData
+	}{
+		{"RTAMongoServicesActive24h", "rta-mongodb-agent", []ConfigData{value("rta_mongo_services_active_24h")}},
+		{"RTAMySQLServicesActive24h", "rta-mysql-agent", []ConfigData{value("rta_mysql_services_active_24h")}},
+		{"RTAPostgreSQLServicesActive24h", "rta-postgresql-agent", []ConfigData{value("rta_postgresql_services_active_24h")}},
+		{"RTAMongoSessionsPeak24h", "rta-mongodb-agent", []ConfigData{value("rta_mongo_sessions_peak_24h")}},
+		{"RTAMySQLSessionsPeak24h", "rta-mysql-agent", []ConfigData{value("rta_mysql_sessions_peak_24h")}},
+		{"RTAPostgreSQLSessionsPeak24h", "rta-postgresql-agent", []ConfigData{value("rta_postgresql_sessions_peak_24h")}},
+		{"RTAMySQLServicesStartFailed24h", "rta-mysql-agent", []ConfigData{value("rta_mysql_services_start_failed_24h")}},
+		{"RTAPostgreSQLServicesStartFailed24h", "rta-postgresql-agent", []ConfigData{value("rta_postgresql_services_start_failed_24h")}},
+		{"RTAMongoActiveDBVersions24h", "rta-mongodb-agent", versions("mongo", "mongodb")},
+		{"RTAMySQLActiveDBVersions24h", "rta-mysql-agent", versions("mysql", "version")},
+		{"RTAPostgreSQLActiveDBVersions24h", "rta-postgresql-agent", versions("postgresql", "short_version")},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			item := rtaItem(t, telemetry, tc.id)
+			assert.Equal(t, string(dsVM), item.Source)
+			assert.Equal(t, tc.data, item.Data)
+			assert.Contains(t, item.Query, `pmm_managed_inventory_agents{agent_type="`+tc.agentType+`", disabled="0"}`)
+			assert.NotEmpty(t, item.Summary)
+			assert.NotContains(t, item.Summary, "PMM-")
+		})
+	}
+
+	for _, item := range telemetry {
+		assert.NotContains(t, item.ID, "WaitingOrError")
+		assert.NotEqual(t, "RTAMongoServicesStartFailed24h", item.ID)
+	}
+}

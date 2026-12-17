@@ -1248,6 +1248,105 @@ telemetry:
       - metric_name: "rta_agent_running_status"
         column: "agent_status"
 
+  # Real-Time Analytics (RTA) use over the last 24 hours, from the pmm_managed_inventory_agents series:
+  # one series per Agent and label set, value = AgentStatus number (7 = INITIALIZATION_ERROR).
+  # Grouping by service_id or agent_id drops the name labels and counts an Agent once when several PMM HA
+  # replicas export it. A session shorter than the pmm-managed scrape interval is not seen.
+  - id: RTAMongoServicesActive24h
+    source: VM
+    query: count(count by (service_id) (max_over_time(pmm_managed_inventory_agents{agent_type="rta-mongodb-agent", disabled="0"}[24h]))) or vector(0)
+    summary: "Number of MongoDB services with a Real-Time Analytics session at any time in the last 24 hours, to measure daily use of RTA for MongoDB"
+    data:
+      - metric_name: "rta_mongo_services_active_24h"
+        value: 1
+
+  - id: RTAMySQLServicesActive24h
+    source: VM
+    query: count(count by (service_id) (max_over_time(pmm_managed_inventory_agents{agent_type="rta-mysql-agent", disabled="0"}[24h]))) or vector(0)
+    summary: "Number of MySQL services with a Real-Time Analytics session at any time in the last 24 hours, to measure daily use of RTA for MySQL"
+    data:
+      - metric_name: "rta_mysql_services_active_24h"
+        value: 1
+
+  - id: RTAPostgreSQLServicesActive24h
+    source: VM
+    query: count(count by (service_id) (max_over_time(pmm_managed_inventory_agents{agent_type="rta-postgresql-agent", disabled="0"}[24h]))) or vector(0)
+    summary: "Number of PostgreSQL services with a Real-Time Analytics session at any time in the last 24 hours, to measure daily use of RTA for PostgreSQL"
+    data:
+      - metric_name: "rta_postgresql_services_active_24h"
+        value: 1
+
+  - id: RTAMongoSessionsPeak24h
+    source: VM
+    query: max_over_time(count(count by (agent_id) (pmm_managed_inventory_agents{agent_type="rta-mongodb-agent", disabled="0"}))[24h:1m]) or vector(0)
+    summary: "Highest number of Real-Time Analytics sessions for MongoDB running at the same time in the last 24 hours, to decide session limits"
+    data:
+      - metric_name: "rta_mongo_sessions_peak_24h"
+        value: 1
+
+  - id: RTAMySQLSessionsPeak24h
+    source: VM
+    query: max_over_time(count(count by (agent_id) (pmm_managed_inventory_agents{agent_type="rta-mysql-agent", disabled="0"}))[24h:1m]) or vector(0)
+    summary: "Highest number of Real-Time Analytics sessions for MySQL running at the same time in the last 24 hours, to decide session limits"
+    data:
+      - metric_name: "rta_mysql_sessions_peak_24h"
+        value: 1
+
+  - id: RTAPostgreSQLSessionsPeak24h
+    source: VM
+    query: max_over_time(count(count by (agent_id) (pmm_managed_inventory_agents{agent_type="rta-postgresql-agent", disabled="0"}))[24h:1m]) or vector(0)
+    summary: "Highest number of Real-Time Analytics sessions for PostgreSQL running at the same time in the last 24 hours, to decide session limits"
+    data:
+      - metric_name: "rta_postgresql_sessions_peak_24h"
+        value: 1
+
+  - id: RTAMySQLServicesStartFailed24h
+    source: VM
+    query: count(count by (service_id) (count_eq_over_time(pmm_managed_inventory_agents{agent_type="rta-mysql-agent", disabled="0"}[24h], 7) > 0)) or vector(0)
+    summary: "Number of MySQL services whose Real-Time Analytics session failed to start (could not connect, or the instance lacks what RTA needs) at some time in the last 24 hours, to find what blocks RTA"
+    data:
+      - metric_name: "rta_mysql_services_start_failed_24h"
+        value: 1
+
+  - id: RTAPostgreSQLServicesStartFailed24h
+    source: VM
+    query: count(count by (service_id) (count_eq_over_time(pmm_managed_inventory_agents{agent_type="rta-postgresql-agent", disabled="0"}[24h], 7) > 0)) or vector(0)
+    summary: "Number of PostgreSQL services whose Real-Time Analytics session failed to start (could not connect, or the instance lacks what RTA needs) at some time in the last 24 hours, to find what blocks RTA"
+    data:
+      - metric_name: "rta_postgresql_services_start_failed_24h"
+        value: 1
+
+  # Versions come from the exporters, so they follow upgrades; a Service upgraded during the day counts under both versions.
+  - id: RTAMongoActiveDBVersions24h
+    source: VM
+    query: count by (mongodb) (max by (service_id) (max_over_time(pmm_managed_inventory_agents{agent_type="rta-mongodb-agent", disabled="0"}[24h])) * on (service_id) group_left (mongodb) max by (service_id, mongodb) (max_over_time(mongodb_version_info[24h])))
+    summary: "MongoDB versions of the services with a Real-Time Analytics session in the last 24 hours, with the number of services each, to decide which versions RTA supports"
+    data:
+      - metric_name: "rta_mongo_active_24h_db_version"
+        label: "mongodb"
+      - metric_name: "rta_mongo_active_24h_db_version_services"
+        value: 1
+
+  - id: RTAMySQLActiveDBVersions24h
+    source: VM
+    query: count by (version) (max by (service_id) (max_over_time(pmm_managed_inventory_agents{agent_type="rta-mysql-agent", disabled="0"}[24h])) * on (service_id) group_left (version) max by (service_id, version) (max_over_time(mysql_version_info[24h])))
+    summary: "MySQL versions of the services with a Real-Time Analytics session in the last 24 hours, with the number of services each, to decide which versions RTA supports"
+    data:
+      - metric_name: "rta_mysql_active_24h_db_version"
+        label: "version"
+      - metric_name: "rta_mysql_active_24h_db_version_services"
+        value: 1
+
+  - id: RTAPostgreSQLActiveDBVersions24h
+    source: VM
+    query: count by (short_version) (max by (service_id) (max_over_time(pmm_managed_inventory_agents{agent_type="rta-postgresql-agent", disabled="0"}[24h])) * on (service_id) group_left (short_version) max by (service_id, short_version) (max_over_time(pg_static[24h])))
+    summary: "PostgreSQL versions of the services with a Real-Time Analytics session in the last 24 hours, with the number of services each, to decide which versions RTA supports"
+    data:
+      - metric_name: "rta_postgresql_active_24h_db_version"
+        label: "short_version"
+      - metric_name: "rta_postgresql_active_24h_db_version_services"
+        value: 1
+
   # legacy promdb usage
   - id: VMPromDBSeriesReadPerQuery
     source: VM
