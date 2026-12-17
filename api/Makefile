@@ -18,6 +18,7 @@ gen:            ## Generate PMM API
 		backup/v1 \
 		dump/v1beta1 \
 		accesscontrol/v1beta1 \
+		scripts/v1beta1 \
 		qan/v1 \
 		realtimeanalytics/v1 \
 		om/v1 \
@@ -74,6 +75,7 @@ gen:            ## Generate PMM API
 		backup/v1/json/v1.json \
 		dump/v1beta1/json/v1beta1.json \
 		accesscontrol/v1beta1/json/v1beta1.json \
+		scripts/v1beta1/json/v1beta1.json \
 		qan/v1/json/v1.json \
 		realtimeanalytics/v1/json/v1.json \
 		om/v1/json/v1.json \
@@ -123,6 +125,7 @@ clean: clean-swagger  ## Remove generated files
 		backup/v1 \
 		dump/v1beta1 \
 		accesscontrol/v1beta1 \
+		scripts/v1beta1 \
 		qan/v1 \
 		realtimeanalytics/v1 \
 		platform/v1 \
