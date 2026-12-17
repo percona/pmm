@@ -65,6 +65,7 @@ const OPERATION_IDLE_MS = 30000;
  */
 const BUSY_STATUSES: readonly OmOperationStatus[] = [
   'checking',
+  'verify_pending',
   'awaiting_confirmation',
   'queued',
   'running',
@@ -72,11 +73,12 @@ const BUSY_STATUSES: readonly OmOperationStatus[] = [
 ];
 
 /**
- * Statuses in which an operation changes on its own, so a watcher keeps polling.
- * `awaiting_confirmation` is not one: it waits on the operator, not the server.
+ * Statuses in which an operation changes on its own, so a watcher keeps polling - `verify_pending`
+ * too, but not `awaiting_confirmation`, which waits on the operator rather than the server.
  */
 const PROGRESSING_STATUSES: readonly OmOperationStatus[] = [
   'checking',
+  'verify_pending',
   'queued',
   'running',
   'cancelling',
@@ -88,6 +90,7 @@ const PROGRESSING_STATUSES: readonly OmOperationStatus[] = [
  */
 const PENDING_STATUSES: readonly OmOperationStatus[] = [
   'checking',
+  'verify_pending',
   'awaiting_confirmation',
   'queued',
 ];
