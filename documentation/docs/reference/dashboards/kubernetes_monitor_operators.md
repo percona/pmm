@@ -74,6 +74,11 @@ To install the collector:
             externalLabels:
               # The cluster's name in PMM; unique per cluster.
               k8s_cluster_id: <CLUSTER_NAME>
+            # Scrape only this release's targets, not those of another VictoriaMetrics stack in the cluster.
+            # pmm-k8s is the Helm release name in the install command.
+            selectAllByDefault: false
+            serviceScrapeSelector: {matchLabels: {app.kubernetes.io/instance: pmm-k8s}}
+            nodeScrapeSelector: {matchLabels: {app.kubernetes.io/instance: pmm-k8s}}
 
         # One node label instead of all of them: keeps series under VictoriaMetrics' label limit.
         kubelet:
@@ -188,7 +193,10 @@ To install the collector:
 
 4. In PMM, go to **Kubernetes > Overview**. Within two minutes, the **K8s cluster** selector lists `<CLUSTER_NAME>`.
 
-If the cluster already runs a VictoriaMetrics operator, add `victoria-metrics-operator: {enabled: false}` to the values so that the chart uses the existing operator.
+If the cluster already runs Prometheus or VictoriaMetrics, change the values before you install:
+
+- If it already runs a VictoriaMetrics operator, set `enabled: false` in the existing `victoria-metrics-operator` section so that the chart uses that operator. Do not add a second `victoria-metrics-operator` key: YAML keeps only one of them.
+- If it already runs a node-exporter on port 9100 of the nodes, the chart's node-exporter stays `Pending`. Add `prometheus-node-exporter: {service: {port: 9101}}`, or another free port.
 
 ### Remove the collector
 

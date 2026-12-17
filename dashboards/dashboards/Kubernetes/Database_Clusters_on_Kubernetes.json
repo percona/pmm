@@ -605,19 +605,100 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #B": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #H": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #I": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #K": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "db_cluster": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "engine": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "namespace": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "pmm_cdash": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #B": true,
-                            "Value #C": true,
-                            "Value #D": true,
-                            "Value #E": true,
-                            "Value #F": true,
-                            "Value #G": true,
-                            "Value #H": true,
-                            "Value #I": true,
-                            "Value #K": true,
+                            "Value #B (lastNotNull)": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
+                            "Value #H (lastNotNull)": true,
+                            "Value #I (lastNotNull)": true,
+                            "Value #K (lastNotNull)": true,
                             "db_cluster": true,
                             "engine": true,
                             "k8s_cluster_id": true,
@@ -625,15 +706,15 @@
                             "pmm_cdash": true
                         },
                         "indexByName": {
-                            "Value #B": 4,
-                            "Value #C": 5,
-                            "Value #D": 6,
-                            "Value #E": 8,
-                            "Value #F": 9,
-                            "Value #G": 10,
-                            "Value #H": 12,
-                            "Value #I": 7,
-                            "Value #K": 11,
+                            "Value #B (lastNotNull)": 4,
+                            "Value #C (lastNotNull)": 5,
+                            "Value #D (lastNotNull)": 6,
+                            "Value #E (lastNotNull)": 8,
+                            "Value #F (lastNotNull)": 9,
+                            "Value #G (lastNotNull)": 10,
+                            "Value #H (lastNotNull)": 12,
+                            "Value #I (lastNotNull)": 7,
+                            "Value #K (lastNotNull)": 11,
                             "db_cluster": 1,
                             "engine": 0,
                             "k8s_cluster_id": 2,
@@ -641,15 +722,15 @@
                             "pmm_cdash": 13
                         },
                         "renameByName": {
-                            "Value #B": "State",
-                            "Value #C": "Pods ready",
-                            "Value #D": "Pods",
-                            "Value #E": "Restarts",
-                            "Value #F": "CPU used",
-                            "Value #G": "Memory used",
-                            "Value #H": "Storage full",
-                            "Value #I": "In PMM",
-                            "Value #K": "Storage",
+                            "Value #B (lastNotNull)": "State",
+                            "Value #C (lastNotNull)": "Pods ready",
+                            "Value #D (lastNotNull)": "Pods",
+                            "Value #E (lastNotNull)": "Restarts",
+                            "Value #F (lastNotNull)": "CPU used",
+                            "Value #G (lastNotNull)": "Memory used",
+                            "Value #H (lastNotNull)": "Storage full",
+                            "Value #I (lastNotNull)": "In PMM",
+                            "Value #K (lastNotNull)": "Storage",
                             "db_cluster": "Database cluster",
                             "engine": "Engine",
                             "k8s_cluster_id": "K8s cluster",
@@ -1074,7 +1155,7 @@
                         "uid": "PA58DA793C7250F1B"
                     },
                     "editorMode": "code",
-                    "expr": "max by (k8s_cluster_id, namespace, pod, pmm_dash) (label_join((max by (k8s_cluster_id, namespace, pod, db_cluster, db_type, pmm_dash) ((label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") or on (k8s_cluster_id, namespace, pod) label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (owner_name) max by (k8s_cluster_id, namespace, pod, owner_name) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\"}), \"db_cluster\", \"$1\", \"owner_name\", \"(.+)\")) or on (k8s_cluster_id, namespace, pod) label_replace(kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"}, \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") * on (k8s_cluster_id, namespace, db_cluster) group_left (db_type, pmm_dash) topk by (k8s_cluster_id, namespace, db_cluster) (1, max by (k8s_cluster_id, namespace, db_cluster, db_type, pmm_dash) (label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\")))) unless on (k8s_cluster_id, namespace, pod) kube_pod_owner{owner_kind=\"Job\"}), \"service_name\", \"-\", \"namespace\", \"pod\") * on (service_name) group_left () max by (service_name) ({__name__=~\"mongodb_up|mysql_up|pg_up\"} or up{job=~\"external-exporter_.+\",service_name!=\"\"}))",
+                    "expr": "max by (k8s_cluster_id, namespace, pod, pmm_dash) (label_join((max by (k8s_cluster_id, namespace, pod, db_cluster, db_type, pmm_dash) ((label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") or on (k8s_cluster_id, namespace, pod) label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (owner_name) max by (k8s_cluster_id, namespace, pod, owner_name) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\"}), \"db_cluster\", \"$1\", \"owner_name\", \"(.+)\")) or on (k8s_cluster_id, namespace, pod) label_replace(kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"}, \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") * on (k8s_cluster_id, namespace, db_cluster) group_left (db_type, pmm_dash) topk by (k8s_cluster_id, namespace, db_cluster) (1, max by (k8s_cluster_id, namespace, db_cluster, db_type, pmm_dash) (label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",namespace=~\"$namespace\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\")))) unless on (k8s_cluster_id, namespace, pod) kube_pod_owner{owner_kind=\"Job\"}), \"service_name\", \"-\", \"namespace\", \"pod\") * on (service_name) group_left (pmm_dash) max by (service_name, pmm_dash) (label_replace({__name__=~\"mongodb_up|mysql_up|pg_up|proxysql_up\"} or up{job=~\"external-exporter_.+\",service_type=\"haproxy\"}, \"pmm_dash\", \"$1-instance-summary\", \"service_type\", \"(.+)\")))",
                     "format": "table",
                     "instant": true,
                     "legendFormat": "__auto",
@@ -1102,13 +1183,74 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "component": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "db_cluster": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "db_type": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "namespace": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "node": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "pmm_dash": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "pod": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "terminated": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #D": true,
-                            "Value #E": true,
-                            "Value #F": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
                             "component": true,
                             "db_cluster": true,
                             "db_type": true,
@@ -1120,9 +1262,9 @@
                             "terminated": true
                         },
                         "indexByName": {
-                            "Value #D": 6,
-                            "Value #E": 8,
-                            "Value #F": 7,
+                            "Value #D (lastNotNull)": 6,
+                            "Value #E (lastNotNull)": 8,
+                            "Value #F (lastNotNull)": 7,
                             "component": 4,
                             "db_cluster": 2,
                             "db_type": 3,
@@ -1134,9 +1276,9 @@
                             "terminated": 9
                         },
                         "renameByName": {
-                            "Value #D": "Ready",
-                            "Value #E": "Restarts",
-                            "Value #F": "PMM",
+                            "Value #D (lastNotNull)": "Ready",
+                            "Value #E (lastNotNull)": "Restarts",
+                            "Value #F (lastNotNull)": "PMM",
                             "component": "Component",
                             "db_cluster": "Database cluster",
                             "db_type": "Engine",

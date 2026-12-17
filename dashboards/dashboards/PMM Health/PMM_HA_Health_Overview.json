@@ -981,7 +981,7 @@
                 {
                     "datasource": "Metrics",
                     "editorMode": "code",
-                    "expr": "sum(increase(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}[$__range]))",
+                    "expr": "sum(increase_prometheus(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}[$__range]))",
                     "legendFormat": "Restarts",
                     "range": true,
                     "refId": "A"

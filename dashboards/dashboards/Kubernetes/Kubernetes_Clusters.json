@@ -556,43 +556,108 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #A": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #B": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #H": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #I": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #A": true,
-                            "Value #B": true,
-                            "Value #C": true,
-                            "Value #D": true,
-                            "Value #E": true,
-                            "Value #F": true,
-                            "Value #G": true,
-                            "Value #H": true,
-                            "Value #I": true,
+                            "Value #A (lastNotNull)": true,
+                            "Value #B (lastNotNull)": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
+                            "Value #H (lastNotNull)": true,
+                            "Value #I (lastNotNull)": true,
                             "k8s_cluster_id": true
                         },
                         "indexByName": {
-                            "Value #A": 1,
-                            "Value #B": 2,
-                            "Value #C": 3,
-                            "Value #D": 4,
-                            "Value #E": 5,
-                            "Value #F": 6,
-                            "Value #G": 7,
-                            "Value #H": 8,
-                            "Value #I": 9,
+                            "Value #A (lastNotNull)": 1,
+                            "Value #B (lastNotNull)": 2,
+                            "Value #C (lastNotNull)": 3,
+                            "Value #D (lastNotNull)": 4,
+                            "Value #E (lastNotNull)": 5,
+                            "Value #F (lastNotNull)": 6,
+                            "Value #G (lastNotNull)": 7,
+                            "Value #H (lastNotNull)": 8,
+                            "Value #I (lastNotNull)": 9,
                             "k8s_cluster_id": 0
                         },
                         "renameByName": {
-                            "Value #A": "Nodes",
-                            "Value #B": "Ready",
-                            "Value #C": "CPU used",
-                            "Value #D": "CPU requested",
-                            "Value #E": "Memory used",
-                            "Value #F": "Memory requested",
-                            "Value #G": "Pods running",
-                            "Value #H": "DB clusters",
-                            "Value #I": "Restarts",
+                            "Value #A (lastNotNull)": "Nodes",
+                            "Value #B (lastNotNull)": "Ready",
+                            "Value #C (lastNotNull)": "CPU used",
+                            "Value #D (lastNotNull)": "CPU requested",
+                            "Value #E (lastNotNull)": "Memory used",
+                            "Value #F (lastNotNull)": "Memory requested",
+                            "Value #G (lastNotNull)": "Pods running",
+                            "Value #H (lastNotNull)": "DB clusters",
+                            "Value #I (lastNotNull)": "Restarts",
                             "k8s_cluster_id": "K8s cluster"
                         }
                     }
@@ -851,7 +916,7 @@
                     },
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "(count by (k8s_cluster_id, node) (max by (k8s_cluster_id, node, namespace, pod) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\"}) * on (k8s_cluster_id, namespace, pod) group_left () max by (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Running\"} == 1))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)",
+                    "expr": "max by (k8s_cluster_id) ((count by (k8s_cluster_id, node) (max by (k8s_cluster_id, node, namespace, pod) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\"}) * on (k8s_cluster_id, namespace, pod) group_left () max by (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Running\"} == 1))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)) * 0 or (count by (k8s_cluster_id, node) (max by (k8s_cluster_id, node, namespace, pod) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\"}) * on (k8s_cluster_id, namespace, pod) group_left () max by (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Running\"} == 1))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)",
                     "format": "table",
                     "instant": true,
                     "legendFormat": "__auto",

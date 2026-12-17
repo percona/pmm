@@ -43,6 +43,10 @@ def walk(node):
             yield from walk(v)
 
 
+def organize(panel):
+    return next(t for t in panel['transformations'] if t['id'] == 'organize')['options']
+
+
 def exprs(dash):
     return [d['expr'] for d in walk(dash) if isinstance(d.get('expr'), str)]
 
@@ -252,7 +256,9 @@ class KubernetesDashboardsTest(unittest.TestCase):
             self.assertIn({'color': '#7a2230', 'value': 1}, d['thresholds']['steps'])
             self.assertEqual(d['mappings'][0]['options']['0']['text'], '✓')
             for t in problems['targets']:
-                self.assertTrue(t['expr'].endswith('or on () vector(0)'), t['legendFormat'])
+                # The zero still links to the tile's list, or the link would be /graph/d/?var-….
+                self.assertRegex(t['expr'], r'or on \(\) label_replace\(label_replace\(.*vector\(0\).*\), "goto", "[\w-]+", "", ""\), "view", "[\w-]*", "", ""\)$',
+                                 t['legendFormat'])
 
     def test_overview_problem_tiles_stay_one_per_problem(self):
         # A series per cluster turns each tile into one tile per cluster, too narrow for its name.
@@ -389,7 +395,7 @@ class KubernetesDashboardsTest(unittest.TestCase):
                                                 ('DB clusters ready', here('Database clusters')), ('CPU limits', here('Namespaces')),
                                                 ('Memory limits', here('Namespaces')), ('Namespaces', here('Namespaces'))],
             'Kubernetes_Pod.json': [('Phase', here('Containers')), ('Ready', here('Containers')), ('Restarts', here('Containers')), ('Age', None),
-                                    ('Node', ('k8s-node', None)), ('DB cluster', ('k8s-db-cluster', None)), ('In PMM', ('${__data.fields.pmm_dash}', None))],
+                                    ('Node', ('k8s-node', None)), ('DB cluster', ('${__data.fields.dbgoto}', None)), ('In PMM', ('${__data.fields.pmm_dash}', None))],
             'Kubernetes_Node.json': [('Status', None), ('Kubelet', None), ('OS', None), ('CPU requested', here('Pods on this node')),
                                      ('Memory requested', here('Pods on this node')), ('Pods / max', here('Pods on this node'))],
         }
@@ -452,7 +458,7 @@ class KubernetesDashboardsTest(unittest.TestCase):
         for name in EXPECTED:
             for p in walk(load(name)):
                 if p.get('type') == 'table' and 'PVC' in json.dumps(p.get('transformations', [])):
-                    cols = p['transformations'][1]['options']['renameByName'].values()
+                    cols = organize(p)['renameByName'].values()
                     self.assertIn('Free', cols, f"{name}: {p['title']}")
         row = self._storage_row()
         legends = [t['legendFormat'] for t in row['targets']]
@@ -487,7 +493,7 @@ class KubernetesDashboardsTest(unittest.TestCase):
         for name, title in (('Database_Cluster_on_Kubernetes.json', 'Pods'), ('Database_Clusters_on_Kubernetes.json', 'Database pods'),
                             ('Kubernetes_Cluster_Summary.json', 'Pods that need attention'), ('Kubernetes_Pod.json', 'Containers')):
             p = next(p for p in walk(load(name)) if p.get('type') == 'table' and p.get('title') == title)
-            self.assertIn('Last termination', p['transformations'][1]['options']['renameByName'].values(), f'{name}: {title}')
+            self.assertIn('Last termination', organize(p)['renameByName'].values(), f'{name}: {title}')
             if title != 'Containers':
                 self.assertIn('topk by (k8s_cluster_id, namespace, pod) (1,', json.dumps(p['targets']), f'{name}: {title} one row per pod')
 
@@ -602,6 +608,66 @@ class KubernetesDashboardsTest(unittest.TestCase):
         for name in EXPECTED:
             for e in exprs(load(name)):
                 self.assertNotIn('\\"', e, name)
+
+    def test_pmm_link_follows_the_service_type(self):
+        # An HAProxy or ProxySQL pod of a MySQL cluster opens its own PMM dashboard, not MySQL Instance Summary.
+        own = '"pmm_dash", "$1-instance-summary", "service_type", "(.+)")'
+        for name, title, ref in (('Database_Cluster_on_Kubernetes.json', 'Pods', 'J'), ('Database_Clusters_on_Kubernetes.json', 'Database pods', 'F')):
+            p = next(p for p in walk(load(name)) if p.get('type') == 'table' and p.get('title') == title)
+            e = next(t['expr'] for t in p['targets'] if t['refId'] == ref)
+            self.assertIn(f'group_left (pmm_dash) max by (service_name, pmm_dash) (label_replace(', e, name)
+            self.assertIn(own, e, name)
+        h = next(t['expr'] for t in load('Kubernetes_Pod.json')['panels'][0]['targets'] if t['refId'] == 'H')
+        self.assertTrue(h.startswith('max by (pmm_dash) (label_replace(') and own in h)
+
+    def test_pod_finds_the_cluster_of_a_sidecar_pod(self):
+        # The engine of a pod's cluster comes from its database pods, not from the pod shown, which may be HAProxy or PgBouncer.
+        for t in load('Kubernetes_Pod.json')['panels'][0]['targets']:
+            e = t['expr']
+            for m in re.finditer(r'group_left \(db_type, pmm_dash\) topk by \(k8s_cluster_id, namespace, db_cluster\) \(1, ', e):
+                self.assertNotIn('pod="$pod"', e[m.end():group_end(e, m.end() - 4)], t['legendFormat'])
+
+    def test_a_pod_outside_a_database_cluster_has_no_cluster_link(self):
+        # ${__data.fields.db_cluster} interpolates the "—" placeholder, which opened an empty Database Cluster.
+        p = next(p for p in walk(load('Kubernetes_Node.json')) if p.get('type') == 'table' and p.get('title') == 'Pods on this node')
+        o = next(o for o in p['fieldConfig']['overrides'] if o['matcher'] == {'id': 'byName', 'options': 'Database cluster'})
+        self.assertIn({'id': 'noValue', 'value': ''}, o['properties'])
+        f = next(t['expr'] for t in load('Kubernetes_Pod.json')['panels'][0]['targets'] if t['refId'] == 'F')
+        self.assertIn('"dbgoto", "k8s-db-cluster", "", "")', f)
+        self.assertIn('"db_cluster", "—", "", ""), "dbgoto", "k8s-db-clusters", "", "")', f)
+
+    def test_node_scatter_size_has_a_range(self):
+        # The XY chart sizes a point by (v - min) / (max - min): one value is NaN and draws nothing. A zero without CPU
+        # or memory is never drawn and keeps the range open.
+        p = next(p for p in load('Kubernetes_Clusters.json')['panels'] if p['type'] == 'xychart')
+        c = next(t['expr'] for t in p['targets'] if t['refId'] == 'C')
+        self.assertTrue(c.startswith('max by (k8s_cluster_id) ('), c[:60])
+        self.assertIn(') * 0 or (count by (k8s_cluster_id, node) (', c)
+
+    def test_attention_links_set_only_their_own_variable(self):
+        p = next(p for p in load('Kubernetes_Overview.json')['panels'] if p.get('title') == 'Needs attention')
+        url = json.dumps(p['fieldConfig']['overrides'])
+        self.assertIn('&var-namespace=${__data.fields.lns}&var-${__data.fields.lvar}=${__data.fields.name}&', url)
+        self.assertNotIn('var-pod=${__data.fields.name}', url)
+        e = p['targets'][0]['expr']
+        for goto, var in (('k8s-db-cluster', 'db_cluster'), ('k8s-pod', 'pod'), ('k8s-node', 'node')):
+            self.assertIn(f'"lvar", "{var}", "goto", "{goto}")', e)
+
+    def test_empty_tables_show_their_no_value_text(self):
+        # A table shows noValue only when no frame has a field; empty instant queries still bring Time and Value #X.
+        # Group by drops a frame without its label fields, so a table with no rows has no fields.
+        for name in EXPECTED:
+            for p in walk(load(name)):
+                if p.get('type') != 'table' or len(p.get('targets', [])) < 2:
+                    continue
+                where = f"{name}: {p['title']}"
+                self.assertEqual([t['id'] for t in p['transformations']], ['merge', 'groupBy', 'organize'], where)
+                fields = p['transformations'][1]['options']['fields']
+                for f in organize(p)['includeByName']:
+                    raw = f.removesuffix(' (lastNotNull)')
+                    want = {'aggregations': ['lastNotNull'], 'operation': 'aggregate'} if raw.startswith('Value #') else {'aggregations': [], 'operation': 'groupby'}
+                    self.assertEqual(fields[raw], want, f'{where} {f}')
+                    self.assertEqual(f == raw, not raw.startswith('Value #'), f'{where} {f}')
 
     def test_experimental_folder_is_gone(self):
         self.assertFalse(os.path.exists(os.path.join(DASH_DIR, 'Kubernetes (experimental)')))

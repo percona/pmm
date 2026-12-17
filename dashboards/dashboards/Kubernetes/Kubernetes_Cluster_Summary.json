@@ -2412,45 +2412,114 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #A": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #B": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #H": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #I": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "node": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #A": true,
-                            "Value #B": true,
-                            "Value #C": true,
-                            "Value #D": true,
-                            "Value #E": true,
-                            "Value #F": true,
-                            "Value #G": true,
-                            "Value #H": true,
-                            "Value #I": true,
+                            "Value #A (lastNotNull)": true,
+                            "Value #B (lastNotNull)": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
+                            "Value #H (lastNotNull)": true,
+                            "Value #I (lastNotNull)": true,
                             "k8s_cluster_id": true,
                             "node": true
                         },
                         "indexByName": {
-                            "Value #A": 2,
-                            "Value #B": 3,
-                            "Value #C": 4,
-                            "Value #D": 5,
-                            "Value #E": 6,
-                            "Value #F": 7,
-                            "Value #G": 8,
-                            "Value #H": 9,
-                            "Value #I": 10,
+                            "Value #A (lastNotNull)": 2,
+                            "Value #B (lastNotNull)": 3,
+                            "Value #C (lastNotNull)": 4,
+                            "Value #D (lastNotNull)": 5,
+                            "Value #E (lastNotNull)": 6,
+                            "Value #F (lastNotNull)": 7,
+                            "Value #G (lastNotNull)": 8,
+                            "Value #H (lastNotNull)": 9,
+                            "Value #I (lastNotNull)": 10,
                             "k8s_cluster_id": 1,
                             "node": 0
                         },
                         "renameByName": {
-                            "Value #A": "Ready",
-                            "Value #B": "CPU used",
-                            "Value #C": "CPU requested",
-                            "Value #D": "Memory used",
-                            "Value #E": "Memory requested",
-                            "Value #F": "Pods",
-                            "Value #G": "Pod capacity",
-                            "Value #H": "Root disk used",
-                            "Value #I": "Pressure",
+                            "Value #A (lastNotNull)": "Ready",
+                            "Value #B (lastNotNull)": "CPU used",
+                            "Value #C (lastNotNull)": "CPU requested",
+                            "Value #D (lastNotNull)": "Memory used",
+                            "Value #E (lastNotNull)": "Memory requested",
+                            "Value #F (lastNotNull)": "Pods",
+                            "Value #G (lastNotNull)": "Pod capacity",
+                            "Value #H (lastNotNull)": "Root disk used",
+                            "Value #I (lastNotNull)": "Pressure",
                             "k8s_cluster_id": "k8s_cluster_id",
                             "node": "Node"
                         }
@@ -3054,19 +3123,100 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #B": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #H": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #I": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #K": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "db_cluster": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "engine": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "namespace": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "pmm_cdash": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #B": true,
-                            "Value #C": true,
-                            "Value #D": true,
-                            "Value #E": true,
-                            "Value #F": true,
-                            "Value #G": true,
-                            "Value #H": true,
-                            "Value #I": true,
-                            "Value #K": true,
+                            "Value #B (lastNotNull)": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
+                            "Value #H (lastNotNull)": true,
+                            "Value #I (lastNotNull)": true,
+                            "Value #K (lastNotNull)": true,
                             "db_cluster": true,
                             "engine": true,
                             "k8s_cluster_id": true,
@@ -3074,15 +3224,15 @@
                             "pmm_cdash": true
                         },
                         "indexByName": {
-                            "Value #B": 3,
-                            "Value #C": 4,
-                            "Value #D": 5,
-                            "Value #E": 7,
-                            "Value #F": 8,
-                            "Value #G": 9,
-                            "Value #H": 11,
-                            "Value #I": 6,
-                            "Value #K": 10,
+                            "Value #B (lastNotNull)": 3,
+                            "Value #C (lastNotNull)": 4,
+                            "Value #D (lastNotNull)": 5,
+                            "Value #E (lastNotNull)": 7,
+                            "Value #F (lastNotNull)": 8,
+                            "Value #G (lastNotNull)": 9,
+                            "Value #H (lastNotNull)": 11,
+                            "Value #I (lastNotNull)": 6,
+                            "Value #K (lastNotNull)": 10,
                             "db_cluster": 1,
                             "engine": 0,
                             "k8s_cluster_id": 13,
@@ -3090,15 +3240,15 @@
                             "pmm_cdash": 12
                         },
                         "renameByName": {
-                            "Value #B": "State",
-                            "Value #C": "Pods ready",
-                            "Value #D": "Pods",
-                            "Value #E": "Restarts",
-                            "Value #F": "CPU used",
-                            "Value #G": "Memory used",
-                            "Value #H": "Storage full",
-                            "Value #I": "In PMM",
-                            "Value #K": "Storage",
+                            "Value #B (lastNotNull)": "State",
+                            "Value #C (lastNotNull)": "Pods ready",
+                            "Value #D (lastNotNull)": "Pods",
+                            "Value #E (lastNotNull)": "Restarts",
+                            "Value #F (lastNotNull)": "CPU used",
+                            "Value #G (lastNotNull)": "Memory used",
+                            "Value #H (lastNotNull)": "Storage full",
+                            "Value #I (lastNotNull)": "In PMM",
+                            "Value #K (lastNotNull)": "Storage",
                             "db_cluster": "Database cluster",
                             "engine": "Engine",
                             "k8s_cluster_id": "k8s_cluster_id",
@@ -3420,40 +3570,99 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #A": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #B": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #H": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "namespace": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #A": true,
-                            "Value #B": true,
-                            "Value #C": true,
-                            "Value #D": true,
-                            "Value #E": true,
-                            "Value #F": true,
-                            "Value #G": true,
-                            "Value #H": true,
+                            "Value #A (lastNotNull)": true,
+                            "Value #B (lastNotNull)": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
+                            "Value #H (lastNotNull)": true,
                             "namespace": true
                         },
                         "indexByName": {
-                            "Value #A": 1,
-                            "Value #B": 2,
-                            "Value #C": 3,
-                            "Value #D": 5,
-                            "Value #E": 6,
-                            "Value #F": 8,
-                            "Value #G": 4,
-                            "Value #H": 7,
+                            "Value #A (lastNotNull)": 1,
+                            "Value #B (lastNotNull)": 2,
+                            "Value #C (lastNotNull)": 3,
+                            "Value #D (lastNotNull)": 5,
+                            "Value #E (lastNotNull)": 6,
+                            "Value #F (lastNotNull)": 8,
+                            "Value #G (lastNotNull)": 4,
+                            "Value #H (lastNotNull)": 7,
                             "namespace": 0
                         },
                         "renameByName": {
-                            "Value #A": "Pods running",
-                            "Value #B": "CPU used",
-                            "Value #C": "CPU requested",
-                            "Value #D": "Memory used",
-                            "Value #E": "Memory requested",
-                            "Value #F": "Restarts",
-                            "Value #G": "CPU limits",
-                            "Value #H": "Memory limits",
+                            "Value #A (lastNotNull)": "Pods running",
+                            "Value #B (lastNotNull)": "CPU used",
+                            "Value #C (lastNotNull)": "CPU requested",
+                            "Value #D (lastNotNull)": "Memory used",
+                            "Value #E (lastNotNull)": "Memory requested",
+                            "Value #F (lastNotNull)": "Restarts",
+                            "Value #G (lastNotNull)": "CPU limits",
+                            "Value #H (lastNotNull)": "Memory limits",
                             "namespace": "Namespace"
                         }
                     }
@@ -3800,13 +4009,62 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #A": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #B": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "namespace": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "node": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "pod": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "terminated": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "waiting": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #A": true,
-                            "Value #B": true,
-                            "Value #F": true,
+                            "Value #A (lastNotNull)": true,
+                            "Value #B (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
                             "k8s_cluster_id": true,
                             "namespace": true,
                             "node": true,
@@ -3815,9 +4073,9 @@
                             "waiting": true
                         },
                         "indexByName": {
-                            "Value #A": 4,
-                            "Value #B": 6,
-                            "Value #F": 5,
+                            "Value #A (lastNotNull)": 4,
+                            "Value #B (lastNotNull)": 6,
+                            "Value #F (lastNotNull)": 5,
                             "k8s_cluster_id": 0,
                             "namespace": 1,
                             "node": 3,
@@ -3826,9 +4084,9 @@
                             "waiting": 7
                         },
                         "renameByName": {
-                            "Value #A": "Not ready",
-                            "Value #B": "Restarts",
-                            "Value #F": "Scheduling",
+                            "Value #A (lastNotNull)": "Not ready",
+                            "Value #B (lastNotNull)": "Restarts",
+                            "Value #F (lastNotNull)": "Scheduling",
                             "k8s_cluster_id": "K8s cluster",
                             "namespace": "Namespace",
                             "node": "Node",
@@ -4210,14 +4468,69 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "namespace": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "node": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "phase": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "pod": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "terminated": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #C": true,
-                            "Value #D": true,
-                            "Value #F": true,
-                            "Value #G": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
                             "k8s_cluster_id": true,
                             "namespace": true,
                             "node": true,
@@ -4226,10 +4539,10 @@
                             "terminated": true
                         },
                         "indexByName": {
-                            "Value #C": 4,
-                            "Value #D": 5,
-                            "Value #F": 7,
-                            "Value #G": 8,
+                            "Value #C (lastNotNull)": 4,
+                            "Value #D (lastNotNull)": 5,
+                            "Value #F (lastNotNull)": 7,
+                            "Value #G (lastNotNull)": 8,
                             "k8s_cluster_id": 9,
                             "namespace": 0,
                             "node": 2,
@@ -4238,10 +4551,10 @@
                             "terminated": 6
                         },
                         "renameByName": {
-                            "Value #C": "Ready",
-                            "Value #D": "Restarts",
-                            "Value #F": "CPU used",
-                            "Value #G": "Memory used",
+                            "Value #C (lastNotNull)": "Ready",
+                            "Value #D (lastNotNull)": "Restarts",
+                            "Value #F (lastNotNull)": "CPU used",
+                            "Value #G (lastNotNull)": "Memory used",
                             "k8s_cluster_id": "k8s_cluster_id",
                             "namespace": "Namespace",
                             "node": "Node",
@@ -6220,18 +6533,93 @@
                     "options": {}
                 },
                 {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #A": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #H": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #I": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #J": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "namespace": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "persistentvolumeclaim": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "pod": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            },
+                            "storageclass": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
                     "id": "organize",
                     "options": {
                         "excludeByName": {},
                         "includeByName": {
-                            "Value #A": true,
-                            "Value #C": true,
-                            "Value #E": true,
-                            "Value #F": true,
-                            "Value #G": true,
-                            "Value #H": true,
-                            "Value #I": true,
-                            "Value #J": true,
+                            "Value #A (lastNotNull)": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
+                            "Value #H (lastNotNull)": true,
+                            "Value #I (lastNotNull)": true,
+                            "Value #J (lastNotNull)": true,
                             "k8s_cluster_id": true,
                             "namespace": true,
                             "persistentvolumeclaim": true,
@@ -6239,14 +6627,14 @@
                             "storageclass": true
                         },
                         "indexByName": {
-                            "Value #A": 5,
-                            "Value #C": 4,
-                            "Value #E": 9,
-                            "Value #F": 6,
-                            "Value #G": 7,
-                            "Value #H": 10,
-                            "Value #I": 11,
-                            "Value #J": 8,
+                            "Value #A (lastNotNull)": 5,
+                            "Value #C (lastNotNull)": 4,
+                            "Value #E (lastNotNull)": 9,
+                            "Value #F (lastNotNull)": 6,
+                            "Value #G (lastNotNull)": 7,
+                            "Value #H (lastNotNull)": 10,
+                            "Value #I (lastNotNull)": 11,
+                            "Value #J (lastNotNull)": 8,
                             "k8s_cluster_id": 12,
                             "namespace": 1,
                             "persistentvolumeclaim": 0,
@@ -6254,14 +6642,14 @@
                             "storageclass": 3
                         },
                         "renameByName": {
-                            "Value #A": "Requested",
-                            "Value #C": "Phase",
-                            "Value #E": "Backing",
-                            "Value #F": "Capacity",
-                            "Value #G": "Used",
-                            "Value #H": "Full",
-                            "Value #I": "Inodes used",
-                            "Value #J": "Free",
+                            "Value #A (lastNotNull)": "Requested",
+                            "Value #C (lastNotNull)": "Phase",
+                            "Value #E (lastNotNull)": "Backing",
+                            "Value #F (lastNotNull)": "Capacity",
+                            "Value #G (lastNotNull)": "Used",
+                            "Value #H (lastNotNull)": "Full",
+                            "Value #I (lastNotNull)": "Inodes used",
+                            "Value #J (lastNotNull)": "Free",
                             "k8s_cluster_id": "k8s_cluster_id",
                             "namespace": "Namespace",
                             "persistentvolumeclaim": "PVC",
