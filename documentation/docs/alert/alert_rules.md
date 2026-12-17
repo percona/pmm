@@ -53,6 +53,17 @@ During evaluation, an alert rule moves through the following states:
 
 It takes at least one evaluation cycle for an alert rule to transition from one state to another (for example, from **Normal** to **Pending**).
 
+### When a rule can't be evaluated
+
+If PMM can't evaluate a rule that you create from a template, the rule keeps its last state. This happens, for example, when a query times out because PMM Server is overloaded. A **Normal** rule stays **Normal**, and a **Firing** rule keeps firing. A **Pending** rule still fires when its duration ends. A slow PMM Server then doesn't raise new alerts about databases that are working.
+
+Older rules that you created from a template can use **Alerting** instead, which fires the rule. To change what a rule does, edit the rule, expand **Configure no data and error handling**, and choose one of the following options in **Alert state if execution error or timeout**:
+
+- **Keep Last State**: The rule keeps its last state.
+- **Error**: The rule sends a separate `DatasourceError` alert that carries the labels of the rule. To send these alerts to another contact point, add a notification policy that matches `alertname=DatasourceError`.
+- **Alerting**: The rule fires, the same as when its condition is met.
+- **Normal**: The rule resolves.
+
 ## Set up server and database health alerts
 
 These alerts are based on metrics, the health data that PMM collects from your nodes and services, such as CPU load, memory, or connections. PMM includes built-in templates for operating systems, databases, and PMM itself, such as **Node high CPU load** or **MySQL restarted**. To use one, [create an alert rule](#create-an-alert-rule) from it. If none fits, write your own.
@@ -87,7 +98,7 @@ Query Analytics data reaches PMM later than metrics, which affects how these ale
 
 - Each evaluation reads the last 5 minutes of Query Analytics data. The data arrives in one-minute buckets, about one to two minutes late, so these alerts fire and resolve a few minutes later than server and database health alerts.
 - A single slow query keeps the alert active until the slow query leaves the 5-minute window.
-- If ClickHouse is unavailable, rules based on Query Analytics data report a data source error in addition to the **PMM ClickHouse is down** alert.
+- If ClickHouse is unavailable, the **PMM ClickHouse is down** alert fires. Rules based on Query Analytics data [keep their last state](#when-a-rule-cant-be-evaluated).
 
 ### Filter and route query performance alerts
 

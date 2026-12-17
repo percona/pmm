@@ -76,9 +76,8 @@ const (
 	// provisioner defaults this to NoData, not to Grafana's UI default of OK, so it must be set.
 	provisionedNoDataState = "OK"
 
-	// The execution error state deliberately differs from the Alerting that CreateRule uses. These
-	// rules are owned by PMM and a user cannot fix them, so an execution error must not page an
-	// entire fleet; it is reported through pmm_alerting_provisioning_* metrics instead.
+	// Unlike the KeepLast that CreateRule uses, an execution error resolves these rules: PMM owns
+	// them and a user cannot fix them, so an error must not leave an entire fleet paged.
 	provisionedExecErrState = "OK"
 
 	// A label marks each rule as maintained by PMM, so users can match on it in notification
