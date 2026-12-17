@@ -43,6 +43,9 @@ func refreshRetryWindowOpen(run *extensionsBootstrapRun, now time.Time) bool {
 	return now.Sub(*run.FinishedAt) < bootstrapInventoryRefreshWindow
 }
 
+// unknownRunSecretsMaxAge is longer than any install takes, so an unknown run's secrets this old are unused.
+const unknownRunSecretsMaxAge = 24 * time.Hour
+
 const (
 	bootstrapMongoDBUsername = "pmm"
 	createAdminUserStep      = "create_admin_user"
@@ -112,7 +115,7 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 	}
 }
 
-// dropLeftoverRunSecrets deletes the stored secrets of registered or spent runs this tick did not step.
+// dropLeftoverRunSecrets deletes the stored secrets of registered, spent or long-unknown runs this tick did not step.
 func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, stepped map[string]struct{}) {
 	runIDs, err := models.FindOmBootstrapSecretRunIDs(s.db.Querier)
 	if err != nil {
@@ -130,9 +133,7 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 		}
 		run, err := s.bootstrap.getRun(ctx, runID)
 		if status.Code(err) == codes.NotFound {
-			if _, warned := s.unknownRuns.LoadOrStore(runID, struct{}{}); !warned {
-				s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; keeping its stored secrets", runID)
-			}
+			s.dropUnknownRunSecrets(runID)
 			continue
 		}
 		if err != nil {
@@ -142,6 +143,25 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 		if runSecretsSpent(*run) {
 			s.dropRunSecrets(runID)
 		}
+	}
+}
+
+// dropUnknownRunSecrets deletes the stored secrets of a run PMM Extensions does not know once they reach unknownRunSecretsMaxAge.
+func (s *Service) dropUnknownRunSecrets(runID string) {
+	deleted, err := models.DeleteOmBootstrapSecretCreatedBefore(s.db.Querier, runID, models.Now().Add(-unknownRunSecretsMaxAge))
+	if err != nil {
+		s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
+		return
+	}
+	if deleted {
+		s.unknownRuns.Delete(runID)
+		s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run, and its stored secrets are over %.0f hours old; deleted them",
+			runID, unknownRunSecretsMaxAge.Hours())
+		return
+	}
+	if _, warned := s.unknownRuns.LoadOrStore(runID, struct{}{}); !warned {
+		s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; keeping its stored secrets until they are %.0f hours old",
+			runID, unknownRunSecretsMaxAge.Hours())
 	}
 }
 

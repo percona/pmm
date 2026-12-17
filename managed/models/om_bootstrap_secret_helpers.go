@@ -18,6 +18,7 @@ package models
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"gopkg.in/reform.v1"
 )
@@ -47,6 +48,15 @@ func DeleteOmBootstrapSecret(q *reform.Querier, runID string) error {
 		return fmt.Errorf("failed to delete OM bootstrap secret: %w", err)
 	}
 	return nil
+}
+
+// DeleteOmBootstrapSecretCreatedBefore removes a run's stored secret if it was created before the given time, and reports whether it did.
+func DeleteOmBootstrapSecretCreatedBefore(q *reform.Querier, runID string, before time.Time) (bool, error) {
+	deleted, err := q.DeleteFrom(OmBootstrapSecretTable, "WHERE run_id = $1 AND created_at < $2", runID, before)
+	if err != nil {
+		return false, fmt.Errorf("failed to delete OM bootstrap secret: %w", err)
+	}
+	return deleted > 0, nil
 }
 
 // FindOmBootstrapSecretRunIDs returns the ID of every run that has a stored secret, without decrypting any.

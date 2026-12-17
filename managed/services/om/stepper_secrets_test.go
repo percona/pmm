@@ -162,11 +162,22 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 				runBody("run-going", bootstrapRunRunning, false),
 				`{"detail": "No run with id run-unknown"}`,
 			})
-		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+		logger, hook := logrustest.NewNullLogger()
+		logger.SetLevel(logrus.DebugLevel)
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
 		svc.stepBootstrapRuns(asService(t.Context()))
 
+		var debugs []string
+		for _, entry := range hook.AllEntries() {
+			if entry.Level == logrus.DebugLevel {
+				debugs = append(debugs, entry.Message)
+			}
+		}
+		assert.Equal(t, []string{
+			"bootstrap run run-flaky: failed to fetch to check its stored secrets: rpc error: code = Unavailable desc = unavailable",
+		}, debugs)
 		assert.Equal(t, []string{
 			"/api/apps/om_bootstrap/runs",
 			"/api/apps/om_bootstrap/runs/run-listed",
@@ -232,9 +243,64 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 			}
 		}
 		assert.Equal(t, []string{
-			"bootstrap run run-unknown: PMM Extensions does not know this run; keeping its stored secrets",
+			"bootstrap run run-unknown: PMM Extensions does not know this run; keeping its stored secrets until they are 24 hours old",
 		}, warnings)
 		assert.Len(t, stub.calls, 6)
 		assert.True(t, secretStored(t, db, "run-unknown"))
+	})
+
+	t.Run("deletes the secret of a run PMM Extensions does not know once it is a day old", func(t *testing.T) {
+		db := storeTestDB(t)
+		storeSecret(t, db, "run-old")
+		storeSecret(t, db, "run-recent")
+		_, err := db.Exec(`UPDATE om_bootstrap_secrets SET created_at = created_at - INTERVAL '25 hours' WHERE run_id = 'run-old'`)
+		require.NoError(t, err)
+		_, err = db.Exec(`UPDATE om_bootstrap_secrets SET created_at = created_at - INTERVAL '23 hours' WHERE run_id = 'run-recent'`)
+		require.NoError(t, err)
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusOK, http.StatusNotFound, http.StatusNotFound},
+			[]string{`[]`, `[]`, `{"detail": "No run with id run-old"}`, `{"detail": "No run with id run-recent"}`})
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.stepBootstrapRuns(asService(t.Context()))
+
+		var warnings []string
+		for _, entry := range hook.AllEntries() {
+			if entry.Level == logrus.WarnLevel {
+				warnings = append(warnings, entry.Message)
+			}
+		}
+		assert.Equal(t, []string{
+			"bootstrap run run-old: PMM Extensions does not know this run, and its stored secrets are over 24 hours old; deleted them",
+			"bootstrap run run-recent: PMM Extensions does not know this run; keeping its stored secrets until they are 24 hours old",
+		}, warnings)
+		assert.False(t, secretStored(t, db, "run-old"))
+		assert.True(t, secretStored(t, db, "run-recent"))
+	})
+
+	t.Run("warns when it cannot delete the secret of a run PMM Extensions does not know", func(t *testing.T) {
+		db := storeTestDB(t)
+		storeSecret(t, db, "run-old")
+		_, err := db.Exec(`UPDATE om_bootstrap_secrets SET created_at = created_at - INTERVAL '25 hours' WHERE run_id = 'run-old'`)
+		require.NoError(t, err)
+		// A row that references the secret makes its delete fail.
+		_, err = db.Exec(`CREATE TABLE secret_hold (run_id VARCHAR REFERENCES om_bootstrap_secrets (run_id))`)
+		require.NoError(t, err)
+		_, err = db.Exec(`INSERT INTO secret_hold (run_id) VALUES ('run-old')`)
+		require.NoError(t, err)
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusOK, http.StatusNotFound},
+			[]string{`[]`, `[]`, `{"detail": "No run with id run-old"}`})
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.stepBootstrapRuns(asService(t.Context()))
+
+		require.NotNil(t, hook.LastEntry())
+		assert.Contains(t, hook.LastEntry().Message, "bootstrap run run-old: failed to delete its stored secrets: failed to delete OM bootstrap secret")
+		assert.True(t, secretStored(t, db, "run-old"))
 	})
 }
