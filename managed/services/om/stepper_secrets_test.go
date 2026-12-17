@@ -16,6 +16,7 @@
 package om
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -208,11 +209,14 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 			[]string{`{"detail": "unavailable"}`, `[]`})
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
+		waits := map[string]time.Time{"run-ended": time.Now().Add(-time.Hour)}
+		svc.unknownRuns = maps.Clone(waits)
 
 		svc.stepBootstrapRuns(asService(t.Context()))
 
 		assert.Equal(t, []string{"/api/apps/om_bootstrap/runs", "/api/apps/om_bootstrap/runs"}, callPaths(stub))
 		assert.True(t, secretStored(t, db, "run-ended"))
+		assert.Equal(t, waits, svc.unknownRuns)
 	})
 
 	t.Run("warns when it cannot list the stored secrets", func(t *testing.T) {
@@ -272,18 +276,28 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 
 		svc.stepBootstrapRuns(asService(t.Context()))
 
-		var warnings []string
-		for _, entry := range hook.AllEntries() {
-			if entry.Level == logrus.WarnLevel {
-				warnings = append(warnings, entry.Message)
-			}
+		entries := hook.AllEntries()
+		messages := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			messages = append(messages, entry.Level.String()+": "+entry.Message)
 		}
 		assert.Equal(t, []string{
-			"bootstrap run run-old: PMM Extensions has not known this run for 24 hours; deleted its stored secrets",
-		}, warnings)
+			"info: bootstrap run run-old: PMM Extensions has not known this run for 24 hours; deleted its stored secrets",
+		}, messages)
 		assert.False(t, secretStored(t, db, "run-old"))
 		assert.True(t, secretStored(t, db, "run-recent"))
 		assert.Equal(t, map[string]time.Time{"run-recent": recent}, svc.unknownRuns)
+	})
+
+	t.Run("waits out unknown runs from scratch when the stepper starts", func(t *testing.T) {
+		svc := &Service{l: logrus.WithField("test", t.Name())}
+		svc.unknownRuns = map[string]time.Time{"run-old": time.Now().Add(-25 * time.Hour)}
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		svc.RunBootstrapStepper(ctx)
+
+		assert.Empty(t, svc.unknownRuns)
 	})
 
 	t.Run("keeps waiting when it cannot delete the secret of a run PMM Extensions does not know", func(t *testing.T) {

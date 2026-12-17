@@ -63,6 +63,8 @@ const (
 // Each tick re-reads run state from PMM Extensions, so a new leader after a failover resumes where the last stopped.
 func (s *Service) RunBootstrapStepper(ctx context.Context) {
 	ctx = asService(ctx)
+	// A replica that regains leadership waits out unknown runs from scratch.
+	s.unknownRuns = nil
 	ticker := time.NewTicker(bootstrapPollInterval)
 	defer ticker.Stop()
 
@@ -141,9 +143,16 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 				s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; deleting its stored secrets if it still does not in %.0f hours",
 					runID, unknownRunSecretsWait.Hours())
 			}
-			if !s.dropUnknownRunSecrets(runID, now.Sub(since)) {
-				unknown[runID] = since
+			if now.Sub(since) >= unknownRunSecretsWait {
+				err = models.DeleteOmBootstrapSecret(s.db.Querier, runID)
+				if err == nil {
+					s.l.Infof("bootstrap run %s: PMM Extensions has not known this run for %.0f hours; deleted its stored secrets",
+						runID, unknownRunSecretsWait.Hours())
+					continue
+				}
+				s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
 			}
+			unknown[runID] = since
 			continue
 		}
 		if err != nil {
@@ -157,23 +166,8 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 			s.dropRunSecrets(runID)
 		}
 	}
-	// A run this sweep did not get a 404 for waits the full time again if it is unknown later.
+	// Only a 404 or a failed fetch carries a run's wait into the next sweep.
 	s.unknownRuns = unknown
-}
-
-// dropUnknownRunSecrets deletes the stored secrets of a run unknown to PMM Extensions for unknownRunSecretsWait, and reports whether it did.
-func (s *Service) dropUnknownRunSecrets(runID string, unknownFor time.Duration) bool {
-	if unknownFor < unknownRunSecretsWait {
-		return false
-	}
-	err := models.DeleteOmBootstrapSecret(s.db.Querier, runID)
-	if err != nil {
-		s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
-		return false
-	}
-	s.l.Warnf("bootstrap run %s: PMM Extensions has not known this run for %.0f hours; deleted its stored secrets",
-		runID, unknownRunSecretsWait.Hours())
-	return true
 }
 
 func (s *Service) dropRunSecrets(runID string) {
