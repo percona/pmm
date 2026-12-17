@@ -139,7 +139,7 @@ build {
       "docker buildx version >/dev/null || { echo 'docker buildx plugin missing'; exit 1; }",
       "docker compose version >/dev/null || { echo 'docker compose plugin missing'; exit 1; }",
       "grep -q '^ec2-user:' /etc/subuid && grep -q '^ec2-user:' /etc/subgid || { echo 'ec2-user has no subordinate UID/GID range, rootless podman and buildah need one'; exit 1; }",
-      "[[ \"$(podman info --format '{{.Host.Security.Rootless}}')\" == true ]] || { echo 'podman does not run rootless as ec2-user'; exit 1; }",
+      "podman info --format json | jq -e '.host.security.rootless' >/dev/null || { echo 'podman does not run rootless as ec2-user'; exit 1; }",
       "getent hosts repo.ci.percona.com | grep -q '^10.30.6.9 ' || { echo 'repo.ci.percona.com is not pinned in /etc/hosts'; exit 1; }",
       "echo \"smoke ok: $(java -version 2>&1 | head -1), docker $(docker --version)\"",
     ]
