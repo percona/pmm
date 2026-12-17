@@ -810,3 +810,22 @@ export interface OmInventorySetting {
   is_advanced: boolean;
   description?: string | null;
 }
+
+/** A firing alert from Grafana's Alertmanager; its labels include its rule's. */
+export interface OmFiringAlert {
+  labels: Record<string, string>;
+  startsAt: string;
+}
+
+/** An alert rule from Grafana's rules API, with only what the Alerts card reads. */
+export interface OmAlertRule {
+  name: string;
+  /** The rule's queries as text, joined by ` | `. */
+  query?: string;
+  labels?: Record<string, string>;
+  type?: string;
+}
+
+export interface OmAlertRuleGroup {
+  rules: OmAlertRule[];
+}

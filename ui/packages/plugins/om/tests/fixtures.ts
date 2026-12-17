@@ -17,6 +17,7 @@
 
 import type {
   OmCluster,
+  OmInventoryService,
   OmService,
   OmServiceStatus,
   OmTopologyResponse,
@@ -76,6 +77,61 @@ export const topology = (
     process_role_counts: {},
   },
   environments,
+});
+
+/** A three-member replica set, primary first, with one secondary lagging. */
+export const replicaSetCluster = (overrides: Partial<OmCluster> = {}) =>
+  cluster({
+    name: 'reporting',
+    type: 'CLUSTER_TYPE_REPLICA_SET',
+    services: [
+      service({
+        service_name: 'rpt-1',
+        service_id: 'rpt-1-id',
+        host: 'rpt-1.eu',
+        endpoint: 'rpt-1.eu:27017',
+        replication_set: 'rs-reporting',
+        state: 'PRIMARY',
+        oplog_window_seconds: 3300,
+        replication_lag_seconds: 0,
+      }),
+      service({
+        service_name: 'rpt-3',
+        service_id: 'rpt-3-id',
+        host: 'rpt-3.eu',
+        endpoint: 'rpt-3.eu:27017',
+        replication_set: 'rs-reporting',
+        state: 'SECONDARY',
+        oplog_window_seconds: 7200,
+        replication_lag_seconds: 45,
+      }),
+      service({
+        service_name: 'rpt-2',
+        service_id: 'rpt-2-id',
+        host: 'rpt-2.eu',
+        endpoint: 'rpt-2.eu:27017',
+        replication_set: 'rs-reporting',
+        state: 'SECONDARY',
+        oplog_window_seconds: 7200,
+        replication_lag_seconds: 0.4,
+      }),
+    ],
+    ...overrides,
+  });
+
+/** A member's inventory row, probed at 11:00 on 30 November 2026 and first seen that month. */
+export const inventoryService = (
+  overrides: Partial<OmInventoryService> = {}
+): OmInventoryService => ({
+  service_id: 'rpt-1-id',
+  node_id: 'n1',
+  observed: {},
+  freshness: {
+    first_seen_at: '2026-11-01T00:00:00Z',
+    last_success_at: '2026-11-30T11:00:00Z',
+    consecutive_failures: 0,
+  },
+  ...overrides,
 });
 
 /**
