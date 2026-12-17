@@ -3534,6 +3534,11 @@
                         "LOG_LEVEL_DEBUG"
                       ],
                       "x-order": 14
+                    },
+                    "disable_query_examples": {
+                      "description": "Disable query examples.",
+                      "type": "boolean",
+                      "x-order": 15
                     }
                   },
                   "x-order": 11
@@ -3629,6 +3634,11 @@
                         "LOG_LEVEL_DEBUG"
                       ],
                       "x-order": 14
+                    },
+                    "disable_query_examples": {
+                      "description": "Disable query examples.",
+                      "type": "boolean",
+                      "x-order": 15
                     }
                   },
                   "x-order": 12
@@ -10021,6 +10031,12 @@
                       "type": "boolean",
                       "x-nullable": true,
                       "x-order": 15
+                    },
+                    "disable_query_examples": {
+                      "description": "Disable query examples.",
+                      "type": "boolean",
+                      "x-nullable": true,
+                      "x-order": 16
                     }
                   },
                   "x-order": 10
@@ -10159,6 +10175,12 @@
                       "type": "boolean",
                       "x-nullable": true,
                       "x-order": 15
+                    },
+                    "disable_query_examples": {
+                      "description": "Disable query examples.",
+                      "type": "boolean",
+                      "x-nullable": true,
+                      "x-order": 16
                     }
                   },
                   "x-order": 11

@@ -1618,6 +1618,8 @@ message AddQANMongoDBProfilerAgentParams {
   string authentication_database = 14;
   // Log level for agent.
   LogLevel log_level = 15;
+  // Disable query examples.
+  bool disable_query_examples = 16;
 }
 
 message ChangeQANMongoDBProfilerAgentParams {
@@ -1653,6 +1655,8 @@ message ChangeQANMongoDBProfilerAgentParams {
   optional LogLevel log_level = 15;
   // Skip connection check.
   optional bool skip_connection_check = 16;
+  // Disable query examples.
+  optional bool disable_query_examples = 17;
 }
 
 // Add/Change QANMongoDBMongologAgent
@@ -1690,6 +1694,8 @@ message AddQANMongoDBMongologAgentParams {
   string authentication_database = 14;
   // Log level for agent.
   LogLevel log_level = 15;
+  // Disable query examples.
+  bool disable_query_examples = 16;
 }
 
 message ChangeQANMongoDBMongologAgentParams {
@@ -1725,6 +1731,8 @@ message ChangeQANMongoDBMongologAgentParams {
   optional LogLevel log_level = 15;
   // Skip connection check.
   optional bool skip_connection_check = 16;
+  // Disable query examples.
+  optional bool disable_query_examples = 17;
 }
 
 // Add/Change QANPostgreSQLPgStatementsAgent

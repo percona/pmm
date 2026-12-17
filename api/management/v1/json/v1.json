@@ -2649,6 +2649,11 @@
                       "description": "Enable collecting histogram bucket metrics from getDiagnosticData.",
                       "type": "boolean",
                       "x-order": 36
+                    },
+                    "disable_query_examples": {
+                      "description": "Disable query examples.",
+                      "type": "boolean",
+                      "x-order": 37
                     }
                   },
                   "x-order": 1
@@ -7762,6 +7767,12 @@
                       "description": "Skip connection check.",
                       "type": "boolean",
                       "x-order": 30
+                    },
+                    "disable_query_examples": {
+                      "description": "Disable query examples.",
+                      "type": "boolean",
+                      "x-nullable": true,
+                      "x-order": 31
                     }
                   },
                   "x-order": 1
