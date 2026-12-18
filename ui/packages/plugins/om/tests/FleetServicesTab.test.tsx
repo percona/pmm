@@ -47,6 +47,11 @@ const { useOmTopology, useOmInventoryServices } = vi.hoisted(() => ({
   useOmInventoryServices: vi.fn(),
 }));
 
+vi.mock('../src/pbmHooks', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, useClusterPbmSummaries: () => ({ data: [] }) };
+});
+
 vi.mock('../src/topologyHooks', () => ({ useOmTopology }));
 vi.mock('../src/inventoryHooks', () => ({
   useOmInventoryServices,
