@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
@@ -33,9 +34,47 @@ import (
 // the host-step privilege gate reads fail-closed.
 const factAgentElevation = "agent.elevation"
 
+// factAgentUser is the capability fact naming the agent's own username, for the sudoers rule an operator
+// adds when the agent cannot elevate.
+const factAgentUser = "agent.user"
+
 // elevationNone is the measured elevation sent when no fresh capability fact is present, so the route's
 // privilege gate refuses the destructive step rather than assuming root.
 const elevationNone = "none"
+
+// Elevation wire values the capability probe emits for agent.elevation; root and full sudo run any
+// command, the rest cannot escalate to manage a member's mongod.
+const (
+	elevationRoot            = "root"
+	elevationSudoAll         = "sudo_all"
+	elevationSudoLimited     = "sudo_limited"
+	elevationNoNewPrivileges = "blocked_no_new_privileges"
+)
+
+// elevationManages reports whether a measured agent elevation can become root to manage a member's
+// mongod; only root and full sudo can, which the import gate and the node eligibility reason share.
+func elevationManages(elevation string) bool {
+	return elevation == elevationRoot || elevation == elevationSudoAll
+}
+
+// agentUserPattern matches a username safe to place verbatim in the root sudoers drop-in: a leading
+// letter or underscore, then letters, digits, underscore or hyphen, with an optional trailing dollar.
+var agentUserPattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*\$?$`)
+
+// validAgentUser reports whether a measured agent username is safe to forward. A value that is not is
+// dropped rather than passed on, so the elevation remediation never builds a root command from it.
+func validAgentUser(user string) bool {
+	return len(user) <= 32 && agentUserPattern.MatchString(user)
+}
+
+// sanitizedAgentUser reads the agent.user capability fact and returns it only when it is a safe username.
+func sanitizedAgentUser(observed map[string]any) *string {
+	user := observedString(observed, factAgentUser)
+	if user == nil || !validAgentUser(*user) {
+		return nil
+	}
+	return user
+}
 
 // extensionsHostStepParams is the sealed per-member plan om_bootstrap's host-step route composes the
 // concrete removals from; the route derives the package, config, keyFile and marker paths itself.

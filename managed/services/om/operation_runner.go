@@ -137,18 +137,20 @@ func (r *Runner) renewLease(ctx context.Context) (int64, error) {
 	return epoch, nil
 }
 
-// driveChecking advances every checking operation one phase, logging and skipping anything it cannot.
+// driveChecking advances every checking or verify_pending operation one phase, logging and skipping anything it cannot.
 func (r *Runner) driveChecking(ctx context.Context) {
-	ops, err := r.operationsIn(ctx, models.OmOperationChecking)
-	if err != nil {
-		r.l.WithError(err).Warn("failed to list checking operations")
-		return
-	}
-	for _, op := range ops {
-		if ctx.Err() != nil {
+	for _, status := range []models.OmOperationStatus{models.OmOperationChecking, models.OmOperationVerifyPending} {
+		ops, err := r.operationsIn(ctx, status)
+		if err != nil {
+			r.l.WithError(err).Warn("failed to list checking operations")
 			return
 		}
-		r.driveOneChecking(ctx, op)
+		for _, op := range ops {
+			if ctx.Err() != nil {
+				return
+			}
+			r.driveOneChecking(ctx, op)
+		}
 	}
 }
 

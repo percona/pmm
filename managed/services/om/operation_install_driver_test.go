@@ -234,6 +234,25 @@ func TestInstallDriverBlocksWhenANodeIsNotReady(t *testing.T) {
 	assert.Equal(t, 0, heldLocks(t, db, op.ID))
 }
 
+func TestInstallDriverBlocksWhenANodeCannotElevate(t *testing.T) {
+	db := lockTestDB(t)
+	reg := installRegistry(t)
+	op := checkingInstallOp(t, db, "node-a", "node-b")
+	blocked := nodeFacts()
+	blocked[factAgentElevation] = elevationNone
+	reader := installFactReader(map[string]map[string]any{"node-a": nodeFacts(), "node-b": blocked})
+	runner := newTestRunner(t, db, reg, newFactCheckProvider(reader), pendingStepExecutorProvider{})
+
+	runner.Tick(t.Context())
+
+	state, _ := opStatus(t, db, op.ID)
+	require.Equal(t, string(models.OmOperationFailed), state)
+	var code string
+	require.NoError(t, db.QueryRow("SELECT error_code FROM om_operations WHERE id = $1", op.ID).Scan(&code))
+	assert.Contains(t, code, importReasonCannotElevate)
+	assert.Equal(t, 0, heldLocks(t, db, op.ID))
+}
+
 func TestInstallDriverRescansWhenANodeWasNotScanned(t *testing.T) {
 	db := lockTestDB(t)
 	reg := installRegistry(t)

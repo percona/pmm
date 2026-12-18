@@ -30,6 +30,11 @@ var legalTransitions = map[models.OmOperationStatus]map[models.OmOperationStatus
 	models.OmOperationChecking: set(
 		models.OmOperationAwaitingConfirmation, models.OmOperationQueued, models.OmOperationRunning,
 		models.OmOperationChecking, models.OmOperationFailed, models.OmOperationCancelled,
+		models.OmOperationVerifyPending,
+	),
+	models.OmOperationVerifyPending: set(
+		models.OmOperationAwaitingConfirmation, models.OmOperationChecking,
+		models.OmOperationFailed, models.OmOperationCancelled,
 	),
 	models.OmOperationAwaitingConfirmation: set(
 		models.OmOperationRunning, models.OmOperationChecking, models.OmOperationQueued, models.OmOperationCancelled,
@@ -62,8 +67,8 @@ var terminalStatuses = set(
 // driverStatuses are the statuses the single fenced driver claims; it never claims a terminal, a
 // failed (until Resume), or an external hold.
 var driverStatuses = set(
-	models.OmOperationChecking, models.OmOperationQueued, models.OmOperationAwaitingConfirmation,
-	models.OmOperationRunning, models.OmOperationCancelling,
+	models.OmOperationChecking, models.OmOperationVerifyPending, models.OmOperationQueued,
+	models.OmOperationAwaitingConfirmation, models.OmOperationRunning, models.OmOperationCancelling,
 )
 
 func set[T comparable](values ...T) map[T]bool {

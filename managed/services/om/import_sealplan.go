@@ -25,37 +25,84 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// importSealPlan expands an import's plan from the seed's replSetGetConfig facts, preallocating a member
-// per replica-set member plus the cluster and set ids, exactly once (the fixpoint: Changed false after).
+// importSealPlan expands an import's plan from the seed's replSetGetConfig facts and annotates each member's
+// measured agent elevation; a pre-sealed plan pends until the import_check scan observes a member first.
 func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[string]map[string]any) (SealOutcome, error) {
 	params := importParamsOf(op)
-	if len(params.Members) > 0 {
-		return SealOutcome{}, nil
-	}
-	seedFacts, ok := subjectFacts[params.SeedHost]
-	if !ok {
+	changed := false
+	if len(params.Members) == 0 {
+		seedFacts, ok := subjectFacts[params.SeedHost]
+		if !ok {
+			return SealOutcome{Pending: true}, nil
+		}
+		rawConfig, ok := seedFacts[factReplSetConfig]
+		if !ok {
+			return SealOutcome{Pending: true}, nil
+		}
+		members := buildImportMembers(rawConfig)
+		if len(members) == 0 {
+			return SealOutcome{}, nil
+		}
+		params.ClusterID = uuid.New().String()
+		params.ReplicaSetID = uuid.New().String()
+		params.Members = members
+		if name, ok := seedFacts[factReplSetName].(string); ok {
+			params.ReplicaSetName = name
+		}
+		changed = true
+	} else if !membersScanned(params.Members, subjectFacts) {
 		return SealOutcome{Pending: true}, nil
 	}
-	rawConfig, ok := seedFacts[factReplSetConfig]
-	if !ok {
-		return SealOutcome{Pending: true}, nil
+	if annotateMemberElevation(params.Members, subjectFacts) {
+		changed = true
 	}
-	members := buildImportMembers(rawConfig)
-	if len(members) == 0 {
+	if !changed {
 		return SealOutcome{}, nil
-	}
-
-	params.ClusterID = uuid.New().String()
-	params.ReplicaSetID = uuid.New().String()
-	params.Members = members
-	if name, ok := seedFacts[factReplSetName].(string); ok {
-		params.ReplicaSetName = name
 	}
 	sealed, err := json.Marshal(params)
 	if err != nil {
 		return SealOutcome{}, status.Errorf(codes.Internal, "failed to seal the import plan: %s", err)
 	}
 	return SealOutcome{Params: sealed, Changed: true}, nil
+}
+
+// annotateMemberElevation copies each member's measured agent elevation, user and arbiter role from the
+// subject facts keyed by member host, reporting whether any value was newly set so the seal converges.
+func annotateMemberElevation(members []importMember, subjectFacts map[string]map[string]any) bool {
+	sharedHosts := membersSharingHost(members)
+	changed := false
+	for i := range members {
+		facts, ok := subjectFacts[members[i].Host]
+		if !ok {
+			continue
+		}
+		if elevation, ok := facts[factAgentElevation].(string); ok && members[i].AgentElevation != elevation {
+			members[i].AgentElevation = elevation
+			changed = true
+		}
+		user, ok := facts[factAgentUser].(string)
+		if ok && validAgentUser(user) && (members[i].AgentUser == nil || *members[i].AgentUser != user) {
+			value := user
+			members[i].AgentUser = &value
+			changed = true
+		}
+		if arbiter, ok := facts[factImportIsArbiter].(bool); ok && arbiter && !sharedHosts[members[i].Host] && !members[i].IsArbiter {
+			members[i].IsArbiter = true
+			changed = true
+		}
+	}
+	return changed
+}
+
+// membersScanned reports whether the import_check scan has observed any member; the scan commits all its
+// subjects together and keys them by member host, so one present member means the gate may read elevation.
+func membersScanned(members []importMember, subjectFacts map[string]map[string]any) bool {
+	for i := range members {
+		if _, ok := subjectFacts[members[i].Host]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // buildImportMembers turns the seed's replSetGetConfig member list into preallocated import members, each

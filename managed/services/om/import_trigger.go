@@ -57,7 +57,6 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 	arbiters := s.discoverUnmonitoredArbiters(ctx, seedServiceID)
 
 	var operationID string
-	var showCommand string
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		origin, boundClusterID, txErr := classifyImportSeed(tx, seedServiceID)
 		if txErr != nil {
@@ -147,18 +146,6 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 			}
 			params.TLSClientRef = ref
 		}
-		if route == importRouteShowCommand {
-			automationPassword, pwErr := newRandomPassword()
-			if pwErr != nil {
-				return status.Errorf(codes.Internal, "failed to generate the automation password: %s", pwErr)
-			}
-			secretErr := storeImportAutomationSecret(tx, operationID, automationPassword)
-			if secretErr != nil {
-				return secretErr
-			}
-			showCommand = buildCreateUserCommand(automationUsername, automationPassword, automationUserRoles)
-		}
-
 		encoded, marshalErr := json.Marshal(params)
 		if marshalErr != nil {
 			return status.Errorf(codes.Internal, "failed to seal the import plan: %s", marshalErr)
@@ -173,11 +160,7 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 	if err != nil {
 		return nil, err
 	}
-	resp := &omv1.TriggerImportResponse{OperationId: operationID}
-	if showCommand != "" {
-		resp.ShowCommand = &showCommand
-	}
-	return resp, nil
+	return &omv1.TriggerImportResponse{OperationId: operationID}, nil
 }
 
 // storeImportAutomationSecret stores the automation user's generated password operation-scoped and
@@ -209,6 +192,12 @@ func buildCreateUserCommand(username, password string, roles []extensionsRoleSpe
 	return fmt.Sprintf(`(function(){const admin=db.getSiblingDB("admin");const user=%q;const pwd=%q;const roles=%s;`+
 		`admin.getUser(user)?admin.updateUser(user,{pwd:pwd,roles:roles}):admin.createUser({user:user,pwd:pwd,roles:roles})})()`,
 		username, password, rolesJS)
+}
+
+// buildDropUserCommand renders the mongosh command to drop PMM's automation user, for an operator to undo a
+// show-a-command createUser they ran for an import that ended without becoming managed.
+func buildDropUserCommand(username string) string {
+	return fmt.Sprintf(`db.getSiblingDB("admin").dropUser(%q)`, username)
 }
 
 // classifyImportSeed validates the seed is a MongoDB service and decides the import's origin: a managed
