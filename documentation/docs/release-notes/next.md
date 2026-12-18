@@ -28,6 +28,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 ## ✅ Fixed issues
 
+- [PMM-15949](https://perconadev.atlassian.net/browse/PMM-15949): Fixed an issue where changing the TLS files of a MySQL, MongoDB or PostgreSQL service failed with **Internal server error** when the CA file ended in a NUL byte, as the CA file that MySQL generates for itself does. [`pmm-admin update`](../use/commands/pmm-admin/update.md), [editing a service](../use/dashboard-inventory.md#edit-a-service) in **Inventory** and `pmm-admin inventory change agent` now accept such a file, as `pmm-admin add` already did.
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
 - [PMM-15808](https://perconadev.atlassian.net/browse/PMM-15808): Fixed an issue where the **Backup history** panel on the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#backup-history) dashboard showed **Error transforming data** instead of **No data** when the selected cluster had no PBM backups. The panel now lists only finished backups, so a cluster whose first backup is still running also shows **No data**.
 
