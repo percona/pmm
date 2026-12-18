@@ -426,7 +426,7 @@ func TestRolledBackReason(t *testing.T) {
 		assert.Equal(t, "pre_check failed on node00; every host was rolled back", rolledBackReason(run))
 	})
 
-	cancelled := func(runStep string) extensionsBootstrapRun {
+	cancelled := func(stepName string) extensionsBootstrapRun {
 		return extensionsBootstrapRun{
 			CancelRequested: true,
 			Hosts: []extensionsBootstrapHost{{
@@ -434,7 +434,7 @@ func TestRolledBackReason(t *testing.T) {
 				Steps:         []extensionsBootstrapStep{step("install_package", bootstrapStepSucceeded, 1)},
 				RollbackSteps: []extensionsBootstrapStep{step("stop_service", bootstrapStepSucceeded, 1)},
 			}},
-			RunSteps: []extensionsBootstrapStep{step(runStep, bootstrapStepPending, 0)},
+			RunSteps: []extensionsBootstrapStep{step(stepName, bootstrapStepPending, 0)},
 		}
 	}
 
