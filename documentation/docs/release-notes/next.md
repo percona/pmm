@@ -25,6 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
+- [PMM-16170](https://perconadev.atlassian.net/browse/PMM-16170): Alert rules that you create from a template now keep their last state when PMM Server can't evaluate them, instead of firing. For example, a query can time out while PMM Server is overloaded. A slow PMM Server then doesn't raise new alerts about databases that are working. Existing rules don't change. To apply this to an existing rule, edit it and set **Alert state if execution error or timeout** to **Keep Last State**. For details, see [When a rule can't be evaluated](../alert/alert_rules.md#when-a-rule-cant-be-evaluated).
 
 ## ✅ Fixed issues
 
