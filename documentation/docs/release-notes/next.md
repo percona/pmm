@@ -24,6 +24,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 ## 📈 Improvements
 
+- [PMM-15483](https://perconadev.atlassian.net/browse/PMM-15483): Added a **PBM agent versions** section to the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#pbm-agent-versions) dashboard. It shows how many PBM agents run each version and lists the agents that aren't on the newest version in their environment, so you can plan PBM upgrades across your fleet. Agent versions need PMM Client 3.11.0 or later on the monitored nodes, or on a `mongos` of the cluster.
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 
 ## ✅ Fixed issues
