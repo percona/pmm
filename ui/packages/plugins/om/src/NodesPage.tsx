@@ -60,6 +60,11 @@ import { ScanProgress } from './components/ScanProgress';
 import { NotOnboardedDialog } from './components/NotOnboardedDialog';
 import { OmHeader } from './components/OmHeader';
 import { ScanFailureDetail } from './components/ScanFailureDetail';
+import {
+  ElevationFix,
+  ELEVATION_REASON,
+  needsElevationFix,
+} from './components/ElevationFix';
 import { Unavailable } from './components/Unavailable';
 import { formatCompactDuration, pluralize } from './format';
 import {
@@ -315,6 +320,17 @@ const selectionCountTitle = (count: number): string => {
 
 const INSTALLABLE_SELECTION_SIZES = [1, 3];
 
+/**
+ * A bare node that only its agent's missing root keeps out of automation, so the
+ * install wizard can open and walk the operator through granting it rather than the
+ * row refusing the button outright.
+ */
+const installableAfterElevationFix = (row: OmHostRow): boolean =>
+  !row.automation_eligible &&
+  !row.is_pmm_server_node &&
+  row.database_state === 'installable' &&
+  needsElevationFix(row.agent_elevation);
+
 /** Why the bulk Install cannot start on this selection, or `null` when it can. */
 const bulkInstallBlockedTitle = (
   selected: OmHostRow[],
@@ -327,7 +343,7 @@ const bulkInstallBlockedTitle = (
     if (isBusy(row)) {
       return 'A selected node is already part of an install in progress.';
     }
-    if (!row.automation_eligible) {
+    if (!row.automation_eligible && !installableAfterElevationFix(row)) {
       return 'Every selected node must be eligible for automation.';
     }
   }
@@ -380,9 +396,31 @@ const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
       <Chip size="small" color="success" variant="outlined" label="Ready" />
     );
   }
-  // Two kinds of ineligible, and conflating them was a false alarm: a healthy
-  // replica-set member and the PMM Server's own node are not things to go and fix,
-  // they are nodes Operations deliberately leaves alone. Only a fault gets the
+  // An agent that cannot gain root needs attention wherever it sits, a monitored
+  // member included: import still needs that access. The fix lives in the row's
+  // detail panel and the install wizard, so the chip carries the reason on hover.
+  if (needsElevationFix(row.agent_elevation) && !row.is_pmm_server_node) {
+    return (
+      <Tooltip title={ELEVATION_REASON}>
+        <Chip size="small" color="warning" label="Needs attention" />
+      </Tooltip>
+    );
+  }
+  // A monitored member cannot be installed onto, but automation still applies to it:
+  // its cluster can be imported and managed. So a healthy one is in good standing,
+  // "Ready", not a non-target - the Database column already says it is monitored. One
+  // whose scans are failing keeps the by-design label rather than claiming readiness.
+  if (
+    row.database_state === 'has_service' &&
+    !row.is_pmm_server_node &&
+    !describeScanFailure(row.freshness)
+  ) {
+    return (
+      <Chip size="small" color="success" variant="outlined" label="Ready" />
+    );
+  }
+  // The rest of by-design is genuinely off limits to automation: the PMM Server's own
+  // node, or a node carrying a mongod Operations did not install. Only a fault gets the
   // warning colour and the word "attention".
   if (row.automation_blocked_by_design) {
     return (
@@ -670,6 +708,21 @@ const HostDetail = ({ row }: { row: OmHostRow }) => {
           </Stack>
         )}
       </Box>
+      {needsElevationFix(row.agent_elevation) && !row.is_pmm_server_node && (
+        <Box>
+          <Typography variant="subtitle2" gutterBottom color="warning.main">
+            Automation access
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {ELEVATION_REASON} Grant it, then Scan the node to re-check.
+          </Typography>
+          <ElevationFix
+            host={row.name}
+            user={row.agent_user}
+            elevation={row.agent_elevation}
+          />
+        </Box>
+      )}
       {row.unregistered_mongods.length > 0 && (
         <Box>
           <Typography variant="subtitle2" gutterBottom color="warning.main">
@@ -1098,16 +1151,20 @@ export const NodesPage = () => {
               ? BUSY_TITLE
               : row.original.automation_eligible
                 ? 'Install MongoDB on this node and initialize a single-member replica set.'
-                : automationBlockedTitle(
-                    row.original.automation_blocked_reasons
-                  )
+                : installableAfterElevationFix(row.original)
+                  ? 'The install wizard walks you through granting this node the root access it needs first.'
+                  : automationBlockedTitle(
+                      row.original.automation_blocked_reasons
+                    )
           }
         >
           <Button
             size="small"
             variant="outlined"
             disabled={
-              !row.original.automation_eligible || isHostBusy(row.original)
+              (!row.original.automation_eligible &&
+                !installableAfterElevationFix(row.original)) ||
+              isHostBusy(row.original)
             }
             onClick={() =>
               navigate(

@@ -18,6 +18,7 @@ import {
   Box,
   Button,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -47,11 +48,24 @@ import {
   useOmOperation,
   useRefreshAfterOperation,
   useOmProjects,
+  useResumeOperation,
   useTriggerImport,
 } from '../operationHooks';
-import type { OmImportReportMember } from '../types';
+import type { OmImportReportMember, OmTriggerImportRequest } from '../types';
+import { ElevationFix, needsElevationFix } from './ElevationFix';
 
 type ImportRoute = 'admin_creds' | 'show_command';
+
+/** The op error codes the elevation gate fails an import with; each blames a member's pmm-agent. */
+const ELEVATION_ERROR_CODES = [
+  'agent_cannot_elevate',
+  'agent_sudo_limited',
+  'agent_no_new_privileges',
+];
+
+/** A member whose measured elevation cannot manage it, so the import stays blocked until it is fixed. */
+const needsElevation = (member: OmImportReportMember) =>
+  !member.is_arbiter && needsElevationFix(member.agent_elevation);
 
 /** One discovered member: host, its replica-set id, and whether it is an arbiter or monitored. */
 const MemberRow = ({ member }: { member: OmImportReportMember }) => (
@@ -79,15 +93,8 @@ const MemberRow = ({ member }: { member: OmImportReportMember }) => (
 );
 
 /**
- * The wizard that imports a monitored replica set as a managed cluster.
- *
- * It follows the import lifecycle on either credential route. With administrator credentials PMM creates
- * its automation user itself; with show-a-command PMM generates the user's password, shows the mongosh
- * createUser command for the operator to run, and verifies it ran before the import can be confirmed. The
- * operator reviews the discovered members and confirms (no typed phrase - import restarts no member and
- * changes no data); then the dialog watches the import to a result. Credentials and the shown command are
- * sent or returned once and never read back. Dismissing before the run cancels the operation so it does
- * not hold the seed.
+ * The wizard that imports a monitored replica set as a managed cluster, on either credential route:
+ * admin-credential, or show-a-command where PMM checks the agents first, then shows a createUser to verify.
  */
 export const ImportDialog = ({
   seedServiceId,
@@ -99,13 +106,14 @@ export const ImportDialog = ({
   onClose: () => void;
 }) => {
   const trigger = useTriggerImport();
+  const resume = useResumeOperation();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [route, setRoute] = useState<ImportRoute>('admin_creds');
-  const [command, setCommand] = useState<string | null>(null);
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [authSource, setAuthSource] = useState('admin');
   const [projectId, setProjectId] = useState('');
+  const [recheckBase, setRecheckBase] = useState<number | null>(null);
   const clipboard = useCopyToClipboard();
   const projects = useOmProjects();
 
@@ -127,6 +135,7 @@ export const ImportDialog = ({
   const status = operation?.status;
   const beforeTrigger = operationId === null;
   const awaiting = status === 'awaiting_confirmation';
+  const verifyPending = status === 'verify_pending';
   const running =
     status === 'running' || status === 'queued' || status === 'cancelling';
   const terminal =
@@ -135,15 +144,51 @@ export const ImportDialog = ({
     status === 'cancelled' ||
     status === 'rolled_back' ||
     status === 'abandoned';
-  const scanning = !beforeTrigger && !awaiting && !running && !terminal;
+  const scanning =
+    !beforeTrigger && !awaiting && !verifyPending && !running && !terminal;
+
+  const elevationBlocked =
+    status === 'failed' &&
+    ELEVATION_ERROR_CODES.includes(operation?.error_code ?? '');
+
+  // A re-check runs a resume then a slow member scan; hold one progress state across both so the wizard
+  // never flashes back mid-scan and invites repeated clicks, which only restart the scan and stale the confirm.
+  const rechecking = recheckBase !== null;
+  useEffect(() => {
+    if (recheckBase === null || !operation) {
+      return;
+    }
+    const settled =
+      awaiting ||
+      running ||
+      (terminal && (status !== 'failed' || operation.version > recheckBase));
+    if (settled) {
+      setRecheckBase(null);
+    }
+  }, [awaiting, running, terminal, status, operation, recheckBase]);
 
   const reportEnabled =
-    status === 'checking' || status === 'awaiting_confirmation';
+    status === 'checking' ||
+    verifyPending ||
+    status === 'awaiting_confirmation' ||
+    elevationBlocked;
   const { data: report } = useImportReport(
     operationId,
     reportEnabled,
     operation?.version
   );
+  const blockedMembers = report?.members.filter(needsElevation) ?? [];
+  // Served only while verify_pending, once the elevation checks pass: no credential is minted,
+  // and no command shown, for a member whose pmm-agent cannot elevate.
+  const command = report?.show_command ?? null;
+
+  const startImport = (body: OmTriggerImportRequest) => {
+    trigger.mutate(body, {
+      onSuccess: (response) => {
+        setOperationId(response.operation_id);
+      },
+    });
+  };
 
   const onStart = () => {
     const base = {
@@ -159,14 +204,20 @@ export const ImportDialog = ({
             admin_password: adminPassword,
             auth_source: authSource.trim() || undefined,
           };
-    trigger.mutate(body, {
-      onSuccess: (response) => {
-        setOperationId(response.operation_id);
-        if (response.show_command) {
-          setCommand(response.show_command);
-        }
-      },
-    });
+    startImport(body);
+  };
+
+  // Resume the blocked import so it re-enters checking and its scan re-measures the members' elevation;
+  // a member that can now elevate lets the attempt leave checking for confirmation.
+  const onRecheck = () => {
+    if (!operation) {
+      return;
+    }
+    setRecheckBase(operation.version);
+    resume.mutate(
+      { operationId: operation.id, version: operation.version },
+      { onError: () => setRecheckBase(null) }
+    );
   };
 
   const onConfirm = () => {
@@ -209,7 +260,7 @@ export const ImportDialog = ({
           />
         )}
 
-        {terminal && (
+        {terminal && !elevationBlocked && (
           <Alert
             severity={
               status === 'succeeded'
@@ -227,11 +278,48 @@ export const ImportDialog = ({
           </Alert>
         )}
 
-        {command && (scanning || awaiting) && (
+        {elevationBlocked && !rechecking && (
+          <Stack spacing={1.5}>
+            <Alert severity="warning">
+              {blockedMembers.length > 0 ? (
+                <>
+                  Operations manages a member through its pmm-agent, and{' '}
+                  {blockedMembers.length === 1 ? 'one member' : 'some members'}{' '}
+                  run an agent that cannot become root. Grant it the sudo access
+                  below, then re-check.
+                </>
+              ) : (
+                <>
+                  Operations manages a member through its pmm-agent, and one
+                  runs an agent that cannot become root. Open the member on the
+                  Nodes page to see what it needs, grant it, then re-check.
+                </>
+              )}
+            </Alert>
+            {blockedMembers.map((member) => (
+              <ElevationFix
+                key={member.member_id}
+                host={member.host}
+                user={member.agent_user}
+                elevation={member.agent_elevation}
+              />
+            ))}
+            {resume.isError && (
+              <OmError
+                placement="item"
+                title="Could not retry the import"
+                messages={resume.error.message}
+              />
+            )}
+          </Stack>
+        )}
+
+        {verifyPending && command && (
           <Stack spacing={1} sx={{ mb: 2 }}>
             <Typography variant="body2">
-              Run this on the replica set's primary as an administrator, then
-              PMM verifies it. It is shown only once.
+              The members&apos; agents can manage the cluster. Run this on the
+              replica set&apos;s primary as an administrator; PMM verifies it
+              ran and then continues. It is shown only once.
             </Typography>
             <TextField
               value={command}
@@ -264,6 +352,7 @@ export const ImportDialog = ({
                 },
               }}
             />
+            <LinearProgress />
           </Stack>
         )}
 
@@ -274,12 +363,22 @@ export const ImportDialog = ({
           </Stack>
         )}
 
-        {scanning && (
+        {scanning && !rechecking && (
           <Stack spacing={1}>
             <Typography variant="body2">
               {route === 'show_command'
-                ? 'Waiting for the command to run. PMM is verifying…'
+                ? "Checking the members' agents…"
                 : 'Scanning the replica set…'}
+            </Typography>
+            <LinearProgress />
+          </Stack>
+        )}
+
+        {rechecking && (
+          <Stack spacing={1}>
+            <Typography variant="body2">
+              Re-checking the members&apos; agents. This can take up to a
+              minute.
             </Typography>
             <LinearProgress />
           </Stack>
@@ -403,6 +502,22 @@ export const ImportDialog = ({
         {awaiting && (
           <Button variant="contained" disabled={busy} onClick={onConfirm}>
             Import
+          </Button>
+        )}
+        {(elevationBlocked || rechecking) && !awaiting && !running && (
+          <Button
+            variant="contained"
+            disabled={rechecking || resume.isPending}
+            onClick={onRecheck}
+            startIcon={
+              rechecking || resume.isPending ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : undefined
+            }
+          >
+            {rechecking || resume.isPending
+              ? 'Re-checking…'
+              : 'Re-check and retry'}
           </Button>
         )}
       </DialogActions>
