@@ -497,6 +497,7 @@ func FindDBConfigForService(q *reform.Querier, serviceID string) (*DBConfig, err
 			PostgresExporterType,
 			QANPostgreSQLPgStatementsAgentType,
 			QANPostgreSQLPgStatMonitorAgentType,
+			RTAPostgreSQLAgentType,
 		}
 	case MongoDBServiceType:
 		agentTypes = []AgentType{
@@ -1016,6 +1017,9 @@ func compatibleServiceAndAgent(serviceType ServiceType, agentType AgentType) boo
 		RTAMySQLAgentType: {
 			MySQLServiceType,
 		},
+		RTAPostgreSQLAgentType: {
+			PostgreSQLServiceType,
+		},
 		PostgresExporterType: {
 			PostgreSQLServiceType,
 		},
@@ -1136,7 +1140,7 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 
 	switch agentType {
 	// RTA agents collect currently running queries on a fixed interval.
-	case RTAMongoDBAgentType, RTAMySQLAgentType:
+	case RTAMongoDBAgentType, RTAMySQLAgentType, RTAPostgreSQLAgentType:
 		row.RTAOptions = RTAOptions{
 			// default value
 			CollectInterval: new(2 * time.Second), //nolint:mnd
@@ -1198,8 +1202,11 @@ type ChangeMetricsResolutionsParams struct {
 
 // ChangeExporterOptions contains ExporterOptions fields that can be changed.
 type ChangeExporterOptions struct {
-	PushMetrics        *bool
-	DisabledCollectors []string // nil = no change, empty = clear, populated = set
+	PushMetrics *bool
+	// nil = no change, empty = clear, populated = set
+	DisabledCollectors []string
+	// nil = no change, empty = clear, populated = set
+	EnabledCollectors  []string
 	ExposeExporter     *bool
 	MetricsScheme      *string
 	MetricsPath        *string
@@ -1360,7 +1367,7 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 	// fails and rolls it back.
 	//
 	// The *Options fields are value structs, so copying the Agent copies them too, and the
-	// reference-typed fields inside them (DisabledCollectors, StatsCollections,
+	// reference-typed fields inside them (DisabledCollectors, EnabledCollectors, StatsCollections,
 	// ConnectionTimeout) are replaced wholesale rather than written into. MetricsResolutions is
 	// the exception: it is a pointer, and the block below assigns to its HR/MR/LR fields, so it
 	// needs a copy of its own or those writes would reach the caller's row.
@@ -1434,6 +1441,9 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 		}
 		if params.ExporterOptions.DisabledCollectors != nil {
 			row.ExporterOptions.DisabledCollectors = params.ExporterOptions.DisabledCollectors
+		}
+		if params.ExporterOptions.EnabledCollectors != nil {
+			row.ExporterOptions.EnabledCollectors = params.ExporterOptions.EnabledCollectors
 		}
 		if params.ExporterOptions.ExposeExporter != nil {
 			row.ExporterOptions.ExposeExporter = *params.ExporterOptions.ExposeExporter

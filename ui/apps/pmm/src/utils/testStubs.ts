@@ -1,3 +1,4 @@
+import { type Dump, DumpStatus } from 'types/dump.types';
 import {
   BlockedStatus,
   QueryData,
@@ -29,7 +30,7 @@ export const TEST_USER_ADMIN: User = {
   orgId: 1,
   orgRole: OrgRole.Admin,
   orgs: [],
-  preferences: {},
+  preferences: { timezone: 'UTC' },
   info: {
     userId: 0,
     productTourCompleted: false,
@@ -230,6 +231,42 @@ export const TEST_MYSQL_QUERY_DATA: QueryData = {
   },
 };
 
+// A PostgreSQL session waiting on a row held by an idle-in-transaction session (pid 41).
+export const TEST_POSTGRESQL_QUERY_DATA: QueryData = {
+  serviceId: 'service-4',
+  serviceName: 'Service 4',
+  queryId: '42',
+  queryText: "UPDATE rta_demo SET v = 'b1' WHERE id = 1",
+  queryCollectTime: '2021-01-01T00:00:00Z',
+  clientAddress: '127.0.0.1:50000',
+  queryRawJson: '{"pid": 42}',
+  postgresqlPayload: {
+    dbInstanceAddress: 'pg-1:5432',
+    databaseName: 'postgres-database',
+    username: 'postgres-user',
+    applicationName: 'psql',
+    state: 'active',
+    waitEventType: 'Lock',
+    waitEvent: 'transactionid',
+    pid: 42,
+    queryId: '7063673311987853849',
+    queryStartTime: '2021-01-01T00:00:00Z',
+    transactionStartTime: '2021-01-01T00:00:00Z',
+    blockedStatus: BlockedStatus.blocked,
+    blockedBy: [
+      {
+        blockingConnId: '41',
+        blockingQuery: 'UPDATE rta_demo SET v = now()::text WHERE id = 1',
+        blockingCommand: 'idle in transaction',
+        blockingUsername: 'postgres',
+        waitDuration: '8s',
+        blockerTransactionDuration: '20s',
+        root: true,
+      },
+    ],
+  },
+};
+
 // Shape the API returns, before useRealtimeQueries parses the duration.
 export const TEST_RAW_MONGO_DB_QUERY_DATA: RawQueryData = {
   ...TEST_MONGO_DB_QUERY_DATA,
@@ -245,4 +282,14 @@ export const TEST_RAW_MYSQL_QUERY_DATA: RawQueryData = {
     databaseName: 'mysql-database',
     username: 'mysql-user',
   },
+};
+
+export const TEST_DUMP: Dump = {
+  dumpId: 'dump-1',
+  status: DumpStatus.Success,
+  serviceNames: ['mysql-1', 'pg-1'],
+  startTime: '2026-10-26T18:39:00Z',
+  endTime: '2026-10-27T06:39:00Z',
+  createdAt: '2026-10-27T06:40:00Z',
+  encrypted: false,
 };
