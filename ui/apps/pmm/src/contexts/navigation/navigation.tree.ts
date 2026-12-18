@@ -1,7 +1,7 @@
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import type { ColorMode } from '@pmm/shared';
 import type { CombinedSettings } from 'contexts/settings';
-import { PMM_NEW_NAV_GRAFANA_PATH } from 'lib/constants';
+import { PMM_NEW_NAV_GRAFANA_PATH, PMM_ORG_ID } from 'lib/constants';
 import type { StarredDashboard } from 'types/dashboards.types';
 import type { ExtensionsApp } from 'extensions/extensionsApps';
 import type { DashboardFolder } from 'types/folders.types';
@@ -74,7 +74,8 @@ export const starredDashboard = ({
   id: `${STARRED_DASHBOARD_ID_PREFIX}${uid}`,
   icon: DashboardOutlined,
   text: title,
-  url,
+  // The list is from PMM's org, and on a page load Grafana switches back to it.
+  url: `${url}?orgId=${PMM_ORG_ID}`,
 });
 
 export const starredDashboardUid = (id: string) =>

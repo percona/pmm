@@ -134,7 +134,7 @@ describe('NavigationProvider', () => {
       expect.objectContaining({
         id: 'starred-dashboard-abc',
         text: 'Starred one',
-        url: '/graph/d/abc/starred-one',
+        url: '/graph/d/abc/starred-one?orgId=1',
       }),
     ]);
     expect(navTree.map((item) => item.id)).not.toContain(

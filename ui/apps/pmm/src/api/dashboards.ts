@@ -1,9 +1,10 @@
+import { PMM_ORG_ID } from 'lib/constants';
 import type { StarredDashboard } from 'types/dashboards.types';
 import { grafanaApi } from './api';
 
-// PMM supports only Grafana's main organization, and the saved order is one
-// list per user: pinning the org keeps another org's stars out of it.
-const PMM_ORG = { 'X-Grafana-Org-Id': '1' };
+// The saved order is one list per user: pinning the org keeps another org's
+// stars out of it.
+const PMM_ORG = { 'X-Grafana-Org-Id': String(PMM_ORG_ID) };
 
 export const getStarredDashboards = async () => {
   const res = await grafanaApi.get<StarredDashboard[]>('/search', {
