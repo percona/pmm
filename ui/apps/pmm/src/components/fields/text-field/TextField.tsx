@@ -19,10 +19,9 @@ export const TextField: FC<TextFieldProps> = ({
 }) => (
   <TextInput
     name={name}
+    label={<FieldLabel label={label} tooltip={tooltip} />}
     isRequired={required}
     textFieldProps={{
-      // peak-ui's own label prop is a string; the tooltip needs a node.
-      label: <FieldLabel label={label} tooltip={tooltip} />,
       type,
       autoComplete,
       placeholder,

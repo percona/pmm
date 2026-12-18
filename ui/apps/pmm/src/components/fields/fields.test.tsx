@@ -68,7 +68,7 @@ describe('fields', () => {
       'password'
     );
 
-    fireEvent.click(screen.getByTestId('password-reveal'));
+    fireEvent.click(screen.getByTestId('text-input-password-reveal'));
 
     expect(screen.getByTestId('text-input-password')).toHaveAttribute(
       'type',

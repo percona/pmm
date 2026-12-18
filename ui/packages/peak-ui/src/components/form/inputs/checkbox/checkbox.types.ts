@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   Control,
   FieldPath,
@@ -11,7 +12,7 @@ export type CheckboxProps<T extends FieldValues = FieldValues> = {
   /** Form field the checked state is stored under; also drives the test id. */
   name: FieldPath<T>;
   /** Heading shown above the checkbox; without it only the box renders. */
-  label?: string;
+  label?: ReactNode;
   /** react-hook-form control; only needed when the input sits outside a `FormProvider`. */
   control?: Control<T>;
   /** Validation rules and other react-hook-form Controller settings for this field. */
