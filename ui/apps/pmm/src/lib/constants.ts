@@ -32,6 +32,10 @@ export const GRAFANA_HOME_PATHS: string[] = [
 ];
 export const PMM_SETTINGS_URL = `${PMM_BASE_PATH}/settings`;
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
+export const PMM_DUMP_PATH = `${PMM_NEW_NAV_PATH}/pmm-dump`;
+export const PMM_DUMP_NEW_PATH = `${PMM_DUMP_PATH}/new`;
+// Served by nginx from /srv/dump, outside the /v1 API
+export const PMM_DUMP_ARCHIVE_PATH = '/dump';
 export const PMM_NEW_NAV_UPDATES_PATH = `${PMM_NEW_NAV_PATH}/updates`;
 export const PMM_ALERTING_TEMPLATES_PATH = `${PMM_NEW_NAV_PATH}/alerting/alert-rule-templates`;
 export const PMM_ALERTING_NEW_TEMPLATE_PATH = `${PMM_ALERTING_TEMPLATES_PATH}/new`;

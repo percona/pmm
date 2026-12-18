@@ -8,6 +8,8 @@ describe('isMigratedPage', () => {
     '/graph/pmm-database-checks/failed-checks',
     '/graph/alerting/alert-rule-templates',
     '/graph/alerting/new-from-template?template=pmm_mysql_down',
+    '/graph/pmm-dump',
+    '/graph/pmm-dump/new',
   ])('treats %s as migrated', (src) => {
     expect(isMigratedPage(src)).toBe(true);
   });
