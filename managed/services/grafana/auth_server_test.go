@@ -300,6 +300,13 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/GetBootstrapRun", viewer},
 		{http.MethodPost, "/om.v1.OmService/TriggerUninstall", admin},
 
+		// The import review report is viewer-readable; the createUser command it carries is a separate
+		// admin-only reveal, so a viewer never reads the automation password.
+		{http.MethodGet, "/v1/om/operations/op-1/importReport", viewer},
+		{http.MethodPost, "/v1/om/operations/op-1:revealImportCommand", admin},
+		{http.MethodPost, "/om.v1.OmService/GetImportReport", viewer},
+		{http.MethodPost, "/om.v1.OmService/RevealImportCommand", admin},
+
 		// Actions: pt-summary on a node needs editor; QAN's actions and reading results stay viewer.
 		{http.MethodPost, "/v1/actions:startNodeAction", editor},
 		{http.MethodPost, "/actions.v1.ActionsService/StartPTSummaryAction", editor},

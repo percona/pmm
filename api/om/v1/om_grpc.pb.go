@@ -58,6 +58,7 @@ const (
 	OmService_ConfirmUninstallLivePlan_FullMethodName      = "/om.v1.OmService/ConfirmUninstallLivePlan"
 	OmService_GetUninstallReport_FullMethodName            = "/om.v1.OmService/GetUninstallReport"
 	OmService_GetImportReport_FullMethodName               = "/om.v1.OmService/GetImportReport"
+	OmService_RevealImportCommand_FullMethodName           = "/om.v1.OmService/RevealImportCommand"
 	OmService_TriggerImport_FullMethodName                 = "/om.v1.OmService/TriggerImport"
 	OmService_TriggerRelease_FullMethodName                = "/om.v1.OmService/TriggerRelease"
 )
@@ -181,6 +182,9 @@ type OmServiceClient interface {
 	GetUninstallReport(ctx context.Context, in *GetUninstallReportRequest, opts ...grpc.CallOption) (*GetUninstallReportResponse, error)
 	// GetImportReport returns an import operation's review report, for the operator to review.
 	GetImportReport(ctx context.Context, in *GetImportReportRequest, opts ...grpc.CallOption) (*GetImportReportResponse, error)
+	// RevealImportCommand returns a show-a-command import's createUser command with the generated
+	// password; admin only, and verify_pending only.
+	RevealImportCommand(ctx context.Context, in *RevealImportCommandRequest, opts ...grpc.CallOption) (*RevealImportCommandResponse, error)
 	// TriggerImport starts importing an already-running replica set as a managed cluster.
 	TriggerImport(ctx context.Context, in *TriggerImportRequest, opts ...grpc.CallOption) (*TriggerImportResponse, error)
 	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
@@ -575,6 +579,16 @@ func (c *omServiceClient) GetImportReport(ctx context.Context, in *GetImportRepo
 	return out, nil
 }
 
+func (c *omServiceClient) RevealImportCommand(ctx context.Context, in *RevealImportCommandRequest, opts ...grpc.CallOption) (*RevealImportCommandResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevealImportCommandResponse)
+	err := c.cc.Invoke(ctx, OmService_RevealImportCommand_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) TriggerImport(ctx context.Context, in *TriggerImportRequest, opts ...grpc.CallOption) (*TriggerImportResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TriggerImportResponse)
@@ -714,6 +728,9 @@ type OmServiceServer interface {
 	GetUninstallReport(context.Context, *GetUninstallReportRequest) (*GetUninstallReportResponse, error)
 	// GetImportReport returns an import operation's review report, for the operator to review.
 	GetImportReport(context.Context, *GetImportReportRequest) (*GetImportReportResponse, error)
+	// RevealImportCommand returns a show-a-command import's createUser command with the generated
+	// password; admin only, and verify_pending only.
+	RevealImportCommand(context.Context, *RevealImportCommandRequest) (*RevealImportCommandResponse, error)
 	// TriggerImport starts importing an already-running replica set as a managed cluster.
 	TriggerImport(context.Context, *TriggerImportRequest) (*TriggerImportResponse, error)
 	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
@@ -878,6 +895,10 @@ func (UnimplementedOmServiceServer) GetUninstallReport(context.Context, *GetUnin
 
 func (UnimplementedOmServiceServer) GetImportReport(context.Context, *GetImportReportRequest) (*GetImportReportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetImportReport not implemented")
+}
+
+func (UnimplementedOmServiceServer) RevealImportCommand(context.Context, *RevealImportCommandRequest) (*RevealImportCommandResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevealImportCommand not implemented")
 }
 
 func (UnimplementedOmServiceServer) TriggerImport(context.Context, *TriggerImportRequest) (*TriggerImportResponse, error) {
@@ -1592,6 +1613,24 @@ func _OmService_GetImportReport_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_RevealImportCommand_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevealImportCommandRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).RevealImportCommand(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_RevealImportCommand_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).RevealImportCommand(ctx, req.(*RevealImportCommandRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_TriggerImport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TriggerImportRequest)
 	if err := dec(in); err != nil {
@@ -1786,6 +1825,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetImportReport",
 			Handler:    _OmService_GetImportReport_Handler,
+		},
+		{
+			MethodName: "RevealImportCommand",
+			Handler:    _OmService_RevealImportCommand_Handler,
 		},
 		{
 			MethodName: "TriggerImport",

@@ -199,6 +199,12 @@ func buildCreateUserCommand(username, password string, roles []extensionsRoleSpe
 		username, password, rolesJS)
 }
 
+// buildDropUserCommand renders the mongosh command to drop PMM's automation user, for an operator to undo a
+// show-a-command createUser they ran for an import that ended without becoming managed.
+func buildDropUserCommand(username string) string {
+	return fmt.Sprintf(`db.getSiblingDB("admin").dropUser(%q)`, username)
+}
+
 // classifyImportSeed validates the seed is a MongoDB service and decides the import's origin: a managed
 // cluster is refused, a monitored installed cluster is a reuse, and a service with no record is an import.
 func classifyImportSeed(tx *reform.TX, seedServiceID string) (string, string, error) {

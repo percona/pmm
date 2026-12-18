@@ -52,15 +52,39 @@ func (s *Service) GetImportReport(_ context.Context, req *omv1.GetImportReportRe
 	for _, member := range params.Members {
 		report.Members = append(report.Members, importReportMember(member))
 	}
-	if op.Status == models.OmOperationVerifyPending && params.Route == importRouteShowCommand {
-		password, pwErr := operationScopedAutomationPassword(s.db.Querier, op.ID)
-		if pwErr != nil {
-			return nil, status.Errorf(codes.Internal, "failed to read the import automation secret: %s", pwErr)
-		}
-		command := buildCreateUserCommand(automationUsername, password, automationUserRoles)
-		report.ShowCommand = &command
+	if params.Route == importRouteShowCommand && importMayHaveOrphanedUser(op.Status) {
+		command := buildDropUserCommand(automationUsername)
+		report.ManualRemovalCommand = &command
 	}
 	return &omv1.GetImportReportResponse{Report: report}, nil
+}
+
+// importMayHaveOrphanedUser reports whether a terminal show-command import could have left the operator's
+// hand-created automation user behind, so the report can offer its removal command.
+func importMayHaveOrphanedUser(opStatus models.OmOperationStatus) bool {
+	return IsTerminalStatus(opStatus) && opStatus != models.OmOperationSucceeded
+}
+
+// RevealImportCommand returns a show-a-command import's createUser command, with the generated automation
+// password, so a viewer reading the review report never sees the credential.
+func (s *Service) RevealImportCommand(_ context.Context, req *omv1.RevealImportCommandRequest) (*omv1.RevealImportCommandResponse, error) {
+	op, _, err := getOperation(s.db.Querier, req.GetOperationId())
+	if err != nil {
+		return nil, operationReadError(err)
+	}
+	params := importParamsOf(op)
+	if op.Kind != importKind || params.Route != importRouteShowCommand {
+		return nil, status.Errorf(codes.FailedPrecondition, "operation '%s' has no show-a-command import credential", op.ID)
+	}
+	if op.Status != models.OmOperationVerifyPending {
+		return nil, status.Error(codes.FailedPrecondition, "the import command is available only while the operation is verify_pending")
+	}
+	password, err := operationScopedAutomationPassword(s.db.Querier, op.ID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to read the import automation secret: %s", err)
+	}
+	command := buildCreateUserCommand(automationUsername, password, automationUserRoles)
+	return &omv1.RevealImportCommandResponse{Command: command}, nil
 }
 
 // importReportMember maps a sealed member plan to the report's wire form: the discovered topology and

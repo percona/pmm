@@ -90,6 +90,7 @@ var rules = map[string]role{
 	"/om.v1.OmService/UpdateProject":                 admin,
 	"/om.v1.OmService/DeleteProject":                 admin,
 	"/om.v1.OmService/TriggerImport":                 admin,
+	"/om.v1.OmService/RevealImportCommand":           admin,
 	"/om.v1.OmService/TriggerRelease":                admin,
 
 	// Advisor check authoring and testing; see methodRules.
