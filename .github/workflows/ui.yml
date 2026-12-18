@@ -57,3 +57,6 @@ jobs:
 
       - name: Build the Peak UI package
         run: pnpm --filter @percona/peak-ui build:package
+
+      - name: Build Storybook
+        run: pnpm --filter @percona/peak-ui storybook:build
