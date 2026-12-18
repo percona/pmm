@@ -40,6 +40,8 @@ import type {
   OmOperation,
   OmOperationStatus,
   OmProject,
+  OmTriggerElevationFixRequest,
+  OmTriggerElevationFixResponse,
   OmTriggerImportRequest,
   OmTriggerImportResponse,
   OmTriggerReleaseResponse,
@@ -273,7 +275,8 @@ export function useOmProjects() {
 export function useImportReport(
   operationId: string | null,
   enabled = true,
-  operationVersion?: number
+  operationVersion?: number,
+  poll = true
 ) {
   return useQuery<OmImportReport>({
     queryKey: [
@@ -290,9 +293,36 @@ export function useImportReport(
       return report;
     },
     refetchInterval: (query) =>
-      query.state.data?.ready ? false : OPERATION_POLL_MS,
+      poll && !query.state.data?.ready ? OPERATION_POLL_MS : false,
     refetchIntervalInBackground: true,
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Reveal a show-a-command import's admin-only createUser command, from
+ * `POST /v1/om/operations/{id}:revealImportCommand`, served only at verify_pending.
+ */
+export function useRevealImportCommand(
+  operationId: string | null,
+  enabled = true,
+  operationVersion?: number
+) {
+  return useQuery<string>({
+    queryKey: [
+      ...OPERATIONS_KEY,
+      operationId,
+      'import-command',
+      operationVersion,
+    ],
+    enabled: enabled && Boolean(operationId),
+    queryFn: async () => {
+      const { command } = await request<{ command: string }>(
+        `/operations/${encodeURIComponent(operationId ?? '')}:revealImportCommand`,
+        { method: 'POST', body: '{}' }
+      );
+      return command;
+    },
   });
 }
 
@@ -331,6 +361,25 @@ export function useTriggerRelease() {
       request<OmTriggerReleaseResponse>(
         `/clusters/${encodeURIComponent(clusterId)}:release`,
         { method: 'POST' }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/** Start verifying a managed cluster's agent elevation, from `POST /v1/om/clusters/{id}:fixElevation`; returns the checking operation's id and is idempotent per cluster. */
+export function useTriggerElevationFix() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    OmTriggerElevationFixResponse,
+    Error,
+    OmTriggerElevationFixRequest
+  >({
+    mutationFn: ({ cluster_id }) =>
+      request<OmTriggerElevationFixResponse>(
+        `/clusters/${encodeURIComponent(cluster_id)}:fixElevation`,
+        { method: 'POST', body: '{}' }
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });

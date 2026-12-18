@@ -90,6 +90,7 @@ import {
   isOperationPending,
   useOmOperations,
 } from './operationHooks';
+import { FixElevationDialog } from './components/FixElevationDialog';
 import { ImportDialog } from './components/ImportDialog';
 import { ReleaseDialog } from './components/ReleaseDialog';
 import { UninstallDialog } from './components/UninstallDialog';
@@ -936,6 +937,10 @@ export const NodesPage = () => {
     clusterId: string;
     clusterName: string;
   } | null>(null);
+  const [fixingElevation, setFixingElevation] = useState<{
+    clusterId: string;
+    clusterName: string;
+  } | null>(null);
   const [importing, setImporting] = useState<{
     seedServiceId: string;
     replicaSetName: string;
@@ -1270,6 +1275,32 @@ export const NodesPage = () => {
                   </Tooltip>
                 );
               }),
+              /* One Fix-elevation item per managed cluster: it checks the members' pmm-agents can
+                 become root and shows the fix when one cannot; another in-flight op disables it. */
+              ...releasableClustersOf(row.original).map((cluster) => {
+                const clusterBusy = busyClusterIds.has(cluster.cluster_id);
+                return (
+                  <Tooltip
+                    key={`fix-elevation-${cluster.cluster_id}`}
+                    title={clusterBusy ? CLUSTER_BUSY_TITLE : ''}
+                  >
+                    <Box component="span">
+                      <MenuItem
+                        disabled={clusterBusy}
+                        onClick={() => {
+                          setFixingElevation({
+                            clusterId: cluster.cluster_id,
+                            clusterName: cluster.name,
+                          });
+                          close();
+                        }}
+                      >
+                        Fix agent elevation {cluster.name}
+                      </MenuItem>
+                    </Box>
+                  </Tooltip>
+                );
+              }),
               /* One Import item per monitored replica set the host seeds. Import is
                  idempotent per seed, so reopening it resumes a pending import rather
                  than starting a second; no busy gating is needed. */
@@ -1518,6 +1549,13 @@ export const NodesPage = () => {
           clusterId={releasing.clusterId}
           clusterName={releasing.clusterName}
           onClose={() => setReleasing(null)}
+        />
+      )}
+      {fixingElevation && (
+        <FixElevationDialog
+          clusterId={fixingElevation.clusterId}
+          clusterName={fixingElevation.clusterName}
+          onClose={() => setFixingElevation(null)}
         />
       )}
       {importing && (
