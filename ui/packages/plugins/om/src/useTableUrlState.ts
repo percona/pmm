@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useSearchParams } from 'react-router-dom';
+import { useMemo } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   usePerconaTableUrlState,
   type UsePerconaTableUrlStateOptions,
@@ -29,7 +30,13 @@ export type TableUrlStateOptions = Omit<
 
 /** A table's search, filters and sort in the URL, as the PMM app's own tables keep them. */
 export function useTableUrlState(options: TableUrlStateOptions) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  // A new object for every navigation, even to the same URL, so the hook sees each of its writes land.
+  const searchParams = useMemo(
+    () => new URLSearchParams(location.search),
+    [location]
+  );
   const { tableProps } = usePerconaTableUrlState({
     searchParams,
     setSearchParams,
