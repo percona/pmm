@@ -492,7 +492,7 @@
             "type": "gauge"
         },
         {
-            "description": "The percentage of elapsed time the disk device was busy servicing I/O requests (reads or writes).\n\nA value approaching or at 100% over sustained periods means the disk is likely saturated. If the storage device supports parallelism (e.g. SSDs, NVMe, RAID), even high values may not always imply performance issues. \n\nAlways consider complementing this metric with I/O latency, queue length, and throughput to get the full picture.",
+            "description": "Percentage of time the busiest disk on each node was busy with reads or writes. Near 100% for long periods means likely saturation, but on SSDs, NVMe or RAID it isn't always a problem. Check latency, queue length and throughput.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -541,7 +541,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (node_name) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\"}[5m]))",
+                    "expr": "max by (node_name) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[5m]))",
                     "interval": "$interval",
                     "legendFormat": "{{ node_name }}",
                     "range": true,
@@ -684,11 +684,11 @@
                     "datasourceErrors": {},
                     "editorMode": "code",
                     "errors": {},
-                    "expr": "avg by (node_name) (sum(\n(rate(node_disk_reads_completed_total{node_name=~\"$node_name\"}[$interval]) or \nirate(node_disk_reads_completed_total{node_name=~\"$node_name\"}[5m]))\n))",
+                    "expr": "sum by (node_name) (rate(node_disk_reads_completed_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_reads_completed_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[5m]))",
                     "format": "time_series",
                     "interval": "$interval",
                     "intervalFactor": 1,
-                    "legendFormat": "Read",
+                    "legendFormat": "{{node_name}} Read",
                     "metric": "",
                     "range": true,
                     "refId": "A",
@@ -700,12 +700,12 @@
                     "datasourceErrors": {},
                     "editorMode": "code",
                     "errors": {},
-                    "expr": "avg by (node_name) (sum(\n(rate(node_disk_writes_completed_total{node_name=~\"$node_name\"}[$interval]) or \nirate(node_disk_writes_completed_total{node_name=~\"$node_name\"}[5m])) \n))",
+                    "expr": "sum by (node_name) (rate(node_disk_writes_completed_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_writes_completed_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[5m]))",
                     "format": "time_series",
                     "hide": false,
                     "interval": "$interval",
                     "intervalFactor": 1,
-                    "legendFormat": "Write",
+                    "legendFormat": "{{node_name}} Write",
                     "metric": "",
                     "range": true,
                     "refId": "B",
@@ -1104,7 +1104,7 @@
             "type": "timeseries"
         },
         {
-            "description": "Operations queued due to a lock.",
+            "description": "Number of operations waiting in a queue on the router. Up to MongoDB 8.0 it's the global lock queue, and from 8.1 the ingress queue. If it stays above zero, look for long-running operations that block others.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1192,7 +1192,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "max by (type,service_name) (mongodb_mongod_global_lock_current_queue{service_name=~\"$service_name\"})",
+                    "expr": "max by (type,service_name) (mongodb_mongod_global_lock_current_queue{service_name=~\"$service_name\"}) or label_replace(max by (service_name) (mongodb_ss_queues_ingress_normalPriority_queueLength{service_name=~\"$service_name\"}), \"type\", \"ingress\", \"\", \"\")",
                     "format": "time_series",
                     "hide": false,
                     "interval": "$interval",
@@ -1422,7 +1422,7 @@
             "type": "timeseries"
         },
         {
-            "description": "",
+            "description": "Active and queued operations on the router, split into readers and writers up to MongoDB 8.0 and totals from 8.1. A growing queue means operations are waiting. Up to 8.0, the split shows whether reads or writes cause it.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1548,6 +1548,22 @@
                     "legendFormat": "Queued Writers - {{service_name}}",
                     "range": true,
                     "refId": "C"
+                },
+                {
+                    "editorMode": "code",
+                    "expr": "avg by(service_name) (mongodb_ss_queues_ingress_normalPriority_processing{service_name=~\"$service_name\"})",
+                    "hide": false,
+                    "legendFormat": "Active Operations - {{service_name}}",
+                    "range": true,
+                    "refId": "D"
+                },
+                {
+                    "editorMode": "code",
+                    "expr": "avg by(service_name) (mongodb_ss_queues_ingress_normalPriority_queueLength{service_name=~\"$service_name\"})",
+                    "hide": false,
+                    "legendFormat": "Queued Operations - {{service_name}}",
+                    "range": true,
+                    "refId": "E"
                 }
             ],
             "title": "Reads & Writes",
