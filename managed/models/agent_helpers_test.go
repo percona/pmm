@@ -1363,6 +1363,60 @@ func TestAgentHelpers(t *testing.T) {
 			assert.True(t, persistedAgent.MongoDBOptions.EnableDiagnosticDataHistograms)
 		})
 
+		// mysqld's auto-generated PEM files end in a NUL byte, which a jsonb column rejects.
+		t.Run("ChangeTLSFilesEndingInNUL", func(t *testing.T) {
+			for name, tc := range map[string]struct {
+				agentID  string
+				params   *models.ChangeAgentParams
+				tlsFiles func(a *models.Agent) []string
+			}{
+				"MySQL": {
+					agentID: "A2",
+					params: &models.ChangeAgentParams{
+						MySQLOptions: &models.ChangeMySQLOptions{TLSCa: new("ca\x00"), TLSCert: new("cert\x00"), TLSKey: new("key\x00")},
+					},
+					tlsFiles: func(a *models.Agent) []string {
+						return []string{a.MySQLOptions.TLSCa, a.MySQLOptions.TLSCert, a.MySQLOptions.TLSKey}
+					},
+				},
+				"PostgreSQL": {
+					agentID: "A7",
+					params: &models.ChangeAgentParams{
+						PostgreSQLOptions: &models.ChangePostgreSQLOptions{SSLCa: new("ca\x00"), SSLCert: new("cert\x00"), SSLKey: new("key\x00")},
+					},
+					tlsFiles: func(a *models.Agent) []string {
+						return []string{a.PostgreSQLOptions.SSLCa, a.PostgreSQLOptions.SSLCert, a.PostgreSQLOptions.SSLKey}
+					},
+				},
+				"MongoDB": {
+					agentID: "A8",
+					params: &models.ChangeAgentParams{
+						MongoDBOptions: &models.ChangeMongoDBOptions{
+							TLSCa:                         new("ca\x00"),
+							TLSCertificateKey:             new("cert\x00"),
+							TLSCertificateKeyFilePassword: new("key\x00"),
+						},
+					},
+					tlsFiles: func(a *models.Agent) []string {
+						return []string{a.MongoDBOptions.TLSCa, a.MongoDBOptions.TLSCertificateKey, a.MongoDBOptions.TLSCertificateKeyFilePassword}
+					},
+				},
+			} {
+				t.Run(name, func(t *testing.T) {
+					q, teardown := setup(t)
+					defer teardown(t)
+
+					agent, err := changeAgent(q, tc.agentID, tc.params)
+					require.NoError(t, err)
+					assert.Equal(t, []string{"ca", "cert", "key"}, tc.tlsFiles(agent))
+
+					persistedAgent, err := models.FindAgentByID(q, tc.agentID)
+					require.NoError(t, err)
+					assert.Equal(t, []string{"ca", "cert", "key"}, tc.tlsFiles(persistedAgent))
+				})
+			}
+		})
+
 		t.Run("ChangeQANOptions", func(t *testing.T) {
 			q, teardown := setup(t)
 			defer teardown(t)

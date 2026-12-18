@@ -1676,6 +1676,7 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 		}
 	}
 
+	*row = trimUnicodeNilsInCertFiles(*row)
 	err = q.Update(row)
 	if err != nil {
 		return nil, err
