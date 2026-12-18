@@ -24,6 +24,7 @@ const {
   useTriggerImport,
   useOmOperation,
   useImportReport,
+  useRevealImportCommand,
   useConfirmOperation,
   useCancelOperation,
   useResumeOperation,
@@ -34,6 +35,7 @@ const {
   useTriggerImport: vi.fn(),
   useOmOperation: vi.fn(),
   useImportReport: vi.fn(),
+  useRevealImportCommand: vi.fn(),
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
   useResumeOperation: vi.fn(),
@@ -49,6 +51,7 @@ vi.mock('../src/operationHooks', async () => ({
   useTriggerImport,
   useOmOperation,
   useImportReport,
+  useRevealImportCommand,
   useConfirmOperation,
   useCancelOperation,
   useResumeOperation,
@@ -126,6 +129,7 @@ beforeEach(() => {
   });
   withOperation(operation());
   useImportReport.mockReturnValue({ data: report() });
+  useRevealImportCommand.mockReturnValue({ data: undefined });
   useConfirmOperation.mockReturnValue({
     mutate: confirmMutate,
     isPending: false,
@@ -283,7 +287,7 @@ describe('ImportDialog', () => {
   it('checks the agents before showing any command on the show-a-command route', () => {
     withOperation(operation({ status: 'checking' }));
     useImportReport.mockReturnValue({
-      data: report({ route: 'show_command', show_command: null }),
+      data: report({ route: 'show_command' }),
     });
     open();
     fireEvent.click(
@@ -299,12 +303,10 @@ describe('ImportDialog', () => {
   it('shows the createUser command once verify_pending and verifies it ran', () => {
     withOperation(operation({ status: 'verify_pending' }));
     useImportReport.mockReturnValue({
-      data: report({
-        route: 'show_command',
-        ready: false,
-        show_command:
-          'db.getSiblingDB("admin").createUser({user: "pmm_automation"})',
-      }),
+      data: report({ route: 'show_command', ready: false }),
+    });
+    useRevealImportCommand.mockReturnValue({
+      data: 'db.getSiblingDB("admin").createUser({user: "pmm_automation"})',
     });
     open();
     fireEvent.click(
@@ -313,6 +315,27 @@ describe('ImportDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Show command$/i }));
     expect(screen.getByDisplayValue(/createUser/)).toBeInTheDocument();
     expect(screen.getByText(/PMM verifies it ran/i)).toBeInTheDocument();
+  });
+
+  it('offers a removal command when a show-a-command import is cancelled', () => {
+    withOperation(operation({ status: 'cancelled' }));
+    useImportReport.mockReturnValue({
+      data: report({
+        route: 'show_command',
+        ready: false,
+        manual_removal_command:
+          'db.getSiblingDB("admin").dropUser("pmm_automation")',
+      }),
+    });
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show a command to run/i })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Show command$/i }));
+    expect(screen.getByDisplayValue(/dropUser/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/left a database user behind/i)
+    ).toBeInTheDocument();
   });
 
   const blockedReport = () =>
