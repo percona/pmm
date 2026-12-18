@@ -636,11 +636,7 @@ export interface OmBootstrapHost {
    * `isHostRollingBack` in `api.ts`.
    */
   rollback_steps: OmBootstrapStep[];
-  /**
-   * This host's post-install steps, dispatched only once every run-level step
-   * has succeeded - e.g. enabling MongoDB authorization once the run's own
-   * create_pmm_monitoring_user step has created the first user.
-   */
+  /** This host's post-install steps, dispatched only once every run-level step has succeeded. */
   finalize_steps: OmBootstrapStep[];
 }
 
