@@ -62,7 +62,7 @@ export const SnapshotBar = ({
         </Typography>
       </Tooltip>
       {envelope.stale && (
-        <Chip size="small" color="warning" variant="outlined" label="Stale" />
+        <Chip size="small" color="error" variant="outlined" label="Stale" />
       )}
     </Stack>
   );

@@ -35,9 +35,10 @@ export const healthReason = (
     .filter((service) => service.status === 'SERVICE_STATUS_DOWN')
     .map((service) => service.service_name);
   switch (health) {
-    case 'down':
-      return { text: TEXT.allDown(total) };
-    case 'degraded':
+    case 'critical':
+      if (down.length === total) {
+        return { text: TEXT.allDown(total) };
+      }
       return down.length === 1
         ? { text: TEXT.oneDown(down[0]) }
         : { text: TEXT.someDown(down.length, total), members: down };

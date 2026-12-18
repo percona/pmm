@@ -15,6 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import {
+  ALERT_SEVERITIES,
+  type AlertSeverity,
+  alertSeverity,
+} from '../../../alertSeverity';
 import type {
   OmAlertRule,
   OmAlertRuleGroup,
@@ -41,6 +46,7 @@ export interface FiringSummary {
   fromTemplates: number;
   custom: number;
   lastHour: number;
+  bySeverity: Record<AlertSeverity, number>;
 }
 
 export interface RulesSummary {
@@ -89,6 +95,14 @@ export const summarizeFiring = (
     lastHour: matched.filter(
       (alert) => now - Date.parse(alert.startsAt) < HOUR_MS
     ).length,
+    bySeverity: Object.fromEntries(
+      ALERT_SEVERITIES.map((severity) => [
+        severity,
+        matched.filter(
+          (alert) => alertSeverity(alert.labels.severity) === severity
+        ).length,
+      ])
+    ) as Record<AlertSeverity, number>,
   };
 };
 

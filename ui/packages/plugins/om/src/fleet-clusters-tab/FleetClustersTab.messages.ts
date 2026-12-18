@@ -55,6 +55,11 @@ export const Messages = {
       `${count} Percona ${pluralize(count, 'template')}`,
     custom: (count: number) => `${count} custom`,
     lastHour: (count: number) => `+${count} in the last hour`,
+    severities: {
+      critical: (count: number) => `${count} critical`,
+      warning: (count: number) => `${count} warning`,
+      info: (count: number) => `${count} info`,
+    },
     noRules: 'No MongoDB alert rules',
     noRulesHint: "PMM can't alert on these clusters yet.",
     noRulesDetail:
@@ -155,19 +160,6 @@ export const Messages = {
   },
   groupToggle: (expanded: boolean, label: string) =>
     `${expanded ? 'Collapse' : 'Expand'} ${label}`,
-  members: {
-    empty: 'This cluster has no services in the current snapshot.',
-    columns: {
-      service: 'Service',
-      node: 'Node',
-      status: 'Status',
-      memberState: 'Member state',
-      process: 'Process',
-      version: 'Version',
-      replicationLag: 'Repl. lag',
-      oplogWindow: 'Oplog window',
-    },
-  },
   load: {
     error: 'Could not load the fleet',
     scanError: 'Could not read scan results',

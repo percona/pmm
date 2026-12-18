@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { ThemeContextProvider, pmmThemeOptions } from '@percona/peak-ui';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,6 +80,28 @@ describe('FleetAlertsCard', () => {
       '/alerting/status'
     );
     expect(useOmAlertRules).toHaveBeenCalledWith(false);
+  });
+
+  it('splits the firing alerts by severity and colours the count by the worst', () => {
+    useOmFiringAlerts.mockReturnValue({
+      data: ['critical', 'error', 'warning'].map((severity) => ({
+        labels: { service_id: 'id-1', severity },
+        startsAt: '2026-12-01T08:00:00Z',
+      })),
+      dataUpdatedAt: NOW,
+    });
+
+    renderCard();
+
+    expect(card()).toHaveTextContent('2 critical');
+    expect(card()).toHaveTextContent('1 warning');
+    expect(card()).not.toHaveTextContent('info');
+    expect(
+      within(card()).getByTestId('NotificationsActiveOutlinedIcon')
+    ).toBeInTheDocument();
+    expect(getComputedStyle(within(card()).getByText('3')).color).toBe(
+      'rgb(180, 43, 33)'
+    );
   });
 
   it('reads all clear with the rules watching, when nothing fires', () => {

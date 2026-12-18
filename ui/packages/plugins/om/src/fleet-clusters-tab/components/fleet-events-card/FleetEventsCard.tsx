@@ -17,7 +17,6 @@
 
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import HistoryIcon from '@mui/icons-material/History';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
@@ -25,7 +24,7 @@ import Typography from '@mui/material/Typography';
 import { type ReactNode, useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { isExtensionsUnavailable } from '../../../api';
-import { CATEGORY_COLOR, type EventCategory } from '../../../cluster-events';
+import { CATEGORY_COLOR } from '../../../cluster-events';
 import { OM_ROUTE_AUTOMATIONS } from '../../../constants';
 import { formatAge } from '../../../format';
 import { WINDOWED_RUN_LIMIT } from '../../../inventory';
@@ -37,7 +36,7 @@ import {
 import type { OmClusterRow } from '../../../types';
 import { useOmBase } from '../../../useOmBase';
 import { Messages } from '../../FleetClustersTab.messages';
-import { FleetCard, FleetCardLine as Line } from '../fleet-card';
+import { FleetCard, FleetCardLine as Line, SplitBar } from '../fleet-card';
 import {
   CATEGORY_ORDER,
   INSTALL_RUN_LIMIT,
@@ -46,52 +45,6 @@ import {
 import { summarizeFleetEvents } from './FleetEventsCard.utils';
 
 const { eventsCard } = Messages;
-
-/** The week's events split by category, as a bar and its legend. */
-const CategorySplit = ({
-  byCategory,
-}: {
-  byCategory: Partial<Record<EventCategory, number>>;
-}) => {
-  const categories = CATEGORY_ORDER.filter((category) => byCategory[category]);
-  if (categories.length === 0) {
-    return null;
-  }
-  return (
-    <Stack gap={0.75}>
-      <Stack direction="row" gap={0.375} sx={{ height: 6 }} aria-hidden>
-        {categories.map((category) => (
-          <Box
-            key={category}
-            sx={{
-              flexGrow: byCategory[category],
-              minWidth: 6,
-              borderRadius: 0.5,
-              bgcolor: CATEGORY_COLOR[category],
-            }}
-          />
-        ))}
-      </Stack>
-      <Stack direction="row" flexWrap="wrap" columnGap={1.5} rowGap={0.5}>
-        {categories.map((category) => (
-          <Stack key={category} direction="row" alignItems="center" gap={0.75}>
-            <Box
-              sx={{
-                width: 8,
-                height: 8,
-                borderRadius: 0.25,
-                bgcolor: CATEGORY_COLOR[category],
-              }}
-            />
-            <Typography variant="caption" color="text.secondary">
-              {eventsCard.categories[category](byCategory[category] ?? 0)}
-            </Typography>
-          </Stack>
-        ))}
-      </Stack>
-    </Stack>
-  );
-};
 
 /** What happened to the fleet's clusters this week, from the om inventory. */
 export const FleetEventsCard = ({ rows }: { rows: OmClusterRow[] }) => {
@@ -144,7 +97,16 @@ export const FleetEventsCard = ({ rows }: { rows: OmClusterRow[] }) => {
             {eventsCard.events(summary.events, summary.clusters)}
           </Typography>
         </Stack>
-        <CategorySplit byCategory={summary.byCategory} />
+        <SplitBar
+          segments={CATEGORY_ORDER.map((category) => ({
+            key: category,
+            count: summary.byCategory[category] ?? 0,
+            color: CATEGORY_COLOR[category],
+            label: eventsCard.categories[category](
+              summary.byCategory[category] ?? 0
+            ),
+          }))}
+        />
         <Stack gap={0.5}>
           {summary.failingMembers > 0 && (
             <Line color="error.main">

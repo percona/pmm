@@ -77,7 +77,8 @@ export type OmUnavailableReason =
   | 'not_in_inventory'
   | 'probe_never_succeeded'
   | 'inventory_unavailable'
-  | 'inventory_pending';
+  | 'inventory_pending'
+  | 'metrics_unavailable';
 
 /**
  * One monitored MongoDB service.
@@ -228,7 +229,7 @@ export interface OmServiceRow extends OmService {
  * was not reported and none down: it is not healthy, and calling it so would be a
  * claim the snapshot does not make.
  */
-export type OmClusterHealth = 'healthy' | 'degraded' | 'down' | 'unknown';
+export type OmClusterHealth = 'healthy' | 'critical' | 'unknown';
 
 /** One replica set's running versions, for reading version drift. */
 export interface OmVersionSet {
@@ -272,6 +273,8 @@ export interface OmClusterRow {
    */
   max_replication_lag_seconds?: number | null;
   min_oplog_window_seconds?: number | null;
+  /** The host of the member with the tightest oplog window. */
+  min_oplog_window_host?: string | null;
 }
 
 /**
@@ -813,7 +816,9 @@ export interface OmInventorySetting {
 
 /** A firing alert from Grafana's Alertmanager; its labels include its rule's. */
 export interface OmFiringAlert {
+  fingerprint: string;
   labels: Record<string, string>;
+  annotations?: Record<string, string>;
   startsAt: string;
 }
 

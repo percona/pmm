@@ -22,16 +22,12 @@ import type { OmClusterRow } from '../types';
 import type { ClusterGrouping } from './FleetClustersTab.types';
 import { GROUP_VALUE } from './FleetClustersTab.utils';
 
-/**
- * Groups open and clusters folded by default. TanStack cannot say "open unless closed",
- * so the closed groups and the opened clusters are kept apart and merged.
- */
+/** Groups open by default. TanStack cannot say "open unless closed", so the closed ones are kept. */
 export function useGroupedExpansion(
   rows: OmClusterRow[],
   grouping: ClusterGrouping
 ) {
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
-  const [openClusters, setOpenClusters] = useState<Record<string, boolean>>({});
   // TanStack names a top-level group row `<columnId>:<groupingValue>`.
   const groupIds = useMemo(
     () =>
@@ -45,27 +41,22 @@ export function useGroupedExpansion(
     [rows, grouping]
   );
   const expanded = useMemo(() => {
-    const state: Record<string, boolean> = { ...openClusters };
+    const state: Record<string, boolean> = {};
     for (const id of groupIds) {
       if (!closedGroups[id]) {
         state[id] = true;
       }
     }
     return state;
-  }, [groupIds, closedGroups, openClusters]);
+  }, [groupIds, closedGroups]);
 
   const onExpandedChange = (updater: MRT_Updater<MRT_ExpandedState>) => {
     const next = typeof updater === 'function' ? updater(expanded) : updater;
-    // `true` is "expand all": every group and every cluster.
+    // `true` is "expand all".
     const isOpen = (id: string) => next === true || !!next[id];
     setClosedGroups(
       Object.fromEntries(
         groupIds.filter((id) => !isOpen(id)).map((id) => [id, true])
-      )
-    );
-    setOpenClusters(
-      Object.fromEntries(
-        rows.filter((row) => isOpen(row.id)).map((row) => [row.id, true])
       )
     );
   };
