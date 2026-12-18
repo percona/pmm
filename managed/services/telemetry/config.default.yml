@@ -373,34 +373,43 @@ telemetry:
         label: "node_type"
         allowed_values: *node_types
 
-  # One series per external service whose last scrape succeeded; the first branch that matches the service sets its technology.
+  # One series per external service whose last scrape succeeded. The first branch that matches the service sets its technology.
+  # A service whose live series disagree on node type, or on external group, reports other for that label.
   - id: ExternalServices
     source: VM
     query: >-
       group by (service_id, node_type, technology) (
         (
-          label_replace(group by (service_id, node_type) (mysql_up{service_type="external"}), "technology", "mysql", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (pg_up{service_type="external"}), "technology", "postgresql", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (mongodb_up{service_type="external"}), "technology", "mongodb", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (redis_up{service_type="external"}), "technology", "valkey_redis", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (proxysql_up{service_type="external"}), "technology", "proxysql", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (haproxy_process_build_info{service_type="external"}), "technology", "haproxy", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (ClickHouseMetrics_Query{service_type="external"}), "technology", "clickhouse", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (kafka_brokers{service_type="external"}), "technology", "kafka", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (elasticsearch_exporter_build_info{service_type="external"}), "technology", "elasticsearch", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (opensearch_cluster_status{service_type="external"}), "technology", "opensearch", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (cassandra_stats{service_type="external"}), "technology", "cassandra", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (mssql_up{service_type="external"}), "technology", "sqlserver", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (oracledb_up{service_type="external"}), "technology", "oracle", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (memcached_up{service_type="external"}), "technology", "memcached", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (pgbouncer_up{service_type="external"}), "technology", "pgbouncer", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (node_exporter_build_info{service_type="external"}), "technology", "node", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (blackbox_exporter_build_info{service_type="external"}), "technology", "blackbox", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type) (jmx_exporter_build_info{service_type="external"}), "technology", "jvm", "", "")
-          or on (service_id) label_replace(group by (service_id, node_type, external_group) (up{service_type="external", external_group=~"mysql|postgresql|mongodb|valkey_redis|proxysql|haproxy|clickhouse|kafka|elasticsearch|opensearch|cassandra|sqlserver|oracle|memcached|pgbouncer|node|blackbox|jvm"}), "technology", "$1", "external_group", "(.*)")
-          or on (service_id) label_replace(group by (service_id, node_type) (up{service_type="external"}), "technology", "other", "", "")
+          label_replace(group by (service_id) (mysql_up{service_type="external"}), "technology", "mysql", "", "")
+          or on (service_id) label_replace(group by (service_id) (pg_up{service_type="external"}), "technology", "postgresql", "", "")
+          or on (service_id) label_replace(group by (service_id) (mongodb_up{service_type="external"}), "technology", "mongodb", "", "")
+          or on (service_id) label_replace(group by (service_id) (redis_up{service_type="external"}), "technology", "valkey_redis", "", "")
+          or on (service_id) label_replace(group by (service_id) (proxysql_up{service_type="external"}), "technology", "proxysql", "", "")
+          or on (service_id) label_replace(group by (service_id) (haproxy_process_build_info{service_type="external"}), "technology", "haproxy", "", "")
+          or on (service_id) label_replace(group by (service_id) (ClickHouseMetrics_Query{service_type="external"}), "technology", "clickhouse", "", "")
+          or on (service_id) label_replace(group by (service_id) (kafka_brokers{service_type="external"}), "technology", "kafka", "", "")
+          or on (service_id) label_replace(group by (service_id) (elasticsearch_exporter_build_info{service_type="external"}), "technology", "elasticsearch", "", "")
+          or on (service_id) label_replace(group by (service_id) (opensearch_cluster_status{service_type="external"}), "technology", "opensearch", "", "")
+          or on (service_id) label_replace(group by (service_id) (cassandra_stats{service_type="external"}), "technology", "cassandra", "", "")
+          or on (service_id) label_replace(group by (service_id) (mssql_up{service_type="external"}), "technology", "sqlserver", "", "")
+          or on (service_id) label_replace(group by (service_id) (oracledb_up{service_type="external"}), "technology", "oracle", "", "")
+          or on (service_id) label_replace(group by (service_id) (memcached_up{service_type="external"}), "technology", "memcached", "", "")
+          or on (service_id) label_replace(group by (service_id) (pgbouncer_up{service_type="external"}), "technology", "pgbouncer", "", "")
+          or on (service_id) label_replace(group by (service_id) (node_exporter_build_info{service_type="external"}), "technology", "node", "", "")
+          or on (service_id) label_replace(group by (service_id) (blackbox_exporter_build_info{service_type="external"}), "technology", "blackbox", "", "")
+          or on (service_id) label_replace(group by (service_id) (jmx_exporter_build_info{service_type="external"}), "technology", "jvm", "", "")
+          or on (service_id) label_replace(
+            group by (service_id, external_group) (up{service_type="external", external_group=~"mysql|postgresql|mongodb|valkey_redis|proxysql|haproxy|clickhouse|kafka|elasticsearch|opensearch|cassandra|sqlserver|oracle|memcached|pgbouncer|node|blackbox|jvm"})
+            unless on (service_id) (count by (service_id) (group by (service_id, external_group) (up{service_type="external", external_group=~"mysql|postgresql|mongodb|valkey_redis|proxysql|haproxy|clickhouse|kafka|elasticsearch|opensearch|cassandra|sqlserver|oracle|memcached|pgbouncer|node|blackbox|jvm"})) > 1),
+            "technology", "$1", "external_group", "(.*)"
+          )
+          or on (service_id) label_replace(group by (service_id) (up{service_type="external"}), "technology", "other", "", "")
         )
-        and on (service_id) (up{service_type="external"} == 1)
+        * on (service_id) group_left (node_type) (
+          group by (service_id, node_type) (up{service_type="external"} == 1)
+          unless on (service_id) (count by (service_id) (group by (service_id, node_type) (up{service_type="external"} == 1)) > 1)
+          or on (service_id) label_replace(count by (service_id) (group by (service_id, node_type) (up{service_type="external"} == 1)) > 1, "node_type", "other", "", "")
+        )
       )
     summary: "Monitored external services, with their registered node type and technology"
     transform:
