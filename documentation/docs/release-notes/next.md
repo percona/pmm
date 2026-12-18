@@ -25,6 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
+- [PMM-15500](https://perconadev.atlassian.net/browse/PMM-15500): The **Top 10 CPU Intensive Queries**, **Top 10 Memory Intensive Queries**, **Top 10 Queries by I/O Wait** and **Top 10 Queries by Shared Block Reads** tables on the [PostgreSQL Top Queries](../reference/dashboards/dashboard-postgresql-topqueries.md) dashboard now fit every column on screen. Per-query averages and execution counts were previously cut off or hidden, even on wide screens.
 
 ## ✅ Fixed issues
 
