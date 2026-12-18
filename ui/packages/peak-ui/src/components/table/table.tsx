@@ -220,7 +220,11 @@ function Table<T extends MRT_RowData>(props: TableProps<T>) {
         <MoreVertIcon sx={{ opacity: !data.length ? ICONS_OPACITY : 1 }} />
       ),
     },
-    muiExpandAllButtonProps: { sx: { height: 40, width: 40 } },
+    // Compact keeps MRT's 28px button, which fits the compact header row
+    muiExpandAllButtonProps: ({ table }) =>
+      table.getState().density === 'compact'
+        ? {}
+        : { sx: { height: 40, width: 40 } },
     muiExpandButtonProps: { sx: { height: 40, width: 40 } },
     muiSearchTextFieldProps: ({ table }) => ({
       variant: 'outlined',
@@ -473,6 +477,16 @@ function Table<T extends MRT_RowData>(props: TableProps<T>) {
               {
                 paddingTop: '18px',
               },
+            // Compact names start 4px down, so its 28px expand-all needs no top padding
+            ...(table.getState().density === 'compact' && {
+              '& .MuiTableCell-head:has([aria-label="Expand all"])': {
+                paddingTop: 0,
+              },
+              '& .MuiTableHead-root:has(.Mui-TableHeadCell-Content-Actions .MuiIconButton-root) .MuiTableCell-head:has([aria-label="Expand all"])':
+                {
+                  paddingTop: '10px',
+                },
+            }),
             '& .MuiTableCell-body': {
               typography: 'body1',
             },
