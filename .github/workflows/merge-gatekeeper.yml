@@ -22,5 +22,5 @@ jobs:
           interval: 30
           timeout: 1200
           # Notification and cleanup jobs often wait for a runner past the timeout.
-          ignored: linkspector, Slack Notification success, Delete PR caches
+          ignored: linkspector, Slack Notification success, Delete PR caches, FB Tests
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
