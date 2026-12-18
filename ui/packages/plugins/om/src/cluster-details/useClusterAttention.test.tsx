@@ -19,10 +19,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { asViewer } from '../../tests/auth';
 import { replicaSetCluster, topology } from '../../tests/fixtures';
 import { useOmFiringAlerts } from '../alertHooks';
 import { toClusterRows } from '../topology';
-import { useClusterAlerts } from './useClusterAttention';
+import {
+  useClusterAlerts,
+  useClusterRecommendations,
+} from './useClusterAttention';
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -66,5 +70,60 @@ describe('useClusterAlerts', () => {
     await waitFor(() => expect(result.current.cluster.data).toHaveLength(1));
     expect(result.current.fleet.data).toHaveLength(2);
     expect(fetchStub).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useClusterRecommendations', () => {
+  afterEach(() => {
+    client.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('asks nothing for a Viewer, who may not read advisor results', () => {
+    asViewer();
+    const fetchStub = vi.spyOn(globalThis, 'fetch');
+    const cluster = clusterRow();
+
+    const { result } = renderHook(() => useClusterRecommendations(cluster), {
+      wrapper,
+    });
+
+    expect(result.current).toMatchObject({ forbidden: true, isPending: false });
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
+  it('counts the checks that could not run beside the failures', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            results: [
+              {
+                id: 'e',
+                check_name: 'mongodb_xfs_ftype',
+                service_id: 'rpt-1-id',
+                service_name: 'rpt-1',
+                status: 'ADVISOR_CHECK_RESULT_STATUS_ERROR',
+                summary: 'xfs',
+                description: '',
+                severity: 'SEVERITY_INFO',
+                checked_at: '2026-12-18T06:00:00Z',
+              },
+            ],
+          })
+        )
+    );
+    const cluster = clusterRow();
+
+    const { result } = renderHook(() => useClusterRecommendations(cluster), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current).toMatchObject({
+      data: [],
+      notRun: 1,
+      forbidden: false,
+    });
   });
 });

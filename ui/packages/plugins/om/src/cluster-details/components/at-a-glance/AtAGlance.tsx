@@ -21,7 +21,6 @@ import Stack from '@mui/material/Stack';
 import { memberHost } from '../../../cluster-events';
 import { CLUSTER_TYPE_LABEL } from '../../../constants';
 import { OPLOG_WARN_SECONDS } from '../../../fleet-clusters-tab/FleetClustersTab.constants';
-import { clusterDisplayName } from '../../../fleet-clusters-tab/FleetClustersTab.utils';
 import {
   formatAge,
   formatBytes,
@@ -34,6 +33,7 @@ import type { ClusterMetrics, MetricsStatus } from '../../ClusterDetails.types';
 import {
   failoverCandidates,
   lowestFreeDisk,
+  lowestOplogMember,
   memberLag,
   memberQuorum,
 } from '../../ClusterDetails.utils';
@@ -41,23 +41,34 @@ import { formatLag } from './AtAGlance.utils';
 import { ClusterIllustration } from './ClusterIllustration';
 import { GlanceConnectors } from './GlanceConnectors';
 import { GlanceTile, type TileStatus } from '../glance-tile';
+import { MemberLocation } from '../member-location';
+import type { ShardedMetricsState } from '../../useShardedMetrics';
+import { ShardedGlanceTiles } from './ShardedGlanceTiles';
 import { SectionHeader } from '../section-header';
 
 const { glance } = Messages;
 
 export const AtAGlance = ({
   cluster,
+  title,
   metrics,
   metricsStatus,
+  sharded,
 }: {
   cluster: OmClusterRow;
+  /** The name the illustration shows. */
+  title: string;
   metrics?: ClusterMetrics;
   metricsStatus: MetricsStatus;
+  /** A sharded cluster's own readings, for the tiles that replace the replica set's. */
+  sharded?: ShardedMetricsState;
 }) => {
   const oplogSeconds = cluster.min_oplog_window_seconds;
   const oplog =
     oplogSeconds != null ? formatCompactDuration(oplogSeconds) : undefined;
+  const isSharded = cluster.type === 'CLUSTER_TYPE_SHARDED';
   const disk = lowestFreeDisk(cluster, metrics?.members);
+  const oplogMember = isSharded ? lowestOplogMember(cluster) : null;
   const [candidate, next] = failoverCandidates(cluster);
   const quorum = memberQuorum(cluster);
   const quorumStatus: TileStatus =
@@ -91,7 +102,7 @@ export const AtAGlance = ({
         <GlanceConnectors />
         <Stack gap={2} data-glance-side="left">
           <GlanceTile
-            title={glance.minOplog}
+            title={isSharded ? glance.lowestOplog : glance.minOplog}
             value={oplog}
             status={
               (oplogSeconds ?? Infinity) < OPLOG_WARN_SECONDS
@@ -99,7 +110,11 @@ export const AtAGlance = ({
                 : 'success'
             }
             details={[
-              cluster.min_oplog_window_host,
+              oplogMember ? (
+                <MemberLocation key="host" service={oplogMember} />
+              ) : (
+                cluster.min_oplog_window_host
+              ),
               oplog &&
                 glance.oplogTarget(formatCompactDuration(OPLOG_WARN_SECONDS)),
             ]}
@@ -108,14 +123,25 @@ export const AtAGlance = ({
             title={glance.backup}
             metricsStatus={metricsStatus}
             value={metrics?.lastBackupAt && formatAge(metrics.lastBackupAt)}
-            details={[!metrics?.lastBackupAt && glance.noBackup, pitr]}
+            details={[
+              !metrics?.lastBackupAt && glance.noBackup,
+              isSharded &&
+                metrics?.lastBackupType &&
+                glance.backupType(metrics.lastBackupType),
+              pitr,
+            ]}
           />
           <GlanceTile
             title={glance.freeDisk}
             metricsStatus={metricsStatus}
             value={disk && formatBytes(disk.bytes)}
             details={[
-              disk?.host,
+              disk &&
+                (isSharded ? (
+                  <MemberLocation key="host" service={disk.service} />
+                ) : (
+                  memberHost(disk.service)
+                )),
               disk?.daysLeft !== undefined &&
                 glance.daysLeft(Math.floor(disk.daysLeft)),
             ]}
@@ -124,52 +150,72 @@ export const AtAGlance = ({
         <Box
           sx={{ display: { xs: 'none', md: 'block' }, position: 'relative' }}
         >
-          <ClusterIllustration
-            name={clusterDisplayName(cluster)}
-            health={cluster.health}
-          />
+          <ClusterIllustration name={title} health={cluster.health} />
         </Box>
         <Stack gap={2} data-glance-side="right">
-          <GlanceTile
-            title={glance.writeLatency}
-            metricsStatus={metricsStatus}
-            value={
-              metrics?.writeLatencyMs !== undefined
-                ? formatMillis(metrics.writeLatencyMs)
-                : metrics?.writesIdle
-                  ? glance.noWrites
-                  : undefined
-            }
-            details={[
-              glance.lastMinutes,
-              metrics?.writeLatencyBaselineMs !== undefined &&
-                glance.baseline(formatMillis(metrics.writeLatencyBaselineMs)),
-            ]}
-          />
-          {cluster.type === 'CLUSTER_TYPE_REPLICA_SET' && (
+          {isSharded ? (
+            <ShardedGlanceTiles
+              cluster={cluster}
+              metrics={metrics}
+              sharded={sharded?.data}
+              metricsStatus={metricsStatus}
+              status={
+                metricsStatus === 'ready'
+                  ? (sharded?.status ?? 'pending')
+                  : metricsStatus
+              }
+            />
+          ) : (
             <>
               <GlanceTile
-                title={glance.failover}
-                value={candidate ? memberHost(candidate) : glance.noFailover}
-                status={candidate ? 'success' : 'error'}
-                details={
-                  candidate && [
-                    glance.lag(formatLag(memberLag(candidate))),
-                    next &&
-                      glance.next(memberHost(next), formatLag(memberLag(next))),
-                    glance.priorityUnknown,
-                  ]
+                title={glance.writeLatency}
+                metricsStatus={metricsStatus}
+                value={
+                  metrics?.writeLatencyMs !== undefined
+                    ? formatMillis(metrics.writeLatencyMs)
+                    : metrics?.writesIdle
+                      ? glance.noWrites
+                      : undefined
                 }
-              />
-              <GlanceTile
-                title={glance.membersUp}
-                value={`${quorum.up} / ${quorum.total}`}
-                status={quorumStatus}
                 details={[
-                  glance.majority(quorum.majority),
-                  glance.tolerates(quorum.tolerates),
+                  glance.lastMinutes,
+                  metrics?.writeLatencyBaselineMs !== undefined &&
+                    glance.baseline(
+                      formatMillis(metrics.writeLatencyBaselineMs)
+                    ),
                 ]}
               />
+              {cluster.type === 'CLUSTER_TYPE_REPLICA_SET' && (
+                <>
+                  <GlanceTile
+                    title={glance.failover}
+                    value={
+                      candidate ? memberHost(candidate) : glance.noFailover
+                    }
+                    status={candidate ? 'success' : 'error'}
+                    details={
+                      candidate && [
+                        glance.lag(formatLag(memberLag(candidate))),
+                        next &&
+                          glance.next(
+                            memberHost(next),
+                            formatLag(memberLag(next))
+                          ),
+                        glance.priorityUnknown,
+                      ]
+                    }
+                  />
+                  <GlanceTile
+                    title={glance.membersUp}
+                    value={`${quorum.up} / ${quorum.total}`}
+                    status={quorumStatus}
+                    details={[
+                      glance.majority(quorum.majority),
+                      glance.tolerates(quorum.tolerates),
+                    ]}
+                  />
+                </>
+              )}
             </>
           )}
         </Stack>

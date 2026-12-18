@@ -19,8 +19,11 @@ import { useUser } from 'contexts/user';
 export const ExtensionsAuthProvider: FC<PropsWithChildren> = ({ children }) => {
   const { user } = useUser();
   const session = useMemo<AuthSession>(
-    () => ({ isAdmin: Boolean(user?.isPMMAdmin) }),
-    [user?.isPMMAdmin]
+    () => ({
+      isAdmin: Boolean(user?.isPMMAdmin),
+      isEditor: Boolean(user?.isEditor),
+    }),
+    [user?.isPMMAdmin, user?.isEditor]
   );
 
   return (

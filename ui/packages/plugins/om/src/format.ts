@@ -200,6 +200,16 @@ export function formatCompactNumber(value: number): string {
   return COMPACT_NUMBER.format(value);
 }
 
+/** `3.1K/s`: a compact rate per second. */
+export function formatRate(value: number): string {
+  return `${formatCompactNumber(value)}/s`;
+}
+
+/** `52%`: a share from 0 to 1, as a whole percentage. */
+export function formatShare(share: number): string {
+  return formatPercent(share * 100, 0);
+}
+
 const oneDecimal = (value: number) => Number(value.toFixed(1));
 
 /** `24 ms`, with a decimal below 10 ms so a fast operation doesn't read `0 ms`. */

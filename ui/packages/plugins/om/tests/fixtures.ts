@@ -126,6 +126,7 @@ export const shardedCluster = (overrides: Partial<OmCluster> = {}) =>
     type: 'CLUSTER_TYPE_SHARDED',
     services: [
       service({
+        service_id: 'shard-b-1-id',
         service_name: 'shard-b-1',
         host: 'host-b1',
         endpoint: 'host-b1:27018',
@@ -133,6 +134,7 @@ export const shardedCluster = (overrides: Partial<OmCluster> = {}) =>
         process_role: 'PROCESS_ROLE_SHARDSVR',
       }),
       service({
+        service_id: 'mongos-1-id',
         service_name: 'mongos-1',
         host: 'mongos-1',
         endpoint: 'mongos-1:27017',
@@ -141,6 +143,7 @@ export const shardedCluster = (overrides: Partial<OmCluster> = {}) =>
         process_role: 'PROCESS_ROLE_MONGOS',
       }),
       service({
+        service_id: 'cfg-1-id',
         service_name: 'cfg-1',
         host: 'cfg-1',
         endpoint: 'cfg-1:27019',
@@ -148,6 +151,7 @@ export const shardedCluster = (overrides: Partial<OmCluster> = {}) =>
         process_role: 'PROCESS_ROLE_CONFIGSVR',
       }),
       service({
+        service_id: 'shard-a-1-id',
         service_name: 'shard-a-1',
         host: 'host-a1',
         endpoint: 'host-a1:27018',
@@ -155,6 +159,7 @@ export const shardedCluster = (overrides: Partial<OmCluster> = {}) =>
         process_role: 'PROCESS_ROLE_SHARDSVR',
       }),
       service({
+        service_id: 'mongos-2-id',
         service_name: 'mongos-2',
         host: 'mongos-2',
         endpoint: 'mongos-2:27017',

@@ -15,9 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** What `useAuth` answers in these tests: an admin, unless a test makes the reader read-only. */
-export const auth = { canMutate: true };
+/** What `useAuth` answers in these tests: an admin, unless a test makes the reader read-only or a Viewer. */
+export const auth = { canMutate: true, isEditor: true };
 
 export const asReadOnlyReader = () => {
   auth.canMutate = false;
+};
+
+/** A Viewer: no mutations, and no advisor results. */
+export const asViewer = () => {
+  auth.canMutate = false;
+  auth.isEditor = false;
 };

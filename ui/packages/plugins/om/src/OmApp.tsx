@@ -25,6 +25,7 @@ import {
   OM_ROUTE_INSTALL,
   OM_ROUTE_NODES,
   OM_ROUTE_SETTINGS,
+  OM_ROUTE_SHARD,
 } from './constants';
 import { AutomationsPage } from './AutomationsPage';
 import { BootstrapPage } from './BootstrapPage';
@@ -60,6 +61,7 @@ export const OmApp = () => {
       <Routes>
         <Route index element={<FleetPage />} />
         <Route path={OM_ROUTE_CLUSTER} element={<ClusterDetailsPage />} />
+        <Route path={OM_ROUTE_SHARD} element={<ClusterDetailsPage />} />
         <Route path={OM_ROUTE_NODES} element={<NodesPage />} />
         <Route
           path={OM_ROUTE_INSTALL}

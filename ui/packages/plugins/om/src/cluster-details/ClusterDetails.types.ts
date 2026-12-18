@@ -24,10 +24,15 @@ export type MemberRole = 'primary' | 'secondary' | 'arbiter' | 'router';
 /** Which readings the Members table shows. */
 export type MemberView = 'database' | 'infrastructure';
 
+export type MemberGroupKind = 'routers' | 'config' | 'shard' | 'other';
+
 export interface MemberGroup {
   /** Sorts groups in display order and tells them apart. */
   key: string;
   label: string;
+  kind: MemberGroupKind;
+  /** The config servers' or shard's replica set. */
+  replicaSet?: string;
 }
 
 /** One member's live readings; a missing one was not collected. */
@@ -55,7 +60,52 @@ export interface ClusterMetrics {
   /** No member wrote in the window, so there is no latency to average. */
   writesIdle: boolean;
   lastBackupAt: string | null;
+  /** PBM's backup type, such as logical or physical. */
+  lastBackupType?: string;
   pitrEnabled?: boolean;
+}
+
+export interface ShardMetrics {
+  /** Data and indexes on the primary, system databases excluded. */
+  sizeBytes?: number;
+  /** Documents written per second over the last hour. */
+  writesPerSecond?: number;
+  /** Client queries per second over the last hour. */
+  readsPerSecond?: number;
+  /** How far the newest majority-committed write trails the newest write on the primary. */
+  majorityLagMs?: number;
+}
+
+export interface ShardedMetrics {
+  /** Keyed by replica set name, the config servers' included. */
+  shards: Record<string, ShardMetrics>;
+  /** Average over the last 5 minutes, keyed by service id. */
+  readLatencyMs: Record<string, number>;
+  /** Average over the last 5 minutes, keyed by service id. */
+  writeLatencyMs: Record<string, number>;
+  /** Each router's most client connections in the last 24 hours, keyed by service id. */
+  routerPeaks: Record<string, { connections: number; at: number }>;
+  migrationsCommitted?: number;
+  migrationsAborted?: number;
+  balancerEnabled?: boolean;
+  balancerRunning?: boolean;
+  flowControlLagged?: boolean;
+}
+
+export interface ShardedWorkload {
+  readsPerSecond: TimePoint[];
+  writesPerSecond: TimePoint[];
+  /** The slowest shard member's average, per point. */
+  writeLatencyMs: TimePoint[];
+}
+
+export interface TopQuery {
+  /** `collection.operation`, or the start of the fingerprint. */
+  label: string;
+  /** QAN's fingerprint, its literal values already replaced by `?`; cut short for a tooltip. */
+  fingerprint: string;
+  /** Its share of the load of every query in the period, from 0 to 1. */
+  loadShare?: number;
 }
 
 /** The last 7 days, every 15 minutes, oldest point first. */
@@ -94,6 +144,7 @@ export interface MemberRow extends OmService {
   /** Absent until the readings arrive, and when the member has no service id. */
   metrics?: MemberMetrics;
   metricsStatus: MetricsStatus;
+  dashboardPath: string;
 }
 
 /** How loud an alert or a failed advisor check is, worst first. */

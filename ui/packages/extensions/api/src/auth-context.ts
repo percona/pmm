@@ -40,6 +40,8 @@ export interface AuthSession {
    * Per-plugin write controls gate on {@link AuthState.canMutate} instead.
    */
   isAdmin: boolean;
+  /** Editor or Admin in the current org: the role PMM requires to read advisor results. */
+  isEditor: boolean;
 }
 
 /** {@link AuthSession} plus the capabilities derived from it. */
@@ -76,6 +78,7 @@ export function deriveCanMutate(session: AuthSession): boolean {
  */
 export const UNAUTHENTICATED_SESSION: AuthSession = Object.freeze({
   isAdmin: false,
+  isEditor: false,
 });
 
 export const AuthContext = createContext<AuthSession | null>(null);

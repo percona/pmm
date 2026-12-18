@@ -53,6 +53,14 @@ export const OM_ROUTE_CLUSTER = 'clusters/:clusterId';
 
 export const clusterPath = (base: string, clusterId: string) =>
   `${base}/${generatePath(OM_ROUTE_CLUSTER, { clusterId })}`;
+/** One replica set of a sharded cluster: a shard, or its config servers. */
+export const OM_ROUTE_SHARD = `${OM_ROUTE_CLUSTER}/shards/:replicaSet`;
+
+export const shardPath = (
+  base: string,
+  clusterId: string,
+  replicaSet: string
+) => `${base}/${generatePath(OM_ROUTE_SHARD, { clusterId, replicaSet })}`;
 
 /** PMM pages outside Operations, under the shell's router basename. */
 export const FIRED_ALERTS_PAGE = '/alerting/status';

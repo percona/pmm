@@ -27,7 +27,6 @@ import { memberHost } from '../../../cluster-events';
 import { StatusBadge } from '../../../components/HealthBadge';
 import { withTooltip } from '../../../components/HeaderTooltip';
 import { MemberState } from '../../../components/MemberState';
-import { serviceDashboardPath } from '../../../components/ServiceLink';
 import { Unavailable } from '../../../components/Unavailable';
 import {
   OplogWindowValue,
@@ -93,18 +92,6 @@ const metricColumn = (
   },
 });
 
-/** Not collected yet: no exporter reports a member's replica set config. */
-const configColumn = (
-  id: string,
-  header: string
-): MRT_ColumnDef<MemberRow> => ({
-  id,
-  header,
-  size: 90,
-  enableSorting: false,
-  Cell: () => <Unavailable reason="metric_not_collected" />,
-});
-
 export const MEMBER_COLUMNS: MRT_ColumnDef<MemberRow>[] = [
   {
     accessorFn: (service) => memberGroup(service).key,
@@ -116,6 +103,7 @@ export const MEMBER_COLUMNS: MRT_ColumnDef<MemberRow>[] = [
     id: 'host',
     header: columns.hostname,
     size: 220,
+    grow: true,
     Cell: ({ row: { original } }) => (
       <Stack
         direction="row"
@@ -127,8 +115,11 @@ export const MEMBER_COLUMNS: MRT_ColumnDef<MemberRow>[] = [
         <DnsOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
         <Link
           component={RouterLink}
-          to={serviceDashboardPath(original.service_name)}
+          to={original.dashboardPath}
           underline="hover"
+          noWrap
+          title={memberHost(original)}
+          sx={{ minWidth: 0 }}
         >
           {memberHost(original)}
         </Link>
@@ -154,8 +145,6 @@ export const MEMBER_COLUMNS: MRT_ColumnDef<MemberRow>[] = [
       <StatusBadge status={original.status} lastUpAt={original.last_up_at} />
     ),
   },
-  configColumn('priority', columns.priority),
-  configColumn('votes', columns.votes),
   metricColumn('opsPerSecond', columns.ops, formatCompactNumber),
   metricColumn(
     'errorRatio',
@@ -220,8 +209,6 @@ export const MEMBER_COLUMNS: MRT_ColumnDef<MemberRow>[] = [
 ];
 
 const DATABASE_COLUMNS = [
-  'priority',
-  'votes',
   'opsPerSecond',
   'errorRatio',
   'connections',
