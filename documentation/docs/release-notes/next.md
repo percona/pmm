@@ -25,6 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
+- [PMM-15884](https://perconadev.atlassian.net/browse/PMM-15884): Info tooltips on Grafana dashboards and the **Query ID** tooltip in Query Analytics now use inverted colours, matching the rest of the PMM interface: light tooltips in the dark theme and dark tooltips in the light theme. This makes them easier to read against the page. For the Query Analytics tooltips, see [Overview panel](../use/qan/panels/overview.md#tooltips).
 
 ## ✅ Fixed issues
 
