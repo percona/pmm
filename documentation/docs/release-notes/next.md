@@ -30,6 +30,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
 - [PMM-15808](https://perconadev.atlassian.net/browse/PMM-15808): Fixed an issue where the **Backup history** panel on the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#backup-history) dashboard showed **Error transforming data** instead of **No data** when the selected cluster had no PBM backups. The panel now lists only finished backups, so a cluster whose first backup is still running also shows **No data**.
+- [PMM-15291](https://perconadev.atlassian.net/browse/PMM-15291): Fixed an issue where pressing Esc on the [Real-Time Analytics](../use/qan/QAN-realtime-analytics.md) page with no query open could pause or resume the live view. If the query details pane is open, Esc closes it. If no query is open, Esc leaves the live view unchanged.
 
 ## 🔶 Known issues
 
