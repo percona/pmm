@@ -1,0 +1,70 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	omv1 "github.com/percona/pmm/api/om/v1"
+	"github.com/percona/pmm/managed/models"
+)
+
+// GetImportReport returns an import operation's review report: the replica set PMM discovered and will
+// adopt, its members and whether PMM already monitors each, redacted of the operation's params and credentials.
+func (s *Service) GetImportReport(_ context.Context, req *omv1.GetImportReportRequest) (*omv1.GetImportReportResponse, error) {
+	op, _, err := getOperation(s.db.Querier, req.GetOperationId())
+	if err != nil {
+		return nil, operationReadError(err)
+	}
+	if op.Kind != importKind {
+		return nil, status.Errorf(codes.FailedPrecondition, "operation '%s' is not an import", op.ID)
+	}
+	params := importParamsOf(op)
+	report := &omv1.ImportReport{
+		OperationId:    op.ID,
+		ReplicaSetName: params.ReplicaSetName,
+		Route:          params.Route,
+		Origin:         params.Origin,
+		ReportDigest:   op.ReportDigest,
+		Ready:          op.Status == models.OmOperationAwaitingConfirmation,
+	}
+	if params.ClusterID != "" {
+		clusterID := params.ClusterID
+		report.ClusterId = &clusterID
+	}
+	report.Members = make([]*omv1.ImportReportMember, 0, len(params.Members))
+	for _, member := range params.Members {
+		report.Members = append(report.Members, importReportMember(member))
+	}
+	return &omv1.GetImportReportResponse{Report: report}, nil
+}
+
+// importReportMember maps a sealed member plan to the report's wire form: the discovered topology and
+// whether PMM already monitors the member, never a credential.
+func importReportMember(member importMember) *omv1.ImportReportMember {
+	return &omv1.ImportReportMember{
+		MemberId:   member.MemberID,
+		Host:       member.Host,
+		RsMemberId: member.RSMemberID,
+		IsArbiter:  member.IsArbiter,
+		Monitored:  member.NodeID != nil && member.ServiceID != nil,
+		NodeId:     member.NodeID,
+		ServiceId:  member.ServiceID,
+	}
+}

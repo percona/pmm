@@ -46,6 +46,7 @@ const (
 	CheckFailed           StartOutcome = "failed"
 	AwaitingConfirmation  StartOutcome = "awaiting_confirmation"
 	CheckRescanRequested  StartOutcome = "rescan_requested"
+	CheckVerifyPending    StartOutcome = "verify_pending"
 )
 
 // Recheck runs under the held locks: it re-reads base state and re-runs the kind's blocking rules
