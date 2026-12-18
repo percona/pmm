@@ -113,6 +113,9 @@ func buildInstallAcceptedState(
 ) (*models.AcceptedState, bool) {
 	serviceIDs := make([]string, 0, len(members))
 	for _, member := range members {
+		if member.IsArbiter {
+			continue
+		}
 		if member.ServiceID == nil {
 			return nil, false
 		}
@@ -129,6 +132,9 @@ func buildInstallAcceptedState(
 		Members:     map[string]models.AcceptedMember{},
 	}
 	for _, member := range members {
+		if member.IsArbiter {
+			continue
+		}
 		facts, _, err := reader.Observation(ctx, subjectKindMember, member.ID, scanProfileManaged)
 		if err != nil || len(facts) == 0 {
 			return nil, false
