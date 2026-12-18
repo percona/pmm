@@ -200,7 +200,9 @@ nav:
                   - MySQL:
                       - Connect MySQL: install-pmm/install-pmm-client/connect-database/mysql/mysql.md
                       - Running custom queries: install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md
-                  - MongoDB: install-pmm/install-pmm-client/connect-database/mongodb.md
+                  - MongoDB:
+                      - Connect MongoDB: install-pmm/install-pmm-client/connect-database/mongodb.md
+                      - Monitor Percona Search for MongoDB: install-pmm/install-pmm-client/connect-database/mongodb-search.md
                   - PostgreSQL: install-pmm/install-pmm-client/connect-database/postgresql.md
                   - Valkey/Redis: install-pmm/install-pmm-client/connect-database/valkey-redis.md
               - Cloud services monitoring:
@@ -427,6 +429,7 @@ nav:
           - admin/security/data_encryption.md
           - admin/security/client_config_encryption.md
           - admin/security/credentials_as_files.md
+          - admin/security/advisories.md
   - Administer:
       - admin/index.md
       - Manage users:
@@ -481,7 +484,7 @@ nav:
       - Troubleshoot PMM HA Cluster: troubleshoot/ha_issues.md
   - Release notes:
       - Release notes index: release-notes/index.md
-      - "PMM 3.12.0": release-notes/3.12.0.md
+      - "PMM 3.12.0 (2026-12-16)": release-notes/3.12.0.md
       - "PMM 3.11.0 (2026-11-26)": release-notes/3.11.0.md
       - "PMM 3.10.0 (2026-10-22)": release-notes/3.10.0.md
       - "PMM 3.9.1 (2026-08-19)": release-notes/3.9.1.md
@@ -581,6 +584,8 @@ nav:
               - reference/dashboards/dashboard-mongodb-wiredtiger-details.md
               - reference/dashboards/dashboard-mongodb-backup-details.md
               - reference/dashboards/dashboard-mongodb-clustersync-details.md
+              - reference/dashboards/dashboard-mongodb-search-health.md
+              - reference/dashboards/dashboard-mongodb-search-details.md
           - PostgreSQL dashboards:
               - reference/dashboards/dashboard-postgresql-instance-summary.md
               - reference/dashboards/dashboard-postgresql-instances-compare.md
