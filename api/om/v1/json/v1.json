@@ -231,19 +231,13 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "description": "TriggerImportResponse acknowledges a checking import operation, before any credential is used.",
+              "description": "TriggerImportResponse acknowledges a checking import operation, before any credential is minted.",
               "type": "object",
               "properties": {
                 "operation_id": {
-                  "description": "The import operation's id. Poll GetOperation for its progress.",
+                  "description": "The import operation's id, polled via GetOperation, with the show-a-command route's createUser\ncommand revealed by RevealImportCommand once the checks pass.",
                   "type": "string",
                   "x-order": 0
-                },
-                "show_command": {
-                  "description": "The mongosh createUser command to run on the database, for the show-a-command route (no admin\ncredential given). It carries the automation user's PMM-generated password, so it is returned\nonly here, never read back; run it on the primary, then PMM verifies the user before confirming.\nUnset for the admin-credential route.",
-                  "type": "string",
-                  "x-nullable": true,
-                  "x-order": 1
                 }
               }
             }
@@ -4316,6 +4310,12 @@
                         }
                       },
                       "x-order": 7
+                    },
+                    "manual_removal_command": {
+                      "description": "The mongosh command to drop the automation user an operator may have created for a show-a-command\nimport that ended without becoming managed; unset otherwise.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 8
                     }
                   },
                   "x-order": 0
@@ -5614,6 +5614,81 @@
                       "x-order": 19
                     }
                   },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/operations/{operation_id}:revealImportCommand": {
+      "post": {
+        "description": "Returns a show-a-command import's createUser command with the automation user's generated password, to admins only while the operation is verify_pending.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Reveal an import's createUser command",
+        "operationId": "RevealImportCommand",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The import operation whose createUser command to reveal.",
+            "name": "operation_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "RevealImportCommandRequest is the request for RevealImportCommand.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "RevealImportCommandResponse returns the show-a-command import's createUser command.",
+              "type": "object",
+              "properties": {
+                "command": {
+                  "description": "The mongosh createUser command the operator runs, with the automation user's generated password.",
+                  "type": "string",
                   "x-order": 0
                 }
               }

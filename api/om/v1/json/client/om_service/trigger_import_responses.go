@@ -473,18 +473,13 @@ func (o *TriggerImportDefaultBodyDetailsItems0) UnmarshalBinary(b []byte) error 
 }
 
 /*
-TriggerImportOKBody TriggerImportResponse acknowledges a checking import operation, before any credential is used.
+TriggerImportOKBody TriggerImportResponse acknowledges a checking import operation, before any credential is minted.
 swagger:model TriggerImportOKBody
 */
 type TriggerImportOKBody struct {
-	// The import operation's id. Poll GetOperation for its progress.
+	// The import operation's id, polled via GetOperation, with the show-a-command route's createUser
+	// command revealed by RevealImportCommand once the checks pass.
 	OperationID string `json:"operation_id,omitempty"`
-
-	// The mongosh createUser command to run on the database, for the show-a-command route (no admin
-	// credential given). It carries the automation user's PMM-generated password, so it is returned
-	// only here, never read back; run it on the primary, then PMM verifies the user before confirming.
-	// Unset for the admin-credential route.
-	ShowCommand *string `json:"show_command,omitempty"`
 }
 
 // Validate validates this trigger import OK body

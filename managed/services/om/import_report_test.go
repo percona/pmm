@@ -17,6 +17,7 @@ package om
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -130,11 +131,52 @@ func insertShowCommandImportOp(t *testing.T, db *reform.DB, st models.OmOperatio
 	return op
 }
 
-func TestGetImportReportServesTheCommandOnlyWhileVerifyPending(t *testing.T) {
+func TestRevealImportCommand(t *testing.T) {
 	db := lockTestDB(t)
 	svc := importReportService(t, db)
 
-	t.Run("verify_pending serves the minted createUser command", func(t *testing.T) {
+	t.Run("verify_pending reveals the minted createUser command", func(t *testing.T) {
+		op := insertShowCommandImportOp(t, db, models.OmOperationVerifyPending)
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return importMintAutomationSecret(tx, op)
+		}))
+
+		resp, err := svc.RevealImportCommand(t.Context(), &omv1.RevealImportCommandRequest{OperationId: op.ID})
+		require.NoError(t, err)
+		assert.Contains(t, resp.Command, automationUsername)
+		assert.Contains(t, resp.Command, "createUser")
+	})
+
+	t.Run("a non-verify_pending import reveals nothing", func(t *testing.T) {
+		op := insertShowCommandImportOp(t, db, models.OmOperationAwaitingConfirmation)
+		_, err := svc.RevealImportCommand(t.Context(), &omv1.RevealImportCommandRequest{OperationId: op.ID})
+		require.Error(t, err)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Equal(t, "the import command is available only while the operation is verify_pending", status.Convert(err).Message())
+	})
+
+	t.Run("an admin-credentials import has no command to reveal", func(t *testing.T) {
+		op := insertImportOpForReport(t, db, models.OmOperationVerifyPending,
+			[]importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
+		_, err := svc.RevealImportCommand(t.Context(), &omv1.RevealImportCommandRequest{OperationId: op.ID})
+		require.Error(t, err)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Equal(t, fmt.Sprintf("operation '%s' has no show-a-command import credential", op.ID), status.Convert(err).Message())
+	})
+
+	t.Run("a missing operation is not found", func(t *testing.T) {
+		_, err := svc.RevealImportCommand(t.Context(), &omv1.RevealImportCommandRequest{OperationId: uuid.New().String()})
+		require.Error(t, err)
+		assert.Equal(t, codes.NotFound, status.Code(err))
+		assert.Equal(t, "operation not found", status.Convert(err).Message())
+	})
+}
+
+func TestGetImportReportCarriesNoCredentialButFlagsAnOrphanRisk(t *testing.T) {
+	db := lockTestDB(t)
+	svc := importReportService(t, db)
+
+	t.Run("a verify_pending report carries neither the command nor a removal hint", func(t *testing.T) {
 		op := insertShowCommandImportOp(t, db, models.OmOperationVerifyPending)
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
 			return importMintAutomationSecret(tx, op)
@@ -142,15 +184,23 @@ func TestGetImportReportServesTheCommandOnlyWhileVerifyPending(t *testing.T) {
 
 		resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
 		require.NoError(t, err)
-		require.NotNil(t, resp.Report.ShowCommand)
-		assert.Contains(t, *resp.Report.ShowCommand, automationUsername)
+		assert.Nil(t, resp.Report.ManualRemovalCommand)
 	})
 
-	t.Run("an awaiting-confirmation import serves no command", func(t *testing.T) {
-		op := insertShowCommandImportOp(t, db, models.OmOperationAwaitingConfirmation)
+	t.Run("a cancelled show-command import offers the manual removal command", func(t *testing.T) {
+		op := insertShowCommandImportOp(t, db, models.OmOperationCancelled)
 		resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
 		require.NoError(t, err)
-		assert.Nil(t, resp.Report.ShowCommand, "the command is served only while verify_pending")
+		require.NotNil(t, resp.Report.ManualRemovalCommand)
+		assert.Contains(t, *resp.Report.ManualRemovalCommand, automationUsername)
+		assert.Contains(t, *resp.Report.ManualRemovalCommand, "dropUser")
+	})
+
+	t.Run("a failed show-command import offers no removal command while it can still resume", func(t *testing.T) {
+		op := insertShowCommandImportOp(t, db, models.OmOperationFailed)
+		resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
+		require.NoError(t, err)
+		assert.Nil(t, resp.Report.ManualRemovalCommand, "failed awaits Resume or Abandon, so the removal command waits for a terminal state")
 	})
 }
 

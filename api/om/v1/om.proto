@@ -1075,7 +1075,7 @@ message TriggerImportRequest {
 // TriggerImportResponse acknowledges a checking import operation, before any credential is minted.
 message TriggerImportResponse {
   // The import operation's id, polled via GetOperation, with the show-a-command route's createUser
-  // command served by GetImportReport once the checks pass.
+  // command revealed by RevealImportCommand once the checks pass.
   string operation_id = 1;
   reserved 2;
   reserved "show_command";
@@ -1182,6 +1182,18 @@ message GetImportReportResponse {
   ImportReport report = 1;
 }
 
+// RevealImportCommandRequest is the request for RevealImportCommand.
+message RevealImportCommandRequest {
+  // The import operation whose createUser command to reveal.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// RevealImportCommandResponse returns the show-a-command import's createUser command.
+message RevealImportCommandResponse {
+  // The mongosh createUser command the operator runs, with the automation user's generated password.
+  string command = 1 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+}
+
 // ImportReport is an import operation's review report: the replica set PMM discovered and will adopt,
 // for the operator to review before confirming. It carries no secret -- the discovered topology and the
 // credential route, never the operation's params, the admin credential or the automation password.
@@ -1204,9 +1216,11 @@ message ImportReport {
   bool ready = 7;
   // Each member PMM discovered in the replica set.
   repeated ImportReportMember members = 8;
-  // The mongosh createUser command for the show-a-command route; set only while the operation is
-  // verify_pending, with the automation user's generated password.
-  optional string show_command = 9 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  reserved 9;
+  reserved "show_command";
+  // The mongosh command to drop the automation user an operator may have created for a show-a-command
+  // import that ended without becoming managed; unset otherwise.
+  optional string manual_removal_command = 11;
 }
 
 // ImportReportMember is one member in an import review report: the member PMM discovered and whether PMM
@@ -2156,6 +2170,19 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get an import operation's review report"
       description: "Returns what an import will adopt -- the replica set, its members, and whether PMM already monitors each -- with the credential route, whether it is ready to confirm, and the reviewed report digest. The redacted review the operator confirms against; carries no secret."
+    };
+  }
+
+  // RevealImportCommand returns a show-a-command import's createUser command with the generated
+  // password; admin only, and verify_pending only.
+  rpc RevealImportCommand(RevealImportCommandRequest) returns (RevealImportCommandResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/operations/{operation_id}:revealImportCommand"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Reveal an import's createUser command"
+      description: "Returns a show-a-command import's createUser command with the automation user's generated password, to admins only while the operation is verify_pending."
     };
   }
 

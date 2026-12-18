@@ -8827,6 +8827,224 @@ var _ interface {
 	ErrorName() string
 } = GetImportReportResponseValidationError{}
 
+// Validate checks the field values on RevealImportCommandRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *RevealImportCommandRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RevealImportCommandRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RevealImportCommandRequestMultiError, or nil if none found.
+func (m *RevealImportCommandRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RevealImportCommandRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetOperationId()) < 1 {
+		err := RevealImportCommandRequestValidationError{
+			field:  "OperationId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return RevealImportCommandRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// RevealImportCommandRequestMultiError is an error wrapping multiple
+// validation errors returned by RevealImportCommandRequest.ValidateAll() if
+// the designated constraints aren't met.
+type RevealImportCommandRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RevealImportCommandRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RevealImportCommandRequestMultiError) AllErrors() []error { return m }
+
+// RevealImportCommandRequestValidationError is the validation error returned
+// by RevealImportCommandRequest.Validate if the designated constraints aren't met.
+type RevealImportCommandRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RevealImportCommandRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RevealImportCommandRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RevealImportCommandRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RevealImportCommandRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RevealImportCommandRequestValidationError) ErrorName() string {
+	return "RevealImportCommandRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RevealImportCommandRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRevealImportCommandRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RevealImportCommandRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RevealImportCommandRequestValidationError{}
+
+// Validate checks the field values on RevealImportCommandResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *RevealImportCommandResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RevealImportCommandResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RevealImportCommandResponseMultiError, or nil if none found.
+func (m *RevealImportCommandResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RevealImportCommandResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Command
+
+	if len(errors) > 0 {
+		return RevealImportCommandResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// RevealImportCommandResponseMultiError is an error wrapping multiple
+// validation errors returned by RevealImportCommandResponse.ValidateAll() if
+// the designated constraints aren't met.
+type RevealImportCommandResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RevealImportCommandResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RevealImportCommandResponseMultiError) AllErrors() []error { return m }
+
+// RevealImportCommandResponseValidationError is the validation error returned
+// by RevealImportCommandResponse.Validate if the designated constraints
+// aren't met.
+type RevealImportCommandResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RevealImportCommandResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RevealImportCommandResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RevealImportCommandResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RevealImportCommandResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RevealImportCommandResponseValidationError) ErrorName() string {
+	return "RevealImportCommandResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RevealImportCommandResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRevealImportCommandResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RevealImportCommandResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RevealImportCommandResponseValidationError{}
+
 // Validate checks the field values on ImportReport with the rules defined in
 // the proto definition for this message. If any rules are violated, the first
 // error encountered is returned, or nil if there are no violations.
@@ -8901,8 +9119,8 @@ func (m *ImportReport) validate(all bool) error {
 		// no validation rules for ReportDigest
 	}
 
-	if m.ShowCommand != nil {
-		// no validation rules for ShowCommand
+	if m.ManualRemovalCommand != nil {
+		// no validation rules for ManualRemovalCommand
 	}
 
 	if len(errors) > 0 {

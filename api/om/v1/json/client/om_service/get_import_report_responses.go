@@ -547,6 +547,10 @@ type GetImportReportOKBodyReport struct {
 
 	// Each member PMM discovered in the replica set.
 	Members []*GetImportReportOKBodyReportMembersItems0 `json:"members"`
+
+	// The mongosh command to drop the automation user an operator may have created for a show-a-command
+	// import that ended without becoming managed; unset otherwise.
+	ManualRemovalCommand *string `json:"manual_removal_command,omitempty"`
 }
 
 // Validate validates this get import report OK body report
