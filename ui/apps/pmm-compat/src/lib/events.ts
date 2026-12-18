@@ -24,3 +24,13 @@ export class FrontendSettingsUpdatedEvent extends BusEventBase {
 export class TimeZoneUpdatedEvent extends BusEventBase {
   static type = 'timezone-updated-event';
 }
+
+// Published after a dashboard is starred or unstarred in Grafana.
+export class DashboardStarsChangedEvent extends BusEventBase {
+  static type = 'dashboard-stars-changed-event';
+}
+
+// Published when the PMM UI unstars a dashboard, so Grafana reloads its stars.
+export class DashboardStarsRefreshEvent extends BusEventBase {
+  static type = 'dashboard-stars-refresh-event';
+}

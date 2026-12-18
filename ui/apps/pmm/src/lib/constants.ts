@@ -7,6 +7,8 @@ import { Severity } from 'types/severity.types';
 import { ManagedServiceType, ServiceType } from 'types/services.types';
 
 export const PMM_TITLE = 'Percona Monitoring and Management';
+// PMM supports only Grafana's main organization.
+export const PMM_ORG_ID = 1;
 // todo: remove completely in a follow up to reduce current scope
 export const PMM_NEW_NAV_PATH = '';
 export { GRAFANA_SUB_PATH };
