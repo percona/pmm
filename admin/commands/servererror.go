@@ -15,15 +15,23 @@
 package commands
 
 import (
+	"net/http"
 	"strings"
 
+	"github.com/percona/pmm/admin/pkg/flags"
 	"github.com/percona/pmm/utils/servererror"
 )
 
-// ServerErrorMessage renders a PMM Server error response for humans, adding a hint about the
-// likely cause where one can be derived from the response.
-func ServerErrorMessage(e Error) string {
+// ServerErrorMessage renders a PMM Server error response for humans, adding a hint about its
+// likely cause or, for a NotFound from the PMM Server given by --server-url, naming that server.
+func ServerErrorMessage(e Error, opts *flags.GlobalFlags) string {
 	hint := servererror.AuthHint(e.Code, e.GRPCCode)
+
+	// IDs shown by pmm-admin list come from the PMM Server pmm-agent is connected to, which --server-url may not be.
+	if e.Code == http.StatusNotFound && opts.ServerURLFromFlag {
+		hint = "This error comes from PMM Server " + opts.ServerURL.Host + ", which --server-url points to"
+	}
+
 	if hint == "" {
 		return e.Error
 	}

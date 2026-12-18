@@ -200,7 +200,7 @@ func printErrorResponse(opts *flags.GlobalFlags, err commands.ErrorResponse) {
 		}
 		fmt.Printf("%s\n", b) //nolint:forbidigo
 	} else {
-		fmt.Println(commands.ServerErrorMessage(e)) //nolint:forbidigo
+		fmt.Println(commands.ServerErrorMessage(e, opts)) //nolint:forbidigo
 	}
 }
 

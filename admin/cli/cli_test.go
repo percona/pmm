@@ -30,6 +30,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/percona/pmm/admin/commands"
 	"github.com/percona/pmm/admin/commands/base"
 	"github.com/percona/pmm/admin/commands/inventory"
 	"github.com/percona/pmm/admin/pkg/clienttest"
@@ -211,6 +212,41 @@ func TestChangeAgentAgainstMismatchedCertificate(t *testing.T) {
 		defer mu.Unlock()
 		assert.Equal(t, "Basic YWRtaW46YWRtaW4=", gotAuth)
 	})
+}
+
+// TestChangeAgentNotFoundNamesServerURL checks that an Agent ID unknown to the PMM Server
+// --server-url points to is reported together with that server's host.
+func TestChangeAgentNotFoundNamesServerURL(t *testing.T) {
+	// Not parallel: SetupClients configures the package-level API clients.
+	clienttest.RestoreDefaults(t)
+
+	const agentID = "c63dfc62-3ffc-4cf0-b021-420b309b451d"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			"code":    5,
+			"message": "Agent with ID " + agentID + " not found.",
+		}))
+	}))
+	t.Cleanup(srv.Close)
+
+	serverURL, err := url.Parse(srv.URL)
+	require.NoError(t, err)
+	serverURL.User = url.UserPassword("admin", "secret")
+
+	opts := &flags.GlobalFlags{ServerURL: serverURL} //nolint:exhaustruct
+	base.SetupClients(opts)
+
+	cmd := &inventory.ChangeAgentPostgresExporterCommand{AgentID: agentID} //nolint:exhaustruct
+	_, cmdErr := cmd.RunCmd()
+	errResp, ok := errors.AsType[commands.ErrorResponse](cmdErr)
+	require.True(t, ok, "%#v", cmdErr)
+
+	assert.Equal(t,
+		"Agent with ID "+agentID+" not found. This error comes from PMM Server "+serverURL.Host+", which --server-url points to.",
+		commands.ServerErrorMessage(commands.GetError(errResp), opts))
 }
 
 // cloneURL returns a copy of u, since SetupClients mutates the URL it is given.
