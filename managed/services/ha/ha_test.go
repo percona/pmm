@@ -173,7 +173,7 @@ func TestHAServer_ListNodes_LostVoters(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			leader, leaderID, _ := newTestRaftCluster(t, 3)
+			leader, leaderID, _, _ := newTestRaftCluster(t, 3)
 			ml := newTestMemberlist(t, leaderID)
 			s := newTestService(leaderID, leader, ml)
 			var lost string

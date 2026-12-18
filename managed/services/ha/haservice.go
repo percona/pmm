@@ -386,6 +386,8 @@ func (s *Service) Run(ctx context.Context) error {
 	raftConfig.ElectionTimeout = defaultElectionTimeout
 	raftConfig.CommitTimeout = defaultCommitTimeout
 	raftConfig.LeaderLeaseTimeout = defaultLeaderLeaseTimeout
+	// shutdownRaft shuts Raft down itself after this node removes itself, and only the first Shutdown call waits for it.
+	raftConfig.ShutdownOnRemove = false
 
 	// Configure snapshots for log compaction
 	// Since PMM HA is stateless (leader election only), snapshots are minimal
@@ -437,18 +439,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if s.IsLeader() && s.hasOtherVoters() {
-			err := s.raftNode.LeadershipTransfer().Error()
-			if err != nil {
-				s.l.Warnf("Couldn't transfer leadership: %s", err)
-			}
-		}
-		err := s.raftNode.Shutdown().Error()
-		if err != nil {
-			s.l.Errorf("error during the shutdown of raft node: %q", err)
-		}
-	}()
+	defer s.shutdownRaft(ctx)
 
 	// Create the memberlist configuration
 	memberlistConfig := memberlist.DefaultWANConfig()
@@ -542,15 +533,66 @@ func (s *Service) Run(ctx context.Context) error {
 	return nil
 }
 
-// hasOtherVoters reports whether the Raft configuration has a voter besides this node to hand leadership to.
-func (s *Service) hasOtherVoters() bool {
-	future := s.raftNode.GetConfiguration()
-	if future.Error() != nil {
-		return true
+// shutdownRaft shuts the Raft node down; a leader first leaves the other voters able to elect a new leader.
+func (s *Service) shutdownRaft(ctx context.Context) {
+	if s.IsLeader() {
+		s.leaveRaftAsLeader(ctx)
 	}
-	return slices.ContainsFunc(future.Configuration().Servers, func(server raft.Server) bool {
-		return server.Suffrage == raft.Voter && string(server.ID) != s.params.NodeID
-	})
+	err := s.raftNode.Shutdown().Error()
+	if err != nil {
+		s.l.Errorf("error during the shutdown of raft node: %s", err)
+	}
+}
+
+// leaveRaftAsLeader hands leadership over while the other voters are a majority, and otherwise removes this node,
+// since their next leader couldn't commit anything without it.
+func (s *Service) leaveRaftAsLeader(ctx context.Context) {
+	future := s.raftNode.GetConfiguration()
+	err := future.Error()
+	if err != nil {
+		s.l.Warnf("Couldn't get the Raft configuration: %s", err)
+		return
+	}
+	servers := future.Configuration().Servers
+	id := raft.ServerID(s.params.NodeID)
+
+	var voters, others int
+	for _, server := range servers {
+		if server.Suffrage != raft.Voter {
+			continue
+		}
+		voters++
+		if server.ID != id {
+			others++
+		}
+	}
+	if others == 0 {
+		return
+	}
+	if others*2 > voters {
+		err := s.raftNode.LeadershipTransfer().Error()
+		if err != nil {
+			s.l.Warnf("Couldn't transfer leadership: %s", err)
+		}
+		return
+	}
+
+	// Run's context is already canceled, and liveVoters dials with it.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultLeaveTimeout)
+	defer cancel()
+	members := make(map[string]*memberlist.Node)
+	for _, member := range s.memberlist.Members() {
+		members[member.Name] = member
+	}
+	if !aliveQuorumWithout(servers, s.liveVoters(ctx, servers, members), id) {
+		s.l.Debug("Not removing this node from Raft: too few other voters are alive to commit its removal")
+		return
+	}
+	s.l.Info("Removing this node from Raft, so that the remaining voters can elect a leader")
+	err = s.raftNode.RemoveServer(id, 0, defaultServerOpTimeout).Error()
+	if err != nil {
+		s.l.Warnf("Couldn't remove this node from Raft: %s", err)
+	}
 }
 
 // leaveMemberlist announces a graceful leave to the other nodes, then leaves memberlist and shuts it down.
