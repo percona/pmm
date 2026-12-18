@@ -30,7 +30,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
 - [PMM-15808](https://perconadev.atlassian.net/browse/PMM-15808): Fixed an issue where the **Backup history** panel on the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#backup-history) dashboard showed **Error transforming data** instead of **No data** when the selected cluster had no PBM backups. The panel now lists only finished backups, so a cluster whose first backup is still running also shows **No data**.
-- [PMM-16040](https://perconadev.atlassian.net/browse/PMM-16040): When [Operations for MongoDB](../use/mongodb-operations.md) installs a replica set, every `mongod` that it starts on the configuration the install writes now runs with authentication and the keyfile on. PMM creates the administrator and the PMM monitoring user from one node, over `127.0.0.1`. Let running installs finish, or abort them, before you upgrade.
+- [PMM-16040](https://perconadev.atlassian.net/browse/PMM-16040): When [Operations for MongoDB](../use/mongodb-operations.md) installs a replica set, PMM now writes each node's `mongod` configuration with authentication and the keyfile on. Every `mongod` that PMM starts on that configuration runs with both. PMM creates the administrator and the PMM monitoring user from one node, over `127.0.0.1`. Let running installs finish, or abort them, before you upgrade.
 
 ## 🔶 Known issues
 
