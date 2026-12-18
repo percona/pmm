@@ -16,6 +16,7 @@
 package agents
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -502,6 +503,64 @@ func TestNodeExporterConfig(t *testing.T) {
 		requireNoDuplicateFlags(t, actual.Args)
 		require.Contains(t, actual.Args, "--no-collector.cpu")
 		require.Contains(t, actual.Args, "--no-collector.arp")
+	})
+
+	// node_exporter 1.13 enables bcachefs, dmmultipath and kernel_hung on its own. Older pmm-agents ship
+	// a node_exporter that does not know their "--no-collector." flags and would exit on them.
+	t.Run("LinuxDisabledV1_13Collectors", func(t *testing.T) {
+		t.Parallel()
+		disabled := []string{"bcachefs", "dmmultipath", "kernel_hung"}
+		for _, tc := range []struct {
+			agentVersion string
+			want         bool
+		}{
+			{agentVersion: "3.12.0", want: false},
+			{agentVersion: "3.13.0", want: true},
+		} {
+			t.Run(tc.agentVersion, func(t *testing.T) {
+				t.Parallel()
+				exporter := &models.Agent{
+					AgentID:   "agent-id",
+					AgentType: models.NodeExporterType,
+					ExporterOptions: models.ExporterOptions{
+						DisabledCollectors: disabled,
+					},
+				}
+
+				actual, err := nodeExporterConfig(&models.Node{}, exporter, version.MustParse(tc.agentVersion))
+				require.NoError(t, err, "Unable to build node exporter config")
+
+				requireNoDuplicateFlags(t, actual.Args)
+				for _, c := range disabled {
+					require.Equal(t, tc.want, slices.Contains(actual.Args, "--no-collector."+c), c)
+				}
+			})
+		}
+	})
+
+	t.Run("LinuxV1_13DisablesBcachefs", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			agentVersion string
+			want         bool
+		}{
+			{agentVersion: "3.12.0", want: false},
+			{agentVersion: "3.13.0", want: true},
+		} {
+			t.Run(tc.agentVersion, func(t *testing.T) {
+				t.Parallel()
+				exporter := &models.Agent{
+					AgentID:   "agent-id",
+					AgentType: models.NodeExporterType,
+				}
+
+				actual, err := nodeExporterConfig(&models.Node{}, exporter, version.MustParse(tc.agentVersion))
+				require.NoError(t, err, "Unable to build node exporter config")
+
+				requireNoDuplicateFlags(t, actual.Args)
+				require.Equal(t, tc.want, slices.Contains(actual.Args, "--no-collector.bcachefs"))
+			})
+		}
 	})
 
 	t.Run("MacOSDisabledCollectors", func(t *testing.T) {
