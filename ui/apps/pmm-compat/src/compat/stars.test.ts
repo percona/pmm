@@ -9,7 +9,7 @@ import { getAppEvents } from '@grafana/runtime';
 import { CrossFrameMessenger } from '@pmm/shared';
 import {
   DashboardStarsChangedEvent,
-  RefreshDashboardStarsEvent,
+  DashboardStarsRefreshEvent,
 } from 'lib/events';
 import { syncDashboardStars } from './stars';
 
@@ -53,7 +53,7 @@ describe('syncDashboardStars', () => {
 
     expect(appEvents.publish).toHaveBeenCalledTimes(1);
     expect(appEvents.publish).toHaveBeenCalledWith(
-      expect.any(RefreshDashboardStarsEvent)
+      expect.any(DashboardStarsRefreshEvent)
     );
     expect(messenger.sendMessage).not.toHaveBeenCalled();
   });

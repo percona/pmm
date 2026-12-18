@@ -31,6 +31,6 @@ export class DashboardStarsChangedEvent extends BusEventBase {
 }
 
 // Published when the PMM UI unstars a dashboard, so Grafana reloads its stars.
-export class RefreshDashboardStarsEvent extends BusEventBase {
-  static type = 'refresh-dashboard-stars-event';
+export class DashboardStarsRefreshEvent extends BusEventBase {
+  static type = 'dashboard-stars-refresh-event';
 }
