@@ -31,6 +31,8 @@ The datasets list shows each dataset's status, services and time window, and say
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
 - [PMM-15808](https://perconadev.atlassian.net/browse/PMM-15808): Fixed an issue where the **Backup history** panel on the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#backup-history) dashboard showed **Error transforming data** instead of **No data** when the selected cluster had no PBM backups. The panel now lists only finished backups, so a cluster whose first backup is still running also shows **No data**.
 
+- [PMM-15816](https://perconadev.atlassian.net/browse/PMM-15816): Fixed an issue where PMM Server failed to start when `PMM_DATA_RETENTION` was set in days, such as `30d`. You can now [set data retention](../install-pmm/install-pmm-server/deployment-options/docker/env_var.md) in days or hours, such as `30d` or `720h`.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
