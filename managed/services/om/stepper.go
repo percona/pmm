@@ -143,6 +143,12 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 		return
 	}
 
+	if _, planned := runStep(*run, initiateReplicaSetStep); !planned {
+		// TriggerHostBootstrap cancels such a run; asking again each tick covers a cancel that failed there.
+		s.abandonRun(ctx, run.ID, "its om_bootstrap app is older than this PMM and plans no "+initiateReplicaSetStep)
+		return
+	}
+
 	for _, host := range run.Hosts {
 		if action := nextHostAction(host); action != nil {
 			s.dispatchHost(ctx, run, host.Host, action.name)

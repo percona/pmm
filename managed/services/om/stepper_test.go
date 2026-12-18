@@ -609,3 +609,45 @@ func TestAdvanceRunningRunRollbackReason(t *testing.T) {
 			stub.calls[0].body)
 	})
 }
+
+func TestAdvanceRunningRunPlan(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		runStep  string
+		wantPath string
+	}{
+		{
+			name:     "dispatches the next host step of a run that plans initiate_replica_set",
+			runStep:  initiateReplicaSetStep,
+			wantPath: "/api/apps/om_bootstrap/runs/run-abc/hosts/node00/steps/pre_check:dispatch",
+		},
+		{
+			name:     "cancels a run an older om_bootstrap planned instead of dispatching its steps",
+			runStep:  "rs_initiate",
+			wantPath: "/api/apps/om_bootstrap/runs/run-abc:cancel",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			stub := newSEPStub(t, http.StatusOK, `{}`)
+			svc := (&Service{l: logrus.WithField("test", t.Name())}).
+				WithBootstrapSource(stub.server.URL, "test-token")
+			run := &extensionsBootstrapRun{
+				ID:     "run-abc",
+				Status: bootstrapRunRunning,
+				Hosts: []extensionsBootstrapHost{
+					{Host: "node00", Steps: []extensionsBootstrapStep{{Name: "pre_check", Status: bootstrapStepPending}}},
+				},
+				RunSteps: []extensionsBootstrapStep{{Name: tc.runStep, Status: bootstrapStepPending}},
+			}
+
+			svc.advanceRunningRun(asService(t.Context()), run)
+
+			require.Len(t, stub.calls, 1)
+			assert.Equal(t, tc.wantPath, stub.calls[0].path)
+		})
+	}
+}
