@@ -3,30 +3,26 @@ import {
   TEST_USER_EDITOR,
   TEST_USER_VIEWER,
 } from 'utils/testStubs';
-import {
-  addAlerting,
-  addSection,
-  addExtensionsApps,
-  addDashboardItems,
-  addOm,
-} from './navigation.utils';
-import {
-  NAV_EXTENSIONS_ATW,
-  NAV_EXTENSIONS_MYSQL_BACKUPS,
-  NAV_MONGO,
-} from './navigation.constants';
+import { findActiveNavItem } from 'utils/navigation.utils';
+import { ServiceType } from 'types/services.types';
+import { UpdateStatus } from 'types/updates.types';
+import { EXTENSIONS_PATH } from 'lib/constants';
+import { PreviewChip } from 'components/preview-chip';
 import {
   DEFAULT_EXTENSIONS_APP_ICON,
   type ExtensionsApp,
 } from 'extensions/extensionsApps';
-import { ServiceType } from 'types/services.types';
 import {
-  EXTENSIONS_ATW_PATH,
-  EXTENSIONS_MYSQL_BACKUPS_PATH,
-  EXTENSIONS_PATH,
-  PMM_NEW_NAV_GRAFANA_PATH,
-} from 'lib/constants';
-import { PreviewChip } from 'components/preview-chip';
+  addAlerting,
+  addConfiguration,
+  addDashboards,
+  addExtensionsApps,
+} from './navigation.utils';
+import {
+  NAV_CONFIGURATION,
+  NAV_DIAGNOSTICS,
+  NAV_EXTENSIONS_MYSQL_BACKUPS,
+} from './navigation.constants';
 
 const childIds = (item: ReturnType<typeof addAlerting>) =>
   (item.children || []).map((c) => c.id);
@@ -95,6 +91,110 @@ describe('addAlerting', () => {
   });
 });
 
+describe('addConfiguration', () => {
+  const updates = (item: ReturnType<typeof addConfiguration>) =>
+    item.children?.find((child) => child.id === 'updates');
+
+  it('describes the installed version without changing the shared item', () => {
+    const item = addConfiguration(UpdateStatus.Pending, {
+      installed: { version: '3.5.0' },
+      updateAvailable: false,
+    } as Parameters<typeof addConfiguration>[1]);
+
+    expect(updates(item)).toMatchObject({
+      secondaryText: 'v3.5.0, up to date',
+      badge: { label: 'New' },
+    });
+    expect(updates(NAV_CONFIGURATION)?.secondaryText).toBeUndefined();
+    expect(updates(NAV_CONFIGURATION)?.badge).toBeUndefined();
+  });
+
+  it('keeps a two-digit minor version and drops a build suffix', () => {
+    const item = addConfiguration(UpdateStatus.Pending, {
+      installed: { version: '3.10.0-v3-2d7d9c98f' },
+      latest: { version: '3.11.0' },
+      updateAvailable: true,
+    } as Parameters<typeof addConfiguration>[1]);
+
+    expect(updates(item)?.secondaryText).toBe('v3.10.0 → v3.11.0');
+  });
+
+  it('keeps the suffix when it is all that tells the versions apart', () => {
+    const item = addConfiguration(UpdateStatus.Pending, {
+      installed: { version: '3.7.0-rc' },
+      latest: { version: '3.7.0' },
+      updateAvailable: true,
+    } as Parameters<typeof addConfiguration>[1]);
+
+    expect(updates(item)?.secondaryText).toBe('v3.7.0-rc → v3.7.0');
+  });
+
+  it('says when only the clients need an update', () => {
+    const item = addConfiguration(UpdateStatus.UpdateClients, {
+      installed: { version: '3.11.0' },
+      updateAvailable: false,
+    } as Parameters<typeof addConfiguration>[1]);
+
+    expect(updates(item)?.secondaryText).toBe('Clients out of date');
+  });
+
+  it('drops the text of an earlier call', () => {
+    addConfiguration(UpdateStatus.UpToDate, {
+      installed: { version: '3.5.0' },
+      updateAvailable: false,
+    } as Parameters<typeof addConfiguration>[1]);
+
+    expect(
+      updates(addConfiguration(UpdateStatus.UpToDate))?.secondaryText
+    ).toBeUndefined();
+  });
+});
+
+describe('addDashboards', () => {
+  it('lists the dashboards browser, then the Grafana pages for a user', () => {
+    expect(childIds(addDashboards([], TEST_USER_VIEWER))).toEqual([
+      'dashboards-browse',
+      'dashboards-shared',
+      'dashboards-playlists',
+      'dashboards-snapshots',
+      'dashboards-library-panels',
+    ]);
+  });
+
+  it('lists only the dashboards browser without a user', () => {
+    expect(childIds(addDashboards([]))).toEqual(['dashboards-browse']);
+  });
+
+  it('adds ProxySQL and HAProxy only while PMM monitors them', () => {
+    expect(childIds(addDashboards([ServiceType.mysql]))).not.toContain(
+      'proxysql'
+    );
+    expect(
+      childIds(addDashboards([ServiceType.proxysql, ServiceType.haproxy]))
+    ).toEqual(['dashboards-browse', 'proxysql', 'haproxy']);
+  });
+
+  it.each([
+    ['/graph/dashboards', 'dashboards-browse'],
+    ['/graph/dashboards/f/abc/experimental', 'dashboards-browse'],
+    ['/graph/dashboard/public', 'dashboards-shared'],
+    ['/graph/dashboard/snapshots', 'dashboards-snapshots'],
+    ['/graph/playlists', 'dashboards-playlists'],
+    ['/graph/playlists/play/1', 'dashboards-playlists'],
+    ['/graph/library-panels', 'dashboards-library-panels'],
+    [
+      '/graph/d/proxysql-instance-summary/proxysql-instance-summary',
+      'proxysql',
+    ],
+    ['/graph/dashboard/new', 'dashboards'],
+    ['/graph/dashboard/import', 'dashboards'],
+  ])('highlights %s as %s', (pathname, id) => {
+    const dashboards = addDashboards([ServiceType.proxysql], TEST_USER_ADMIN);
+
+    expect(findActiveNavItem(dashboards, pathname)?.id).toBe(id);
+  });
+});
+
 const extensionsApp = (overrides: Partial<ExtensionsApp>): ExtensionsApp => ({
   key: 'pg_backups',
   slug: 'pg-backups',
@@ -121,186 +221,73 @@ const LISTED_MYSQL_BACKUPS = extensionsApp({
   order: 8,
 });
 
-const childIdsOf = (items: ReturnType<typeof addExtensionsApps>) =>
-  (items[0]?.children || []).map((child) => child.id);
+const itemIds = (items: ReturnType<typeof addExtensionsApps>) =>
+  items.map((item) => item.id);
 
 describe('addExtensionsApps', () => {
-  it('returns one Apps section instead of two flat entries', () => {
-    const items = addExtensionsApps();
-
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ id: 'management', text: 'Apps' });
+  it('shows the apps with a dedicated route until the app list arrives', () => {
+    expect(addExtensionsApps()).toEqual([
+      NAV_DIAGNOSTICS,
+      NAV_EXTENSIONS_MYSQL_BACKUPS,
+    ]);
   });
 
-  it('marks the section as a tech preview', () => {
-    expect(addExtensionsApps()[0]).toMatchObject({
-      badgeAlwaysVisible: true,
-      badge: { type: PreviewChip, props: { level: 'tech' } },
-    });
-  });
-
-  it('gives the section no page of its own', () => {
-    expect(addExtensionsApps()[0].url).toBeUndefined();
-  });
-
-  describe('before the app list arrives', () => {
-    it('shows the apps with a dedicated route, in nav order', () => {
-      const children = addExtensionsApps()[0].children || [];
-
-      expect(children.map((child) => child.id)).toEqual([
-        'extensions-atw',
-        'extensions-mysql-backups',
-      ]);
-      expect(children[0]).toMatchObject({
-        url: EXTENSIONS_ATW_PATH,
+  it('adds a listed schema-driven app under its slug, as a tech preview', () => {
+    expect(addExtensionsApps([extensionsApp({})])).toEqual([
+      {
+        id: 'extensions-pg-backups',
+        text: 'PostgreSQL Backups',
+        url: `${EXTENSIONS_PATH}/pg-backups`,
         matches: ['*'],
-      });
-      expect(children[1]).toMatchObject({
-        url: EXTENSIONS_MYSQL_BACKUPS_PATH,
-        matches: ['*'],
-      });
-    });
+        badgeAlwaysVisible: true,
+        badge: expect.objectContaining({
+          type: PreviewChip,
+          props: { level: 'tech' },
+        }),
+      },
+    ]);
   });
 
-  describe('from the app list', () => {
-    it('adds a listed schema-driven app under its slug', () => {
-      const items = addExtensionsApps([extensionsApp({})]);
+  it('follows the order of the list', () => {
+    const items = addExtensionsApps([
+      LISTED_ATW,
+      LISTED_MYSQL_BACKUPS,
+      extensionsApp({}),
+    ]);
 
-      expect(items[0].children).toEqual([
-        {
-          id: 'extensions-pg-backups',
-          icon: DEFAULT_EXTENSIONS_APP_ICON,
-          text: 'PostgreSQL Backups',
-          url: `${EXTENSIONS_PATH}/pg-backups`,
-          matches: ['*'],
-        },
-      ]);
-    });
-
-    it('follows the order of the list', () => {
-      const items = addExtensionsApps([
-        LISTED_ATW,
-        LISTED_MYSQL_BACKUPS,
-        extensionsApp({}),
-      ]);
-
-      expect(childIdsOf(items)).toEqual([
-        'extensions-atw',
-        'extensions-mysql-backups',
-        'extensions-pg-backups',
-      ]);
-    });
-
-    it('keeps the label and icon of an app with a dedicated route', () => {
-      const [atw, mysqlBackups] =
-        addExtensionsApps([LISTED_ATW, LISTED_MYSQL_BACKUPS])[0].children || [];
-
-      expect(atw).toBe(NAV_EXTENSIONS_ATW);
-      expect(mysqlBackups).toBe(NAV_EXTENSIONS_MYSQL_BACKUPS);
-    });
-
-    it('drops a disabled app, including one with a dedicated route', () => {
-      const items = addExtensionsApps([
-        { ...LISTED_ATW, enabled: false },
-        LISTED_MYSQL_BACKUPS,
-        extensionsApp({ enabled: false }),
-      ]);
-
-      expect(childIdsOf(items)).toEqual(['extensions-mysql-backups']);
-    });
-
-    it('drops a custom-page app that has no dedicated route', () => {
-      const items = addExtensionsApps([
-        LISTED_MYSQL_BACKUPS,
-        extensionsApp({ customUi: true }),
-      ]);
-
-      expect(childIdsOf(items)).toEqual(['extensions-mysql-backups']);
-    });
-
-    it('drops the section when no listed app has an item', () => {
-      expect(addExtensionsApps([])).toEqual([]);
-      expect(addExtensionsApps([{ ...LISTED_ATW, enabled: false }])).toEqual(
-        []
-      );
-    });
-  });
-});
-
-describe('addSection', () => {
-  it('wraps the children in the section', () => {
-    const items = addSection({ id: 'section' }, [{ id: 'child' }]);
-
-    expect(items).toEqual([{ id: 'section', children: [{ id: 'child' }] }]);
+    expect(itemIds(items)).toEqual([
+      'extensions-atw',
+      'extensions-mysql-backups',
+      'extensions-pg-backups',
+    ]);
   });
 
-  it('contributes nothing rather than an empty expandable shell', () => {
-    expect(addSection({ id: 'section' }, [])).toEqual([]);
-  });
-});
+  it('keeps the entry of an app with a dedicated route', () => {
+    const [atw, mysqlBackups] = addExtensionsApps([
+      LISTED_ATW,
+      LISTED_MYSQL_BACKUPS,
+    ]);
 
-describe('addOm', () => {
-  it('is the Operations item, marked as a Preview', () => {
-    const om = addOm();
-
-    expect(om.text).toBe('Operations');
-    expect(om.badge).toMatchObject({ label: 'Preview' });
-    expect(om.badgeAlwaysVisible).toBe(true);
-  });
-});
-
-describe('addDashboardItems', () => {
-  const mongoMenu = (items: ReturnType<typeof addDashboardItems>) =>
-    items.find((item) => item.id === NAV_MONGO.id);
-
-  it('nests the extras at the end of the MongoDB menu', () => {
-    const menu = mongoMenu(
-      addDashboardItems([ServiceType.mongodb], [], undefined, [addOm()])
-    );
-
-    expect(menu?.children?.at(-1)?.id).toBe('om');
-    expect(menu?.children?.length).toBe((NAV_MONGO.children?.length ?? 0) + 1);
+    expect(atw).toBe(NAV_DIAGNOSTICS);
+    expect(mysqlBackups).toBe(NAV_EXTENSIONS_MYSQL_BACKUPS);
   });
 
-  it('leaves the shared MongoDB constant untouched', () => {
-    const before = NAV_MONGO.children?.length;
+  it('drops a disabled app, including one with a dedicated route', () => {
+    const items = addExtensionsApps([
+      { ...LISTED_ATW, enabled: false },
+      LISTED_MYSQL_BACKUPS,
+      extensionsApp({ enabled: false }),
+    ]);
 
-    addDashboardItems([ServiceType.mongodb], [], undefined, [addOm()]);
-    addDashboardItems([ServiceType.mongodb], [], undefined, [addOm()]);
-
-    expect(NAV_MONGO.children?.length).toBe(before);
+    expect(itemIds(items)).toEqual(['extensions-mysql-backups']);
   });
 
-  it('keeps the MongoDB menu for the extras when no MongoDB is monitored', () => {
-    const menu = mongoMenu(addDashboardItems([], [], undefined, [addOm()]));
+  it('drops a custom-page app that has no dedicated route', () => {
+    const items = addExtensionsApps([
+      LISTED_MYSQL_BACKUPS,
+      extensionsApp({ customUi: true }),
+    ]);
 
-    expect(menu?.children?.map((c) => c.id)).toEqual(['om']);
-    expect(menu?.url).toBe(addOm().url);
-  });
-
-  it('has no MongoDB menu with neither MongoDB nor extras', () => {
-    expect(mongoMenu(addDashboardItems([], []))).toBeUndefined();
-  });
-
-  it('links the ClusterSync dashboard from the MongoDB section', () => {
-    const clusterSync = mongoMenu(
-      addDashboardItems([ServiceType.mongodb], [])
-    )?.children?.find((c) => c.id === 'mongo-clustersync-details');
-
-    expect(clusterSync).toEqual({
-      id: 'mongo-clustersync-details',
-      text: 'ClusterSync',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-clustersync-details/mongodb-clustersync-details`,
-    });
-  });
-
-  it('shows the MongoDB section, and so ClusterSync, only with a MongoDB service', () => {
-    const mongoChildIds = (types: ServiceType[]) =>
-      mongoMenu(addDashboardItems(types, []))?.children?.map((c) => c.id);
-
-    expect(mongoChildIds([ServiceType.external])).toBeUndefined();
-    expect(mongoChildIds([ServiceType.mongodb])).toContain(
-      'mongo-clustersync-details'
-    );
+    expect(itemIds(items)).toEqual(['extensions-mysql-backups']);
   });
 });

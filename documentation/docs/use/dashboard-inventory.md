@@ -18,7 +18,7 @@ To open a tab directly, go to **Inventory > Services** or **Inventory > Nodes**.
 
 ## Add a service
 
-To start monitoring another database, click **Add Service** on the **Services** tab, or go to **Inventory > Add service**, then [connect your database](../install-pmm/install-pmm-client/connect-database/index.md).
+To start monitoring another database, click **Add Service** on the **Services** tab, then [connect your database](../install-pmm/install-pmm-client/connect-database/index.md).
 
 ## Check that your databases are monitored
 
@@ -117,7 +117,7 @@ Services run on nodes and rely on them for resources such as CPU, memory and sto
 
     ![PMM Inventory node details](../images/PMM_Inventory_Node_Details.png)
 
-If PMM runs as an HA Cluster, to see only the PMM Server nodes, turn on **List PMM Server only nodes** on the **Nodes** tab, or select **PMM HA > Identify Nodes** in the main menu. A **Leader** or **Follower** badge next to each node name shows its role.
+If PMM runs as an HA Cluster, to see only the PMM Server nodes, turn on **List PMM Server only nodes** on the **Nodes** tab. A **Leader** or **Follower** badge next to each node name shows its role.
 
 ### Open the dashboard or Query Analytics of a service
 

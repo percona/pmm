@@ -31,23 +31,34 @@ export const findActiveNavItem = (
 };
 
 export const isActive = (item: NavItem, pathname: string): boolean => {
-  if (item.type === 'menu-divider' || item.type === 'menu-text' || !item.url) {
+  if (item.type === 'menu-text' || item.type === 'menu-section' || !item.url) {
     return false;
   }
 
-  const exactMatch = matchesUrl(pathname, item.url);
+  // By path alone: a link can carry query params, such as PMM HA's namespace.
+  const [url] = item.url.split('?');
+  const exactMatch = matchesUrl(pathname, url);
   const additionalMatch = item?.matches?.some((match) =>
-    matchesUrl(pathname, item.url!, match)
+    matchesUrl(pathname, url, match)
   );
 
   return Boolean(exactMatch || additionalMatch);
 };
 
+// Grafana swaps a dashboard link's slug, or adds a missing one, for one made
+// from the dashboard's title, so a dashboard matches by its UID alone.
+const DASHBOARD_PATH = /^(.*\/d\/[^/]+)(?:\/[^/]*)?$/;
+
 const matchesUrl = (pathname: string, url: string, match?: string) => {
   const path = normalizePath(url);
 
   if (!match) {
-    return !!matchPath({ path, end: true }, pathname);
+    const dashboard = path.match(DASHBOARD_PATH)?.[1];
+
+    return !!matchPath(
+      { path: dashboard ? `${dashboard}/*` : path, end: true },
+      pathname
+    );
   }
 
   if (match === '*') {
