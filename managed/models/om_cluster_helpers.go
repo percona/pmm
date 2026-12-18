@@ -30,6 +30,34 @@ type ServiceCluster struct {
 	Kind      OmClusterKind
 }
 
+// NodeIDsInRemovingClusters returns the node IDs whose managed cluster is being uninstalled, so the
+// inventory read can mark a node as uninstalling for the whole teardown, even after its service is gone.
+func NodeIDsInRemovingClusters(q *reform.Querier) (map[string]bool, error) {
+	clusterStructs, err := q.SelectAllFrom(OmClusterTable, "WHERE status = $1 AND removed_at IS NULL", OmClusterRemoving)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list removing clusters: %w", err)
+	}
+	if len(clusterStructs) == 0 {
+		return map[string]bool{}, nil
+	}
+	removing := make(map[string]bool, len(clusterStructs))
+	for _, s := range clusterStructs {
+		removing[s.(*OmCluster).ID] = true //nolint:forcetypeassert
+	}
+	memberStructs, err := q.SelectAllFrom(OmClusterMemberTable, "WHERE node_id IS NOT NULL AND removed_at IS NULL")
+	if err != nil {
+		return nil, fmt.Errorf("failed to list cluster members: %w", err)
+	}
+	nodes := make(map[string]bool)
+	for _, s := range memberStructs {
+		member := s.(*OmClusterMember) //nolint:forcetypeassert
+		if member.NodeID != nil && removing[member.ClusterID] {
+			nodes[*member.NodeID] = true
+		}
+	}
+	return nodes, nil
+}
+
 // ServiceClustersByServiceID maps each live cluster member's service ID to its owning live
 // cluster, so an inventory read can tell which managed cluster a service is part of.
 func ServiceClustersByServiceID(q *reform.Querier) (map[string]ServiceCluster, error) {

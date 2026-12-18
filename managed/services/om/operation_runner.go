@@ -43,6 +43,7 @@ type Runner struct {
 	checks    CheckProvider
 	executors StepExecutorProvider
 	scans     ScanRequester
+	effects   OperationEffects
 	ha        haChecker
 	who       string
 	interval  time.Duration
@@ -53,7 +54,7 @@ type Runner struct {
 // lease; WithLeader and WithTiming adjust the leadership gate and the cadence.
 func NewRunner(
 	db *reform.DB, l *logrus.Entry, registry *OperationRegistry,
-	checks CheckProvider, executors StepExecutorProvider, scans ScanRequester,
+	checks CheckProvider, executors StepExecutorProvider, scans ScanRequester, effects OperationEffects,
 ) *Runner {
 	return &Runner{
 		db:        db,
@@ -62,6 +63,7 @@ func NewRunner(
 		checks:    checks,
 		executors: executors,
 		scans:     scans,
+		effects:   effects,
 		who:       defaultLeaseHolder(),
 		interval:  defaultRunnerInterval,
 		leaseTTL:  defaultRunnerLeaseTTL,
@@ -203,6 +205,9 @@ func (r *Runner) driveOneRunning(ctx context.Context, op *models.OmOperation, ep
 			return
 		}
 		if outcome != RunStepSucceeded {
+			if outcome == RunOperationSucceeded && kind.AfterSucceeded != nil && r.effects != nil {
+				kind.AfterSucceeded(ctx, op, r.effects)
+			}
 			log.WithField("outcome", string(outcome)).Debug("paused running operation")
 			return
 		}

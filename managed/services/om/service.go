@@ -81,6 +81,9 @@ type Service struct {
 	// operationRunner drives registered operation kinds on a cadence; nil leaves the driver off.
 	operationRunner *Runner
 
+	// uninstallFactReader reads a member's live facts for ConfirmUninstallLivePlan; nil leaves the driver off.
+	uninstallFactReader factObservationReader
+
 	// tick overrides refreshInterval; only tests set it.
 	tick time.Duration
 
@@ -215,16 +218,23 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the install operation kind")
 		return s
 	}
+	err = s.operationRegistry.Register(UninstallKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the uninstall operation kind")
+		return s
+	}
 	client := newExtensionsClient(extensionsURL, token)
 	l := s.l.WithField("component", "om-operations")
 	checks := newFactCheckProvider(newFactReader(client))
 	s.checks = checks
 	requester := newInventoryScanRequester(s.db, l, client)
-	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, l: s.l}
+	forgetter := inventoryForgetter{app: client.app(probeAppModule)}
+	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
-		checks, executors, requester,
+		checks, executors, requester, s,
 	).WithLeader(s.ha, "")
+	s.uninstallFactReader = newFactReader(client)
 	return s
 }
 

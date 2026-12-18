@@ -84,31 +84,30 @@ func TestHealthCheckRulesMatchTheProto(t *testing.T) {
 	}
 }
 
-// TestOmSettingsAuthDefaultDeny requires every OmService settings method to resolve to admin unless
-// it is the one viewer-readable method, so a new one cannot silently widen access.
-func TestOmSettingsAuthDefaultDeny(t *testing.T) {
+// TestOmServiceAuthDefaultDeny requires every mutating OmService method to resolve to admin, so a new
+// operation cannot silently reach a viewer; read methods (Get/List) are left to the resolver's own rules.
+func TestOmServiceAuthDefaultDeny(t *testing.T) {
 	t.Parallel()
 
 	service := omv1.File_om_v1_om_proto.Services().ByName("OmService")
 	require.NotNil(t, service, "OmService is missing from the descriptor")
 
-	readAllowlist := map[string]struct{}{"GetSettings": {}}
+	// TriggerTopologyCollection only recomputes from data PMM already holds, so it stays viewer.
+	deliberateViewer := map[string]struct{}{"TriggerTopologyCollection": {}}
 	methods := service.Methods()
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		if !strings.Contains(name, "Setting") {
+		if strings.HasPrefix(name, "Get") || strings.HasPrefix(name, "List") {
+			continue
+		}
+		if _, ok := deliberateViewer[name]; ok {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			got, _ := resolveRule(http.MethodPost, "/om.v1.OmService/"+name, logrus.WithField("test", t.Name()))
-			_, isRead := readAllowlist[name]
-			if isRead {
-				assert.Equal(t, viewer, got)
-			} else {
-				assert.Equal(t, admin, got)
-			}
+			assert.Equal(t, admin, got, "a mutating OmService method must require admin")
 		})
 	}
 }
@@ -283,6 +282,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/v1/om/inventory/hosts:bootstrap", admin},
 		{http.MethodPost, "/v1/om/inventory/bootstrap-runs/run-1:cancel", admin},
 		{http.MethodGet, "/v1/om/inventory/bootstrap-runs/run-1", viewer},
+		// Uninstall is a cluster-scoped colon verb; the destructive trigger is admin.
+		{http.MethodPost, "/v1/om/clusters/cluster-1:uninstall", admin},
 		// Collection only recomputes from data PMM already holds, so it stays viewer.
 		{http.MethodPost, "/v1/om/topology/runs:collect", viewer},
 
@@ -297,6 +298,7 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/TriggerHostBootstrap", admin},
 		{http.MethodPost, "/om.v1.OmService/CancelBootstrapRun", admin},
 		{http.MethodPost, "/om.v1.OmService/GetBootstrapRun", viewer},
+		{http.MethodPost, "/om.v1.OmService/TriggerUninstall", admin},
 
 		// Actions: pt-summary on a node needs editor; QAN's actions and reading results stay viewer.
 		{http.MethodPost, "/v1/actions:startNodeAction", editor},
