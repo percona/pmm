@@ -169,7 +169,7 @@ All nodes in one install must run the same OS, because PMM doesn't start an inst
 
 #### Reduce security exposure
 
-Starting with PMM 3.13.0, PMM starts `mongod` on every node with authentication and the keyfile on from its first start. It forms the replica set and creates the users from one node, connecting to that node's `mongod` over `127.0.0.1` only.
+Starting with PMM 3.13.0, every `mongod` that PMM starts on the configuration the install writes runs with authentication and the keyfile on. PMM forms the replica set and creates the users from one node, connecting to that node's `mongod` over `127.0.0.1` only.
 
 To reduce the exposure further:
 
