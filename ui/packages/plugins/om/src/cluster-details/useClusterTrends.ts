@@ -33,11 +33,10 @@ import { metricsState, useMetricsScope } from './useMetricsScope';
 
 const HISTORY_FROM = `now-${HISTORY_DAYS}d`;
 
-/** The cluster's last 7 days of oplog window and lag, and its last hour's workload. */
-export const useClusterTrends = (cluster: OmClusterRow) => {
+/** The cluster's last 7 days of oplog window and lag. */
+export const useClusterHistory = (cluster: OmClusterRow) => {
   const scope = useMetricsScope(cluster);
   const { serviceIds, uid, enabled } = scope;
-
   const history = useQuery({
     queryKey: ['om', 'cluster-metrics', 'history', uid, serviceIds],
     queryFn: async () =>
@@ -51,6 +50,14 @@ export const useClusterTrends = (cluster: OmClusterRow) => {
     staleTime: SLOW_REFRESH_MS,
     refetchInterval: SLOW_REFRESH_MS,
   });
+  return { ...metricsState(scope, history), fetchedAt: history.dataUpdatedAt };
+};
+
+/** The cluster's last 7 days of oplog window and lag, and its last hour's workload. */
+export const useClusterTrends = (cluster: OmClusterRow) => {
+  const scope = useMetricsScope(cluster);
+  const { serviceIds, uid, enabled } = scope;
+  const history = useClusterHistory(cluster);
   const workload = useQuery({
     queryKey: ['om', 'cluster-metrics', 'workload', uid, serviceIds],
     queryFn: async () =>
@@ -60,11 +67,5 @@ export const useClusterTrends = (cluster: OmClusterRow) => {
     refetchInterval: SLOW_REFRESH_MS,
   });
 
-  return {
-    history: {
-      ...metricsState(scope, history),
-      fetchedAt: history.dataUpdatedAt,
-    },
-    workload: metricsState(scope, workload),
-  };
+  return { history, workload: metricsState(scope, workload) };
 };

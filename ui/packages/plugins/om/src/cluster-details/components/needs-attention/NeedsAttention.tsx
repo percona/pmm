@@ -125,7 +125,10 @@ export const NeedsAttention = ({
   events: ClusterEvent[];
   recommendations: {
     data: Recommendation[];
+    /** Checks whose newest result says they could not run. */
+    notRun: number;
     isPending: boolean;
+    /** The reader's role may not read advisor results. */
     forbidden: boolean;
     error?: Error | null;
   };
@@ -142,9 +145,7 @@ export const NeedsAttention = ({
         display: 'grid',
         gap: 3,
         gridTemplateColumns: '1fr',
-        ...(!recommendations.forbidden && {
-          [theme.containerQueries.up('sm')]: { gridTemplateColumns: '1fr 1fr' },
-        }),
+        [theme.containerQueries.up('sm')]: { gridTemplateColumns: '1fr 1fr' },
       })}
     >
       <Stack gap={3}>
@@ -223,49 +224,57 @@ export const NeedsAttention = ({
           )}
         </Section>
       </Stack>
-      {!recommendations.forbidden && (
-        <Section
-          title={attention.recommendations}
-          count={
-            recommendations.isPending ? undefined : recommendations.data.length
-          }
-          link={{ label: attention.allRecommendations, to: ADVISORS_PAGE }}
-        >
-          {recommendations.isPending ? (
-            <Skeleton />
-          ) : recommendations.error ? (
-            <OmError
-              placement="item"
-              title={attention.recommendationsError}
-              messages={recommendations.error.message}
-            />
-          ) : recommendations.data.length ? (
-            recommendations.data.slice(0, SHOWN).map((recommendation) => (
-              <Item
-                key={recommendation.id}
-                icon={<LightbulbOutlinedIcon fontSize="small" />}
-                title={recommendation.title}
-              >
-                {recommendation.entity} · {recommendation.description}
-                {recommendation.readMoreUrl && (
-                  <Box>
-                    <Link
-                      href={recommendation.readMoreUrl}
-                      target="_blank"
-                      rel="noopener"
-                      underline="hover"
-                    >
-                      {attention.readMore}
-                    </Link>
-                  </Box>
-                )}
-              </Item>
-            ))
-          ) : (
-            <Empty>{attention.noRecommendations}</Empty>
-          )}
-        </Section>
-      )}
+      <Section
+        title={attention.recommendations}
+        count={
+          recommendations.isPending || recommendations.forbidden
+            ? undefined
+            : recommendations.data.length
+        }
+        link={
+          recommendations.forbidden
+            ? undefined
+            : { label: attention.allRecommendations, to: ADVISORS_PAGE }
+        }
+      >
+        {recommendations.forbidden ? (
+          <Empty>{attention.recommendationsForbidden}</Empty>
+        ) : recommendations.isPending ? (
+          <Skeleton />
+        ) : recommendations.error ? (
+          <OmError
+            placement="item"
+            title={attention.recommendationsError}
+            messages={recommendations.error.message}
+          />
+        ) : recommendations.data.length ? (
+          recommendations.data.slice(0, SHOWN).map((recommendation) => (
+            <Item
+              key={recommendation.id}
+              icon={<LightbulbOutlinedIcon fontSize="small" />}
+              title={recommendation.title}
+            >
+              {recommendation.entity} · {recommendation.description}
+              {recommendation.readMoreUrl && (
+                <Box>
+                  <Link
+                    href={recommendation.readMoreUrl}
+                    target="_blank"
+                    rel="noopener"
+                    underline="hover"
+                  >
+                    {attention.readMore}
+                  </Link>
+                </Box>
+              )}
+            </Item>
+          ))
+        ) : recommendations.notRun > 0 ? (
+          <Empty>{attention.checksNotRun(recommendations.notRun)}</Empty>
+        ) : (
+          <Empty>{attention.noRecommendations}</Empty>
+        )}
+      </Section>
     </Box>
   </Paper>
 );

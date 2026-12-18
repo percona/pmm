@@ -25,6 +25,7 @@ import {
 } from '../../tests/fixtures';
 import {
   type AdvisorInsight,
+  checksNotRun,
   clusterAlerts,
   currentRecommendations,
   restartPendingFindings,
@@ -84,6 +85,31 @@ describe('clusterAlerts', () => {
       ['Oplog window below target', 'critical', 'reporting'],
       ['Lag', 'warning', 'reporting'],
     ]);
+  });
+});
+
+describe('checksNotRun', () => {
+  it('counts checks whose newest result could not run', () => {
+    expect(
+      checksNotRun([
+        insight({
+          id: 'old-error',
+          status: 'ADVISOR_CHECK_RESULT_STATUS_ERROR',
+          checked_at: '2026-11-29T10:00:00Z',
+        }),
+        insight({ id: 'new-ok', status: 'ADVISOR_CHECK_RESULT_STATUS_OK' }),
+        insight({
+          id: 'error',
+          check_name: 'mongodb_xfs_ftype',
+          status: 'ADVISOR_CHECK_RESULT_STATUS_ERROR',
+        }),
+        insight({
+          id: 'not-run',
+          check_name: 'mongodb_swap',
+          status: 'ADVISOR_CHECK_RESULT_STATUS_NOT_RUN',
+        }),
+      ])
+    ).toBe(2);
   });
 });
 

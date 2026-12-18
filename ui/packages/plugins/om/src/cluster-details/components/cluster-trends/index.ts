@@ -16,3 +16,4 @@
  */
 
 export { ClusterTrends } from './ClusterTrends';
+export { ShardedTrends } from './ShardedTrends';

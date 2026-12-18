@@ -17,7 +17,6 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -28,14 +27,11 @@ import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { Chip } from '@percona/peak-ui';
 import { OmBreadcrumbs } from '../../../components/OmBreadcrumbs';
-import { CLUSTER_TYPE_LABEL } from '../../../constants';
+import { CLUSTER_TYPE_LABEL, clusterPath } from '../../../constants';
 import { ClusterHealthBadge } from '../../../fleet-clusters-tab/components/cluster-health-badge';
 import { TYPE_ICON } from '../../../fleet-clusters-tab/components/cluster-type-cell/ClusterTypeCell.constants';
 import { ClusterVersionCell } from '../../../fleet-clusters-tab/components/cluster-version-cell';
-import {
-  clusterDisplayName,
-  environmentLabel,
-} from '../../../fleet-clusters-tab/FleetClustersTab.utils';
+import { environmentLabel } from '../../../fleet-clusters-tab/FleetClustersTab.utils';
 import type { OmClusterRow } from '../../../types';
 import { useOmBase } from '../../../useOmBase';
 import { Messages } from '../../ClusterDetails.messages';
@@ -43,33 +39,13 @@ import type { ClusterMetrics } from '../../ClusterDetails.types';
 import {
   buildConnectionString,
   clusterDashboardPath,
+  detailsTitle,
   shardCount,
   singleReplicaSet,
 } from '../../ClusterDetails.utils';
-import { ClusterSwitcher } from '../cluster-switcher';
+import { ClusterSwitcher, ReplicaSetSwitcher } from '../cluster-switcher';
 import { ConnectionStringField } from '../connection-string-field';
-
-/** An icon and its text inside a chip; peak-ui chips take no leading icon of their own. */
-const ChipPart = ({
-  icon,
-  label,
-}: {
-  icon: ReactElement;
-  label: ReactNode;
-}) => (
-  <Box
-    component="span"
-    sx={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 0.5,
-      '& .MuiSvgIcon-root': { fontSize: 16, color: 'text.secondary' },
-    }}
-  >
-    {icon}
-    {label}
-  </Box>
-);
+import { IconLabel } from '../icon-label';
 
 const HeaderChip = ({
   icon,
@@ -83,7 +59,7 @@ const HeaderChip = ({
   <Chip
     size="small"
     variant="outlined"
-    label={icon ? <ChipPart icon={icon} label={label} /> : label}
+    label={icon ? <IconLabel icon={icon} label={label} /> : label}
     title={title}
   />
 );
@@ -91,11 +67,18 @@ const HeaderChip = ({
 export const ClusterHeader = ({
   cluster,
   clusters,
+  parent,
+  title,
   metrics,
+  aside,
 }: {
   cluster: OmClusterRow;
   clusters: OmClusterRow[];
+  parent?: OmClusterRow;
+  title: string;
   metrics?: ClusterMetrics;
+  /** Shown after the chips, or on a row of its own when both do not fit. */
+  aside?: ReactNode;
 }) => {
   const base = useOmBase();
   const replicaSet = singleReplicaSet(cluster);
@@ -105,10 +88,20 @@ export const ClusterHeader = ({
 
   return (
     <Stack gap={1.5}>
-      <OmBreadcrumbs
-        parent={{ label: Messages.fleet, to: base }}
-        current={<ClusterSwitcher current={cluster} clusters={clusters} />}
-      />
+      {parent ? (
+        <OmBreadcrumbs
+          parents={[
+            { label: Messages.fleet, to: base },
+            { label: detailsTitle(parent), to: clusterPath(base, parent.id) },
+          ]}
+          current={<ReplicaSetSwitcher cluster={parent} current={title} />}
+        />
+      ) : (
+        <OmBreadcrumbs
+          parents={[{ label: Messages.fleet, to: base }]}
+          current={<ClusterSwitcher current={cluster} clusters={clusters} />}
+        />
+      )}
       <Stack
         direction={{ xs: 'column', md: 'row' }}
         justifyContent="space-between"
@@ -117,7 +110,7 @@ export const ClusterHeader = ({
       >
         <Stack direction="row" alignItems="center" gap={1.5} flexWrap="wrap">
           <Typography variant="h4" component="h1">
-            {clusterDisplayName(cluster)}
+            {title}
           </Typography>
           <ClusterHealthBadge health={cluster.health} />
         </Stack>
@@ -133,58 +126,68 @@ export const ClusterHeader = ({
       </Stack>
       <Stack
         direction="row"
-        gap={1}
+        alignItems="center"
+        columnGap={2}
+        rowGap={1}
         flexWrap="wrap"
-        data-testid="om-cluster-chips"
       >
-        {typeLabel && (
+        <Stack
+          direction="row"
+          gap={1}
+          flexWrap="wrap"
+          sx={{ flexGrow: 1 }}
+          data-testid="om-cluster-chips"
+        >
+          {typeLabel && (
+            <HeaderChip
+              icon={TYPE_ICON[cluster.type]}
+              label={
+                replicaSet ? (
+                  <Stack direction="row" gap={1.5} component="span">
+                    <span>{typeLabel}</span>
+                    <IconLabel icon={<HubOutlinedIcon />} label={replicaSet} />
+                  </Stack>
+                ) : (
+                  typeLabel
+                )
+              }
+              title={replicaSet ? Messages.header.replicaSet : undefined}
+            />
+          )}
           <HeaderChip
-            icon={TYPE_ICON[cluster.type]}
             label={
-              replicaSet ? (
+              cluster.type === 'CLUSTER_TYPE_SHARDED' ? (
                 <Stack direction="row" gap={1.5} component="span">
-                  <span>{typeLabel}</span>
-                  <ChipPart icon={<HubOutlinedIcon />} label={replicaSet} />
+                  <IconLabel
+                    icon={<StorageOutlinedIcon />}
+                    label={Messages.header.shards(shardCount(cluster))}
+                  />
+                  <IconLabel icon={<DnsOutlinedIcon />} label={members} />
                 </Stack>
               ) : (
-                typeLabel
+                members
               )
             }
-            title={replicaSet ? Messages.header.replicaSet : undefined}
           />
-        )}
-        <HeaderChip
-          label={
-            cluster.type === 'CLUSTER_TYPE_SHARDED' ? (
-              <Stack direction="row" gap={1.5} component="span">
-                <ChipPart
-                  icon={<StorageOutlinedIcon />}
-                  label={Messages.header.shards(shardCount(cluster))}
-                />
-                <ChipPart icon={<DnsOutlinedIcon />} label={members} />
-              </Stack>
-            ) : (
-              members
-            )
-          }
-        />
-        {cluster.versions.length > 0 && (
-          <HeaderChip label={<ClusterVersionCell cluster={cluster} />} />
-        )}
-        {metrics?.fcv !== undefined && (
-          <HeaderChip label={Messages.header.fcv(metrics.fcv.toFixed(1))} />
-        )}
-        <HeaderChip
-          label={environmentLabel(cluster)}
-          title={Messages.header.environment}
-        />
-        {metrics?.region && (
+          {cluster.versions.length > 0 && (
+            <HeaderChip label={<ClusterVersionCell cluster={cluster} />} />
+          )}
+          {metrics?.fcv !== undefined && (
+            <HeaderChip label={Messages.header.fcv(metrics.fcv.toFixed(1))} />
+          )}
           <HeaderChip
-            icon={<LocationOnOutlinedIcon fontSize="small" />}
-            label={metrics.region}
-            title={Messages.header.region}
+            label={environmentLabel(cluster)}
+            title={Messages.header.environment}
           />
-        )}
+          {metrics?.region && (
+            <HeaderChip
+              icon={<LocationOnOutlinedIcon fontSize="small" />}
+              label={metrics.region}
+              title={Messages.header.region}
+            />
+          )}
+        </Stack>
+        {aside}
       </Stack>
       {connectionString && <ConnectionStringField value={connectionString} />}
     </Stack>

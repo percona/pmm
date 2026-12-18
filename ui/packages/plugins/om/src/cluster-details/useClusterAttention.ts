@@ -17,12 +17,14 @@
 
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
+import { useAuth } from '@pmm-extensions/api';
 import { useOmFiringAlerts } from '../alertHooks';
 import { OmApiError, fetchJson } from '../api';
 import { periodSince } from '../inventory';
 import type { OmClusterRow } from '../types';
 import {
   type AdvisorInsight,
+  checksNotRun,
   clusterAlerts,
   currentRecommendations,
 } from './ClusterDetails.attention';
@@ -62,26 +64,38 @@ const combineInsights = (
   }[]
 ) => {
   const error = results.find((result) => result.error)?.error;
+  const insights = results.flatMap((result) => result.data ?? []);
   return {
-    data: currentRecommendations(
-      results.flatMap((result) => result.data ?? [])
-    ),
+    data: currentRecommendations(insights),
+    notRun: checksNotRun(insights),
     isPending: results.some((result) => result.isPending),
     forbidden: error instanceof OmApiError && error.status === 403,
     error,
   };
 };
 
+const FORBIDDEN = {
+  data: [],
+  notRun: 0,
+  isPending: false,
+  forbidden: true,
+  error: undefined,
+};
+
 /**
- * Failed advisor checks on the cluster's members. Advisors need the Editor role,
- * so for a Viewer this is `forbidden` rather than an error.
+ * Failed advisor checks on the cluster's members. Advisors need the Editor role, so a
+ * Viewer gets `forbidden` without asking, as does anyone the server refuses.
  */
-export const useClusterRecommendations = (cluster: OmClusterRow) =>
-  useQueries({
+export const useClusterRecommendations = (cluster: OmClusterRow) => {
+  const { isEditor } = useAuth();
+  const recommendations = useQueries({
     queries: memberServiceIds(cluster.services).map((serviceId) => ({
       queryKey: ['om', 'advisor-insights', serviceId],
       queryFn: () => fetchInsights(serviceId),
       refetchInterval: INSIGHTS_REFRESH_MS,
+      enabled: isEditor,
     })),
     combine: combineInsights,
   });
+  return isEditor ? recommendations : FORBIDDEN;
+};

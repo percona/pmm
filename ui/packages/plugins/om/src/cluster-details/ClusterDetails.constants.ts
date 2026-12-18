@@ -20,6 +20,7 @@ import type { MemberRole } from './ClusterDetails.types';
 export const CLUSTER_DASHBOARD = {
   replicaSet: '/graph/d/mongodb-replicaset-summary/mongodb-replset-summary',
   sharded: '/graph/d/mongodb-cluster-summary/mongodb-sharded-cluster-summary',
+  router: '/graph/d/mongodb-router-summary/mongodb-router-summary',
 };
 
 export const SECONDS_PER_HOUR = 60 * 60;
@@ -51,7 +52,62 @@ export const MEMBERS_TABLE_NAME = 'om-cluster-members';
 
 export const MEMBERS_VIEW_PARAM = 'members.view';
 
+/** A replica set pages its members; a sharded cluster pages whole groups, so none is split. */
+export const MEMBERS_PAGE_SIZES = {
+  members: [10, 25, 50],
+  groups: [5, 10, 25],
+};
+
 export const MEMBERS_URL_STATE = {
   paramPrefix: 'members',
-  sync: { pagination: false, filters: false, globalFilter: false },
+  sync: { filters: false, globalFilter: false },
+  defaults: {
+    pagination: { pageIndex: 0, pageSize: MEMBERS_PAGE_SIZES.members[0] },
+  },
 };
+
+export const MEMBER_GROUPS_URL_STATE = {
+  ...MEMBERS_URL_STATE,
+  defaults: {
+    pagination: { pageIndex: 0, pageSize: MEMBERS_PAGE_SIZES.groups[0] },
+  },
+};
+
+export const SHARD_BALANCE_TABLE_NAME = 'om-shard-balance-table';
+
+/** Five shards a page keeps the section about as tall as Workload beside it. */
+export const SHARD_BALANCE_PAGE_SIZES = [5, 10, 25];
+
+export const SHARD_BALANCE_URL_STATE = {
+  paramPrefix: 'shards',
+  sync: { filters: false, globalFilter: false },
+  defaults: {
+    pagination: { pageIndex: 0, pageSize: SHARD_BALANCE_PAGE_SIZES[0] },
+  },
+};
+
+/** For the sharded readings that move by the minute, and the Workload chart's shortest refresh. */
+export const SHARDED_REFRESH_MS = 60_000;
+
+/** A shard is hot when it takes the largest share of a load, this many times its share of the data… */
+export const HOT_SHARD_RATIO = 1.5;
+/** …and at least this far above it, so that small shards don't trip the ratio alone. */
+export const HOT_SHARD_MIN_EXCESS = 0.15;
+
+export const WRITE_LATENCY_THRESHOLD_MS = 30;
+
+/** The Workload chart's periods, in seconds, each drawn in about 120 points. */
+export const WORKLOAD_RANGES = {
+  '1h': 60 * 60,
+  '6h': 6 * 60 * 60,
+  '24h': 24 * 60 * 60,
+};
+
+export type WorkloadRangeId = keyof typeof WORKLOAD_RANGES;
+
+export const DEFAULT_WORKLOAD_RANGE: WorkloadRangeId = '6h';
+
+export const WORKLOAD_POINTS = 120;
+
+/** Rates need at least two scrapes in their window, whatever the step. */
+export const MIN_RATE_WINDOW_SECONDS = 120;

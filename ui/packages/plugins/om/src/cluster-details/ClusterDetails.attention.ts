@@ -122,10 +122,8 @@ const checkedAt = (insight: AdvisorInsight) => {
   return Number.isNaN(time) ? -Infinity : time;
 };
 
-/** Each check's newest result per service, kept only where it failed. */
-export const currentRecommendations = (
-  insights: AdvisorInsight[]
-): Recommendation[] => {
+/** Each check's newest result per service. */
+const newestResults = (insights: AdvisorInsight[]) => {
   const newest = new Map<string, AdvisorInsight>();
   for (const insight of insights) {
     const key = `${insight.service_id}\0${insight.check_name}`;
@@ -134,7 +132,22 @@ export const currentRecommendations = (
       newest.set(key, insight);
     }
   }
-  return [...newest.values()]
+  return [...newest.values()];
+};
+
+/** How many checks' newest result says they could not run, as when a member's agent was offline. */
+export const checksNotRun = (insights: AdvisorInsight[]) =>
+  newestResults(insights).filter(
+    (insight) =>
+      insight.status === 'ADVISOR_CHECK_RESULT_STATUS_ERROR' ||
+      insight.status === 'ADVISOR_CHECK_RESULT_STATUS_NOT_RUN'
+  ).length;
+
+/** Each check's newest result per service, kept only where it failed. */
+export const currentRecommendations = (
+  insights: AdvisorInsight[]
+): Recommendation[] =>
+  newestResults(insights)
     .filter(
       (insight) => insight.status === 'ADVISOR_CHECK_RESULT_STATUS_FAILED'
     )
@@ -147,7 +160,6 @@ export const currentRecommendations = (
       readMoreUrl: insight.read_more_url || undefined,
     }))
     .sort(bySeverity);
-};
 
 /** Running members whose installed MongoDB is not the one running, until they restart. */
 export const restartPendingFindings = (

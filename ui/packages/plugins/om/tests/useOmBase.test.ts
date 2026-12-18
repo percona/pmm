@@ -60,6 +60,12 @@ describe('omBase', () => {
     expect(omBase(`${MOUNT}/clusters/3f2a9c01d4e5b678`)).toBe(MOUNT);
   });
 
+  it('strips a sharded cluster’s replica set page', () => {
+    expect(omBase(`${MOUNT}/clusters/3f2a9c01d4e5b678/shards/rs-a`)).toBe(
+      MOUNT
+    );
+  });
+
   it('does not care where the shell mounts the plugin', () => {
     expect(omBase(`/somewhere/else/${OM_ROUTE_NODES}`)).toBe('/somewhere/else');
   });

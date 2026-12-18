@@ -23,6 +23,7 @@ import {
   OM_ROUTE_INSTALL,
   OM_ROUTE_NODES,
   OM_ROUTE_SETTINGS,
+  OM_ROUTE_SHARD,
 } from './constants';
 
 /**
@@ -37,6 +38,7 @@ const CHILD_PATTERNS = [
   // Longest first: `nodes/install` has to strip before `nodes` gets a chance, or the
   // base comes back one segment too long on the install wizard.
   OM_ROUTE_INSTALL,
+  OM_ROUTE_SHARD,
   OM_ROUTE_CLUSTER,
   OM_ROUTE_NODES,
   OM_ROUTE_AUTOMATIONS,

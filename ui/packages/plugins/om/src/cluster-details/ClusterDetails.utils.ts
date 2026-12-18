@@ -17,6 +17,7 @@
 
 import { memberHost } from '../cluster-events';
 import { serviceDashboardPath } from '../components/ServiceLink';
+import { clusterDisplayName } from '../fleet-clusters-tab/FleetClustersTab.utils';
 import { isArbiter, isRouter } from '../topology';
 import type { OmClusterRow, OmService } from '../types';
 import {
@@ -30,6 +31,7 @@ import type {
   MemberMetrics,
   MemberRole,
   MetricsStatus,
+  ShardedMetrics,
 } from './ClusterDetails.types';
 
 /** A replica set's name; null for any other type, or when its members disagree. */
@@ -43,14 +45,69 @@ export const singleReplicaSet = (cluster: OmClusterRow): string | null => {
   return names.size === 1 ? ([...names][0] ?? null) : null;
 };
 
+/** What the page is called: the cluster's name, or the replica set's when it is one of `parent`'s. */
+export const detailsTitle = (cluster: OmClusterRow, parent?: OmClusterRow) =>
+  (parent && singleReplicaSet(cluster)) || clusterDisplayName(cluster);
+
 /** The shard a member belongs to; null for a router or a config server. */
 const shardName = (service: OmService) =>
   isRouter(service) || service.process_role === 'PROCESS_ROLE_CONFIGSVR'
     ? null
     : service.replication_set || null;
 
-export const shardCount = (cluster: OmClusterRow) =>
-  new Set(cluster.services.map(shardName).filter(Boolean)).size;
+/** The cluster's shards by replica set name, in name order. */
+export const shardNames = (cluster: OmClusterRow) =>
+  [
+    ...new Set(
+      cluster.services.map(shardName).filter((name): name is string => !!name)
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+
+export const shardCount = (cluster: OmClusterRow) => shardNames(cluster).length;
+
+/** A sharded cluster's replica sets: its shards in name order, then its config servers. */
+export const replicaSetNames = (cluster: OmClusterRow) => [
+  ...shardNames(cluster),
+  ...new Set(
+    cluster.services
+      .filter((service) => service.process_role === 'PROCESS_ROLE_CONFIGSVR')
+      .map((service) => service.replication_set)
+      .filter((name): name is string => !!name)
+  ),
+];
+
+/** The replica set a member belongs to, which for a sharded cluster names its shard. */
+export const memberReplicaSet = (service: OmService) =>
+  isRouter(service) ? undefined : service.replication_set || undefined;
+
+/** The dashboards' environment, cluster and, when given, replica set variables. */
+const dashboardParams = (cluster: OmClusterRow, replicaSet?: string | null) => {
+  const params = new URLSearchParams();
+  if (cluster.env_name) {
+    params.set('var-environment', cluster.env_name);
+  }
+  if (cluster.cluster_name) {
+    params.set('var-cluster', cluster.cluster_name);
+  }
+  if (replicaSet) {
+    params.set('var-rs_nm', replicaSet);
+  }
+  return params.toString();
+};
+
+/** A member's PMM dashboard: Router Summary for a router, Instance Summary for any other. */
+export const memberDashboardPath = (
+  cluster: OmClusterRow,
+  service: OmService
+): string => {
+  if (!isRouter(service)) {
+    return serviceDashboardPath(service.service_name);
+  }
+  // Router Summary has no "All" environment or cluster, so both must be set.
+  const params = new URLSearchParams(dashboardParams(cluster));
+  params.set('var-service_name', service.service_name);
+  return `${CLUSTER_DASHBOARD.router}?${params.toString()}`;
+};
 
 /** The members' seed list; credentials and TLS options are left to the reader. */
 export const buildConnectionString = (cluster: OmClusterRow): string | null => {
@@ -80,18 +137,7 @@ export const clusterDashboardPath = (cluster: OmClusterRow): string => {
     cluster.type === 'CLUSTER_TYPE_SHARDED'
       ? CLUSTER_DASHBOARD.sharded
       : CLUSTER_DASHBOARD.replicaSet;
-  const params = new URLSearchParams();
-  if (cluster.env_name) {
-    params.set('var-environment', cluster.env_name);
-  }
-  if (cluster.cluster_name) {
-    params.set('var-cluster', cluster.cluster_name);
-  }
-  const replicaSet = singleReplicaSet(cluster);
-  if (replicaSet) {
-    params.set('var-rs_nm', replicaSet);
-  }
-  const query = params.toString();
+  const query = dashboardParams(cluster, singleReplicaSet(cluster));
   return query ? `${dashboard}?${query}` : dashboard;
 };
 
@@ -138,18 +184,20 @@ export const memberLag = (service: OmService) =>
 export const memberGroup = (service: OmService): MemberGroup => {
   const { groups } = Messages.members;
   if (isRouter(service)) {
-    return { key: '0', label: groups.routers };
+    return { key: '0', label: groups.routers, kind: 'routers' };
   }
   if (service.process_role === 'PROCESS_ROLE_CONFIGSVR') {
     return {
       key: `1:${service.replication_set ?? ''}`,
       label: groups.configServers,
+      kind: 'config',
+      replicaSet: service.replication_set || undefined,
     };
   }
   const shard = shardName(service);
   return shard
-    ? { key: `2:${shard}`, label: shard }
-    : { key: '3', label: groups.ungrouped };
+    ? { key: `2:${shard}`, label: shard, kind: 'shard', replicaSet: shard }
+    : { key: '3', label: groups.ungrouped, kind: 'other' };
 };
 
 export const roleRank = (service: OmService) => {
@@ -204,19 +252,101 @@ export const lowestFreeDisk = (
   cluster: OmClusterRow,
   metrics: Record<string, MemberMetrics> | undefined
 ) => {
-  let min: { bytes: number; host: string; daysLeft?: number } | null = null;
+  let min: { bytes: number; service: OmService; daysLeft?: number } | null =
+    null;
   for (const service of cluster.services) {
     const reading = memberMetrics(service, metrics);
     const bytes = reading?.diskFreeBytes;
     if (bytes !== undefined && (!min || bytes < min.bytes)) {
-      min = {
-        bytes,
-        host: memberHost(service),
-        daysLeft: reading?.diskDaysLeft,
-      };
+      min = { bytes, service, daysLeft: reading?.diskDaysLeft };
     }
   }
   return min;
+};
+
+export const lowestOplogMember = (cluster: OmClusterRow) => {
+  let min: OmService | null = null;
+  for (const service of cluster.services) {
+    const seconds = service.oplog_window_seconds;
+    if (
+      seconds != null &&
+      (min?.oplog_window_seconds == null || seconds < min.oplog_window_seconds)
+    ) {
+      min = service;
+    }
+  }
+  return min;
+};
+
+/** The data-bearing member with the highest reading; routers' latency is the whole round trip. */
+export const slowestMember = (
+  cluster: OmClusterRow,
+  latencyMs: Record<string, number> | undefined
+) => {
+  let max: { ms: number; service: OmService } | null = null;
+  for (const service of cluster.services) {
+    const ms = service.service_id ? latencyMs?.[service.service_id] : undefined;
+    if (!isRouter(service) && ms !== undefined && (!max || ms > max.ms)) {
+      max = { ms, service };
+    }
+  }
+  return max;
+};
+
+/** The shard whose majority commit trails furthest, and the most any other trails. */
+export const worstMajorityLag = (
+  cluster: OmClusterRow,
+  shards: ShardedMetrics['shards'] | undefined
+) => {
+  const lags = shardNames(cluster)
+    .map((name) => ({ name, ms: shards?.[name]?.majorityLagMs }))
+    .filter((entry): entry is { name: string; ms: number } =>
+      Number.isFinite(entry.ms)
+    )
+    .sort((a, b) => b.ms - a.ms || a.name.localeCompare(b.name));
+  const [worst, next] = lags;
+  return worst ? { shard: worst.name, ms: worst.ms, othersMs: next?.ms } : null;
+};
+
+/** The router with the most client connections now, and its peak over the last 24 hours. */
+export const busiestRouter = (
+  cluster: OmClusterRow,
+  metrics: Record<string, MemberMetrics> | undefined,
+  peaks: ShardedMetrics['routerPeaks'] | undefined
+) => {
+  let max: {
+    connections: number;
+    service: OmService;
+    peak?: { connections: number; at: number };
+  } | null = null;
+  for (const service of cluster.services.filter(isRouter)) {
+    const connections = memberMetrics(service, metrics)?.connections;
+    if (
+      connections !== undefined &&
+      (!max ||
+        connections > max.connections ||
+        (connections === max.connections &&
+          memberHost(service).localeCompare(memberHost(max.service)) < 0))
+    ) {
+      max = {
+        connections,
+        service,
+        peak: service.service_id ? peaks?.[service.service_id] : undefined,
+      };
+    }
+  }
+  return max;
+};
+
+/** The page a table can show: a page index from the URL can outlive the rows it pointed into. */
+export const clampPage = (
+  pagination: { pageIndex: number; pageSize: number },
+  rowCount: number
+) => {
+  const lastPage = Math.max(0, Math.ceil(rowCount / pagination.pageSize) - 1);
+  return pagination.pageIndex > lastPage
+    ? { ...pagination, pageIndex: lastPage }
+    : pagination;
 };
 
 /** Why a reading is missing once the readings have stopped loading. */
