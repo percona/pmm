@@ -37,7 +37,6 @@ import (
 
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
-	"github.com/percona/pmm/managed/services"
 	"github.com/percona/pmm/managed/utils/envvars"
 	"github.com/percona/pmm/managed/utils/interceptors"
 	"github.com/percona/pmm/managed/utils/testdb"
@@ -533,12 +532,11 @@ func TestDefaultConfigReportsNodeTypeForVersionKeys(t *testing.T) {
 
 func TestNodeTypeListMatchesInventory(t *testing.T) {
 	var expected []string
-	for value := range inventoryv1.NodeType_name {
-		nodeType := services.ProtoToModelNodeType(inventoryv1.NodeType(value))
-		if nodeType == nil {
+	for value, name := range inventoryv1.NodeType_name {
+		if inventoryv1.NodeType(value) == inventoryv1.NodeType_NODE_TYPE_UNSPECIFIED {
 			continue
 		}
-		expected = append(expected, string(*nodeType))
+		expected = append(expected, strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(name, "NODE_TYPE_"), "_NODE")))
 	}
 	assert.ElementsMatch(t, expected, nodeTypes)
 }
