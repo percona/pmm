@@ -377,9 +377,9 @@ class KubernetesDashboardsTest(unittest.TestCase):
         els = {e['name']: e for e in row['options']['root']['elements']}
         # Engine shows its name (a label turned into a column) and opens that engine's PMM dashboards.
         self.assertEqual(els['value0']['config']['text']['field'], 'engine')
-        self.assertIn({'id': 'labelsToFields', 'options': {'mode': 'columns', 'keepLabels': ['engine', 'pmm_cdash']},
+        self.assertIn({'id': 'labelsToFields', 'options': {'mode': 'columns', 'keepLabels': ['engine', 'pmm_curl']},
                        'filter': {'id': 'byRefId', 'options': 'A'}}, row['transformations'])
-        self.assertTrue(els['click0']['links'][0]['url'].startswith('/graph/d/${__data.fields.pmm_cdash}?var-cluster=$db_cluster'))
+        self.assertEqual(els['click0']['links'][0]['url'], '${__data.fields.pmm_curl:raw}')
         pods = next(p['id'] for p in walk(d) if p.get('type') == 'table' and p.get('title') == 'Pods')
         for i in (2, 3):
             self.assertIn(f'viewPanel=panel-{pods}&', els[f'click{i}']['links'][0]['url'], i)
@@ -630,6 +630,30 @@ class KubernetesDashboardsTest(unittest.TestCase):
             self.assertEqual({l['url'] for l in pmm}, {'${__data.fields.pmm_url:raw}'}, name)
             o = next(o for o in p['fieldConfig']['overrides'] if o['matcher'] == {'id': 'byName', 'options': 'pmm_url'})
             self.assertIn({'id': 'noValue', 'value': ''}, o['properties'], name)
+
+    def test_a_cluster_not_in_pmm_has_no_pmm_link(self):
+        # Only a cluster with a pod that is a PMM service gets the pmm_curl label, so an empty URL drops the link.
+        clusters = next(p for p in load('Database_Clusters_on_Kubernetes.json')['panels'] if p.get('title') == 'Database clusters')
+        header = next(p for p in walk(load('Database_Cluster_on_Kubernetes.json')) if p.get('id') == 1)
+        for name, p in (('Database clusters', clusters), ('Database Cluster header', header)):
+            a = next(t['expr'] for t in p['targets'] if t['refId'] == 'A')
+            self.assertIn('max by (k8s_cluster_id, namespace, db_cluster, engine, pmm_curl) (label_join(label_replace(', a, name)
+            self.assertIn('and on (k8s_cluster_id, namespace, db_cluster) count by (k8s_cluster_id, namespace, db_cluster) (', a, name)
+            self.assertIn('"pmm_curl", "/graph/d/$1?var-cluster=", "pmm_cdash", "(.+)"), "pmm_curl", "", "pmm_curl", "db_cluster") '
+                          'or on (k8s_cluster_id, namespace, db_cluster) (max by', a, name)
+            urls = {l['url'] for l in walk(p) if 'in PMM' in l.get('title', '') and 'url' in l}
+            self.assertEqual(urls, {'${__data.fields.pmm_curl:raw}'}, name)
+        o = next(o for o in clusters['fieldConfig']['overrides'] if o['matcher'] == {'id': 'byName', 'options': 'pmm_curl'})
+        self.assertIn({'id': 'noValue', 'value': ''}, o['properties'])
+
+    def test_pending_pods_were_created_five_minutes_ago(self):
+        # A pod Pending for seconds has one sample in the 5m window, and min_over_time of one sample is that sample.
+        es = [e for e in exprs(load('Kubernetes_Overview.json')) if 'phase="Pending"}[5m]' in e]
+        self.assertEqual(len(es), 2)
+        for e in es:
+            self.assertEqual(e.count('phase="Pending"}[5m]) == 1 and on (k8s_cluster_id, namespace, pod) time() - kube_pod_created{'),
+                             e.count('phase="Pending"}[5m]'))
+            self.assertIn('} > 300)', e)
 
     def test_ha_restarts_survive_a_cluster_rename(self):
         # A k8sClusterId change starts a second series for the same container: counting each one counts a restart twice.
