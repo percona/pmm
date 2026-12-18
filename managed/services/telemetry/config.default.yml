@@ -84,12 +84,15 @@ telemetry:
   - id: MySQLVersion
     source: VM
     query: mysql_version_info{service_type="mysql"}
-    summary: "Detailed information about version and comment of monitored MySQL services"
+    summary: "Detailed information about version and comment of monitored MySQL services, and their registered node type"
     data:
       - metric_name: "mysql_version"
         label: "version"
       - metric_name: "mysql_version_comment"
         label: "version_comment"
+      - metric_name: "mysql_node_type"
+        label: "node_type"
+        allowed_values: &node_types ["generic", "container", "remote", "remote_rds", "remote_azure_database"]
 
   - id: MySQLPlugins
     source: VM
@@ -153,10 +156,13 @@ telemetry:
   - id: MongoDBVersion
     source: VM
     query: mongodb_version_info{service_type="mongodb"}
-    summary: "Monitored MongoDB services version"
+    summary: "Monitored MongoDB services version and registered node type"
     data:
       - metric_name: "mongodb_version"
         label: "mongodb"
+      - metric_name: "mongodb_node_type"
+        label: "node_type"
+        allowed_values: *node_types
 
   - id: MongoDBExporterMetricsGeneralStats
     source: VM
@@ -286,10 +292,13 @@ telemetry:
   - id: PostgresDBVersion
     source: VM
     query: pg_static{service_name!="pmm-server-postgresql", service_type="postgresql"}
-    summary: "Monitored PostgreSQL services version"
+    summary: "Monitored PostgreSQL services version and registered node type"
     data:
       - metric_name: "postgresql_version"
         label: "short_version"
+      - metric_name: "postgresql_node_type"
+        label: "node_type"
+        allowed_values: *node_types
 
   - id: PostgresDBInstalledExtensions
     source: VM
@@ -328,23 +337,29 @@ telemetry:
   - id: HAProxyVersion
     source: VM
     query: haproxy_process_build_info
-    summary: "Monitored HAProxy services version"
+    summary: "Monitored HAProxy services version and registered node type"
     data:
       - metric_name: "haproxy_version"
         label: "version"
+      - metric_name: "haproxy_node_type"
+        label: "node_type"
+        allowed_values: *node_types
 
   - id: ProxysqlVersion
     source: VM
     query: proxysql_info
-    summary: "Monitored ProxySQL services version"
+    summary: "Monitored ProxySQL services version and registered node type"
     data:
       - metric_name: "proxysql_version"
         label: "version"
+      - metric_name: "proxysql_node_type"
+        label: "node_type"
+        allowed_values: *node_types
     
   - id: ValkeyRedisDBVersion
     source: VM
     query: redis_instance_info
-    summary: "Monitored Valkey/Redis services version and info"
+    summary: "Monitored Valkey/Redis services version, info and registered node type"
     data:
       - metric_name: "valkey_version"
         label: "valkey_version"   
@@ -354,6 +369,50 @@ telemetry:
         label: "service_type"
       - metric_name: "valkey_redis_role"
         label: "role"
+      - metric_name: "valkey_redis_node_type"
+        label: "node_type"
+        allowed_values: *node_types
+
+  # One series per external service whose last scrape succeeded; the first branch that matches the service sets its technology.
+  - id: ExternalServices
+    source: VM
+    query: >-
+      group by (service_id, node_type, technology) (
+        (
+          label_replace(group by (service_id, node_type) (mysql_up{service_type="external"}), "technology", "mysql", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (pg_up{service_type="external"}), "technology", "postgresql", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (mongodb_up{service_type="external"}), "technology", "mongodb", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (redis_up{service_type="external"}), "technology", "valkey_redis", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (proxysql_up{service_type="external"}), "technology", "proxysql", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (haproxy_process_build_info{service_type="external"}), "technology", "haproxy", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (ClickHouseMetrics_Query{service_type="external"}), "technology", "clickhouse", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (kafka_brokers{service_type="external"}), "technology", "kafka", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (elasticsearch_exporter_build_info{service_type="external"}), "technology", "elasticsearch", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (opensearch_cluster_status{service_type="external"}), "technology", "opensearch", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (cassandra_stats{service_type="external"}), "technology", "cassandra", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (mssql_up{service_type="external"}), "technology", "sqlserver", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (oracledb_up{service_type="external"}), "technology", "oracle", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (memcached_up{service_type="external"}), "technology", "memcached", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (pgbouncer_up{service_type="external"}), "technology", "pgbouncer", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (node_exporter_build_info{service_type="external"}), "technology", "node", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (blackbox_exporter_build_info{service_type="external"}), "technology", "blackbox", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type) (jmx_exporter_build_info{service_type="external"}), "technology", "jvm", "", "")
+          or on (service_id) label_replace(group by (service_id, node_type, external_group) (up{service_type="external", external_group=~"mysql|postgresql|mongodb|valkey_redis|proxysql|haproxy|clickhouse|kafka|elasticsearch|opensearch|cassandra|sqlserver|oracle|memcached|pgbouncer|node|blackbox|jvm"}), "technology", "$1", "external_group", "(.*)")
+          or on (service_id) label_replace(group by (service_id, node_type) (up{service_type="external"}), "technology", "other", "", "")
+        )
+        and on (service_id) (up{service_type="external"} == 1)
+      )
+    summary: "Monitored external services, with their registered node type and technology"
+    transform:
+      type: JSON
+      metric: external_services
+    data:
+      - metric_name: "1"
+        label: "node_type"
+        allowed_values: *node_types
+      - metric_name: "2"
+        label: "technology"
+        allowed_values: &technologies ["mysql", "postgresql", "mongodb", "valkey_redis", "proxysql", "haproxy", "clickhouse", "kafka", "elasticsearch", "opensearch", "cassandra", "sqlserver", "oracle", "memcached", "pgbouncer", "node", "blackbox", "jvm"]
 
   #
   - id: GrafanaStatTotalUsers
