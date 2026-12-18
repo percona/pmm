@@ -39,7 +39,7 @@ export const Sparkline = ({
 
   const xkey = 'timestamp';
   const ykey = getMetricSparklineKey(metricName);
-  let appLoadPolygonChart = [...data] || [];
+  let appLoadPolygonChart = [...(data || [])];
 
   const {
     panelState: { timeZone },
@@ -88,7 +88,7 @@ export const Sparkline = ({
   const sparklineCanvas: MutableRefObject<HTMLCanvasElement | undefined> = useRef();
 
   useEffect(() => {
-    if (!sparklineCanvas.current) {
+    if (!sparklineCanvas.current || !drawData.length) {
       return;
     }
 
