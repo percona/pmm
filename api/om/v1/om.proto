@@ -999,7 +999,7 @@ message TriggerHostBootstrapResponse {
 // same way om_bootstrap's own StepRecord is (see its doc comment): none of
 // the three contexts needs a field the others don't.
 message BootstrapStep {
-  // The step's name, such as "pre_check" or "initiate_replica_set".
+  // The step's name, as PMM Extensions plans it.
   string name = 1;
   // "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
   // StepStatus values, passed through verbatim rather than re-enumerated here,

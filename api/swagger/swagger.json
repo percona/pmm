@@ -35034,7 +35034,7 @@
                                 "type": "object",
                                 "properties": {
                                   "name": {
-                                    "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                                    "description": "The step's name, as PMM Extensions plans it.",
                                     "type": "string",
                                     "x-order": 0
                                   },
@@ -35067,7 +35067,7 @@
                                 "type": "object",
                                 "properties": {
                                   "name": {
-                                    "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                                    "description": "The step's name, as PMM Extensions plans it.",
                                     "type": "string",
                                     "x-order": 0
                                   },
@@ -35100,7 +35100,7 @@
                                 "type": "object",
                                 "properties": {
                                   "name": {
-                                    "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                                    "description": "The step's name, as PMM Extensions plans it.",
                                     "type": "string",
                                     "x-order": 0
                                   },
@@ -35137,7 +35137,7 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                              "description": "The step's name, as PMM Extensions plans it.",
                               "type": "string",
                               "x-order": 0
                             },
@@ -35302,7 +35302,7 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                              "description": "The step's name, as PMM Extensions plans it.",
                               "type": "string",
                               "x-order": 0
                             },
@@ -35335,7 +35335,7 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                              "description": "The step's name, as PMM Extensions plans it.",
                               "type": "string",
                               "x-order": 0
                             },
@@ -35368,7 +35368,7 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                              "description": "The step's name, as PMM Extensions plans it.",
                               "type": "string",
                               "x-order": 0
                             },
@@ -35405,7 +35405,7 @@
                     "type": "object",
                     "properties": {
                       "name": {
-                        "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                        "description": "The step's name, as PMM Extensions plans it.",
                         "type": "string",
                         "x-order": 0
                       },
@@ -35570,7 +35570,7 @@
                               "type": "object",
                               "properties": {
                                 "name": {
-                                  "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                                  "description": "The step's name, as PMM Extensions plans it.",
                                   "type": "string",
                                   "x-order": 0
                                 },
@@ -35603,7 +35603,7 @@
                               "type": "object",
                               "properties": {
                                 "name": {
-                                  "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                                  "description": "The step's name, as PMM Extensions plans it.",
                                   "type": "string",
                                   "x-order": 0
                                 },
@@ -35636,7 +35636,7 @@
                               "type": "object",
                               "properties": {
                                 "name": {
-                                  "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                                  "description": "The step's name, as PMM Extensions plans it.",
                                   "type": "string",
                                   "x-order": 0
                                 },
@@ -35673,7 +35673,7 @@
                         "type": "object",
                         "properties": {
                           "name": {
-                            "description": "The step's name, such as \"pre_check\" or \"initiate_replica_set\".",
+                            "description": "The step's name, as PMM Extensions plans it.",
                             "type": "string",
                             "x-order": 0
                           },

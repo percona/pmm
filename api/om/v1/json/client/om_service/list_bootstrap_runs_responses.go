@@ -1041,7 +1041,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 BootstrapStep is
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1093,7 +1093,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 BootstrapStep is
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1145,7 +1145,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 BootstrapStep is one ste
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1197,7 +1197,7 @@ ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 BootstrapStep is one step's prog
 swagger:model ListBootstrapRunsOKBodyRunsItems0RunStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own

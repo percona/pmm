@@ -4391,7 +4391,7 @@ func (x *TriggerHostBootstrapResponse) GetGeneratedAdminPassword() string {
 // the three contexts needs a field the others don't.
 type BootstrapStep struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
 	// StepStatus values, passed through verbatim rather than re-enumerated here,

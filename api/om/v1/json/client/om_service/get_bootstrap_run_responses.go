@@ -927,7 +927,7 @@ GetBootstrapRunOKBodyHostsItems0FinalizeStepsItems0 BootstrapStep is one step's 
 swagger:model GetBootstrapRunOKBodyHostsItems0FinalizeStepsItems0
 */
 type GetBootstrapRunOKBodyHostsItems0FinalizeStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -979,7 +979,7 @@ GetBootstrapRunOKBodyHostsItems0RollbackStepsItems0 BootstrapStep is one step's 
 swagger:model GetBootstrapRunOKBodyHostsItems0RollbackStepsItems0
 */
 type GetBootstrapRunOKBodyHostsItems0RollbackStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1031,7 +1031,7 @@ GetBootstrapRunOKBodyHostsItems0StepsItems0 BootstrapStep is one step's progress
 swagger:model GetBootstrapRunOKBodyHostsItems0StepsItems0
 */
 type GetBootstrapRunOKBodyHostsItems0StepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
@@ -1083,7 +1083,7 @@ GetBootstrapRunOKBodyRunStepsItems0 BootstrapStep is one step's progress -- a ho
 swagger:model GetBootstrapRunOKBodyRunStepsItems0
 */
 type GetBootstrapRunOKBodyRunStepsItems0 struct {
-	// The step's name, such as "pre_check" or "initiate_replica_set".
+	// The step's name, as PMM Extensions plans it.
 	Name string `json:"name,omitempty"`
 
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
