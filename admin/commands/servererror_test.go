@@ -16,11 +16,13 @@ package commands
 
 import (
 	"encoding/json"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/percona/pmm/admin/pkg/flags"
 	agents "github.com/percona/pmm/api/inventory/v1/json/client/agents_service"
 )
 
@@ -93,7 +95,50 @@ func TestServerErrorMessage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tc.expected, ServerErrorMessage(tc.err))
+			assert.Equal(t, tc.expected, ServerErrorMessage(tc.err, &flags.GlobalFlags{})) //nolint:exhaustruct
+		})
+	}
+}
+
+// TestServerErrorMessageServerURL checks that NotFound names the PMM Server --server-url points to.
+func TestServerErrorMessageServerURL(t *testing.T) {
+	t.Parallel()
+
+	serverURL, err := url.Parse("https://admin:secret@pmm-server-second:8443/")
+	require.NoError(t, err)
+
+	for name, tc := range map[string]struct {
+		err      Error
+		fromFlag bool
+		expected string
+	}{
+		"not found, --server-url given": {
+			err:      Error{Code: 404, Error: "Agent with ID 722fbfc8 not found.", GRPCCode: grpcNotFound},
+			fromFlag: true,
+			expected: "Agent with ID 722fbfc8 not found. " +
+				"This error comes from PMM Server pmm-server-second:8443, which --server-url points to.",
+		},
+		"not found without a gRPC code, --server-url given": {
+			err:      Error{Code: 404, Error: "Agent not found."},
+			fromFlag: true,
+			expected: "Agent not found. This error comes from PMM Server pmm-server-second:8443, which --server-url points to.",
+		},
+		"not found, URL from pmm-agent": {
+			err:      Error{Code: 404, Error: "Agent with ID 722fbfc8 not found.", GRPCCode: grpcNotFound},
+			fromFlag: false,
+			expected: "Agent with ID 722fbfc8 not found.",
+		},
+		"rejected credentials, --server-url given": {
+			err:      Error{Code: 401, Error: "Invalid username or password", GRPCCode: grpcUnauthenticated},
+			fromFlag: true,
+			expected: "Invalid username or password. Please check username and password.",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			opts := &flags.GlobalFlags{ServerURL: serverURL, ServerURLFromFlag: tc.fromFlag} //nolint:exhaustruct
+			assert.Equal(t, tc.expected, ServerErrorMessage(tc.err, opts))
 		})
 	}
 }
@@ -116,7 +161,7 @@ func TestGetErrorFromGeneratedResponse(t *testing.T) {
 		assert.Equal(t, 401, e.Code)
 		assert.Equal(t, "Invalid username or password", e.Error)
 		assert.Equal(t, int32(16), e.GRPCCode)
-		assert.Equal(t, "Invalid username or password. Please check username and password.", ServerErrorMessage(e))
+		assert.Equal(t, "Invalid username or password. Please check username and password.", ServerErrorMessage(e, &flags.GlobalFlags{})) //nolint:exhaustruct
 	})
 
 	t.Run("internal error mapped to 401", func(t *testing.T) {
@@ -131,7 +176,7 @@ func TestGetErrorFromGeneratedResponse(t *testing.T) {
 
 		e := GetError(resp)
 		assert.Equal(t, int32(13), e.GRPCCode)
-		assert.Equal(t, "Internal server error. Please check PMM Server logs.", ServerErrorMessage(e))
+		assert.Equal(t, "Internal server error. Please check PMM Server logs.", ServerErrorMessage(e, &flags.GlobalFlags{})) //nolint:exhaustruct
 	})
 
 	t.Run("without gRPC code", func(t *testing.T) {
@@ -143,7 +188,7 @@ func TestGetErrorFromGeneratedResponse(t *testing.T) {
 		e := GetError(resp)
 		assert.Equal(t, 404, e.Code)
 		assert.Zero(t, e.GRPCCode)
-		assert.Equal(t, "Agent not found.", ServerErrorMessage(e))
+		assert.Equal(t, "Agent not found.", ServerErrorMessage(e, &flags.GlobalFlags{})) //nolint:exhaustruct
 	})
 }
 

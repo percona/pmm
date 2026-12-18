@@ -181,6 +181,7 @@ func SetupClients(globalFlags *flags.GlobalFlags) {
 			logrus.Fatalf("Invalid PMM Server URL '%s': %s.",
 				redactedServerURL(globalFlags.ServerURL.String()), sanitizeURLError(err))
 		}
+		globalFlags.ServerURLFromFlag = true
 	}
 
 	// use JSON APIs over HTTP/1.1
