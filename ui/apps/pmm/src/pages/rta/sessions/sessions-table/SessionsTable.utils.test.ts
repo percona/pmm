@@ -96,3 +96,58 @@ describe('getSessionRows cluster warnings', () => {
     expect(cluster.statusMessage).toBeUndefined();
   });
 });
+
+describe('getSessionRows cluster status', () => {
+  const session = (serviceId: string, status: RealtimeSessionStatus) => ({
+    ...TEST_REAL_TIME_SESSION_MYSQL,
+    serviceId,
+    serviceName: serviceId,
+    status,
+  });
+
+  it('runs only when every service runs', () => {
+    const [cluster] = getSessionRows([
+      session('mysql-1', RealtimeSessionStatus.running),
+      session('mysql-2', RealtimeSessionStatus.running),
+    ]);
+
+    expect(cluster.status).toBe(RealtimeSessionStatus.running);
+  });
+
+  it('surfaces an Error service over Down and Unspecified ones', () => {
+    const [cluster] = getSessionRows([
+      session('mysql-1', RealtimeSessionStatus.running),
+      session('mysql-2', RealtimeSessionStatus.down),
+      session('mysql-3', RealtimeSessionStatus.error),
+      session('mysql-4', RealtimeSessionStatus.unspecified),
+    ]);
+
+    expect(cluster.status).toBe(RealtimeSessionStatus.error);
+    expect(cluster.serviceSessions.map((service) => service.status)).toEqual([
+      RealtimeSessionStatus.running,
+      RealtimeSessionStatus.down,
+      RealtimeSessionStatus.error,
+      RealtimeSessionStatus.unspecified,
+    ]);
+  });
+
+  it('surfaces a Down service over Unspecified ones', () => {
+    const [cluster] = getSessionRows([
+      session('mysql-1', RealtimeSessionStatus.running),
+      session('mysql-2', RealtimeSessionStatus.unspecified),
+      session('mysql-3', RealtimeSessionStatus.down),
+    ]);
+
+    expect(cluster.status).toBe(RealtimeSessionStatus.down);
+  });
+
+  it('stays Unspecified when no service failed', () => {
+    const [cluster] = getSessionRows([
+      session('mysql-1', RealtimeSessionStatus.running),
+      session('mysql-2', RealtimeSessionStatus.unspecified),
+    ]);
+
+    expect(cluster.status).toBe(RealtimeSessionStatus.unspecified);
+    expect(cluster.statusMessage).toBeUndefined();
+  });
+});
