@@ -201,7 +201,7 @@ export const SCAN_ERROR_KIND: Record<
   },
   database_auth_failed: {
     label: 'Database authentication failed',
-    hint: 'The database rejected the login of an earlier scan. Scans no longer log in, so the next scan clears this.',
+    hint: "The database rejected the login of a scan made before PMM 3.12.0. Scans from PMM 3.12.0 on don't log in, so the next scan clears this.",
   },
   database_error: {
     label: 'Database error',
@@ -264,7 +264,7 @@ export const SERVICE_SCAN_ERROR_KIND: Record<
   },
   database_auth_failed: {
     label: 'Database authentication failed',
-    hint: 'This service rejected the login of an earlier scan. Scans no longer log in, so the next scan clears this.',
+    hint: "This service rejected the login of a scan made before PMM 3.12.0. Scans from PMM 3.12.0 on don't log in, so the next scan clears this.",
   },
   database_error: {
     label: 'Database error',

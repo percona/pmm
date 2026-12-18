@@ -25,7 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
-- [PMM-15974](https://perconadev.atlassian.net/browse/PMM-15974): When a node or service in **MongoDB > Operations** shows **Database authentication failed** from a scan made before PMM 3.12.0, its hint no longer tells you to check a credentials file. Starting with PMM 3.12.0, scans don't log in to MongoDB, so the next scan clears the error. [Operations for MongoDB](../use/mongodb-operations.md#how-scans-connect-to-mongodb) no longer tells you to create the `/root/.mongodb_uri` file.
+- [PMM-15974](https://perconadev.atlassian.net/browse/PMM-15974): When a node or service in **MongoDB > Operations** shows **Database authentication failed** from a scan made before PMM 3.12.0, its hint no longer tells you to check a credentials file. Starting with PMM 3.12.0, [scans don't log in to MongoDB](../use/mongodb-operations.md#how-scans-connect-to-mongodb), so the next scan clears the error.
 
 ## ✅ Fixed issues
 
