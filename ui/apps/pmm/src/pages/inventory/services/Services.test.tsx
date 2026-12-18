@@ -204,6 +204,43 @@ describe('Services', () => {
     });
   });
 
+  it('keeps the delete dialog and selection until its delete settles', async () => {
+    let finishDelete: () => void = () => {};
+    vi.mocked(removeService).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishDelete = resolve;
+      })
+    );
+    renderServices();
+
+    await screen.findByText('mysql-1');
+    fireEvent.click(
+      screen.getAllByRole('checkbox', { name: 'Toggle select row' })[0]
+    );
+    fireEvent.click(screen.getByTestId('delete-services-button'));
+    await confirmDeletion();
+    await waitFor(() => expect(removeService).toHaveBeenCalled());
+
+    const modal = screen.getByTestId('inventory-delete-modal');
+    expect(
+      within(modal).getByTestId('inventory-delete-modal-cancel')
+    ).toBeDisabled();
+    fireEvent.keyDown(modal, { key: 'Escape' });
+    expect(
+      within(modal).getByTestId('inventory-delete-modal-message')
+    ).toHaveTextContent('By deleting service “mysql-1”');
+    expect(screen.getByTestId('delete-services-button')).toBeEnabled();
+
+    await act(async () => finishDelete());
+
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('inventory-delete-modal')
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId('delete-services-button')).toBeDisabled();
+  });
+
   it('organizes the services by clusters', async () => {
     renderServices();
 
