@@ -425,4 +425,30 @@ func TestRolledBackReason(t *testing.T) {
 
 		assert.Equal(t, "pre_check failed on node00; every host was rolled back", rolledBackReason(run))
 	})
+
+	cancelled := func(runStep string) extensionsBootstrapRun {
+		return extensionsBootstrapRun{
+			CancelRequested: true,
+			Hosts: []extensionsBootstrapHost{{
+				Host:          "node00",
+				Steps:         []extensionsBootstrapStep{step("install_package", bootstrapStepSucceeded, 1)},
+				RollbackSteps: []extensionsBootstrapStep{step("stop_service", bootstrapStepSucceeded, 1)},
+			}},
+			RunSteps: []extensionsBootstrapStep{step(runStep, bootstrapStepPending, 0)},
+		}
+	}
+
+	t.Run("credits a cancellation to an operator", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Equal(t, "an operator requested cancellation; every host was rolled back",
+			rolledBackReason(cancelled(initiateReplicaSetStep)))
+	})
+
+	t.Run("credits PMM with cancelling a run an older om_bootstrap planned", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Equal(t, "PMM cancelled the run: an om_bootstrap app older than this PMM planned it without "+
+			"initiate_replica_set; every host was rolled back", rolledBackReason(cancelled("rs_initiate")))
+	})
 }

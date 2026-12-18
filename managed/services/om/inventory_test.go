@@ -1745,7 +1745,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
 	})
 
-	t.Run("refuses a side-car that plans no replica-set initiation step", func(t *testing.T) {
+	t.Run("refuses a side-car that plans rs_initiate instead of initiate_replica_set", func(t *testing.T) {
 		t.Parallel()
 
 		// An om_bootstrap older than this PMM plans rs_initiate and separate user steps instead.
@@ -1763,6 +1763,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 				NodeIds:        []string{"n1"},
 				ReplicaSetName: "rs-orders-prod",
 				MongodbVersion: "7.0.8",
+				// The older app does not echo create_admin_user either, so the message pins which check runs first.
+				AdminUsername: "dba",
 			})
 
 		require.Error(t, err)

@@ -44,7 +44,7 @@ const (
 	bootstrapMongoDBUsername = "pmm"
 	bootstrapAdminUsername   = "pmm_bootstrap"
 	initiateReplicaSetStep   = "initiate_replica_set"
-	olderPlanReason          = "its om_bootstrap app is older than this PMM and plans no " + initiateReplicaSetStep
+	olderPlanReason          = "an om_bootstrap app older than this PMM planned it without " + initiateReplicaSetStep
 )
 
 var errAdminPasswordGone = errors.New("the administrator password is not stored")
@@ -145,8 +145,13 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 	}
 
 	if _, planned := runStep(*run, initiateReplicaSetStep); !planned {
-		// TriggerHostBootstrap cancels such a run; asking again each tick covers a cancel that failed there.
-		s.abandonRun(ctx, run.ID, olderPlanReason)
+		// Covers a run in flight at the upgrade and one whose cancel in TriggerHostBootstrap failed.
+		_, err := s.bootstrap.cancelRun(ctx, run.ID)
+		if err != nil {
+			s.l.Debugf("bootstrap run %s: failed to cancel it, retrying on the next tick: %s", run.ID, err)
+			return
+		}
+		s.l.Warnf("bootstrap run %s: cancelled it: %s", run.ID, olderPlanReason)
 		return
 	}
 

@@ -145,6 +145,9 @@ func rolledBackReason(run extensionsBootstrapRun) string {
 		outcome = "nothing had been installed, so there was nothing to roll back"
 	}
 	if !runExhaustedRetries(run) {
+		if _, planned := runStep(run, initiateReplicaSetStep); !planned {
+			return "PMM cancelled the run: " + olderPlanReason + "; " + outcome
+		}
 		return "an operator requested cancellation; " + outcome
 	}
 	if summary := exhaustedStepsSummary(run); summary != "" {
