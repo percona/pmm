@@ -1457,24 +1457,6 @@ Plan around these limits when you run PMM HA. Each scaling limitation says wheth
 
 ### Scaling limitations
 
-#### Scaling down to a single replica
-
-*Current gap.* Before you scale down to a single PMM replica, check that the Raft leader is on `pmm-ha-0`. Kubernetes StatefulSets remove pods highest ordinal first, so scaling from 3 to 1 removes `pmm-ha-2` and `pmm-ha-1`. If the leader is on one of them, PMM can become unreachable.
-
-To check which pod is the leader, run this loop. Only the leader answers `200`:
-
-```sh
-for i in 0 1 2; do
-  printf 'pmm-ha-%s: ' "$i"
-  kubectl exec pmm-ha-$i -n pmm -c pmm-ha -- \
-    curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/v1/server/leaderHealthCheck
-done
-```
-
-Pod names follow the StatefulSet, so they are `pmm-ha-N` for a release installed as `pmm-ha`. Scale down only after you've confirmed that `pmm-ha-0` is the leader.
-
-Even then, expect PMM to be unavailable for about a minute. Scaling changes `PMM_HA_PEERS`, so the upgrade also recreates `pmm-ha-0`, which is by then the only PMM Server.
-
 #### HAProxy replicas beyond the worker node count share a node
 
 *Intended behavior.* HAProxy pods use a soft topology spread on `kubernetes.io/hostname`. Each replica gets its own node while there are enough worker nodes. Extra replicas are scheduled next to an existing one instead of staying `Pending`. They add throughput, not fault tolerance, because they share a failure domain with another replica.
