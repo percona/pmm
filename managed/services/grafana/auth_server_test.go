@@ -84,31 +84,30 @@ func TestHealthCheckRulesMatchTheProto(t *testing.T) {
 	}
 }
 
-// TestOmSettingsAuthDefaultDeny requires every OmService settings method to resolve to admin unless
-// it is the one viewer-readable method, so a new one cannot silently widen access.
-func TestOmSettingsAuthDefaultDeny(t *testing.T) {
+// TestOmServiceAuthDefaultDeny requires every mutating OmService method to resolve to admin, so a new
+// operation cannot silently reach a viewer; read methods (Get/List) are left to the resolver's own rules.
+func TestOmServiceAuthDefaultDeny(t *testing.T) {
 	t.Parallel()
 
 	service := omv1.File_om_v1_om_proto.Services().ByName("OmService")
 	require.NotNil(t, service, "OmService is missing from the descriptor")
 
-	readAllowlist := map[string]struct{}{"GetSettings": {}}
+	// TriggerTopologyCollection only recomputes from data PMM already holds, so it stays viewer.
+	deliberateViewer := map[string]struct{}{"TriggerTopologyCollection": {}}
 	methods := service.Methods()
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		if !strings.Contains(name, "Setting") {
+		if strings.HasPrefix(name, "Get") || strings.HasPrefix(name, "List") {
+			continue
+		}
+		if _, ok := deliberateViewer[name]; ok {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			got, _ := resolveRule(http.MethodPost, "/om.v1.OmService/"+name, logrus.WithField("test", t.Name()))
-			_, isRead := readAllowlist[name]
-			if isRead {
-				assert.Equal(t, viewer, got)
-			} else {
-				assert.Equal(t, admin, got)
-			}
+			assert.Equal(t, admin, got, "a mutating OmService method must require admin")
 		})
 	}
 }
