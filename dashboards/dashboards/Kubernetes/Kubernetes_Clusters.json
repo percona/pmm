@@ -1,0 +1,1074 @@
+{
+    "annotations": {
+        "list": []
+    },
+    "description": "Every Kubernetes cluster sending metrics to PMM.",
+    "editable": false,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 1,
+    "links": [
+        {
+            "asDropdown": true,
+            "icon": "external link",
+            "includeVars": true,
+            "keepTime": true,
+            "tags": [
+                "Kubernetes"
+            ],
+            "targetBlank": false,
+            "title": "Kubernetes",
+            "type": "dashboards"
+        }
+    ],
+    "liveNow": false,
+    "panels": [
+        {
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PA58DA793C7250F1B"
+            },
+            "description": "Usage and requests are % of allocatable. Click a cluster to drill down. A cluster missing here: see Monitor Kubernetes in the PMM documentation.",
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "align": "auto",
+                        "cellOptions": {
+                            "type": "auto"
+                        },
+                        "filterable": true
+                    },
+                    "mappings": [],
+                    "noValue": "No Kubernetes clusters are sending metrics to PMM. See Kubernetes monitoring in the PMM documentation.",
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "text",
+                                "value": null
+                            }
+                        ]
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byRegexp",
+                            "options": ".*"
+                        },
+                        "properties": [
+                            {
+                                "id": "noValue",
+                                "value": "—"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "K8s cluster"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": false,
+                                        "title": "Kubernetes cluster ${__data.fields.k8s_cluster_id}",
+                                        "url": "/graph/d/k8s-cluster-summary?var-k8s_cluster=${__data.fields.k8s_cluster_id}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "CPU used"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            },
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "mode": "basic",
+                                    "type": "gauge",
+                                    "valueDisplayMode": "text"
+                                }
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "#3987e5",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "#fab219",
+                                            "value": 0.8
+                                        },
+                                        {
+                                            "color": "#d03b3b",
+                                            "value": 0.9
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "CPU requested"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            },
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "mode": "basic",
+                                    "type": "gauge",
+                                    "valueDisplayMode": "text"
+                                }
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "#3987e5",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "#fab219",
+                                            "value": 0.8
+                                        },
+                                        {
+                                            "color": "#d03b3b",
+                                            "value": 0.9
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Memory used"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            },
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "mode": "basic",
+                                    "type": "gauge",
+                                    "valueDisplayMode": "text"
+                                }
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "#3987e5",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "#fab219",
+                                            "value": 0.8
+                                        },
+                                        {
+                                            "color": "#d03b3b",
+                                            "value": 0.9
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Memory requested"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            },
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "mode": "basic",
+                                    "type": "gauge",
+                                    "valueDisplayMode": "text"
+                                }
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "#3987e5",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "#fab219",
+                                            "value": 0.8
+                                        },
+                                        {
+                                            "color": "#d03b3b",
+                                            "value": 0.9
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Nodes"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": false,
+                                        "title": "Nodes",
+                                        "url": "/graph/d/k8s-cluster-summary?viewPanel=panel-4&var-k8s_cluster=${__data.fields.k8s_cluster_id}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Ready"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": false,
+                                        "title": "Nodes",
+                                        "url": "/graph/d/k8s-cluster-summary?viewPanel=panel-4&var-k8s_cluster=${__data.fields.k8s_cluster_id}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "DB clusters"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": false,
+                                        "title": "Database clusters",
+                                        "url": "/graph/d/k8s-cluster-summary?viewPanel=panel-5&var-k8s_cluster=${__data.fields.k8s_cluster_id}&${__url_time_range}"
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "noValue",
+                                "value": "0"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Pods running"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": false,
+                                        "title": "Pods",
+                                        "url": "/graph/d/k8s-cluster-summary?viewPanel=panel-8&var-k8s_cluster=${__data.fields.k8s_cluster_id}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Restarts"
+                        },
+                        "properties": [
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "text",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "#d03b3b",
+                                            "value": 1
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "color-text"
+                                }
+                            },
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": false,
+                                        "title": "Pods that need attention",
+                                        "url": "/graph/d/k8s-cluster-summary?viewPanel=panel-7&var-k8s_cluster=${__data.fields.k8s_cluster_id}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "gridPos": {
+                "h": 20,
+                "w": 24,
+                "x": 0,
+                "y": 0
+            },
+            "id": 1,
+            "options": {
+                "cellHeight": "sm",
+                "footer": {
+                    "fields": "",
+                    "reducer": [
+                        "sum"
+                    ],
+                    "show": false
+                },
+                "frameIndex": 0,
+                "showHeader": true,
+                "sortBy": []
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "count by (k8s_cluster_id) (max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}))",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "A"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "sum by (k8s_cluster_id) (kube_node_status_condition{k8s_cluster_id=~\"$k8s_cluster\",condition=\"Ready\",status=\"true\"})",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "B"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "sum by (k8s_cluster_id) (rate(container_cpu_usage_seconds_total{k8s_cluster_id=~\"$k8s_cluster\",container!=\"\",image!=\"\"}[2m])) / sum by (k8s_cluster_id) (kube_node_status_allocatable{k8s_cluster_id=~\"$k8s_cluster\",resource=\"cpu\"})",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "C"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "sum by (k8s_cluster_id) (kube_pod_container_resource_requests{k8s_cluster_id=~\"$k8s_cluster\",resource=\"cpu\"} * on (k8s_cluster_id, namespace, pod) group_left () max by (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{phase=~\"Pending|Running\"} == 1)) / sum by (k8s_cluster_id) (kube_node_status_allocatable{k8s_cluster_id=~\"$k8s_cluster\",resource=\"cpu\"})",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "D"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "sum by (k8s_cluster_id) (container_memory_working_set_bytes{k8s_cluster_id=~\"$k8s_cluster\",container!=\"\",image!=\"\"}) / sum by (k8s_cluster_id) (kube_node_status_allocatable{k8s_cluster_id=~\"$k8s_cluster\",resource=\"memory\"})",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "E"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "sum by (k8s_cluster_id) (kube_pod_container_resource_requests{k8s_cluster_id=~\"$k8s_cluster\",resource=\"memory\"} * on (k8s_cluster_id, namespace, pod) group_left () max by (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{phase=~\"Pending|Running\"} == 1)) / sum by (k8s_cluster_id) (kube_node_status_allocatable{k8s_cluster_id=~\"$k8s_cluster\",resource=\"memory\"})",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "F"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "sum by (k8s_cluster_id) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Running\"})",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "G"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "count by (k8s_cluster_id) ((max by (k8s_cluster_id, namespace, db_cluster) (label_replace(({__name__=~\"kube_(psmdb|pxc|pg|ps_mysql)_status_state\",k8s_cluster_id=~\"$k8s_cluster\",state=~\"ready\"} == 1) * 1 or ({__name__=~\"kube_(psmdb|pxc|pg|ps_mysql)_status_state\",k8s_cluster_id=~\"$k8s_cluster\",state=~\"initializing\"} == 1) * 2 or ({__name__=~\"kube_(psmdb|pxc|pg|ps_mysql)_status_state\",k8s_cluster_id=~\"$k8s_cluster\",state=~\"paused|stopping\"} == 1) * 3 or ({__name__=~\"kube_(psmdb|pxc|pg|ps_mysql)_status_state\",k8s_cluster_id=~\"$k8s_cluster\",state=~\"error|unknown\"} == 1) * 4, \"db_cluster\", \"$1\", \"name\", \"(.+)\")) or on (k8s_cluster_id, namespace, db_cluster) (6 - max by (k8s_cluster_id, namespace, db_cluster) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"true\"}) or on (k8s_cluster_id, namespace, pod) max by (k8s_cluster_id, namespace, pod) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) * on (k8s_cluster_id, namespace, pod) group_left (db_cluster) (max by (k8s_cluster_id, namespace, pod, db_cluster, db_type, pmm_dash) ((label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") or on (k8s_cluster_id, namespace, pod) label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (owner_name) max by (k8s_cluster_id, namespace, pod, owner_name) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\"}), \"db_cluster\", \"$1\", \"owner_name\", \"(.+)\")) or on (k8s_cluster_id, namespace, pod) label_replace(kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"}, \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") * on (k8s_cluster_id, namespace, db_cluster) group_left (db_type, pmm_dash) topk by (k8s_cluster_id, namespace, db_cluster) (1, max by (k8s_cluster_id, namespace, db_cluster, db_type, pmm_dash) (label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\")))) unless on (k8s_cluster_id, namespace, pod) kube_pod_owner{owner_kind=\"Job\"})) - 4 * min by (k8s_cluster_id, namespace, db_cluster) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"true\"}) or on (k8s_cluster_id, namespace, pod) max by (k8s_cluster_id, namespace, pod) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) * on (k8s_cluster_id, namespace, pod) group_left (db_cluster) (max by (k8s_cluster_id, namespace, pod, db_cluster, db_type, pmm_dash) ((label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") or on (k8s_cluster_id, namespace, pod) label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (owner_name) max by (k8s_cluster_id, namespace, pod, owner_name) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\"}), \"db_cluster\", \"$1\", \"owner_name\", \"(.+)\")) or on (k8s_cluster_id, namespace, pod) label_replace(kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"}, \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\") * on (k8s_cluster_id, namespace, db_cluster) group_left (db_type, pmm_dash) topk by (k8s_cluster_id, namespace, db_cluster) (1, max by (k8s_cluster_id, namespace, db_cluster, db_type, pmm_dash) (label_replace(((label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*mongo.*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MongoDB\", \"\", \"\"), \"pmm_dash\", \"mongodb-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(postgres|spilo|timescale|postgis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"PostgreSQL\", \"\", \"\"), \"pmm_dash\", \"postgresql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(mysql|mariadb|percona-server[:@]|percona-xtradb).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"MySQL\", \"\", \"\"), \"pmm_dash\", \"mysql-instance-summary\", \"\", \"\") or label_replace(label_replace(max by (k8s_cluster_id, namespace, pod) (kube_pod_container_info{k8s_cluster_id=~\"$k8s_cluster\",image=~\".*(valkey|redis).*\",image!~\".*(operator|exporter|pmm-client|pgbouncer|pgbackrest|backup|haproxy|proxysql|orchestrator|router).*\"}), \"db_type\", \"Valkey\", \"\", \"\"), \"pmm_dash\", \"valkey-overview\", \"\", \"\")) unless on (k8s_cluster_id, namespace, pod) (kube_pod_owner{k8s_cluster_id=~\"$k8s_cluster\",owner_kind=\"ReplicaSet\"} unless on (k8s_cluster_id, namespace, pod) kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"})) * on (k8s_cluster_id, namespace, pod) group_left (label_app_kubernetes_io_instance) max by (k8s_cluster_id, namespace, pod, label_app_kubernetes_io_instance) (kube_pod_labels{k8s_cluster_id=~\"$k8s_cluster\",label_app_kubernetes_io_instance!=\"\"}), \"db_cluster\", \"$1\", \"label_app_kubernetes_io_instance\", \"(.+)\")))) unless on (k8s_cluster_id, namespace, pod) kube_pod_owner{owner_kind=\"Job\"})))))",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "H"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "expr": "sum by (k8s_cluster_id) (round(increase_prometheus(kube_pod_container_status_restarts_total{k8s_cluster_id=~\"$k8s_cluster\"}[$__range])))",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "I"
+                }
+            ],
+            "title": "Kubernetes clusters",
+            "transformations": [
+                {
+                    "id": "merge",
+                    "options": {}
+                },
+                {
+                    "id": "groupBy",
+                    "options": {
+                        "fields": {
+                            "Value #A": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #B": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #C": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #D": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #E": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #F": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #G": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #H": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "Value #I": {
+                                "aggregations": [
+                                    "lastNotNull"
+                                ],
+                                "operation": "aggregate"
+                            },
+                            "k8s_cluster_id": {
+                                "aggregations": [],
+                                "operation": "groupby"
+                            }
+                        }
+                    }
+                },
+                {
+                    "id": "organize",
+                    "options": {
+                        "excludeByName": {},
+                        "includeByName": {
+                            "Value #A (lastNotNull)": true,
+                            "Value #B (lastNotNull)": true,
+                            "Value #C (lastNotNull)": true,
+                            "Value #D (lastNotNull)": true,
+                            "Value #E (lastNotNull)": true,
+                            "Value #F (lastNotNull)": true,
+                            "Value #G (lastNotNull)": true,
+                            "Value #H (lastNotNull)": true,
+                            "Value #I (lastNotNull)": true,
+                            "k8s_cluster_id": true
+                        },
+                        "indexByName": {
+                            "Value #A (lastNotNull)": 1,
+                            "Value #B (lastNotNull)": 2,
+                            "Value #C (lastNotNull)": 3,
+                            "Value #D (lastNotNull)": 4,
+                            "Value #E (lastNotNull)": 5,
+                            "Value #F (lastNotNull)": 6,
+                            "Value #G (lastNotNull)": 7,
+                            "Value #H (lastNotNull)": 8,
+                            "Value #I (lastNotNull)": 9,
+                            "k8s_cluster_id": 0
+                        },
+                        "renameByName": {
+                            "Value #A (lastNotNull)": "Nodes",
+                            "Value #B (lastNotNull)": "Ready",
+                            "Value #C (lastNotNull)": "CPU used",
+                            "Value #D (lastNotNull)": "CPU requested",
+                            "Value #E (lastNotNull)": "Memory used",
+                            "Value #F (lastNotNull)": "Memory requested",
+                            "Value #G (lastNotNull)": "Pods running",
+                            "Value #H (lastNotNull)": "DB clusters",
+                            "Value #I (lastNotNull)": "Restarts",
+                            "k8s_cluster_id": "K8s cluster"
+                        }
+                    }
+                }
+            ],
+            "type": "table"
+        },
+        {
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PA58DA793C7250F1B"
+            },
+            "description": "Each dot is a node: CPU used across, memory used up, sized by its running pods, one colour per cluster. Click a cluster in the legend to show only it, and click a dot for a link to its node. Scatter shows, at the top, keeps only the nodes that have failing pods.",
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "axisBorderShow": false,
+                        "axisCenteredZero": false,
+                        "axisColorMode": "text",
+                        "axisPlacement": "auto",
+                        "fillOpacity": 60,
+                        "hideFrom": {
+                            "legend": false,
+                            "tooltip": false,
+                            "viz": false
+                        },
+                        "pointShape": "circle",
+                        "pointSize": {
+                            "max": 30,
+                            "min": 6
+                        },
+                        "pointStrokeWidth": 1,
+                        "scaleDistribution": {
+                            "type": "linear"
+                        },
+                        "show": "points"
+                    },
+                    "noValue": "No node matches: pick a cluster, or set Scatter shows to All nodes"
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Value #A"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            },
+                            {
+                                "id": "custom.axisLabel",
+                                "value": "CPU used"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Value #B"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            },
+                            {
+                                "id": "custom.axisLabel",
+                                "value": "Memory used"
+                            },
+                            {
+                                "id": "displayName",
+                                "value": "${__field.labels.k8s_cluster_id}"
+                            },
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Open ${__data.fields.node}",
+                                        "url": "/graph/d/k8s-node?var-k8s_cluster=${__data.fields.k8s_cluster_id}&var-node=${__data.fields.node}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Value #C"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "none"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Value #D"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Value #E"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "none"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "k8s_cluster_id"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.hideFrom",
+                                "value": {
+                                    "legend": true,
+                                    "tooltip": true,
+                                    "viz": true
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "gridPos": {
+                "h": 16,
+                "w": 24,
+                "x": 0,
+                "y": 20
+            },
+            "id": 2,
+            "options": {
+                "legend": {
+                    "calcs": [],
+                    "displayMode": "list",
+                    "placement": "bottom",
+                    "showLegend": true
+                },
+                "mapping": "auto",
+                "series": [
+                    {
+                        "size": {
+                            "matcher": {
+                                "id": "byName",
+                                "options": "Value #C"
+                            }
+                        },
+                        "x": {
+                            "matcher": {
+                                "id": "byName",
+                                "options": "Value #A"
+                            }
+                        },
+                        "y": {
+                            "matcher": {
+                                "id": "byName",
+                                "options": "Value #B"
+                            }
+                        }
+                    }
+                ],
+                "tooltip": {
+                    "hideZeros": false,
+                    "mode": "single",
+                    "sort": "none"
+                }
+            },
+            "pluginVersion": "12.4.5",
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "exemplar": false,
+                    "expr": "(max by (k8s_cluster_id, node) (label_replace(1 - avg by (k8s_cluster_id, instance) (rate(node_cpu_seconds_total{k8s_cluster_id=~\"$k8s_cluster\",mode=\"idle\"}[2m])), \"internal_ip\", \"$1\", \"instance\", \"(.+):\\\\d+\") * on (k8s_cluster_id, internal_ip) group_left (node) max by (k8s_cluster_id, internal_ip, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "A"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "exemplar": false,
+                    "expr": "(max by (k8s_cluster_id, node) (label_replace(1 - node_memory_MemAvailable_bytes{k8s_cluster_id=~\"$k8s_cluster\"} / node_memory_MemTotal_bytes{k8s_cluster_id=~\"$k8s_cluster\"}, \"internal_ip\", \"$1\", \"instance\", \"(.+):\\\\d+\") * on (k8s_cluster_id, internal_ip) group_left (node) max by (k8s_cluster_id, internal_ip, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "B"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "exemplar": false,
+                    "expr": "max by (k8s_cluster_id) ((count by (k8s_cluster_id, node) (max by (k8s_cluster_id, node, namespace, pod) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\"}) * on (k8s_cluster_id, namespace, pod) group_left () max by (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Running\"} == 1))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)) * 0 or (count by (k8s_cluster_id, node) (max by (k8s_cluster_id, node, namespace, pod) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\"}) * on (k8s_cluster_id, namespace, pod) group_left () max by (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Running\"} == 1))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "C"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "exemplar": false,
+                    "expr": "(max by (k8s_cluster_id, node) (label_replace(1 - node_filesystem_avail_bytes{k8s_cluster_id=~\"$k8s_cluster\",mountpoint=~\"/|/sysroot\"} / node_filesystem_size_bytes{k8s_cluster_id=~\"$k8s_cluster\",mountpoint=~\"/|/sysroot\"}, \"internal_ip\", \"$1\", \"instance\", \"(.+):\\\\d+\") * on (k8s_cluster_id, internal_ip) group_left (node) max by (k8s_cluster_id, internal_ip, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}))) and on (k8s_cluster_id, node) ((count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes)",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "D"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PA58DA793C7250F1B"
+                    },
+                    "editorMode": "code",
+                    "exemplar": false,
+                    "expr": "(count by (k8s_cluster_id, node) ((max by (k8s_cluster_id, namespace, pod) (kube_pod_status_ready{k8s_cluster_id=~\"$k8s_cluster\",condition=\"false\"} == 1) unless on (k8s_cluster_id, namespace, pod) (kube_pod_status_phase{k8s_cluster_id=~\"$k8s_cluster\",phase=\"Succeeded\"} == 1)) * on (k8s_cluster_id, namespace, pod) group_left (node) max by (k8s_cluster_id, namespace, pod, node) (kube_pod_info{k8s_cluster_id=~\"$k8s_cluster\",node!=\"\"})) or max by (k8s_cluster_id, node) (kube_node_info{k8s_cluster_id=~\"$k8s_cluster\"}) * 0) $nodes",
+                    "format": "table",
+                    "instant": true,
+                    "legendFormat": "__auto",
+                    "range": false,
+                    "refId": "E"
+                }
+            ],
+            "title": "Nodes by CPU and memory",
+            "transformations": [
+                {
+                    "id": "merge",
+                    "options": {}
+                },
+                {
+                    "id": "organize",
+                    "options": {
+                        "excludeByName": {},
+                        "includeByName": {
+                            "Value #A": true,
+                            "Value #B": true,
+                            "Value #C": true,
+                            "Value #D": true,
+                            "Value #E": true,
+                            "k8s_cluster_id": true,
+                            "node": true
+                        },
+                        "indexByName": {
+                            "Value #A": 2,
+                            "Value #B": 3,
+                            "Value #C": 4,
+                            "Value #D": 5,
+                            "Value #E": 6,
+                            "k8s_cluster_id": 1,
+                            "node": 0
+                        },
+                        "renameByName": {
+                            "Value #A": "CPU used",
+                            "Value #B": "Memory used",
+                            "Value #C": "Pods",
+                            "Value #D": "Root disk used",
+                            "Value #E": "Failing pods",
+                            "k8s_cluster_id": "k8s_cluster_id",
+                            "node": "Node"
+                        }
+                    }
+                },
+                {
+                    "id": "partitionByValues",
+                    "options": {
+                        "fields": [
+                            "k8s_cluster_id"
+                        ],
+                        "keepFields": true
+                    }
+                }
+            ],
+            "type": "xychart"
+        }
+    ],
+    "refresh": false,
+    "schemaVersion": 41,
+    "tags": [
+        "Kubernetes",
+        "Percona"
+    ],
+    "templating": {
+        "list": [
+            {
+                "allValue": ".+",
+                "current": {},
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "PA58DA793C7250F1B"
+                },
+                "definition": "label_values(kube_node_info, k8s_cluster_id)",
+                "hide": 0,
+                "includeAll": true,
+                "label": "K8s cluster",
+                "multi": true,
+                "name": "k8s_cluster",
+                "options": [],
+                "query": {
+                    "qryType": 1,
+                    "query": "label_values(kube_node_info, k8s_cluster_id)",
+                    "refId": "V"
+                },
+                "refresh": 2,
+                "regex": "",
+                "sort": 1,
+                "type": "query"
+            },
+            {
+                "current": {
+                    "text": "All nodes",
+                    "value": ">= 0"
+                },
+                "hide": 0,
+                "includeAll": false,
+                "label": "Scatter shows",
+                "multi": false,
+                "name": "nodes",
+                "options": [
+                    {
+                        "selected": true,
+                        "text": "All nodes",
+                        "value": ">= 0"
+                    },
+                    {
+                        "selected": false,
+                        "text": "With failing pods",
+                        "value": "> 0"
+                    }
+                ],
+                "query": "All nodes : >= 0, With failing pods : > 0",
+                "skipUrlSync": false,
+                "type": "custom"
+            }
+        ]
+    },
+    "time": {
+        "from": "now-12h",
+        "to": "now"
+    },
+    "timezone": "",
+    "title": "Kubernetes Clusters",
+    "uid": "k8s-clusters"
+}
