@@ -2,8 +2,8 @@
 checks:
   - version: 2
     name: mysql_replica_running_skipping_errors_or_idempotent_mode
-    summary: Checks if replica configured is skipping errors or [slave | replica]_exec_mode is idempotent
-    description: This check reviews replication status to review if it is configured to skip errors or if [slave | replica]_exec_mode is configured to be idempotent.
+    summary: Replica skips replication errors or runs in IDEMPOTENT mode
+    description: Checks whether a replica skips replication errors, or whether replica_exec_mode or slave_exec_mode is set to IDEMPOTENT.
     technology: MYSQL
     # author: Kedar Vaijanapurkar
     category: Replication
@@ -28,7 +28,7 @@ checks:
               results.append ({
                   "summary": "{}_exec_mode is {}.".format(prefix, exec_mode),
                   "read_more": "https://percona.com/blog",
-                  "description": "The {}_exec_mode supresses the replication errors which can cause data discrepancies between primary and replica instances. It is recommended to review this setting.".format(prefix),
+                  "description": "The {}_exec_mode setting suppresses replication errors, which can make the replica's data differ from the primary. Set it to STRICT.".format(prefix),
                   "severity": "error",
                   "labels": {
                       "mysql_version": "{}".format(version),
@@ -40,7 +40,7 @@ checks:
               results.append ({
                   "summary": "{}_skip_errors is configured as {}.".format(prefix, skip_errors),
                   "read_more": "https://percona.com/blog",
-                  "description": "This option causes the replication SQL thread to continue replication when a statement returns any of the errors listed in the option value. Recommended setting is OFF.",
+                  "description": "The replica keeps replicating when a statement returns one of the listed errors, which can make its data differ from the primary. Set {}_skip_errors to OFF.".format(prefix),
                   "severity": "error",
                   "labels": {
                       "mysql_version": "{}".format(version),
