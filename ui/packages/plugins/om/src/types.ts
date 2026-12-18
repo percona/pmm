@@ -1026,16 +1026,19 @@ export interface OmTriggerImportRequest {
 }
 
 /**
- * One project a managed cluster can be placed in, from `GET /v1/om/projects`.
+ * One project a managed cluster belongs to, from the projects API
+ * (`GET /v1/om/projects`).
  *
- * Served by the projects API; when that API is not present the import wizard falls back to the default
- * project and sends no project id.
+ * A project is a configuration grouping, not an access boundary; every cluster is in
+ * exactly one, defaulting to the seeded Default.
  */
 export interface OmProject {
   id: string;
   name: string;
-  /** The project a cluster lands in when none is chosen. */
-  is_default?: boolean | null;
+  /** The always-present Default project: renamable, but never deletable. */
+  is_default: boolean;
+  /** Live clusters in the project (`removed_at IS NULL`); delete is refused above zero. */
+  cluster_count: number;
 }
 
 /** A checking import operation, from `POST /v1/om/clusters:import`. */
