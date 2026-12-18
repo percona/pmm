@@ -1748,12 +1748,13 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	t.Run("refuses a side-car that plans no replica-set initiation step", func(t *testing.T) {
 		t.Parallel()
 
-		// An older om_bootstrap plans per-host user steps, so its accepted run has no run-level step.
+		// An om_bootstrap older than this PMM plans rs_initiate and separate user steps instead.
+		oldSteps := `[{"name": "rs_initiate", "status": "pending"}, {"name": "create_pmm_monitoring_user", "status": "pending"}]`
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "exec-n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
-			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": `+oldSteps+`}`,
+			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": `+oldSteps+`}`,
 		)
 		svc := stub.service(t)
 
@@ -1766,9 +1767,9 @@ func TestTriggerHostBootstrap(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
-		assert.Equal(t, "PMM Extensions accepted the run but did not apply the replica-set initiation step, so it would "+
-			"come up on its own defaults instead of the settings you chose; its om_bootstrap app is older than this PMM. "+
-			"The run has been cancelled", status.Convert(err).Message())
+		assert.Equal(t, "PMM Extensions planned the install without the step that initiates the replica set and "+
+			"creates its users; its om_bootstrap app is older than this PMM. The run has been cancelled",
+			status.Convert(err).Message())
 		require.Len(t, stub.calls, 3)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
 	})

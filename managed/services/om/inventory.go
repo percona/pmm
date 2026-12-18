@@ -416,8 +416,8 @@ func validateMemberConfigs(nodeIDs []string, memberConfigs map[string]*omv1.Boot
 	return nil
 }
 
-// runIgnoredSettings names the requested settings and steps that an older om_bootstrap accepted but planned
-// without, or "".
+// runIgnoredSettings names the requested settings the accepted run does not echo back, or "".
+// An om_bootstrap older than these fields accepts the request but silently ignores them.
 func runIgnoredSettings(planned extensionsTriggerBootstrapRunRequest, accepted *extensionsBootstrapRun) string {
 	var ignored []string
 	if planned.DataPath != "" && accepted.DataPath != planned.DataPath {
@@ -441,11 +441,6 @@ func runIgnoredSettings(planned extensionsTriggerBootstrapRunRequest, accepted *
 	}
 	if planned.CreateAdminUser && !accepted.CreateAdminUser {
 		ignored = append(ignored, "the administrator user")
-	}
-	// An older app plans per-host user steps instead, which this PMM no longer dispatches.
-	_, initiates := runStep(*accepted, initiateReplicaSetStep)
-	if !initiates {
-		ignored = append(ignored, "the replica-set initiation step")
 	}
 	return strings.Join(ignored, ", ")
 }
@@ -704,6 +699,14 @@ func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHos
 	run, err := s.bootstrap.triggerRun(ctx, planned)
 	if err != nil {
 		return nil, err
+	}
+
+	_, initiates := runStep(*run, initiateReplicaSetStep)
+	if !initiates {
+		s.abandonRun(ctx, run.ID, olderPlanReason)
+		return nil, status.Error(codes.FailedPrecondition,
+			"PMM Extensions planned the install without the step that initiates the replica set and creates its "+
+				"users; its om_bootstrap app is older than this PMM. The run has been cancelled")
 	}
 
 	ignored := runIgnoredSettings(planned, run)
