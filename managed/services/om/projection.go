@@ -36,10 +36,16 @@ type document struct {
 	staleServices int
 }
 
-func buildDocument(services []*models.Service, merged map[string]map[string]MergedField, now time.Time, maxAge time.Duration, managedServices map[string]bool) document {
+func buildDocument(
+	services []*models.Service,
+	merged map[string]map[string]MergedField,
+	now time.Time,
+	maxAge time.Duration,
+	managedServices map[string]string,
+) document {
 	out := document{}
 	grouped := make(map[string]map[string][]*omv1.TopologyService)
-	managed := make(map[string]map[string]bool)
+	clusterIDs := make(map[string]map[string]string)
 
 	for _, service := range services {
 		fields := fieldSet{fields: merged[service.ServiceID], now: now, maxAge: maxAge}
@@ -60,11 +66,11 @@ func buildDocument(services []*models.Service, merged map[string]map[string]Merg
 			grouped[env] = make(map[string][]*omv1.TopologyService)
 		}
 		grouped[env][cluster] = append(grouped[env][cluster], serviceDocument(service, fields))
-		if managedServices[service.ServiceID] {
-			if _, ok := managed[env]; !ok {
-				managed[env] = make(map[string]bool)
+		if omClusterID := managedServices[service.ServiceID]; omClusterID != "" {
+			if _, ok := clusterIDs[env]; !ok {
+				clusterIDs[env] = make(map[string]string)
 			}
-			managed[env][cluster] = true
+			clusterIDs[env][cluster] = omClusterID
 		}
 	}
 
@@ -76,12 +82,14 @@ func buildDocument(services []*models.Service, merged map[string]map[string]Merg
 			slices.SortFunc(svcs, func(a, b *omv1.TopologyService) int {
 				return cmp.Compare(a.ServiceName, b.ServiceName)
 			})
+			omClusterID := clusterIDs[env][cluster]
 			clusters = append(clusters, &omv1.Cluster{
-				Name:     named(cluster),
-				Services: svcs,
-				Id:       clusterID(env, cluster),
-				Type:     clusterType(svcs),
-				Managed:  managed[env][cluster],
+				Name:        named(cluster),
+				Services:    svcs,
+				Id:          clusterID(env, cluster),
+				Type:        clusterType(svcs),
+				Managed:     omClusterID != "",
+				OmClusterId: optional(omClusterID),
 			})
 		}
 		out.environments = append(out.environments, &omv1.Environment{EnvName: named(env), Clusters: clusters})

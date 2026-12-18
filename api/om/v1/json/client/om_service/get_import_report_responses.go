@@ -548,6 +548,10 @@ type GetImportReportOKBodyReport struct {
 	// Each member PMM discovered in the replica set.
 	Members []*GetImportReportOKBodyReportMembersItems0 `json:"members"`
 
+	// Advisory lines about the replica set's backup readiness from the members' backup-agent host
+	// facts, advisory only and never blocking the import.
+	PbmAdvisories []string `json:"pbm_advisories"`
+
 	// The mongosh command to drop the automation user an operator may have created for a show-a-command
 	// import that ended without becoming managed; unset otherwise.
 	ManualRemovalCommand *string `json:"manual_removal_command,omitempty"`
@@ -696,6 +700,23 @@ type GetImportReportOKBodyReportMembersItems0 struct {
 
 	// The OS user the member host's pmm-agent runs as, when measured -- the user a sudoers grant names.
 	AgentUser *string `json:"agent_user,omitempty"`
+
+	// Whether a backup agent (Percona Backup for MongoDB) is installed on this member's host.
+	PbmInstalled bool `json:"pbm_installed,omitempty"`
+
+	// The backup-agent package version on this member's host, when the scan saw one.
+	PbmPackageVersion *string `json:"pbm_package_version,omitempty"`
+
+	// The backup-agent unit's active state on this member's host (e.g. "active"), when the scan saw it.
+	PbmUnitActive *string `json:"pbm_unit_active,omitempty"`
+
+	// Whether the member's backup-agent connection string is on the agent's command line, where any
+	// failure that prints the command could expose it.
+	PbmURIOnCommandLine bool `json:"pbm_uri_on_command_line,omitempty"`
+
+	// Whether the member's backup-agent connection string names a database in its path, which narrows
+	// what a restore can reach.
+	PbmURINamesDatabase *bool `json:"pbm_uri_names_database,omitempty"`
 }
 
 // Validate validates this get import report OK body report members items0

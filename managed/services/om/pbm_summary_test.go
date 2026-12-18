@@ -1,0 +1,217 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	omv1 "github.com/percona/pmm/api/om/v1"
+	"github.com/percona/pmm/managed/models"
+)
+
+func TestBuildPbmSummaryReadMapsTheClusterRead(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	memberID := scanMember(t, db, clusterID, uuid.New().String())
+	now := time.Now()
+
+	clusterFacts := map[string]any{
+		factPbmClusterState:       pbmStateRead,
+		factPbmClusterStorageType: "s3",
+		factPbmClusterBackupCount: float64(3),
+		factPbmClusterReadAt:      now.Add(-time.Minute).Format(time.RFC3339Nano),
+		factPbmClusterAgents: []any{
+			map[string]any{"host": "host-a", "version": "2.17.0", "role": "primary", "ok": true},
+		},
+		factPbmClusterRunning:    map[string]any{"type": "backup", "status": "running"},
+		factPbmClusterPitr:       map[string]any{"conf": true, "run": false},
+		factPbmClusterLastBackup: map[string]any{"name": "2026-12-10T00:00:00Z", "type": "logical", "status": "done"},
+	}
+	memberFacts := map[string]any{factPbmHostInstalled: true, factPbmHostPackageVersion: "2.17.0", factPbmHostUnitActive: "active"}
+	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts, memberID: memberFacts}}
+
+	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	require.NoError(t, err)
+	assert.Equal(t, pbmStateRead, summary.State)
+	assert.Equal(t, "s3", summary.StorageType)
+	assert.Equal(t, int32(3), summary.BackupCount)
+	assert.False(t, summary.Stale)
+	require.NotNil(t, summary.ReadAt)
+	require.Len(t, summary.Agents, 1)
+	assert.Equal(t, "primary", summary.Agents[0].Role)
+	require.NotNil(t, summary.Running)
+	assert.Equal(t, "backup", summary.Running.Type)
+	require.NotNil(t, summary.Pitr)
+	assert.True(t, summary.Pitr.Configured)
+	require.NotNil(t, summary.LastBackup)
+	assert.Equal(t, "done", summary.LastBackup.Status)
+	require.Len(t, summary.Members, 1)
+	assert.Equal(t, memberID, summary.Members[0].MemberId)
+	assert.True(t, summary.Members[0].Installed)
+	assert.True(t, summary.Members[0].Seen)
+}
+
+func TestBuildPbmSummaryMarksAStaleRead(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	scanMember(t, db, clusterID, uuid.New().String())
+	now := time.Now()
+
+	clusterFacts := map[string]any{
+		factPbmClusterState:  pbmStateRead,
+		factPbmClusterReadAt: now.Add(-pbmStaleAfter - time.Minute).Format(time.RFC3339Nano),
+	}
+	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts}}
+
+	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	require.NoError(t, err)
+	assert.Equal(t, pbmStateRead, summary.State)
+	assert.True(t, summary.Stale, "a read older than pbmStaleAfter is stale")
+}
+
+func TestPbmReasonSafe(t *testing.T) {
+	assert.Equal(t, "auth_failed", pbmReasonSafe("auth_failed"))
+	assert.Equal(t, "no_connection_string", pbmReasonSafe("no_connection_string"))
+	assert.Empty(t, pbmReasonSafe(""))
+	assert.Empty(t, pbmReasonSafe("cannot reach s3://prod-backups @ https://minio:9000"),
+		"raw text that could quote a storage location is withheld")
+	assert.Empty(t, pbmReasonSafe("https://minio:9000/bucket"))
+	assert.Empty(t, pbmReasonSafe("Auth Failed"), "only bare lowercase identifiers pass")
+}
+
+func TestBuildPbmSummaryWithholdsUnsafeReasons(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	memberID := scanMember(t, db, clusterID, uuid.New().String())
+	now := time.Now()
+
+	leak := "cannot reach s3://prod-backups @ https://minio:9000"
+	clusterFacts := map[string]any{factPbmClusterState: pbmStateUnreadable, factPbmClusterReason: leak}
+	memberFacts := map[string]any{factPbmHostInstalled: true, factPbmHostReadReason: leak}
+	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts, memberID: memberFacts}}
+
+	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	require.NoError(t, err)
+	assert.Empty(t, summary.Reason, "a cluster reason that is not a bare code is withheld")
+	require.Len(t, summary.Members, 1)
+	assert.Nil(t, summary.Members[0].ReadReason, "an unsafe host read reason is withheld")
+}
+
+func TestBuildPbmSummaryUnreadableCarriesTheReason(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	scanMember(t, db, clusterID, uuid.New().String())
+	now := time.Now()
+
+	clusterFacts := map[string]any{factPbmClusterState: pbmStateUnreadable, factPbmClusterReason: "no_connection_string"}
+	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts}}
+
+	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	require.NoError(t, err)
+	assert.Equal(t, pbmStateUnreadable, summary.State)
+	assert.Equal(t, "no_connection_string", summary.Reason)
+	assert.Empty(t, summary.StorageType, "an unreadable cluster exposes no read fields")
+}
+
+func TestBuildPbmSummaryNotInstalledWhenNoMemberHasTheAgent(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	memberA := scanMember(t, db, clusterID, uuid.New().String())
+	memberB := scanMember(t, db, clusterID, uuid.New().String())
+	now := time.Now()
+
+	notInstalled := map[string]any{factPbmHostInstalled: false}
+	reader := &fakeFactReader{facts: map[string]map[string]any{memberA: notInstalled, memberB: notInstalled}}
+
+	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	require.NoError(t, err)
+	assert.Equal(t, pbmStateNotInstalled, summary.State)
+}
+
+func TestBuildPbmSummaryUnknownWhenAMemberLacksFacts(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	memberA := scanMember(t, db, clusterID, uuid.New().String())
+	scanMember(t, db, clusterID, uuid.New().String())
+	now := time.Now()
+
+	reader := &fakeFactReader{facts: map[string]map[string]any{memberA: {factPbmHostInstalled: false}}}
+
+	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	require.NoError(t, err)
+	assert.Equal(t, pbmStateUnknown, summary.State, "a member with no facts leaves the state unknown")
+}
+
+func TestListClusterPbmSummariesCoversManagedClusters(t *testing.T) {
+	db := lockTestDB(t)
+	l := logrus.WithField("test", t.Name())
+	managed := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
+	memberID := scanMember(t, db, managed, uuid.New().String())
+
+	clusterFacts := map[string]any{factPbmClusterState: pbmStateNotConfigured}
+	memberFacts := map[string]any{factPbmHostInstalled: true, factPbmHostUnitActive: "active"}
+	reader := &fakeFactReader{facts: map[string]map[string]any{managed: clusterFacts, memberID: memberFacts}}
+
+	svc := New(db, nil, nil, l)
+	svc.pbmFactReader = reader
+
+	resp, err := svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{})
+	require.NoError(t, err)
+	require.Len(t, resp.Summaries, 1)
+	assert.Equal(t, managed, resp.Summaries[0].ClusterId)
+	assert.Equal(t, pbmStateNotConfigured, resp.Summaries[0].State)
+}
+
+func TestListClusterPbmSummariesIsolatesAFailedCluster(t *testing.T) {
+	db := lockTestDB(t)
+	l := logrus.WithField("test", t.Name())
+	good := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
+	bad := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
+	scanMember(t, db, good, uuid.New().String())
+	scanMember(t, db, bad, uuid.New().String())
+
+	reader := &fakeFactReader{
+		facts: map[string]map[string]any{good: {factPbmClusterState: pbmStateNotConfigured}},
+		errs:  map[string]error{bad: assert.AnError},
+	}
+	svc := New(db, nil, nil, l)
+	svc.pbmFactReader = reader
+
+	resp, err := svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{})
+	require.NoError(t, err, "one cluster's read failure does not fail the whole fleet")
+	require.Len(t, resp.Summaries, 2)
+	states := map[string]string{}
+	for _, summary := range resp.Summaries {
+		states[summary.ClusterId] = summary.State
+	}
+	assert.Equal(t, pbmStateNotConfigured, states[good])
+	assert.Equal(t, pbmStateUnknown, states[bad], "a failed read degrades to unknown, not a whole-list error")
+}
+
+func TestListClusterPbmSummariesWithoutAReaderFails(t *testing.T) {
+	db := lockTestDB(t)
+	l := logrus.WithField("test", t.Name())
+	svc := New(db, nil, nil, l)
+
+	_, err := svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{})
+	require.ErrorContains(t, err, "the backup fact reader is not wired")
+}
