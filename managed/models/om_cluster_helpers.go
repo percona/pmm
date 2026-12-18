@@ -52,6 +52,7 @@ type ServiceCluster struct {
 	Origin    OmClusterOrigin
 	Kind      OmClusterKind
 	Status    OmClusterStatus
+	ProjectID string
 }
 
 // NodeIDsInRemovingClusters returns the node IDs whose managed cluster is being uninstalled, so the
@@ -106,7 +107,7 @@ func ServiceClustersByServiceID(q *reform.Querier) (map[string]ServiceCluster, e
 		if !ok {
 			continue
 		}
-		result[*member.ServiceID] = ServiceCluster{ClusterID: cluster.ID, Origin: cluster.Origin, Kind: cluster.Kind, Status: cluster.Status}
+		result[*member.ServiceID] = ServiceCluster{ClusterID: cluster.ID, Origin: cluster.Origin, Kind: cluster.Kind, Status: cluster.Status, ProjectID: cluster.ProjectID}
 	}
 	return result, nil
 }
@@ -180,20 +181,36 @@ func InsertInstallMarker(tx *reform.TX, markerID, clusterID, operationID, runID 
 	return nil
 }
 
-// ManagedMemberClusterIDs maps each live managed-cluster member's PMM service id to its managed
-// cluster id, so the observed topology can mark which clusters Operations manages and carry the id.
-func ManagedMemberClusterIDs(q *reform.Querier) (map[string]string, error) {
+// ManagedMember is a live managed-cluster member's owning managed cluster id and project id.
+type ManagedMember struct {
+	ClusterID string
+	ProjectID string
+}
+
+// ManagedMemberClusters maps each live managed-cluster member's PMM service id to its managed cluster
+// id and project id, so the observed topology can carry which cluster and project Operations manages.
+func ManagedMemberClusters(q *reform.Querier) (map[string]ManagedMember, error) {
+	clusterRows, err := q.SelectAllFrom(OmClusterTable, "WHERE status = 'managed' AND removed_at IS NULL")
+	if err != nil {
+		return nil, fmt.Errorf("failed to select managed clusters: %w", err)
+	}
+	projectByCluster := make(map[string]string, len(clusterRows))
+	for _, row := range clusterRows {
+		cluster := row.(*OmCluster) //nolint:forcetypeassert
+		projectByCluster[cluster.ID] = cluster.ProjectID
+	}
+
 	rows, err := q.SelectAllFrom(OmClusterMemberTable,
 		"WHERE removed_at IS NULL AND service_id IS NOT NULL "+
 			"AND cluster_id IN (SELECT id FROM om_clusters WHERE status = 'managed' AND removed_at IS NULL)")
 	if err != nil {
 		return nil, fmt.Errorf("failed to select managed member services: %w", err)
 	}
-	out := make(map[string]string, len(rows))
+	out := make(map[string]ManagedMember, len(rows))
 	for _, row := range rows {
 		member := row.(*OmClusterMember) //nolint:forcetypeassert
 		if member.ServiceID != nil {
-			out[*member.ServiceID] = member.ClusterID
+			out[*member.ServiceID] = ManagedMember{ClusterID: member.ClusterID, ProjectID: projectByCluster[member.ClusterID]}
 		}
 	}
 	return out, nil

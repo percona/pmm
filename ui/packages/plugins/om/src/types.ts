@@ -169,6 +169,8 @@ export interface OmCluster {
   managed: boolean;
   /** The managed cluster's id (`om_clusters.id`), set only when `managed`; keys a managed-cluster read like the backup summary, never the observational `id`. */
   om_cluster_id?: string | null;
+  /** The id of the project the managed cluster belongs to; unset for a monitored cluster. */
+  project_id?: string | null;
 }
 
 /** One monitoring environment. `env_name` is null when unset. */
@@ -263,6 +265,8 @@ export interface OmClusterRow {
   managed: boolean;
   /** The managed cluster's id (`om_clusters.id`), set only when `managed`; keys managed-cluster reads like the backup summary, never the topology-snapshot `id`. */
   om_cluster_id?: string;
+  /** The id of the project the managed cluster belongs to; unset for a monitored cluster. */
+  project_id?: string;
   /** Distinct running versions, oldest first. */
   versions: string[];
   /** Each replica set's distinct versions among its data-bearing members. */
@@ -498,6 +502,8 @@ export interface OmInventoryService {
    * the backend would refuse.
    */
   cluster_status?: OmManagedClusterStatus | null;
+  /** The id of the project the owning managed cluster belongs to; unset when `om_cluster_id` is. */
+  project_id?: string | null;
 }
 
 /** How a managed cluster came to be: PMM installed it, or PMM adopted an existing one. */

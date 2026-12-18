@@ -96,13 +96,15 @@ func TestBuildDocument(t *testing.T) {
 		services := []*models.Service{mongoService("s1", "mongo-1", "c1", "rs0", "prod")}
 		fields := map[string]map[string]MergedField{"s1": liveFacts("PRIMARY", nil)}
 
-		doc := buildDocument(services, fields, projectionNow, projectionMaxAge, map[string]string{"s1": "c1"})
+		doc := buildDocument(services, fields, projectionNow, projectionMaxAge, map[string]models.ManagedMember{"s1": {ClusterID: "c1", ProjectID: "proj-7"}})
 		assert.True(t, doc.environments[0].Clusters[0].Managed)
 		assert.Equal(t, "c1", doc.environments[0].Clusters[0].GetOmClusterId(), "a managed cluster carries its om_cluster id")
+		assert.Equal(t, "proj-7", doc.environments[0].Clusters[0].GetProjectId(), "a managed cluster carries its project id")
 
 		doc = buildDocument(services, fields, projectionNow, projectionMaxAge, nil)
 		assert.False(t, doc.environments[0].Clusters[0].Managed, "a monitored-only cluster is not managed")
 		assert.Empty(t, doc.environments[0].Clusters[0].GetOmClusterId(), "a monitored-only cluster carries no om_cluster id")
+		assert.Empty(t, doc.environments[0].Clusters[0].GetProjectId(), "a monitored-only cluster carries no project id")
 	})
 
 	t.Run("a stopped service reads DOWN once its up flag ages out", func(t *testing.T) {
