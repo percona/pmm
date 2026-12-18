@@ -31,16 +31,24 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { request } from './api';
+import { useTriggerOmTopologyRun } from './topologyHooks';
 import type {
   OmGetOperationResponse,
+  OmImportReport,
   OmOperation,
   OmOperationStatus,
+  OmProject,
+  OmTriggerImportRequest,
+  OmTriggerImportResponse,
+  OmTriggerReleaseResponse,
   OmTriggerUninstallResponse,
   OmUninstallReport,
 } from './types';
 
 const OPERATIONS_KEY = ['om', 'operations'] as const;
+const PROJECTS_KEY = ['om', 'projects'] as const;
 const HOSTS_KEY = ['om', 'inventory', 'hosts'] as const;
 const SERVICES_KEY = ['om', 'inventory', 'services'] as const;
 
@@ -84,9 +92,26 @@ const PENDING_STATUSES: readonly OmOperationStatus[] = [
   'queued',
 ];
 
+/**
+ * Statuses in which an operation has settled: it no longer holds its cluster, and the managed
+ * status it changed is now final, so the views it affects are worth refreshing once.
+ */
+const TERMINAL_STATUSES: readonly OmOperationStatus[] = [
+  'succeeded',
+  'failed',
+  'cancelled',
+  'rolled_back',
+  'abandoned',
+];
+
 /** Whether an operation still holds its cluster, for gating a second trigger. */
 export function isOperationBusy(op: Pick<OmOperation, 'status'>): boolean {
   return BUSY_STATUSES.includes(op.status);
+}
+
+/** Whether an operation has reached a terminal state. */
+export function isOperationTerminal(op: Pick<OmOperation, 'status'>): boolean {
+  return TERMINAL_STATUSES.includes(op.status);
 }
 
 /** Whether an operation holds its cluster but can still be reopened to confirm or cancel. */
@@ -215,6 +240,101 @@ export function useTriggerUninstall() {
   });
 }
 
+/**
+ * The projects a managed cluster can be placed in, from `GET /v1/om/projects`.
+ *
+ * The projects API may not be present on every build; this does not retry, so the import wizard falls
+ * back to the default project and sends no project id rather than failing.
+ */
+export function useOmProjects() {
+  return useQuery<OmProject[]>({
+    queryKey: PROJECTS_KEY,
+    queryFn: async () => {
+      const { projects } = await request<{ projects?: OmProject[] }>(
+        '/projects'
+      );
+      return projects ?? [];
+    },
+    retry: false,
+    staleTime: OPERATION_IDLE_MS,
+  });
+}
+
+/**
+ * An import operation's review report, from `GET /v1/om/operations/{id}/importReport`.
+ *
+ * Redacted of the operation's params and credentials. Polls while the operation is still scanning and
+ * stops once the report is ready; the caller passes `enabled` false once the operation runs or settles,
+ * since the review no longer changes then.
+ */
+export function useImportReport(
+  operationId: string | null,
+  enabled = true,
+  operationVersion?: number
+) {
+  return useQuery<OmImportReport>({
+    queryKey: [
+      ...OPERATIONS_KEY,
+      operationId,
+      'import-report',
+      operationVersion,
+    ],
+    enabled: enabled && Boolean(operationId),
+    queryFn: async () => {
+      const { report } = await request<{ report: OmImportReport }>(
+        `/operations/${encodeURIComponent(operationId ?? '')}/importReport`
+      );
+      return report;
+    },
+    refetchInterval: (query) =>
+      query.state.data?.ready ? false : OPERATION_POLL_MS,
+    refetchIntervalInBackground: true,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Start importing a replica set as a managed cluster, from `POST /v1/om/clusters:import`.
+ *
+ * Returns the checking operation's id; the wizard then polls {@link useOmOperation} and the import
+ * report. Idempotent per seed service server-side - a second trigger for a seed that already has an
+ * open import returns the same operation id. The credentials in the body are never read back.
+ */
+export function useTriggerImport() {
+  const queryClient = useQueryClient();
+  return useMutation<OmTriggerImportResponse, Error, OmTriggerImportRequest>({
+    mutationFn: (body) =>
+      request<OmTriggerImportResponse>('/clusters:import', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/**
+ * Start releasing a managed cluster, from `POST /v1/om/clusters/{id}:release`.
+ *
+ * Returns the checking operation's id; the dialog then polls {@link useOmOperation} to a
+ * confirmation and confirms it. Idempotent per cluster server-side - a second trigger for a
+ * cluster that already has an open release returns the same operation id.
+ */
+export function useTriggerRelease() {
+  const queryClient = useQueryClient();
+  return useMutation<OmTriggerReleaseResponse, Error, string>({
+    mutationFn: (clusterId) =>
+      request<OmTriggerReleaseResponse>(
+        `/clusters/${encodeURIComponent(clusterId)}:release`,
+        { method: 'POST' }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
 /** An operation action fenced by the version the caller read, with an optional confirm phrase. */
 interface OperationAction {
   operationId: string;
@@ -233,6 +353,31 @@ function useInvalidateAfterTransition() {
     queryClient.invalidateQueries({ queryKey: HOSTS_KEY });
     queryClient.invalidateQueries({ queryKey: SERVICES_KEY });
   };
+}
+
+/**
+ * Refresh the inventory and topology views once an operation settles.
+ *
+ * A trigger's confirm invalidates the inventory before the cluster's managed status actually
+ * flips, so the Nodes page would otherwise show the old action and the Fleet snapshot the old
+ * state until each poll interval elapses. On the first terminal transition this re-reads the
+ * hosts and services and rebuilds the topology snapshot, which the Nodes and Fleet pages back.
+ */
+export function useRefreshAfterOperation(operation: OmOperation | undefined) {
+  const queryClient = useQueryClient();
+  const { mutate: collectTopology } = useTriggerOmTopologyRun();
+  const refreshedFor = useRef<string | null>(null);
+  const operationId = operation?.id;
+  const terminal = operation ? isOperationTerminal(operation) : false;
+  useEffect(() => {
+    if (!operationId || !terminal || refreshedFor.current === operationId) {
+      return;
+    }
+    refreshedFor.current = operationId;
+    queryClient.invalidateQueries({ queryKey: HOSTS_KEY });
+    queryClient.invalidateQueries({ queryKey: SERVICES_KEY });
+    collectTopology();
+  }, [operationId, terminal, queryClient, collectTopology]);
 }
 
 /**
