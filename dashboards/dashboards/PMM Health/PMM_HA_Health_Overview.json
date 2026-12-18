@@ -818,7 +818,7 @@
                 {
                     "datasource": "Metrics",
                     "editorMode": "code",
-                    "expr": "(\n  count(\n    (min by(exported_pod) (kube_pod_container_status_ready{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}) == 1)\n    unless on(exported_pod)\n    (sum by(exported_pod) (increase(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}[$__range])) > 0)\n  )\n  /\n  count(kube_pod_info{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"})\n) * 100",
+                    "expr": "(\n  count(\n    (min by(exported_pod) (kube_pod_container_status_ready{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}) == 1)\n    unless on(exported_pod)\n    (sum by(exported_pod) (increase_prometheus((max by (exported_pod, container) (kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}))[$__range:1m])) > 0)\n  )\n  /\n  count(kube_pod_info{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"})\n) * 100",
                     "legendFormat": "Health",
                     "range": true,
                     "refId": "A"
@@ -981,7 +981,7 @@
                 {
                     "datasource": "Metrics",
                     "editorMode": "code",
-                    "expr": "sum(increase_prometheus(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}[$__range]))",
+                    "expr": "sum(increase_prometheus((max by (exported_pod, container) (kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}))[$__range:1m]))",
                     "legendFormat": "Restarts",
                     "range": true,
                     "refId": "A"
@@ -1069,7 +1069,7 @@
                     "datasource": "Metrics",
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "sum by(exported_pod) (increase(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}[$__range])) > 0",
+                    "expr": "sum by(exported_pod) (increase_prometheus((max by (exported_pod, container) (kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_pod!~\".*($health_exclude_regex).*\"}))[$__range:1m])) > 0",
                     "format": "table",
                     "instant": true,
                     "legendFormat": "__auto",

@@ -611,14 +611,36 @@ class KubernetesDashboardsTest(unittest.TestCase):
 
     def test_pmm_link_follows_the_service_type(self):
         # An HAProxy or ProxySQL pod of a MySQL cluster opens its own PMM dashboard, not MySQL Instance Summary.
-        own = '"pmm_dash", "$1-instance-summary", "service_type", "(.+)")'
         for name, title, ref in (('Database_Cluster_on_Kubernetes.json', 'Pods', 'J'), ('Database_Clusters_on_Kubernetes.json', 'Database pods', 'F')):
             p = next(p for p in walk(load(name)) if p.get('type') == 'table' and p.get('title') == title)
             e = next(t['expr'] for t in p['targets'] if t['refId'] == ref)
-            self.assertIn(f'group_left (pmm_dash) max by (service_name, pmm_dash) (label_replace(', e, name)
-            self.assertIn(own, e, name)
+            self.assertIn('group_left (pmm_url) max by (service_name, pmm_url) (label_join(label_replace(', e, name)
+            self.assertIn('"pmm_url", "/graph/d/$1-instance-summary?var-service_name=", "service_type", "(.+)"), '
+                          '"pmm_url", "", "pmm_url", "service_name")', e, name)
         h = next(t['expr'] for t in load('Kubernetes_Pod.json')['panels'][0]['targets'] if t['refId'] == 'H')
-        self.assertTrue(h.startswith('max by (pmm_dash) (label_replace(') and own in h)
+        self.assertTrue(h.startswith('max by (pmm_dash) (label_replace(') and '"pmm_dash", "$1-instance-summary", "service_type", "(.+)")' in h)
+
+    def test_a_pod_not_in_pmm_has_no_pmm_link(self):
+        # The table drops a link whose URL is empty, so the whole URL is one field that is empty for a pod PMM does not monitor.
+        for name, title in (('Database_Cluster_on_Kubernetes.json', 'Pods'), ('Database_Clusters_on_Kubernetes.json', 'Database pods')):
+            p = next(p for p in walk(load(name)) if p.get('type') == 'table' and p.get('title') == title)
+            links = [l for o in p['fieldConfig']['overrides'] for prop in o['properties'] if prop['id'] == 'links' for l in prop['value']]
+            pmm = [l for l in links if 'in PMM' in l['title']]
+            self.assertTrue(pmm, name)
+            self.assertEqual({l['url'] for l in pmm}, {'${__data.fields.pmm_url:raw}'}, name)
+            o = next(o for o in p['fieldConfig']['overrides'] if o['matcher'] == {'id': 'byName', 'options': 'pmm_url'})
+            self.assertIn({'id': 'noValue', 'value': ''}, o['properties'], name)
+
+    def test_ha_restarts_survive_a_cluster_rename(self):
+        # A k8sClusterId change starts a second series for the same container: counting each one counts a restart twice.
+        with open(os.path.join(DASH_DIR, 'PMM Health', 'PMM_HA_Health_Overview.json')) as f:
+            d = json.load(f)
+        exprs_ = [t['expr'] for p in walk(d) for t in p.get('targets', []) if 'restarts_total' in t.get('expr', '')]
+        self.assertEqual(len(exprs_), 3)
+        for e in exprs_:
+            self.assertIn('increase_prometheus((max by (exported_pod, container) (kube_pod_container_status_restarts_total{', e)
+            self.assertIn('}))[$__range:1m])', e)
+            self.assertNotIn('increase(kube_pod_container_status_restarts_total', e)
 
     def test_pod_finds_the_cluster_of_a_sidecar_pod(self):
         # The engine of a pod's cluster comes from its database pods, not from the pod shown, which may be HAProxy or PgBouncer.
