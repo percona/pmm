@@ -147,12 +147,22 @@ while IFS=$'\t' read -r number fb_ref fb_sha; do
       verdict=pending desc="FB Tests running on ${FB_REPO}#${number}"
     elif [[ "${run_conclusion}" = success ]]; then
       verdict=success desc="FB Tests passed on ${FB_REPO}#${number}"
+      # Jenkins dispatches FB Tests while its build still runs, so the run belongs to the one
+      # build running when it was created; the build number is in each status's target URL.
       build_started="$(gh api --paginate "repos/${FB_REPO}/commits/${fb_sha}/statuses?per_page=100" \
-        --jq ".[] | select(.context == \"${JENKINS_CONTEXT}\" and .state == \"pending\"
-                    and .created_at <= \"${run_created}\") | .created_at" | sort | tail -n1)"
+        --jq ".[] | select(.context == \"${JENKINS_CONTEXT}\")
+              | [((.target_url // \"\") | capture(\"/(?<n>[0-9]+)/display/redirect$\")? | .n) // \"-\",
+                 .state, .created_at] | @tsv" |
+        awk -F'\t' -v r="${run_created}" '
+          $1 != "-" && $2 == "pending" && (!($1 in s) || $3 < s[$1]) { s[$1] = $3 }
+          $1 != "-" && $2 != "pending" && (!($1 in e) || $3 < e[$1]) { e[$1] = $3 }
+          END {
+            for (n in s) if (s[n] <= r && (!(n in e) || e[n] >= r)) { c++; st = s[n] }
+            if (c == 1) print st
+          }')"
       if [[ -z "${build_started}" ]]; then
         build_started="-"
-        verdict=pending desc="Cannot find when the build of ${FB_REPO}#${number} started"
+        verdict=pending desc="Cannot match FB Tests to one Jenkins build of ${FB_REPO}#${number}"
       fi
     else
       verdict=failure desc="FB Tests ${run_conclusion} on ${FB_REPO}#${number}"
