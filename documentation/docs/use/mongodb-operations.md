@@ -258,7 +258,7 @@ The page shows when its data was last refreshed and when the nodes were last sca
 
 ## View cluster details
 
-The cluster details page shows the state of one cluster, its members, and what needs your attention, so you can check whether a replica set is healthy and why not without switching between dashboards.
+The cluster details page shows the state of one cluster, its members, and what needs your attention, so you can check whether a replica set or a sharded cluster is healthy and why not without switching between dashboards.
 
 To open a cluster's details:
 {.power-number}
@@ -266,18 +266,24 @@ To open a cluster's details:
 1. Go to **MongoDB > Operations > Fleet**.
 2. On the **Clusters** tab, click the cluster's name. To switch to another cluster, click the cluster name at the end of the breadcrumb at the top of the page and search for it. To go back to the list, click **Fleet** in the breadcrumb.
 
-The header shows the cluster's health, type, replica set name, number of members, MongoDB version, feature compatibility version (FCV), environment and region. To open the cluster's dashboard, click **Monitoring dashboard**. To copy the hosts and the replica set name in a MongoDB connection string, click **Copy**. The connection string contains no credentials.
+The header shows the cluster's health, type, replica set name or number of shards, number of members, MongoDB version, feature compatibility version (FCV), environment and region. Next to these, it shows how old the page's data is and when the nodes were last scanned. To open the cluster's dashboard, click **Monitoring dashboard**. To copy the hosts and the replica set name in a MongoDB connection string, click **Copy**. For a sharded cluster, the connection string lists the `mongos` routers. The connection string contains no credentials.
 
-### Check the replica set at a glance
+### Check the cluster at a glance
 
 For a replica set or a standalone instance, the **at a glance** section shows the following tiles. **Failover candidate** and **Members up** are shown for replica sets only:
 
 - **Min oplog window**: the shortest oplog window among the members, and which member has it. A window shorter than 1 hour is marked in red.
 - **Last successful backup**: the time of the newest completed Percona Backup for MongoDB (PBM) backup, and whether point-in-time recovery (PITR) is on.
-- **Lowest free disk**: the least free space on any member's data directory, and how many days it lasts if it keeps shrinking at the rate of the last 6 hours.
+- **Lowest free disk**: the least free space on any member's data directory, and in how many days it fills up if it keeps shrinking at the rate of the last 6 hours.
 - **Write latency (avg)**: the average write latency of the slowest member over the last 5 minutes, next to its 7-day average. If no member wrote in that time, the tile shows **No writes**.
 - **Failover candidate**: the healthy secondary that is least behind the primary, and the next one.
 - **Members up**: how many members are up, the majority that an election needs, and how many failures the replica set tolerates.
+
+For a sharded cluster, the section shows **Lowest oplog headroom**, **Last successful backup** with the backup type, and **Lowest free disk**, each naming the member and its shard, and the following tiles:
+
+- **Highest latency (avg)**: the slowest read and the slowest write latency of any shard or config server member over the last 5 minutes, and which member has each. Routers are left out, because their latency includes the whole round trip. A latency above 30 ms is marked in red.
+- **Majority commit lag**: how far the newest majority-committed write trails the newest write, on the shard where it trails furthest, the most that any other shard trails, and whether flow control throttles writes.
+- **Router connections**: the current client connections of the busiest `mongos` router, and its peak in the last 24 hours.
 
 PMM doesn't collect latency percentiles or the replica set configuration yet. The latency tiles show averages, the failover candidate is chosen by replication lag rather than priority, and **Members up** counts all members rather than voting members.
 
@@ -290,7 +296,7 @@ The **Needs attention** section lists the three most important items of each kin
 - **Important events**: the newest events from the last 7 days, except alerts.
 - **Recommendations**: advisor checks that fail on one of the members, most severe first. To see all advisor results, click **All advisors**.
 
-Advisor results require the **Editor** role. If you have the **Viewer** role, the **Recommendations** list doesn't appear.
+If no check failed but some checks couldn't run, for example while a member's PMM agent was disconnected, **Recommendations** says how many couldn't run. Advisor results require the **Editor** role. If you have the **Viewer** role, **Recommendations** says so instead of listing results.
 
 ### Check members
 
@@ -299,9 +305,13 @@ The **Members** table lists each member with its role, health, oplog window and 
 - **Database metrics**: operations per second, errors, and current connections. Operations per second counts queries, inserts, updates, and deletes. It leaves out commands and getMore batches, which include the oplog reads that secondaries make to replicate. **Errors** is regular and user assertions as a share of all operations, commands included, over the last 5 minutes.
 - **Infrastructure metrics**: CPU, memory, disk used and free on the data directory's filesystem, and network traffic of the node that the member runs on.
 
-**Priority** and **Votes** show **Not collected**, because PMM doesn't collect the replica set configuration yet. To open a member's dashboard, click its hostname, or click **⋮** at the end of its row and select **Open in PMM dashboards**.
+To open a member's dashboard, click its hostname, or click **⋮** at the end of its row and select **Open in PMM dashboards**. A router opens in the **MongoDB Router Summary** dashboard, and any other member in **MongoDB Instance Summary**.
 
-For a sharded cluster, the table groups members into routers, config servers, and one group per shard, and the page doesn't show the replica set sections.
+For a sharded cluster, the table groups members into routers, config servers, and one group per shard. Each shard's heading shows its replica set name, number of members, and size of data and indexes, and how many of its members are down. Members that are down are marked in red.
+
+To see one shard or the config servers on their own, click the group's name, or the shard's name in **Shard balance**. The page then shows that replica set as it shows a replica set cluster: its members, history and workload. To switch to another replica set of the same cluster, click the replica set's name at the end of the breadcrumb and search for it. To go back to the sharded cluster, click its name in the breadcrumb.
+
+The table shows 10 members per page. For a sharded cluster, it shows 5 groups per page and never splits a group across pages.
 
 ### Check trends and workload
 
@@ -313,6 +323,11 @@ The **Workload and read routing** section covers the last hour:
 - **Workload** shows operations per second, documents examined per document returned, transactions per second with the share aborted, the average read latency against its 7-day average (or **No reads** if no member read in the last hour), and write conflicts per second.
 
 PMM doesn't count slow operations in metrics, so **Slow ops > 100 ms** shows **Not collected**. To find slow queries, click **Analyze slow queries in QAN**, which opens Query Analytics (QAN) for the cluster's members.
+
+For a sharded cluster, the page shows the following sections instead of **Workload and read routing**:
+
+- **Shard balance**: each shard's size of data and indexes, writes per second, and reads per second over the last hour, each with its share of the cluster. A flame marks a shard that takes the largest share of writes or reads, at least 1.5 times and 15 percentage points more than its share of the data, and a line below the table names the hottest one. The section also shows chunk migrations in the last 24 hours and whether the balancer is enabled and migrating chunks.
+- **Workload**: client reads and writes per second through the `mongos` routers, and the write latency of the slowest member against a 30 ms threshold, over the last 1, 6 or 24 hours. It also names the query with the most load in the last hour, by collection and operation, and its share of the cluster's load. To open QAN for the cluster's members, click **Analyze in Query Analytics (QAN)**.
 
 ### Review events
 
