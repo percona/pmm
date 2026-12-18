@@ -5,6 +5,7 @@ import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
+import LinkOutlined from '@mui/icons-material/LinkOutlined';
 import { CodeBlock } from '../code';
 import LabeledContent from '../labeled-content';
 import { useDetailsPaneNavigation } from '../table/useDetailsPaneNavigation';
@@ -79,6 +80,7 @@ const extraTabs = (server: Server | undefined): DetailsPaneProps['tabs'] =>
 type StoryArgs = Pick<DetailsPaneProps, 'labels' | 'defaultTab'> & {
   withNavigation?: boolean;
   manyTabs?: boolean;
+  withActions?: boolean;
 };
 
 const ServerListWithPane = ({
@@ -86,6 +88,7 @@ const ServerListWithPane = ({
   defaultTab,
   withNavigation = true,
   manyTabs = false,
+  withActions = false,
 }: StoryArgs) => {
   const [selected, setSelected] = useState<Server | undefined>(SERVERS[0]);
   const navigation = useDetailsPaneNavigation<Server>({
@@ -128,6 +131,17 @@ const ServerListWithPane = ({
         defaultTab={defaultTab}
         navigation={withNavigation ? navigation : undefined}
         labels={labels}
+        actions={
+          withActions
+            ? [
+                {
+                  label: 'Copy link',
+                  icon: <LinkOutlined />,
+                  onClick: () => undefined,
+                },
+              ]
+            : undefined
+        }
         sx={{ top: 64 }}
       />
     </Box>
@@ -148,6 +162,8 @@ const meta: Meta<typeof DetailsPane> = {
           'Each tab brings its own `content`; only the selected one is rendered. The pane keeps its own selected tab and goes back to `defaultTab` (or the first tab) when it closes; pass `tab` and `onTabChange` to control it instead.',
           '',
           'Pass the result of `useDetailsPaneNavigation` as `navigation` to step through the rows the user sees; the arrows disable themselves at either end. Without `navigation` only the close button shows. Escape closes the pane while it is open, and closing it returns focus to where it was before the pane opened. Tabs that do not fit scroll, with arrows at either end.',
+          '',
+          '`actions` adds icon buttons before the arrows, each with a tooltip, such as a Copy link button.',
           '',
           'Name what the buttons move between in `labels` ("Next query", "Next alert"). `previousButtonProps`, `nextButtonProps` and `closeButtonProps` reach the buttons, for example for a `data-testid`, and `tabProps` on a tab does the same for its `Tab`.',
         ].join('\n'),
@@ -204,4 +220,10 @@ export const ManyTabs: Story = {
       <ServerListWithPane manyTabs />
     </Box>
   ),
+};
+
+export const WithActions: Story = {
+  name: 'With header actions',
+  parameters: { controls: { disable: true } },
+  render: () => <ServerListWithPane withActions />,
 };

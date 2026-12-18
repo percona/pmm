@@ -5,8 +5,9 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { useTheme } from '@mui/material/styles';
 import { FC } from 'react';
 import { PrismLight as ReactSyntaxHighlighter } from 'react-syntax-highlighter';
-import { enqueueSnackbar } from 'notistack';
+import { useCopyWithToast } from 'hooks/utils/useCopyWithToast';
 import { getSyntaxHighlighterStyle } from './SyntaxHighlighter.utils';
+import { Messages } from './SyntaxHighlighter.messages';
 
 // Import only used languages to reduce bundle size
 // @ts-ignore
@@ -26,6 +27,7 @@ const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({
   ...props
 }) => {
   const theme = useTheme();
+  const copyWithToast = useCopyWithToast();
   const highlighterStyle = getSyntaxHighlighterStyle(
     theme,
     language,
@@ -33,18 +35,7 @@ const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({
   );
 
   const handleCopy = async () => {
-    if (navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(content);
-        enqueueSnackbar('Query copied to clipboard', { variant: 'success' });
-      } catch (error) {
-        enqueueSnackbar('Failed to copy query to clipboard', {
-          variant: 'error',
-        });
-      }
-    } else {
-      enqueueSnackbar('Clipboard is not available', { variant: 'error' });
-    }
+    await copyWithToast(content, Messages.copySuccess, Messages.copyFailed);
   };
 
   const highlighterBlock = (

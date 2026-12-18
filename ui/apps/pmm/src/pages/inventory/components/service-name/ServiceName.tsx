@@ -1,7 +1,7 @@
 import Stack from '@mui/material/Stack';
 import type { FC } from 'react';
 import type { ManagedServiceType } from 'types/services.types';
-import { SERVICE_TYPE_ICONS } from '../../Inventory.constants';
+import { SERVICE_TYPE_ICONS } from 'lib/constants';
 
 interface Props {
   name: string;

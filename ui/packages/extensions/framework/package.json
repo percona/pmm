@@ -20,6 +20,7 @@
     "@microsoft/fetch-event-source": "2.0.1",
     "@pmm-extensions/api": "workspace:*",
     "@pmm-extensions/shared": "workspace:*",
+    "@pmm/shared": "workspace:*",
     "@types/react-syntax-highlighter": "^15.5.13",
     "cronstrue": "^3.14.0",
     "material-react-table": "^3.2.1",

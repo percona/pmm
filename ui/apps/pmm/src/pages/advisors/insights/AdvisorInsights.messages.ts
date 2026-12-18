@@ -85,8 +85,10 @@ export const Messages = {
       `Emailed ${plural(insights, 'insight', 'insights')} to ${plural(recipients, 'recipient', 'recipients')}`,
   },
   success: {
-    rerunStarted: (check: string, service: string) =>
-      `Check "${check}" started on ${service}, run ID copied to clipboard`,
+    rerunStarted: (check: string, service: string, runIdCopied: boolean) =>
+      runIdCopied
+        ? `Check "${check}" started on ${service}, run ID copied to clipboard`
+        : `Check "${check}" started on ${service}`,
     checkEnabled: (check: string, service: string) =>
       `Check "${check}" enabled for ${service}`,
     checkDisabled: (check: string, service: string) =>

@@ -24,6 +24,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 ## 📈 Improvements
 
+- [PMM-15212](https://perconadev.atlassian.net/browse/PMM-15212): The **Alerts > Templates** page and the **Create alert rule from template** form are now part of the PMM UI. You can filter templates by category, source, severity and **Dynamic** thresholds, see a template's details next to the list, and share a link to them. When you add or edit a template, PMM checks it as you type and shows what changes. For details, see [Alert templates](../alert/templates_list.md).
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 
 ## ✅ Fixed issues

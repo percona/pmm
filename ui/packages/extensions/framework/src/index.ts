@@ -200,6 +200,7 @@ export {
   useExecutionEvents,
   useLogDownload,
   useCopyToClipboard,
+  useBeforeUnloadWarning,
   useTaskHistory,
   useTaskHistoryByName,
   useTaskHistoryByNames,
@@ -241,8 +242,6 @@ export type {
 } from './types/snippetPlugin';
 
 export { resolvePath } from './utils/resolvePath';
-
-export { downloadBlob } from './utils/downloadBlob';
 
 export {
   SNIPPETS_PLUGINS_API_BASE,

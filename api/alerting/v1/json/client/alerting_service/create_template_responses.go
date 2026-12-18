@@ -14,6 +14,7 @@ import (
 	"github.com/go-openapi/runtime"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag"
+	"github.com/go-openapi/validate"
 )
 
 // CreateTemplateReader is a Reader for the CreateTemplate structure.
@@ -53,7 +54,7 @@ CreateTemplateOK describes a response with status code 200, with default header 
 A successful response.
 */
 type CreateTemplateOK struct {
-	Payload any
+	Payload *CreateTemplateOKBody
 }
 
 // IsSuccess returns true when this create template Ok response has a 2xx status code
@@ -96,13 +97,15 @@ func (o *CreateTemplateOK) String() string {
 	return fmt.Sprintf("[POST /v1/alerting/templates][%d] createTemplateOk %s", 200, payload)
 }
 
-func (o *CreateTemplateOK) GetPayload() any {
+func (o *CreateTemplateOK) GetPayload() *CreateTemplateOKBody {
 	return o.Payload
 }
 
 func (o *CreateTemplateOK) readResponse(response runtime.ClientResponse, consumer runtime.Consumer, formats strfmt.Registry) error {
+	o.Payload = new(CreateTemplateOKBody)
+
 	// response payload
-	if err := consumer.Consume(response.Body(), &o.Payload); err != nil && !stderrors.Is(err, io.EOF) {
+	if err := consumer.Consume(response.Body(), o.Payload); err != nil && !stderrors.Is(err, io.EOF) {
 		return err
 	}
 
@@ -189,6 +192,9 @@ swagger:model CreateTemplateBody
 type CreateTemplateBody struct {
 	// YAML template file content.
 	Yaml string `json:"yaml,omitempty"`
+
+	// Validate the templates and return them without storing them.
+	DryRun bool `json:"dry_run,omitempty"`
 }
 
 // Validate validates this create template body
@@ -440,6 +446,1225 @@ func (o *CreateTemplateDefaultBodyDetailsItems0) MarshalBinary() ([]byte, error)
 // UnmarshalBinary interface implementation
 func (o *CreateTemplateDefaultBodyDetailsItems0) UnmarshalBinary(b []byte) error {
 	var res CreateTemplateDefaultBodyDetailsItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBody create template OK body
+swagger:model CreateTemplateOKBody
+*/
+type CreateTemplateOKBody struct {
+	// Templates as created, or as they would be with dry_run.
+	Templates []*CreateTemplateOKBodyTemplatesItems0 `json:"templates"`
+}
+
+// Validate validates this create template OK body
+func (o *CreateTemplateOKBody) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateTemplates(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBody) validateTemplates(formats strfmt.Registry) error {
+	if swag.IsZero(o.Templates) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Templates); i++ {
+		if swag.IsZero(o.Templates[i]) { // not required
+			continue
+		}
+
+		if o.Templates[i] != nil {
+			if err := o.Templates[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("createTemplateOk" + "." + "templates" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("createTemplateOk" + "." + "templates" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
+// ContextValidate validate this create template OK body based on the context it is used
+func (o *CreateTemplateOKBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateTemplates(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBody) contextValidateTemplates(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Templates); i++ {
+		if o.Templates[i] != nil {
+
+			if swag.IsZero(o.Templates[i]) { // not required
+				return nil
+			}
+
+			if err := o.Templates[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("createTemplateOk" + "." + "templates" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("createTemplateOk" + "." + "templates" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBody) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBody) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBody
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBodyTemplatesItems0 Template represents Alert Template that is used to create Alert Rule.
+swagger:model CreateTemplateOKBodyTemplatesItems0
+*/
+type CreateTemplateOKBodyTemplatesItems0 struct {
+	// Machine-readable name (ID).
+	Name string `json:"name,omitempty"`
+
+	// Short human-readable summary.
+	Summary string `json:"summary,omitempty"`
+
+	// Query expression with templating parameters; for multi-query templates, a copy of queries[0].expr.
+	Expr string `json:"expr,omitempty"`
+
+	// Query parameters definitions.
+	Params []*CreateTemplateOKBodyTemplatesItems0ParamsItems0 `json:"params"`
+
+	// Default duration value.
+	For string `json:"for,omitempty"`
+
+	// Severity represents severity level of the check result or alert.
+	// Enum: ["SEVERITY_UNSPECIFIED","SEVERITY_EMERGENCY","SEVERITY_ALERT","SEVERITY_CRITICAL","SEVERITY_ERROR","SEVERITY_WARNING","SEVERITY_NOTICE","SEVERITY_INFO","SEVERITY_DEBUG"]
+	Severity *string `json:"severity,omitempty"`
+
+	// Labels.
+	Labels map[string]string `json:"labels,omitempty"`
+
+	// Annotations.
+	Annotations map[string]string `json:"annotations,omitempty"`
+
+	// TemplateSource defines template source.
+	//
+	//  - TEMPLATE_SOURCE_BUILT_IN: Template that is shipped with PMM Server releases.
+	//  - TEMPLATE_SOURCE_SAAS: Template that is downloaded from check.percona.com. Deprecated.
+	//  - TEMPLATE_SOURCE_USER_FILE: Templated loaded from user-suplied file.
+	//  - TEMPLATE_SOURCE_USER_API: Templated created via API.
+	// Enum: ["TEMPLATE_SOURCE_UNSPECIFIED","TEMPLATE_SOURCE_BUILT_IN","TEMPLATE_SOURCE_SAAS","TEMPLATE_SOURCE_USER_FILE","TEMPLATE_SOURCE_USER_API"]
+	Source *string `json:"source,omitempty"`
+
+	// Template creation time. Empty for built-in and SaaS templates.
+	// Format: date-time
+	CreatedAt strfmt.DateTime `json:"created_at,omitempty"`
+
+	// The template as YAML.
+	Yaml string `json:"yaml,omitempty"`
+
+	// Query steps for multi-query templates. Empty for single-expression templates.
+	Queries []*CreateTemplateOKBodyTemplatesItems0QueriesItems0 `json:"queries"`
+
+	// Server-side expression steps for multi-query templates. Empty for single-expression templates.
+	Expressions []*CreateTemplateOKBodyTemplatesItems0ExpressionsItems0 `json:"expressions"`
+
+	// Reference ID of the step used as the alert condition (e.g. "C"). Empty for single-expression templates.
+	Condition string `json:"condition,omitempty"`
+
+	// TemplateCategory defines the technology an alert template applies to.
+	//
+	//  - TEMPLATE_CATEGORY_UNSPECIFIED: Invalid, unknown or absent.
+	//  - TEMPLATE_CATEGORY_PMM: PMM's own components, such as agents and backups.
+	//  - TEMPLATE_CATEGORY_QAN: Query Analytics data, queried in ClickHouse.
+	// Enum: ["TEMPLATE_CATEGORY_UNSPECIFIED","TEMPLATE_CATEGORY_PMM","TEMPLATE_CATEGORY_MONGODB","TEMPLATE_CATEGORY_MYSQL","TEMPLATE_CATEGORY_NODE","TEMPLATE_CATEGORY_POSTGRESQL","TEMPLATE_CATEGORY_PROXYSQL","TEMPLATE_CATEGORY_VALKEY","TEMPLATE_CATEGORY_HAPROXY","TEMPLATE_CATEGORY_QAN"]
+	Category *string `json:"category,omitempty"`
+}
+
+// Validate validates this create template OK body templates items0
+func (o *CreateTemplateOKBodyTemplatesItems0) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateParams(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateSeverity(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateSource(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateCreatedAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateQueries(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateExpressions(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateCategory(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) validateParams(formats strfmt.Registry) error {
+	if swag.IsZero(o.Params) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Params); i++ {
+		if swag.IsZero(o.Params[i]) { // not required
+			continue
+		}
+
+		if o.Params[i] != nil {
+			if err := o.Params[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("params" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("params" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
+var createTemplateOkBodyTemplatesItems0TypeSeverityPropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["SEVERITY_UNSPECIFIED","SEVERITY_EMERGENCY","SEVERITY_ALERT","SEVERITY_CRITICAL","SEVERITY_ERROR","SEVERITY_WARNING","SEVERITY_NOTICE","SEVERITY_INFO","SEVERITY_DEBUG"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		createTemplateOkBodyTemplatesItems0TypeSeverityPropEnum = append(createTemplateOkBodyTemplatesItems0TypeSeverityPropEnum, v)
+	}
+}
+
+const (
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYUNSPECIFIED captures enum value "SEVERITY_UNSPECIFIED"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYUNSPECIFIED string = "SEVERITY_UNSPECIFIED"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYEMERGENCY captures enum value "SEVERITY_EMERGENCY"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYEMERGENCY string = "SEVERITY_EMERGENCY"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYALERT captures enum value "SEVERITY_ALERT"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYALERT string = "SEVERITY_ALERT"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYCRITICAL captures enum value "SEVERITY_CRITICAL"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYCRITICAL string = "SEVERITY_CRITICAL"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYERROR captures enum value "SEVERITY_ERROR"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYERROR string = "SEVERITY_ERROR"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYWARNING captures enum value "SEVERITY_WARNING"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYWARNING string = "SEVERITY_WARNING"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYNOTICE captures enum value "SEVERITY_NOTICE"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYNOTICE string = "SEVERITY_NOTICE"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYINFO captures enum value "SEVERITY_INFO"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYINFO string = "SEVERITY_INFO"
+
+	// CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYDEBUG captures enum value "SEVERITY_DEBUG"
+	CreateTemplateOKBodyTemplatesItems0SeveritySEVERITYDEBUG string = "SEVERITY_DEBUG"
+)
+
+// prop value enum
+func (o *CreateTemplateOKBodyTemplatesItems0) validateSeverityEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, createTemplateOkBodyTemplatesItems0TypeSeverityPropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) validateSeverity(formats strfmt.Registry) error {
+	if swag.IsZero(o.Severity) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateSeverityEnum("severity", "body", *o.Severity); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+var createTemplateOkBodyTemplatesItems0TypeSourcePropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["TEMPLATE_SOURCE_UNSPECIFIED","TEMPLATE_SOURCE_BUILT_IN","TEMPLATE_SOURCE_SAAS","TEMPLATE_SOURCE_USER_FILE","TEMPLATE_SOURCE_USER_API"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		createTemplateOkBodyTemplatesItems0TypeSourcePropEnum = append(createTemplateOkBodyTemplatesItems0TypeSourcePropEnum, v)
+	}
+}
+
+const (
+
+	// CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEUNSPECIFIED captures enum value "TEMPLATE_SOURCE_UNSPECIFIED"
+	CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEUNSPECIFIED string = "TEMPLATE_SOURCE_UNSPECIFIED"
+
+	// CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEBUILTIN captures enum value "TEMPLATE_SOURCE_BUILT_IN"
+	CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEBUILTIN string = "TEMPLATE_SOURCE_BUILT_IN"
+
+	// CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCESAAS captures enum value "TEMPLATE_SOURCE_SAAS"
+	CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCESAAS string = "TEMPLATE_SOURCE_SAAS"
+
+	// CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEUSERFILE captures enum value "TEMPLATE_SOURCE_USER_FILE"
+	CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEUSERFILE string = "TEMPLATE_SOURCE_USER_FILE"
+
+	// CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEUSERAPI captures enum value "TEMPLATE_SOURCE_USER_API"
+	CreateTemplateOKBodyTemplatesItems0SourceTEMPLATESOURCEUSERAPI string = "TEMPLATE_SOURCE_USER_API"
+)
+
+// prop value enum
+func (o *CreateTemplateOKBodyTemplatesItems0) validateSourceEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, createTemplateOkBodyTemplatesItems0TypeSourcePropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) validateSource(formats strfmt.Registry) error {
+	if swag.IsZero(o.Source) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateSourceEnum("source", "body", *o.Source); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) validateCreatedAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.CreatedAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("created_at", "body", "date-time", o.CreatedAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) validateQueries(formats strfmt.Registry) error {
+	if swag.IsZero(o.Queries) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Queries); i++ {
+		if swag.IsZero(o.Queries[i]) { // not required
+			continue
+		}
+
+		if o.Queries[i] != nil {
+			if err := o.Queries[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("queries" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("queries" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) validateExpressions(formats strfmt.Registry) error {
+	if swag.IsZero(o.Expressions) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Expressions); i++ {
+		if swag.IsZero(o.Expressions[i]) { // not required
+			continue
+		}
+
+		if o.Expressions[i] != nil {
+			if err := o.Expressions[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("expressions" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("expressions" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
+var createTemplateOkBodyTemplatesItems0TypeCategoryPropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["TEMPLATE_CATEGORY_UNSPECIFIED","TEMPLATE_CATEGORY_PMM","TEMPLATE_CATEGORY_MONGODB","TEMPLATE_CATEGORY_MYSQL","TEMPLATE_CATEGORY_NODE","TEMPLATE_CATEGORY_POSTGRESQL","TEMPLATE_CATEGORY_PROXYSQL","TEMPLATE_CATEGORY_VALKEY","TEMPLATE_CATEGORY_HAPROXY","TEMPLATE_CATEGORY_QAN"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		createTemplateOkBodyTemplatesItems0TypeCategoryPropEnum = append(createTemplateOkBodyTemplatesItems0TypeCategoryPropEnum, v)
+	}
+}
+
+const (
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYUNSPECIFIED captures enum value "TEMPLATE_CATEGORY_UNSPECIFIED"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYUNSPECIFIED string = "TEMPLATE_CATEGORY_UNSPECIFIED"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYPMM captures enum value "TEMPLATE_CATEGORY_PMM"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYPMM string = "TEMPLATE_CATEGORY_PMM"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYMONGODB captures enum value "TEMPLATE_CATEGORY_MONGODB"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYMONGODB string = "TEMPLATE_CATEGORY_MONGODB"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYMYSQL captures enum value "TEMPLATE_CATEGORY_MYSQL"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYMYSQL string = "TEMPLATE_CATEGORY_MYSQL"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYNODE captures enum value "TEMPLATE_CATEGORY_NODE"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYNODE string = "TEMPLATE_CATEGORY_NODE"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYPOSTGRESQL captures enum value "TEMPLATE_CATEGORY_POSTGRESQL"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYPOSTGRESQL string = "TEMPLATE_CATEGORY_POSTGRESQL"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYPROXYSQL captures enum value "TEMPLATE_CATEGORY_PROXYSQL"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYPROXYSQL string = "TEMPLATE_CATEGORY_PROXYSQL"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYVALKEY captures enum value "TEMPLATE_CATEGORY_VALKEY"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYVALKEY string = "TEMPLATE_CATEGORY_VALKEY"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYHAPROXY captures enum value "TEMPLATE_CATEGORY_HAPROXY"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYHAPROXY string = "TEMPLATE_CATEGORY_HAPROXY"
+
+	// CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYQAN captures enum value "TEMPLATE_CATEGORY_QAN"
+	CreateTemplateOKBodyTemplatesItems0CategoryTEMPLATECATEGORYQAN string = "TEMPLATE_CATEGORY_QAN"
+)
+
+// prop value enum
+func (o *CreateTemplateOKBodyTemplatesItems0) validateCategoryEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, createTemplateOkBodyTemplatesItems0TypeCategoryPropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) validateCategory(formats strfmt.Registry) error {
+	if swag.IsZero(o.Category) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateCategoryEnum("category", "body", *o.Category); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ContextValidate validate this create template OK body templates items0 based on the context it is used
+func (o *CreateTemplateOKBodyTemplatesItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateParams(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateQueries(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateExpressions(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) contextValidateParams(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Params); i++ {
+		if o.Params[i] != nil {
+
+			if swag.IsZero(o.Params[i]) { // not required
+				return nil
+			}
+
+			if err := o.Params[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("params" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("params" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) contextValidateQueries(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Queries); i++ {
+		if o.Queries[i] != nil {
+
+			if swag.IsZero(o.Queries[i]) { // not required
+				return nil
+			}
+
+			if err := o.Queries[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("queries" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("queries" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0) contextValidateExpressions(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Expressions); i++ {
+		if o.Expressions[i] != nil {
+
+			if swag.IsZero(o.Expressions[i]) { // not required
+				return nil
+			}
+
+			if err := o.Expressions[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("expressions" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("expressions" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBodyTemplatesItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBodyTemplatesItems0ExpressionsItems0 TemplateExpression represents a server-side expression step in a multi-query alert template.
+swagger:model CreateTemplateOKBodyTemplatesItems0ExpressionsItems0
+*/
+type CreateTemplateOKBodyTemplatesItems0ExpressionsItems0 struct {
+	// Reference ID of the expression (e.g. "C").
+	RefID string `json:"ref_id,omitempty"`
+
+	// Expression type: "math" or "reduce".
+	Type string `json:"type,omitempty"`
+
+	// Expression body referencing other steps by ref ID (e.g. "$A > $B", or "$A" for reduce).
+	Expression string `json:"expression,omitempty"`
+
+	// Reducer of a "reduce" expression (e.g. "max").
+	Reducer string `json:"reducer,omitempty"`
+}
+
+// Validate validates this create template OK body templates items0 expressions items0
+func (o *CreateTemplateOKBodyTemplatesItems0ExpressionsItems0) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this create template OK body templates items0 expressions items0 based on context it is used
+func (o *CreateTemplateOKBodyTemplatesItems0ExpressionsItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ExpressionsItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ExpressionsItems0) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBodyTemplatesItems0ExpressionsItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBodyTemplatesItems0ParamsItems0 ParamDefinition represents a single query parameter.
+swagger:model CreateTemplateOKBodyTemplatesItems0ParamsItems0
+*/
+type CreateTemplateOKBodyTemplatesItems0ParamsItems0 struct {
+	// Machine-readable name (ID) that is used in expression.
+	Name string `json:"name,omitempty"`
+
+	// Short human-readable parameter summary.
+	Summary string `json:"summary,omitempty"`
+
+	// ParamUnit represents template parameter unit.
+	//
+	//  - PARAM_UNIT_UNSPECIFIED: Invalid, unknown or absent.
+	//  - PARAM_UNIT_PERCENTAGE: %
+	//  - PARAM_UNIT_SECONDS: s
+	// Enum: ["PARAM_UNIT_UNSPECIFIED","PARAM_UNIT_PERCENTAGE","PARAM_UNIT_SECONDS"]
+	Unit *string `json:"unit,omitempty"`
+
+	// ParamType represents template parameter type.
+	// Enum: ["PARAM_TYPE_UNSPECIFIED","PARAM_TYPE_BOOL","PARAM_TYPE_FLOAT","PARAM_TYPE_STRING"]
+	Type *string `json:"type,omitempty"`
+
+	// Whether this parameter's threshold can be overridden per target without editing the
+	// rule. Only set for templates that support it; the scopes it may be set at are
+	// reported per rule by ListThresholds.
+	Overridable bool `json:"overridable,omitempty"`
+
+	// bool
+	Bool *CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool `json:"bool,omitempty"`
+
+	// float
+	Float *CreateTemplateOKBodyTemplatesItems0ParamsItems0Float `json:"float,omitempty"`
+
+	// string
+	String *CreateTemplateOKBodyTemplatesItems0ParamsItems0String `json:"string,omitempty"`
+}
+
+// Validate validates this create template OK body templates items0 params items0
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateUnit(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateType(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateBool(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateFloat(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateString(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+var createTemplateOkBodyTemplatesItems0ParamsItems0TypeUnitPropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["PARAM_UNIT_UNSPECIFIED","PARAM_UNIT_PERCENTAGE","PARAM_UNIT_SECONDS"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		createTemplateOkBodyTemplatesItems0ParamsItems0TypeUnitPropEnum = append(createTemplateOkBodyTemplatesItems0ParamsItems0TypeUnitPropEnum, v)
+	}
+}
+
+const (
+
+	// CreateTemplateOKBodyTemplatesItems0ParamsItems0UnitPARAMUNITUNSPECIFIED captures enum value "PARAM_UNIT_UNSPECIFIED"
+	CreateTemplateOKBodyTemplatesItems0ParamsItems0UnitPARAMUNITUNSPECIFIED string = "PARAM_UNIT_UNSPECIFIED"
+
+	// CreateTemplateOKBodyTemplatesItems0ParamsItems0UnitPARAMUNITPERCENTAGE captures enum value "PARAM_UNIT_PERCENTAGE"
+	CreateTemplateOKBodyTemplatesItems0ParamsItems0UnitPARAMUNITPERCENTAGE string = "PARAM_UNIT_PERCENTAGE"
+
+	// CreateTemplateOKBodyTemplatesItems0ParamsItems0UnitPARAMUNITSECONDS captures enum value "PARAM_UNIT_SECONDS"
+	CreateTemplateOKBodyTemplatesItems0ParamsItems0UnitPARAMUNITSECONDS string = "PARAM_UNIT_SECONDS"
+)
+
+// prop value enum
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) validateUnitEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, createTemplateOkBodyTemplatesItems0ParamsItems0TypeUnitPropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) validateUnit(formats strfmt.Registry) error {
+	if swag.IsZero(o.Unit) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateUnitEnum("unit", "body", *o.Unit); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+var createTemplateOkBodyTemplatesItems0ParamsItems0TypeTypePropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["PARAM_TYPE_UNSPECIFIED","PARAM_TYPE_BOOL","PARAM_TYPE_FLOAT","PARAM_TYPE_STRING"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		createTemplateOkBodyTemplatesItems0ParamsItems0TypeTypePropEnum = append(createTemplateOkBodyTemplatesItems0ParamsItems0TypeTypePropEnum, v)
+	}
+}
+
+const (
+
+	// CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPEUNSPECIFIED captures enum value "PARAM_TYPE_UNSPECIFIED"
+	CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPEUNSPECIFIED string = "PARAM_TYPE_UNSPECIFIED"
+
+	// CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPEBOOL captures enum value "PARAM_TYPE_BOOL"
+	CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPEBOOL string = "PARAM_TYPE_BOOL"
+
+	// CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPEFLOAT captures enum value "PARAM_TYPE_FLOAT"
+	CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPEFLOAT string = "PARAM_TYPE_FLOAT"
+
+	// CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPESTRING captures enum value "PARAM_TYPE_STRING"
+	CreateTemplateOKBodyTemplatesItems0ParamsItems0TypePARAMTYPESTRING string = "PARAM_TYPE_STRING"
+)
+
+// prop value enum
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) validateTypeEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, createTemplateOkBodyTemplatesItems0ParamsItems0TypeTypePropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) validateType(formats strfmt.Registry) error {
+	if swag.IsZero(o.Type) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateTypeEnum("type", "body", *o.Type); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) validateBool(formats strfmt.Registry) error {
+	if swag.IsZero(o.Bool) { // not required
+		return nil
+	}
+
+	if o.Bool != nil {
+		if err := o.Bool.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("bool")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("bool")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) validateFloat(formats strfmt.Registry) error {
+	if swag.IsZero(o.Float) { // not required
+		return nil
+	}
+
+	if o.Float != nil {
+		if err := o.Float.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("float")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("float")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) validateString(formats strfmt.Registry) error {
+	if swag.IsZero(o.String) { // not required
+		return nil
+	}
+
+	if o.String != nil {
+		if err := o.String.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("string")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("string")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ContextValidate validate this create template OK body templates items0 params items0 based on the context it is used
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateBool(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateFloat(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateString(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) contextValidateBool(ctx context.Context, formats strfmt.Registry) error {
+	if o.Bool != nil {
+
+		if swag.IsZero(o.Bool) { // not required
+			return nil
+		}
+
+		if err := o.Bool.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("bool")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("bool")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) contextValidateFloat(ctx context.Context, formats strfmt.Registry) error {
+	if o.Float != nil {
+
+		if swag.IsZero(o.Float) { // not required
+			return nil
+		}
+
+		if err := o.Float.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("float")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("float")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) contextValidateString(ctx context.Context, formats strfmt.Registry) error {
+	if o.String != nil {
+
+		if swag.IsZero(o.String) { // not required
+			return nil
+		}
+
+		if err := o.String.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("string")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("string")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBodyTemplatesItems0ParamsItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool BoolParamDefinition represents boolean parameter's default value.
+swagger:model CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool
+*/
+type CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool struct {
+	// default
+	Default *bool `json:"default,omitempty"`
+}
+
+// Validate validates this create template OK body templates items0 params items0 bool
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this create template OK body templates items0 params items0 bool based on context it is used
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBodyTemplatesItems0ParamsItems0Bool
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBodyTemplatesItems0ParamsItems0Float FloatParamDefinition represents float parameter's default value and valid range.
+swagger:model CreateTemplateOKBodyTemplatesItems0ParamsItems0Float
+*/
+type CreateTemplateOKBodyTemplatesItems0ParamsItems0Float struct {
+	// Default value.
+	Default *float64 `json:"default,omitempty"`
+
+	// Minimum valid value (inclusive).
+	Min *float64 `json:"min,omitempty"`
+
+	// Maximum valid value (inclusive).
+	Max *float64 `json:"max,omitempty"`
+}
+
+// Validate validates this create template OK body templates items0 params items0 float
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Float) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this create template OK body templates items0 params items0 float based on context it is used
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Float) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Float) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0Float) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBodyTemplatesItems0ParamsItems0Float
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBodyTemplatesItems0ParamsItems0String StringParamDefinition represents string parameter's default value.
+swagger:model CreateTemplateOKBodyTemplatesItems0ParamsItems0String
+*/
+type CreateTemplateOKBodyTemplatesItems0ParamsItems0String struct {
+	// Default value.
+	Default *string `json:"default,omitempty"`
+}
+
+// Validate validates this create template OK body templates items0 params items0 string
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0String) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this create template OK body templates items0 params items0 string based on context it is used
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0String) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0String) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0ParamsItems0String) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBodyTemplatesItems0ParamsItems0String
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreateTemplateOKBodyTemplatesItems0QueriesItems0 TemplateQuery represents a query step in a multi-query alert template.
+swagger:model CreateTemplateOKBodyTemplatesItems0QueriesItems0
+*/
+type CreateTemplateOKBodyTemplatesItems0QueriesItems0 struct {
+	// Reference ID of the query (e.g. "A").
+	RefID string `json:"ref_id,omitempty"`
+
+	// Query expression with templating parameters (placeholders kept intact).
+	Expr string `json:"expr,omitempty"`
+
+	// DatasourceType is the built-in Grafana datasource a template query runs against.
+	//
+	//  - DATASOURCE_TYPE_METRICS: VictoriaMetrics, queried with MetricsQL.
+	//  - DATASOURCE_TYPE_CLICKHOUSE: ClickHouse (QAN data), queried with SQL as a time series.
+	// Enum: ["DATASOURCE_TYPE_UNSPECIFIED","DATASOURCE_TYPE_METRICS","DATASOURCE_TYPE_CLICKHOUSE"]
+	Datasource *string `json:"datasource,omitempty"`
+}
+
+// Validate validates this create template OK body templates items0 queries items0
+func (o *CreateTemplateOKBodyTemplatesItems0QueriesItems0) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateDatasource(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+var createTemplateOkBodyTemplatesItems0QueriesItems0TypeDatasourcePropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["DATASOURCE_TYPE_UNSPECIFIED","DATASOURCE_TYPE_METRICS","DATASOURCE_TYPE_CLICKHOUSE"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		createTemplateOkBodyTemplatesItems0QueriesItems0TypeDatasourcePropEnum = append(createTemplateOkBodyTemplatesItems0QueriesItems0TypeDatasourcePropEnum, v)
+	}
+}
+
+const (
+
+	// CreateTemplateOKBodyTemplatesItems0QueriesItems0DatasourceDATASOURCETYPEUNSPECIFIED captures enum value "DATASOURCE_TYPE_UNSPECIFIED"
+	CreateTemplateOKBodyTemplatesItems0QueriesItems0DatasourceDATASOURCETYPEUNSPECIFIED string = "DATASOURCE_TYPE_UNSPECIFIED"
+
+	// CreateTemplateOKBodyTemplatesItems0QueriesItems0DatasourceDATASOURCETYPEMETRICS captures enum value "DATASOURCE_TYPE_METRICS"
+	CreateTemplateOKBodyTemplatesItems0QueriesItems0DatasourceDATASOURCETYPEMETRICS string = "DATASOURCE_TYPE_METRICS"
+
+	// CreateTemplateOKBodyTemplatesItems0QueriesItems0DatasourceDATASOURCETYPECLICKHOUSE captures enum value "DATASOURCE_TYPE_CLICKHOUSE"
+	CreateTemplateOKBodyTemplatesItems0QueriesItems0DatasourceDATASOURCETYPECLICKHOUSE string = "DATASOURCE_TYPE_CLICKHOUSE"
+)
+
+// prop value enum
+func (o *CreateTemplateOKBodyTemplatesItems0QueriesItems0) validateDatasourceEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, createTemplateOkBodyTemplatesItems0QueriesItems0TypeDatasourcePropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *CreateTemplateOKBodyTemplatesItems0QueriesItems0) validateDatasource(formats strfmt.Registry) error {
+	if swag.IsZero(o.Datasource) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateDatasourceEnum("datasource", "body", *o.Datasource); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ContextValidate validates this create template OK body templates items0 queries items0 based on context it is used
+func (o *CreateTemplateOKBodyTemplatesItems0QueriesItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0QueriesItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreateTemplateOKBodyTemplatesItems0QueriesItems0) UnmarshalBinary(b []byte) error {
+	var res CreateTemplateOKBodyTemplatesItems0QueriesItems0
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

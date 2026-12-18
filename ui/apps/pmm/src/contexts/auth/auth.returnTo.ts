@@ -1,4 +1,5 @@
-import { GRAFANA_DIRECT_PATH_PATTERN, isRenderingServer } from '@pmm/shared';
+import { GRAFANA_DIRECT_PATH_PATTERN } from '@pmm/shared';
+import { isRenderingServer } from '@pmm/shared/utils';
 import { safeSessionStorage } from 'utils/storage.utils';
 import {
   AUTH_RETURN_TO_LOOP_WINDOW_MS,

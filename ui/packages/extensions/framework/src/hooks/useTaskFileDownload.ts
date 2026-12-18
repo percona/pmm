@@ -21,7 +21,7 @@ import {
   normalizeBlobError,
   EXTENSIONS_BASE_PATH,
 } from '@pmm-extensions/api';
-import { downloadBlob } from '../utils/downloadBlob';
+import { downloadBlob } from '@pmm/shared/utils';
 
 export interface TaskFileDownloadParams {
   taskHistoryId: number;

@@ -35,7 +35,9 @@ import {
   type MRT_PaginationState,
   type MRT_Updater,
 } from 'material-react-table';
+import { useCopyToClipboard } from '@pmm-extensions/framework';
 import { closeSnackbar, enqueueSnackbar } from 'notistack';
+import { useCopyWithToast } from 'hooks/utils/useCopyWithToast';
 import { FC, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -120,6 +122,8 @@ const FilterSelect: FC<FilterSelectProps> = ({
 );
 
 const AdvisorInsights: FC = () => {
+  const { copy } = useCopyToClipboard();
+  const copyWithToast = useCopyWithToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // the URL query string is the single source of truth for filters +
@@ -291,11 +295,15 @@ const AdvisorInsights: FC = () => {
     startChecks(
       { names: [insight.checkName], serviceIds: [insight.serviceId] },
       {
-        onSuccess: (newRunId) => {
+        onSuccess: async (newRunId) => {
           void refetchLatestRun();
-          void navigator.clipboard.writeText(newRunId);
+          const copied = await copy(newRunId);
           enqueueSnackbar(
-            Messages.success.rerunStarted(checkSummary, insight.serviceName),
+            Messages.success.rerunStarted(
+              checkSummary,
+              insight.serviceName,
+              copied
+            ),
             {
               variant: 'success',
               action: (key) => (
@@ -347,8 +355,7 @@ const AdvisorInsights: FC = () => {
   };
 
   const handleCopyAsText = async (insight: Insight) => {
-    await navigator.clipboard.writeText(insightToText(insight));
-    enqueueSnackbar(Messages.success.copied, { variant: 'success' });
+    await copyWithToast(insightToText(insight), Messages.success.copied);
   };
 
   // shareable deep link: keeps the current filters and page so the recipient
@@ -357,8 +364,10 @@ const AdvisorInsights: FC = () => {
     const params = new URLSearchParams(searchParams);
     params.set('insight', insight.id);
     const { origin, pathname } = window.location;
-    await navigator.clipboard.writeText(`${origin}${pathname}?${params}`);
-    enqueueSnackbar(Messages.success.urlCopied, { variant: 'success' });
+    await copyWithToast(
+      `${origin}${pathname}?${params}`,
+      Messages.success.urlCopied
+    );
   };
 
   // reloads the results and the data behind the filter dropdowns

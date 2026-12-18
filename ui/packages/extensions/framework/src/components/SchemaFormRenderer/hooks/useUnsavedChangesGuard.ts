@@ -17,6 +17,7 @@
 
 import { useEffect } from 'react';
 import { useFormContext } from 'react-hook-form';
+import { useBeforeUnloadWarning } from '../../../hooks/useBeforeUnloadWarning';
 
 /**
  * Computes the "dirty and not yet successfully submitted" guard predicate,
@@ -51,18 +52,7 @@ export function useUnsavedChangesGuard(submitError?: string | null): boolean {
   }, [submitError, isSubmitSuccessful, reset]);
 
   // Native browser prompt for tab-close / window-close / refresh.
-  // Registered while guarded and removed immediately when predicate goes false.
-  useEffect(() => {
-    if (!isGuarded) {
-      return;
-    }
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = ''; // Safari + older Chromium still require returnValue
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [isGuarded]);
+  useBeforeUnloadWarning(isGuarded);
 
   return isGuarded;
 }

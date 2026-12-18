@@ -3,6 +3,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import { Link } from 'react-router-dom';
+import { PMM_ALERTING_TEMPLATES_PATH } from 'lib/constants';
 import { Messages } from './AlertsStatusEmptyState.messages';
 
 const AlertsStatusEmptyState = () => (
@@ -21,7 +22,7 @@ const AlertsStatusEmptyState = () => (
       startIcon={<AddOutlinedIcon />}
       sx={{ mt: 1 }}
       component={Link}
-      to="/graph/alerting/alert-rule-templates"
+      to={PMM_ALERTING_TEMPLATES_PATH}
     >
       {Messages.button}
     </Button>

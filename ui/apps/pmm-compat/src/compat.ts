@@ -11,9 +11,8 @@ import {
   HistoryAction,
   LocationChangeMessage,
   ColorMode,
-  isRenderingServer,
-  isGrafanaDirectPath,
 } from '@pmm/shared';
+import { isRenderingServer, isGrafanaDirectPath } from '@pmm/shared/utils';
 import {
   GRAFANA_DOCKED_LOCAL_STORAGE_KEY,
   GRAFANA_DOCKED_MENU_OPEN_LOCAL_STORAGE_KEY,

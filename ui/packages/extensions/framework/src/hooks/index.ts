@@ -93,6 +93,8 @@ export type { UseSnippetPluginExecutionOptions } from './useSnippetPluginExecuti
 export { useTaskStats } from './useTaskStats';
 export type { TaskStatsView } from './useTaskStats';
 
+export { useBeforeUnloadWarning } from './useBeforeUnloadWarning';
+
 export { useCopyToClipboard } from './useCopyToClipboard';
 export type { CopyToClipboard } from './useCopyToClipboard';
 

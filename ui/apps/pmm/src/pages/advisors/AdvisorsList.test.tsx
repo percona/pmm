@@ -388,7 +388,7 @@ describe('AdvisorsList', () => {
       )
     );
     expect(
-      screen.getByText(Messages.success.checksStarted)
+      await screen.findByText(Messages.success.checksStarted(true))
     ).toBeInTheDocument();
     expect(screen.getByTestId('view-run-results')).toBeInTheDocument();
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('run-123');
