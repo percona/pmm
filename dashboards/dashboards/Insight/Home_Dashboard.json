@@ -2917,7 +2917,7 @@
                 },
                 {
                     "datasource": "Metrics",
-                    "description": "Shows average write latency for the 20 nodes with the highest write latency. Latency rising alongside a growing disk queue confirms storage saturation.",
+                    "description": "Shows average write latency for the 20 disks with the highest write latency, labeled by node and device. If latency rises with a growing disk queue, the storage is saturated. Compare with the Top 20 Disk Queue panel.",
                     "fieldConfig": {
                         "defaults": {
                             "color": {
@@ -3262,7 +3262,7 @@
                 },
                 {
                     "datasource": "Metrics",
-                    "description": "Shows average read latency for the 20 nodes with the highest read latency. High read latency often points to cache misses. Check whether the working set fits in available memory.",
+                    "description": "Shows average read latency for the 20 disks with the highest read latency, labeled by node and device. High read latency often points to cache misses. Check whether the working set fits in available memory.",
                     "fieldConfig": {
                         "defaults": {
                             "color": {
