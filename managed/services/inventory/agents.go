@@ -275,7 +275,7 @@ func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID st
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		widenedFrom = nil
 
-		current, err := models.FindAgentByID(tx.Querier, agentID)
+		current, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
 		if err != nil {
 			return err
 		}
@@ -377,10 +377,17 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 				},
 			}
 
-			current, restoreErr := models.FindAgentByID(as.db.Querier, agentID)
-			if restoreErr == nil {
-				_, restoreErr = models.ApplyAgentChange(as.db.Querier, current, restore)
-			}
+			// The change may have failed because ctx was canceled, which must not stop the restore.
+			restoreErr := as.db.InTransactionContext(context.WithoutCancel(ctx), nil, func(tx *reform.TX) error {
+				current, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
+				if err != nil {
+					return err
+				}
+
+				_, err = models.ApplyAgentChange(tx.Querier, current, restore)
+
+				return err
+			})
 			if restoreErr != nil {
 				logger.Get(ctx).Errorf("Failed to restore disabled collectors of agent %s: %s.", agentID, restoreErr)
 			}
@@ -564,7 +571,7 @@ func (as *AgentsService) ChangeMongoDBExporter(
 ) (*inventoryv1.ChangeAgentResponse, error) {
 	// EnvironmentVariableNames is a full-replace field: nil means "leave unchanged" and an empty
 	// list means "remove all". Neither can carry a reserved name, so in both cases there is nothing
-	// to validate and no reason to look up (and lock) the agent's currently-stored names.
+	// to validate against the agent's currently-stored names.
 	var checkEnvVarNames func(current *models.Agent) error
 	if names := p.GetEnvironmentVariableNames().GetValues(); len(names) > 0 {
 		checkEnvVarNames = func(current *models.Agent) error {
@@ -2229,12 +2236,8 @@ func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, o
 	return nil
 }
 
-// executeAgentChangeChecked behaves like executeAgentChange, but if check is non-nil, it is called
-// with the agent's current row, locked (SELECT ... FOR UPDATE) for the rest of the transaction,
-// before the change is applied. Use this when a check's outcome depends on the row's current state
-// and must not be decided from a read taken outside this transaction: a concurrent change could
-// otherwise commit in between that read and this write, making the decision stale by the time it
-// takes effect.
+// executeAgentChangeChecked behaves like executeAgentChange, but first calls check, if non-nil, with
+// the agent's current row, which is locked (SELECT ... FOR UPDATE) for the rest of the transaction.
 func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	ctx context.Context,
 	agentID string,
@@ -2250,13 +2253,9 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 			return err
 		}
 
-		findAgent := models.FindAgentByID
-		if check != nil {
-			findAgent = models.FindAgentByIDForUpdate
-		}
-
+		// Locked, because ApplyAgentChange writes the whole row back, status included.
 		// Returning an error rolls the transaction back, so a rejected request leaves the agent untouched.
-		currentAgent, err := findAgent(tx.Querier, agentID)
+		currentAgent, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
 		if err != nil {
 			return err
 		}

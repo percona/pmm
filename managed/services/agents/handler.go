@@ -415,7 +415,8 @@ func updateAgentStatus(
 		agent.Version = version
 	}
 
-	err = models.UpdateAgent(q, agent)
+	// The row was read without a lock, so writing it whole could revert a change committed since.
+	err = q.UpdateColumns(agent, "status", "status_message", "process_exec_path", "listen_port", "version", "updated_at")
 	if err != nil {
 		return fmt.Errorf("failed to update Agent: %w", err)
 	}

@@ -422,19 +422,14 @@ func FindAgentByID(q *reform.Querier, id string) (*Agent, error) {
 	return agent, nil
 }
 
-// FindAgentByIDForUpdate finds Agent by ID and locks its row (SELECT ... FOR UPDATE) for the
-// duration of the caller's transaction. Use this instead of FindAgentByID when the caller reads
-// the row to decide whether a subsequent write in the same transaction is allowed: without the
-// lock, a concurrent transaction could commit a conflicting write in between, so the decision
-// would be based on data that is no longer current by the time it is acted on.
-//
-// It cannot reuse FindAgentByID's q.Reload: Reload builds the whole statement itself and leaves
-// nowhere to append FOR UPDATE, so the locking read needs its own SelectOneFrom.
+// FindAgentByIDForUpdate finds Agent by ID and locks its row (SELECT ... FOR UPDATE) until the caller's transaction
+// ends, so that a write committed meanwhile is neither reverted by writing the whole row back nor missed by a decision.
 func FindAgentByIDForUpdate(q *reform.Querier, id string) (*Agent, error) {
 	if id == "" {
 		return nil, status.Error(codes.InvalidArgument, "Empty Agent ID.")
 	}
 
+	// q.Reload, which FindAgentByID uses, builds the whole statement and leaves nowhere to append FOR UPDATE.
 	row, err := q.SelectOneFrom(AgentTable, "WHERE agent_id = $1 FOR UPDATE", id)
 	if err != nil {
 		return nil, agentLookupError(err, id)
