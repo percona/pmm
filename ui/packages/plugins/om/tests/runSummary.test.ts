@@ -80,6 +80,19 @@ describe('bootstrapStepLabel', () => {
     expect(bootstrapStepLabel('install_package')).toBe('Installing packages');
   });
 
+  it('labels the steps an install planned before initiate_replica_set', () => {
+    expect(bootstrapStepLabel('rs_initiate')).toBe(
+      'Initiating the replica set'
+    );
+    expect(bootstrapStepLabel('create_admin_user')).toBe(
+      'Creating the administrator user'
+    );
+    expect(bootstrapStepLabel('create_pmm_monitoring_user')).toBe(
+      'Creating the PMM monitoring user'
+    );
+    expect(bootstrapStepLabel('enable_auth')).toBe('Enabling authentication');
+  });
+
   it('falls back to the raw key for a step it does not know', () => {
     expect(bootstrapStepLabel('tune_kernel')).toBe('tune_kernel');
   });
