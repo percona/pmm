@@ -590,6 +590,17 @@ func TestService_ShutdownRaft(t *testing.T) {
 		return newTestService(leaderID, leader, ml), nodes
 	}
 
+	t.Run("a single voter just shuts down", func(t *testing.T) {
+		t.Parallel()
+
+		leader, leaderID, _, _ := newTestRaftCluster(t, 1)
+		s := newTestService(leaderID, leader, nil)
+
+		s.shutdownRaft(canceled)
+
+		assert.Equal(t, raft.Shutdown, leader.State())
+	})
+
 	t.Run("a leader leaving two voters removes itself", func(t *testing.T) {
 		t.Parallel()
 
@@ -766,6 +777,7 @@ func newTestRaftCluster(t *testing.T, n int) (*raft.Raft, string, map[string]*ra
 		cfg.ElectionTimeout = 500 * time.Millisecond
 		cfg.LeaderLeaseTimeout = 500 * time.Millisecond
 		cfg.CommitTimeout = 5 * time.Millisecond
+		cfg.ShutdownOnRemove = false
 
 		store := raft.NewInmemStore()
 		snapshots := raft.NewInmemSnapshotStore()

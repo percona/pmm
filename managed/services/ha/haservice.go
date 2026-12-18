@@ -386,6 +386,8 @@ func (s *Service) Run(ctx context.Context) error {
 	raftConfig.ElectionTimeout = defaultElectionTimeout
 	raftConfig.CommitTimeout = defaultCommitTimeout
 	raftConfig.LeaderLeaseTimeout = defaultLeaderLeaseTimeout
+	// shutdownRaft shuts Raft down itself after this node removes itself, and only the first Shutdown call waits for it.
+	raftConfig.ShutdownOnRemove = false
 
 	// Configure snapshots for log compaction
 	// Since PMM HA is stateless (leader election only), snapshots are minimal
@@ -542,8 +544,8 @@ func (s *Service) shutdownRaft(ctx context.Context) {
 	}
 }
 
-// leaveRaftAsLeader hands leadership over while the other voters are a majority of the configuration. Otherwise
-// their next leader couldn't commit anything without this node, so it removes itself while they can commit that.
+// leaveRaftAsLeader hands leadership over while the other voters are a majority, and otherwise removes this node,
+// since their next leader couldn't commit anything without it.
 func (s *Service) leaveRaftAsLeader(ctx context.Context) {
 	future := s.raftNode.GetConfiguration()
 	err := future.Error()
@@ -563,6 +565,9 @@ func (s *Service) leaveRaftAsLeader(ctx context.Context) {
 		if server.ID != id {
 			others++
 		}
+	}
+	if others == 0 {
+		return
 	}
 	if others*2 > voters {
 		err := s.raftNode.LeadershipTransfer().Error()

@@ -1465,7 +1465,7 @@ The PostgreSQL instances and pgBouncer still use required anti-affinity, so each
 
 #### Even replica counts are rejected
 
-*Intended behavior.* Raft elects a leader by majority vote. An even number of PMM servers needs more votes to elect a leader, but survives no more failures: `replicas=4` tolerates one loss, exactly like `replicas=3`. With `replicas=2`, a single pod restart stops the cluster.
+*Intended behavior.* Raft elects a leader by majority vote. An even number of PMM servers needs more votes to elect a leader, but survives no more failures: `replicas=4` tolerates one loss, exactly like `replicas=3`. With `replicas=2`, a single pod failure stops the cluster.
 
 The chart rejects even values with an error rather than deploying them. `clickhouse.keeper.replicasCount` is also a Raft ensemble, and the chart checks it the same way.
 
