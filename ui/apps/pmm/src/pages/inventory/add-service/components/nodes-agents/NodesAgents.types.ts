@@ -6,3 +6,8 @@ export interface NodeOption extends Pick<
 > {
   agentIds: string[];
 }
+
+export interface NodesAgentsProps {
+  // Only a node is picked, none by default, and None can be picked; the caller decides what no node means.
+  optional?: boolean;
+}
