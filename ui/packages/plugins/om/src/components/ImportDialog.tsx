@@ -50,6 +50,7 @@ import {
   useRefreshAfterOperation,
   useOmProjects,
   useResumeOperation,
+  useRevealImportCommand,
   useTriggerImport,
 } from '../operationHooks';
 import type { OmImportReportMember, OmTriggerImportRequest } from '../types';
@@ -171,16 +172,23 @@ export const ImportDialog = ({
     status === 'checking' ||
     verifyPending ||
     status === 'awaiting_confirmation' ||
-    elevationBlocked;
+    elevationBlocked ||
+    terminal;
   const { data: report } = useImportReport(
     operationId,
     reportEnabled,
-    operation?.version
+    operation?.version,
+    !terminal
   );
   const blockedMembers = report?.members.filter(needsElevation) ?? [];
-  // Served only while verify_pending, once the elevation checks pass: no credential is minted,
-  // and no command shown, for a member whose pmm-agent cannot elevate.
-  const command = report?.show_command ?? null;
+  // The command is admin-only and fetched on its own, so a viewer reading the report never sees the
+  // password; served only at verify_pending for the show-a-command route, once the checks pass.
+  const { data: revealedCommand } = useRevealImportCommand(
+    operationId,
+    verifyPending && report?.route === 'show_command',
+    operation?.version
+  );
+  const command = revealedCommand ?? null;
 
   const startImport = (body: OmTriggerImportRequest) => {
     trigger.mutate(body, {
@@ -303,6 +311,50 @@ export const ImportDialog = ({
                 title="Could not recover the import"
                 messages={(resume.error ?? abandon.error)?.message ?? ''}
               />
+            )}
+            {report?.manual_removal_command && (
+              <Alert severity="warning">
+                <Typography variant="body2" sx={{ mb: 1 }}>
+                  If you ran the shown command, the import left a database user
+                  behind. Remove it on the replica set&apos;s primary as an
+                  administrator:
+                </Typography>
+                <TextField
+                  value={report.manual_removal_command}
+                  multiline
+                  fullWidth
+                  size="small"
+                  slotProps={{
+                    htmlInput: {
+                      readOnly: true,
+                      sx: { fontFamily: 'monospace', fontSize: '0.8rem' },
+                    },
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            edge="end"
+                            size="small"
+                            aria-label={copyLabel}
+                            title={copyLabel}
+                            onClick={() =>
+                              void clipboard.copy(
+                                report.manual_removal_command ?? ''
+                              )
+                            }
+                          >
+                            {clipboard.copied ? (
+                              <CheckIcon color="success" />
+                            ) : (
+                              <ContentCopyIcon />
+                            )}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+              </Alert>
             )}
           </Stack>
         )}

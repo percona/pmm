@@ -1121,10 +1121,10 @@ export interface OmImportReport {
   ready: boolean;
   members: OmImportReportMember[];
   /**
-   * The mongosh createUser command to run for the show-a-command route, carrying the automation user's
-   * generated password, served only while the operation is verify_pending once the checks pass.
+   * For a show-a-command import that ended without becoming managed, the mongosh command to drop the
+   * automation user an operator may have created by hand; unset otherwise.
    */
-  show_command?: string | null;
+  manual_removal_command?: string | null;
 }
 
 /**
