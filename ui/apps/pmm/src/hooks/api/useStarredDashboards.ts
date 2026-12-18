@@ -49,10 +49,7 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
   const queryClient = useQueryClient();
   const starredQuery = useStarredDashboards({ enabled });
   const userInfoQuery = useUserInfo({ enabled });
-  const { mutate, variables, isPending } = useUpdateUserInfo({
-    // Quick moves reach the server in the order they were made.
-    scope: { id: 'starred-dashboards-order' },
-  });
+  const { mutate, variables, isPending } = useUpdateUserInfo();
   const { mutateAsync: unstar } = useMutation({
     mutationKey: UNSTAR_MUTATION_KEY,
     mutationFn: (uid: string) => unstarDashboard(uid),

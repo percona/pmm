@@ -51,7 +51,13 @@ export const useUpdateUserInfo = (
   return useMutation({
     mutationKey: ['user:me:update'],
     mutationFn: (payload) => updateUserInfo(payload),
-    onSuccess: (data) => queryClient.setQueryData(USER_INFO_QUERY_KEY, data),
+    // One save at a time, so their answers come back in the order they were made.
+    scope: { id: 'user:me:update' },
+    onSuccess: async (data) => {
+      // A reload sent before this save could come back after it, with older data.
+      await queryClient.cancelQueries({ queryKey: USER_INFO_QUERY_KEY });
+      queryClient.setQueryData(USER_INFO_QUERY_KEY, data);
+    },
     ...options,
   });
 };

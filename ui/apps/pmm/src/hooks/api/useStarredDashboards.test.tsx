@@ -9,7 +9,7 @@ import {
   STARRED_DASHBOARDS_QUERY_KEY,
   useOrderedStarredDashboards,
 } from './useStarredDashboards';
-import { USER_INFO_QUERY_KEY } from './useUser';
+import { USER_INFO_QUERY_KEY, useUpdateUserInfo } from './useUser';
 
 const {
   getStarredDashboards,
@@ -322,6 +322,96 @@ describe('useOrderedStarredDashboards', () => {
     expect(unstarError).toEqual(new Error('down'));
     expect(sendMessage).not.toHaveBeenCalled();
     expect(updateUserInfo).not.toHaveBeenCalled();
+  });
+
+  it('keeps a saved order when an older reload of it comes back after the save', async () => {
+    serve(['a', 'b', 'c'], ['a', 'b', 'c']);
+    const { result, client } = renderOrdered();
+    await waitFor(() => expect(result.current.dashboards).toBeDefined());
+    let finishSave = () => {};
+    let finishStaleLoad = () => {};
+    updateUserInfo.mockImplementationOnce(
+      ({ starredDashboardsOrder }) =>
+        new Promise((resolve) => {
+          finishSave = () => resolve(userInfo(starredDashboardsOrder.values));
+        })
+    );
+    unstarDashboard.mockResolvedValue(undefined);
+    getStarredDashboards.mockResolvedValue(['a', 'b'].map(dashboard));
+    // Answered before the save is stored, but arrives after it.
+    getUserInfo.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishStaleLoad = () => resolve(userInfo(['a', 'b', 'c']));
+        })
+    );
+
+    act(() => result.current.saveOrder(['b', 'a', 'c']));
+    act(() => {
+      void result.current.unstar('c');
+    });
+    await waitFor(() => expect(getUserInfo).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      finishSave();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await act(async () => {
+      finishStaleLoad();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    await waitFor(() =>
+      expect(updateUserInfo).toHaveBeenLastCalledWith(savedOrder('b', 'a'))
+    );
+    expect(uidsOf(result.current.dashboards)).toEqual(['b', 'a']);
+    expect(client.getQueryData(USER_INFO_QUERY_KEY)).toEqual(
+      userInfo(['b', 'a'])
+    );
+  });
+
+  it('holds back other user info saves until an order save is back', async () => {
+    serve(['a', 'b'], ['a', 'b']);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderHook(
+      () => ({
+        ordered: useOrderedStarredDashboards(true),
+        tour: useUpdateUserInfo(),
+      }),
+      { wrapper: ({ children }) => wrapWithQueryProvider(children, client) }
+    );
+    await waitFor(() =>
+      expect(result.current.ordered.dashboards).toBeDefined()
+    );
+    let finishSave = () => {};
+    updateUserInfo.mockImplementationOnce(
+      ({ starredDashboardsOrder }) =>
+        new Promise((resolve) => {
+          finishSave = () => resolve(userInfo(starredDashboardsOrder.values));
+        })
+    );
+    updateUserInfo.mockImplementationOnce(() =>
+      Promise.resolve({ ...userInfo(['b', 'a']), productTourCompleted: true })
+    );
+
+    act(() => result.current.ordered.saveOrder(['b', 'a']));
+    act(() => result.current.tour.mutate({ productTourCompleted: true }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(updateUserInfo).toHaveBeenCalledExactlyOnceWith(
+      savedOrder('b', 'a')
+    );
+
+    act(() => finishSave());
+
+    await waitFor(() =>
+      expect(updateUserInfo).toHaveBeenLastCalledWith({
+        productTourCompleted: true,
+      })
+    );
   });
 });
 
