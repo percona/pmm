@@ -16,9 +16,11 @@
 package models_test
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -84,6 +86,21 @@ func TestOmBootstrapSecret(t *testing.T) {
 		assert.Equal(t, want, found)
 	})
 
+	t.Run("deletes one run's secret and lists the runs that still have one", func(t *testing.T) {
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-delete")))
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-keep")))
+
+		require.NoError(t, models.DeleteOmBootstrapSecret(db.Querier, "run-delete"))
+		require.NoError(t, models.DeleteOmBootstrapSecret(db.Querier, "run-delete"))
+
+		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-delete")
+		require.ErrorIs(t, err, models.ErrNotFound)
+		runIDs, err := models.FindOmBootstrapSecretRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.Contains(t, runIDs, "run-keep")
+		assert.NotContains(t, runIDs, "run-delete")
+	})
+
 	t.Run("reports a run with no secret as not found", func(t *testing.T) {
 		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-missing")
 		require.ErrorIs(t, err, models.ErrNotFound)
@@ -91,4 +108,79 @@ func TestOmBootstrapSecret(t *testing.T) {
 		_, err = models.FindOmBootstrapSecretByRunID(db.Querier, "")
 		require.Error(t, err)
 	})
+}
+
+func TestOmBootstrapSecretQueryErrors(t *testing.T) {
+	t.Parallel()
+
+	boom := errors.New("boom")
+	for _, tc := range []struct {
+		name   string
+		expect func(mock sqlmock.Sqlmock)
+		call   func(q *reform.Querier) error
+		want   string
+	}{
+		{
+			name: "listing fails",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("SELECT run_id FROM om_bootstrap_secrets").WillReturnError(boom)
+			},
+			call: func(q *reform.Querier) error {
+				_, err := models.FindOmBootstrapSecretRunIDs(q)
+				return err
+			},
+			want: "failed to select OM bootstrap secret run IDs: boom",
+		},
+		{
+			name: "a run ID does not scan",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("SELECT run_id FROM om_bootstrap_secrets").
+					WillReturnRows(sqlmock.NewRows([]string{"run_id"}).AddRow(nil))
+			},
+			call: func(q *reform.Querier) error {
+				_, err := models.FindOmBootstrapSecretRunIDs(q)
+				return err
+			},
+			want: `failed to scan OM bootstrap secret run ID: sql: Scan error on column index 0, name "run_id": converting NULL to string is unsupported`,
+		},
+		{
+			name: "reading the rows fails",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("SELECT run_id FROM om_bootstrap_secrets").
+					WillReturnRows(sqlmock.NewRows([]string{"run_id"}).AddRow("run-abc").RowError(0, boom))
+			},
+			call: func(q *reform.Querier) error {
+				_, err := models.FindOmBootstrapSecretRunIDs(q)
+				return err
+			},
+			want: "failed to read OM bootstrap secret run IDs: boom",
+		},
+		{
+			name: "deleting fails",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectExec("DELETE FROM").WithArgs("run-abc").WillReturnError(boom)
+			},
+			call: func(q *reform.Querier) error {
+				return models.DeleteOmBootstrapSecret(q, "run-abc")
+			},
+			want: "failed to delete OM bootstrap secret: boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			sqlDB, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				_ = mock.ExpectClose()
+				assert.NoError(t, sqlDB.Close())
+			})
+			tc.expect(mock)
+
+			err = tc.call(reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)).Querier)
+
+			require.EqualError(t, err, tc.want)
+			assert.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 }

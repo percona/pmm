@@ -23,6 +23,9 @@ import (
 	"fmt"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -39,6 +42,9 @@ func refreshRetryWindowOpen(run *extensionsBootstrapRun, now time.Time) bool {
 	}
 	return now.Sub(*run.FinishedAt) < bootstrapInventoryRefreshWindow
 }
+
+// unknownRunSecretsWait is how long PMM Extensions answers 404 for a run, tick after tick, before its secrets go.
+const unknownRunSecretsWait = 24 * time.Hour
 
 const (
 	bootstrapMongoDBUsername = "pmm"
@@ -57,6 +63,8 @@ const (
 // Each tick re-reads run state from PMM Extensions, so a new leader after a failover resumes where the last stopped.
 func (s *Service) RunBootstrapStepper(ctx context.Context) {
 	ctx = asService(ctx)
+	// A replica that regains leadership waits out unknown runs from scratch.
+	s.unknownRuns = nil
 	ticker := time.NewTicker(bootstrapPollInterval)
 	defer ticker.Stop()
 
@@ -86,18 +94,86 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 		return
 	}
 
+	stepped := make(map[string]struct{})
+	listed := true
 	for _, runStatus := range [...]string{bootstrapRunRunning, bootstrapRunSucceeded} {
 		runs, err := s.bootstrap.listRuns(ctx, runStatus, 0)
 		if err != nil {
 			s.l.Warnf("failed to list %s bootstrap runs: %s", runStatus, err)
+			listed = false
 			continue
 		}
 		for _, run := range runs {
 			if _, done := registered[run.ID]; done {
 				continue
 			}
+			stepped[run.ID] = struct{}{}
 			s.stepBootstrapRun(ctx, run.ID)
 		}
+	}
+	// A failed list leaves runs unstepped, so dropLeftoverRunSecrets would fetch each in-flight run on its own.
+	if listed {
+		s.dropLeftoverRunSecrets(ctx, registered, stepped)
+	}
+}
+
+// dropLeftoverRunSecrets deletes the stored secrets of registered, spent or long-unknown runs this tick did not step.
+func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, stepped map[string]struct{}) {
+	runIDs, err := models.FindOmBootstrapSecretRunIDs(s.db.Querier)
+	if err != nil {
+		s.l.Warnf("failed to list the bootstrap runs with stored secrets: %s", err)
+		return
+	}
+
+	now := time.Now()
+	unknown := make(map[string]time.Time)
+	for _, runID := range runIDs {
+		if _, ok := stepped[runID]; ok {
+			continue
+		}
+		if _, ok := registered[runID]; ok {
+			s.dropRunSecrets(runID)
+			continue
+		}
+		run, err := s.bootstrap.getRun(ctx, runID)
+		if status.Code(err) == codes.NotFound {
+			since, seen := s.unknownRuns[runID]
+			if !seen {
+				since = now
+				s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; deleting its stored secrets if it still does not in %.0f hours",
+					runID, unknownRunSecretsWait.Hours())
+			}
+			if now.Sub(since) >= unknownRunSecretsWait {
+				err = models.DeleteOmBootstrapSecret(s.db.Querier, runID)
+				if err == nil {
+					s.l.Infof("bootstrap run %s: PMM Extensions has not known this run for %.0f hours; deleted its stored secrets",
+						runID, unknownRunSecretsWait.Hours())
+					continue
+				}
+				s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
+			}
+			unknown[runID] = since
+			continue
+		}
+		if err != nil {
+			s.l.Debugf("bootstrap run %s: failed to fetch to check its stored secrets: %s", runID, err)
+			if since, seen := s.unknownRuns[runID]; seen {
+				unknown[runID] = since
+			}
+			continue
+		}
+		if runSecretsSpent(*run) {
+			s.dropRunSecrets(runID)
+		}
+	}
+	// Only a 404 or a failed fetch carries a run's wait into the next sweep.
+	s.unknownRuns = unknown
+}
+
+func (s *Service) dropRunSecrets(runID string) {
+	err := models.DeleteOmBootstrapSecret(s.db.Querier, runID)
+	if err != nil {
+		s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
 	}
 }
 
@@ -108,7 +184,9 @@ func (s *Service) stepBootstrapRun(ctx context.Context, runID string) {
 		return
 	}
 
-	if adminPasswordSpent(*run) {
+	if runSecretsSpent(*run) {
+		s.dropRunSecrets(run.ID)
+	} else if adminPasswordSpent(*run) {
 		err = models.ClearOmBootstrapAdminPassword(s.db.Querier, run.ID)
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to clear the administrator password: %s", run.ID, err)
@@ -267,7 +345,10 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 	err = models.MarkOmBootstrapRunRegistered(s.db.Querier, run.ID)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: registered every host, but failed to record it: %s", run.ID, err)
+		return
 	}
+	// Nothing reads a registered run's secret; if this delete fails, the next tick's dropLeftoverRunSecrets retries it.
+	s.dropRunSecrets(run.ID)
 }
 
 func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (map[string]string, error) {
