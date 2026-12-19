@@ -374,7 +374,7 @@ telemetry:
         allowed_values: *node_types
 
   # One series per external service whose last scrape succeeded. The first branch that matches the service sets its technology.
-  # A service whose live series disagree on node type, or on external group, reports other for that label.
+  # If a service's live series disagree on node type, its node type is other. If they disagree on external group, the group branch skips it.
   - id: ExternalServices
     source: VM
     query: >-
@@ -399,8 +399,8 @@ telemetry:
           or on (service_id) label_replace(group by (service_id) (blackbox_exporter_build_info{service_type="external"}), "technology", "blackbox", "", "")
           or on (service_id) label_replace(group by (service_id) (jmx_exporter_build_info{service_type="external"}), "technology", "jvm", "", "")
           or on (service_id) label_replace(
-            group by (service_id, external_group) (up{service_type="external", external_group=~"mysql|postgresql|mongodb|valkey_redis|proxysql|haproxy|clickhouse|kafka|elasticsearch|opensearch|cassandra|sqlserver|oracle|memcached|pgbouncer|node|blackbox|jvm"})
-            unless on (service_id) (count by (service_id) (group by (service_id, external_group) (up{service_type="external", external_group=~"mysql|postgresql|mongodb|valkey_redis|proxysql|haproxy|clickhouse|kafka|elasticsearch|opensearch|cassandra|sqlserver|oracle|memcached|pgbouncer|node|blackbox|jvm"})) > 1),
+            group by (service_id, external_group) (up{service_type="external", external_group=~"mysql|postgresql|mongodb|valkey_redis|proxysql|haproxy|clickhouse|kafka|elasticsearch|opensearch|cassandra|sqlserver|oracle|memcached|pgbouncer|node|blackbox|jvm"} == 1)
+            unless on (service_id) (count by (service_id) (group by (service_id, external_group) (up{service_type="external"} == 1)) > 1),
             "technology", "$1", "external_group", "(.*)"
           )
           or on (service_id) label_replace(group by (service_id) (up{service_type="external"}), "technology", "other", "", "")

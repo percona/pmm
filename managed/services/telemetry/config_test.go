@@ -610,17 +610,18 @@ func orOperands(t *testing.T, expr parser.Expr) []parser.Expr {
 	return append(orOperands(t, or.LHS), orOperands(t, or.RHS)...)
 }
 
-func assertLiveNodeTypes(t *testing.T, expr parser.Expr) {
+// assertLiveValues checks that expr is `group by (service_id, <label>) (up{service_type="external"} == 1)`.
+func assertLiveValues(t *testing.T, expr parser.Expr, label string) {
 	t.Helper()
 
 	group, ok := unparen(expr).(*parser.AggregateExpr)
-	require.True(t, ok, "live node types must be a group: %s", expr)
+	require.True(t, ok, "live %s values must be a group: %s", label, expr)
 	assert.Equal(t, parser.ItemType(parser.GROUP), group.Op)
 	assert.False(t, group.Without)
-	assert.Equal(t, []string{"service_id", "node_type"}, group.Grouping)
+	assert.Equal(t, []string{"service_id", label}, group.Grouping)
 
 	up, ok := unparen(group.Expr).(*parser.BinaryExpr)
-	require.True(t, ok, "live node types must filter up: %s", group.Expr)
+	require.True(t, ok, "live %s values must filter up: %s", label, group.Expr)
 	assert.Equal(t, parser.ItemType(parser.EQLC), up.Op)
 	assert.False(t, up.ReturnBool)
 	selector, ok := unparen(up.LHS).(*parser.VectorSelector)
@@ -690,14 +691,14 @@ func TestDefaultConfigReportsExternalServices(t *testing.T) {
 	require.NotNil(t, single.VectorMatching)
 	assert.True(t, single.VectorMatching.On)
 	assert.Equal(t, []string{"service_id"}, single.VectorMatching.MatchingLabels)
-	assertLiveNodeTypes(t, single.LHS)
-	assertLiveNodeTypes(t, conflictValues(t, single.RHS))
+	assertLiveValues(t, single.LHS, "node_type")
+	assertLiveValues(t, conflictValues(t, single.RHS), "node_type")
 
 	conflict, ok := nodeTypeOperands[1].(*parser.Call)
 	require.True(t, ok, "conflicting node types must be relabelled: %s", nodeTypeOperands[1])
 	require.Equal(t, "label_replace", conflict.Func.Name)
 	require.Len(t, conflict.Args, 5)
-	assertLiveNodeTypes(t, conflictValues(t, conflict.Args[0]))
+	assertLiveValues(t, conflictValues(t, conflict.Args[0]), "node_type")
 	conflictArgs := make([]string, 0, len(conflict.Args)-1)
 	for _, arg := range conflict.Args[1:] {
 		literal, ok := unparen(arg).(*parser.StringLiteral)
@@ -711,6 +712,7 @@ func TestDefaultConfigReportsExternalServices(t *testing.T) {
 		metric    string
 		matchers  []string
 		args      []string
+		live      bool
 		conflicts bool
 	}
 
@@ -730,6 +732,7 @@ func TestDefaultConfigReportsExternalServices(t *testing.T) {
 			metric:    "up",
 			matchers:  []string{`service_type="external"`, `external_group=~"` + strings.Join(entry.Data[1].AllowedValues, "|") + `"`},
 			args:      []string{"technology", "$1", "external_group", "(.*)"},
+			live:      true,
 			conflicts: true,
 		},
 		branch{
@@ -748,7 +751,7 @@ func TestDefaultConfigReportsExternalServices(t *testing.T) {
 		require.Equal(t, "label_replace", call.Func.Name)
 		require.Len(t, call.Args, 5)
 
-		// A branch whose label can take several values per service drops the services where it does,
+		// A branch whose label can take several values per service drops the services whose live series disagree on it,
 		// so they fall through to the next branch.
 		values := unparen(call.Args[0])
 		unless, conflicts := values.(*parser.BinaryExpr)
@@ -758,7 +761,7 @@ func TestDefaultConfigReportsExternalServices(t *testing.T) {
 			assert.True(t, unless.VectorMatching.On)
 			assert.Equal(t, []string{"service_id"}, unless.VectorMatching.MatchingLabels)
 			values = unparen(unless.LHS)
-			assert.Equal(t, values.String(), unparen(conflictValues(t, unless.RHS)).String())
+			assertLiveValues(t, conflictValues(t, unless.RHS), "external_group")
 		}
 
 		group, ok := values.(*parser.AggregateExpr)
@@ -766,7 +769,17 @@ func TestDefaultConfigReportsExternalServices(t *testing.T) {
 		assert.Equal(t, parser.ItemType(parser.GROUP), group.Op)
 		assert.False(t, group.Without)
 
-		selector, ok := unparen(group.Expr).(*parser.VectorSelector)
+		// A branch that reads its label from up uses only the series whose last scrape succeeded.
+		selected := unparen(group.Expr)
+		comparison, live := selected.(*parser.BinaryExpr)
+		if live {
+			assert.Equal(t, parser.ItemType(parser.EQLC), comparison.Op)
+			assert.False(t, comparison.ReturnBool)
+			assert.Equal(t, "1", unparen(comparison.RHS).String())
+			selected = unparen(comparison.LHS)
+		}
+
+		selector, ok := selected.(*parser.VectorSelector)
 		require.True(t, ok, "group must take a plain selector: %s", operand)
 
 		args := make([]string, 0, len(call.Args)-1)
@@ -781,6 +794,7 @@ func TestDefaultConfigReportsExternalServices(t *testing.T) {
 			metric:    selector.Name,
 			matchers:  selectorMatchers(selector),
 			args:      args,
+			live:      live,
 			conflicts: conflicts,
 		})
 	}
