@@ -3,6 +3,8 @@
 package backup
 
 import (
+	context "context"
+
 	mock "github.com/stretchr/testify/mock"
 
 	models "github.com/percona/pmm/managed/models"
@@ -13,17 +15,17 @@ type mockAgentService struct {
 	mock.Mock
 }
 
-// PBMSwitchPITR provides a mock function with given fields: pmmAgentID, dsn, files, tdp, enabled
-func (_m *mockAgentService) PBMSwitchPITR(pmmAgentID string, dsn string, files map[string]string, tdp *models.DelimiterPair, enabled bool) error {
-	ret := _m.Called(pmmAgentID, dsn, files, tdp, enabled)
+// PBMSwitchPITR provides a mock function with given fields: ctx, pmmAgentID, dsn, files, tdp, enabled
+func (_m *mockAgentService) PBMSwitchPITR(ctx context.Context, pmmAgentID string, dsn string, files map[string]string, tdp *models.DelimiterPair, enabled bool) error {
+	ret := _m.Called(ctx, pmmAgentID, dsn, files, tdp, enabled)
 
 	if len(ret) == 0 {
 		panic("no return value specified for PBMSwitchPITR")
 	}
 
 	var r0 error
-	if rf, ok := ret.Get(0).(func(string, string, map[string]string, *models.DelimiterPair, bool) error); ok {
-		r0 = rf(pmmAgentID, dsn, files, tdp, enabled)
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, map[string]string, *models.DelimiterPair, bool) error); ok {
+		r0 = rf(ctx, pmmAgentID, dsn, files, tdp, enabled)
 	} else {
 		r0 = ret.Error(0)
 	}
