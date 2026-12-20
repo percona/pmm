@@ -28,6 +28,10 @@
     },
     {
       "orgId": 1,
+      "uid": "pmm-ha-vmagent-not-reporting"
+    },
+    {
+      "orgId": 1,
       "uid": "pmm-victoriametrics-down"
     },
     {
