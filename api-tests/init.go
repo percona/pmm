@@ -39,6 +39,7 @@ import (
 	backupsClient "github.com/percona/pmm/api/backup/v1/json/client"
 	inventoryClient "github.com/percona/pmm/api/inventory/v1/json/client"
 	managementClient "github.com/percona/pmm/api/management/v1/json/client"
+	omClient "github.com/percona/pmm/api/om/v1/json/client"
 	qanClient "github.com/percona/pmm/api/qan/v1/json/client"
 	serverClient "github.com/percona/pmm/api/server/v1/json/client"
 	userClient "github.com/percona/pmm/api/user/v1/json/client"
@@ -167,6 +168,7 @@ func init() {
 	transport.Consumers["application/zip"] = runtime.ByteStreamConsumer()
 	inventoryClient.Default = inventoryClient.New(transport, nil)
 	managementClient.Default = managementClient.New(transport, nil)
+	omClient.Default = omClient.New(transport, nil)
 	serverClient.Default = serverClient.New(transport, nil)
 	backupsClient.Default = backupsClient.New(transport, nil)
 	alertingClient.Default = alertingClient.New(transport, nil)
