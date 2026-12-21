@@ -276,7 +276,7 @@ func TestAnnotations(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name "no-service" not found.`), err)
 	})
 
-	t.Run("Node token on its own node", func(t *testing.T) {
+	t.Run("Client token on its own node", func(t *testing.T) {
 		ctx, s, db, _, teardown := setup(t)
 		t.Cleanup(func() { teardown(t) })
 
@@ -298,7 +298,7 @@ func TestAnnotations(t *testing.T) {
 			ServiceNames: []string{"service-test"},
 			NodeName:     "node-test",
 		})
-		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "Node tokens can't add annotations yet. "+
+		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "Client tokens can't add annotations yet. "+
 			"Use the credentials of a user with the Admin role, for example in pmm-admin's --server-url flag."), err)
 	})
 }

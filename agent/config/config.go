@@ -33,7 +33,7 @@ import (
 	"golang.org/x/sys/unix"
 	"gopkg.in/yaml.v3"
 
-	"github.com/percona/pmm/utils/agenttoken"
+	"github.com/percona/pmm/utils/clienttoken"
 	"github.com/percona/pmm/utils/nodeinfo"
 	"github.com/percona/pmm/version"
 )
@@ -395,9 +395,9 @@ func get(args []string, cfg *Config, l *logrus.Entry) (string, error) {
 	// Credentials given by flags or variables are for setup to register with. Once PMM Server has issued
 	// a token in their place, running with them would keep a broader credential in use.
 	given := fileCfg.Server
-	if cmd == "run" && strings.HasPrefix(stored.Password, agenttoken.Prefix) &&
+	if cmd == "run" && strings.HasPrefix(stored.Password, clienttoken.Prefix) &&
 		(given.Username != stored.Username || given.Password != stored.Password) {
-		l.Info("Using the agent token from the configuration file instead of the server credentials given.")
+		l.Info("Using the client token from the configuration file instead of the server credentials given.")
 		fileCfg.Server.Username = stored.Username
 		fileCfg.Server.Password = stored.Password
 	}

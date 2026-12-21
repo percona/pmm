@@ -363,7 +363,7 @@ func TestNodes(t *testing.T) {
 		})
 		require.NoError(t, err)
 		nodeID := addNodeResponse.GetGeneric().NodeId
-		_, _, err = models.CreateAgentToken(ns.db.Querier, nodeID)
+		_, _, err = models.CreateClientToken(ns.db.Querier, nodeID)
 		require.NoError(t, err)
 
 		// Its pmm-agent authenticates with a token PMM issued, which goes with the Node, so there is no

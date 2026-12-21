@@ -27,7 +27,7 @@ import (
 	"github.com/percona/pmm/managed/utils/testdb"
 )
 
-func TestAgentTokens(t *testing.T) {
+func TestClientTokens(t *testing.T) {
 	sqlDB := testdb.Open(t, models.SetupFixtures, nil)
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
@@ -42,27 +42,27 @@ func TestAgentTokens(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("a token resolves to its node and is stored only as a hash", func(t *testing.T) {
-		row, token, err := models.CreateAgentToken(db.Querier, nodeA.NodeID)
+		row, token, err := models.CreateClientToken(db.Querier, nodeA.NodeID)
 		require.NoError(t, err)
-		require.Regexp(t, "^"+models.AgentTokenPrefix+"[0-9a-f]{64}$", token, "token must be identifiable without a round-trip")
+		require.Regexp(t, "^"+models.ClientTokenPrefix+"[0-9a-f]{64}$", token, "token must be identifiable without a round-trip")
 		assert.NotContains(t, row.TokenHash, token)
-		assert.Equal(t, models.HashAgentToken(token), row.TokenHash)
+		assert.Equal(t, models.HashClientToken(token), row.TokenHash)
 
-		nodeID, err := models.FindNodeIDByAgentToken(db.Querier, token)
+		nodeID, err := models.FindNodeIDByClientToken(db.Querier, token)
 		require.NoError(t, err)
 		assert.Equal(t, nodeA.NodeID, nodeID)
 	})
 
 	t.Run("each node gets a distinct token", func(t *testing.T) {
-		_, tokenA, err := models.CreateAgentToken(db.Querier, nodeA.NodeID)
+		_, tokenA, err := models.CreateClientToken(db.Querier, nodeA.NodeID)
 		require.NoError(t, err)
-		_, tokenB, err := models.CreateAgentToken(db.Querier, nodeB.NodeID)
+		_, tokenB, err := models.CreateClientToken(db.Querier, nodeB.NodeID)
 		require.NoError(t, err)
 		require.NotEqual(t, tokenA, tokenB)
 
-		gotA, err := models.FindNodeIDByAgentToken(db.Querier, tokenA)
+		gotA, err := models.FindNodeIDByClientToken(db.Querier, tokenA)
 		require.NoError(t, err)
-		gotB, err := models.FindNodeIDByAgentToken(db.Querier, tokenB)
+		gotB, err := models.FindNodeIDByClientToken(db.Querier, tokenB)
 		require.NoError(t, err)
 		assert.Equal(t, nodeA.NodeID, gotA)
 		assert.Equal(t, nodeB.NodeID, gotB)
@@ -70,12 +70,12 @@ func TestAgentTokens(t *testing.T) {
 
 	t.Run("unknown and foreign credentials are refused", func(t *testing.T) {
 		for _, token := range []string{
-			models.AgentTokenPrefix + "not-a-real-token",
+			models.ClientTokenPrefix + "not-a-real-token",
 			"glsa_something_grafana",
 			"",
 		} {
-			_, err := models.FindNodeIDByAgentToken(db.Querier, token)
-			require.ErrorIs(t, err, models.ErrInvalidAgentToken, "token = %q", token)
+			_, err := models.FindNodeIDByClientToken(db.Querier, token)
+			require.ErrorIs(t, err, models.ErrInvalidClientToken, "token = %q", token)
 		}
 	})
 
@@ -85,14 +85,14 @@ func TestAgentTokens(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		issued, err := models.NodeHasAgentToken(db.Querier, node.NodeID)
+		issued, err := models.NodeHasClientToken(db.Querier, node.NodeID)
 		require.NoError(t, err)
 		assert.False(t, issued)
 
-		_, _, err = models.CreateAgentToken(db.Querier, node.NodeID)
+		_, _, err = models.CreateClientToken(db.Querier, node.NodeID)
 		require.NoError(t, err)
 
-		issued, err = models.NodeHasAgentToken(db.Querier, node.NodeID)
+		issued, err = models.NodeHasClientToken(db.Querier, node.NodeID)
 		require.NoError(t, err)
 		assert.True(t, issued)
 	})
@@ -102,12 +102,12 @@ func TestAgentTokens(t *testing.T) {
 			NodeName: "token-node-gone", Address: "10.1.0.3",
 		})
 		require.NoError(t, err)
-		_, token, err := models.CreateAgentToken(db.Querier, node.NodeID)
+		_, token, err := models.CreateClientToken(db.Querier, node.NodeID)
 		require.NoError(t, err)
 
 		require.NoError(t, models.RemoveNode(db.Querier, node.NodeID, models.RemoveCascade))
 
-		_, err = models.FindNodeIDByAgentToken(db.Querier, token)
-		require.ErrorIs(t, err, models.ErrInvalidAgentToken)
+		_, err = models.FindNodeIDByClientToken(db.Querier, token)
+		require.ErrorIs(t, err, models.ErrInvalidClientToken)
 	})
 }

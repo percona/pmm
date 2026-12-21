@@ -48,7 +48,7 @@ func HasServiceAccount(q *reform.Querier, node *models.Node) (bool, error) {
 		return false, nil
 	}
 
-	issued, err := models.NodeHasAgentToken(q, node.NodeID)
+	issued, err := models.NodeHasClientToken(q, node.NodeID)
 	if err != nil {
 		return false, err
 	}

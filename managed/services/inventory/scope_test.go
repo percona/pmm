@@ -143,7 +143,7 @@ func TestScopeFiltersAndChecks(t *testing.T) {
 		assert.Contains(t, ids, f.exporterA.AgentID)
 	})
 
-	t.Run("a node token may act on its own node and not another", func(t *testing.T) {
+	t.Run("a client token may act on its own node and not another", func(t *testing.T) {
 		require.NoError(t, auth.CheckNodeScope(scopedToA, f.nodeA.NodeID))
 		assert.Equal(t, codes.PermissionDenied, status.Code(auth.CheckNodeScope(scopedToA, f.nodeB.NodeID)))
 
@@ -159,7 +159,7 @@ func TestScopeFiltersAndChecks(t *testing.T) {
 		require.NoError(t, auth.CheckAgentScope(scopedToA, f.db.Querier, f.exporterA.AgentID))
 	})
 
-	t.Run("a node token may not move a service to another cluster", func(t *testing.T) {
+	t.Run("a client token may not move a service to another cluster", func(t *testing.T) {
 		require.NoError(t, auth.CheckClusterChange(scopedToA, f.db.Querier, f.serviceA.ServiceID, nil))
 		require.NoError(t, auth.CheckClusterChange(scopedToA, f.db.Querier, f.serviceA.ServiceID, new(f.serviceA.Cluster)))
 		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "This token may not change the cluster of a service."),

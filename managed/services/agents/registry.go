@@ -711,12 +711,12 @@ func (r *Registry) checkAgentIdentity(ctx context.Context, q *reform.Querier, ag
 	}
 
 	token := auth.GetTokenFromHeaders(authHeaders)
-	if !models.IsAgentToken(token) {
+	if !models.IsClientToken(token) {
 		// A Grafana service token, already resolved by the auth layer.
 		return nil
 	}
 
-	tokenNodeID, err := models.FindNodeIDByAgentToken(q, token)
+	tokenNodeID, err := models.FindNodeIDByClientToken(q, token)
 	if err != nil {
 		return status.Errorf(codes.PermissionDenied, "Agent with ID %s presented an unknown token.", agentID)
 	}

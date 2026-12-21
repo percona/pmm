@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package agenttoken holds what PMM Server and pmm-agent share about the tokens PMM Server issues to agents.
-package agenttoken
+// Package clienttoken holds what PMM Server and pmm-agent share about the client tokens PMM Server issues to PMM Clients.
+package clienttoken
 
 // Prefix marks a token as issued by PMM Server rather than by Grafana.
-const Prefix = "pmmat_"
+const Prefix = "pmmct_"

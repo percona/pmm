@@ -99,7 +99,7 @@ func (s *ManagementService) AddAnnotation(ctx context.Context, req *managementv1
 
 	// Grafana stores annotations and doesn't accept the tokens PMM issues to nodes.
 	if scoped {
-		return nil, status.Error(codes.PermissionDenied, "Node tokens can't add annotations yet. Use the credentials of a user with the Admin role, "+
+		return nil, status.Error(codes.PermissionDenied, "Client tokens can't add annotations yet. Use the credentials of a user with the Admin role, "+
 			"for example in pmm-admin's --server-url flag.")
 	}
 

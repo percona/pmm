@@ -28,7 +28,7 @@ import (
 )
 
 // EnrollmentTokenPrefix marks a token as authorizing node enrollment. AuthServer uses it to
-// tell an enrollment token from an agent token without a database lookup.
+// tell an enrollment token from a client token without a database lookup.
 const EnrollmentTokenPrefix = "pmmet_"
 
 // DefaultEnrollmentTokenTTL bounds a token minted without an expiry, so that a standing
@@ -78,7 +78,7 @@ func CreateEnrollmentToken(q *reform.Querier, params *CreateEnrollmentTokenParam
 		expiresAt = &bounded
 	}
 
-	buf := make([]byte, agentTokenBytes)
+	buf := make([]byte, clientTokenBytes)
 	_, err = rand.Read(buf)
 	if err != nil {
 		return nil, "", err
@@ -86,7 +86,7 @@ func CreateEnrollmentToken(q *reform.Querier, params *CreateEnrollmentTokenParam
 	token := EnrollmentTokenPrefix + hex.EncodeToString(buf)
 
 	row := &EnrollmentToken{
-		TokenHash:   HashAgentToken(token),
+		TokenHash:   HashClientToken(token),
 		Description: params.Description,
 		ExpiresAt:   expiresAt,
 		MaxUses:     params.MaxUses,
@@ -106,7 +106,7 @@ func FindEnrollmentToken(q *reform.Querier, token string) (*EnrollmentToken, err
 	}
 
 	var row EnrollmentToken
-	err := q.FindOneTo(&row, "token_hash", HashAgentToken(token))
+	err := q.FindOneTo(&row, "token_hash", HashClientToken(token))
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
 			return nil, ErrInvalidEnrollmentToken

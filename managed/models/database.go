@@ -1383,9 +1383,9 @@ var databaseSchema = [][]string{
 		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
 	},
 	132: {
-		// Agent tokens issued by pmm-managed itself, so enrolling a node needs no Grafana
+		// Client tokens issued by pmm-managed itself, so enrolling a node needs no Grafana
 		// credentials at all. Only the hash is stored; the token is shown once, at creation.
-		`CREATE TABLE agent_tokens (
+		`CREATE TABLE client_tokens (
 			token_hash VARCHAR NOT NULL,
 			node_id VARCHAR NOT NULL,
 			created_at TIMESTAMP NOT NULL,
@@ -1393,7 +1393,7 @@ var databaseSchema = [][]string{
 			PRIMARY KEY (token_hash),
 			FOREIGN KEY (node_id) REFERENCES nodes (node_id) ON DELETE CASCADE
 		)`,
-		`CREATE INDEX agent_tokens_node_id ON agent_tokens (node_id)`,
+		`CREATE INDEX client_tokens_node_id ON client_tokens (node_id)`,
 	},
 	133: {
 		// Tokens that authorize enrolling a node and nothing else, so an operator can add

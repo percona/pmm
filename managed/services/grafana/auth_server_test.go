@@ -976,7 +976,7 @@ func TestIsGrantedByBinding(t *testing.T) {
 }
 
 // The Grafana client points at a dead address, so a token that reached Grafana fails the test.
-func TestAuthServerAgentToken(t *testing.T) {
+func TestAuthServerClientToken(t *testing.T) {
 	ctx := logger.Set(t.Context(), t.Name())
 
 	sqlDB := testdb.Open(t, models.SetupFixtures, nil)
@@ -992,9 +992,9 @@ func TestAuthServerAgentToken(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, tokenA, err := models.CreateAgentToken(db.Querier, nodeA.NodeID)
+	_, tokenA, err := models.CreateClientToken(db.Querier, nodeA.NodeID)
 	require.NoError(t, err)
-	_, tokenB, err := models.CreateAgentToken(db.Querier, nodeB.NodeID)
+	_, tokenB, err := models.CreateClientToken(db.Querier, nodeB.NodeID)
 	require.NoError(t, err)
 
 	// Port 1 has nothing listening: any Grafana call fails loudly.
@@ -1022,7 +1022,7 @@ func TestAuthServerAgentToken(t *testing.T) {
 			require.Nil(t, authErr, "path = %s", path)
 			require.NotNil(t, user)
 			assert.Equal(t, nodeA.NodeID, user.nodeID)
-			assert.Equal(t, none, user.role, "an agent token carries no Grafana role at all")
+			assert.Equal(t, none, user.role, "a client token carries no Grafana role at all")
 		}
 	})
 
@@ -1058,7 +1058,7 @@ func TestAuthServerAgentToken(t *testing.T) {
 			NodeName: "agent-token-node-revoked", Address: "10.2.0.3",
 		})
 		require.NoError(t, err)
-		_, token, err := models.CreateAgentToken(db.Querier, node.NodeID)
+		_, token, err := models.CreateClientToken(db.Querier, node.NodeID)
 		require.NoError(t, err)
 		user, authErr := authenticate(t, http.MethodGet, "/v1/inventory/services", token)
 		require.Nil(t, authErr)

@@ -613,7 +613,7 @@ func TestNodeNameGivenFromEnvironment(t *testing.T) {
 }
 
 func TestGetIssuedToken(t *testing.T) {
-	issued := Server{Address: "127.0.0.1:443", Username: "service_token", Password: "pmmat_issued"}
+	issued := Server{Address: "127.0.0.1:443", Username: "service_token", Password: "pmmct_issued"}
 
 	load := func(t *testing.T, stored Server, args ...string) Server {
 		t.Helper()

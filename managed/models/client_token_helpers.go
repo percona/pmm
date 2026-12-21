@@ -26,48 +26,48 @@ import (
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
-	"github.com/percona/pmm/utils/agenttoken"
+	"github.com/percona/pmm/utils/clienttoken"
 )
 
 const (
-	// AgentTokenPrefix marks a token as issued by pmm-managed rather than by Grafana.
+	// ClientTokenPrefix marks a token as issued by pmm-managed rather than by Grafana.
 	// AuthServer uses it to decide, with no round-trip, which credential store to consult.
-	AgentTokenPrefix = agenttoken.Prefix
+	ClientTokenPrefix = clienttoken.Prefix
 
 	// Entropy behind a token, in bytes; 256 random bits need no slow KDF, so plain SHA-256 hashes them.
-	agentTokenBytes = 32
+	clientTokenBytes = 32
 )
 
-// ErrInvalidAgentToken is returned when a token is malformed or matches no issued token.
-var ErrInvalidAgentToken = errors.New("invalid agent token")
+// ErrInvalidClientToken is returned when a token is malformed or matches no issued token.
+var ErrInvalidClientToken = errors.New("invalid client token")
 
-// IsAgentToken reports whether a credential was issued by pmm-managed.
-func IsAgentToken(token string) bool {
-	return strings.HasPrefix(token, AgentTokenPrefix)
+// IsClientToken reports whether a credential was issued by pmm-managed.
+func IsClientToken(token string) bool {
+	return strings.HasPrefix(token, ClientTokenPrefix)
 }
 
-// HashAgentToken returns the stored form of a token.
-func HashAgentToken(token string) string {
+// HashClientToken returns the stored form of a token.
+func HashClientToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
 
-// CreateAgentToken issues a new token for a Node and returns it. The plaintext is returned
+// CreateClientToken issues a new token for a Node and returns it. The plaintext is returned
 // only here; afterwards only its hash exists.
-func CreateAgentToken(q *reform.Querier, nodeID string) (*AgentToken, string, error) {
+func CreateClientToken(q *reform.Querier, nodeID string) (*ClientToken, string, error) {
 	if nodeID == "" {
 		return nil, "", status.Error(codes.InvalidArgument, "Empty Node ID.")
 	}
 
-	buf := make([]byte, agentTokenBytes)
+	buf := make([]byte, clientTokenBytes)
 	_, err := rand.Read(buf)
 	if err != nil {
 		return nil, "", err
 	}
-	token := AgentTokenPrefix + hex.EncodeToString(buf)
+	token := ClientTokenPrefix + hex.EncodeToString(buf)
 
-	row := &AgentToken{
-		TokenHash: HashAgentToken(token),
+	row := &ClientToken{
+		TokenHash: HashClientToken(token),
 		NodeID:    nodeID,
 	}
 	err = q.Insert(row)
@@ -78,17 +78,17 @@ func CreateAgentToken(q *reform.Querier, nodeID string) (*AgentToken, string, er
 	return row, token, nil
 }
 
-// FindNodeIDByAgentToken resolves a token to the Node it was issued for.
-func FindNodeIDByAgentToken(q *reform.Querier, token string) (string, error) {
-	if !IsAgentToken(token) {
-		return "", ErrInvalidAgentToken
+// FindNodeIDByClientToken resolves a token to the Node it was issued for.
+func FindNodeIDByClientToken(q *reform.Querier, token string) (string, error) {
+	if !IsClientToken(token) {
+		return "", ErrInvalidClientToken
 	}
 
-	var row AgentToken
-	err := q.FindOneTo(&row, "token_hash", HashAgentToken(token))
+	var row ClientToken
+	err := q.FindOneTo(&row, "token_hash", HashClientToken(token))
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return "", ErrInvalidAgentToken
+			return "", ErrInvalidClientToken
 		}
 		return "", err
 	}
@@ -96,10 +96,10 @@ func FindNodeIDByAgentToken(q *reform.Querier, token string) (string, error) {
 	return row.NodeID, nil
 }
 
-// NodeHasAgentToken reports whether a token was issued for the Node. A Node registered before PMM issued
+// NodeHasClientToken reports whether a token was issued for the Node. A Node registered before PMM issued
 // its own tokens has none: its pmm-agent authenticates with a token of a Grafana service account instead.
-func NodeHasAgentToken(q *reform.Querier, nodeID string) (bool, error) {
-	count, err := q.Count(AgentTokenTable, "WHERE node_id = "+q.Placeholder(1), nodeID)
+func NodeHasClientToken(q *reform.Querier, nodeID string) (bool, error) {
+	count, err := q.Count(ClientTokenTable, "WHERE node_id = "+q.Placeholder(1), nodeID)
 	if err != nil {
 		return false, err
 	}

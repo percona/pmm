@@ -174,7 +174,7 @@ type authUser struct {
 	role   role
 	userID int
 
-	// nodeID is the node a PMM-issued agent token belongs to, empty for every other caller.
+	// nodeID is the node a PMM-issued client token belongs to, empty for every other caller.
 	nodeID string
 }
 

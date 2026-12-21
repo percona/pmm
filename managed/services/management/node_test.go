@@ -116,7 +116,7 @@ func TestNodeService(t *testing.T) {
 				},
 			}
 			require.NoError(t, err)
-			assert.True(t, models.IsAgentToken(res.Token), "registration must issue a PMM token, got %q", res.Token)
+			assert.True(t, models.IsClientToken(res.Token), "registration must issue a PMM token, got %q", res.Token)
 			res.Token = ""
 			assert.Equal(t, expected, res)
 		})
@@ -168,7 +168,7 @@ func TestNodeService(t *testing.T) {
 				},
 			}
 			require.NoError(t, err)
-			assert.True(t, models.IsAgentToken(res.Token))
+			assert.True(t, models.IsClientToken(res.Token))
 			res.Token = ""
 			assert.Equal(t, expected, res)
 		})
@@ -233,7 +233,7 @@ func TestNodeService(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			assert.True(t, models.IsAgentToken(first.Token))
+			assert.True(t, models.IsClientToken(first.Token))
 			assert.NotEqual(t, "caller-token", first.Token)
 			assert.NotEqual(t, first.Token, second.Token, "each node must get its own token")
 
@@ -241,7 +241,7 @@ func TestNodeService(t *testing.T) {
 				{first.Token, first.GenericNode.NodeId},
 				{second.Token, second.GenericNode.NodeId},
 			} {
-				gotNode, err := models.FindNodeIDByAgentToken(s.db.Querier, tc.token)
+				gotNode, err := models.FindNodeIDByClientToken(s.db.Querier, tc.token)
 				require.NoError(t, err)
 				assert.Equal(t, tc.nodeID, gotNode)
 			}
@@ -340,7 +340,7 @@ func TestNodeService(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.Equal(t, "The service account was not deleted, because it holds service tokens pmm-agent did not create.", res.Warning)
-			assert.True(t, models.IsAgentToken(res.Token))
+			assert.True(t, models.IsClientToken(res.Token))
 
 			_, err = models.FindNodeByName(s.db.Querier, "old-node-same-address")
 			tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with name "old-node-same-address" not found.`), err)

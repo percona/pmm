@@ -166,7 +166,7 @@ type boundGrant struct {
 	path   string
 }
 
-// boundGrants is everything a PMM-issued node token may do; whatever isn't listed stays denied.
+// boundGrants is everything a PMM-issued client token may do; whatever isn't listed stays denied.
 var boundGrants = []boundGrant{
 	// The pmm-agent daemon.
 	{"", connectionEndpointV2},
@@ -751,13 +751,13 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 	}
 
 	// PMM-issued tokens never reach Grafana, so agents keep working while Grafana is down.
-	if user, ok := s.authenticateAgentToken(req, l); ok {
+	if user, ok := s.authenticateClientToken(req, l); ok {
 		if isGrantedByBinding(req.Method, cleanedPath) {
-			l.WithField("node_id", user.nodeID).Debugf("Agent token, granting access.")
+			l.WithField("node_id", user.nodeID).Debugf("Client token, granting access.")
 			return user, nil, nil
 		}
 
-		l.Warnf("Agent token may not call this path, denying access.")
+		l.Warnf("Client token may not call this path, denying access.")
 		return nil, nil, &authError{code: codes.PermissionDenied, message: "Access denied"}
 	}
 
@@ -801,22 +801,22 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 	return nil, newCookies, &authError{code: codes.PermissionDenied, message: "Access denied"}
 }
 
-// authenticateAgentToken resolves a PMM-issued agent token to its node; false sends the request
+// authenticateClientToken resolves a PMM-issued client token to its node; false sends the request
 // on to the Grafana path, which refuses an unknown PMM token too.
-func (s *AuthServer) authenticateAgentToken(req *http.Request, l *logrus.Entry) (*authUser, bool) {
+func (s *AuthServer) authenticateClientToken(req *http.Request, l *logrus.Entry) (*authUser, bool) {
 	if s.db == nil {
 		return nil, false
 	}
 
 	token := auth.GetTokenFromHeaders(s.authHeaders(req))
-	if !models.IsAgentToken(token) {
+	if !models.IsClientToken(token) {
 		return nil, false
 	}
 
-	nodeID, err := models.FindNodeIDByAgentToken(s.db.Querier, token)
+	nodeID, err := models.FindNodeIDByClientToken(s.db.Querier, token)
 	if err != nil {
-		if !errors.Is(err, models.ErrInvalidAgentToken) {
-			l.Warnf("Failed to look up agent token: %s", err)
+		if !errors.Is(err, models.ErrInvalidClientToken) {
+			l.Warnf("Failed to look up client token: %s", err)
 		}
 		return nil, false
 	}
@@ -948,11 +948,11 @@ func (s *AuthServer) BoundNodeID(ctx context.Context) string {
 	}
 
 	token := auth.GetTokenFromHeaders(authHeaders)
-	if !models.IsAgentToken(token) {
+	if !models.IsClientToken(token) {
 		return ""
 	}
 
-	nodeID, err := models.FindNodeIDByAgentToken(s.db.Querier, token)
+	nodeID, err := models.FindNodeIDByClientToken(s.db.Querier, token)
 	if err != nil {
 		return ""
 	}

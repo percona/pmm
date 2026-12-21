@@ -556,7 +556,7 @@ func TestUpdateService(t *testing.T) {
 		m.stm.AssertNotCalled(t, "RemoveScheduledTasks", mock.Anything, mock.Anything, mock.Anything)
 	})
 
-	t.Run("NodeTokenUpdatesOnlyItsOwnNode", func(t *testing.T) {
+	t.Run("ClientTokenUpdatesOnlyItsOwnNode", func(t *testing.T) {
 		ctx, s, m := setupUpdateService(t)
 		serviceID := addTestMongoDB(ctx, t, s, m)
 		update := func(ctx context.Context, params *managementv1.UpdateMongoDBServiceParams) error {

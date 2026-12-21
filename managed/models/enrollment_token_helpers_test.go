@@ -70,8 +70,8 @@ func TestEnrollmentTokens(t *testing.T) {
 		assert.Equal(t, row.TokenHash, found.TokenHash)
 	})
 
-	t.Run("an agent token is not an enrollment token", func(t *testing.T) {
-		_, err := models.FindEnrollmentToken(db.Querier, models.AgentTokenPrefix+"something")
+	t.Run("a client token is not an enrollment token", func(t *testing.T) {
+		_, err := models.FindEnrollmentToken(db.Querier, models.ClientTokenPrefix+"something")
 		assert.ErrorIs(t, err, models.ErrInvalidEnrollmentToken)
 	})
 

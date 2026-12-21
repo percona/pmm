@@ -238,7 +238,7 @@ func addServiceTarget(req *managementv1.AddServiceRequest) (string, string) {
 // AddService add a Service and its Agents.
 func (s *ManagementService) AddService(ctx context.Context, req *managementv1.AddServiceRequest) (*managementv1.AddServiceResponse, error) {
 	// A node's own token may only add services to that node. RDS and Azure provision a new
-	// remote node, which is beyond what a node token is for, so they are refused outright.
+	// remote node, which is beyond what a client token is for, so they are refused outright.
 	if _, scoped := auth.NodeScope(ctx); scoped {
 		nodeID := nodeIDForAddService(req)
 		if nodeID == "" {

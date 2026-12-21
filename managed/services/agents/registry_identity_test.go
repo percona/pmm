@@ -55,19 +55,19 @@ func TestRegistryCheckAgentIdentity(t *testing.T) {
 	agentB, err := models.CreatePMMAgent(db.Querier, nodeB.NodeID, nil)
 	require.NoError(t, err)
 
-	_, tokenA, err := models.CreateAgentToken(db.Querier, nodeA.NodeID)
+	_, tokenA, err := models.CreateClientToken(db.Querier, nodeA.NodeID)
 	require.NoError(t, err)
 
 	bearer := func(token string) metadata.MD {
 		return metadata.New(map[string]string{"Authorization": "Bearer " + token})
 	}
 
-	t.Run("a node token may act as its own agent", func(t *testing.T) {
+	t.Run("a client token may act as its own agent", func(t *testing.T) {
 		c := metadata.NewIncomingContext(ctx, bearer(tokenA))
 		require.NoError(t, r.checkAgentIdentity(c, db.Querier, agentA.AgentID, nodeA.NodeID))
 	})
 
-	t.Run("a node token may not act as another node's agent", func(t *testing.T) {
+	t.Run("a client token may not act as another node's agent", func(t *testing.T) {
 		c := metadata.NewIncomingContext(ctx, bearer(tokenA))
 		err := r.checkAgentIdentity(c, db.Querier, agentB.AgentID, nodeB.NodeID)
 		require.Error(t, err)
@@ -75,7 +75,7 @@ func TestRegistryCheckAgentIdentity(t *testing.T) {
 	})
 
 	t.Run("an unknown PMM token is refused", func(t *testing.T) {
-		c := metadata.NewIncomingContext(ctx, bearer(models.AgentTokenPrefix+"nope"))
+		c := metadata.NewIncomingContext(ctx, bearer(models.ClientTokenPrefix+"nope"))
 		err := r.checkAgentIdentity(c, db.Querier, agentA.AgentID, nodeA.NodeID)
 		require.Error(t, err)
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))

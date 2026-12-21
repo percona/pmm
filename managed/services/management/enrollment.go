@@ -102,7 +102,7 @@ func (s *ManagementService) ListEnrollmentTokens(ctx context.Context, _ *managem
 }
 
 // DeleteEnrollmentToken revokes an enrollment token. Nodes it already enrolled keep working:
-// they hold their own agent tokens, which are unrelated to the one that enrolled them.
+// they hold their own client tokens, which are unrelated to the one that enrolled them.
 func (s *ManagementService) DeleteEnrollmentToken(ctx context.Context, req *managementv1.DeleteEnrollmentTokenRequest) (*managementv1.DeleteEnrollmentTokenResponse, error) { //nolint:lll
 	err := s.requireUnscopedCaller(ctx)
 	if err != nil {

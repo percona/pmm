@@ -10,23 +10,23 @@ import (
 	"gopkg.in/reform.v1/parse"
 )
 
-type agentTokenTableType struct {
+type clientTokenTableType struct {
 	s parse.StructInfo
 	z []interface{}
 }
 
 // Schema returns a schema name in SQL database ("").
-func (v *agentTokenTableType) Schema() string {
+func (v *clientTokenTableType) Schema() string {
 	return v.s.SQLSchema
 }
 
-// Name returns a view or table name in SQL database ("agent_tokens").
-func (v *agentTokenTableType) Name() string {
+// Name returns a view or table name in SQL database ("client_tokens").
+func (v *clientTokenTableType) Name() string {
 	return v.s.SQLName
 }
 
 // Columns returns a new slice of column names for that view or table in SQL database.
-func (v *agentTokenTableType) Columns() []string {
+func (v *clientTokenTableType) Columns() []string {
 	return []string{
 		"token_hash",
 		"node_id",
@@ -35,25 +35,25 @@ func (v *agentTokenTableType) Columns() []string {
 }
 
 // NewStruct makes a new struct for that view or table.
-func (v *agentTokenTableType) NewStruct() reform.Struct {
-	return new(AgentToken)
+func (v *clientTokenTableType) NewStruct() reform.Struct {
+	return new(ClientToken)
 }
 
 // NewRecord makes a new record for that table.
-func (v *agentTokenTableType) NewRecord() reform.Record {
-	return new(AgentToken)
+func (v *clientTokenTableType) NewRecord() reform.Record {
+	return new(ClientToken)
 }
 
 // PKColumnIndex returns an index of primary key column for that table in SQL database.
-func (v *agentTokenTableType) PKColumnIndex() uint {
+func (v *clientTokenTableType) PKColumnIndex() uint {
 	return uint(v.s.PKFieldIndex)
 }
 
-// AgentTokenTable represents agent_tokens view or table in SQL database.
-var AgentTokenTable = &agentTokenTableType{
+// ClientTokenTable represents client_tokens view or table in SQL database.
+var ClientTokenTable = &clientTokenTableType{
 	s: parse.StructInfo{
-		Type:    "AgentToken",
-		SQLName: "agent_tokens",
+		Type:    "ClientToken",
+		SQLName: "client_tokens",
 		Fields: []parse.FieldInfo{
 			{Name: "TokenHash", Type: "string", Column: "token_hash"},
 			{Name: "NodeID", Type: "string", Column: "node_id"},
@@ -61,11 +61,11 @@ var AgentTokenTable = &agentTokenTableType{
 		},
 		PKFieldIndex: 0,
 	},
-	z: new(AgentToken).Values(),
+	z: new(ClientToken).Values(),
 }
 
 // String returns a string representation of this struct or record.
-func (s AgentToken) String() string {
+func (s ClientToken) String() string {
 	res := make([]string, 3)
 	res[0] = "TokenHash: " + reform.Inspect(s.TokenHash, true)
 	res[1] = "NodeID: " + reform.Inspect(s.NodeID, true)
@@ -75,7 +75,7 @@ func (s AgentToken) String() string {
 
 // Values returns a slice of struct or record field values.
 // Returned interface{} values are never untyped nils.
-func (s *AgentToken) Values() []interface{} {
+func (s *ClientToken) Values() []interface{} {
 	return []interface{}{
 		s.TokenHash,
 		s.NodeID,
@@ -85,7 +85,7 @@ func (s *AgentToken) Values() []interface{} {
 
 // Pointers returns a slice of pointers to struct or record fields.
 // Returned interface{} values are never untyped nils.
-func (s *AgentToken) Pointers() []interface{} {
+func (s *ClientToken) Pointers() []interface{} {
 	return []interface{}{
 		&s.TokenHash,
 		&s.NodeID,
@@ -94,48 +94,48 @@ func (s *AgentToken) Pointers() []interface{} {
 }
 
 // View returns View object for that struct.
-func (s *AgentToken) View() reform.View {
-	return AgentTokenTable
+func (s *ClientToken) View() reform.View {
+	return ClientTokenTable
 }
 
 // Table returns Table object for that record.
-func (s *AgentToken) Table() reform.Table {
-	return AgentTokenTable
+func (s *ClientToken) Table() reform.Table {
+	return ClientTokenTable
 }
 
 // PKValue returns a value of primary key for that record.
 // Returned interface{} value is never untyped nil.
-func (s *AgentToken) PKValue() interface{} {
+func (s *ClientToken) PKValue() interface{} {
 	return s.TokenHash
 }
 
 // PKPointer returns a pointer to primary key field for that record.
 // Returned interface{} value is never untyped nil.
-func (s *AgentToken) PKPointer() interface{} {
+func (s *ClientToken) PKPointer() interface{} {
 	return &s.TokenHash
 }
 
 // HasPK returns true if record has non-zero primary key set, false otherwise.
-func (s *AgentToken) HasPK() bool {
-	return s.TokenHash != AgentTokenTable.z[AgentTokenTable.s.PKFieldIndex]
+func (s *ClientToken) HasPK() bool {
+	return s.TokenHash != ClientTokenTable.z[ClientTokenTable.s.PKFieldIndex]
 }
 
 // SetPK sets record primary key, if possible.
 //
 // Deprecated: prefer direct field assignment where possible: s.TokenHash = pk.
-func (s *AgentToken) SetPK(pk interface{}) {
+func (s *ClientToken) SetPK(pk interface{}) {
 	reform.SetPK(s, pk)
 }
 
 // check interfaces
 var (
-	_ reform.View   = AgentTokenTable
-	_ reform.Struct = (*AgentToken)(nil)
-	_ reform.Table  = AgentTokenTable
-	_ reform.Record = (*AgentToken)(nil)
-	_ fmt.Stringer  = (*AgentToken)(nil)
+	_ reform.View   = ClientTokenTable
+	_ reform.Struct = (*ClientToken)(nil)
+	_ reform.Table  = ClientTokenTable
+	_ reform.Record = (*ClientToken)(nil)
+	_ fmt.Stringer  = (*ClientToken)(nil)
 )
 
 func init() {
-	parse.AssertUpToDate(&AgentTokenTable.s, new(AgentToken))
+	parse.AssertUpToDate(&ClientTokenTable.s, new(ClientToken))
 }

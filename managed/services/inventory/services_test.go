@@ -1074,7 +1074,7 @@ func TestServices(t *testing.T) {
 		})
 	})
 
-	t.Run("NodeTokenCannotChangeCluster", func(t *testing.T) {
+	t.Run("ClientTokenCannotChangeCluster", func(t *testing.T) {
 		s, _, _, teardown, ctx, _ := setup(t)
 		defer teardown(t)
 

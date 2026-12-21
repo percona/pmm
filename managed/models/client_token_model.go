@@ -19,23 +19,23 @@ import "time"
 
 //go:generate go tool reform
 
-// AgentToken is a credential PMM issues to a Node's pmm-agent; only its hash is stored.
+// ClientToken is a credential PMM issues to a Node's pmm-agent; only its hash is stored.
 //
-//reform:agent_tokens
-type AgentToken struct {
+//reform:client_tokens
+type ClientToken struct {
 	TokenHash string    `reform:"token_hash,pk"`
 	NodeID    string    `reform:"node_id"`
 	CreatedAt time.Time `reform:"created_at"`
 }
 
 // BeforeInsert implements reform.BeforeInserter interface.
-func (t *AgentToken) BeforeInsert() error { //nolint:unparam
+func (t *ClientToken) BeforeInsert() error { //nolint:unparam
 	t.CreatedAt = Now()
 	return nil
 }
 
 // AfterFind implements reform.AfterFinder interface.
-func (t *AgentToken) AfterFind() error { //nolint:unparam
+func (t *ClientToken) AfterFind() error { //nolint:unparam
 	t.CreatedAt = t.CreatedAt.UTC()
 	return nil
 }

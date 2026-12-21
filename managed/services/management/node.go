@@ -155,7 +155,7 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			return err
 		}
 
-		_, res.Token, err = models.CreateAgentToken(tx.Querier, node.NodeID)
+		_, res.Token, err = models.CreateClientToken(tx.Querier, node.NodeID)
 		return err
 	})
 	if e != nil {
