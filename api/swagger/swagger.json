@@ -9504,7 +9504,7 @@
                         "x-order": 7
                       },
                       "tls_skip_verify": {
-                        "description": "Skip TLS certificate and hostname validation.",
+                        "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                         "type": "boolean",
                         "x-order": 8
                       },
@@ -9593,7 +9593,7 @@
                         "x-order": 5
                       },
                       "tls_skip_verify": {
-                        "description": "Skip TLS certificate and hostname validation.",
+                        "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                         "type": "boolean",
                         "x-order": 6
                       },
@@ -10428,7 +10428,7 @@
                         "x-order": 5
                       },
                       "tls_skip_verify": {
-                        "description": "Skip TLS certificate and hostname validation.",
+                        "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                         "type": "boolean",
                         "x-order": 6
                       },
@@ -11734,7 +11734,7 @@
                       "x-order": 4
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 5
                     },
@@ -11824,7 +11824,7 @@
                       "x-order": 4
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 5
                     },
@@ -13820,7 +13820,7 @@
                       "x-order": 7
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 8
                     },
@@ -13906,7 +13906,7 @@
                       "x-order": 5
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 6
                     },
@@ -15658,7 +15658,7 @@
                       "x-order": 7
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 8
                     },
@@ -15744,7 +15744,7 @@
                       "x-order": 5
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 6
                     },
@@ -16555,7 +16555,7 @@
                       "x-order": 5
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 6
                     },
@@ -17175,7 +17175,7 @@
                       "x-order": 6
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-nullable": true,
                       "x-order": 7
@@ -18306,7 +18306,7 @@
                       "x-order": 6
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-nullable": true,
                       "x-order": 7
@@ -18438,7 +18438,7 @@
                       "x-order": 6
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-nullable": true,
                       "x-order": 7
@@ -20476,7 +20476,7 @@
                       "x-order": 7
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 8
                     },
@@ -20562,7 +20562,7 @@
                       "x-order": 5
                     },
                     "tls_skip_verify": {
-                      "description": "Skip TLS certificate and hostname validation.",
+                      "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                       "type": "boolean",
                       "x-order": 6
                     },
@@ -30341,7 +30341,7 @@
                           "x-order": 7
                         },
                         "tls_skip_verify": {
-                          "description": "Skip TLS certificate and hostname validation.",
+                          "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                           "type": "boolean",
                           "x-order": 8
                         },
@@ -30427,7 +30427,7 @@
                           "x-order": 5
                         },
                         "tls_skip_verify": {
-                          "description": "Skip TLS certificate and hostname validation.",
+                          "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                           "type": "boolean",
                           "x-order": 6
                         },
@@ -31886,7 +31886,7 @@
                           "x-order": 7
                         },
                         "tls_skip_verify": {
-                          "description": "Skip TLS certificate and hostname validation.",
+                          "description": "Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.",
                           "type": "boolean",
                           "x-order": 8
                         },

@@ -5782,7 +5782,7 @@ type AddAgentOKBodyQANPostgresqlPgstatementsAgent struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
@@ -5988,7 +5988,7 @@ type AddAgentOKBodyQANPostgresqlPgstatmonitorAgent struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Disable parsing comments from queries and showing them in QAN.
@@ -8979,7 +8979,7 @@ type AddAgentParamsBodyQANPostgresqlPgstatementsAgent struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
@@ -9121,7 +9121,7 @@ type AddAgentParamsBodyQANPostgresqlPgstatmonitorAgent struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Limit query length in QAN (default: server-defined; -1: no limit).
