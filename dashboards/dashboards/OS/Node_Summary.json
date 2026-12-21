@@ -519,7 +519,7 @@
             "type": "stat"
         },
         {
-            "description": "Estimated time of Disk usage based on trend",
+            "description": "Estimated hours until the node's fullest-trending filesystem fills up, based on the last hour's growth. 0 means a filesystem is already full. Free up space or expand that filesystem before it runs out.",
             "fieldConfig": {
                 "defaults": {
                     "color": {

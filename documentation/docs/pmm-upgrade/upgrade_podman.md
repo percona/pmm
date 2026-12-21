@@ -16,6 +16,8 @@ Before starting the upgrade, complete these preparation steps to ensure you can 
 
 3. If your current version is PMM 3.9.1 or earlier and you use the built-in database, this upgrade also migrates your PMM Server data from PostgreSQL 14 to PostgreSQL 18, so the first start takes longer than usual. [Prepare for the PostgreSQL migration](prepare_postgresql_14_removal.md#check-whether-this-affects-you).
 
+4. Upgrading doesn't change your service file. To get the latest changes to it, [update the existing service file](../install-pmm/install-pmm-server/deployment-options/podman/index.md#update-an-existing-service-file).
+
 ## Upgrade steps
 
 Follow these steps to upgrade your PMM Server while preserving your monitoring data and settings. In case of any issues, you can restore your system using the backup created in the preparation steps.
