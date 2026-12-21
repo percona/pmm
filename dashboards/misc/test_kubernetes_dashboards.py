@@ -715,6 +715,35 @@ class KubernetesDashboardsTest(unittest.TestCase):
                     self.assertEqual(fields[raw], want, f'{where} {f}')
                     self.assertEqual(f == raw, not raw.startswith('Value #'), f'{where} {f}')
 
+    def test_cluster_selector_lists_only_clusters_reporting_in_the_range(self):
+        # label_values() reads VictoriaMetrics' per-day index: a cluster that stopped reporting stayed listed all day.
+        for name in EXPECTED:
+            v = next(v for v in load(name)['templating']['list'] if v['name'] == 'k8s_cluster')
+            q = 'query_result(max by (k8s_cluster_id) (last_over_time(kube_node_info[$__range])))'
+            self.assertEqual((v['definition'], v['query']['query'], v['query']['qryType'], v['regex'], v['refresh']),
+                             (q, q, 5, '/k8s_cluster_id="([^"]+)"/', 2), name)
+
+    def test_a_cluster_scaled_to_zero_shows_down(self):
+        # With no pod left, a cluster without an operator is found by its PVCs, whose StatefulSet has 0 replicas.
+        head = '(max by (k8s_cluster_id, namespace, pod, db_cluster, db_type, pmm_dash) ((label_replace('
+        on = ' or on (k8s_cluster_id, namespace, db_cluster) '
+        for name in EXPECTED:
+            for e in exprs(load(name)) + [v['query']['query'] for v in load(name)['templating']['list'] if isinstance(v.get('query'), dict)]:
+                if head not in e:
+                    continue
+                for key, tail in (('(6 - max by (k8s_cluster_id, namespace, db_cluster) (', on + '(max by (k8s_cluster_id, namespace, db_cluster) (max by (k8s_cluster_id, namespace, db_cluster, db_type) (label_replace('),
+                                  ('max by (k8s_cluster_id, namespace, db_cluster, db_type) (' + head, on + 'max by (k8s_cluster_id, namespace, db_cluster, db_type) (label_replace('),
+                                  ('query_result(count by (db_cluster) (' + head, on + 'max by (k8s_cluster_id, namespace, db_cluster, db_type) (label_replace(')):
+                    for m in re.finditer(re.escape(key), e):
+                        start = m.start() if key.startswith('(6') else m.end() - len(head)
+                        self.assertTrue(e[group_end(e, start) + 1:].startswith(tail), f'{name}: {key[:40]}')
+                for stopped in re.findall(r'max by \(k8s_cluster_id, namespace, db_cluster, db_type\) \(label_replace\(label_replace\(kube_persistentvolumeclaim_labels.*?== 0\)\)\)', e):
+                    for engine in ('MongoDB', 'PostgreSQL', 'MySQL', 'Valkey'):
+                        self.assertIn(f'"db_type", "{engine}"', stopped, name)
+                    for prefix in ('[^-]+-', '[^-]+-[^-]+-', '[^-]+-[^-]+-[^-]+-'):
+                        self.assertIn(f'"persistentvolumeclaim", "{prefix}(.+)-[0-9]+"', stopped, name)
+                    self.assertIn('and on (k8s_cluster_id, namespace, statefulset) (kube_statefulset_replicas{', stopped, name)
+
     def test_experimental_folder_is_gone(self):
         self.assertFalse(os.path.exists(os.path.join(DASH_DIR, 'Kubernetes (experimental)')))
 

@@ -3359,7 +3359,7 @@
                     "type": "prometheus",
                     "uid": "PA58DA793C7250F1B"
                 },
-                "definition": "label_values(kube_node_info, k8s_cluster_id)",
+                "definition": "query_result(max by (k8s_cluster_id) (last_over_time(kube_node_info[$__range])))",
                 "hide": 0,
                 "includeAll": false,
                 "label": "K8s cluster",
@@ -3367,12 +3367,12 @@
                 "name": "k8s_cluster",
                 "options": [],
                 "query": {
-                    "qryType": 1,
-                    "query": "label_values(kube_node_info, k8s_cluster_id)",
+                    "qryType": 5,
+                    "query": "query_result(max by (k8s_cluster_id) (last_over_time(kube_node_info[$__range])))",
                     "refId": "V"
                 },
                 "refresh": 2,
-                "regex": "",
+                "regex": "/k8s_cluster_id=\"([^\"]+)\"/",
                 "sort": 1,
                 "type": "query"
             },

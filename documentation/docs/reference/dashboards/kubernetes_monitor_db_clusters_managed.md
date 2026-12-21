@@ -17,13 +17,15 @@ PMM recognizes database pods by their container image, whichever operator, Helm 
 
 Pods that share the `app.kubernetes.io/instance` label form one database cluster, together with their proxies, poolers and other helpers. Pods without that label are grouped by the StatefulSet or other controller that owns them.
 
+A cluster scaled to 0 replicas has no pods left. PMM still lists it, as **Down**, while its StatefulSet exists: its persistent volume claims keep the StatefulSet's `app.kubernetes.io/instance` label, and their `app.kubernetes.io/name` label gives the engine.
+
 ## State
 
 For clusters managed by Percona Operator for MongoDB, Percona Operator for PostgreSQL or Percona Operator for MySQL (based on Percona XtraDB Cluster or Percona Server), the state comes from the operator's custom resource: **Ready**, **Initializing**, **Paused** or **Error**. For other clusters, PMM derives the state from pod readiness:
 
 - **Ready**: every pod is ready
 - **Degraded**: some pods are not ready
-- **Down**: no pod is ready
+- **Down**: no pod is ready, or the StatefulSet is scaled to 0 replicas
 
 The header shows the engine, the current state, the pods that are ready and the restarts in the selected time range. **State over time** shows when the state changed.
 
