@@ -15,6 +15,8 @@
 package inventory
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -101,6 +103,51 @@ func TestProxySQLExporterChangeAgent(t *testing.T) {
 				}
 			}`
 			assert.JSONEq(t, expectedJSON, capturedRequestBody)
+		})
+	})
+
+	t.Run("TLSFiles", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		ca, cert, key := filepath.Join(dir, "ca.pem"), filepath.Join(dir, "client.pem"), filepath.Join(dir, "client.key")
+		require.NoError(t, os.WriteFile(ca, []byte("CA"), 0o600))
+		require.NoError(t, os.WriteFile(cert, []byte("CERT"), 0o600))
+		require.NoError(t, os.WriteFile(key, []byte("KEY"), 0o600))
+
+		t.Run("SendsTheFiles", func(t *testing.T) {
+			var capturedRequestBody string
+			cleanup := setupChangeAgentTestServer(t, "test-agent-proxysql-tls", `{"proxysql_exporter": {"agent_id": "test-agent-proxysql-tls"}}`, &capturedRequestBody)
+			defer cleanup()
+
+			cmd := &ChangeAgentProxysqlExporterCommand{
+				AgentID:     "test-agent-proxysql-tls",
+				TLSCaFile:   &ca,
+				TLSCertFile: &cert,
+				TLSKeyFile:  &key,
+			}
+
+			result, err := cmd.RunCmd()
+			require.NoError(t, err)
+			assert.Equal(t, []string{"updated TLS CA certificate", "updated TLS certificate", "updated TLS certificate key"},
+				result.(*changeAgentProxysqlExporterResult).Changes)
+			assert.JSONEq(t, `{
+				"proxysql_exporter": {
+					"tls_ca": "CA",
+					"tls_cert": "CERT",
+					"tls_key": "KEY",
+					"disable_collectors": null
+				}
+			}`, capturedRequestBody)
+		})
+
+		t.Run("RefusesAMissingFile", func(t *testing.T) {
+			missing := filepath.Join(dir, "missing.pem")
+			cmd := &ChangeAgentProxysqlExporterCommand{AgentID: "test-agent-proxysql-tls", TLSKeyFile: &missing}
+
+			result, err := cmd.RunCmd()
+			require.EqualError(t, err, `failed to read TLS key file: cannot load file in path "`+missing+`": open `+missing+`: no such file or directory`)
+			assert.Nil(t, result)
 		})
 	})
 

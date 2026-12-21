@@ -400,6 +400,29 @@ func TestUpdateProxySQL(t *testing.T) {
 		"tls": false,
 		"disable_collectors": {"values": ["mysql_connection_pool"]}
 	}}`, run.body)
+
+	t.Run("TLSFiles", func(t *testing.T) {
+		dir := t.TempDir()
+		ca, cert, key := filepath.Join(dir, "ca.pem"), filepath.Join(dir, "client.pem"), filepath.Join(dir, "client.key")
+		require.NoError(t, os.WriteFile(ca, []byte("CA"), 0o600))
+		require.NoError(t, os.WriteFile(cert, []byte("CERT"), 0o600))
+		require.NoError(t, os.WriteFile(key, []byte("KEY"), 0o600))
+
+		const response = `{
+			"before": {"service_name": "proxysql_srv_1", "agents": [{"agent_type": "proxysql_exporter"}]},
+			"after": {"service_name": "proxysql_srv_1", "agents": [{"agent_type": "proxysql_exporter", "mysql_options": {"is_tls_key_set": true}}]}
+		}`
+		run, err := runUpdateWithResponse(t, response, &UpdateProxySQLCommand{}, "proxysql_srv_1",
+			"--tls-ca="+ca, "--tls-cert="+cert, "--tls-key="+key)
+		require.NoError(t, err)
+
+		assert.JSONEq(t, `{"proxysql": {"tls_ca": "CA", "tls_cert": "CERT", "tls_key": "KEY"}}`, run.body)
+		assert.Equal(t, []settingChange{
+			{Flag: "--tls-key", After: secretSettingValue(true)},
+			{Flag: "--tls-ca", After: updatedValue},
+			{Flag: "--tls-cert", After: updatedValue},
+		}, run.res.(*updateServiceResult).Changes)
+	})
 }
 
 func TestUpdateValkey(t *testing.T) {
