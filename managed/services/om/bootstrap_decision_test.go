@@ -438,10 +438,10 @@ func TestRolledBackReason(t *testing.T) {
 		}
 	}
 
-	t.Run("credits a cancellation to an operator", func(t *testing.T) {
+	t.Run("names no one as cancelling a run", func(t *testing.T) {
 		t.Parallel()
 
-		assert.Equal(t, "an operator requested cancellation; every host was rolled back",
+		assert.Equal(t, "the run was cancelled; every host was rolled back",
 			rolledBackReason(cancelled(initiateReplicaSetStep)))
 	})
 

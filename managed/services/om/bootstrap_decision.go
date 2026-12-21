@@ -148,7 +148,7 @@ func rolledBackReason(run extensionsBootstrapRun) string {
 		if _, planned := runStep(run, initiateReplicaSetStep); !planned {
 			return "the run was cancelled; " + olderPlanReason + "; " + outcome
 		}
-		return "an operator requested cancellation; " + outcome
+		return "the run was cancelled; " + outcome
 	}
 	if summary := exhaustedStepsSummary(run); summary != "" {
 		return summary + "; " + outcome
