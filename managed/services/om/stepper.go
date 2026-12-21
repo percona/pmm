@@ -49,9 +49,22 @@ const unknownRunSecretsWait = 24 * time.Hour
 const (
 	bootstrapMongoDBUsername = "pmm"
 	createAdminUserStep      = "create_admin_user"
+	distributeKeyFileStep    = "distribute_keyfile"
+	createMonitoringUserStep = "create_pmm_monitoring_user"
 )
 
-var errAdminPasswordGone = errors.New("the administrator password is not stored")
+// runSecretSteps hand a run's generated keyFile or monitoring password to its hosts.
+var runSecretSteps = []string{distributeKeyFileStep, createMonitoringUserStep}
+
+var (
+	errAdminPasswordGone = errors.New("the administrator password is not stored")
+	errRunSecretGone     = errors.New("the keyFile and monitoring password are not stored, and a host has already received them")
+)
+
+// secretGone reports whether a step's stored secret is gone for good, so no later tick can dispatch it.
+func secretGone(err error) bool {
+	return errors.Is(err, errAdminPasswordGone) || errors.Is(err, errRunSecretGone)
+}
 
 // Base64-encoded, the keyFile stays within MongoDB's 6-1024 character range.
 const (
@@ -242,7 +255,11 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 }
 
 func (s *Service) dispatchHost(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) {
-	params, err := s.paramsForStep(ctx, run.ID, stepName)
+	params, err := s.paramsForStep(ctx, run, stepName)
+	if secretGone(err) {
+		s.abandonRun(ctx, run.ID, err.Error())
+		return
+	}
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to prepare %s on %s: %s", run.ID, stepName, host, err)
 		return
@@ -254,7 +271,7 @@ func (s *Service) dispatchHost(ctx context.Context, run *extensionsBootstrapRun,
 }
 
 func (s *Service) dispatchFinalize(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) {
-	params, err := s.paramsForStep(ctx, run.ID, stepName)
+	params, err := s.paramsForStep(ctx, run, stepName)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to prepare finalize step %s on %s: %s", run.ID, stepName, host, err)
 		return
@@ -273,8 +290,8 @@ func (s *Service) dispatchRollback(ctx context.Context, run *extensionsBootstrap
 }
 
 func (s *Service) dispatchRunStep(ctx context.Context, run *extensionsBootstrapRun, stepName string) {
-	params, err := s.paramsForStep(ctx, run.ID, stepName)
-	if errors.Is(err, errAdminPasswordGone) {
+	params, err := s.paramsForStep(ctx, run, stepName)
+	if secretGone(err) {
 		// No later tick can recover it, and the run must not stay up with authorization off.
 		s.abandonRun(ctx, run.ID, err.Error())
 		return
@@ -355,22 +372,22 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 	s.dropRunSecrets(run.ID)
 }
 
-func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (map[string]string, error) {
+func (s *Service) paramsForStep(ctx context.Context, run *extensionsBootstrapRun, stepName string) (map[string]string, error) {
 	switch stepName {
-	case "distribute_keyfile":
-		secret, err := s.ensureBootstrapSecret(ctx, runID)
+	case distributeKeyFileStep:
+		secret, err := s.ensureBootstrapSecret(ctx, run)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]string{"key_file_content": secret.KeyFile.Reveal()}, nil
-	case "create_pmm_monitoring_user":
-		secret, err := s.ensureBootstrapSecret(ctx, runID)
+	case createMonitoringUserStep:
+		secret, err := s.ensureBootstrapSecret(ctx, run)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]string{"username": secret.MongoDBUsername.Reveal(), "password": secret.MongoDBPassword.Reveal()}, nil
 	case createAdminUserStep:
-		secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
+		secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 		if errors.Is(err, models.ErrNotFound) {
 			return nil, errAdminPasswordGone
 		}
@@ -386,25 +403,29 @@ func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (ma
 	}
 }
 
-// ensureBootstrapSecret returns runID's stored secret, generating it on first use.
-// If two ticks race to create it, the losing insert returns the winner's secret.
-func (s *Service) ensureBootstrapSecret(_ context.Context, runID string) (*models.OmBootstrapSecret, error) {
-	secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
+// ensureBootstrapSecret returns run's stored secret, generating it while no host has received one.
+func (s *Service) ensureBootstrapSecret(_ context.Context, run *extensionsBootstrapRun) (*models.OmBootstrapSecret, error) {
+	secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 	if err == nil {
 		return secret, nil
 	}
 	if !errors.Is(err, models.ErrNotFound) {
 		return nil, fmt.Errorf("failed to look up the stored secret: %w", err)
 	}
+	// A new keyFile or password would not match the ones those hosts already hold.
+	if runSecretHandedOut(*run) {
+		return nil, errRunSecretGone
+	}
 
 	created, err := newBootstrapSecret()
 	if err != nil {
 		return nil, err
 	}
-	created.RunID = runID
+	created.RunID = run.ID
 	err = models.CreateOmBootstrapSecret(s.db.Querier, created)
 	if err != nil {
-		existing, findErr := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
+		// Two ticks can race to create it; the losing insert returns the winner's secret.
+		existing, findErr := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 		if findErr == nil {
 			return existing, nil
 		}

@@ -73,7 +73,7 @@ func TestAdminUserCredentials(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		params, err := svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		params, err := svc.paramsForStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, createAdminUserStep)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{"username": "dba", "password": "chosen-secret"}, params)
 
@@ -83,7 +83,7 @@ func TestAdminUserCredentials(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, secret.AdminPassword)
 		assert.Equal(t, "monitoring-secret", secret.MongoDBPassword.Reveal(), "the exporter still needs its own password")
-		_, err = svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		_, err = svc.paramsForStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, createAdminUserStep)
 		require.ErrorIs(t, err, errAdminPasswordGone)
 	})
 

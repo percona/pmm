@@ -330,3 +330,74 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		assert.Equal(t, map[string]time.Time{"run-old": old}, svc.unknownRuns)
 	})
 }
+
+func TestRunSecretNotRegenerated(t *testing.T) {
+	const gone = "bootstrap run run-abc: cancelling it: the keyFile and monitoring password are not stored, and a host has already received them"
+	keyFileRun := func(node00 string) *extensionsBootstrapRun {
+		return &extensionsBootstrapRun{
+			ID:     "run-abc",
+			Status: bootstrapRunRunning,
+			Hosts: []extensionsBootstrapHost{
+				{Host: "node00", Steps: []extensionsBootstrapStep{step(distributeKeyFileStep, node00, 1)}},
+				{Host: "node01", Steps: []extensionsBootstrapStep{step(distributeKeyFileStep, bootstrapStepPending, 0)}},
+			},
+		}
+	}
+
+	t.Run("generates the secret while no host has received one", func(t *testing.T) {
+		db := storeTestDB(t)
+		stub := newSEPStub(t, http.StatusOK, `{"id": "run-abc", "status": "running"}`)
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.dispatchHost(asService(t.Context()), keyFileRun(bootstrapStepPending), "node01", distributeKeyFileStep)
+
+		assert.Empty(t, hook.AllEntries())
+		require.Len(t, stub.calls, 1)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc/hosts/node01/steps/distribute_keyfile:dispatch", stub.calls[0].path)
+		secret, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.NotEmpty(t, secret.KeyFile.Reveal())
+		assert.Contains(t, stub.calls[0].body, secret.KeyFile.Reveal())
+	})
+
+	t.Run("cancels the run instead of handing a host a new keyFile", func(t *testing.T) {
+		db := storeTestDB(t)
+		stub := newSEPStub(t, http.StatusOK, `{"id": "run-abc", "status": "running", "cancel_requested": true}`)
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.dispatchHost(asService(t.Context()), keyFileRun(bootstrapStepSucceeded), "node01", distributeKeyFileStep)
+
+		require.Len(t, stub.calls, 1)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[0].path)
+		require.Len(t, hook.AllEntries(), 1)
+		assert.Equal(t, gone, hook.LastEntry().Message)
+		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.ErrorIs(t, err, models.ErrNotFound)
+	})
+
+	t.Run("cancels the run instead of retrying the monitoring user with a new password", func(t *testing.T) {
+		db := storeTestDB(t)
+		stub := newSEPStub(t, http.StatusOK, `{"id": "run-abc", "status": "running", "cancel_requested": true}`)
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+		run := &extensionsBootstrapRun{
+			ID:       "run-abc",
+			Status:   bootstrapRunRunning,
+			RunSteps: []extensionsBootstrapStep{step(createMonitoringUserStep, bootstrapStepFailed, 1)},
+		}
+
+		svc.dispatchRunStep(asService(t.Context()), run, createMonitoringUserStep)
+
+		require.Len(t, stub.calls, 1)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[0].path)
+		require.Len(t, hook.AllEntries(), 1)
+		assert.Equal(t, gone, hook.LastEntry().Message)
+		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.ErrorIs(t, err, models.ErrNotFound)
+	})
+}

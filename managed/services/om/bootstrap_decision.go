@@ -265,6 +265,19 @@ func runSecretsSpent(run extensionsBootstrapRun) bool {
 	}
 }
 
+// runSecretHandedOut reports whether a step that takes the run's keyFile or monitoring password has been dispatched.
+func runSecretHandedOut(run extensionsBootstrapRun) bool {
+	dispatched := func(step extensionsBootstrapStep) bool {
+		return slices.Contains(runSecretSteps, step.Name) && step.Status != bootstrapStepPending
+	}
+	if slices.ContainsFunc(run.RunSteps, dispatched) {
+		return true
+	}
+	return slices.ContainsFunc(run.Hosts, func(host extensionsBootstrapHost) bool {
+		return slices.ContainsFunc(host.Steps, dispatched) || slices.ContainsFunc(host.FinalizeSteps, dispatched)
+	})
+}
+
 // adminPasswordSpent reports whether a run that planned create_admin_user can no longer dispatch it.
 func adminPasswordSpent(run extensionsBootstrapRun) bool {
 	step, ok := runStep(run, createAdminUserStep)
