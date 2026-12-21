@@ -16,23 +16,7 @@
  */
 
 import { useMemo } from 'react';
-import {
-  Box,
-  CircularProgress,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import CancelIcon from '@mui/icons-material/Cancel';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
+import { Stack, Typography } from '@mui/material';
 import { OPERATION_STATUS_LABEL, UNINSTALL_STEP_LABEL } from '../constants';
 import {
   isOperationProgressing,
@@ -41,84 +25,19 @@ import {
 } from '../operationHooks';
 import type { OmOperation, OmOperationStep } from '../types';
 import { OmError } from './OmError';
-
-/** An operation step's own status words, as a hover label. */
-const STEP_STATUS_LABEL: Record<string, string> = {
-  planned: 'Pending',
-  dispatching: 'Starting',
-  running: 'Running',
-  succeeded: 'Succeeded',
-  failed: 'Failed',
-  unknown: 'Outcome unknown',
-};
+import {
+  OperationStepMatrix,
+  stepMatrixProgress,
+  type StepMatrixRow,
+} from './OperationStepMatrix';
 
 /** Every uninstall step a member runs, in order, so the matrix shows the whole teardown from the start. */
-const UNINSTALL_STEPS = Object.keys(UNINSTALL_STEP_LABEL);
+const UNINSTALL_ROWS: StepMatrixRow[] = Object.keys(UNINSTALL_STEP_LABEL).map(
+  (step) => ({ step, perMember: true })
+);
 
 /** Whether a step is on a member host, the only kind an uninstall plans. */
 const isMemberStep = (step: OmOperationStep) => step.target_kind === 'member';
-
-/**
- * One step's icon: grey until it starts, a spinner while it runs, green or red once it settles.
- * An operation step in flight reads as `unknown` (the driver re-probes it for proof); it spins
- * while the operation is still progressing, so a running teardown shows a spinner like an install.
- */
-const StepStatusIcon = ({
-  step,
-  active,
-}: {
-  step: OmOperationStep;
-  active: boolean;
-}) => {
-  const running =
-    step.status === 'running' ||
-    step.status === 'dispatching' ||
-    (active && step.status === 'unknown');
-  const label = `${UNINSTALL_STEP_LABEL[step.step] ?? step.step}: ${
-    running
-      ? STEP_STATUS_LABEL.running
-      : (STEP_STATUS_LABEL[step.status] ?? step.status)
-  }${step.attempt > 1 ? ` (attempt ${step.attempt})` : ''}`;
-  return (
-    <Tooltip title={label}>
-      <Box
-        aria-label={label}
-        sx={{ display: 'inline-flex', verticalAlign: 'middle' }}
-      >
-        {step.status === 'succeeded' ? (
-          <CheckCircleIcon fontSize="small" color="success" />
-        ) : step.status === 'failed' ? (
-          <CancelIcon fontSize="small" color="error" />
-        ) : running ? (
-          <CircularProgress size={16} />
-        ) : (
-          <RadioButtonUncheckedIcon
-            fontSize="small"
-            sx={{ color: 'text.disabled' }}
-          />
-        )}
-      </Box>
-    </Tooltip>
-  );
-};
-
-/** A step not yet dispatched: the grey circle of a planned step, with a Pending hover label. */
-const PendingStepIcon = ({ name }: { name: string }) => {
-  const label = `${UNINSTALL_STEP_LABEL[name] ?? name}: ${STEP_STATUS_LABEL.planned}`;
-  return (
-    <Tooltip title={label}>
-      <Box
-        aria-label={label}
-        sx={{ display: 'inline-flex', verticalAlign: 'middle' }}
-      >
-        <RadioButtonUncheckedIcon
-          fontSize="small"
-          sx={{ color: 'text.disabled' }}
-        />
-      </Box>
-    </Tooltip>
-  );
-};
 
 /** The sentence above the matrix: where the teardown is, or how it ended. */
 function summaryLine(
@@ -165,12 +84,16 @@ export const UninstallProgress = ({
     () => (detail?.steps ?? []).filter(isMemberStep),
     [detail?.steps]
   );
-  const members = report?.members ?? [];
+  const columns = useMemo(
+    () =>
+      (report?.members ?? []).map((member) => ({
+        memberId: member.member_id,
+        host: member.host,
+      })),
+    [report?.members]
+  );
 
-  const stepFor = (memberId: string, name: string) =>
-    steps.find((step) => step.target_id === memberId && step.step === name);
-  const done = steps.filter((step) => step.status === 'succeeded').length;
-  const total = members.length * UNINSTALL_STEPS.length;
+  const { done, total } = stepMatrixProgress(columns, UNINSTALL_ROWS, steps);
   const failed = live.status === 'failed' || live.status === 'abandoned';
   const active = isOperationProgressing(live);
 
@@ -184,52 +107,13 @@ export const UninstallProgress = ({
           messages={live.error_code ?? 'No reason was recorded.'}
         />
       )}
-      {members.length > 0 && (
-        <TableContainer>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Step</TableCell>
-                {members.map((member) => (
-                  <TableCell key={member.member_id} align="center">
-                    {member.host}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {UNINSTALL_STEPS.map((name) => (
-                <TableRow key={name}>
-                  <TableCell>{UNINSTALL_STEP_LABEL[name] ?? name}</TableCell>
-                  {members.map((member) => {
-                    const step = stepFor(member.member_id, name);
-                    return (
-                      <TableCell
-                        key={member.member_id}
-                        align="center"
-                        sx={
-                          step?.status === 'failed'
-                            ? {
-                                bgcolor: (theme) =>
-                                  alpha(theme.palette.error.main, 0.12),
-                              }
-                            : undefined
-                        }
-                      >
-                        {step ? (
-                          <StepStatusIcon step={step} active={active} />
-                        ) : (
-                          <PendingStepIcon name={name} />
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+      <OperationStepMatrix
+        columns={columns}
+        rows={UNINSTALL_ROWS}
+        steps={steps}
+        labels={UNINSTALL_STEP_LABEL}
+        active={active}
+      />
     </Stack>
   );
 };

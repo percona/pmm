@@ -60,9 +60,12 @@ import { ServiceLink } from './components/ServiceLink';
 import { Duration, Percent } from './components/Metric';
 import { Age } from './components/Age';
 import { BackupBadge } from './components/BackupBadge';
+import { PbmActions } from './components/PbmActions';
+import { PbmAtRestIcon } from './components/PbmNotices';
 import {
   pbmByClusterId,
   pbmSummaryOf,
+  unencryptedPbmMembers,
   useClusterPbmSummaries,
 } from './pbmHooks';
 import {
@@ -350,7 +353,7 @@ function useColumns(
           pbmSummaryOf(row.om_cluster_id, pbmByCluster)?.state,
         id: 'backup',
         header: 'Backup',
-        size: 150,
+        size: 190,
         sortUndefined: 'last',
         filterFn: anyOf(
           (row) => pbmSummaryOf(row.om_cluster_id, pbmByCluster)?.state
@@ -365,7 +368,16 @@ function useColumns(
           }
           const summary = pbmSummaryOf(original.om_cluster_id, pbmByCluster);
           if (summary) {
-            return <BackupBadge summary={summary} />;
+            return (
+              <Stack direction="row" alignItems="center" gap={0.5}>
+                <BackupBadge summary={summary} />
+                <PbmAtRestIcon members={unencryptedPbmMembers(summary)} />
+                <PbmActions
+                  summary={summary}
+                  clusterName={original.cluster_name ?? null}
+                />
+              </Stack>
+            );
           }
           return (
             <Unavailable

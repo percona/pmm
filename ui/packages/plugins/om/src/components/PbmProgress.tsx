@@ -1,0 +1,102 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { LinearProgress, Stack, Typography } from '@mui/material';
+import { PBM_STEP_LABEL } from '../constants';
+import { isOperationProgressing } from '../operationHooks';
+import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
+import type { OmOperation, OmOperationStep, OmPbmMemberHost } from '../types';
+import {
+  OperationStepMatrix,
+  stepMatrixProgress,
+  type StepMatrixColumn,
+  type StepMatrixRow,
+} from './OperationStepMatrix';
+
+/** Each backup-agent kind's steps in the order pmm-managed runs them. */
+export const PBM_STEP_ROWS: Record<string, StepMatrixRow[]> = {
+  'pbm.install': [
+    { step: 'create_pbm_user', perMember: false },
+    { step: 'pbm_install', perMember: true },
+    { step: 'pbm_verify', perMember: false },
+    { step: 'refresh_backup_state', perMember: false },
+  ],
+  'pbm.uninstall': [
+    { step: 'pbm_uninstall', perMember: true },
+    { step: 'drop_pbm_user', perMember: false },
+    { step: 'refresh_backup_state', perMember: false },
+  ],
+};
+
+/**
+ * The members a backup-agent operation steps on: every data-bearing member until a step after the
+ * member steps starts, which proves every member step it planned was dispatched, then those it stepped on.
+ */
+export function pbmStepColumns(
+  members: OmPbmMemberHost[],
+  rows: StepMatrixRow[],
+  steps: OmOperationStep[]
+): StepMatrixColumn[] {
+  const memberRow = rows.findIndex((row) => row.perMember);
+  const pastMembers = steps.some(
+    (step) => rows.findIndex((row) => row.step === step.step) > memberRow
+  );
+  const stepped = new Set(
+    steps
+      .filter((step) => step.target_kind === 'member')
+      .map((step) => step.target_id)
+  );
+  return members
+    .filter((member) => !pastMembers || stepped.has(member.member_id))
+    .map((member) => ({ memberId: member.member_id, host: member.host }));
+}
+
+/** A backup-agent operation's steps on the cluster's members, with how many are done. */
+export const PbmProgress = ({
+  clusterId,
+  operation,
+  steps,
+}: {
+  clusterId: string;
+  operation: OmOperation;
+  steps: OmOperationStep[];
+}) => {
+  const summaries = useClusterPbmSummaries();
+  const rows = PBM_STEP_ROWS[operation.kind] ?? [];
+  const members = pbmByClusterId(summaries.data).get(clusterId)?.members ?? [];
+  const columns = pbmStepColumns(members, rows, steps);
+  const active = isOperationProgressing(operation);
+
+  if (columns.length === 0) {
+    return active ? <LinearProgress /> : null;
+  }
+  const { done, total } = stepMatrixProgress(columns, rows, steps);
+  return (
+    <Stack spacing={1}>
+      <Typography variant="body2" color="text.secondary">
+        {done} of {total} steps done.
+      </Typography>
+      <OperationStepMatrix
+        columns={columns}
+        rows={rows}
+        steps={steps}
+        labels={PBM_STEP_LABEL}
+        active={active}
+      />
+    </Stack>
+  );
+};
