@@ -42,11 +42,19 @@ const PADDING: Record<
   text: { large: '0px 8px', medium: '0px 7px', small: '0px 4px' },
 };
 
+// PMM's denser controls.
+const PMM_PADDING: typeof PADDING = {
+  contained: { large: '4px 18px', medium: '4px 14px', small: '4px 10px' },
+  outlined: { large: '4px 18px', medium: '4px 14px', small: '4px 10px' },
+  text: { large: '4px 12px', medium: '4px 10px', small: '4px 8px' },
+};
+
 const MIN_HEIGHT: Record<(typeof SIZES)[number], number> = {
   large: 40,
   medium: 32,
   small: 24,
 };
+const PMM_MIN_HEIGHT = { ...MIN_HEIGHT, medium: 36, small: 30 };
 const FONT_SIZE: Record<(typeof SIZES)[number], number> = {
   large: 15,
   medium: 13,
@@ -74,6 +82,8 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
     const theme = buildTheme(themeName, mode);
     const fontSize = themeName === 'pmm' ? PMM_FONT_SIZE : FONT_SIZE;
     const lineHeight = themeName === 'pmm' ? PMM_LINE_HEIGHT : LINE_HEIGHT;
+    const padding = themeName === 'pmm' ? PMM_PADDING : PADDING;
+    const minHeight = themeName === 'pmm' ? PMM_MIN_HEIGHT : MIN_HEIGHT;
 
     it.each(VARIANTS.flatMap((v) => SIZES.map((s) => [v, s] as const)))(
       'styles %s / %s per the design kit',
@@ -81,8 +91,8 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
         const style = rootStyle(theme, { variant, size });
 
         expect(style.borderRadius).toBe(theme.shape.borderRadiusFull);
-        expect(style.padding).toBe(PADDING[variant][size]);
-        expect(style.minHeight).toBe(MIN_HEIGHT[size]);
+        expect(style.padding).toBe(padding[variant][size]);
+        expect(style.minHeight).toBe(minHeight[size]);
         expect(style.fontSize).toBe(fontSize[size]);
         expect(style.lineHeight).toBe(lineHeight[size]);
 

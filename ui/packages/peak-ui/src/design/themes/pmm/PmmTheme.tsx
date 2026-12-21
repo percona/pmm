@@ -2,6 +2,7 @@ import { PaletteMode, ThemeOptions, createTheme } from '@mui/material';
 import { mergeThemeOptions } from '../../merge-theme-options';
 
 import { iconButtonClasses } from '@mui/material/IconButton';
+import { inputBaseClasses } from '@mui/material/InputBase';
 import { listItemIconClasses } from '@mui/material/ListItemIcon';
 import { listItemButtonClasses } from '@mui/material/ListItemButton';
 import baseThemeOptions, {
@@ -114,41 +115,127 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiButton: {
         styleOverrides: {
-          // Large keeps its 16px line at 14px text; medium and small stay on 14px lines.
+          root: ({ ownerState }) => {
+            const size = ownerState.size ?? 'medium';
+            const sidePadding =
+              ownerState.variant === 'contained' ||
+              ownerState.variant === 'outlined'
+                ? { large: 18, medium: 14, small: 10 }
+                : { large: 12, medium: 10, small: 8 };
+            return {
+              minHeight: { large: 40, medium: 36, small: 30 }[size],
+              padding: `4px ${sidePadding[size]}px`,
+              // Large keeps its 16px line at 14px text; medium and small stay on 14px lines.
+              ...(size === 'large'
+                ? { fontSize: 14, lineHeight: 1.1429 }
+                : { fontSize: 13 }),
+            };
+          },
+        },
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          sizeSmall: { width: 28, height: 28, padding: 6 },
+          sizeMedium: { width: 32, height: 32, padding: 6 },
+          sizeLarge: { width: 36, height: 36, padding: 6 },
+        },
+      },
+      // Medium fields are 40px high and small ones 32px, around a 21px text line.
+      MuiOutlinedInput: {
+        styleOverrides: {
           root: ({ ownerState }) =>
-            ownerState.size === 'large'
-              ? { fontSize: 14, lineHeight: 1.1429 }
-              : { fontSize: 13 },
+            ownerState.multiline
+              ? {
+                  padding:
+                    ownerState.size === 'small' ? '5.5px 12px' : '9.5px 12px',
+                }
+              : {},
+          input: {
+            [`&:not(.${inputBaseClasses.inputMultiline})`]: {
+              padding: '9.5px 12px',
+            },
+          },
+          inputSizeSmall: {
+            [`&:not(.${inputBaseClasses.inputMultiline})`]: {
+              padding: '5.5px 12px',
+            },
+          },
+        },
+      },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: {
+            '&:not(.MuiInputLabel-shrink)': {
+              transform: 'translate(12px, 9.5px) scale(1)',
+              '&.MuiInputLabel-sizeSmall': {
+                transform: 'translate(12px, 5.5px) scale(1)',
+              },
+            },
+          },
+        },
+      },
+      MuiAutocomplete: {
+        styleOverrides: {
+          // MUI pads the field around its own input; trim it to the plain field's height.
+          inputRoot: {
+            paddingTop: 2,
+            paddingBottom: 2,
+            [`&.${inputBaseClasses.sizeSmall}`]: {
+              paddingTop: 3,
+              paddingBottom: 3,
+            },
+          },
+          // A 32px chip with MUI's 3px margins would make the field 42px.
+          tag: { marginTop: 2, marginBottom: 2 },
         },
       },
       MuiMenuItem: {
         styleOverrides: {
-          root: { fontSize: '0.8125rem', lineHeight: '1.5385' },
+          root: ({ theme, ownerState }) => ({
+            fontSize: '0.8125rem',
+            lineHeight: '1.5385',
+            ...(!ownerState.dense && {
+              [theme.breakpoints.up('sm')]: { minHeight: 34 },
+            }),
+          }),
         },
       },
       MuiTabs: {
         styleOverrides: {
           root: {
+            minHeight: 40,
             '.MuiButtonBase-root': {
               fontSize: '0.8125rem',
               lineHeight: '1.2308',
+              padding: '10px 12px',
             },
           },
         },
       },
       MuiTab: {
         styleOverrides: {
-          root: { fontWeight: 500 },
+          root: { fontWeight: 500, minHeight: 40 },
         },
       },
       MuiTableCell: {
         styleOverrides: {
           root: { fontSize: '0.8125rem' },
-          // Nested under the body so it outranks the peak-ui Table's body1 on its cells.
+          sizeMedium: { padding: '10px 12px' },
+          sizeSmall: { padding: '6px 12px' },
+          // Nested under the body so it outranks the peak-ui Table's body1 and material-react-table's padding.
           body: {
             '.MuiTableBody-root &': {
               fontSize: '0.8125rem',
               lineHeight: '1.5385',
+            },
+            '.MuiTableBody-root &:not(.Mui-TableBodyCell-DetailPanel)': {
+              padding: '10px 12px',
+              '&.MuiTableCell-sizeSmall': { padding: '6px 12px' },
+              // A 40px icon button would make the row taller than its text.
+              '&:has(.MuiIconButton-root)': {
+                paddingTop: 4,
+                paddingBottom: 4,
+              },
             },
           },
           // Nested under the head so it outranks material-react-table's own sx on header cells.
@@ -156,6 +243,8 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             '.MuiTableHead-root &': {
               fontSize: '0.75rem',
               fontWeight: 500,
+              paddingLeft: 12,
+              paddingRight: 12,
             },
           },
         },
@@ -251,14 +340,22 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       MuiDialogTitle: {
         styleOverrides: {
           root: {
-            paddingBottom: 0,
+            padding: '16px 20px 0',
+          },
+        },
+      },
+      MuiDialogContent: {
+        styleOverrides: {
+          root: {
+            padding: '12px 20px',
+            paddingTop: '12px !important',
           },
         },
       },
       MuiDialogActions: {
         styleOverrides: {
           root: {
-            paddingTop: 0,
+            padding: '0 20px 16px',
           },
         },
       },

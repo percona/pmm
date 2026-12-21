@@ -53,11 +53,13 @@ describe.each(THEMES)('Menu design contract — %s theme', (themeName) => {
       });
     });
 
-    it('sets 40px rows from the sm breakpoint and keeps MUI body1 labels', () => {
+    it('sets 40px rows, 34px in PMM, from the sm breakpoint and keeps MUI body1 labels', () => {
       const row = slotStyle(theme, 'MuiMenuItem', 'root', { dense: false });
       const dense = slotStyle(theme, 'MuiMenuItem', 'root', { dense: true });
 
-      expect(row[theme.breakpoints.up('sm')]).toEqual({ minHeight: 40 });
+      expect(row[theme.breakpoints.up('sm')]).toEqual({
+        minHeight: themeName === 'pmm' ? 34 : 40,
+      });
       expect(row).not.toHaveProperty('fontFamily');
       expect(Object.keys(dense)).not.toContain(theme.breakpoints.up('sm'));
     });
