@@ -725,7 +725,6 @@ describe('ClusterDetailsPage', () => {
       withTrends({
         workload: {
           readsByMember: { 'rpt-1-id': 120, 'rpt-3-id': 30, 'rpt-2-id': 0 },
-          readsIdle: false,
           operationsPerSecond: 200,
           readsPerSecond: 150,
           writesPerSecond: 50,
@@ -747,9 +746,13 @@ describe('ClusterDetailsPage', () => {
       expect(workload.getByText('50 writes')).toBeVisible();
     });
 
-    it('says so when no member served a read, from the routing counters alone', () => {
+    it('shows no reads in both the routing and the latency, whatever the oplog fetches took', () => {
       withTrends({
-        workload: { readsByMember: { 'rpt-1-id': 0 }, readsIdle: false },
+        workload: {
+          readsByMember: { 'rpt-1-id': 0 },
+          readsPerSecond: 0,
+          readLatencyMs: 1.2,
+        },
       });
       renderPage('rs-id');
 
@@ -758,18 +761,21 @@ describe('ClusterDetailsPage', () => {
           'No reads in the last hour.'
         )
       ).toBeVisible();
+      expect(tile('Read latency (avg)')).toHaveTextContent('No reads');
+      expect(tile('Read latency (avg)')).not.toHaveTextContent('1.2 ms');
     });
 
-    it('says an idle cluster has no reads rather than an uncollected latency', () => {
+    it('shows the read latency of a cluster that served reads', () => {
       withTrends({
-        workload: { readsByMember: { 'rpt-1-id': 0 }, readsIdle: true },
+        workload: {
+          readsByMember: { 'rpt-1-id': 3 },
+          readsPerSecond: 3,
+          readLatencyMs: 1.2,
+        },
       });
       renderPage('rs-id');
 
-      expect(tile('Read latency (avg)')).toHaveTextContent('No reads');
-      expect(
-        within(tile('Read latency (avg)')).queryByLabelText(/^Not collected/)
-      ).toBeNull();
+      expect(tile('Read latency (avg)')).toHaveTextContent('1.2 ms');
     });
 
     it('holds the read routing place while the workload loads', () => {
@@ -793,7 +799,7 @@ describe('ClusterDetailsPage', () => {
     });
 
     it('marks the read routing not collected rather than idle without read counters', () => {
-      withTrends({ workload: { readsByMember: {}, readsIdle: false } });
+      withTrends({ workload: { readsByMember: {} } });
       renderPage('rs-id');
 
       const routing = within(screen.getByTestId('om-read-routing'));
@@ -849,7 +855,7 @@ describe('ClusterDetailsPage', () => {
         within(tile('Min oplog window')).getByTestId('om-glance-status-error')
       ).toBeInTheDocument();
       expect(tile('Last successful backup')).toHaveTextContent(
-        '—No PBM backup foundPITR continuous'
+        'No PBM backup foundPITR continuous'
       );
       expect(tile('Lowest free disk')).toHaveTextContent(
         '61 GiBrpt-3.eu:27017full in ~26 days at the last 6 h’s rate'
@@ -1051,8 +1057,8 @@ describe('ClusterDetailsPage', () => {
       expect(tile('Lowest free disk')).toHaveTextContent(
         '61 GiBrpt-3.eu:27017full in ~26 days at the last 6 h’s rate'
       );
-      expect(tile('Last successful backup')).not.toHaveTextContent(
-        'No PBM backup found'
+      expect(tile('Last successful backup')).toHaveTextContent(
+        'No PBM backup foundPITR continuous'
       );
     });
   });

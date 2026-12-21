@@ -117,10 +117,8 @@ export interface ClusterHistory {
 
 /** The last hour's rates across the members; a missing one was not collected. */
 export interface ClusterWorkload {
-  /** Queries per second, keyed by service id. */
+  /** Reads per second, keyed by service id. */
   readsByMember: Record<string, number>;
-  /** No member read in the hour, so there is no latency to average. */
-  readsIdle: boolean;
   /** Reads and writes. */
   operationsPerSecond?: number;
   readsPerSecond?: number;

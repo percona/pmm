@@ -30,12 +30,12 @@ import type {
   ShardMetrics,
 } from './ClusterDetails.types';
 
+/** getMore is left out: on a sync source it counts the secondaries' oplog fetches. */
+const READ_COMMANDS = ['find', 'aggregate', 'count', 'distinct'];
 const READ_OPS = ['query'];
 const WRITE_OPS = ['insert', 'update', 'delete'];
-/** getmore continues a counted query, and on a sync source counts the secondaries' oplog fetches. */
-const CLIENT_OPS = [...READ_OPS, ...WRITE_OPS];
-const READ_COMMANDS = ['find'];
-const WRITE_COMMANDS = [
+const SHARD_READ_COMMANDS = ['find'];
+const SHARD_WRITE_COMMANDS = [
   'insert',
   'update',
   'delete',
@@ -53,6 +53,10 @@ export const anyOf = (values: string[]) =>
 
 const serviceScope = (serviceIds: string[]) =>
   `service_id=~"${anyOf(serviceIds)}"`;
+
+/** Each member's reads per second; whether `opcounters.query` has aggregations varies by MongoDB version. */
+const readRate = (scope: string, window: string) =>
+  `sum by (service_id) (rate({__name__=~"mongodb_ss_metrics_commands_(${anyOf(READ_COMMANDS)})_total",${scope}}[${window}]))`;
 
 type OpType = 'reads' | 'writes';
 
@@ -90,6 +94,7 @@ export const liveQueries = (
   const scope = serviceScope(serviceIds);
   const nodes = `node_id=~"${anyOf(nodeIds)}"`;
   return {
+    reads: readRate(scope, '5m'),
     ops: `sum by (service_id, type) (rate(mongodb_op_counters_total{${scope}}[5m]))`,
     asserts: `sum by (service_id) (rate(mongodb_asserts_total{${scope},type=~"regular|user"}[5m]))`,
     connections: `max by (service_id) (mongodb_connections{${scope},state="current"})`,
@@ -152,8 +157,8 @@ export const shardedSlowQueries = (serviceIds: string[]) => {
   return {
     dataSize: `sum by (replication_set) (mongodb_dbstats_dataSize{${userData}})`,
     indexSize: `sum by (replication_set) (mongodb_dbstats_indexSize{${userData}})`,
-    writes: commandRate(WRITE_COMMANDS),
-    reads: commandRate(READ_COMMANDS),
+    writes: commandRate(SHARD_WRITE_COMMANDS),
+    reads: commandRate(SHARD_READ_COMMANDS),
     routerPeak: `max by (service_id) (max_over_time(${routerConnections}[24h]))`,
     // VictoriaMetrics' tmax_over_time: when, in epoch seconds, the series peaked.
     routerPeakAt: `max by (service_id) (tmax_over_time(${routerConnections}[24h]))`,
@@ -188,7 +193,7 @@ export const workloadQueries = (serviceIds: string[]) => {
   const perSecond = (metric: string, filter = '') =>
     `sum(rate(${metric}{${scope}${filter}}[1h]))`;
   return {
-    reads: `sum by (service_id) (rate(mongodb_op_counters_total{${scope},type=~"${anyOf(READ_OPS)}"}[1h]))`,
+    reads: readRate(scope, '1h'),
     writes: perSecond(
       'mongodb_op_counters_total',
       `,type=~"${anyOf(WRITE_OPS)}"`
@@ -201,7 +206,6 @@ export const workloadQueries = (serviceIds: string[]) => {
     transactions: perSecond('mongodb_ss_transactions_totalStarted'),
     aborted: perSecond('mongodb_ss_transactions_totalAborted'),
     readLatency: opLatency(scope, 'reads', '1h'),
-    readOps: `sum(${opRate(scope, 'reads', '1h')})`,
     readLatencyBaseline: opLatency(scope, 'reads', '7d'),
     writeConflicts: perSecond('mongodb_ss_metrics_operation_writeConflicts'),
   };
@@ -284,9 +288,10 @@ export const toClusterMetrics = (
     const growth = valueWhere(slow?.diskUsedTrend, 'service_id', id);
     const node = nodes.get(id);
     members[id] = {
-      opsPerSecond: sumOf(
-        opsByType.filter((entry) => CLIENT_OPS.includes(entry.labels.type))
-      ),
+      opsPerSecond: sumOf([
+        ...(live.reads ?? []).filter((entry) => entry.labels.service_id === id),
+        ...opsByType.filter((entry) => WRITE_OPS.includes(entry.labels.type)),
+      ]),
       // Assertions come from commands as much as from reads and writes.
       errorRatio:
         allOps === undefined || asserts === undefined
@@ -336,7 +341,6 @@ export const toClusterWorkload = (
     readsByMember: Object.fromEntries(
       reads.map((entry) => [entry.labels.service_id, entry.value])
     ),
-    readsIdle: only(workload.readOps) === 0,
     operationsPerSecond: sumOf([...reads, ...(workload.writes ?? [])]),
     readsPerSecond: sumOf(reads),
     writesPerSecond: only(workload.writes),

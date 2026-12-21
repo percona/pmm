@@ -252,7 +252,7 @@ The header shows the cluster's health, type, replica set name or number of shard
 For a replica set or a standalone instance, the **at a glance** section shows the following tiles. **Failover candidate** and **Members up** are shown for replica sets only:
 
 - **Min oplog window**: the shortest oplog window among the members, and which member has it. A window shorter than 1 hour is marked in red.
-- **Last successful backup**: the time of the newest completed Percona Backup for MongoDB (PBM) backup, and whether point-in-time recovery (PITR) is on.
+- **Last successful backup**: the time of the newest completed Percona Backup for MongoDB (PBM) backup, and whether point-in-time recovery (PITR) is on. If PMM finds no completed backup, the tile shows **No PBM backup found**.
 - **Lowest free disk**: the least free space on any member's data directory, and in how many days it fills up if it keeps shrinking at the rate of the last 6 hours.
 - **Write latency (avg)**: the average write latency of the slowest member over the last 5 minutes, next to its 7-day average. If no member wrote in that time, the tile shows **No writes**.
 - **Failover candidate**: the healthy secondary that is least behind the primary, and the next one.
@@ -281,7 +281,7 @@ If no check failed but some checks couldn't run, for example while a member's PM
 
 The **Members** table lists each member with its role, health, oplog window and replication lag. Select a view to see more readings:
 
-- **Database metrics**: operations per second, errors, and current connections. Operations per second counts queries, inserts, updates, and deletes. It leaves out commands and getMore batches, which include the oplog reads that secondaries make to replicate. **Errors** is regular and user assertions as a share of all operations, commands included, over the last 5 minutes.
+- **Database metrics**: operations per second, errors, and current connections. Operations per second counts reads (find, aggregate, count, and distinct), inserts, updates, and deletes. It leaves out other commands and getMore batches, which include the oplog reads that secondaries make to replicate. **Errors** is regular and user assertions as a share of all operations, commands included, over the last 5 minutes.
 - **Infrastructure metrics**: CPU, memory, disk used and free on the data directory's filesystem, and network traffic of the node that the member runs on.
 
 To open a member's dashboard, click its hostname, or click **⋮** at the end of its row and select **Open in PMM dashboards**. A router opens in the **MongoDB Router Summary** dashboard, and any other member in **MongoDB Instance Summary**.
@@ -298,8 +298,8 @@ The **Oplog window vs replication lag** section shows the last 7 days, one point
 
 The **Workload and read routing** section covers the last hour:
 
-- **Read routing** shows how client queries split across the members, so you can see whether secondaries take a share of the reads.
-- **Workload** shows operations per second, documents examined per document returned, transactions per second with the share aborted, the average read latency against its 7-day average (or **No reads** if no member read in the last hour), and write conflicts per second.
+- **Read routing** shows how reads (find, aggregate, count, and distinct) split across the members, so you can see whether secondaries take a share of them.
+- **Workload** shows operations per second, documents examined per document returned, transactions per second with the share aborted, the average read latency against its 7-day average (or **No reads** if no member served a read in the last hour), and write conflicts per second. The read latency average also includes getMore batches, because MongoDB doesn't measure them separately.
 
 PMM doesn't count slow operations in metrics, so **Slow ops > 100 ms** shows **Not collected**. To find slow queries, click **Analyze slow queries in QAN**, which opens Query Analytics (QAN) for the cluster's members.
 

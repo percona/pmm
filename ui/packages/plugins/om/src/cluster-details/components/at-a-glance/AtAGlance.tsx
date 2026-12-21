@@ -122,9 +122,13 @@ export const AtAGlance = ({
           <GlanceTile
             title={glance.backup}
             metricsStatus={metricsStatus}
-            value={metrics?.lastBackupAt && formatAge(metrics.lastBackupAt)}
+            value={
+              metrics &&
+              (metrics.lastBackupAt
+                ? formatAge(metrics.lastBackupAt)
+                : glance.noBackup)
+            }
             details={[
-              !metrics?.lastBackupAt && glance.noBackup,
               isSharded &&
                 metrics?.lastBackupType &&
                 glance.backupType(metrics.lastBackupType),
