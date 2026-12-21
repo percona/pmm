@@ -121,7 +121,7 @@ func automationPasswordForRoute(tx *reform.TX, op *models.OmOperation, params im
 	if params.Route == importRouteShowCommand {
 		return operationScopedAutomationPassword(tx.Querier, op.ID)
 	}
-	password, err := newRandomPassword()
+	password, err := newRandomPassword(automationPasswordBytes)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate the automation password: %w", err)
 	}
@@ -144,7 +144,7 @@ func importMintAutomationSecret(tx *reform.TX, op *models.OmOperation) error {
 	if !errors.Is(err, reform.ErrNoRows) {
 		return status.Errorf(codes.Internal, "failed to check the import automation secret: %s", err)
 	}
-	password, err := newRandomPassword()
+	password, err := newRandomPassword(automationPasswordBytes)
 	if err != nil {
 		return status.Errorf(codes.Internal, "failed to generate the automation password: %s", err)
 	}

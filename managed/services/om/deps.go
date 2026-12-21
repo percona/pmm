@@ -78,3 +78,22 @@ type VerifyProvider interface {
 type mongoActionStarter interface {
 	StartMongoDBQueryReplSetGetStatusAction(ctx context.Context, id, pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair) error
 }
+
+// pbmHostStepRunner is the subset of the om_backup client the backup-agent steps use.
+type pbmHostStepRunner interface {
+	dispatchHostStep(ctx context.Context, req extensionsPbmHostStepRequest) (*extensionsHostStepResponse, error)
+	observeHostStep(ctx context.Context, submissionID string) (*extensionsPbmHostStepObservation, error)
+}
+
+// serviceUserRunner is the subset of the om_dbops client the backup agent's user steps use.
+type serviceUserRunner interface {
+	triggerServiceUserRun(ctx context.Context, req extensionsServiceUserRunRequest) (*extensionsDbopsRun, error)
+	triggerServiceUserDropRun(ctx context.Context, req extensionsServiceUserDropRunRequest) (*extensionsDbopsRun, error)
+	getRun(ctx context.Context, runID string) (*extensionsDbopsRun, error)
+}
+
+// backupStateScanner is the subset of the om_inventory scan client the backup-agent refresh step uses.
+type backupStateScanner interface {
+	startClusterScan(ctx context.Context, clusterID, profile, idempotencyKey, pbmReader string) (*scanRun, error)
+	getScanRun(ctx context.Context, runID string) (*scanRun, error)
+}

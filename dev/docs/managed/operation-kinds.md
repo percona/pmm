@@ -48,7 +48,8 @@ reg.Register(om.OperationKind{
 ```
 
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
-with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`.
+with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
+`pbm.install`, `pbm.uninstall`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -64,7 +65,9 @@ plugs its real implementations in without touching the loop; tests use fakes:
 | `ScanRequester.RequestScan(opID, profile, key)` | a scan request for a stale or over-age report | E0-T4 |
 
 A feature kind never calls these directly. It declares the facts (in its `CheckSet`) and
-the steps (in `Steps`); the provider the running server wires in produces the values.
+the steps (in `Steps`); the provider the running server wires in produces the values. A
+step whose effect is a fresh reading may still request a scan through a dependency of its
+own executor, as the backup-agent kinds' `refresh_backup_state` step does.
 
 ## Check sets and stale reports
 
@@ -129,6 +132,7 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `import` | preallocated **member** rows (the sealed plan carries the cluster and member UUIDs) |
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
+| `pbm.install` / `pbm.uninstall` | the cluster's **`pbm_op`** resource only: they change the backup agent, not MongoDB |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
 `rolled_back`, `abandoned`, and on `failed` **when the kind does not resume**. A resumable
@@ -241,7 +245,11 @@ The secret value and any plain (unkeyed) hash of it appear in none of `params`, 
 `report_digest`, a step `result`, `error_code` / `error_fields`, `om_attention` detail or
 evidence, or any history API response. Convert a host/Extensions error to a stable code plus
 allowlisted structured fields at ingress, and apply the same at every sink, in logs and in
-telemetry. `GetOperation`'s report is **redacted for viewers** (admin sees detail).
+telemetry. `GetOperation`'s report is **redacted for viewers** (admin sees detail). An
+operation's `error_detail` is pmm-managed's own text for the code its failed step stored,
+or for the refresh step a backup-agent operation timed out in, naming at most a backup
+agent's host:port or agent counts, and no text from PMM Extensions reaches it; the
+member's host is its own field, `error_member_host`.
 
 ## Step guards (measured, from E0-SP1)
 

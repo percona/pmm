@@ -203,13 +203,16 @@ type installStepExecutorProvider struct {
 	db        *reform.DB
 	bootstrap *bootstrapClient
 	dbops     *dbopsClient
+	backup    *backupClient
+	scans     backupStateScanner
 	forgetter serviceForgetter
 	nudger    inventoryNudger
 	reader    factObservationReader
+	metrics   metricsFactReader
 	l         *logrus.Entry
 }
 
-// Executor returns the install, uninstall, import or release executor for its operation, else the pending stub.
+// Executor returns the executor for its operation's kind, else the pending stub.
 //
 //nolint:ireturn
 func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind OperationKind) (StepExecutor, error) {
@@ -222,6 +225,10 @@ func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind Opera
 		return &importStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
 	case releaseKind:
 		return &releaseStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
+	case pbmInstallKind, pbmUninstallKind:
+		return &pbmStepExecutor{
+			db: p.db, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader, metrics: p.metrics, op: op, l: p.l,
+		}, nil
 	}
 	return pendingStepExecutor{}, nil
 }

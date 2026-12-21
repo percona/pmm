@@ -1,0 +1,718 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"encoding/json"
+	"regexp"
+	"testing"
+	"time"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// installedReadings gives every member a reading of an installed agent and the cluster a read that found no
+// storage, all collected at.
+func (r pbmRun) installedReadings(at time.Time) {
+	for _, memberID := range r.memberIDs {
+		r.reader.facts[memberID] = map[string]any{factPbmHostInstalled: true}
+		r.reader.at[memberID] = at
+	}
+	r.reader.facts[r.clusterID] = map[string]any{factPbmClusterState: pbmStateNotConfigured}
+	r.reader.at[r.clusterID] = at
+}
+
+// removedReadings gives every member a reading of no agent, collected at.
+func (r pbmRun) removedReadings(at time.Time) {
+	for _, memberID := range r.memberIDs {
+		r.reader.facts[memberID] = map[string]any{factPbmHostInstalled: false}
+		r.reader.at[memberID] = at
+	}
+}
+
+// assertRefreshWarning asserts the refresh step logged its failure once, at Warn, with cause.
+func assertRefreshWarning(t *testing.T, hook *logrustest.Hook, cause string) {
+	t.Helper()
+	var warnings []*logrus.Entry
+	for _, entry := range hook.AllEntries() {
+		if entry.Level <= logrus.WarnLevel {
+			warnings = append(warnings, entry)
+		}
+	}
+	require.Len(t, warnings, 1)
+	assert.Equal(t, logrus.WarnLevel, warnings[0].Level)
+	assert.Equal(t, "failed to refresh the backup state", warnings[0].Message)
+	assert.EqualError(t, warnings[0].Data[logrus.ErrorKey].(error), cause)
+}
+
+// mustJSON encodes a step reference.
+func mustJSON(t *testing.T, ref pbmStepRef) []byte {
+	t.Helper()
+	encoded, err := json.Marshal(ref)
+	require.NoError(t, err)
+	return encoded
+}
+
+// storeResult records a probe's result on the step, as the driver does before the next probe.
+func storeResult(t *testing.T, db *reform.DB, key string, result []byte) {
+	t.Helper()
+	_, err := db.Exec("UPDATE om_operation_steps SET result = $1 WHERE idempotency_key = $2", result, key)
+	require.NoError(t, err)
+}
+
+func TestPbmRefreshStep(t *testing.T) {
+	started := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	scan := func(state string) *scanRun {
+		return &scanRun{RunID: "scan-1", Status: state, StartedAt: started}
+	}
+
+	t.Run("an install waits for readings collected after its scan, then succeeds", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, nil)
+		run.installedReadings(started.Add(-time.Second))
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+			Return(scan(scanRunRunning), nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunRunning), nil).Once()
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result, "a running scan has stored no reading yet")
+		ref := decodeStepRef(t, resultJSON)
+		assert.Equal(t, "scan-1", ref.RunID)
+		assert.Equal(t, started, ref.ScanStartedAt.UTC())
+		require.NotNil(t, ref.RequestedAt)
+		assert.Empty(t, ref.Reason)
+		storeResult(t, db, key, resultJSON)
+
+		run.installedReadings(started.Add(time.Second))
+		run.reader.at[run.clusterID] = started.Add(-time.Second)
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunPartial), nil).Once()
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result,
+			"the members alone do not refresh an install, and a cluster reading from before the scan does not count")
+		storeResult(t, db, key, resultJSON)
+
+		run.reader.at[run.clusterID] = started.Add(time.Second)
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunSuccess), nil).Once()
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+		assert.Equal(t, "scan-1", decodeStepRef(t, resultJSON).RunID, "a later probe reads the scan it requested, never a new one")
+	})
+
+	t.Run("an uninstall reads the members without a cluster read", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmUninstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, nil)
+		run.removedReadings(started.Add(time.Second))
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", "").
+			Return(scan(scanRunRunning), nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunSuccess), nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("does not read the readings while the scan runs", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
+		run.installedReadings(started.Add(time.Second))
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunRunning), nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result, "the readings are read once the scan has ended")
+	})
+
+	t.Run("requests a new scan at once for a failed run stored without its request time", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan("failed"), nil).Once()
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		ref := decodeStepRef(t, resultJSON)
+		assert.Equal(t, 1, ref.Dispatch)
+		assert.Empty(t, ref.RunID)
+	})
+
+	t.Run("succeeds without a scan when no member took a host step", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmUninstallKind)
+		params := pbmParamsOf(run.op)
+		for i := range params.Members {
+			params.Members[i].HostStep = false
+		}
+		encoded, err := json.Marshal(params)
+		require.NoError(t, err)
+		run.op.Params = encoded
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, nil)
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("fails once the wait is over, with the reason the operation shows", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, pbmStepRef{
+			RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now().Add(-pbmRefreshWait - time.Second)),
+		})
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunRunning), nil).Once()
+		logger, hook := logrustest.NewNullLogger()
+		logger.SetLevel(logrus.DebugLevel)
+		run.executor.l = logrus.NewEntry(logger)
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.Equal(t, pbmReasonStateNotRefreshed, decodeStepRef(t, resultJSON).Reason)
+		assertRefreshWarning(t, hook, "scan scan-1 is running with no reading collected since it started")
+
+		_, err = db.Exec("UPDATE om_operation_steps SET status = $1, result = $2, finished_at = now() WHERE idempotency_key = $3",
+			models.OmStepFailed, resultJSON, key)
+		require.NoError(t, err)
+		run.op.Status, run.op.ErrorCode = models.OmOperationFailed, new(string(StepResultFailed))
+		detail, host := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), run.op)
+		require.NotNil(t, detail)
+		assert.Equal(t, "PBM was installed and verified, but the backup state could not be refreshed", *detail)
+		assert.Nil(t, host, "the refresh runs on the replica set, not on a member")
+	})
+
+	t.Run("succeeds past the wait when the readings arrived", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, pbmStepRef{
+			RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now().Add(-pbmRefreshWait - time.Second)),
+		})
+		run.installedReadings(started.Add(time.Second))
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunSuccess), nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	// pastFloor stores a probe's result as if its scan had been requested a request floor ago.
+	pastFloor := func(t *testing.T, db *reform.DB, key string, resultJSON []byte) {
+		t.Helper()
+		ref := decodeStepRef(t, resultJSON)
+		require.NotNil(t, ref.ScanRequestedAt)
+		ref.ScanRequestedAt = new(time.Now().Add(-pbmRefreshRequestFloor - time.Second))
+		storeResult(t, db, key, mustJSON(t, ref))
+	}
+
+	t.Run("requests no new scan within the floor after a failed one, then does", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, nil)
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+			Return(scan(scanRunRunning), nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan("failed"), nil).Times(3)
+
+		var resultJSON []byte
+		for range 2 {
+			var result StepResultKind
+			var err error
+			result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+			require.NoError(t, err)
+			assert.Equal(t, StepResultTimedOut, result)
+			ref := decodeStepRef(t, resultJSON)
+			assert.Equal(t, "scan-1", ref.RunID, "the failed scan stays the step's scan within the floor")
+			assert.Zero(t, ref.Dispatch)
+			storeResult(t, db, key, resultJSON)
+		}
+		windowStart := decodeStepRef(t, resultJSON).RequestedAt
+		require.NotNil(t, windowStart)
+
+		pastFloor(t, db, key, resultJSON)
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		ref := decodeStepRef(t, resultJSON)
+		assert.Equal(t, 1, ref.Dispatch)
+		assert.Empty(t, ref.RunID)
+		assert.Nil(t, ref.ScanStartedAt)
+		assert.Nil(t, ref.ScanRequestedAt)
+		require.NotNil(t, ref.RequestedAt)
+		assert.True(t, windowStart.Equal(*ref.RequestedAt), "the window still starts at the first request")
+		storeResult(t, db, key, resultJSON)
+
+		later := &scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: started.Add(time.Minute)}
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/1", pbmTestHosts[0]).
+			Return(later, nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-2").Return(later, nil).Once()
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		ref = decodeStepRef(t, resultJSON)
+		assert.Equal(t, "scan-2", ref.RunID)
+		assert.NotNil(t, ref.ScanRequestedAt)
+	})
+
+	for _, state := range []string{"failed", "skipped"} {
+		t.Run("requests a new scan when the scan is "+state+", and fails once the wait is over", func(t *testing.T) {
+			db := lockTestDB(t)
+			run := newPbmRun(t, db, pbmInstallKind)
+			plan := run.runPlan(-1, pbmRefreshStep)
+			key := run.step(t, db, plan, nil)
+			run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+				Return(scan(scanRunRunning), nil).Once()
+			run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(state), nil).Twice()
+			logger, hook := logrustest.NewNullLogger()
+			logger.SetLevel(logrus.DebugLevel)
+			run.executor.l = logrus.NewEntry(logger)
+
+			result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+			require.NoError(t, err)
+			assert.Equal(t, StepResultTimedOut, result)
+			pastFloor(t, db, key, resultJSON)
+			result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+			require.NoError(t, err)
+			assert.Equal(t, StepResultTimedOut, result, "a scan that ended inside the wait is tried again")
+			ref := decodeStepRef(t, resultJSON)
+			assert.Equal(t, 1, ref.Dispatch)
+			assert.Empty(t, ref.RunID)
+			assert.Empty(t, ref.Reason)
+			require.Len(t, hook.AllEntries(), 2)
+			for _, entry := range hook.AllEntries() {
+				assert.Equal(t, logrus.DebugLevel, entry.Level, "a retry logs below Warn")
+			}
+			hook.Reset()
+
+			ref.RequestedAt = new(time.Now().Add(-pbmRefreshWait - time.Second))
+			storeResult(t, db, key, mustJSON(t, ref))
+			again := &scanRun{RunID: "scan-2", Status: state, StartedAt: started.Add(time.Minute)}
+			run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/1", pbmTestHosts[0]).
+				Return(again, nil).Once()
+			run.scans.On("getScanRun", mock.Anything, "scan-2").Return(again, nil).Once()
+			result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+			require.NoError(t, err)
+			assert.Equal(t, StepResultFailed, result)
+			assert.Equal(t, pbmReasonStateNotRefreshed, decodeStepRef(t, resultJSON).Reason)
+			assertRefreshWarning(t, hook, "scan scan-2 ended "+state)
+		})
+	}
+
+	t.Run("succeeds on a new scan after a failed one inside the wait", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, nil)
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+			Return(scan(scanRunRunning), nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan("failed"), nil).Twice()
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		pastFloor(t, db, key, resultJSON)
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		storeResult(t, db, key, resultJSON)
+
+		later := started.Add(time.Minute)
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/1", pbmTestHosts[0]).
+			Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: later}, nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-2").
+			Return(&scanRun{RunID: "scan-2", Status: scanRunSuccess, StartedAt: later}, nil).Once()
+		run.installedReadings(later.Add(time.Second))
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+		assert.Equal(t, "scan-2", decodeStepRef(t, resultJSON).RunID)
+	})
+
+	t.Run("retries a scan it could not request until the wait is over", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, nil)
+		unreachable := status.Error(codes.Unavailable, "PMM Extensions is unreachable: connection refused")
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+			Return(nil, unreachable).Twice()
+		logger, hook := logrustest.NewNullLogger()
+		logger.SetLevel(logrus.DebugLevel)
+		run.executor.l = logrus.NewEntry(logger)
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		ref := decodeStepRef(t, resultJSON)
+		assert.Empty(t, ref.RunID)
+		assert.Zero(t, ref.Dispatch, "a request that failed is sent again under its key")
+		require.NotNil(t, ref.RequestedAt)
+		require.Len(t, hook.AllEntries(), 1)
+		assert.Equal(t, logrus.DebugLevel, hook.LastEntry().Level, "a retry logs below Warn")
+		hook.Reset()
+
+		ref.RequestedAt = new(time.Now().Add(-pbmRefreshWait - time.Second))
+		storeResult(t, db, key, mustJSON(t, ref))
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.Equal(t, pbmReasonStateNotRefreshed, decodeStepRef(t, resultJSON).Reason)
+		assertRefreshWarning(t, hook, "rpc error: code = Unavailable desc = PMM Extensions is unreachable: connection refused")
+	})
+
+	t.Run("requests under a new key once a refused request's run reads failed", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, nil)
+		queueDown := status.Error(codes.Unavailable, "Could not queue the scan: PMM Extensions' task queue is not answering")
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+			Return(nil, queueDown).Once()
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		assert.Zero(t, decodeStepRef(t, resultJSON).Dispatch)
+		storeResult(t, db, key, resultJSON)
+
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+			Return(scan("failed"), nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan("failed"), nil).Twice()
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result, "the refused key returns the failed run it recorded")
+		ref := decodeStepRef(t, resultJSON)
+		assert.Equal(t, "scan-1", ref.RunID, "the floor runs from the retry that returned the recorded run")
+		assert.Zero(t, ref.Dispatch)
+		pastFloor(t, db, key, resultJSON)
+		result, resultJSON, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+		assert.Equal(t, 1, decodeStepRef(t, resultJSON).Dispatch)
+		storeResult(t, db, key, resultJSON)
+
+		later := started.Add(time.Minute)
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/1", pbmTestHosts[0]).
+			Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: later}, nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-2").
+			Return(&scanRun{RunID: "scan-2", Status: scanRunSuccess, StartedAt: later}, nil).Once()
+		run.installedReadings(later.Add(time.Second))
+		result, _, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("a resume restarts the wait under a new key", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		requested := time.Now().Add(-pbmRefreshWait - time.Second)
+		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: &requested})
+		run.op.DeadlineAt = new(time.Now().Add(pbmDeadline))
+		later := started.Add(time.Hour)
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/1", pbmTestHosts[0]).
+			Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: later}, nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-2").
+			Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: later}, nil).Once()
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result, "the window restarted with the resume")
+		ref := decodeStepRef(t, resultJSON)
+		assert.Equal(t, "scan-2", ref.RunID)
+		assert.Equal(t, 1, ref.Dispatch)
+		require.NotNil(t, ref.RequestedAt)
+		assert.True(t, ref.RequestedAt.After(requested))
+		storeResult(t, db, key, resultJSON)
+
+		run.installedReadings(later.Add(time.Second))
+		run.scans.On("getScanRun", mock.Anything, "scan-2").
+			Return(&scanRun{RunID: "scan-2", Status: scanRunSuccess, StartedAt: later}, nil).Once()
+		result, _, err = run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result, "a probe after the restart keeps its scan")
+	})
+
+	t.Run("keeps waiting while the readings cannot be read, then fails", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
+		run.installedReadings(started.Add(time.Second))
+		run.reader.errs = map[string]error{run.clusterID: status.Error(codes.Unavailable, "PMM Extensions is unreachable: connection refused")}
+		run.scans.On("getScanRun", mock.Anything, "scan-1").Return(scan(scanRunSuccess), nil).Twice()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+
+		storeResult(t, db, key, mustJSON(t, pbmStepRef{
+			RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now().Add(-pbmRefreshWait - time.Second)),
+		}))
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.Equal(t, pbmReasonStateNotRefreshed, decodeStepRef(t, resultJSON).Reason)
+	})
+
+	t.Run("keeps waiting while the scan cannot be read", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, pbmInstallKind)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
+		run.scans.On("getScanRun", mock.Anything, "scan-1").
+			Return(nil, status.Error(codes.Unavailable, "PMM Extensions is unreachable: connection refused")).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result)
+	})
+}
+
+func TestPbmRefreshResume(t *testing.T) {
+	db := lockTestDB(t)
+	run := newPbmRun(t, db, pbmInstallKind)
+	kind := PbmInstallKind()
+	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))
+	epoch := acquireLease(t, db.Querier, "driver")
+	plans := kind.Steps(run.op)
+	refresh := plans[len(plans)-1]
+	require.Equal(t, pbmRefreshStep, refresh.Step)
+	for _, plan := range plans[:len(plans)-1] {
+		run.step(t, db, plan, nil)
+	}
+	_, err := db.Exec("UPDATE om_operation_steps SET status = $1 WHERE operation_id = $2", models.OmStepSucceeded, run.op.ID)
+	require.NoError(t, err)
+
+	run.removedReadings(time.Now().Add(-time.Hour))
+	summary, err := buildPbmSummary(t.Context(), run.reader, db.Querier, run.clusterID, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, pbmStateNotInstalled, summary.State, "the reading before the install")
+
+	first, second := refresh.idempotencyKey(run.op.ID, 1), refresh.idempotencyKey(run.op.ID, 2)+"/0"
+	firstStart := time.Now().UTC().Add(-time.Minute)
+	run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, first+"/0", pbmTestHosts[0]).
+		Return(&scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: firstStart}, nil).Once()
+	run.scans.On("getScanRun", mock.Anything, "scan-1").
+		Return(&scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: firstStart}, nil).Once()
+
+	outcome, err := driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome)
+	storeResult(t, db, first, mustJSON(t, pbmStepRef{
+		RunID: "scan-1", ScanStartedAt: &firstStart, RequestedAt: new(time.Now().Add(-pbmRefreshWait - time.Second)),
+	}))
+	run.scans.On("getScanRun", mock.Anything, "scan-1").
+		Return(&scanRun{RunID: "scan-1", Status: "failed", StartedAt: firstStart}, nil).Once()
+
+	outcome, err = driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepFailed, outcome)
+	op, _, err := getOperation(db.Querier, run.op.ID)
+	require.NoError(t, err)
+	require.Equal(t, models.OmOperationFailed, op.Status)
+	detail, _ := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
+	require.NotNil(t, detail)
+	assert.Equal(t, "PBM was installed and verified, but the backup state could not be refreshed", *detail)
+
+	resumed, err := resumeOperation(t.Context(), db, op, op.Version, kind)
+	require.NoError(t, err)
+	require.True(t, resumed)
+
+	secondStart := time.Now().UTC()
+	run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, second, pbmTestHosts[0]).
+		Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: secondStart}, nil).Once()
+	run.scans.On("getScanRun", mock.Anything, "scan-2").
+		Run(func(mock.Arguments) { run.installedReadings(secondStart.Add(time.Second)) }).
+		Return(&scanRun{RunID: "scan-2", Status: scanRunSuccess, StartedAt: secondStart}, nil).Once()
+
+	outcome, err = driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome)
+	outcome, err = driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationSucceeded, outcome)
+
+	var attempts []int
+	rows, err := db.Query("SELECT attempt FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt",
+		run.op.ID, pbmRefreshStep)
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var attempt int
+		require.NoError(t, rows.Scan(&attempt))
+		attempts = append(attempts, attempt)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []int{1, 2}, attempts, "the resume reran the refresh alone, as a new attempt")
+	assert.Equal(t, len(plans)+1, stepCount(t, db, run.op.ID))
+
+	summary, err = buildPbmSummary(t.Context(), run.reader, db.Querier, run.clusterID, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, pbmStateNotConfigured, summary.State, "the summary reads the install's state as soon as it succeeded")
+}
+
+func TestPbmRefreshResumeAfterTimeout(t *testing.T) {
+	db := lockTestDB(t)
+	run := newPbmRun(t, db, pbmInstallKind)
+	kind := PbmInstallKind()
+	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))
+	epoch := acquireLease(t, db.Querier, "driver")
+	plans := kind.Steps(run.op)
+	refresh := plans[len(plans)-1]
+	for _, plan := range plans[:len(plans)-1] {
+		run.step(t, db, plan, nil)
+	}
+	_, err := db.Exec("UPDATE om_operation_steps SET status = $1 WHERE operation_id = $2", models.OmStepSucceeded, run.op.ID)
+	require.NoError(t, err)
+
+	key := refresh.idempotencyKey(run.op.ID, 1)
+	firstStart := time.Now().UTC().Add(-pbmRefreshWait - time.Minute)
+	run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/0", pbmTestHosts[0]).
+		Return(&scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: firstStart}, nil).Once()
+	run.scans.On("getScanRun", mock.Anything, "scan-1").
+		Return(&scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: firstStart}, nil).Once()
+	outcome, err := driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome)
+	storeResult(t, db, key, mustJSON(t, pbmStepRef{RunID: "scan-1", ScanStartedAt: &firstStart, RequestedAt: &firstStart}))
+
+	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return failRunningOperation(tx, run.op.ID, run.clusterID, reasonOperationTimedOut, epoch)
+	}))
+	op, _, err := getOperation(db.Querier, run.op.ID)
+	require.NoError(t, err)
+	detail, host := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
+	require.NotNil(t, detail, "a timeout in the refresh says the install itself is done")
+	assert.Equal(t, "PBM was installed and verified, but the backup state could not be refreshed", *detail)
+	assert.Nil(t, host)
+
+	resumed, err := resumeOperation(t.Context(), db, op, op.Version, kind)
+	require.NoError(t, err)
+	require.True(t, resumed)
+	run.executor.op, _, err = getOperation(db.Querier, run.op.ID)
+	require.NoError(t, err)
+
+	secondStart := time.Now().UTC()
+	run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/1", pbmTestHosts[0]).
+		Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: secondStart}, nil).Once()
+	run.scans.On("getScanRun", mock.Anything, "scan-2").
+		Run(func(mock.Arguments) { run.installedReadings(secondStart.Add(time.Second)) }).
+		Return(&scanRun{RunID: "scan-2", Status: scanRunSuccess, StartedAt: secondStart}, nil).Once()
+	outcome, err = driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome, "the re-probe after the resume scans again instead of failing on the old wait")
+	assert.Equal(t, len(plans), stepCount(t, db, run.op.ID), "the resume re-probed the step it timed out in")
+}
+
+func TestPbmTimeoutFailure(t *testing.T) {
+	timedOut := func(t *testing.T, db *reform.DB, kind string, steps ...models.OmStepStatus) *models.OmOperation {
+		t.Helper()
+		run := newPbmRun(t, db, kind)
+		run.op.Status, run.op.ErrorCode = models.OmOperationFailed, new(reasonOperationTimedOut)
+		for i, stepStatus := range steps {
+			step := pbmRefreshStep
+			if stepStatus == "" {
+				step, stepStatus = pbmVerifyStep, models.OmStepUnknown
+			}
+			require.NoError(t, db.Insert(&models.OmOperationStep{
+				ID: uuid.New().String(), OperationID: run.op.ID, TargetKind: models.OmStepTargetReplicaSet,
+				TargetID: run.replicaSetID, Phase: pbmRunPhase, Step: step, Attempt: int32(i + 1),
+				IdempotencyKey: uuid.New().String(), Status: stepStatus, Epoch: 3,
+			}))
+		}
+		return run.op
+	}
+
+	t.Run("names the refresh an uninstall timed out in", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := timedOut(t, db, pbmUninstallKind, models.OmStepFailed, models.OmStepUnknown)
+		detail, host := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
+		require.NotNil(t, detail)
+		assert.Equal(t, "PBM was removed and its user dropped, but the backup state could not be refreshed", *detail)
+		assert.Nil(t, host)
+	})
+
+	t.Run("nothing for a timeout before the refresh", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := timedOut(t, db, pbmInstallKind, "")
+		detail, host := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
+		assert.Nil(t, detail)
+		assert.Nil(t, host)
+	})
+
+	t.Run("nothing once the refresh succeeded", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := timedOut(t, db, pbmInstallKind, models.OmStepFailed, models.OmStepSucceeded)
+		detail, _ := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
+		assert.Nil(t, detail)
+	})
+
+	refreshQuery := "SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1"
+	timedOutOp := &models.OmOperation{
+		ID: "op-1", Kind: pbmInstallKind, Status: models.OmOperationFailed, ErrorCode: new(reasonOperationTimedOut),
+	}
+
+	t.Run("nothing, logged once, when the refresh step cannot be read", func(t *testing.T) {
+		db, mock := mockDB(t)
+		mock.ExpectQuery(regexp.QuoteMeta(refreshQuery)).WithArgs("op-1", pbmRefreshStep).WillReturnError(errConnectionReset)
+		logger, hook := logrustest.NewNullLogger()
+
+		detail, host := pbmFailure(db.Querier, logrus.NewEntry(logger), timedOutOp)
+		assert.Nil(t, detail)
+		assert.Nil(t, host)
+		require.Len(t, hook.AllEntries(), 1)
+		entry := hook.LastEntry()
+		assert.Equal(t, logrus.WarnLevel, entry.Level)
+		assert.Equal(t, "failed to read the refresh step of a timed-out operation", entry.Message)
+		assert.Equal(t, "op-1", entry.Data["operation_id"])
+		assert.Equal(t, errConnectionReset, entry.Data[logrus.ErrorKey])
+	})
+
+	t.Run("nothing, and no log, when no refresh step ran", func(t *testing.T) {
+		db, mock := mockDB(t)
+		mock.ExpectQuery(regexp.QuoteMeta(refreshQuery)).WithArgs("op-1", pbmRefreshStep).
+			WillReturnRows(sqlmock.NewRows([]string{"status"}))
+		logger, hook := logrustest.NewNullLogger()
+
+		detail, host := pbmFailure(db.Querier, logrus.NewEntry(logger), timedOutOp)
+		assert.Nil(t, detail)
+		assert.Nil(t, host)
+		assert.Empty(t, hook.AllEntries())
+	})
+}

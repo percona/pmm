@@ -92,6 +92,7 @@ type Service struct {
 
 	bootstrap    *bootstrapClient
 	dbops        *dbopsClient
+	backup       *backupClient
 	agents       agentConnectionChecker
 	stateUpdater agentStateUpdater
 	actions      mongoActionStarter
@@ -243,13 +244,26 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the fix-elevation operation kind")
 		return s
 	}
+	err = s.operationRegistry.Register(PbmInstallKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the backup-agent install operation kind")
+		return s
+	}
+	err = s.operationRegistry.Register(PbmUninstallKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the backup-agent uninstall operation kind")
+		return s
+	}
 	client := newExtensionsClient(extensionsURL, token)
 	l := s.l.WithField("component", "om-operations")
 	checks := newFactCheckProvider(newFactReader(client))
 	s.checks = checks
 	requester := newInventoryScanRequester(s.db, l, client)
 	forgetter := inventoryForgetter{app: client.app(probeAppModule)}
-	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, dbops: s.dbops, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
+	executors := installStepExecutorProvider{
+		db: s.db, bootstrap: s.bootstrap, dbops: s.dbops, backup: s.backup, scans: requester,
+		forgetter: forgetter, nudger: s, reader: newFactReader(client), metrics: s, l: s.l,
+	}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
 		checks, executors, requester, s,
@@ -351,7 +365,7 @@ func (s *Service) syncSwitch(ctx context.Context, force bool) {
 	s.writeOwed = false
 }
 
-// WithBootstrapSource attaches PMM Extensions' om_bootstrap app for RunBootstrapStepper and TriggerHostBootstrap.
+// WithBootstrapSource attaches PMM Extensions' om_bootstrap, om_dbops and om_backup apps for the operations that run on hosts.
 func (s *Service) WithBootstrapSource(extensionsURL, token string) *Service {
 	if extensionsURL == "" {
 		s.l.Info("PMM Extensions is not configured; MongoDB bootstrap will be unavailable")
@@ -364,6 +378,7 @@ func (s *Service) WithBootstrapSource(extensionsURL, token string) *Service {
 	}
 	s.bootstrap = &bootstrapClient{app: client.app(bootstrapAppModule)}
 	s.dbops = &dbopsClient{app: client.app(dbopsAppModule)}
+	s.backup = &backupClient{app: client.app(backupAppModule)}
 	return s
 }
 

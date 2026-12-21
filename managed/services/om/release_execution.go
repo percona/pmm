@@ -112,7 +112,7 @@ func (e *releaseStepExecutor) dispatchMember(
 		IdempotencyKey:     dbopsIdempotencyKey(idempotencyKey, index, dispatch),
 		ReplicaSetName:     params.ReplicaSetName,
 		TargetHost:         member.Host,
-		Port:               uint32(e.memberPort(member)),
+		Port:               uint32(memberServicePort(e.db.Querier, e.l, member.ServiceID)),
 		AutomationUsername: params.AutomationUsername,
 		AutomationPassword: automationPassword,
 	})
@@ -134,20 +134,6 @@ func (e *releaseStepExecutor) automationPassword(params releaseParams) (string, 
 		return "", fmt.Errorf("release %s: failed to read the automation secret: %w", e.op.ID, err)
 	}
 	return string(secret.Payload), nil
-}
-
-// memberPort returns the port the member's registered service listens on, or the default when the
-// service carries none or cannot be resolved.
-func (e *releaseStepExecutor) memberPort(member releaseMember) uint16 {
-	if member.ServiceID == nil {
-		return importDefaultMongoDBPort
-	}
-	service, err := models.FindServiceByID(e.db.Querier, *member.ServiceID)
-	if err != nil || service.Port == nil {
-		e.l.WithField("service_id", *member.ServiceID).Warn("failed to resolve the member service port; using the default")
-		return importDefaultMongoDBPort
-	}
-	return *service.Port
 }
 
 // refFromStep returns the om_dbops dispatch a prior probe recorded on the step, or an empty reference

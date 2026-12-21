@@ -17,6 +17,7 @@ package om
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -91,10 +92,27 @@ func buildPbmSummary(ctx context.Context, reader factObservationReader, q *refor
 		return nil, fmt.Errorf("failed to read the cluster backup observation of '%s': %w", clusterID, err)
 	}
 
-	summary := &omv1.PbmSummary{ClusterId: clusterID}
+	live, err := livePbmItems(q, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := acceptedBackupOwner(q, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	summary := &omv1.PbmSummary{ClusterId: clusterID, InstalledByOperations: live > 0, BackupOwner: owner}
 	memberFacts, dataMembers, allNotInstalled, err := pbmMemberHosts(ctx, reader, members)
 	if err != nil {
 		return nil, err
+	}
+	forms, err := pbmConnectionFormsByMember(q, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	for _, host := range memberFacts {
+		if form, ok := forms[host.MemberId]; ok {
+			host.ConnectionForm = &form
+		}
 	}
 	summary.Members = memberFacts
 
@@ -304,4 +322,25 @@ func factTime(facts map[string]any, key string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return parsed, true
+}
+
+// pbmConnectionFormsByMember returns the protection form of each live connection file PMM wrote, by member id.
+func pbmConnectionFormsByMember(q *reform.Querier, clusterID string) (map[string]string, error) {
+	rows, err := q.SelectAllFrom(models.OmOwnedItemTable,
+		"WHERE cluster_id = $1 AND purpose = $2 AND kind = 'file' AND state <> $3 AND member_id IS NOT NULL",
+		clusterID, pbmItemPurpose, models.OmOwnedRemoved)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the connection files of cluster '%s': %w", clusterID, err)
+	}
+	forms := make(map[string]string, len(rows))
+	for _, row := range rows {
+		item := row.(*models.OmOwnedItem) //nolint:forcetypeassert
+		spec := pbmConnectionFileSpec{}
+		err = json.Unmarshal(item.Spec, &spec)
+		if err != nil || !pbmConnectionForms[spec.Form] {
+			continue
+		}
+		forms[*item.MemberID] = spec.Form
+	}
+	return forms, nil
 }
