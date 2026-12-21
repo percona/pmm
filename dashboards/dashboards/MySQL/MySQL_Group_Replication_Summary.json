@@ -2145,7 +2145,7 @@
                 },
                 {
                     "datasource": "Metrics",
-                    "description": "Share of the host's memory in use, as the Resource Manager sees it: every process on the host counts, not only mysqld. A secondary is expelled after 10 samples in a row over group_replication_resource_manager.memory_used_limit, shown as the dashed line. The primary reports it too but is never expelled.",
+                    "description": "Share of the host's memory in use, as the Resource Manager sees it: every process on the host counts, not only mysqld. A secondary is expelled after 10 samples in a row over its own group_replication_resource_manager.memory_used_limit, shown as a dashed line per member. The primary reports it too but is never expelled.",
                     "fieldConfig": {
                         "defaults": {
                             "color": {
@@ -2202,8 +2202,8 @@
                         "overrides": [
                             {
                                 "matcher": {
-                                    "id": "byName",
-                                    "options": "Limit"
+                                    "id": "byRegexp",
+                                    "options": "/ limit$/"
                                 },
                                 "properties": [
                                     {
@@ -2269,11 +2269,11 @@
                         },
                         {
                             "datasource": "Metrics",
-                            "expr": "min(mysql_global_variables_group_replication_resource_manager_memory_used_limit{replication_set=~\"$replication_set\"} > 0)",
+                            "expr": "max by (service_name) (mysql_global_variables_group_replication_resource_manager_memory_used_limit{replication_set=~\"$replication_set\"} > 0)",
                             "format": "time_series",
                             "interval": "$interval",
                             "intervalFactor": 1,
-                            "legendFormat": "Limit",
+                            "legendFormat": "{{service_name}} limit",
                             "refId": "B"
                         }
                     ],

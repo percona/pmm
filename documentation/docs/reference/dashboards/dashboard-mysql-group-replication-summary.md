@@ -52,7 +52,7 @@ Flow control slows down writers while a member's certifier or applier queue is o
 The Resource Manager checks each secondary every 5 seconds and expels it after 10 checks in a row over a limit. It doesn't monitor the primary, and it doesn't expel a member during `group_replication_resource_manager.quarantine_time` after the member joins (3600 seconds by default). The following panels show how close each secondary is to a limit:
 
 - **Channel Lag**: how far the applier and recovery channels of each secondary lag behind the primary. The limits are `group_replication_resource_manager.applier_channel_lag` and `group_replication_resource_manager.recovery_channel_lag`.
-- **System Memory Used**: the share of the host's memory in use, from every process on the host, with the `group_replication_resource_manager.memory_used_limit` limit as a dashed line.
+- **System Memory Used**: the share of the host's memory in use, from every process on the host, with the `group_replication_resource_manager.memory_used_limit` of each member as a dashed line.
 - **Resource Manager Threshold Hits**: checks over a limit, by cause.
 - **Resource Manager Evictions**: when the Resource Manager expelled a secondary, by cause.
 
