@@ -32,9 +32,7 @@ Complete these essential steps before installation:
 
 Deploy PMM Client with a fixed node name and a mounted volume for its configuration file so PMM Server can identify it across restarts, container re-creations, and image upgrades. Without these, a re-created container loses its identity and its monitored services.
 
-PMM supports two authentication methods for registration: service account tokens (recommended) and username/password credentials.
-
-To register without an admin account, pass an [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) in place of the service account token. The container uses it only on its first start, to register its Node.
+PMM supports three authentication methods for registration: enrollment tokens (recommended), service account tokens and username/password credentials.
 
 To deploy and register PMM Client using Docker:
 {.power-number}
@@ -50,7 +48,53 @@ To deploy and register PMM Client using Docker:
     !!! hint alert-success "Important"
         Do not use the `--detach` option with this command. The pmm-agent outputs logs directly to the console, and detaching would prevent you from seeing important setup information and potential errors.
    
-    === "Using Service accounts (Recommended)"
+    === "Using an enrollment token (Recommended)"
+
+        An [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) can only register new Nodes, and it expires. The container uses it only on its first start. After that, pmm-agent authenticates with the client token that PMM Server issued to it, which the volume keeps.
+
+        To register with an enrollment token:
+        {.power-number}
+
+        1. Create an enrollment token for one Node. Replace `PASSWORD` with the password of the `admin` user. The `-k` option skips certificate validation: remove it if PMM Server has a valid certificate.
+
+            ```sh
+            curl -k -X POST https://X.X.X.X:443/v1/management/enrollmentTokens \
+            -u admin:PASSWORD \
+            -H 'Content-Type: application/json' \
+            -d '{"description": "my_node_name", "max_uses": 1}'
+            ```
+
+        2. Copy the `token` value from the response. It starts with `pmmet_`, won't be shown again, and expires 30 minutes after you create it.
+        3. Run the container using the token:
+
+            ```bash
+            docker run \
+            --name pmm-client \
+            -e PMM_AGENT_SETUP_NODE_NAME=my_node_name \
+            -e PMM_AGENT_SETUP_NODE_TYPE=container \
+            -e PMM_AGENT_SERVER_ADDRESS=X.X.X.X:443 \
+            -e PMM_AGENT_SERVER_USERNAME=service_token \
+            -e PMM_AGENT_SERVER_PASSWORD=YOUR_ENROLLMENT_TOKEN \
+            -e PMM_AGENT_SERVER_INSECURE_TLS=1 \
+            -e PMM_AGENT_SETUP=1 \
+            -e PMM_AGENT_CONFIG_FILE=config/pmm-agent.yaml \
+            -v pmm-client-config:/usr/local/percona/pmm/config \
+            percona/pmm-client:3
+            ```
+
+            **Parameters explained:**
+
+            - `PMM_AGENT_SETUP_NODE_NAME`: name of the Node in PMM. Keep it fixed: it defaults to the hostname, which a re-created container does not keep, and `pmm-agent setup` stops if PMM Server has the pmm-agent registered under another name
+            - `pmm-client-config`: named volume holding `pmm-agent.yaml` with the identity PMM Server issued to the pmm-agent. Without it a re-created container has nothing to keep, and registering the same Node name again fails
+            - `PMM_AGENT_SETUP_NODE_TYPE` - (Optional) Node type: generic, container, etc.
+            - `PMM_AGENT_SERVER_ADDRESS` - Your PMM Server’s IP address or hostname
+            - `service_token` - Use this exact string as the username (not a placeholder!)
+            - `YOUR_ENROLLMENT_TOKEN` - The token you copied (starts with `pmmet_`)
+            - `PMM_AGENT_SERVER_INSECURE_TLS` - Skip certificate validation (remove for production with valid certificates)
+
+            You can find a complete list of compatible environment variables [here](../../use/commands/pmm-agent.md).
+
+    === "Using Service accounts"
    
         [Service accounts](../../api/authentication.md) provide secure, token-based authentication for registering nodes with PMM Server. Unlike standard user credentials, service account tokens can be easily rotated, revoked, or scoped to specific permissions without affecting user access to PMM.
     
@@ -125,14 +169,11 @@ To deploy and register PMM Client using Docker:
         
         You can find a complete list of compatible environment variables [here](../../use/commands/pmm-agent.md).
 
-        To migrate to [service accounts](../../api/authentication.md):
+        To stop registering Nodes with the admin account:
         {.power-number}
-    
-        1. Create service accounts while still using standard authentication.
-        2. Test service account tokens on non-critical nodes.
-        3. Gradually migrate all nodes to token authentication.
-        4. Change the admin password from default.
-        5. Consider restricting or disabling direct admin account usage for node registration.
+
+        1. Register new Nodes with an enrollment token instead.
+        2. Change the admin password from default.
 
 !!! hint alert-success "Important"
     If you get `Failed to register pmm-agent on PMM Server: connection refused`, this typically means that the IP address is incorrect or the PMM Server is unreachable.
@@ -199,7 +240,7 @@ After you install PMM Client, add the databases you want to monitor with [`pmm-a
         -e PMM_AGENT_SETUP_NODE_TYPE=container \
         -e PMM_AGENT_SERVER_ADDRESS=X.X.X.X:443 \
         -e PMM_AGENT_SERVER_USERNAME=service_token \
-        -e PMM_AGENT_SERVER_PASSWORD=YOUR_GLSA_TOKEN \
+        -e PMM_AGENT_SERVER_PASSWORD=YOUR_ENROLLMENT_TOKEN \
         -e PMM_AGENT_SERVER_INSECURE_TLS=1 \
         -e PMM_AGENT_SETUP=1 \
         -e PMM_AGENT_CONFIG_FILE=config/pmm-agent.yaml \

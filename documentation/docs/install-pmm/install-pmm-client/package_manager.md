@@ -106,9 +106,51 @@ pmm-admin --version
 
 After installing PMM Client, register your node with PMM Server to begin monitoring. This enables PMM Server to collect metrics and provide monitoring dashboards for your database infrastructure.
 
-Registration requires authentication to verify that your PMM Client has permission to connect and send data to the PMM Server. PMM supports two authentication methods for registering the node: secure service account tokens and standard username/password credentials.
+Registration requires authentication to verify that your PMM Client has permission to connect and send data to the PMM Server. PMM supports three authentication methods for registering the node: enrollment tokens (recommended), service account tokens and standard username/password credentials.
 
-=== "Using Service accounts (Recommended)"
+=== "Using an enrollment token (Recommended)"
+    An [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) can only register new Nodes, and it expires. `pmm-admin config` uses it only to register the Node. After that, pmm-agent authenticates with the client token that PMM Server issued to it.
+
+    To register with an enrollment token:
+    {.power-number}
+
+    1. Create an enrollment token for one Node. Replace `YOUR_PMM_SERVER` with your PMM Server's IP address or hostname, and `PASSWORD` with the password of the `admin` user. The `-k` option skips certificate validation: remove it if PMM Server has a valid certificate.
+
+        ```bash
+        curl -k -X POST https://YOUR_PMM_SERVER:443/v1/management/enrollmentTokens \
+            -u admin:PASSWORD \
+            -H 'Content-Type: application/json' \
+            -d '{"description": "prod-db01", "max_uses": 1}'
+        ```
+
+    2. Copy the `token` value from the response. It starts with `pmmet_`, won't be shown again, and expires 30 minutes after you create it.
+    3. Register using the token:
+
+        ```bash
+        pmm-admin config --server-insecure-tls \
+            --server-url=https://service_token:YOUR_ENROLLMENT_TOKEN@YOUR_PMM_SERVER:443 \
+            [NODE_ADDRESS] [NODE_TYPE] [NODE_NAME]
+        ```
+
+        **Parameters explained:**
+
+        - `--server-insecure-tls` - Skip certificate validation (remove for production with valid certificates)
+        - `YOUR_PMM_SERVER` - Your PMM Server's IP address or hostname
+        - `service_token` - Use this exact string as the username (not a placeholder!)
+        - `YOUR_ENROLLMENT_TOKEN` - The token you copied (starts with `pmmet_`)
+        - `[NODE_ADDRESS]` - (Optional) IP address of the node being registered
+        - `[NODE_TYPE]` - (Optional) Node type: `generic`, `container`, etc.
+        - `[NODE_NAME]` - (Optional) Descriptive name for the node.
+
+        ??? example "Full example with node details"
+            ```bash
+            pmm-admin config --server-insecure-tls \
+                --server-url=https://service_token:pmmet_3f9a1c...@192.168.33.14:443 \
+                192.168.33.23 generic prod-db01
+            ```
+            This registers node `192.168.33.23` with type `generic` and name `prod-db01`.
+
+=== "Using Service accounts"
     [Service accounts](../../api/authentication.md) provide secure, token-based authentication for registering nodes with PMM Server. Unlike standard user credentials, service account tokens can be easily rotated, revoked, or scoped to specific permissions without affecting user access to PMM.
 
     To register with service accounts, create a service account then generate an authentication token that you can use to register the PMM Client:
@@ -169,14 +211,12 @@ Registration requires authentication to verify that your PMM Client has permissi
         --server-url=https://admin:admin@192.168.33.14:443 \
         192.168.33.23 generic mynode
         ```
-    To migrate to [service accounts](../../api/authentication.md):
+
+    To stop registering Nodes with the admin account:
     {.power-number}
 
-    1. Create service accounts while still using standard authentication.
-    2. Test service account tokens on non-critical nodes.
-    3. Gradually migrate all nodes to token authentication.
-    4. Change the admin password from default.
-    5. Consider restricting or disabling direct admin account usage for node registration.
+    1. Register new Nodes with an enrollment token instead.
+    2. Change the admin password from default.
 
     !!! info "HTTPS requirement"
         PMM requires HTTPS connections (port `443` by default). HTTP URLs automatically redirect to HTTPS. For connection errors, verify:

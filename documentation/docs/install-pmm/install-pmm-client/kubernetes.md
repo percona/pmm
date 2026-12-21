@@ -79,15 +79,15 @@ Choose your deployment approach:
         kubectl config set-context --current --namespace=pmm-client-test
         ```
 
-    2. Create a Secret to store PMM Server credentials. Replace `admin` password if you changed it during PMM Server setup:
+    2. Create a Secret to store PMM Server credentials. Use `service_token` as the username and an [enrollment token](../../admin/security/index.md#create-an-enrollment-token) as the password:
 
         ```sh
         kubectl create secret generic pmm-secret \
-        --from-literal=PMM_AGENT_SERVER_USERNAME=admin \
-        --from-literal=PMM_AGENT_SERVER_PASSWORD=admin
+        --from-literal=PMM_AGENT_SERVER_USERNAME=service_token \
+        --from-literal=PMM_AGENT_SERVER_PASSWORD=YOUR_ENROLLMENT_TOKEN
         ```
 
-        To register without an admin account, store `service_token` as the username and an [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) as the password instead. Each pod uses it only on its first start, to register its Node.
+        The pod uses the token only on its first start, to register its Node. A token expires 30 minutes after you create it unless you set `expires_at`, so create it shortly before you deploy. To register with the `admin` user instead, store `admin` and its password.
 
     3. Create `pmm-client.yaml` to define the StatefulSet and its volume. Replace `X.X.X.X:443` with [the address of your PMM Server](#configure-the-pmm-server-address):
 
@@ -210,15 +210,15 @@ Choose your deployment approach:
         kubectl config set-context --current --namespace=pmm-client-test
         ```
 
-    2. Create a Secret to store the credentials for PMM Server authentication. Update `PMM_AGENT_SERVER_PASSWORD` value if you changed the default `admin` password during setup:
+    2. Create a Secret to store PMM Server credentials. Use `service_token` as the username and an [enrollment token](../../admin/security/index.md#create-an-enrollment-token) as the password:
 
         ```sh
         kubectl create secret generic pmm-secret \
-         --from-literal=PMM_AGENT_SERVER_USERNAME=admin \
-         --from-literal=PMM_AGENT_SERVER_PASSWORD=admin
+        --from-literal=PMM_AGENT_SERVER_USERNAME=service_token \
+        --from-literal=PMM_AGENT_SERVER_PASSWORD=YOUR_ENROLLMENT_TOKEN
         ```
 
-        To register without an admin account, store `service_token` as the username and an [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) as the password instead. Each pod uses it only on its first start, to register its Node.
+        The pod uses the token only on its first start, to register its Node. A token expires 30 minutes after you create it unless you set `expires_at`, so create it shortly before you deploy. To register with the `admin` user instead, store `admin` and its password.
 
     3. Create a Secret to store the MySQL root password:
 
@@ -352,7 +352,7 @@ Choose your deployment approach:
         On the first start the Client registers the Node, and adds the MySQL Service once MySQL accepts connections. After the restart it reports that the Node is registered already, and the Service remains.
 
 !!! caution "Recovering a Node after losing the volume"
-    If the PMM Client volume is deleted while the Node still exists in PMM, the Client can't register that Node name again. Add `PMM_AGENT_SETUP_FORCE=1` to the `env` section of the `pmm-client` container for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so remove the variable again afterwards. Taking a name over needs Admin credentials, because PMM Server refuses it with an enrollment token.
+    If the PMM Client volume is deleted while the Node still exists in PMM, the Client can't register that Node name again. Add `PMM_AGENT_SETUP_FORCE=1` to the `env` section of the `pmm-client` container for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so remove the variable again afterwards. Taking a name over needs Admin credentials in `pmm-secret`, because PMM Server refuses it with an enrollment token.
 
 ## View your monitored node
 
