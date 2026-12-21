@@ -382,7 +382,7 @@ func TestAgentHelpers(t *testing.T) {
 			AgentID: "PA-old", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.12.0"),
 		}))
 		require.NoError(t, q.Insert(&models.Agent{
-			AgentID: "PA-new", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.13.0"),
+			AgentID: "PA-new", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.14.0"),
 		}))
 		files := models.MySQLOptions{TLSCa: "ca", TLSCert: "cert", TLSKey: "key"}
 
@@ -391,7 +391,7 @@ func TestAgentHelpers(t *testing.T) {
 			PMMAgentID: "PA-old", ServiceID: "PS", TLS: true, MySQLOptions: files,
 		})
 		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `'ProxySQL TLS CA, certificate and key files' functionality `+
-			`is not supported by pmm-agent "PA-old" version "3.12.0". Required minimum version is "3.13.0-0"`), err)
+			`is not supported by pmm-agent "PA-old" version "3.12.0". Required minimum version is "3.14.0-0"`), err)
 
 		_, err = models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
 			PMMAgentID: "PA-old", ServiceID: "PS", TLS: true,
@@ -418,7 +418,7 @@ func TestAgentHelpers(t *testing.T) {
 			ServiceID: "PS", ServiceType: models.ProxySQLServiceType, ServiceName: "proxysql for downgrade", NodeID: "N1",
 		}))
 		pmmAgent := &models.Agent{
-			AgentID: "PA", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.13.0"),
+			AgentID: "PA", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.14.0"),
 		}
 		require.NoError(t, q.Insert(pmmAgent))
 		exporter, err := models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
@@ -438,7 +438,7 @@ func TestAgentHelpers(t *testing.T) {
 			MySQLOptions: &models.ChangeMySQLOptions{TLSCa: new("other ca")},
 		})
 		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `'ProxySQL TLS CA, certificate and key files' functionality `+
-			`is not supported by pmm-agent "PA" version "3.12.0". Required minimum version is "3.13.0-0"`), err)
+			`is not supported by pmm-agent "PA" version "3.12.0". Required minimum version is "3.14.0-0"`), err)
 
 		_, err = changeAgent(q, exporter.AgentID, &models.ChangeAgentParams{
 			MySQLOptions: &models.ChangeMySQLOptions{TLSKey: new("")},

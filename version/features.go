@@ -36,7 +36,7 @@ var (
 	NodeExporterV1_8 FeatureVersion = MustParse("3.0.0-0")
 
 	// ProxySQLExporterTLSFiles is the first pmm-agent whose proxysql_exporter and ProxySQL connection check take TLS files.
-	ProxySQLExporterTLSFiles FeatureVersion = MustParse("3.13.0-0")
+	ProxySQLExporterTLSFiles FeatureVersion = MustParse("3.14.0-0")
 )
 
 // IsFeatureSupported checks if the feature is supported by the version.

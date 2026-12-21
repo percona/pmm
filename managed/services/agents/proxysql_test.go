@@ -196,7 +196,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 		t.Run("passes the files to a current pmm-agent", func(t *testing.T) {
 			t.Parallel()
 
-			actual := proxysqlExporterConfig(node, proxysql, newExporter(true, files), redactSecrets, version.MustParse("3.13.0"))
+			actual := proxysqlExporterConfig(node, proxysql, newExporter(true, files), redactSecrets, version.MustParse("3.14.0"))
 			assert.Equal(t, []string{
 				"-collect.mysql_connection_list",
 				"-collect.mysql_connection_pool",
@@ -218,7 +218,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 		t.Run("passes only the files that are set", func(t *testing.T) {
 			t.Parallel()
 
-			actual := proxysqlExporterConfig(node, proxysql, newExporter(false, models.MySQLOptions{TLSCa: "ca"}), redactSecrets, version.MustParse("3.13.0"))
+			actual := proxysqlExporterConfig(node, proxysql, newExporter(false, models.MySQLOptions{TLSCa: "ca"}), redactSecrets, version.MustParse("3.14.0"))
 			assert.Contains(t, actual.Args, "-mysql.ssl-ca-file={{ .TextFiles.tlsCa }}")
 			assert.NotContains(t, actual.Args, "-mysql.ssl-cert-file={{ .TextFiles.tlsCert }}")
 			assert.NotContains(t, actual.Args, "-mysql.ssl-skip-verify")
@@ -241,7 +241,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 
 			exporter := newExporter(true, files)
 			exporter.TLS = false
-			actual := proxysqlExporterConfig(node, proxysql, exporter, redactSecrets, version.MustParse("3.13.0"))
+			actual := proxysqlExporterConfig(node, proxysql, exporter, redactSecrets, version.MustParse("3.14.0"))
 			assert.Nil(t, actual.TextFiles)
 			assert.NotContains(t, actual.Args, "-mysql.ssl-skip-verify")
 			assert.Equal(t, "DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:6032)/?timeout=2s", actual.Env[0])

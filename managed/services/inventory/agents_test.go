@@ -2324,7 +2324,7 @@ func TestProxySQLExporterTLSFiles(t *testing.T) {
 	pmmAgentID := pmmAgent.GetPmmAgent().AgentId
 	row, err := models.FindAgentByID(as.db.Querier, pmmAgentID)
 	require.NoError(t, err)
-	row.Version = new("3.13.0")
+	row.Version = new("3.14.0")
 	require.NoError(t, as.db.Update(row))
 
 	service, err := ss.AddProxySQL(ctx, &models.AddDBMSServiceParams{

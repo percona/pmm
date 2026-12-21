@@ -576,7 +576,7 @@ pmm-admin add proxysql [NAME] [ADDRESS] [FLAGS]
 
 Connect using `--host`, `--port`, `--username`, and `--password` for the ProxySQL admin interface. Use `--tls` and `--tls-skip-verify` to secure the connection.
 
-To verify ProxySQL with your own CA certificate, pass its path with `--tls-ca` together with `--tls`. To connect with a client certificate, also pass `--tls-cert` and `--tls-key`, which go together. Starting with PMM 3.13.0, PMM Client uses these files. An older PMM Client can't, so PMM refuses them.
+To verify ProxySQL with your own CA certificate, pass its path with `--tls-ca` together with `--tls`. To connect with a client certificate, also pass `--tls-cert` and `--tls-key`, which go together. Starting with PMM 3.14.0, PMM Client uses these files. An older PMM Client can't, so PMM refuses them.
 
 Use `--connection-timeout` to set how long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). The default is `2s`. Increase this for remote or high-latency instances.
 

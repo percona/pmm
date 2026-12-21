@@ -192,7 +192,7 @@ func connectionRequest(q *reform.Querier, service *models.Service, agent *models
 			Dsn:     agent.DSN(service, models.DSNParams{DialTimeout: dialTimeout, Database: service.DatabaseName}, nil, pmmAgentVersion),
 			Timeout: requestDeadline,
 			TextFiles: &agentv1.TextFiles{
-				Files:              agent.Files(),
+				Files:              agent.ProxySQLTLSFiles(pmmAgentVersion),
 				TemplateLeftDelim:  tdp.Left,
 				TemplateRightDelim: tdp.Right,
 			},

@@ -864,9 +864,8 @@ func (a *Agent) DSN(service *Service, dsnParams DSNParams, tdp *DelimiterPair, p
 		cfg.DBName = dsnParams.Database
 		cfg.Params = make(map[string]string)
 		if a.TLS {
-			// An older pmm-agent can't take the files, so it connects without them.
 			switch {
-			case len(a.Files()) != 0 && pmmAgentVersion != nil && pmmAgentVersion.IsFeatureSupported(version.ProxySQLExporterTLSFiles):
+			case len(a.ProxySQLTLSFiles(pmmAgentVersion)) != 0:
 				cfg.Params["tls"] = "custom"
 			case a.TLSSkipVerify:
 				cfg.Params["tls"] = skipVerify
@@ -1119,6 +1118,15 @@ func (a *Agent) IsMySQLTablestatsGroupEnabled() bool {
 	}
 }
 
+// ProxySQLTLSFiles returns the TLS files proxysql_exporter connects with, which an older pmm-agent can't take.
+func (a Agent) ProxySQLTLSFiles(pmmAgentVersion *version.Parsed) map[string]string {
+	if !a.TLS || pmmAgentVersion == nil || !pmmAgentVersion.IsFeatureSupported(version.ProxySQLExporterTLSFiles) {
+		return nil
+	}
+
+	return a.Files()
+}
+
 // Files returns files map required to connect to DB.
 func (a Agent) Files() map[string]string { //nolint:gocognit
 	switch a.AgentType {
@@ -1238,6 +1246,12 @@ func (a Agent) TemplateDelimiters(svc *Service) *DelimiterPair {
 			templateParams = append(templateParams, a.ValkeyOptions.SSLKey)
 		}
 	case ProxySQLServiceType:
+		// pmm-agent renders every text file's content as a template, so all three files have to be considered.
+		for _, f := range []string{a.MySQLOptions.TLSCa, a.MySQLOptions.TLSCert, a.MySQLOptions.TLSKey} {
+			if f != "" {
+				templateParams = append(templateParams, f)
+			}
+		}
 	case HAProxyServiceType:
 	case ExternalServiceType:
 	}

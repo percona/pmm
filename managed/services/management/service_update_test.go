@@ -825,9 +825,9 @@ func TestUpdateService(t *testing.T) {
 		setPMMServerAgentVersion(t, s, "3.12.0")
 		_, err = s.UpdateService(ctx, req)
 		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `'ProxySQL TLS CA, certificate and key files' functionality `+
-			`is not supported by pmm-agent "pmm-server" version "3.12.0". Required minimum version is "3.13.0-0"`), err)
+			`is not supported by pmm-agent "pmm-server" version "3.12.0". Required minimum version is "3.14.0-0"`), err)
 
-		setPMMServerAgentVersion(t, s, "3.13.0")
+		setPMMServerAgentVersion(t, s, "3.14.0")
 		m.expectApplied()
 		updated, err := s.UpdateService(ctx, req)
 		require.NoError(t, err)

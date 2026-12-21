@@ -59,11 +59,7 @@ func proxysqlExporterConfig(node *models.Node, service *models.Service, exporter
 
 	args = collectors.FilterOutCollectors("-collect.", args, exporter.ExporterOptions.DisabledCollectors)
 
-	// The DSN connects with the files under the same conditions, see Agent.DSN.
-	var textFiles map[string]string
-	if exporter.TLS && pmmAgentVersion.IsFeatureSupported(version.ProxySQLExporterTLSFiles) {
-		textFiles = exporter.Files()
-	}
+	textFiles := exporter.ProxySQLTLSFiles(pmmAgentVersion)
 	for _, f := range []struct{ name, flag string }{
 		{models.TLSCaFileName, "-mysql.ssl-ca-file="},
 		{models.TLSCertFileName, "-mysql.ssl-cert-file="},

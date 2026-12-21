@@ -101,7 +101,7 @@ func serviceInfoRequest(q *reform.Querier, service *models.Service, agent *model
 			Dsn:     agent.DSN(service, models.DSNParams{DialTimeout: time.Second, Database: service.DatabaseName}, nil, pmmAgentVersion),
 			Timeout: durationpb.New(3 * time.Second), //nolint:mnd
 			TextFiles: &agentv1.TextFiles{
-				Files:              agent.Files(),
+				Files:              agent.ProxySQLTLSFiles(pmmAgentVersion),
 				TemplateLeftDelim:  tdp.Left,
 				TemplateRightDelim: tdp.Right,
 			},

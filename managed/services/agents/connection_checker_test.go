@@ -16,6 +16,7 @@
 package agents
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -338,39 +339,84 @@ func TestConnectionRequestValkeyIgnoresCertificatesWithoutTLS(t *testing.T) {
 	require.NoError(t, f.mock.ExpectationsWereMet())
 }
 
-// proxysqlTLSRequestFixture returns the fixture with a TLS ProxySQL Service and exporter that has TLS files and skip-verify.
-func proxysqlTLSRequestFixture(t *testing.T) valkeyTLSRequestFixture {
+// newProxySQLTLSRequestFixture returns a sqlmock-backed querier whose pmm-agent has the given version, or is
+// unknown for an empty one, plus a TLS ProxySQL Service and exporter with TLS files and skip-verify.
+func newProxySQLTLSRequestFixture(t *testing.T, pmmAgentVersion string) valkeyTLSRequestFixture {
 	t.Helper()
 
-	f := newValkeyTLSRequestFixture(t)
-	f.service = &models.Service{
-		ServiceType: models.ProxySQLServiceType,
-		Address:     new("127.0.0.1"),
-		Port:        new(uint16(6032)),
-	}
-	f.agent = &models.Agent{
-		AgentType:     models.ProxySQLExporterType,
-		PMMAgentID:    new("pmm-agent-id"),
-		Username:      new(models.AgentUsername("pmm-agent")),
-		Password:      new(models.AgentPassword("password")),
-		TLS:           true,
-		TLSSkipVerify: true,
-		MySQLOptions:  models.MySQLOptions{TLSCa: "ca-pem", TLSCert: "cert-pem", TLSKey: "key-pem"},
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = mock.ExpectClose()
+		assert.NoError(t, sqlDB.Close())
+	})
+
+	query := mock.ExpectQuery(`SELECT .+ FROM "agents" WHERE .+ LIMIT 1`).WithArgs("pmm-agent-id")
+	if pmmAgentVersion == "" {
+		query.WillReturnError(reform.ErrNoRows)
+	} else {
+		row := pmmAgentRow("pmm-agent-id", true)
+		row[slices.Index(models.AgentTable.Columns(), "version")] = pmmAgentVersion
+		query.WillReturnRows(sqlmock.NewRows(models.AgentTable.Columns()).AddRow(row...))
 	}
 
-	return f
+	return valkeyTLSRequestFixture{
+		db:   reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)),
+		mock: mock,
+		service: &models.Service{
+			ServiceType: models.ProxySQLServiceType,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(6032)),
+		},
+		agent: &models.Agent{
+			AgentType:     models.ProxySQLExporterType,
+			PMMAgentID:    new("pmm-agent-id"),
+			Username:      new(models.AgentUsername("pmm-agent")),
+			Password:      new(models.AgentPassword("password")),
+			TLS:           true,
+			TLSSkipVerify: true,
+			MySQLOptions:  models.MySQLOptions{TLSCa: "ca-pem", TLSCert: "cert-pem", TLSKey: "key-pem"},
+		},
+	}
 }
 
 func TestConnectionRequestProxySQLForwardsTLSFiles(t *testing.T) {
 	t.Parallel()
-	f := proxysqlTLSRequestFixture(t)
+	f := newProxySQLTLSRequestFixture(t, "3.14.0")
 
 	request, err := connectionRequest(f.db.Querier, f.service, f.agent)
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string]string{"tlsCa": "ca-pem", "tlsCert": "cert-pem", "tlsKey": "key-pem"}, request.TextFiles.Files)
 	assert.True(t, request.TlsSkipVerify)
-	// A pmm-agent of an unknown version may be too old for the files, so the DSN doesn't select them.
-	assert.Equal(t, "pmm-agent:password@tcp(127.0.0.1:6032)/?timeout=2s&tls=skip-verify", request.Dsn)
+	assert.Equal(t, "pmm-agent:password@tcp(127.0.0.1:6032)/?timeout=2s&tls=custom", request.Dsn)
 	require.NoError(t, f.mock.ExpectationsWereMet())
+}
+
+// The check connects the way the exporter will, so files the exporter doesn't get aren't sent either.
+func TestConnectionRequestProxySQLKeepsUnusedTLSFiles(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		pmmAgentVersion string
+		tls             bool
+		dsn             string
+	}{
+		"unknown pmm-agent": {"", true, "pmm-agent:password@tcp(127.0.0.1:6032)/?timeout=2s&tls=skip-verify"},
+		"older pmm-agent":   {"3.13.0", true, "pmm-agent:password@tcp(127.0.0.1:6032)/?timeout=2s&tls=skip-verify"},
+		"TLS off":           {"3.14.0", false, "pmm-agent:password@tcp(127.0.0.1:6032)/?timeout=2s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newProxySQLTLSRequestFixture(t, tc.pmmAgentVersion)
+			f.agent.TLS = tc.tls
+
+			request, err := connectionRequest(f.db.Querier, f.service, f.agent)
+			require.NoError(t, err)
+
+			assert.Empty(t, request.TextFiles.GetFiles())
+			assert.Equal(t, tc.dsn, request.Dsn)
+			require.NoError(t, f.mock.ExpectationsWereMet())
+		})
+	}
 }

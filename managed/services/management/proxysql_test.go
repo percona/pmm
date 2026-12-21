@@ -62,7 +62,7 @@ func TestAddProxySQLTLSFiles(t *testing.T) {
 
 	t.Run("stores the files", func(t *testing.T) {
 		ctx, s, m := setupUpdateService(t)
-		setPMMServerAgentVersion(t, s, "3.13.0")
+		setPMMServerAgentVersion(t, s, "3.14.0")
 
 		m.state.On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
 		resp, err := s.AddService(ctx, req("proxysql-tls"))
@@ -78,6 +78,6 @@ func TestAddProxySQLTLSFiles(t *testing.T) {
 
 		_, err := s.AddService(ctx, req("proxysql-tls"))
 		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `'ProxySQL TLS CA, certificate and key files' functionality `+
-			`is not supported by pmm-agent "pmm-server" version "3.12.0". Required minimum version is "3.13.0-0"`), err)
+			`is not supported by pmm-agent "pmm-server" version "3.12.0". Required minimum version is "3.14.0-0"`), err)
 	})
 }
