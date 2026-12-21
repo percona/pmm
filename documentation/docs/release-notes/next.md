@@ -26,6 +26,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
+- [PMM-16233](https://perconadev.atlassian.net/browse/PMM-16233): The [MySQL InnoDB Details](../reference/dashboards/dashboard-mysql-innodb-details.md) dashboard now shows the cost of the InnoDB doublewrite buffer in pages, write requests and bandwidth. It also has new panels that break down the server's write bytes and write operations by file type, such as data, doublewrite, redo log, binary log, relay log and temporary files.
 
 ## ✅ Fixed issues
 
