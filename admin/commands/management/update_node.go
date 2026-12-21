@@ -24,11 +24,16 @@ import (
 	nodes "github.com/percona/pmm/api/inventory/v1/json/client/nodes_service"
 )
 
-const updateNodeHelp = `Changes the labels of the Node in place: the Node, its Agents and its Services keep their IDs and
-history, and the metrics of the Node and of the Services on it carry the new labels from the next scrape.
-A Service with an environment of its own keeps it; the Node environment applies to the others.
+const updateNodeHelp = `Changes the name and labels of the Node in place: the Node, its Agents and its Services keep their
+IDs and history, and the metrics of the Node and of the Services on it carry the new labels from the next
+scrape. A Service with an environment of its own keeps it; the Node environment applies to the others.
 --environment also replaces an "environment" custom label of the Node and of its Agents, which would
 otherwise override it.
+
+--new-node-name renames the Node. Metrics and Query Analytics data collected before keep the old name, so
+dashboards show them apart from the new data, and alert rules, silences, access roles and dashboards that
+select the Node by name have to be changed to the new one. pmm-admin status shows the new name once
+pmm-agent reconnects.
 
 Only the flags you pass are changed; everything else stays as it is. Use an empty value, e.g. --region=
 or --custom-labels=, to clear a label.`
@@ -38,6 +43,7 @@ type UpdateNodeCommand struct {
 	typedFlags
 
 	NodeID       string            `help:"ID of the Node to update (default: the Node of this pmm-agent)"`
+	NewNodeName  string            `help:"New name of the Node, unique across all Nodes"`
 	Environment  string            `help:"Node environment"`
 	NodeModel    string            `help:"Node model"`
 	Region       string            `help:"Node region"`
@@ -161,6 +167,7 @@ func (cmd *UpdateNodeCommand) RunCmd() (commands.Result, error) {
 	}
 
 	body := nodes.ChangeNodeBody{
+		NodeName:    cmd.str("new-node-name", cmd.NewNodeName),
 		Environment: cmd.str("environment", cmd.Environment),
 		NodeModel:   cmd.str("node-model", cmd.NodeModel),
 		Region:      cmd.str("region", cmd.Region),
@@ -189,6 +196,9 @@ func (cmd *UpdateNodeCommand) RunCmd() (commands.Result, error) {
 		NodeName: after.NodeName,
 		DryRun:   cmd.DryRun,
 		Settings: after.settings(),
+	}
+	if before.NodeName != after.NodeName {
+		res.Changes = append(res.Changes, settingChange{Flag: "--new-node-name", Before: before.NodeName, After: after.NodeName})
 	}
 	beforeSettings := before.settings()
 	for i, s := range res.Settings {

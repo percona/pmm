@@ -122,6 +122,28 @@ Current settings:
 		assert.Contains(t, res.String(), "Settings the update would change:\n  --environment=prod (was empty)")
 	})
 
+	t.Run("Rename", func(t *testing.T) {
+		body, res := runUpdateNode(t,
+			`{"generic": {"node_id": "node-id", "node_name": "node2", "region": "eu-west-1", "custom_labels": {"tier": "1"}}}`,
+			"--new-node-name=node2")
+
+		assert.JSONEq(t, `{"node_name": "node2"}`, body)
+		assert.Equal(t, `Node updated.
+Node ID  : node-id
+Node name: node2
+
+Changed settings:
+  --new-node-name=node2 (was node1)
+
+Current settings:
+  --environment=
+  --node-model=
+  --region=eu-west-1
+  --az=
+  --custom-labels=tier=1
+`, res.String())
+	})
+
 	t.Run("NoFlags", func(t *testing.T) {
 		body, res := runUpdateNode(t, updateNodeTestBefore)
 

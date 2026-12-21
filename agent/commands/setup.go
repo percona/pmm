@@ -169,10 +169,11 @@ func checkRegistration(ctx context.Context, cfg *config.Config, lookup agentLook
 		// registered one behind with every Service on it, monitored by nothing. A configuration file
 		// copied from another host looks like this too, and there --force is the answer.
 		fmt.Printf("PMM Server at %s has pmm-agent %s on Node %s, not on %s.\n"+
-			"Re-run with %s as the Node name argument to keep that Node together with its Services.\n"+
+			"Re-run with %s as the Node name argument to keep that Node together with its Services,"+
+			" and rename it with pmm-admin update node --new-node-name=%s.\n"+
 			"Use --force to register %s as a new Node instead: Node %s and its Services stay on PMM Server,"+
 			" monitored by nothing.\n",
-			cfg.Server.Address, cfg.ID, node.Name, cfg.Setup.NodeName, node.Name, cfg.Setup.NodeName, node.Name)
+			cfg.Server.Address, cfg.ID, node.Name, cfg.Setup.NodeName, node.Name, cfg.Setup.NodeName, cfg.Setup.NodeName, node.Name)
 		return registrationConflict
 	default:
 		reportRegisteredNode(cfg, node)
@@ -181,8 +182,8 @@ func checkRegistration(ctx context.Context, cfg *config.Config, lookup agentLook
 }
 
 // reportRegisteredNode reports what PMM Server holds about the Node where it no longer matches what
-// setup was given. The name, the address and the type of a Node are only set when it is registered, and
-// nothing updates them afterwards, so a difference is kept rather than applied.
+// setup was given. Setup sets the name, the address and the type of a Node only when it registers the
+// Node, so a difference is kept rather than applied.
 func reportRegisteredNode(cfg *config.Config, node serverNode) {
 	// Only reached for a name setup was not given, since a name it was given is a conflict rather than a
 	// difference to report. Saying nothing would leave the Node on PMM Server named something the operator
