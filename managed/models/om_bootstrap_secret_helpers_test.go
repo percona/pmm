@@ -86,6 +86,20 @@ func TestOmBootstrapSecret(t *testing.T) {
 		assert.Equal(t, want, found)
 	})
 
+	t.Run("clears only the keyFile, and only once", func(t *testing.T) {
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-clear-keyfile")))
+
+		require.NoError(t, models.ClearOmBootstrapKeyFile(db.Querier, "run-clear-keyfile"))
+		require.NoError(t, models.ClearOmBootstrapKeyFile(db.Querier, "run-clear-keyfile"))
+
+		found, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-clear-keyfile")
+		require.NoError(t, err)
+		want := newTestOmBootstrapSecret("run-clear-keyfile")
+		want.KeyFile = ""
+		want.CreatedAt = found.CreatedAt
+		assert.Equal(t, want, found)
+	})
+
 	t.Run("deletes one run's secret and lists the runs that still have one", func(t *testing.T) {
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-delete")))
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-keep")))

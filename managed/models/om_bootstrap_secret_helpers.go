@@ -40,6 +40,15 @@ func ClearOmBootstrapAdminPassword(q *reform.Querier, runID string) error {
 	return nil
 }
 
+// ClearOmBootstrapKeyFile blanks a run's stored keyFile.
+func ClearOmBootstrapKeyFile(q *reform.Querier, runID string) error {
+	_, err := q.Exec("UPDATE om_bootstrap_secrets SET key_file = '' WHERE run_id = $1 AND key_file <> ''", runID)
+	if err != nil {
+		return fmt.Errorf("failed to clear OM bootstrap keyFile: %w", err)
+	}
+	return nil
+}
+
 // DeleteOmBootstrapSecret removes a run's stored secret, if it has one.
 func DeleteOmBootstrapSecret(q *reform.Querier, runID string) error {
 	_, err := q.DeleteFrom(OmBootstrapSecretTable, "WHERE run_id = $1", runID)

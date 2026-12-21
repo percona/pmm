@@ -209,6 +209,13 @@ func (s *Service) stepBootstrapRun(ctx context.Context, runID string) {
 			s.l.Warnf("bootstrap run %s: failed to clear the administrator password: %s", run.ID, err)
 		}
 	}
+	if run.Status == bootstrapRunSucceeded {
+		// No step runs after success, and registration needs only the monitoring user.
+		err = models.ClearOmBootstrapKeyFile(s.db.Querier, run.ID)
+		if err != nil {
+			s.l.Warnf("bootstrap run %s: failed to clear the keyFile: %s", run.ID, err)
+		}
+	}
 
 	switch run.Status {
 	case bootstrapRunSucceeded:

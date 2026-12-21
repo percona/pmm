@@ -148,6 +148,29 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		assert.False(t, secretStored(t, db, "run-abc"))
 	})
 
+	t.Run("clears the keyFile once the run succeeds, before its hosts are registered", func(t *testing.T) {
+		db := storeTestDB(t)
+		storeSecret(t, db, "run-abc")
+		run := `{"id": "run-abc", "status": "succeeded", "install_method": "packages", "os": "ubuntu",
+		  "mongodb_version": "7.0.8", "replica_set_name": "rs-test", "started_at": "2026-01-01T00:00:00Z",
+		  "hosts": [{"host": "node00", "steps": []}], "run_steps": []}`
+		runs := newSEPStub(t, http.StatusOK, run)
+		inventory := newSEPStub(t, http.StatusOK, `{"items": [], "total": 0, "offset": 0, "limit": 200}`)
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithBootstrapSource(runs.server.URL, "test-token").
+			WithProbeSource(inventory.server.URL, "test-token")
+
+		svc.stepBootstrapRun(asService(t.Context()), "run-abc")
+
+		require.NotNil(t, hook.LastEntry())
+		assert.Equal(t, "bootstrap run run-abc: executor node00 has no row in the inventory app yet", hook.LastEntry().Message)
+		secret, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.Empty(t, secret.KeyFile.Reveal())
+		assert.Equal(t, "monitoring-secret", secret.MongoDBPassword.Reveal(), "registration still needs the monitoring password")
+	})
+
 	t.Run("deletes the secrets of runs that ended where no tick saw them, and only those", func(t *testing.T) {
 		db := storeTestDB(t)
 		for _, runID := range []string{"run-ended", "run-flaky", "run-going", "run-listed", "run-registered", "run-unknown"} {
