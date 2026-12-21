@@ -65,6 +65,16 @@ describe('ExtensionsAuthProvider', () => {
     expect(screen.getByTestId('editor')).toHaveTextContent('no');
   });
 
+  it('counts a Grafana server admin as an Editor whatever their org role', () => {
+    useUserMock.mockReturnValue({
+      user: { isPMMAdmin: true, isEditor: false } as User,
+    });
+
+    renderProbe();
+
+    expect(screen.getByTestId('editor')).toHaveTextContent('yes');
+  });
+
   it('withholds mutation while the PMM user is still loading', () => {
     useUserMock.mockReturnValue({ user: undefined });
 

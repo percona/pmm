@@ -34,6 +34,14 @@ const READ_OPS = ['query'];
 const WRITE_OPS = ['insert', 'update', 'delete'];
 /** getmore continues a counted query, and on a sync source counts the secondaries' oplog fetches. */
 const CLIENT_OPS = [...READ_OPS, ...WRITE_OPS];
+const READ_COMMANDS = ['find'];
+const WRITE_COMMANDS = [
+  'insert',
+  'update',
+  'delete',
+  'findAndModify',
+  'bulkWrite',
+];
 
 /** A PromQL regex, inside a double-quoted string, that matches exactly these values. */
 export const anyOf = (values: string[]) =>
@@ -114,7 +122,7 @@ export const historyQueries = (serviceIds: string[]) => {
 
 const SYSTEM_DATABASES = ['admin', 'config', 'local'];
 
-/** A sharded cluster's readings that move by the minute: latency, commit lag, flow control and the balancer. */
+/** A sharded cluster's readings that move by the minute: latency, commit lag, flow control and whether the balancer is enabled. */
 export const shardedLiveQueries = (serviceIds: string[]) => {
   const scope = serviceScope(serviceIds);
   const primaries = `${scope},rs_state="1"`;
@@ -124,7 +132,6 @@ export const shardedLiveQueries = (serviceIds: string[]) => {
     readLatency: opLatency(scope, 'reads', '5m', 'service_id'),
     writeLatency: opLatency(scope, 'writes', '5m', 'service_id'),
     balancerEnabled: `max(mongodb_mongos_sharding_balancer_enabled{${scope}})`,
-    balancerRunning: `max(mongodb_mongos_sharding_chunks_is_balancer_running{${scope}})`,
   };
 };
 
@@ -135,21 +142,27 @@ export const shardedSlowQueries = (serviceIds: string[]) => {
   const shardPrimaries = `${shards},rs_state="1"`;
   const userData = `${shardPrimaries},database!~"${anyOf(SYSTEM_DATABASES)}"`;
   const routerConnections = `mongodb_connections{${scope},cl_role="mongos",state="current"}`;
+  // Not opcounters, which also count a shard's own writes, such as the profiler's.
+  const commandRate = (commands: string[]) =>
+    `sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(${commands.join('|')})_total",${shards}}[1h]))`;
+  // Every member, since only the donor's counter moves, merged across the rs_state series a failover
+  // splits: increase() can take a new series' first value as growth.
+  const migrations = (outcome: 'Committed' | 'Aborted') =>
+    `sum(increase((max by (service_id) (mongodb_ss_shardingStatistics_countDonorMoveChunk${outcome}{${shards}}))[24h:5m]))`;
   return {
     dataSize: `sum by (replication_set) (mongodb_dbstats_dataSize{${userData}})`,
     indexSize: `sum by (replication_set) (mongodb_dbstats_indexSize{${userData}})`,
-    writes: `sum by (replication_set) (rate(mongodb_op_counters_total{${shards},type=~"${anyOf(WRITE_OPS)}"}[1h]))`,
-    reads: `sum by (replication_set) (rate(mongodb_op_counters_total{${shards},type=~"${anyOf(READ_OPS)}"}[1h]))`,
+    writes: commandRate(WRITE_COMMANDS),
+    reads: commandRate(READ_COMMANDS),
     routerPeak: `max by (service_id) (max_over_time(${routerConnections}[24h]))`,
     // VictoriaMetrics' tmax_over_time: when, in epoch seconds, the series peaked.
     routerPeakAt: `max by (service_id) (tmax_over_time(${routerConnections}[24h]))`,
-    // Every member, not just the primary: only the donor's counter moves, and a failover splits rs_state's series.
-    migrationsCommitted: `sum(increase(mongodb_ss_shardingStatistics_countDonorMoveChunkCommitted{${shards}}[24h]))`,
-    migrationsAborted: `sum(increase(mongodb_ss_shardingStatistics_countDonorMoveChunkAborted{${shards}}[24h]))`,
+    migrationsCommitted: migrations('Committed'),
+    migrationsAborted: migrations('Aborted'),
   };
 };
 
-/** Client reads and writes through the routers, and the slowest data member's write latency. */
+/** Client reads and writes through the routers, and the slowest data member's write latency; each only with members to read. */
 export const shardedWorkloadQueries = (
   routerIds: string[],
   dataMemberIds: string[],
@@ -158,10 +171,14 @@ export const shardedWorkloadQueries = (
   const routers = serviceScope(routerIds);
   const window = `${windowSeconds}s`;
   return {
-    reads: `sum(rate(mongodb_op_counters_total{${routers},type=~"${anyOf(READ_OPS)}"}[${window}]))`,
-    writes: `sum(rate(mongodb_op_counters_total{${routers},type=~"${anyOf(WRITE_OPS)}"}[${window}]))`,
-    // opLatencies carries no cl_role, and a router's latency is the whole round trip.
-    writeLatency: opLatency(serviceScope(dataMemberIds), 'writes', window),
+    ...(routerIds.length > 0 && {
+      reads: `sum(rate(mongodb_op_counters_total{${routers},type=~"${anyOf(READ_OPS)}"}[${window}]))`,
+      writes: `sum(rate(mongodb_op_counters_total{${routers},type=~"${anyOf(WRITE_OPS)}"}[${window}]))`,
+    }),
+    ...(dataMemberIds.length > 0 && {
+      // opLatencies carries no cl_role, and a router's latency is the whole round trip.
+      writeLatency: opLatency(serviceScope(dataMemberIds), 'writes', window),
+    }),
   };
 };
 
@@ -390,7 +407,6 @@ export const toShardedMetrics = (results: ShardedResults): ShardedMetrics => {
     migrationsCommitted: only(results.migrationsCommitted),
     migrationsAborted: only(results.migrationsAborted),
     balancerEnabled: flag(results.balancerEnabled),
-    balancerRunning: flag(results.balancerRunning),
     flowControlLagged: flag(results.flowControl),
   };
 };

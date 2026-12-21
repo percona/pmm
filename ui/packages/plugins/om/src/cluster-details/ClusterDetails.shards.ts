@@ -18,6 +18,7 @@
 import type { OmClusterRow } from '../types';
 import {
   HOT_SHARD_MIN_EXCESS,
+  HOT_SHARD_MIN_RATE,
   HOT_SHARD_RATIO,
 } from './ClusterDetails.constants';
 import type { ShardMetrics } from './ClusterDetails.types';
@@ -77,6 +78,9 @@ const leadingShares = (loads: Record<ShardLoad, ShardShare[]>) =>
     ])
   ) as Record<ShardLoad, number>;
 
+const totalRate = (readings: ShardShare[]) =>
+  readings.reduce((sum, { value }) => sum + (value ?? 0), 0);
+
 const excess = (row: ShardBalanceRow, load: ShardLoad) =>
   (row[load].share ?? 0) - (row.size.share ?? 0);
 
@@ -94,6 +98,9 @@ export const shardBalanceRows = (
   const writes = shares(readings.map((reading) => reading?.writesPerSecond));
   const reads = shares(readings.map((reading) => reading?.readsPerSecond));
   const leading = leadingShares({ writes, reads });
+  const loads = (['writes', 'reads'] as const).filter(
+    (load) => totalRate({ writes, reads }[load]) >= HOT_SHARD_MIN_RATE
+  );
   return names.map((name, index) => {
     const row: ShardBalanceRow = {
       name,
@@ -103,7 +110,7 @@ export const shardBalanceRows = (
       hot: [],
     };
     // Untargeted reads reach every shard alike, so a small shard can pass the ratio without leading.
-    row.hot = (['writes', 'reads'] as const)
+    row.hot = loads
       .filter(
         (load) =>
           row[load].share === leading[load] &&

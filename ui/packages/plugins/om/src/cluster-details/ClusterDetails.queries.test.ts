@@ -322,16 +322,22 @@ describe('sharded queries', () => {
     }
   });
 
-  it('counts written documents and client queries per shard over the last hour', () => {
+  it('counts each shard’s client commands over the last hour, not its own operations', () => {
     const { writes, reads } = shardedQueries(['s1']);
-    expect(writes).toContain('type=~"insert|update|delete"}[1h]');
-    expect(reads).toContain('type=~"query"}[1h]');
+    expect(writes).toBe(
+      'sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(insert|update|delete|findAndModify|bulkWrite)_total",service_id=~"s1",cl_role="shardsvr"}[1h]))'
+    );
+    expect(reads).toBe(
+      'sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(find)_total",service_id=~"s1",cl_role="shardsvr"}[1h]))'
+    );
   });
 
   it('counts migrations on every shard member, so a failover splits no count', () => {
     const { migrationsCommitted, migrationsAborted } = shardedQueries(['s1']);
     for (const expr of [migrationsCommitted, migrationsAborted]) {
-      expect(expr).toContain('cl_role="shardsvr"}[24h]');
+      expect(expr).toMatch(
+        /^sum\(increase\(\(max by \(service_id\) \(.+cl_role="shardsvr"}\)\)\[24h:5m]\)\)$/
+      );
       expect(expr).not.toContain('rs_state');
     }
   });
@@ -357,6 +363,16 @@ describe('sharded queries', () => {
       'service_id=~"d1|d2",op_type="writes"}[180s]'
     );
     expect(writeLatency).not.toContain('r1');
+  });
+
+  it('leaves out the routers’ or the data members’ readings when there are none', () => {
+    expect(Object.keys(shardedWorkloadQueries([], ['d1'], 180))).toEqual([
+      'writeLatency',
+    ]);
+    expect(Object.keys(shardedWorkloadQueries(['r1'], [], 180))).toEqual([
+      'reads',
+      'writes',
+    ]);
   });
 });
 
@@ -417,14 +433,12 @@ describe('toShardedMetrics', () => {
     expect(
       toShardedMetrics({
         balancerEnabled: [series(1)],
-        balancerRunning: [series(0)],
         migrationsCommitted: [series(17)],
         migrationsAborted: [series(1)],
         flowControl: [series(0)],
       })
     ).toMatchObject({
       balancerEnabled: true,
-      balancerRunning: false,
       migrationsCommitted: 17,
       migrationsAborted: 1,
       flowControlLagged: false,

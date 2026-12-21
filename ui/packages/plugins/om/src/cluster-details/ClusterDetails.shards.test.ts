@@ -93,6 +93,22 @@ describe('shardBalanceRows', () => {
     expect(hotKey.map((row) => row.hot)).toEqual([[], ['writes'], []]);
   });
 
+  it('flags nothing while the shards together take under 10 commands per second', () => {
+    const load = (writes: number, reads: number) =>
+      shardBalanceRows(sharded, {
+        'rs-a': {
+          sizeBytes: 100,
+          writesPerSecond: writes,
+          readsPerSecond: reads,
+        },
+        'rs-b': { sizeBytes: 300, writesPerSecond: 0, readsPerSecond: 0 },
+      })[0];
+
+    expect(load(9.9, 0.3).hot).toEqual([]);
+    expect(load(10, 0.3).hot).toEqual(['writes']);
+    expect(load(0.3, 10).hot).toEqual(['reads']);
+  });
+
   it('orders a shard’s hot loads by how far they exceed its data share', () => {
     const [row] = shardBalanceRows(sharded, {
       'rs-a': { sizeBytes: 100, writesPerSecond: 60, readsPerSecond: 90 },

@@ -180,7 +180,6 @@ const shardedReadings = (): ShardedMetrics => ({
   migrationsCommitted: 17,
   migrationsAborted: 1,
   balancerEnabled: true,
-  balancerRunning: false,
   flowControlLagged: false,
 });
 
@@ -1226,6 +1225,18 @@ describe('ClusterDetailsPage', () => {
   });
 
   describe('sharded sections', () => {
+    it('tints the cells of a down member, whose row peak-ui paints over', () => {
+      withShardMember('SERVICE_STATUS_DOWN');
+      renderPage('sharded-id');
+      const cellColor = (host: string) =>
+        getComputedStyle(
+          screen.getByRole('link', { name: host }).closest('td') as HTMLElement
+        ).backgroundColor;
+
+      expect(cellColor('host-a1:27018')).toMatch(/^rgba\(.+, 0\.08\)$/);
+      expect(cellColor('host-b1:27018')).not.toMatch(/0\.08\)$/);
+    });
+
     it('heads each shard group with its size, its down members and a link to its replica set', () => {
       withShardMember('SERVICE_STATUS_DOWN');
       withSharded(shardedReadings());
@@ -1300,8 +1311,7 @@ describe('ClusterDetailsPage', () => {
         'rs-a serves 90% of writes with 25% of the data: check its shard key ranges for hot keys.'
       );
       expect(balance.getByText('17 ok · 1 failed')).toBeInTheDocument();
-      expect(balance.getByText('Enabled')).toBeInTheDocument();
-      expect(balance.getByText('idle')).toBeInTheDocument();
+      expect(tile('Balancer').textContent).toBe('BalancerEnabled');
     });
 
     it('says no chunks moved, rather than a count of zero', () => {

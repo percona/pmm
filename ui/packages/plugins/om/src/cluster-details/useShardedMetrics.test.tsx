@@ -125,14 +125,25 @@ describe('useShardedMetrics', () => {
 });
 
 describe('useShardedWorkload', () => {
-  it('has no operations to chart when no router is monitored, rather than loading forever', async () => {
-    const noRouters = shardedCluster({
-      services: shardedCluster().services.filter(
-        (member) => member.process_role !== 'PROCESS_ROLE_MONGOS'
-      ),
-    });
+  const point = { timestamp: 1000, value: 9000 };
+  const withRoles = (keep: (isRouter: boolean) => boolean) =>
+    row(
+      shardedCluster({
+        services: shardedCluster().services.filter((member) =>
+          keep(member.process_role === 'PROCESS_ROLE_MONGOS')
+        ),
+      })
+    );
 
-    const cluster = row(noRouters);
+  beforeEach(() => {
+    queryRange.mockReset();
+  });
+
+  it('charts the data members’ write latency when no router is monitored', async () => {
+    queryRange.mockResolvedValue({
+      writeLatency: [{ labels: {}, points: [point] }],
+    });
+    const cluster = withRoles((isRouter) => !isRouter);
     const { result } = renderHook(() => useShardedWorkload(cluster, '6h'), {
       wrapper,
     });
@@ -141,8 +152,34 @@ describe('useShardedWorkload', () => {
     expect(result.current.data).toEqual({
       readsPerSecond: [],
       writesPerSecond: [],
-      writeLatencyMs: [],
+      writeLatencyMs: [{ timestamp: 1000, value: 9 }],
     });
+    expect(Object.keys(queryRange.mock.calls[0][1])).toEqual(['writeLatency']);
+  });
+
+  it('charts the routers’ operations when no data member is monitored', async () => {
+    queryRange.mockResolvedValue({ reads: [{ labels: {}, points: [point] }] });
+    const cluster = withRoles((isRouter) => isRouter);
+    const { result } = renderHook(() => useShardedWorkload(cluster, '6h'), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.data?.readsPerSecond).toEqual([point]);
+    expect(Object.keys(queryRange.mock.calls[0][1])).toEqual([
+      'reads',
+      'writes',
+    ]);
+  });
+
+  it('has nothing to chart without members, rather than loading forever', async () => {
+    const cluster = withRoles(() => false);
+    const { result } = renderHook(() => useShardedWorkload(cluster, '6h'), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.data).toBeUndefined();
     expect(queryRange).not.toHaveBeenCalled();
   });
 });

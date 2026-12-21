@@ -177,10 +177,6 @@ export const ShardBalance = ({
                 ? copy.enabled
                 : copy.disabled
           }
-          details={[
-            data?.balancerRunning !== undefined &&
-              (data.balancerRunning ? copy.running : copy.idle),
-          ]}
         />
       </Box>
     </Paper>

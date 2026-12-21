@@ -232,8 +232,9 @@ export const Messages = {
     },
     tooltips: {
       size: 'Data and indexes on the primary, system databases excluded',
-      writes: 'Documents inserted, updated and deleted per second',
-      reads: 'Client queries per second',
+      writes:
+        'Client write commands per second; one command can write many documents',
+      reads: 'Client find commands per second',
     },
     hot: (load: string) =>
       `Takes the most ${load}, far more than its share of the data`,
@@ -254,8 +255,6 @@ export const Messages = {
     balancer: 'Balancer',
     enabled: 'Enabled',
     disabled: 'Disabled',
-    running: 'migrating chunks now',
-    idle: 'idle',
     empty: 'This cluster has no shards in the current snapshot.',
   },
   shardedWorkload: {

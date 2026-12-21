@@ -21,7 +21,7 @@ export const ExtensionsAuthProvider: FC<PropsWithChildren> = ({ children }) => {
   const session = useMemo<AuthSession>(
     () => ({
       isAdmin: Boolean(user?.isPMMAdmin),
-      isEditor: Boolean(user?.isEditor),
+      isEditor: Boolean(user?.isEditor || user?.isPMMAdmin),
     }),
     [user?.isPMMAdmin, user?.isEditor]
   );

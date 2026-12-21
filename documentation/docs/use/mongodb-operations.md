@@ -305,7 +305,7 @@ PMM doesn't count slow operations in metrics, so **Slow ops > 100 ms** shows **N
 
 For a sharded cluster, the page shows the following sections instead of **Workload and read routing**:
 
-- **Shard balance**: each shard's size of data and indexes, writes per second, and reads per second over the last hour, each with its share of the cluster. A flame marks a shard that takes the largest share of writes or reads, at least 1.5 times and 15 percentage points more than its share of the data, and a line below the table names the hottest one. The section also shows chunk migrations in the last 24 hours and whether the balancer is enabled and migrating chunks.
+- **Shard balance**: each shard's size of data and indexes, and its write and read commands per second over the last hour, each with its share of the cluster. A command that writes many documents counts once. A flame marks a shard that takes the largest share of writes or reads, at least 1.5 times and 15 percentage points more than its share of the data, and a line below the table names the hottest one. No shard is marked while the cluster takes fewer than 10 such commands per second. The section also shows chunk migrations in the last 24 hours and whether the balancer is enabled.
 - **Workload**: client reads and writes per second through the `mongos` routers, and the write latency of the slowest member against a 30 ms threshold, over the last 1, 6 or 24 hours. It also names the query with the most load in the last hour, by collection and operation, and its share of the cluster's load. To open QAN for the cluster's members, click **Analyze in Query Analytics (QAN)**.
 
 ### Review events

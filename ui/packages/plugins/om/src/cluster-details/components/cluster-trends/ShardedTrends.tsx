@@ -24,7 +24,10 @@ import { OplogVsLag } from '../oplog-vs-lag';
 import { ShardBalance } from '../shard-balance';
 import { ShardedWorkload } from '../sharded-workload';
 
-/** Shard balance beside the routers' workload, then the 7-day oplog and lag history. */
+/** The narrowest card that fits the Shard balance columns with an 11-character shard name. */
+const MIN_CARD_PX = 608;
+
+/** Shard balance beside the routers' workload where both fit, then the 7-day oplog and lag history. */
 export const ShardedTrends = ({
   cluster,
   sharded,
@@ -39,7 +42,7 @@ export const ShardedTrends = ({
         sx={{
           display: 'grid',
           gap: 3,
-          gridTemplateColumns: { xs: '1fr', xl: 'repeat(2, minmax(0, 1fr))' },
+          gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${MIN_CARD_PX}px), 1fr))`,
           alignItems: 'stretch',
         }}
       >

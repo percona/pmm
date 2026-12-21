@@ -68,9 +68,9 @@ export interface ClusterMetrics {
 export interface ShardMetrics {
   /** Data and indexes on the primary, system databases excluded. */
   sizeBytes?: number;
-  /** Documents written per second over the last hour. */
+  /** Client write commands per second over the last hour. */
   writesPerSecond?: number;
-  /** Client queries per second over the last hour. */
+  /** Client find commands per second over the last hour. */
   readsPerSecond?: number;
   /** How far the newest majority-committed write trails the newest write on the primary. */
   majorityLagMs?: number;
@@ -88,7 +88,6 @@ export interface ShardedMetrics {
   migrationsCommitted?: number;
   migrationsAborted?: number;
   balancerEnabled?: boolean;
-  balancerRunning?: boolean;
   flowControlLagged?: boolean;
 }
 

@@ -42,15 +42,8 @@ import {
   toShardedMetrics,
   toShardedWorkload,
 } from './ClusterDetails.queries';
-import type { ShardedWorkload } from './ClusterDetails.types';
 import { memberServiceIds } from './ClusterDetails.utils';
 import { metricsState, useMetricsScope } from './useMetricsScope';
-
-const NO_WORKLOAD: ShardedWorkload = {
-  readsPerSecond: [],
-  writesPerSecond: [],
-  writeLatencyMs: [],
-};
 
 /** The shards', routers' and balancer's readings; idle for other cluster types. */
 export const useShardedMetrics = (cluster: OmClusterRow) => {
@@ -132,17 +125,12 @@ export const useShardedWorkload = (
           { from: `now-${rangeSeconds}s`, stepSeconds }
         )
       ),
-    enabled: enabled && routerIds.length > 0 && dataMemberIds.length > 0,
+    enabled,
     staleTime: refreshMs,
     refetchInterval: refreshMs,
   });
-  // Without monitored routers there are no client operations to read, rather than a read still running.
-  const noRouters = routerIds.length === 0;
   return {
-    ...metricsState(scope, {
-      data: noRouters ? NO_WORKLOAD : query.data,
-      error: query.error,
-    }),
+    ...metricsState(scope, query),
     fetchedAt: query.dataUpdatedAt || Date.now(),
     rangeMs: rangeSeconds * 1000,
     stepMs: stepSeconds * 1000,

@@ -162,14 +162,17 @@ export const MembersTable = ({
           renderRowActions={({ row }) =>
             row.getIsGrouped() ? null : <MemberActions member={row.original} />
           }
+          // On the cells: peak-ui gives every row an !important background.
           muiTableBodyRowProps={({ row }) =>
             row.getIsGrouped()
-              ? { sx: { backgroundColor: 'action.hover' } }
+              ? { sx: { '& > td': { backgroundColor: 'action.hover' } } }
               : grouped && row.original.status === 'SERVICE_STATUS_DOWN'
                 ? {
                     sx: {
-                      backgroundColor: (theme) =>
-                        alpha(theme.palette.error.main, 0.08),
+                      '& > td': {
+                        backgroundColor: (theme) =>
+                          alpha(theme.palette.error.main, 0.08),
+                      },
                     },
                   }
                 : {}

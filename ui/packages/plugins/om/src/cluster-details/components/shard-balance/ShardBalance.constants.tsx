@@ -43,7 +43,7 @@ export interface ShardTableRow extends ShardBalanceRow {
   status: MetricsStatus;
 }
 
-/** A reading's bar, filled to its share across the shards, with the value and share beside it. */
+/** A reading's bar, filled to its share, and its value beside it, or below it in a narrow column. */
 const ShareCell = ({
   reading,
   format,
@@ -65,15 +65,17 @@ const ShareCell = ({
   return (
     <Box
       sx={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(24px, 1fr) auto',
-        gap: 1,
+        display: 'flex',
+        flexWrap: 'wrap',
+        columnGap: 1,
+        rowGap: 0.5,
         alignItems: 'center',
         width: '100%',
       }}
     >
       <Box
         sx={{
+          flex: '1 1 48px',
           height: 10,
           borderRadius: 0.5,
           bgcolor: 'action.selected',
@@ -102,6 +104,9 @@ const ShareCell = ({
   );
 };
 
+/** Fits a value and its share, such as 967.7/s (100%), on one line. */
+const SHARE_COLUMN_PX = 135;
+
 const shareColumn = (
   id: 'size' | ShardLoad,
   header: string,
@@ -113,7 +118,7 @@ const shareColumn = (
   id,
   header,
   Header: withTooltip(header, tooltip),
-  size: 200,
+  size: SHARE_COLUMN_PX,
   grow: true,
   sortUndefined: 'last',
   Cell: ({ row: { original } }) => (

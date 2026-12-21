@@ -93,6 +93,8 @@ export const SHARDED_REFRESH_MS = 60_000;
 export const HOT_SHARD_RATIO = 1.5;
 /** …and at least this far above it, so that small shards don't trip the ratio alone. */
 export const HOT_SHARD_MIN_EXCESS = 0.15;
+/** Commands per second across the shards below which a load is too small to call a shard hot. */
+export const HOT_SHARD_MIN_RATE = 10;
 
 export const WRITE_LATENCY_THRESHOLD_MS = 30;
 
