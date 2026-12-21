@@ -98,7 +98,7 @@ Query Analytics data reaches PMM later than metrics, which affects how these ale
 
 - Each evaluation reads the last 5 minutes of Query Analytics data. The data arrives in one-minute buckets, about one to two minutes late, so these alerts fire and resolve a few minutes later than server and database health alerts.
 - A single slow query keeps the alert active until the slow query leaves the 5-minute window.
-- If ClickHouse is unavailable, the **PMM ClickHouse is down** alert fires. Rules based on Query Analytics data [keep their last state](#when-a-rule-cant-be-evaluated).
+- If ClickHouse is unavailable, the **PMM ClickHouse is down** alert fires. Rules based on Query Analytics data [keep their last state](#when-a-rule-cant-be-evaluated), except older rules that use **Alerting** for execution errors, which fire.
 
 ### Filter and route query performance alerts
 
