@@ -5,8 +5,10 @@ machine with one script. It is a prototype build based on PMM 3.11, not a PMM re
 
 ## Quick start
 
-You need Docker or Podman (rootless works), `curl`, `openssl`, and port 443 free. The script uses Docker when
-your user can talk to its daemon, else Podman, else Docker through `sudo`; set `DOCKER=podman` (or `docker`) to choose.
+You need an x86-64 (amd64) Linux machine, Docker or Podman (rootless works), `curl`, `openssl`, and port 443 free.
+The prototype's PMM Server and Client images are built for amd64 only, so they do not run natively on ARM hosts.
+The script uses Docker when your user can talk to its daemon, else Podman, else Docker through `sudo`; set
+`DOCKER=podman` (or `docker`) to choose.
 
 ```bash
 mkdir -p ~/pmm-assistant && cd ~/pmm-assistant
@@ -30,6 +32,30 @@ MODEL_NAME=claude-sonnet LITELLM_MODEL=anthropic/claude-sonnet-5-5 LLM_API_KEY=<
 `echo net.ipv4.ip_unprivileged_port_start=443 | sudo tee /etc/sysctl.d/99-pmm.conf && sudo sysctl -p /etc/sysctl.d/99-pmm.conf`.
 Without `sudo`, use another port: `PMM_HTTPS_PORT=8443 bash install.sh`. Rootless containers start again after a
 reboot only with `loginctl enable-linger $USER` and `systemctl --user enable podman-restart.service`.
+
+### Use a local or self-hosted model
+
+Any model server with an OpenAI-compatible API works (LM Studio, oMLX, vLLM, llama.cpp, a LiteLLM proxy), if the
+model supports tool calling. Add it in **Models & Keys** like this:
+
+| Field | Value |
+|---|---|
+| Name | any name of letters, digits, `.`, `-` and `_`, such as `qwen-local` |
+| LiteLLM model | `openai/` followed by the server's model id, as `/v1/models` lists it: `openai/qwen/qwen3.6-35b-a3b` |
+| API base (endpoint) | the server's `/v1` URL, such as `https://my-llm-host/v1` |
+| API key | any text, such as `none`, when the server needs no key: HolmesGPT refuses an `openai/` model without one (`requires the following environment variables: ['OPENAI_API_KEY']`) |
+| Extra params (YAML) | the context size the server loads the model with: `custom_args:` and, on the next line, `  max_context_size: 131072` |
+
+- The `openai/` prefix tells LiteLLM which API to speak; it is removed before the request, so the model id itself can
+  contain `/`. Without it, a chat fails with `LLM Provider NOT provided`.
+- Without `max_context_size`, HolmesGPT assumes 200,000 tokens for a model it does not know and does not shorten the
+  conversation before the model's real limit. A question that needs no tools already sends about 16k tokens in Fast
+  mode and 19k in Investigation mode (measured with a Qwen model), and tool output grows each step of an answer, so
+  load the model with a large context: the Qwen 35B runs in testing used 262k.
+- The model server must have the model loaded, or load it on request: LM Studio otherwise answers `No models loaded`.
+  HolmesGPT must reach the API base from its container.
+- Local models have no price in LiteLLM's cost table, so **AI usage** shows their cost as 0.
+- Ollama's native API works too: `ollama_chat/<model>` with API base `http://host:11434` and no API key.
 
 ### Already running a PMM Server on that machine?
 
@@ -160,9 +186,9 @@ Defaults are in [`.env.example`](.env.example); override them in `./.env` or on 
 - **`PMM_ADMIN_PASSWORD`**, **`PMM_CALLBACK_URL`**, **`HOLMES_CONFIG_DIR`**, **`PMM_LOCAL`** — see `.env.example`.
 - **`MODEL_NAME` / `LITELLM_MODEL` / `LLM_API_KEY`** — all three or none.
 - **`FAST_MODEL_NAME` / `FAST_LITELLM_MODEL`** (+ optional `FAST_LLM_API_KEY`) — a cheaper model for Fast chat,
-  the default mode; `MODEL_NAME` then runs Investigation mode only. Every request carries about 23k tokens
-  of tool definitions and instructions, so the per-token price of the Fast model sets the cost of a simple
-  question.
+  the default mode; `MODEL_NAME` then runs Investigation mode only. Every request carries about 16k tokens
+  of tool definitions and instructions (19k in Investigation mode), so the per-token price of the Fast model
+  sets the cost of a simple question.
 
 ## What is shared
 

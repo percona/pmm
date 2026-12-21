@@ -2,7 +2,7 @@
 
 The PMM Assistant integrates [HolmesGPT](https://holmesgpt.dev) with PMM to provide AI-assisted database reliability analysis, chat, and alert investigation.
 
-This branch targets **HolmesGPT 0.22+**: PMM uses **`POST /api/chat` only** (no `/api/investigate`), and tunes behaviour via **`behavior_controls`** in settings.
+This branch targets **HolmesGPT 0.36.0+** (`dev/adre/deploy/install.sh` installs 0.45.0): PMM uses **`POST /api/chat` only** (no `/api/investigate`), and tunes behaviour via **`behavior_controls`** in settings.
 
 ## Prerequisites
 
