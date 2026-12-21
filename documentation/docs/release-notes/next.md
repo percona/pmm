@@ -24,6 +24,8 @@ The datasets list shows each dataset's status, services and time window, and say
 
 ## 📈 Improvements
 
+- [PMM-11662](https://perconadev.atlassian.net/browse/PMM-11662): Nodes now have an environment, like services. Set it when you register the node with `--environment`, and change it, together with the other labels of a registered node, with [`pmm-admin update node`](../use/commands/pmm-admin/update.md#update-a-node). Services that don't set their own environment take the environment of their node. Before, you had to register the node again, which removed its services.
+- [PMM-617](https://perconadev.atlassian.net/browse/PMM-617): You can now [rename a node](../use/commands/pmm-admin/update.md#rename-a-node) with `pmm-admin update node --new-node-name`. The node keeps its ID, agents, services, and history. Before, you had to register the node again under the new name, which removed its services.
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 
 ## ✅ Fixed issues
