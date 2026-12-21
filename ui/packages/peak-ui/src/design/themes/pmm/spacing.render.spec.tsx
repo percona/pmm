@@ -87,6 +87,23 @@ describe('pmm theme spacing', () => {
     expect(style.paddingBottom).toBe(padding);
   });
 
+  it('keeps a selected chip inside a 40px autocomplete field', () => {
+    renderInPmm(
+      <Autocomplete
+        multiple
+        options={['mysql-1']}
+        value={['mysql-1']}
+        renderInput={(params) => <TextField {...params} label="Services" />}
+      />
+    );
+    const chip = getComputedStyle(
+      screen.getByText('mysql-1').closest('.MuiAutocomplete-tag')!
+    );
+
+    expect(chip.marginTop).toBe('2px');
+    expect(chip.marginBottom).toBe('2px');
+  });
+
   it('sets tabs at 40px', () => {
     const { container } = renderInPmm(
       <Tabs value={0}>

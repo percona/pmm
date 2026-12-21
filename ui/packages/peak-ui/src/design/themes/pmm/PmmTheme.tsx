@@ -185,6 +185,8 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
               paddingBottom: 3,
             },
           },
+          // A 32px chip with MUI's 3px margins would make the field 42px.
+          tag: { marginTop: 2, marginBottom: 2 },
         },
       },
       MuiMenuItem: {
