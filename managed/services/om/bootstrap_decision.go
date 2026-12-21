@@ -146,7 +146,7 @@ func rolledBackReason(run extensionsBootstrapRun) string {
 	}
 	if !runExhaustedRetries(run) {
 		if _, planned := runStep(run, initiateReplicaSetStep); !planned {
-			return "PMM cancelled the run: " + olderPlanReason + "; " + outcome
+			return "the run was cancelled; " + olderPlanReason + "; " + outcome
 		}
 		return "an operator requested cancellation; " + outcome
 	}

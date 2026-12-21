@@ -445,10 +445,10 @@ func TestRolledBackReason(t *testing.T) {
 			rolledBackReason(cancelled(initiateReplicaSetStep)))
 	})
 
-	t.Run("credits PMM with cancelling a run an older om_bootstrap planned", func(t *testing.T) {
+	t.Run("names no one as cancelling a run an older om_bootstrap planned", func(t *testing.T) {
 		t.Parallel()
 
-		assert.Equal(t, "PMM cancelled the run: an om_bootstrap app older than this PMM planned it without "+
+		assert.Equal(t, "the run was cancelled; an om_bootstrap app older than this PMM planned it without "+
 			"initiate_replica_set; every host was rolled back", rolledBackReason(cancelled("rs_initiate")))
 	})
 }
