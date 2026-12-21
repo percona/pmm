@@ -259,7 +259,7 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 	}
 }
 
-// dispatchHost dispatches stepName on host, and reports whether it cancelled the run instead.
+// dispatchHost dispatches stepName on host, and reports whether it asked PMM Extensions to cancel the run instead.
 func (s *Service) dispatchHost(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) bool {
 	params, err := s.paramsForStep(ctx, run, stepName)
 	if secretGone(err) {
