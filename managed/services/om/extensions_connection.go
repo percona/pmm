@@ -33,8 +33,8 @@ import (
 const (
 	defaultExtensionsAddress    = "pmm-extensions:9000"
 	defaultExtensionsSecretsDir = "/srv/extensions"
-	// The side-car derives EXTENSIONS_INTERNAL_TOKEN as an HMAC of its SECRET_KEY under this label.
-	internalTokenLabel = "extensions-internal-token"
+	// The side-car derives EXTENSIONS_PMM_SERVER_TOKEN, the token it admits from PMM, as an HMAC of its SECRET_KEY under this label.
+	pmmServerTokenLabel = "extensions-pmm-server-token"
 )
 
 // ResolveExtensions returns the PMM Extensions URL and bearer token. With neither PMM_EXTENSIONS_URL nor
@@ -57,7 +57,7 @@ func ResolveExtensions(extensionsURL, token string, l *logrus.Entry) (string, st
 		return extensionsURL, token
 	}
 	keyPath := filepath.Join(cmp.Or(os.Getenv("PMM_DEV_EXTENSIONS_SECRETS_DIR"), defaultExtensionsSecretsDir), "SECRET_KEY")
-	token, err := deriveInternalToken(keyPath)
+	token, err := derivePMMServerToken(keyPath)
 	if err != nil {
 		l.Warnf("Cannot derive the PMM Extensions token, set PMM_EXTENSIONS_TOKEN: %s", err)
 		return extensionsURL, ""
@@ -66,7 +66,7 @@ func ResolveExtensions(extensionsURL, token string, l *logrus.Entry) (string, st
 	return extensionsURL, token
 }
 
-func deriveInternalToken(keyPath string) (string, error) {
+func derivePMMServerToken(keyPath string) (string, error) {
 	key, err := os.ReadFile(keyPath) //nolint:gosec
 	if err != nil {
 		return "", err
@@ -76,6 +76,6 @@ func deriveInternalToken(keyPath string) (string, error) {
 		return "", fmt.Errorf("%s is empty", keyPath)
 	}
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(internalTokenLabel))
+	mac.Write([]byte(pmmServerTokenLabel))
 	return hex.EncodeToString(mac.Sum(nil)), nil
 }

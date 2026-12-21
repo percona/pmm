@@ -68,7 +68,7 @@ func TestCallerCredentialIsForwarded(t *testing.T) {
 		authorization string
 	}{
 		{
-			name:          "service work uses the shared token",
+			name:          "service work uses PMM's own token",
 			service:       true,
 			authorization: "Bearer test-token",
 		},
@@ -148,7 +148,7 @@ func TestCallerWithoutUsableCredentialIsRefused(t *testing.T) {
 			require.Error(t, err)
 			assert.Equal(t, codes.Unauthenticated, status.Code(err))
 			assert.Equal(t, tc.message, status.Convert(err).Message())
-			assert.Empty(t, stub.calls, "nothing may reach PMM Extensions, least of all with the shared token")
+			assert.Empty(t, stub.calls, "nothing may reach PMM Extensions, least of all with PMM's own token")
 		})
 	}
 }
@@ -283,7 +283,7 @@ func TestSessionExchange(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Equal(t, codes.Unauthenticated, status.Code(err))
-		assert.Empty(t, stub.calls, "a refused exchange must not fall back to the shared token")
+		assert.Empty(t, stub.calls, "a refused exchange must not fall back to PMM's own token")
 	})
 }
 
@@ -314,7 +314,7 @@ func TestRefusalOfTheCaller(t *testing.T) {
 		})
 	}
 
-	t.Run("a rejected shared token stays PMM's own failure", func(t *testing.T) {
+	t.Run("a rejected PMM token stays PMM's own failure", func(t *testing.T) {
 		t.Parallel()
 
 		stub := newHostsStub(t, http.StatusForbidden, http.StatusOK)
@@ -326,10 +326,10 @@ func TestRefusalOfTheCaller(t *testing.T) {
 	})
 }
 
-func TestInventoryEnabledSyncUsesTheSharedTokenInsideARequest(t *testing.T) {
+func TestInventoryEnabledSyncUsesPMMTokenInsideARequest(t *testing.T) {
 	t.Parallel()
 
-	// A ChangeSettings request carries an admin's credential, but the ENABLED route admits only the shared token.
+	// A ChangeSettings request carries an admin's credential, but the ENABLED route admits only PMM's own token.
 	stub := newSEPStub(t, http.StatusOK, `{}`)
 
 	svc := stub.service(t)

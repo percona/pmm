@@ -33,8 +33,8 @@ import (
 
 const (
 	testSecretKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
-	// What the side-car's Settings.derive_internal_token returns for testSecretKey.
-	testInternalToken = "6bf9f1933df380ff0f8666dbfcc1bab90b269098c5fdb3046ac786c7afb5effa"
+	// The side-car's EXTENSIONS_PMM_SERVER_TOKEN for testSecretKey, pinned on both sides.
+	testPMMServerToken = "3072e94192f8596d894f6aeb1a9c5486eba59b6435452f7be789b57b1768458f"
 )
 
 func writeSecretKey(t *testing.T, dir, content string) string {
@@ -45,28 +45,28 @@ func writeSecretKey(t *testing.T, dir, content string) string {
 	return path
 }
 
-func TestDeriveInternalToken(t *testing.T) {
+func TestDerivePMMServerToken(t *testing.T) {
 	t.Parallel()
 
 	t.Run("matches the side-car, ignoring surrounding whitespace", func(t *testing.T) {
 		t.Parallel()
 
-		token, err := deriveInternalToken(writeSecretKey(t, t.TempDir(), testSecretKey+"\n"))
+		token, err := derivePMMServerToken(writeSecretKey(t, t.TempDir(), testSecretKey+"\n"))
 		require.NoError(t, err)
-		assert.Equal(t, testInternalToken, token)
+		assert.Equal(t, testPMMServerToken, token)
 	})
 
 	t.Run("blank key", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := deriveInternalToken(writeSecretKey(t, t.TempDir(), " \n"))
+		_, err := derivePMMServerToken(writeSecretKey(t, t.TempDir(), " \n"))
 		require.ErrorContains(t, err, "is empty")
 	})
 
 	t.Run("missing key", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := deriveInternalToken(filepath.Join(t.TempDir(), "absent"))
+		_, err := derivePMMServerToken(filepath.Join(t.TempDir(), "absent"))
 		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 }
@@ -90,14 +90,14 @@ func TestResolveExtensions(t *testing.T) {
 			name:      "documented deployment",
 			enabled:   true,
 			wantURL:   "http://pmm-extensions:9000",
-			wantToken: testInternalToken,
+			wantToken: testPMMServerToken,
 		},
 		{
 			name:      "custom side-car address",
 			enabled:   true,
 			address:   "extensions:9100",
 			wantURL:   "http://extensions:9100",
-			wantToken: testInternalToken,
+			wantToken: testPMMServerToken,
 		},
 		{
 			name:      "explicit values win",
@@ -194,7 +194,7 @@ func TestCheckAvailable(t *testing.T) {
 			body:  `{"detail":"Not authenticated"}`,
 			token: "test-token",
 			want:  codes.Internal,
-			text:  "PMM's token does not match EXTENSIONS_INTERNAL_TOKEN on PMM Extensions (401 Unauthorized: Not authenticated)",
+			text:  "PMM's token does not match EXTENSIONS_PMM_SERVER_TOKEN on PMM Extensions (401 Unauthorized: Not authenticated)",
 		},
 		{
 			name: "no token",
@@ -206,10 +206,10 @@ func TestCheckAvailable(t *testing.T) {
 		{
 			name:  "request refused",
 			code:  http.StatusForbidden,
-			body:  `{"detail":"Forbidden"}`,
+			body:  `{"detail":"This route takes PMM Server's token, not EXTENSIONS_INTERNAL_TOKEN: set PMM_EXTENSIONS_TOKEN on PMM Server to PMM Extensions' EXTENSIONS_PMM_SERVER_TOKEN."}`,
 			token: "test-token",
 			want:  codes.Internal,
-			text:  "PMM Extensions refused PMM's request (403 Forbidden)",
+			text:  "PMM Extensions refused PMM's request (403 Forbidden): This route takes PMM Server's token, not EXTENSIONS_INTERNAL_TOKEN: set PMM_EXTENSIONS_TOKEN on PMM Server to PMM Extensions' EXTENSIONS_PMM_SERVER_TOKEN.",
 		},
 		{
 			name:  "app not served",
