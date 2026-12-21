@@ -1,165 +1,141 @@
 # MySQL Replication Summary
 
-This dashboard shows the replication state of MySQL and MariaDB replicas, including every replication channel of a replica that uses multi-source replication.
+This dashboard shows the replication state of MySQL and MariaDB replicas, including each channel of a multi-source replica.
 
-![!image](../../images/PMM_MySQL_Replication_Summary.jpg)
+Use the filters at the top to scope the view to a specific service or replication channel.
+
+![MySQL Replication Summary dashboard](../../images/PMM_MySQL_Replication_Summary.jpg)
 
 ## Channel filter
 
-A replica that uses multi-source replication receives changes from several sources, one replication channel per source. MariaDB calls a channel a named connection. Use the **Channel** filter at the top of the dashboard to limit the [Replication channels](#replication-channels) row to the channels you select. The filter lists the channels that the selected services had in the last hour of the time range, and shows the unnamed channel of a single-source replica as **(default)**.
+Limits the [Replication channels](#replication-channels) row to the channels you select. Use this to focus on one source of a multi-source replica. An unnamed channel shows as **(default)**, and MariaDB calls channels named connections.
 
 ## IO Thread Running
 
-This metric shows if the IO Thread is running or not. It only applies to a secondary host.
+Shows whether the IO thread is running. It only applies to a replica. The IO thread connects to the source, reads its binary log events and copies them to a local file called the relay log.
 
-SQL Thread is a process that runs on a secondary host in the replication environment. It reads the events from the local relay log file and applies them to the secondary server.
+Use this to check that the replica gets changes from the source:
 
-Depending on the format of the binary log it can read query statements in plain text and re-execute them or it can read raw data and apply them to the local host.
+- **Yes**: the IO thread is connected and copying events. Nothing to do.
+- **Connecting**: the IO thread can't reach the source yet. Check the network and the replication user's credentials.
+- **No**: the IO thread stopped. To see why, check **Last IO errno** in the [Replication channels table](#replication-channels-table).
+- **No value**: the host isn't a replica.
 
-### Possible values
+The value comes from `SHOW REPLICA STATUS`. Before MySQL 8.0.22, the command is `SHOW SLAVE STATUS`.
 
-Yes
-: The thread is running and is connected to a replication primary
-
-No
-: The thread is not running because it is not launched yet or because an error has occurred connecting to the primary host
-
-Connecting
-: The thread is running but is not connected to a replication primary
-
-No value
-: The host is not configured to be a replication secondary
-
-IO Thread Running is one of the parameters that the command
-`SHOW SLAVE STATUS` returns.
-
-If the replica has several replication channels, the panel shows **No** when the IO thread of any channel is not running. The [Replication channels](#replication-channels) table shows which channel. Group Replication channels are not included.
+On a multi-source replica, the panel shows **No** when the IO thread of any channel isn't running. To find which channel, check the [Replication channels table](#replication-channels-table). Group Replication channels aren't included.
 
 ## SQL Thread Running
 
-This metric shows if the SQL thread is running or not. It only applies to a secondary host.
+Shows whether the SQL thread is running. It only applies to a replica. The SQL thread reads the events from the relay log and applies them to the replica. Depending on the binary log format, it re-executes the statements or applies the row changes.
 
-### Possible values
+Use this to check that the replica applies the changes it gets:
 
-Yes
-:   SQL Thread is running and is applying events from the relay log to the local secondary host
+- **Yes**: the SQL thread is applying events from the relay log. Nothing to do.
+- **No**: the SQL thread stopped. To see why, check **Last SQL errno** in the [Replication channels table](#replication-channels-table).
 
-No
-:   SQL Thread is not running because it is not launched yet or because of an error occurred while applying an event to the local secondary host
-
-If the replica has several replication channels, the panel shows **No** when the SQL thread of any channel is not running. The [Replication channels](#replication-channels) table shows which channel. Group Replication channels are not included.
+On a multi-source replica, the panel shows **No** when the SQL thread of any channel isn't running. To find which channel, check the [Replication channels table](#replication-channels-table). Group Replication channels aren't included.
 
 ## Replication Error No
 
-This metric shows the number of the last error in the SQL Thread encountered which caused replication to stop.
+Shows the number of the last error that stopped the SQL thread.
 
-One of the more common errors is *Error: 1022 Duplicate Key Entry*. In such a case replication is attempting to update a row that already exists on the secondary. The SQL Thread will stop replication to avoid data corruption.
+A common one is error 1062, duplicate entry: replication tries to insert a row that already exists on the replica, and the SQL thread stops to avoid data inconsistency.
 
 ## Read only
 
-This metric indicates whether the host is configured to be in *Read Only* mode or not.
+Shows whether the `read_only` variable is on for the host.
 
-### Possible values
+- **Yes**: only users with the `SUPER` or `CONNECTION_ADMIN` privilege can change data. On MariaDB, the privilege is `READ_ONLY ADMIN`. The replication threads still apply changes. Replicas usually run this way, so that no user changes data by mistake and breaks replication.
+- **No**: the host isn't read only.
 
-Yes
-:   The secondary host permits no client updates except from users who have the SUPER privilege or the REPLICATION SLAVE privilege.
+## Replication Delay
 
-    This kind of configuration is typically used for secondary hosts in a replication environment to avoid a user can inadvertently or voluntarily modify data causing inconsistencies and stopping the replication process.
+Shows the delay configured for delayed replication, `SQL_Delay`, in seconds. A delayed replica applies each transaction at least this long after the source committed it. The default is 0.
 
-No
-:    The secondary host is not configured in *Read Only* mode.
+To set the delay, stop replication, run `CHANGE REPLICATION SOURCE TO SOURCE_DELAY = N`, then start replication again. Before MySQL 8.0.23 and on MariaDB, the statement is `CHANGE MASTER TO MASTER_DELAY = N`.
 
 ## MySQL Replication Delay
 
-This metric shows the number of seconds the secondary host is delayed in replication applying events compared to when the primary host applied them, denoted by the `Seconds_Behind_Master` value, and only applies to a secondary host.
+Shows how many seconds the replica is behind the source: `Seconds_Behind_Source` minus the configured `SQL_Delay`, never below 0. Before MySQL 8.0.22, the value is `Seconds_Behind_Master`. It only applies to a replica.
 
-Since the replication process applies the data modifications on the secondary asynchronously, it could happen that the secondary replicates events after some time. The main reasons are:
+Replication applies changes on the replica asynchronously, so the replica can fall behind. The main causes are:
 
-- **Network round trip time** - high latency links will lead to non-zero replication lag values.
+- **Network round trip time**: a high-latency link always adds some lag.
+- **Single-threaded apply**: the source applies changes in parallel, but a replica channel applies them one at a time, which limits its throughput. Group commit can help, but not in every case.
+- **Many changed rows or expensive statements**: depending on the binary log format, `ROW` or `STATEMENT`, large changes or CPU-heavy statements slow the replica down.
 
-- **Single threaded nature of replication channels** - primary servers have the advantage of applying changes in parallel, whereas secondary ones are only able to apply changes in serial, thus limiting their throughput. In some cases Group Commit can help but is not always applicable.
+More CPU or faster disks reduce lag, up to a point.
 
-- **High number of changed rows or computationally expensive SQL** - depending on the replication format (`ROW` vs `STATEMENT`), significant changes to the database through high volume of rows modified, or expensive CPU will all contribute to secondary servers lagging behind the primary.
-
-Generally adding more CPU or Disk resources can alleviate replication lag issues, up to a point.
-
-If the replica has several replication channels, the graph shows the channel with the highest lag. [Replication lag by channel](#replication-lag-by-channel) shows each channel.
+On a multi-source replica, the graph shows the channel with the highest lag. To see each channel, check [Replication lag by channel](#replication-lag-by-channel).
 
 ## Binlog Size
 
-This metric shows the overall size of the binary log files, which can exist on both primary and secondary servers.
+Shows the total size of the binary log files. Sources and replicas can both have them.
 
-The binary log (also known as the *binlog*) contains events that describe database changes: `CREATE TABLE`, `ALTER TABLE`, updates, inserts, deletes and other statements or database changes.
+The binary log, or binlog, holds the events that describe database changes: `CREATE TABLE`, `ALTER TABLE`, inserts, updates, deletes and other changes. A replica's IO thread reads it to replicate those changes.
 
-The binlog file is read by secondaries via their IO Thread process to replicate database changes modification on the data and on the table structures. There can be more than one binlog file depending on the binlog rotation policy (for example using the configuration variables `max_binlog_size` and `expire_logs_days`) or because of server reboots.
+MySQL starts a new binlog file when the current one reaches `max_binlog_size` or the server restarts, and removes old files after `binlog_expire_logs_seconds`. Before MySQL 8.0, the variable is `expire_logs_days`.
 
-When planning the disk space, take care of the overall dimension of binlog files and adopt a good rotation policy or think about having a separate mount point or disk to store the binlog data.
+When you plan disk space, include the binlog files. Set a rotation policy that fits your disk, or store the binlogs on a separate disk.
 
 ## Binlog Data Written Hourly
 
-This metric shows the amount of data written hourly to the binlog files during the last 24 hours. This metric can give you an idea of how big is your application in terms of data writes (creation, modification, deletion).
+Shows how much data was written to the binlog files each hour, over the last 24 hours. Use this to see how write-heavy your application is.
 
 ## Binlog Count
 
-This metric shows the overall count of binary log files, on both primary and secondary servers.
+Shows the number of binlog files, on sources and replicas.
 
 ## Binlogs Created Hourly
 
-This metric shows the number of binlog files created hourly during the last 24 hours.
+Shows how many binlog files were created each hour, over the last 24 hours.
 
 ## Relay Log Space
 
-This metric shows the overall size of the relay log files, summed across all replication channels. It only applies to a secondary host.
+Shows the total size of the relay log files, across all replication channels. It only applies to a replica.
 
-The relay log consists of a set of numbered files containing the events to be executed on the secondary host to replicate database changes.
+The relay log is a set of numbered files that hold the events the replica still has to apply. It has the same format as the binlog. MySQL starts a new relay log file when the current one reaches `max_relay_log_size`, and deletes each file once the SQL thread has applied all its events.
 
-The relay log has the same format as the binlog.
-
-There can be multiple relay log files depending on the rotation policy adopted (using the configuration variable `max_relay_log_size`).
-
-As soon as the SQL thread completes to execute all events in the relay log file, the file is deleted.
-
-If this metric contains a high value, the variable `max_relay_log_file` is high too. Generally, this not a serious issue. If the value of this metric is constantly increased, the secondary is delaying too much in applying the events.
-
-Treat this metric in the same way as the [MySQL Replication Delay](#mysql-replication-delay) metric.
+A large value on its own isn't a problem. If the value keeps growing, the replica can't apply events as fast as it receives them. Check [MySQL Replication Delay](#mysql-replication-delay) as well.
 
 ## Relay Log Written Hourly
 
-This metric shows the amount of data written hourly into relay log files during the last 24 hours, summed across all replication channels.
+Shows how much data was written to the relay log files each hour, over the last 24 hours, across all replication channels.
 
 ## Replication channels
 
-This row shows each replication channel of the selected services. It covers MySQL replication channels and MariaDB named connections. Group Replication channels are shown on the MySQL Group Replication Summary dashboard instead.
+This row shows each replication channel of the selected services, including MariaDB named connections. Group Replication channels are on the [MySQL Group Replication Summary](dashboard-mysql-group-replication-summary.md) dashboard instead.
 
 ### Replication channels table
 
-The table shows one row per replication channel, with the values that `SHOW REPLICA STATUS` (MySQL) or `SHOW ALL SLAVES STATUS` (MariaDB) reports for it:
+Shows each replication channel, with stopped channels first, from `SHOW REPLICA STATUS` or, on MariaDB, `SHOW ALL SLAVES STATUS`. Use this to find which channel stopped and why:
 
-- **Source host** - the source that the channel replicates from
-- **Threads** - the state of the IO and SQL threads: **Running**, or which thread is not running
-- **Lag** - `Seconds_Behind_Source` minus `SQL_Delay`, not below 0, or **NULL** when MySQL reports no value, for example while the SQL thread is not running
-- **SQL delay** - the configured `SQL_Delay` of the channel
-- **Last IO errno** and **Last SQL errno** - the last error of each thread, or 0 when there is none
-- **Relay log space** - the total size of the relay log files of the channel
-
-Channels with a thread that is not running are listed first.
+- **Source host**: the source that the channel replicates from
+- **Threads**: **Running**, or which of the IO and SQL threads isn't running. An IO thread that is still connecting counts as not running.
+- **Lag**: `Seconds_Behind_Source` minus `SQL_Delay`, in seconds, and never below 0. It shows **NULL** when MySQL reports no value, for example while the SQL thread isn't running.
+- **SQL delay**: the configured `SQL_Delay` of the channel, in seconds
+- **Last IO errno** and **Last SQL errno**: the last error of each thread, or 0 when there is none
+- **Relay log space**: the size of the channel's relay log files
 
 ### Replication lag by channel
 
-This graph shows the lag of the 10 replication channels with the highest lag in the selected time range. A channel reports no lag when its SQL thread is not running, or when its IO thread is not running and its relay log is fully applied, so its line stops.
+Shows the lag of the 10 channels with the highest lag, in seconds. Use this to find which source the replica falls behind on. A line stops when the channel reports no lag: when its SQL thread isn't running, or when its IO thread isn't running and its relay log is fully applied. If a line stops, check **Replication threads by channel** to see whether that channel stopped.
 
 ### Replication threads by channel
 
-This timeline shows the state of the IO and SQL threads of the channels where a thread was not running at some point in the selected time range. A single **All channels** row means that every channel ran without interruption. **No replication channels** means that the selected services do not replicate, for example because they are sources.
+Shows when the IO and SQL threads of each channel stopped, as a timeline. Use this to see how long a channel was down. A single **All channels** row means every channel ran without interruption. **No replication channels** means the selected services don't replicate, for example because they're sources.
 
 ### Relay log space by channel
 
-This graph shows the relay log size of the 10 replication channels with the largest relay logs in the selected time range.
+Shows the relay log size of the 10 channels with the largest relay logs, in bytes. Use this to find the channel that the replica is slowest to apply. If one keeps growing, check **Replication lag by channel** for it.
 
 ### Applier lag by channel
 
-This graph shows the 10 channels with the highest applier lag: the time since the transaction a channel is applying was committed on the original source. Unlike **Lag**, it keeps growing while the SQL thread of the channel is stopped by an error. It requires MySQL 8.0 or later with GTID-based replication and a running IO thread. It is not available for MariaDB.
+Shows how long ago the original source committed each channel's current transaction, in seconds, from `performance_schema.replication_applier_status_by_worker`. Each channel shows its slowest worker, and 0 when it's idle. Use this when **Lag** shows **NULL**.
+
+Only channels whose IO thread is running appear. A rising line means the channel falls behind, for example on a long transaction or a stopped SQL thread. To see why, check **Threads** and **Last SQL errno** in the [Replication channels table](#replication-channels-table). Needs MySQL 8.0 or later with GTIDs, and isn't available for MariaDB.
 
 ## MySQL summary
 
-This table shows one row per selected service: version, uptime, queries per second, the share of `open_files_limit` in use, the table open cache miss ratio over the selected time range, and the `table_open_cache` and `table_definition_cache` settings. Click a service name to open its **MySQL Instance Summary** dashboard.
+Shows the version, uptime, queries per second, file handler use, and table cache settings and miss ratio of each selected service. Use this to compare services. Click a service name to open its [MySQL Instance Summary](dashboard-mysql-instance-summary.md) dashboard.
