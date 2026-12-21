@@ -326,7 +326,7 @@ describe('sharded queries', () => {
       'sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(insert|update|delete|findAndModify|bulkWrite)_total",service_id=~"s1",cl_role="shardsvr"}[1h]))'
     );
     expect(reads).toBe(
-      'sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(find)_total",service_id=~"s1",cl_role="shardsvr"}[1h]))'
+      'sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"s1",cl_role="shardsvr"}[1h]))'
     );
   });
 
@@ -353,7 +353,9 @@ describe('sharded queries', () => {
       ['d1', 'd2'],
       180
     );
-    expect(reads).toContain('service_id=~"r1",type=~"query"}[180s]');
+    expect(reads).toBe(
+      'sum(rate({__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"r1"}[180s]))'
+    );
     expect(writes).toContain(
       'service_id=~"r1",type=~"insert|update|delete"}[180s]'
     );

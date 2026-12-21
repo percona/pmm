@@ -32,10 +32,8 @@ import type {
 
 /** getMore is left out: on a sync source it counts the secondaries' oplog fetches. */
 const READ_COMMANDS = ['find', 'aggregate', 'count', 'distinct'];
-const READ_OPS = ['query'];
 const WRITE_OPS = ['insert', 'update', 'delete'];
-const SHARD_READ_COMMANDS = ['find'];
-const SHARD_WRITE_COMMANDS = [
+const WRITE_COMMANDS = [
   'insert',
   'update',
   'delete',
@@ -54,9 +52,13 @@ export const anyOf = (values: string[]) =>
 const serviceScope = (serviceIds: string[]) =>
   `service_id=~"${anyOf(serviceIds)}"`;
 
-/** Each member's reads per second; whether `opcounters.query` has aggregations varies by MongoDB version. */
+/** Commands received per second. Opcounters also count a member's own writes, and aggregations only on some versions. */
+const commandRate = (commands: string[], scope: string, window: string) =>
+  `rate({__name__=~"mongodb_ss_metrics_commands_(${anyOf(commands)})_total",${scope}}[${window}])`;
+
+/** Each member's reads per second. */
 const readRate = (scope: string, window: string) =>
-  `sum by (service_id) (rate({__name__=~"mongodb_ss_metrics_commands_(${anyOf(READ_COMMANDS)})_total",${scope}}[${window}]))`;
+  `sum by (service_id) (${commandRate(READ_COMMANDS, scope, window)})`;
 
 type OpType = 'reads' | 'writes';
 
@@ -147,9 +149,8 @@ export const shardedSlowQueries = (serviceIds: string[]) => {
   const shardPrimaries = `${shards},rs_state="1"`;
   const userData = `${shardPrimaries},database!~"${anyOf(SYSTEM_DATABASES)}"`;
   const routerConnections = `mongodb_connections{${scope},cl_role="mongos",state="current"}`;
-  // Not opcounters, which also count a shard's own writes, such as the profiler's.
-  const commandRate = (commands: string[]) =>
-    `sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(${commands.join('|')})_total",${shards}}[1h]))`;
+  const shardRate = (commands: string[]) =>
+    `sum by (replication_set) (${commandRate(commands, shards, '1h')})`;
   // Every member, since only the donor's counter moves, merged across the rs_state series a failover
   // splits: increase() can take a new series' first value as growth.
   const migrations = (outcome: 'Committed' | 'Aborted') =>
@@ -157,8 +158,8 @@ export const shardedSlowQueries = (serviceIds: string[]) => {
   return {
     dataSize: `sum by (replication_set) (mongodb_dbstats_dataSize{${userData}})`,
     indexSize: `sum by (replication_set) (mongodb_dbstats_indexSize{${userData}})`,
-    writes: commandRate(SHARD_WRITE_COMMANDS),
-    reads: commandRate(SHARD_READ_COMMANDS),
+    writes: shardRate(WRITE_COMMANDS),
+    reads: shardRate(READ_COMMANDS),
     routerPeak: `max by (service_id) (max_over_time(${routerConnections}[24h]))`,
     // VictoriaMetrics' tmax_over_time: when, in epoch seconds, the series peaked.
     routerPeakAt: `max by (service_id) (tmax_over_time(${routerConnections}[24h]))`,
@@ -177,7 +178,7 @@ export const shardedWorkloadQueries = (
   const window = `${windowSeconds}s`;
   return {
     ...(routerIds.length > 0 && {
-      reads: `sum(rate(mongodb_op_counters_total{${routers},type=~"${anyOf(READ_OPS)}"}[${window}]))`,
+      reads: `sum(${commandRate(READ_COMMANDS, routers, window)})`,
       writes: `sum(rate(mongodb_op_counters_total{${routers},type=~"${anyOf(WRITE_OPS)}"}[${window}]))`,
     }),
     ...(dataMemberIds.length > 0 && {

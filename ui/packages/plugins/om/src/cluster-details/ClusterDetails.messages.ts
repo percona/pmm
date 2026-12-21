@@ -234,7 +234,7 @@ export const Messages = {
       size: 'Data and indexes on the primary, system databases excluded',
       writes:
         'Client write commands per second; one command can write many documents',
-      reads: 'Client find commands per second',
+      reads: 'Find, aggregate, count and distinct commands per second',
     },
     hot: (load: string) =>
       `Takes the most ${load}, far more than its share of the data`,

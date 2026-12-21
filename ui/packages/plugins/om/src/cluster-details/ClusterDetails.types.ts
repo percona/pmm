@@ -70,7 +70,7 @@ export interface ShardMetrics {
   sizeBytes?: number;
   /** Client write commands per second over the last hour. */
   writesPerSecond?: number;
-  /** Client find commands per second over the last hour. */
+  /** Client read commands per second over the last hour. */
   readsPerSecond?: number;
   /** How far the newest majority-committed write trails the newest write on the primary. */
   majorityLagMs?: number;
