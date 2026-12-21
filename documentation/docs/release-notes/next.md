@@ -26,6 +26,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
+- [PMM-16234](https://perconadev.atlassian.net/browse/PMM-16234): PMM UI now shows you as signed in when Grafana signs you in through an authentication proxy (Grafana's `auth.proxy` settings). Before, PMM UI showed **Sign in** in the menu, or sent you to the sign-in page, even though Grafana had signed you in.
 
 ## ✅ Fixed issues
 
