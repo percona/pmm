@@ -214,7 +214,7 @@ Select the appropriate instructions based on your access level:
 
 After installing PMM Client, register your node with PMM Server to begin monitoring. This enables PMM Server to collect metrics and provide monitoring dashboards for your database infrastructure.
 
-Registration requires authentication to verify that your PMM Client has permission to connect and send data to the PMM Server. PMM supports three authentication methods for registering the node: enrollment tokens (recommended), service account tokens and standard username/password credentials.
+Registration requires authentication to verify that your PMM Client has permission to connect and send data to the PMM Server. PMM supports three authentication methods for registering the node: enrollment tokens (recommended), service account tokens and standard username/password credentials. For how the tokens differ, see [PMM authentication tokens](../../admin/security/tokens.md).
 
 === "Using an enrollment token (Recommended)"
     An [enrollment token](../../admin/security/index.md#registering-nodes-without-an-admin-account) can only register new Nodes, and it expires. `pmm-admin config` uses it only to register the Node. After that, pmm-agent authenticates with the client token that PMM Server issued to it.

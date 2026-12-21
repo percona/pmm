@@ -32,7 +32,7 @@ Complete these essential steps before installation:
 
 Deploy PMM Client with a fixed node name and a mounted volume for its configuration file so PMM Server can identify it across restarts, container re-creations, and image upgrades. Without these, a re-created container loses its identity and its monitored services.
 
-PMM supports three authentication methods for registration: enrollment tokens (recommended), service account tokens and username/password credentials.
+PMM supports three authentication methods for registration: enrollment tokens (recommended), service account tokens and username/password credentials. For how the tokens differ, see [PMM authentication tokens](../../admin/security/tokens.md).
 
 To deploy and register PMM Client using Docker:
 {.power-number}

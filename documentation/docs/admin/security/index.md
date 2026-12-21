@@ -17,6 +17,8 @@ Each PMM Client holds a token that PMM Server issued to it when the node was reg
 
 If you run PMM Client in a container and pass the PMM Server credentials in environment variables, such as `PMM_AGENT_SERVER_PASSWORD`, pmm-agent uses them only to register the node. It then runs with the token that PMM Server issued. The variables stay in the container's environment, so anyone who can read that environment also gets those credentials.
 
+For how client tokens compare with enrollment tokens and service account tokens, and which one to use for a task, see [PMM authentication tokens](tokens.md).
+
 ### What a client token can do
 
 A client token is scoped to the node it was issued for. It can:

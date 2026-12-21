@@ -422,6 +422,7 @@ nav:
 
       - Security in PMM:
           - admin/security/index.md
+          - admin/security/tokens.md
           - admin/security/ssl_encryption.md
           - admin/security/grafana_cookies.md
           - admin/security/data_encryption.md
