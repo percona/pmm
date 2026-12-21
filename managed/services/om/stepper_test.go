@@ -22,11 +22,13 @@ import (
 	"testing"
 	"time"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/sirupsen/logrus"
 	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -55,25 +57,41 @@ func TestStepBootstrapTick(t *testing.T) {
 
 		assert.NotEmpty(t, stub.calls)
 	})
+}
+
+// unregisteredRunsDB is a database in which PMM has registered no bootstrap run, read once.
+func unregisteredRunsDB(t *testing.T) *reform.DB {
+	t.Helper()
+
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, mock.ExpectationsWereMet())
+		_ = sqlDB.Close()
+	})
+	mock.ExpectQuery("WHERE registered_at IS NOT NULL").WillReturnRows(sqlmock.NewRows([]string{"run_id"}))
+	return reform.NewDB(sqlDB, postgresql.Dialect, nil)
+}
+
+func TestStepBootstrapRuns(t *testing.T) {
+	t.Parallel()
 
 	t.Run("forgets a failed cancel once its run is no longer running", func(t *testing.T) {
-		db := storeTestDB(t)
-		_, err := models.UpdateSettings(db.Querier, &models.ChangeSettingsParams{EnableOM: new(true)})
-		require.NoError(t, err)
+		t.Parallel()
+
 		stub := newSEPStub(t, http.StatusOK, `[]`)
-		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+		svc := (&Service{db: unregisteredRunsDB(t), l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 		svc.cancelFailing = map[string]struct{}{"run-abc": {}}
 
-		svc.stepBootstrapTick(asService(t.Context()))
+		svc.stepBootstrapRuns(asService(t.Context()))
 
 		assert.Empty(t, svc.cancelFailing)
 	})
 
 	t.Run("stays quiet about a running run whose cancel still fails", func(t *testing.T) {
-		db := storeTestDB(t)
-		_, err := models.UpdateSettings(db.Querier, &models.ChangeSettingsParams{EnableOM: new(true)})
-		require.NoError(t, err)
+		t.Parallel()
+
 		stub := newSEPStubSeqCodes(t,
 			[]int{http.StatusOK, http.StatusOK, http.StatusInternalServerError, http.StatusOK},
 			[]string{
@@ -83,10 +101,12 @@ func TestStepBootstrapTick(t *testing.T) {
 				`[]`,
 			})
 		logger, hook := logrustest.NewNullLogger()
-		svc := (&Service{db: db, l: logrus.NewEntry(logger)}).WithBootstrapSource(stub.server.URL, "test-token")
+		logger.SetLevel(logrus.DebugLevel)
+		svc := (&Service{db: unregisteredRunsDB(t), l: logrus.NewEntry(logger)}).
+			WithBootstrapSource(stub.server.URL, "test-token")
 		svc.cancelFailing = map[string]struct{}{"run-abc": {}}
 
-		svc.stepBootstrapTick(asService(t.Context()))
+		svc.stepBootstrapRuns(asService(t.Context()))
 
 		require.Len(t, stub.calls, 4)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
