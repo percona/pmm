@@ -4619,11 +4619,8 @@ type GetBootstrapRunResponse struct {
 	// The cluster this run's service will be (or was) labelled with, same terms
 	// as `environment`.
 	Cluster *string `protobuf:"bytes,11,opt,name=cluster,proto3,oneof" json:"cluster,omitempty"`
-	// Whether an operator has asked this run to stop -- see CancelBootstrapRun.
-	// Once set, PMM's own stepper rolls back every host, the same as a step that
-	// exhausted its retries (bootstrap_decision.go's runNeedsRollback), so a
-	// caller can show a run as "aborting" rather than simply "running" while
-	// that rollback is still in flight.
+	// Whether an operator (CancelBootstrapRun) or PMM itself has asked this run to stop;
+	// PMM then rolls back every host, so a caller can show the run as aborting.
 	CancelRequested bool `protobuf:"varint,12,opt,name=cancel_requested,json=cancelRequested,proto3" json:"cancel_requested,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache

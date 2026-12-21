@@ -666,10 +666,8 @@ export interface OmGetBootstrapRunResponse {
   environment?: string | null;
   cluster?: string | null;
   /**
-   * Whether an operator has asked this run to stop - see `useCancelBootstrapRun`.
-   * Once set, PMM's own stepper rolls back every host, the same as a step that
-   * exhausted its retries, so a reader can show a run as "aborting" rather than
-   * simply "running" while that rollback is still in flight.
+   * Whether an operator (`useCancelBootstrapRun`) or PMM itself has asked this run to stop;
+   * PMM then rolls back every host, so a reader can show the run as aborting.
    */
   cancel_requested: boolean;
 }

@@ -36177,7 +36177,7 @@
                         "x-order": 10
                       },
                       "cancel_requested": {
-                        "description": "Whether an operator has asked this run to stop -- see CancelBootstrapRun.\nOnce set, PMM's own stepper rolls back every host, the same as a step that\nexhausted its retries (bootstrap_decision.go's runNeedsRollback), so a\ncaller can show a run as \"aborting\" rather than simply \"running\" while\nthat rollback is still in flight.",
+                        "description": "Whether an operator (CancelBootstrapRun) or PMM itself has asked this run to stop;\nPMM then rolls back every host, so a caller can show the run as aborting.",
                         "type": "boolean",
                         "x-order": 11
                       }
@@ -36445,7 +36445,7 @@
                   "x-order": 10
                 },
                 "cancel_requested": {
-                  "description": "Whether an operator has asked this run to stop -- see CancelBootstrapRun.\nOnce set, PMM's own stepper rolls back every host, the same as a step that\nexhausted its retries (bootstrap_decision.go's runNeedsRollback), so a\ncaller can show a run as \"aborting\" rather than simply \"running\" while\nthat rollback is still in flight.",
+                  "description": "Whether an operator (CancelBootstrapRun) or PMM itself has asked this run to stop;\nPMM then rolls back every host, so a caller can show the run as aborting.",
                   "type": "boolean",
                   "x-order": 11
                 }
@@ -36713,7 +36713,7 @@
                       "x-order": 10
                     },
                     "cancel_requested": {
-                      "description": "Whether an operator has asked this run to stop -- see CancelBootstrapRun.\nOnce set, PMM's own stepper rolls back every host, the same as a step that\nexhausted its retries (bootstrap_decision.go's runNeedsRollback), so a\ncaller can show a run as \"aborting\" rather than simply \"running\" while\nthat rollback is still in flight.",
+                      "description": "Whether an operator (CancelBootstrapRun) or PMM itself has asked this run to stop;\nPMM then rolls back every host, so a caller can show the run as aborting.",
                       "type": "boolean",
                       "x-order": 11
                     }

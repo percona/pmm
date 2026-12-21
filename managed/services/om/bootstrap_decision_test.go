@@ -234,7 +234,7 @@ func TestRunNeedsRollback(t *testing.T) {
 		assert.True(t, runNeedsRollback(run))
 	})
 
-	t.Run("true once an operator has requested cancellation, even with nothing failed", func(t *testing.T) {
+	t.Run("true once cancellation has been requested, even with nothing failed", func(t *testing.T) {
 		run := extensionsBootstrapRun{
 			CancelRequested: true,
 			Hosts:           []extensionsBootstrapHost{{Steps: []extensionsBootstrapStep{step("pre_check", bootstrapStepRunning, 1)}}},
