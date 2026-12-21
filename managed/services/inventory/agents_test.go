@@ -2010,6 +2010,41 @@ func TestChangeNodeExporterRestoresWidenedCollectorsAfterCancel(t *testing.T) {
 	assert.Equal(t, []string{"cpu"}, []string(actual.ExporterOptions.DisabledCollectors))
 }
 
+func TestChangeNodeExporterKeepsConcurrentCollectorChangeOnRestore(t *testing.T) {
+	_, as, _, teardown, ctx, vmdb := setup(t)
+	t.Cleanup(func() { teardown(t) })
+
+	exporter, err := models.CreateNodeExporter(as.db.Querier, models.PMMServerAgentID, nil, false, false, []string{"cpu"}, nil, "")
+	require.NoError(t, err)
+
+	// Another change commits its own list after the widening, then this change fails.
+	changeCtx, cancel := context.WithCancel(ctx)
+	vmdb.On("ForceConfigurationUpdate", mock.Anything).Run(func(mock.Arguments) {
+		err := as.db.InTransaction(func(tx *reform.TX) error {
+			current, err := models.FindAgentByIDForUpdate(tx.Querier, exporter.AgentID)
+			if err != nil {
+				return err
+			}
+			_, err = models.ApplyAgentChange(tx.Querier, current, &models.ChangeAgentParams{
+				ExporterOptions: &models.ChangeExporterOptions{DisabledCollectors: []string{"netstat"}},
+			})
+			return err
+		})
+		require.NoError(t, err)
+		cancel()
+	}).Return(nil).Once()
+	vmdb.On("RequestConfigurationUpdate").Once()
+
+	_, err = as.ChangeNodeExporter(changeCtx, exporter.AgentID, &inventoryv1.ChangeNodeExporterParams{
+		DisableCollectors: []string{"cpu", "meminfo"},
+	})
+	require.ErrorIs(t, err, context.Canceled)
+
+	actual, err := models.FindAgentByID(as.db.Querier, exporter.AgentID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"netstat"}, []string(actual.ExporterOptions.DisabledCollectors))
+}
+
 func TestChangeNodeExporterKeepsConcurrentStatusReport(t *testing.T) {
 	for name, tc := range map[string]struct {
 		params             *inventoryv1.ChangeNodeExporterParams

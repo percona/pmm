@@ -254,7 +254,7 @@ func disabledCollectorsUnion(current, next []string) []string {
 // only collectors that both processes know.
 //
 // It returns the set the agent had before, which the caller restores if the change it makes next
-// fails, or nil when next disables nothing new and no widening was needed.
+// fails, and the widened set it stored, or nil for both when next disables nothing new.
 //
 // The read of the stored set and the write of the union share a transaction, so two concurrent
 // changes to the same agent cannot both widen from the same snapshot. They are still not
@@ -269,11 +269,11 @@ func disabledCollectorsUnion(current, next []string) []string {
 // the caller's own change, or is killed during the forced rebuild, the agent keeps the union
 // - collectors the user never asked to disable stay disabled - until the next ChangeNodeExporter
 // call for that agent. Reconciling it on startup is deferred to the same follow-up.
-func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID string, next []string) ([]string, error) {
-	var widenedFrom []string
+func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID string, next []string) ([]string, []string, error) {
+	var widenedFrom, widened []string
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		widenedFrom = nil
+		widenedFrom, widened = nil, nil
 
 		current, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
 		if err != nil {
@@ -300,21 +300,21 @@ func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID st
 			},
 		}
 
-		_, err = models.ApplyAgentChange(tx.Querier, current, params)
+		changed, err := models.ApplyAgentChange(tx.Querier, current, params)
 		if err != nil {
 			return err
 		}
 
-		widenedFrom = previous
+		widenedFrom, widened = previous, changed.ExporterOptions.DisabledCollectors
 
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if widenedFrom == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	err = as.vmdb.ForceConfigurationUpdate(ctx)
@@ -325,7 +325,7 @@ func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID st
 		as.vmdb.RequestConfigurationUpdate()
 	}
 
-	return widenedFrom, nil
+	return widenedFrom, widened, nil
 }
 
 // ChangeNodeExporter updates node_exporter Agent with given parameters.
@@ -354,11 +354,11 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 	// from the union of the two sets - the collectors that stay enabled whichever process answers the
 	// scrape - and the requested list is applied afterwards. What the union holds back is picked up by
 	// the asynchronous update that agents.Handler.stateChanged triggers once the exporter is back up.
-	var widenedFrom []string
+	var widenedFrom, widened []string
 	if p.DisableCollectors != nil {
 		var err error
 
-		widenedFrom, err = as.widenDisabledCollectors(ctx, agentID, p.DisableCollectors)
+		widenedFrom, widened, err = as.widenDisabledCollectors(ctx, agentID, p.DisableCollectors)
 		if err != nil {
 			return nil, err
 		}
@@ -382,6 +382,11 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 				current, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
 				if err != nil {
 					return err
+				}
+
+				// A change committed since the widening replaced the widened set, and is the one to keep.
+				if !slices.Equal(current.ExporterOptions.DisabledCollectors, widened) {
+					return nil
 				}
 
 				_, err = models.ApplyAgentChange(tx.Querier, current, restore)
