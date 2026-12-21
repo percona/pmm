@@ -244,7 +244,7 @@ The metrics of the node and of its services carry the new `node_name` label from
 
 If pmm-agent runs `pmm-agent setup` with a node name each time it starts, change that name too. For example, set `PMM_AGENT_SETUP_NODE_NAME` of the [PMM Client container](../../../install-pmm/install-pmm-client/docker.md) to the new name. Otherwise, setup stops, because PMM Server has the pmm-agent on a node with another name. A PMM Client that runs in Kubernetes takes the name of its pod, so don't rename its node.
 
-You can't rename the PMM Server node. In a PMM HA deployment, you also can't rename a node that the deployment manages while its pmm-agent is connected.
+You can't rename the PMM Server node. In a PMM HA deployment, you also can't rename a node that the deployment manages, or give a node a name that starts like the names of those nodes.
 
 ## Use update in scripts
 
