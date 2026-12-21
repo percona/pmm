@@ -112,30 +112,13 @@ If you run PMM Client as a container (`percona/pmm-client`), you configure it wi
 | `PMM_AGENT_SIDECAR` | `false` | Set to `true` to restart `pmm-agent` automatically if it fails, for example when PMM Client runs as a sidecar container in Kubernetes. |
 | `PMM_AGENT_SIDECAR_SLEEP` | `1` | Seconds to wait before restarting `pmm-agent`. Applies only when `PMM_AGENT_SIDECAR` is `true`. |
 
-## Switch to a service account token
+## Client token in the configuration file
 
-PMM creates and manages the `pmm-agent` configuration file for you, so you don't normally edit it. Edit it only to change how `pmm-agent` authenticates to PMM Server, for example to use a [service account token](../../api/authentication.md) instead of a username and password.
+PMM creates and manages the `pmm-agent` configuration file for you, so you don't need to edit it. When the Node is registered, PMM Server issues it a [client token](../../admin/security/index.md#how-pmm-clients-authenticate), and `pmm-agent` stores that token in the `server` section of the file, with `service_token` as the username.
 
-To authenticate with a service account token:
-{.power-number}
+Don't replace the client token with a service account token or with user credentials. `pmm-agent` would then authenticate with them and get all the access they carry, instead of a token that can act only on its own Node. To give the Node a new token, register it again, as described in [Replacing a client token](../../admin/security/index.md#replacing-a-client-token).
 
-1. Open the configuration file. By default, it's `/usr/local/percona/pmm/config/pmm-agent.yaml`.
-
-2. In the `server` section, set the username to `service_token` and the password to your token:
-
-    ```yaml
-    server:
-      username: service_token
-      password: <your-service-account-token>
-    ```
-
-3. Restart `pmm-agent`. If PMM Client runs in a container, restart the container instead:
-
-    ```sh
-    sudo systemctl restart pmm-agent
-    ```
-
-The configuration file stores this token in plain text. To protect it, [encrypt the PMM Client configuration file](../../admin/security/client_config_encryption.md).
+The configuration file stores the client token in plain text. To protect it, [encrypt the PMM Client configuration file](../../admin/security/client_config_encryption.md).
 
 ## Install PMM Client files in a custom location
 
@@ -149,7 +132,7 @@ To use a custom location:
     ```sh
     pmm-agent setup --paths-base=/home/user/pmm --config-file=pmm-agent.yaml \
       --server-address=<pmm-server-address>:443 \
-      --server-username=service_token --server-password=<service-account-token>
+      --server-username=service_token --server-password=<enrollment-token>
     ```
 
 2. Check the `paths` section of the configuration file. Every exporter and tool path now starts with your base path:

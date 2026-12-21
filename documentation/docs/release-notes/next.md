@@ -19,7 +19,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
-- [PMM-15320](https://perconadev.atlassian.net/browse/PMM-15320): Fixed an issue where every PMM Client held a Grafana token with the **Admin** role. PMM Server now issues each client its own token, which can act only on that client's node. To replace the token of a client registered with an earlier version, run `pmm-admin config --force`. For details, see [How PMM Clients authenticate](../admin/security/index.md#how-pmm-clients-authenticate).
+- [PMM-15320](https://perconadev.atlassian.net/browse/PMM-15320): Fixed an issue where every PMM Client held a Grafana token with the **Admin** role. PMM Server now issues each client its own token, which can act only on that client's node. To register nodes without an Admin account, use an [enrollment token](../admin/security/index.md#registering-nodes-without-an-admin-account), which can register new nodes and do nothing else. To replace the token of a client registered with an earlier version, run `pmm-admin config --force`. For details, see [How PMM Clients authenticate](../admin/security/index.md#how-pmm-clients-authenticate).
 
 ## 🔶 Known issues
 
