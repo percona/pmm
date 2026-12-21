@@ -924,7 +924,7 @@ func TestListTemplatesSkipsUnparseableTemplate(t *testing.T) {
 	_, err = svc.CreateTemplate(ctx, &alerting.CreateTemplateRequest{Yaml: multiExpressionWiringYAML})
 	require.NoError(t, err)
 
-	_, err = sqlDB.Exec("UPDATE alert_rule_templates SET yaml = $1 WHERE name = $2",
+	_, err = sqlDB.ExecContext(ctx, "UPDATE alert_rule_templates SET yaml = $1 WHERE name = $2",
 		"templates: [unclosed", "test_multi_expression_wiring")
 	require.NoError(t, err)
 
