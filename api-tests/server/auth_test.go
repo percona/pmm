@@ -280,6 +280,19 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 404},
 			{userType: "admin", login: admin, statusCode: 404},
 		}},
+		// the backup agent's operations need admin; with Operations off an admin's request fails after passing auth
+		{name: "install pbm", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000:installPbm", method: "POST", body: `{}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "uninstall pbm", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000:uninstallPbm", method: "POST", body: `{}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 	}
 
 	for _, test := range tests {
