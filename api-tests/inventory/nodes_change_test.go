@@ -163,4 +163,33 @@ func TestChangeNode(t *testing.T) {
 		_, err := changeNode("pmm-not-found", nodes.ChangeNodeBody{Environment: new("prod")})
 		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID pmm-not-found not found.")
 	})
+
+	t.Run("Rename", func(t *testing.T) {
+		t.Parallel()
+
+		nodeID := pmmapitests.AddGenericNode(t, pmmapitests.TestString(t, "node-for-rename")).NodeID
+		newName := pmmapitests.TestString(t, "renamed-node")
+
+		res, err := changeNode(nodeID, nodes.ChangeNodeBody{NodeName: new(newName)})
+		require.NoError(t, err)
+		assert.Equal(t, newName, res.Payload.Generic.NodeName)
+
+		got, err := client.Default.NodesService.GetNode(&nodes.GetNodeParams{NodeID: nodeID, Context: pmmapitests.Context})
+		require.NoError(t, err)
+		assert.Equal(t, newName, got.Payload.Generic.NodeName)
+
+		otherID := pmmapitests.AddGenericNode(t, pmmapitests.TestString(t, "node-for-rename-conflict")).NodeID
+		_, err = changeNode(otherID, nodes.ChangeNodeBody{NodeName: new(newName)})
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Node with name %s already exists.", newName)
+
+		_, err = changeNode(otherID, nodes.ChangeNodeBody{NodeName: new("")})
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "invalid ChangeNodeRequest.NodeName: value length must be at least 1 runes")
+	})
+
+	t.Run("PMMServerNodeNameIsFixed", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := changeNode("pmm-server", nodes.ChangeNodeBody{NodeName: new(pmmapitests.TestString(t, "renamed-pmm-server"))})
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "The name of a PMM Server Node can't be changed.")
+	})
 }
