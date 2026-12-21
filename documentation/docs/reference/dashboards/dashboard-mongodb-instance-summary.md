@@ -23,7 +23,7 @@ Use this to identify elections, failovers, or unexpected role changes. A transit
 
 ## Service Summary
 
-Detailed summary information for the selected MongoDB service. This panel needs the [Editor or Admin role](../../admin/roles/index.md) and shows **Access denied** to Viewers.
+Shows the [`pt-mongodb-summary`](https://docs.percona.com/percona-toolkit/pt-mongodb-summary.html) report for the selected MongoDB service. This panel needs the [Editor or Admin role](../../admin/roles/index.md) and shows **Access denied** to Viewers.
 
 ## Command Operations
 
