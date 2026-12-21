@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { generatePath } from 'react-router-dom';
 import type { ChipProps } from '@mui/material/Chip';
 import type {
   OmBootstrapRunStatus,
@@ -49,6 +50,11 @@ export const OM_ROUTE_INSTALL = 'nodes/install';
 export const OM_ROUTE_AUTOMATIONS = 'automations';
 /** This app's own configuration. PMM's on/off switch stays in PMM's settings. */
 export const OM_ROUTE_SETTINGS = 'settings';
+/** One cluster, keyed by its server-issued id. */
+export const OM_ROUTE_CLUSTER = 'clusters/:clusterId';
+
+export const clusterPath = (base: string, clusterId: string) =>
+  `${base}/${generatePath(OM_ROUTE_CLUSTER, { clusterId })}`;
 /** The projects management view. */
 export const OM_ROUTE_PROJECTS = 'projects';
 
@@ -101,8 +107,7 @@ export const UNMEASURED = -1;
 
 export const CLUSTER_HEALTH_LABEL: Record<OmClusterHealth, string> = {
   healthy: 'Healthy',
-  degraded: 'Degraded',
-  down: 'Down',
+  critical: 'Critical',
   unknown: 'Unknown',
 };
 
@@ -116,8 +121,7 @@ export const CLUSTER_TYPE_LABEL: Partial<Record<OmClusterType, string>> = {
 export const CLUSTER_HEALTH_COLOR: Record<OmClusterHealth, ChipProps['color']> =
   {
     healthy: 'success',
-    degraded: 'warning',
-    down: 'error',
+    critical: 'error',
     unknown: 'default',
   };
 
@@ -242,7 +246,7 @@ export const SCAN_ERROR_KIND: Record<
   },
   database_auth_failed: {
     label: 'Database authentication failed',
-    hint: "The database rejected the scan's credentials. Check the credentials file the scan uses on the node.",
+    hint: 'The database rejected the login of an earlier scan. Scans no longer log in, so the next scan clears this.',
   },
   database_error: {
     label: 'Database error',
@@ -305,7 +309,7 @@ export const SERVICE_SCAN_ERROR_KIND: Record<
   },
   database_auth_failed: {
     label: 'Database authentication failed',
-    hint: "This service rejected the scan's credentials. Check the credentials file the scan uses on this service's node.",
+    hint: 'This service rejected the login of an earlier scan. Scans no longer log in, so the next scan clears this.',
   },
   database_error: {
     label: 'Database error',
@@ -344,14 +348,10 @@ export const UNAVAILABLE_PHRASE: Record<OmUnavailableReason, string> = {
   // The fleet document answers in a tenth of a second while the scan results are a
   // second request that may still be in flight; reporting "not scanned yet" during
   // that window states a fact about them before they have answered.
+  metrics_unavailable:
+    'Metrics unavailable — Operations could not read them from VictoriaMetrics, so this says nothing about the value itself.',
   inventory_pending:
     'Loading scan results — Operations has not answered yet, so whether it has a row for this service is not known. The monitoring columns come from PMM and are already current.',
-  // A managed cluster whose backup summary is not in hand yet, kept apart for the same
-  // reason as the inventory pair: a failed read must not read as "not managed".
-  backup_unavailable:
-    'Backup state unavailable — Operations could not read the backup summary for this managed cluster, so its posture is unknown.',
-  backup_pending:
-    'Loading backup state — Operations has not answered with this managed cluster’s backup summary yet.',
 };
 
 /** Fallback for a reason code the frontend has not been taught. */
@@ -389,6 +389,7 @@ export const RUN_STATUS_COLOR: Record<OmTopologyRunStatus, ChipProps['color']> =
  */
 export const SETTING_LABEL: Record<string, string> = {
   AUTO_SCAN: 'Automatic node scans',
+  SCHEDULE: 'Scan schedule',
   SCHEDULE__every: 'Scan every',
   SCHEDULE__period: 'Period',
   PROBE_DATABASE: 'Connect to MongoDB',
@@ -424,21 +425,22 @@ export const SETTING_HELP: Record<string, string> = {
   AUTO_SCAN:
     'Scan every node on a schedule, and when PMM starts or Operations is turned on. Off stops all of these - you can still scan from the Nodes page, and nothing already collected is removed.',
   SCHEDULE__every:
-    'How often every node is scanned. Each scan sends a job to every node.',
+    'How often every node is scanned, from 10 minutes to 1 day. Each scan sends a job to every node.',
   PROBE_DATABASE:
-    "On also asks each mongod for its replica-set state and running version. It logs in with the URI in .mongodb_uri in the home directory of the user pmm-agent runs as (/root by default); without that file it connects unauthenticated, so a mongod that requires authentication doesn't report its replica-set state. Off collects process and OS facts only, which needs no credentials - and still yields the installed version.",
+    "Read each mongod's replica set state and running version without credentials, so a MongoDB 8.1 or later server that requires a login doesn't report its version. Turn off to collect only OS, process and installed version details.",
   REPO_URL:
     'The file each node fetches to prove it can install packages. Point it at a mirror on an air-gapped network, or every node reports as failing.',
   REPO_TIMEOUT:
-    'Short on purpose: a repository slower than this is not usable by a package manager either.',
-  CONNECT_TIMEOUT: 'Per-target connect and server-selection timeout.',
+    'Short on purpose: a repository slower than this is not usable by a package manager either. Together with MongoDB connect timeout, at most half of Scan job timeout.',
+  CONNECT_TIMEOUT:
+    'Per-target connect and server-selection timeout. Together with Repository timeout, at most half of Scan job timeout.',
   TASK_TIMEOUT: 'How long to wait for one scan job before giving up on it.',
   POLL_INTERVAL: 'How often a running job is checked for completion.',
   MAX_CONCURRENT_PROBES:
     'Ceiling on scan jobs at once. Each scan runs as a job on its node, so this caps the load on PMM and on the nodes.',
   RUN_RETENTION: 'How many scan rows to keep before the oldest are removed.',
   STALE_RUN_AFTER:
-    'How long a scan may stay running before its worker is presumed gone. Must exceed the slowest legitimate scan.',
+    'How long a scan may stay running before its worker is presumed gone. Must be longer than Scan job timeout and than the slowest legitimate scan.',
 };
 
 /** One bootstrap step's status, as a short label. */
@@ -472,6 +474,7 @@ export const BOOTSTRAP_STEP_NAME_LABEL: Record<string, string> = {
   rs_initiate: 'Initiating the replica set',
   create_admin_user: 'Creating the administrator user',
   create_pmm_monitoring_user: 'Creating the PMM monitoring user',
+  create_pmm_automation_user: 'Creating the PMM automation user',
   enable_auth: 'Enabling authentication',
   confirm_monitoring: 'Confirming PMM monitoring',
   stop_service: 'Stopping mongod',

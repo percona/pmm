@@ -55,7 +55,7 @@ const RUN_POLL_MS = 3000;
 // Idle cadence for the document and the run history. pmm-managed collects on its own
 // schedule, so both change without anyone here asking; without a poll the page only
 // ever shows what it happened to load with.
-const SNAPSHOT_POLL_MS = 30000;
+export const SNAPSHOT_POLL_MS = 30000;
 
 const TOPOLOGY_KEY = ['om', 'topology'] as const;
 const RUNS_KEY = ['om', 'runs'] as const;

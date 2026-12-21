@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { FC, PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { useAuth } from '@pmm-extensions/api';
+import { OmBreadcrumbs } from '@pmm/plugins-om/src/components/OmBreadcrumbs';
 import { AuthContext } from 'contexts/auth';
 import type { OrgRole, User } from 'types/user.types';
 import {
@@ -12,13 +14,18 @@ import {
 import { OmPage } from './OmPage';
 import { Messages } from './OmPage.messages';
 
-const { useReadonlySettings, useUser } = vi.hoisted(() => ({
-  useReadonlySettings: vi.fn(),
+const { useSettings, useUser } = vi.hoisted(() => ({
+  useSettings: vi.fn(),
   useUser: vi.fn(),
 }));
 
-vi.mock('hooks/api/useSettings', () => ({ useReadonlySettings }));
+// The plugin's entry point loads every page; the breadcrumb module is all OmPage uses.
+vi.mock(
+  '@pmm/plugins-om',
+  () => import('@pmm/plugins-om/src/components/OmBreadcrumbs')
+);
 vi.mock('contexts/user', () => ({ useUser }));
+vi.mock('contexts/settings', () => ({ useSettings }));
 vi.mock('components/page', () => ({
   Page: (({ children, roles }) => (
     <div data-testid="page" data-roles={roles?.join(',') ?? 'any'}>
@@ -32,8 +39,8 @@ const CanMutate = () => <>{String(useAuth().canMutate)}</>;
 describe('OmPage', () => {
   beforeEach(() => {
     useUser.mockReturnValue({ user: TEST_USER_ADMIN });
-    useReadonlySettings.mockReturnValue({
-      data: { omEnabled: true },
+    useSettings.mockReturnValue({
+      settings: { omEnabled: true },
       isLoading: false,
     });
   });
@@ -51,6 +58,25 @@ describe('OmPage', () => {
     expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
   });
 
+  it('puts the page breadcrumb in a bar above the banner', () => {
+    render(
+      <MemoryRouter initialEntries={['/operations/settings']}>
+        <OmPage>
+          <OmBreadcrumbs current="Settings" />
+        </OmPage>
+      </MemoryRouter>
+    );
+
+    const bar = screen.getByTestId('om-breadcrumb-bar');
+    expect(within(bar).getByTestId('om-breadcrumbs')).toHaveTextContent(
+      'MongoDBOperationsSettings'
+    );
+    expect(
+      bar.compareDocumentPosition(screen.getByTestId('om-developer-preview')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it('keeps the banner for a browser that dismissed the old one', () => {
     localStorage.setItem('pmm-ui.om.technicalPreviewDismissed', 'true');
 
@@ -60,8 +86,8 @@ describe('OmPage', () => {
   });
 
   it('shows the switched-off notice instead when Operations for MongoDB is off', () => {
-    useReadonlySettings.mockReturnValue({
-      data: { omEnabled: false },
+    useSettings.mockReturnValue({
+      settings: { omEnabled: false },
       isLoading: false,
     });
 
@@ -102,8 +128,5 @@ describe('OmPage', () => {
     );
 
     expect(screen.getByTestId('page')).toHaveAttribute('data-roles', roles);
-    expect(useReadonlySettings).toHaveBeenLastCalledWith({
-      enabled: !isAnonymous,
-    });
   });
 });

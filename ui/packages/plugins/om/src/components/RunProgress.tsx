@@ -59,17 +59,27 @@ import {
 import {
   bootstrapRunDisplayStatus,
   canCancelBootstrapRun,
+  isConfirmingMonitoring,
   isHostRollingBack,
 } from '../api';
 import { formatRunElapsed } from '../format';
 import { useCancelBootstrapRun, useOmInventoryHosts } from '../inventoryHooks';
-import { runHasFailure, runSummaryLine } from '../runSummary';
+import {
+  runFailures,
+  runHasFailure,
+  runReasons,
+  runSummaryLine,
+  stepFailureReason,
+  type StepFailure,
+} from '../runSummary';
 import type { OmBootstrapStep, OmGetBootstrapRunResponse } from '../types';
 import { useOmBase } from '../useOmBase';
 import { AdminAction } from './AdminAction';
 import { useNow } from '../useNow';
+import { RAW_OUTPUT_SX } from './ScanFailureDetail';
 import { SecurityPosture } from './SecurityPosture';
 import { OmError } from './OmError';
+import { Messages } from './RunProgress.messages';
 
 /**
  * A run's progress, as the Automations page's expanded run row shows it.
@@ -87,9 +97,13 @@ import { OmError } from './OmError';
 
 /** One step's icon: grey for not-yet/skipped, spinner while running, green/red on a terminal outcome. */
 const StepStatusIcon = ({ step }: { step: OmBootstrapStep }) => {
+  const detail =
+    step.status === 'failed' && step.detail
+      ? stepFailureReason(step.detail).excerpt
+      : step.detail;
   const label = `${bootstrapStepLabel(step.name)}: ${BOOTSTRAP_STEP_LABEL[step.status] ?? step.status}${
-    step.attempt_count > 1 ? ` (attempt ${step.attempt_count})` : ''
-  }${step.detail ? ` — ${step.detail}` : ''}`;
+    step.attempt_count > 1 ? ` ${Messages.attempt(step.attempt_count)}` : ''
+  }${detail ? ` — ${detail}` : ''}`;
   return (
     <Tooltip title={label}>
       <Box
@@ -131,7 +145,7 @@ type NodeNameOf = (host: string) => string;
  * resolve too, in case the key is ever the id the install was requested with; a key
  * the list does not know - a node forgotten since the run - shows as itself.
  */
-function useNodeNames(): NodeNameOf {
+export function useNodeNames(): NodeNameOf {
   const { data: hosts } = useOmInventoryHosts();
   return useMemo(() => {
     const names = new Map<string, string>();
@@ -199,7 +213,7 @@ const StepMatrix = ({
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Step</TableCell>
+            <TableCell>{Messages.step}</TableCell>
             {run.hosts.map((host) => (
               <TableCell key={host.host} align="center">
                 {nodeName(host.host)}
@@ -214,7 +228,7 @@ const StepMatrix = ({
                 <Stack direction="row" spacing={1} alignItems="center">
                   <CircularProgress size={16} />
                   <Typography variant="body2" color="text.secondary">
-                    Starting…
+                    {Messages.starting}
                   </Typography>
                 </Stack>
               </TableCell>
@@ -270,7 +284,7 @@ const StepMatrix = ({
                   color="warning.main"
                   fontWeight="bold"
                 >
-                  Rollback
+                  {Messages.rollback}
                 </Typography>
               </TableCell>
             </TableRow>
@@ -310,77 +324,63 @@ function isStarting(run: OmGetBootstrapRunResponse): boolean {
   );
 }
 
-/**
- * Ask for confirmation, then request cancellation of `run`.
- *
- * A separate confirm step because this is destructive in the same sense
- * NodesPage's Forget dialog is: an operator's second thought should be caught
- * before the request goes out, not after. Renders nothing once the run is no
- * longer cancellable (`canCancelBootstrapRun`) - once cancellation has already
- * been requested, {@link RunProgress} shows that as a warning line instead;
- * once the run is terminal, there is nothing left to offer.
- */
+/** Asks for confirmation before cancelling a cancellable run, and shows a disabled button once its install has finished. */
 const AbortButton = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   const [confirming, setConfirming] = useState(false);
   const cancelRun = useCancelBootstrapRun();
   const { canMutate } = useAuth();
-  if (!canCancelBootstrapRun(run)) {
+  const finished = isConfirmingMonitoring(run);
+  if (!finished && !canCancelBootstrapRun(run)) {
     return null;
   }
   return (
     <>
-      <AdminAction>
+      <AdminAction title={finished ? Messages.abortFinished : undefined}>
         <Button
           color="error"
           size="small"
           variant="outlined"
+          disabled={finished}
           onClick={() => setConfirming(true)}
         >
-          Abort
+          {Messages.abort}
         </Button>
       </AdminAction>
       <Dialog
-        open={confirming && canMutate}
+        open={confirming && canMutate && !finished}
         onClose={() => setConfirming(false)}
         maxWidth="sm"
       >
-        <DialogTitle>Abort this deployment?</DialogTitle>
+        <DialogTitle>{Messages.abortTitle}</DialogTitle>
         <DialogContent>
           <DialogContentText component="div">
-            <p>
-              This stops run {run.run_id} and rolls back every node in it -
-              packages, configuration, and data directories this run has already
-              written are removed. Nodes that had already finished successfully
-              are rolled back too, since a partial replica set is not a state to
-              leave running.
-            </p>
-            <p>This cannot be undone.</p>
+            <p>{Messages.abortBody(run.run_id)}</p>
+            <p>{Messages.abortIrreversible}</p>
           </DialogContentText>
           {cancelRun.isError && (
             <Box sx={{ mt: 1 }}>
               <OmError
                 placement="action"
-                title="Could not abort the install"
+                title={Messages.abortFailed}
                 messages={cancelRun.error.message}
               />
             </Box>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirming(false)}>Cancel</Button>
+          <Button onClick={() => setConfirming(false)}>
+            {Messages.cancel}
+          </Button>
           <Button
             color="error"
             disabled={cancelRun.isPending}
             onClick={async () => {
               await cancelRun.mutateAsync(run.run_id);
-              enqueueSnackbar(
-                'Abort requested - rolling back once the current step stops.',
-                { variant: 'success' }
-              );
+              enqueueSnackbar(Messages.abortRequested, { variant: 'success' });
               setConfirming(false);
             }}
           >
-            Abort
+            {Messages.abort}
           </Button>
         </DialogActions>
       </Dialog>
@@ -394,12 +394,12 @@ const RunId = ({ runId }: { runId: string }) => {
   return (
     <Stack direction="row" spacing={0.5} alignItems="center">
       <Typography variant="caption" color="text.secondary">
-        Run {runId}
+        {Messages.runId(runId)}
       </Typography>
-      <Tooltip title={copied ? 'Copied' : 'Copy run ID'}>
+      <Tooltip title={copied ? Messages.copied : Messages.copyRunId}>
         <IconButton
           size="small"
-          aria-label="Copy run ID"
+          aria-label={Messages.copyRunId}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(runId);
@@ -448,17 +448,23 @@ const CompletionCard = ({
   const omBase = useOmBase();
   const took = formatRunElapsed(run.started_at, run.finished_at);
   return (
-    <Paper variant="outlined" sx={{ p: 2 }} aria-label="Install summary">
+    <Paper
+      variant="outlined"
+      sx={{ p: 2 }}
+      aria-label={Messages.installSummary}
+    >
       <Stack spacing={2}>
         <Stack direction="row" spacing={1} alignItems="center">
           <CheckCircleIcon color="success" />
           <Typography variant="subtitle1" component="h3">
-            Replica set {run.replica_set_name} is installed
+            {Messages.installed(run.replica_set_name)}
           </Typography>
         </Stack>
         <Stack spacing={0.5}>
-          <Fact label="MongoDB version">{run.mongodb_version || '—'}</Fact>
-          <Fact label="Members">
+          <Fact label={Messages.mongodbVersion}>
+            {run.mongodb_version || '—'}
+          </Fact>
+          <Fact label={Messages.members}>
             {run.hosts.map((host, index) => {
               const name = nodeName(host.host);
               return (
@@ -475,12 +481,12 @@ const CompletionCard = ({
             })}
           </Fact>
           {run.environment && (
-            <Fact label="Environment">{run.environment}</Fact>
+            <Fact label={Messages.environment}>{run.environment}</Fact>
           )}
-          {run.cluster && <Fact label="Cluster">{run.cluster}</Fact>}
-          {took && <Fact label="Took">{took}</Fact>}
+          {run.cluster && <Fact label={Messages.cluster}>{run.cluster}</Fact>}
+          {took && <Fact label={Messages.took}>{took}</Fact>}
         </Stack>
-        <SecurityPosture title="Security settings still in place" />
+        <SecurityPosture title={Messages.securityInPlace} />
         <Stack direction="row" spacing={1}>
           <Button
             component={RouterLink}
@@ -488,7 +494,7 @@ const CompletionCard = ({
             variant="outlined"
             size="small"
           >
-            View in Fleet
+            {Messages.viewInFleet}
           </Button>
           <Button
             component={RouterLink}
@@ -496,11 +502,107 @@ const CompletionCard = ({
             variant="outlined"
             size="small"
           >
-            View nodes
+            {Messages.viewNodes}
           </Button>
         </Stack>
       </Stack>
     </Paper>
+  );
+};
+
+/** A button that shows or hides `children`, saying which with `what`. */
+const Disclosure = ({
+  what,
+  id,
+  open,
+  onToggle,
+  children,
+}: {
+  what: string;
+  id: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) => (
+  <Box>
+    <Button
+      size="small"
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={onToggle}
+    >
+      {open ? `Hide ${what}` : `Show ${what}`}
+    </Button>
+    {open && (
+      <Box id={id} sx={{ mt: 1 }}>
+        {children}
+      </Box>
+    )}
+  </Box>
+);
+
+/**
+ * Why the run failed or is failing, in place of its raw error once there is one, with
+ * that error and every failed step's full output and task history behind a toggle.
+ */
+const RunFailure = ({
+  run,
+  failures,
+}: {
+  run: OmGetBootstrapRunResponse;
+  failures: StepFailure[];
+}) => {
+  const [open, setOpen] = useState(false);
+  const lines = runReasons(run, failures);
+  const replaced = run.error && !lines.includes(run.error) ? run.error : null;
+  if (lines.length === 0 && failures.length === 0) {
+    return null;
+  }
+  return (
+    <Box>
+      {run.error ? (
+        <OmError placement="item" messages={lines} />
+      ) : (
+        lines.map((line) => (
+          <Typography key={line} variant="body2">
+            {line}
+          </Typography>
+        ))
+      )}
+      {failures.length > 0 && (
+        <Disclosure
+          what="failure details"
+          id={`run-${run.run_id}-failure`}
+          open={open}
+          onToggle={() => setOpen((shown) => !shown)}
+        >
+          <Stack spacing={1}>
+            {replaced && (
+              <Box>
+                <Typography variant="subtitle2">Run error</Typography>
+                <Box component="pre" sx={RAW_OUTPUT_SX}>
+                  {replaced}
+                </Box>
+              </Box>
+            )}
+            {failures.map((failure, index) => (
+              <Box key={index}>
+                <Typography variant="subtitle2">
+                  {bootstrapStepLabel(failure.step)}
+                  {failure.node && ` on ${failure.node}`}, attempt{' '}
+                  {failure.attempt}
+                  {failure.reason.taskHistoryId &&
+                    `, task history ${failure.reason.taskHistoryId}`}
+                </Typography>
+                <Box component="pre" sx={RAW_OUTPUT_SX}>
+                  {failure.reason.detail}
+                </Box>
+              </Box>
+            ))}
+          </Stack>
+        </Disclosure>
+      )}
+    </Box>
   );
 };
 
@@ -512,6 +614,7 @@ const CompletionCard = ({
 export const RunProgress = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   const status = bootstrapRunDisplayStatus(run);
   const nodeName = useNodeNames();
+  const failures = useMemo(() => runFailures(run, nodeName), [run, nodeName]);
   const failed = runHasFailure(run);
   const [showDetails, setShowDetails] = useState(failed);
   // Opens on the transition too, not only on mount: a reader watching a run live
@@ -533,8 +636,10 @@ export const RunProgress = ({ run }: { run: OmGetBootstrapRunResponse }) => {
     run.hosts.every((host) =>
       host.rollback_steps.every((step) => step.status === 'skipped')
     );
+  const rollbackFailed = run.hosts.some((host) =>
+    host.rollback_steps.some((step) => step.status === 'failed')
+  );
   const labels = [run.environment, run.cluster].filter(Boolean).join(' / ');
-  const detailsId = `run-${run.run_id}-steps`;
 
   return (
     <Stack spacing={2}>
@@ -565,10 +670,10 @@ export const RunProgress = ({ run }: { run: OmGetBootstrapRunResponse }) => {
           {summary.slice(announced.length)}
         </Typography>
       )}
-      {run.error && <OmError placement="item" messages={run.error} />}
+      <RunFailure run={run} failures={failures} />
       {status === 'running' && run.cancel_requested && !rollingBack && (
         <Typography variant="body2" color="warning.main">
-          Abort requested - rolling back once the current step stops.
+          {Messages.abortRequested}
         </Typography>
       )}
       {/* rollback_steps keep their outcomes once the run ends, so rollingBack alone
@@ -576,30 +681,25 @@ export const RunProgress = ({ run }: { run: OmGetBootstrapRunResponse }) => {
       {rollingBack && (
         <Typography variant="body2" color="warning.main">
           {status === 'running'
-            ? 'Rolling back every node.'
-            : nothingRolledBack
-              ? 'Nothing had been installed, so there was nothing to roll back.'
-              : 'Every node was rolled back.'}
+            ? Messages.rollingBack
+            : rollbackFailed
+              ? Messages.rollbackFailed
+              : nothingRolledBack
+                ? Messages.nothingRolledBack
+                : Messages.rolledBack}
         </Typography>
       )}
       {status === 'succeeded' && (
         <CompletionCard run={run} nodeName={nodeName} />
       )}
-      <Box>
-        <Button
-          size="small"
-          aria-expanded={showDetails}
-          aria-controls={detailsId}
-          onClick={() => setShowDetails((open) => !open)}
-        >
-          {showDetails ? 'Hide step details' : 'Show step details'}
-        </Button>
-        {showDetails && (
-          <Box id={detailsId} sx={{ mt: 1 }}>
-            <StepMatrix run={run} nodeName={nodeName} />
-          </Box>
-        )}
-      </Box>
+      <Disclosure
+        what="step details"
+        id={`run-${run.run_id}-steps`}
+        open={showDetails}
+        onToggle={() => setShowDetails((open) => !open)}
+      >
+        <StepMatrix run={run} nodeName={nodeName} />
+      </Disclosure>
     </Stack>
   );
 };

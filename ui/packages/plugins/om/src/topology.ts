@@ -15,14 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/**
- * Turning the topology document into rows, as plain functions.
- *
- * The counterpart to `inventory.ts`, and split out of the hooks for the same reason:
- * this is the part with real logic in it - the roll-ups, and the two duration fields
- * that take opposite ends - and it is testable without rendering anything or mocking a
- * fetch. `tests/toClusterRows.test.ts` is what that buys.
- */
+/** Turning the topology document into rows as plain functions, the counterpart to inventory.ts, split out of the hooks so the roll-ups are testable without rendering. */
 
 import type {
   OmCluster,
@@ -65,10 +58,9 @@ export function downFirst<T extends Pick<OmService, 'status'>>(
 
 /** Worst first, as {@link SERVICE_STATUS_RANK} is. */
 const CLUSTER_HEALTH_RANK: Record<OmClusterHealth, number> = {
-  down: 0,
-  degraded: 1,
-  unknown: 2,
-  healthy: 3,
+  critical: 0,
+  unknown: 1,
+  healthy: 2,
 };
 
 /** Rank of a cluster's health for sorting, worst first. */
@@ -76,13 +68,8 @@ export function clusterHealthRank(health: OmClusterHealth): number {
   return CLUSTER_HEALTH_RANK[health] ?? CLUSTER_HEALTH_RANK.unknown;
 }
 
-/**
- * Name a cluster's state from how many of its members are up and down.
- *
- * Down needs every member down; one up member still serves, which is what a DBA
- * means by degraded. Healthy needs every member up, so a member whose status was not
- * reported holds the cluster at unknown rather than letting it read as fine.
- */
+// Any member down makes a cluster critical; healthy needs every member up, so an
+// unreported member holds it at unknown rather than letting it read as fine.
 export function clusterHealth(
   total: number,
   up: number,
@@ -91,21 +78,13 @@ export function clusterHealth(
   if (total === 0) {
     return 'unknown';
   }
-  if (down === total) {
-    return 'down';
-  }
   if (down > 0) {
-    return 'degraded';
+    return 'critical';
   }
   return up === total ? 'healthy' : 'unknown';
 }
 
-/**
- * Flatten the tree into one row per service, carrying its grouping keys.
- *
- * The table sorts and filters across the whole fleet, which a nested render cannot do;
- * the nesting survives as the environment and cluster columns.
- */
+/** Flatten the tree into one row per service with its grouping keys, so the table can sort and filter across the whole fleet while the nesting survives as columns. */
 export function toServiceRows(
   topology: OmTopologyResponse | undefined
 ): OmServiceRow[] {
@@ -124,11 +103,7 @@ export function toServiceRows(
   );
 }
 
-/**
- * Order two MongoDB versions numerically, build suffix included, so 7.0.9-1 comes
- * before 7.0.24-13. A text part such as rc0 is a pre-release: it comes before a number
- * or no part at all, so 8.0.0-rc0 < 8.0.0 < 8.0.0-1, and rc2 comes before rc10.
- */
+/** Order two MongoDB versions numerically including build suffix, with a text part like rc0 sorting as a pre-release before a number or none (8.0.0-rc0 < 8.0.0 < 8.0.0-1). */
 export function compareVersions(a: string, b: string): number {
   const left = a.split(/[.-]/);
   const right = b.split(/[.-]/);
@@ -158,21 +133,19 @@ export function compareVersions(a: string, b: string): number {
 const sortedVersions = (versions: Iterable<string>) =>
   [...versions].sort(compareVersions);
 
-/**
- * A member that holds data: a router holds none, and an arbiter only votes, so
- * neither can drift a replica set's data off its version. An arbiter reads
- * `ARBITER` only while up, so its role is checked too.
- */
-const isDataBearing = (service: OmService) =>
-  service.process_role !== 'PROCESS_ROLE_MONGOS' &&
-  service.process_role !== 'PROCESS_ROLE_ARBITER' &&
-  service.state !== 'ARBITER';
+export const isRouter = (service: Pick<OmService, 'process_role'>) =>
+  service.process_role === 'PROCESS_ROLE_MONGOS';
 
-/**
- * Each replica set's versions among its data-bearing members, the same rule as
- * PMM-15804's version-drift condition: a sharded cluster whose shards each run one
- * version is not drifting, while one set running two is.
- */
+/** An arbiter reads `ARBITER` only while up, so its role is checked too. */
+export const isArbiter = (service: Pick<OmService, 'process_role' | 'state'>) =>
+  service.process_role === 'PROCESS_ROLE_ARBITER' ||
+  service.state === 'ARBITER';
+
+/** A member that holds data, which a router and an arbiter do not, so neither can drift a replica set off its version. */
+const isDataBearing = (service: OmService) =>
+  !isRouter(service) && !isArbiter(service);
+
+/** Each replica set's versions among its data-bearing members, so a sharded cluster drifts only when one set runs two versions rather than when its shards each run their own. */
 function versionSets(services: OmService[]): OmVersionSet[] {
   const sets = new Map<string, Set<string>>();
   for (const service of services) {
@@ -199,15 +172,8 @@ function versionSets(services: OmService[]): OmVersionSet[] {
 const measured = (value: number | null | undefined) =>
   value == null || value === UNMEASURED ? null : value;
 
-/**
- * Roll one cluster up into a row, keeping its services for the unfolded view.
- *
- * The two duration fields take opposite ends on purpose. Lag is a problem at its
- * worst member, so the cluster's number is the maximum; an oplog window is a budget
- * that runs out at its tightest member, so the cluster's number is the minimum.
- * Services that report neither -- routers, standalones, anything unobserved -- are
- * skipped rather than counted as zero, and a cluster where nobody reports keeps null.
- */
+// Roll one cluster into a row: lag is the worst (maximum) member, the oplog window the
+// tightest (minimum), and a member reporting neither is skipped, so all-absent keeps null.
 function rollUpCluster(
   cluster: OmCluster,
   envName: string | null | undefined
@@ -230,10 +196,8 @@ function rollUpCluster(
     if (service.version) {
       versions.add(service.version);
     }
-    // `!= null`, not `!== null`. These are proto3 `optional` scalars, which protojson
-    // omits entirely rather than nulling - even under EmitUnpopulated, because they sit
-    // in a synthetic oneof. So the absent case arrives as undefined, and a `!== null`
-    // guard here would admit it into Math.max and report NaN for the whole cluster.
+    // `!= null`, not `!== null`: these proto3 optional scalars arrive as undefined when
+    // absent, which a `!== null` guard would admit into Math.max and report NaN.
     if (service.replication_lag_seconds != null) {
       maxLag =
         maxLag == null
@@ -287,8 +251,8 @@ function rollUpCluster(
     by_state: byState,
     type: cluster.type,
     managed: cluster.managed,
-    om_cluster_id: cluster.om_cluster_id ?? undefined,
     project_id: cluster.project_id ?? undefined,
+    om_cluster_id: cluster.om_cluster_id ?? undefined,
     versions: sortedVersions(versions),
     version_sets: sets,
     version_drift: sets.some((set) => set.versions.length > 1),
@@ -300,13 +264,7 @@ function rollUpCluster(
   };
 }
 
-/**
- * Roll the tree up to one row per cluster, keeping its environment.
- *
- * Derived rather than fetched: the API serves the fleet as one document, so the
- * overview and the topology table are two readings of the same snapshot. A separate
- * summary endpoint would let them drift apart between requests for no gain.
- */
+/** Roll the tree up to one row per cluster, keeping its environment, derived from the one fleet document so the overview and the topology table never drift apart. */
 export function toClusterRows(
   topology: OmTopologyResponse | undefined
 ): OmClusterRow[] {
@@ -320,12 +278,7 @@ export function toClusterRows(
   );
 }
 
-/**
- * The same roll-up kept under its environment, one section per table.
- *
- * The per-environment counts are summed from the cluster rows rather than read off
- * `summary`, which is fleet-wide and has no per-environment breakdown to read.
- */
+/** The same roll-up kept under its environment, with per-environment counts summed from the cluster rows since `summary` is fleet-wide. */
 export function toEnvironmentSections(
   topology: OmTopologyResponse | undefined
 ): OmEnvironmentSection[] {

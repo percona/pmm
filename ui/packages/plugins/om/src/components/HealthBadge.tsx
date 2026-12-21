@@ -16,16 +16,15 @@
  */
 
 import type { ReactElement } from 'react';
-import { Stack, Tooltip, Typography } from '@mui/material';
+import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { formatTimestamp } from '@pmm-extensions/framework';
 import {
-  CLUSTER_HEALTH_COLOR,
-  CLUSTER_HEALTH_LABEL,
   METRICS_LOOKBACK,
   RUN_STATUS_COLOR,
   RUN_STATUS_LABEL,
@@ -33,25 +32,15 @@ import {
   SERVICE_STATUS_LABEL,
 } from '../constants';
 import { isRunActive } from '../api';
+import { FOCUS_RING_SX } from '../focusRing';
 import { formatAge, formatCompactDuration } from '../format';
 import { ageSeconds } from '../inventory';
-import type {
-  OmClusterHealth,
-  OmServiceStatus,
-  OmTopologyRunStatus,
-} from '../types';
+import type { OmServiceStatus, OmTopologyRunStatus } from '../types';
 
 const SERVICE_STATUS_ICON: Record<OmServiceStatus, ReactElement> = {
   SERVICE_STATUS_UP: <CheckCircleOutlineIcon />,
   SERVICE_STATUS_DOWN: <ErrorOutlineIcon />,
   SERVICE_STATUS_UNSPECIFIED: <HelpOutlineIcon />,
-};
-
-const CLUSTER_HEALTH_ICON: Record<OmClusterHealth, ReactElement> = {
-  healthy: <CheckCircleOutlineIcon />,
-  degraded: <WarningAmberIcon />,
-  down: <ErrorOutlineIcon />,
-  unknown: <HelpOutlineIcon />,
 };
 
 /**
@@ -109,16 +98,6 @@ export const StatusBadge = ({
   );
 };
 
-/** Shared by the two captions beside a Down chip, so both focus the same way. */
-const CAPTION_SX = {
-  '&:focus-visible': {
-    outline: '2px solid',
-    outlineColor: 'primary.main',
-    outlineOffset: 2,
-    borderRadius: 0.5,
-  },
-} as const;
-
 /**
  * A down service whose node a scan reached and found no mongod on: stopped, rather
  * than running and unreachable. The scan's time is in the tooltip, since the row has
@@ -151,7 +130,7 @@ const NotRunning = ({
         noWrap
         data-testid="om-not-running"
         tabIndex={0}
-        sx={CAPTION_SX}
+        sx={FOCUS_RING_SX}
       >
         not running
       </Typography>
@@ -183,30 +162,11 @@ const DownFor = ({ lastUpAt }: { lastUpAt?: string | null }) => {
         noWrap
         data-testid="om-down-for"
         tabIndex={0}
-        sx={CAPTION_SX}
+        sx={FOCUS_RING_SX}
       >
         {text}
       </Typography>
     </Tooltip>
-  );
-};
-
-/**
- * A cluster's state as a chip. Filled only for the states that need someone: a
- * degraded or down cluster, never a healthy one.
- */
-export const ClusterHealthBadge = ({ health }: { health: OmClusterHealth }) => {
-  return (
-    <Chip
-      size="small"
-      icon={CLUSTER_HEALTH_ICON[health]}
-      label={CLUSTER_HEALTH_LABEL[health]}
-      color={CLUSTER_HEALTH_COLOR[health]}
-      variant={
-        health === 'down' || health === 'degraded' ? 'filled' : 'outlined'
-      }
-      data-testid="om-cluster-health"
-    />
   );
 };
 

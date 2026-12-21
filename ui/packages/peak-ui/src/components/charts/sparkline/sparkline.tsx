@@ -6,7 +6,6 @@ import { SparkLineChart } from '@mui/x-charts/SparkLineChart';
 import { getChartColor } from '../../../design/chart-colors';
 import {
   CHART_FOCUS_RING,
-  CHARTS_EMPTY_TEXT,
   CHARTS_TOOLTIP_TIME,
   SPARKLINE_DEFAULT_HEIGHT,
 } from '../charts.constants';
@@ -18,14 +17,13 @@ import {
   SPARKLINE_MARGIN,
   SPARKLINE_SLOTS,
 } from './sparkline.constants';
-import SparklineIsolatedPoints from './sparkline-isolated-points';
 import type { SparklineProps } from './sparkline.types';
 import { summarize } from './sparkline.utils';
 
 const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
   (
     {
-      data: rawData,
+      data,
       variant = 'bar',
       height = SPARKLINE_DEFAULT_HEIGHT,
       width,
@@ -34,7 +32,6 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
       timeFormatter,
       timeZone = 'local',
       ariaLabel,
-      connectGaps = false,
       decorative = false,
       sx,
       ...rest
@@ -42,42 +39,14 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
     ref
   ) => {
     const theme = useTheme();
-    const measured = useMemo(
-      () => rawData.filter((point) => Number.isFinite(point.value)),
-      [rawData]
-    );
-    const plotted = connectGaps ? measured : rawData;
     const markColor = getChartColor(theme, color);
     const a11y = decorative
       ? SPARKLINE_HIDDEN
-      : { 'aria-label': ariaLabel ?? summarize(measured, valueFormatter) };
+      : { 'aria-label': ariaLabel ?? summarize(data, valueFormatter) };
 
     // A single point has no time span for a line, so it is drawn as one bar.
-    const bars = variant === 'bar' || plotted.length === 1;
-    const values = useMemo(
-      () =>
-        plotted.map((point) =>
-          Number.isFinite(point.value) ? point.value : null
-        ),
-      [plotted]
-    );
-    const times = useMemo(
-      () => plotted.map((point) => new Date(point.timestamp)),
-      [plotted]
-    );
-    const isolated = useMemo(
-      () =>
-        bars
-          ? []
-          : values.flatMap((value, index) =>
-              value !== null &&
-              (values[index - 1] ?? null) === null &&
-              (values[index + 1] ?? null) === null
-                ? [{ time: times[index], value }]
-                : []
-            ),
-      [bars, values, times]
-    );
+    const bars = variant === 'bar' || data.length === 1;
+    const values = useMemo(() => data.map((point) => point.value), [data]);
     const formatTime = useMemo(
       () =>
         timeFormatter ??
@@ -90,18 +59,17 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
     const xAxis = useMemo(
       () => ({
         scaleType: bars ? ('band' as const) : ('time' as const),
-        data: times,
+        data: data.map((point) => new Date(point.timestamp)),
         valueFormatter: formatTime,
       }),
-      [times, bars, formatTime]
+      [data, bars, formatTime]
     );
     const chartValueFormatter = useCallback(
-      (value: number | null) =>
-        value === null ? CHARTS_EMPTY_TEXT : valueFormatter(value),
+      (value: number | null) => (value === null ? '' : valueFormatter(value)),
       [valueFormatter]
     );
 
-    if (measured.length === 0) {
+    if (data.length === 0) {
       return (
         <Box
           ref={ref}
@@ -114,7 +82,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
       );
     }
 
-    const flat = measured.every((point) => point.value === 0);
+    const flat = values.every((value) => value === 0);
     const baseline = (
       <Box
         data-flat
@@ -153,8 +121,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
         sx={[CHART_FOCUS_RING, ...(Array.isArray(sx) ? sx : [sx])]}
       >
         <SparkLineChart
-          // It draws null as a gap, though its type lists only numbers.
-          data={values as number[]}
+          data={values}
           height={height}
           width={width}
           color={markColor}
@@ -181,11 +148,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
                     },
                   }
           }
-        >
-          {!flat && isolated.length > 0 && (
-            <SparklineIsolatedPoints points={isolated} color={markColor} />
-          )}
-        </SparkLineChart>
+        />
         {flat && baseline}
       </Box>
     );

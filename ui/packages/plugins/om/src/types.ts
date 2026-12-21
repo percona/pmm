@@ -79,8 +79,7 @@ export type OmUnavailableReason =
   | 'probe_never_succeeded'
   | 'inventory_unavailable'
   | 'inventory_pending'
-  | 'backup_unavailable'
-  | 'backup_pending';
+  | 'metrics_unavailable';
 
 /**
  * One monitored MongoDB service.
@@ -167,10 +166,10 @@ export interface OmCluster {
   type: OmClusterType;
   /** Whether Operations manages this cluster (an installed or adopted cluster), vs monitored only. */
   managed: boolean;
-  /** The managed cluster's id (`om_clusters.id`), set only when `managed`; keys a managed-cluster read like the backup summary, never the observational `id`. */
-  om_cluster_id?: string | null;
   /** The id of the project the managed cluster belongs to; unset for a monitored cluster. */
   project_id?: string | null;
+  /** The managed cluster's id (`om_clusters.id`), set only when `managed`; keys a managed-cluster read like the backup summary, never the observational `id`. */
+  om_cluster_id?: string | null;
 }
 
 /** One monitoring environment. `env_name` is null when unset. */
@@ -237,7 +236,7 @@ export interface OmServiceRow extends OmService {
  * was not reported and none down: it is not healthy, and calling it so would be a
  * claim the snapshot does not make.
  */
-export type OmClusterHealth = 'healthy' | 'degraded' | 'down' | 'unknown';
+export type OmClusterHealth = 'healthy' | 'critical' | 'unknown';
 
 /** One replica set's running versions, for reading version drift. */
 export interface OmVersionSet {
@@ -263,10 +262,10 @@ export interface OmClusterRow {
   type: OmClusterType;
   /** Whether Operations manages this cluster (installed or adopted), vs monitored only. */
   managed: boolean;
+  /** The id of the project the managed cluster belongs to; unset for a monitored cluster. */
+  project_id?: string | null;
   /** The managed cluster's id (`om_clusters.id`), set only when `managed`; keys managed-cluster reads like the backup summary, never the topology-snapshot `id`. */
   om_cluster_id?: string;
-  /** The id of the project the managed cluster belongs to; unset for a monitored cluster. */
-  project_id?: string;
   /** Distinct running versions, oldest first. */
   versions: string[];
   /** Each replica set's distinct versions among its data-bearing members. */
@@ -867,6 +866,39 @@ export interface OmInventorySetting {
   has_override: boolean;
   is_advanced: boolean;
   description?: string | null;
+  /** What the app enforces on the value, where it declares anything. */
+  constraints?: OmInventorySettingConstraints | null;
+}
+
+/** What the app enforces on a setting's value, in the value's unit; `ge`/`le` are inclusive, `gt`/`lt` exclusive. */
+export interface OmInventorySettingConstraints {
+  ge?: unknown;
+  gt?: unknown;
+  le?: unknown;
+  lt?: unknown;
+  multiple_of?: unknown;
+  min_length?: number | null;
+  max_length?: number | null;
+  pattern?: string | null;
+}
+
+/** A firing alert from Grafana's Alertmanager; its labels include its rule's. */
+export interface OmFiringAlert {
+  labels: Record<string, string>;
+  startsAt: string;
+}
+
+/** An alert rule from Grafana's rules API, with only what the Alerts card reads. */
+export interface OmAlertRule {
+  name: string;
+  /** The rule's queries as text, joined by ` | `. */
+  query?: string;
+  labels?: Record<string, string>;
+  type?: string;
+}
+
+export interface OmAlertRuleGroup {
+  rules: OmAlertRule[];
 }
 
 /*
@@ -1025,7 +1057,7 @@ export interface OmTriggerReleaseResponse {
   operation_id: string;
 }
 
-/** What a fix-elevation action sends, to `POST /v1/om/clusters/{id}:fixElevation`; it verifies every data member. */
+/** What the fix-elevation action sends, to `POST /v1/om/clusters/{id}:fixElevation`. */
 export interface OmTriggerElevationFixRequest {
   cluster_id: string;
 }

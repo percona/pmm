@@ -21,6 +21,10 @@ import {
   formatCompactDuration,
   formatRunDuration,
   pluralize,
+  formatBytes,
+  formatCompactNumber,
+  formatMillis,
+  reasonSentences,
 } from '../src/format';
 
 describe('formatCompactDuration', () => {
@@ -96,5 +100,59 @@ describe('pluralize', () => {
 
   it('takes an irregular plural', () => {
     expect(pluralize(3, 'entry', 'entries')).toBe('entries');
+  });
+});
+
+describe('formatCompactNumber', () => {
+  it.each([
+    [465, '465'],
+    [3100, '3.1K'],
+    [1_250_000, '1.3M'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatCompactNumber(value)).toBe(expected);
+  });
+});
+
+describe('formatBytes', () => {
+  it.each([
+    [512, '512 B'],
+    [61 * 1024 ** 3, '61 GiB'],
+    [1.6 * 1024 ** 4, '1.6 TiB'],
+    [-5, '0 B'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatBytes(value)).toBe(expected);
+  });
+});
+
+describe('formatMillis', () => {
+  it.each([
+    [31.2, '31 ms'],
+    [6.14, '6.1 ms'],
+    [0.185, '0.2 ms'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatMillis(value)).toBe(expected);
+  });
+});
+
+describe('reasonSentences', () => {
+  it('makes each clause a sentence and joins them with a space', () => {
+    expect(
+      reasonSentences([
+        'this node has no automation agent that answers',
+        'PMM has no address for this node',
+      ])
+    ).toBe(
+      'This node has no automation agent that answers. PMM has no address for this node.'
+    );
+  });
+
+  it('adds no second full stop, and drops empty reasons', () => {
+    expect(reasonSentences(['it is done.', '  ', 'is it?'])).toBe(
+      'It is done. Is it?'
+    );
+  });
+
+  it('is empty for no reasons', () => {
+    expect(reasonSentences([])).toBe('');
   });
 });

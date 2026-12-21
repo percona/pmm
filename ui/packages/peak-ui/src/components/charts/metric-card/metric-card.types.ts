@@ -21,7 +21,7 @@ export interface MetricCardProps extends Omit<BoxProps, 'children' | 'title'> {
   /** Shows placeholders while the metric loads. */
   loading?: boolean;
   /**
-   * What shows in place of the trend when the sparkline has no measured value.
+   * What shows in place of the trend when the sparkline has no points.
    * @default 'No data'
    */
   emptyText?: ReactNode;

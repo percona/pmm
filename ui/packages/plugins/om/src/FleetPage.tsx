@@ -15,16 +15,33 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useSearchParams } from 'react-router-dom';
-import { Box, Tab, Tabs, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import { OmHeader } from './components/OmHeader';
+import { ReadableTheme } from './components/ReadableTheme';
 import { SyncButton } from './components/SyncButton';
+import { OM_ROUTE_INSTALL, OM_ROUTE_PROJECTS } from './constants';
+import { useOmProjects } from './projectHooks';
 import { tabPanelProps, tabProps } from './tabA11y';
-import { FleetClustersTab } from './FleetClustersTab';
+import { useOmBase } from './useOmBase';
+import { FleetClustersSummary, FleetClustersTab } from './fleet-clusters-tab';
 import { FleetServicesTab } from './FleetServicesTab';
 
 /** The tabs, and the query-parameter values that address them. */
 const TABS = ['clusters', 'services'] as const;
+
+// A non-empty "All projects" value, because MUI's Select reads an empty string as no selection.
+const ALL_PROJECTS = 'all';
 
 type TabId = (typeof TABS)[number];
 
@@ -35,7 +52,7 @@ type TabId = (typeof TABS)[number];
  */
 const SUBTITLE: Record<TabId, string> = {
   clusters:
-    'Every monitored MongoDB cluster and the state of its members. Unfold one to see them.',
+    'Every monitored MongoDB cluster and the state of its members. Open one to see them.',
   services:
     'The same fleet as one row per MongoDB service, for sorting and filtering across it.',
 };
@@ -59,22 +76,83 @@ const SUBTITLE: Record<TabId, string> = {
  * use.
  */
 export const FleetPage = () => {
+  const base = useOmBase();
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
   const tab: TabId = TABS.includes(requested as TabId)
     ? (requested as TabId)
     : 'clusters';
 
+  const projects = useOmProjects();
+  const projectOptions = projects.data ?? [];
+  const defaultProjectId =
+    projectOptions.find((project) => project.is_default)?.id ?? '';
+  // In component state, not the URL, whose change made the PMM shell re-render its navigation.
+  // Empty is "All projects": every cluster, with Install/Import seeding the default project.
+  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const seedProjectId = selectedProjectId || defaultProjectId;
+  const installPath = `${base}/${OM_ROUTE_INSTALL}${
+    seedProjectId ? `?project=${seedProjectId}` : ''
+  }`;
+
+  const subtitle = (
+    <Typography variant="body2" color="text.secondary">
+      {SUBTITLE[tab]}
+    </Typography>
+  );
+
   return (
-    <Box>
+    <ReadableTheme>
       <OmHeader
         title="Fleet"
         subtitle={
-          <Typography variant="body2" color="text.secondary">
-            {SUBTITLE[tab]}
-          </Typography>
+          tab === 'clusters' ? (
+            <FleetClustersSummary fallback={subtitle} />
+          ) : (
+            subtitle
+          )
         }
-        actions={<SyncButton />}
+        actions={
+          <Stack direction="row" gap={1} alignItems="center">
+            {projectOptions.length > 0 && (
+              <>
+                <FormControl size="small" sx={{ minWidth: 180 }}>
+                  <InputLabel id="om-fleet-project">Project</InputLabel>
+                  <Select
+                    labelId="om-fleet-project"
+                    label="Project"
+                    value={selectedProjectId || ALL_PROJECTS}
+                    onChange={(event) =>
+                      setSelectedProjectId(
+                        event.target.value === ALL_PROJECTS
+                          ? ''
+                          : event.target.value
+                      )
+                    }
+                  >
+                    <MenuItem value={ALL_PROJECTS}>All projects</MenuItem>
+                    {projectOptions.map((project) => (
+                      <MenuItem key={project.id} value={project.id}>
+                        {project.name}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <Button
+                  component={RouterLink}
+                  to={`${base}/${OM_ROUTE_PROJECTS}`}
+                  size="small"
+                >
+                  Manage projects
+                </Button>
+              </>
+            )}
+            <Button variant="contained" component={RouterLink} to={installPath}>
+              Install MongoDB
+            </Button>
+            <SyncButton />
+          </Stack>
+        }
       />
       <Tabs
         value={tab}
@@ -99,8 +177,15 @@ export const FleetPage = () => {
         />
       </Tabs>
       <Box {...tabPanelProps('fleet', tab)}>
-        {tab === 'clusters' ? <FleetClustersTab /> : <FleetServicesTab />}
+        {tab === 'clusters' ? (
+          <FleetClustersTab
+            activeProjectId={seedProjectId || undefined}
+            filterProjectId={selectedProjectId || undefined}
+          />
+        ) : (
+          <FleetServicesTab />
+        )}
       </Box>
-    </Box>
+    </ReadableTheme>
   );
 };

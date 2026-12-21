@@ -17,6 +17,7 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { ProjectsPage } from '../src/ProjectsPage';
 import { asReadOnlyReader } from './auth';
 import type { OmProject } from '../src/types';
@@ -51,6 +52,14 @@ const PROJECTS: OmProject[] = [
 
 const idle = { mutate: vi.fn(), isPending: false };
 
+/** The shared OmHeader renders a cluster switcher that reads the router. */
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <ProjectsPage />
+    </MemoryRouter>
+  );
+
 /** The mutate most tests want: run the success callback so the dialog closes. */
 const succeeding = () =>
   vi.fn((_vars: unknown, options?: { onSuccess?: () => void }) =>
@@ -71,7 +80,7 @@ describe('ProjectsPage', () => {
   });
 
   it('lists projects with their live cluster count', () => {
-    render(<ProjectsPage />);
+    renderPage();
     const defaultRow = screen.getByRole('row', { name: /Default/ });
     expect(within(defaultRow).getByText('2')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Production/ })).toBeInTheDocument();
@@ -81,7 +90,7 @@ describe('ProjectsPage', () => {
   });
 
   it('never offers Delete for the Default project, but does for others', () => {
-    render(<ProjectsPage />);
+    renderPage();
     const defaultRow = screen.getByRole('row', { name: /Default/ });
     expect(
       within(defaultRow).queryByRole('button', { name: 'Delete' })
@@ -100,7 +109,7 @@ describe('ProjectsPage', () => {
   it('creates a project by name', () => {
     const mutate = succeeding();
     useCreateProject.mockReturnValue({ ...idle, mutate });
-    render(<ProjectsPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'New project' }));
     const dialog = screen.getByRole('dialog');
@@ -121,7 +130,7 @@ describe('ProjectsPage', () => {
   it('renames a project from its current name', () => {
     const mutate = succeeding();
     useRenameProject.mockReturnValue({ ...idle, mutate });
-    render(<ProjectsPage />);
+    renderPage();
 
     fireEvent.click(
       within(screen.getByRole('row', { name: /Production/ })).getByRole(
@@ -144,7 +153,7 @@ describe('ProjectsPage', () => {
   it('deletes an empty project after confirmation', () => {
     const mutate = succeeding();
     useDeleteProject.mockReturnValue({ ...idle, mutate });
-    render(<ProjectsPage />);
+    renderPage();
 
     fireEvent.click(
       within(screen.getByRole('row', { name: /Staging/ })).getByRole('button', {
@@ -166,7 +175,7 @@ describe('ProjectsPage', () => {
         options?.onError?.(new Error('project still has live clusters'))
     );
     useDeleteProject.mockReturnValue({ ...idle, mutate });
-    render(<ProjectsPage />);
+    renderPage();
 
     fireEvent.click(
       within(screen.getByRole('row', { name: /Production/ })).getByRole(
@@ -186,7 +195,7 @@ describe('ProjectsPage', () => {
 
   it('shows no write controls to a read-only reader', () => {
     asReadOnlyReader();
-    render(<ProjectsPage />);
+    renderPage();
 
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
