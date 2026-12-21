@@ -1382,6 +1382,11 @@ var databaseSchema = [][]string{
 	131: {
 		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
 	},
+	132: {
+		`ALTER TABLE om_bootstrap_run_configs ADD COLUMN registration_errors JSONB`,
+		`ALTER TABLE om_bootstrap_run_configs ADD COLUMN registration_started_at TIMESTAMP`,
+		`ALTER TABLE om_bootstrap_run_configs ADD COLUMN registration_checked_at TIMESTAMP`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
