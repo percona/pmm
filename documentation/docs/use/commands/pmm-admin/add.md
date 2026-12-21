@@ -287,7 +287,7 @@ You can turn on these collectors:
 
 | Collector | Adds metrics for |
 |-----------|------------------|
-| `database` | The size of each database at high resolution, as `pg_database_size_bytes`. Without it, PMM measures the sizes at low resolution |
+| `database` | The size of each database at high resolution, as `pg_database_size_bytes`. Without it, PMM measures the sizes at low resolution for the [**Top 10 Biggest Databases**](../../../reference/dashboards/dashboard-postgresql-instance-summary.md#top-10-biggest-databases) panel, skipping `template0`, `template1` and the administration databases of cloud providers. A PMM Client older than 3.13.0 still collects `pg_database_size_bytes` at medium resolution |
 | `long_running_transactions` | The number of sessions that aren't idle |
 | `postmaster` | The start time of the PostgreSQL server |
 | `process_idle` | How long connections stay idle |
