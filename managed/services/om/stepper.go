@@ -245,8 +245,13 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 	}
 
 	for _, host := range run.Hosts {
-		if action := nextHostAction(host); action != nil {
-			s.dispatchHost(ctx, run, host.Host, action.name)
+		action := nextHostAction(host)
+		if action == nil {
+			continue
+		}
+		if s.dispatchHost(ctx, run, host.Host, action.name) {
+			// The snapshot predates the cancel, so nothing else may start on this tick.
+			return
 		}
 	}
 	if action := nextRunStepAction(*run); action != nil {
@@ -261,20 +266,22 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 	}
 }
 
-func (s *Service) dispatchHost(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) {
+// dispatchHost dispatches stepName on host, and reports whether it cancelled the run instead.
+func (s *Service) dispatchHost(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) bool {
 	params, err := s.paramsForStep(ctx, run, stepName)
 	if secretGone(err) {
 		s.abandonRun(ctx, run.ID, err.Error())
-		return
+		return true
 	}
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to prepare %s on %s: %s", run.ID, stepName, host, err)
-		return
+		return false
 	}
 	_, err = s.bootstrap.dispatchStep(ctx, run.ID, host, stepName, params)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to dispatch %s on %s: %s", run.ID, stepName, host, err)
 	}
+	return false
 }
 
 func (s *Service) dispatchFinalize(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) {

@@ -356,26 +356,25 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 
 func TestRunSecretNotRegenerated(t *testing.T) {
 	const gone = "bootstrap run run-abc: cancelling it: the keyFile and monitoring password are not stored, and a host has already received them"
-	keyFileRun := func(node00 string) *extensionsBootstrapRun {
-		return &extensionsBootstrapRun{
-			ID:     "run-abc",
-			Status: bootstrapRunRunning,
-			Hosts: []extensionsBootstrapHost{
-				{Host: "node00", Steps: []extensionsBootstrapStep{step(distributeKeyFileStep, node00, 1)}},
-				{Host: "node01", Steps: []extensionsBootstrapStep{step(distributeKeyFileStep, bootstrapStepPending, 0)}},
-			},
-		}
-	}
 
 	t.Run("generates the secret while no host has received one", func(t *testing.T) {
 		db := storeTestDB(t)
+		run := &extensionsBootstrapRun{
+			ID:     "run-abc",
+			Status: bootstrapRunRunning,
+			Hosts: []extensionsBootstrapHost{
+				{Host: "node00", Steps: []extensionsBootstrapStep{step(distributeKeyFileStep, bootstrapStepPending, 0)}},
+				{Host: "node01", Steps: []extensionsBootstrapStep{step(distributeKeyFileStep, bootstrapStepPending, 0)}},
+			},
+		}
 		stub := newSEPStub(t, http.StatusOK, `{"id": "run-abc", "status": "running"}`)
 		logger, hook := logrustest.NewNullLogger()
 		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		svc.dispatchHost(asService(t.Context()), keyFileRun(bootstrapStepPending), "node01", distributeKeyFileStep)
+		cancelled := svc.dispatchHost(asService(t.Context()), run, "node01", distributeKeyFileStep)
 
+		assert.False(t, cancelled)
 		assert.Empty(t, hook.AllEntries())
 		require.Len(t, stub.calls, 1)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc/hosts/node01/steps/distribute_keyfile:dispatch", stub.calls[0].path)
@@ -385,17 +384,26 @@ func TestRunSecretNotRegenerated(t *testing.T) {
 		assert.Contains(t, stub.calls[0].body, secret.KeyFile.Reveal())
 	})
 
-	t.Run("cancels the run instead of handing a host a new keyFile", func(t *testing.T) {
+	t.Run("cancels the run, and starts nothing else on that tick, instead of handing a host a new keyFile", func(t *testing.T) {
 		db := storeTestDB(t)
-		stub := newSEPStub(t, http.StatusOK, `{"id": "run-abc", "status": "running", "cancel_requested": true}`)
+		run := `{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
+		  "mongodb_version": "7.0.8", "replica_set_name": "rs-test", "started_at": "2026-01-01T00:00:00Z", "run_steps": [],
+		  "hosts": [
+		    {"host": "node00", "steps": [{"name": "distribute_keyfile", "status": "succeeded", "attempt_count": 1}]},
+		    {"host": "node01", "steps": [{"name": "distribute_keyfile", "status": "pending", "attempt_count": 0}]},
+		    {"host": "node02", "steps": [{"name": "install_package", "status": "failed", "attempt_count": 1},
+		                                 {"name": "distribute_keyfile", "status": "pending", "attempt_count": 0}]},
+		    {"host": "node03", "steps": [{"name": "distribute_keyfile", "status": "pending", "attempt_count": 0}]}]}`
+		stub := newSEPStub(t, http.StatusOK, run)
 		logger, hook := logrustest.NewNullLogger()
 		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		svc.dispatchHost(asService(t.Context()), keyFileRun(bootstrapStepSucceeded), "node01", distributeKeyFileStep)
+		svc.stepBootstrapRun(asService(t.Context()), "run-abc")
 
-		require.Len(t, stub.calls, 1)
-		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[0].path)
+		require.Len(t, stub.calls, 2)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc", stub.calls[0].path)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[1].path)
 		require.Len(t, hook.AllEntries(), 1)
 		assert.Equal(t, gone, hook.LastEntry().Message)
 		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")

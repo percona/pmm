@@ -274,7 +274,7 @@ func runSecretHandedOut(run extensionsBootstrapRun) bool {
 		return true
 	}
 	return slices.ContainsFunc(run.Hosts, func(host extensionsBootstrapHost) bool {
-		return slices.ContainsFunc(host.Steps, dispatched) || slices.ContainsFunc(host.FinalizeSteps, dispatched)
+		return slices.ContainsFunc(host.Steps, dispatched)
 	})
 }
 
