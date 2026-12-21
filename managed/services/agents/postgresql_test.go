@@ -547,6 +547,15 @@ func TestDatabaseCollector(t *testing.T) {
 		assert.Contains(t, res.Args, "--no-collector.locks")
 	})
 
+	t.Run("Collected when the user enables it", func(t *testing.T) {
+		agent := exporter("locks")
+		agent.ExporterOptions.EnabledCollectors = []string{"database"}
+		res, err := postgresExporterConfig(node, nil, postgresql, agent, redactSecrets, version.MustParse("3.12.0"), "")
+		require.NoError(t, err)
+		assert.NotContains(t, res.Args, noDatabaseCollector)
+		assert.Contains(t, res.Args, "--no-collector.locks")
+	})
+
 	t.Run("Not passed to an exporter without collector flags", func(t *testing.T) {
 		res, err := postgresExporterConfig(node, nil, postgresql, exporter(), redactSecrets, version.MustParse("2.40.1"), "")
 		require.NoError(t, err)

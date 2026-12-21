@@ -41,7 +41,8 @@ var (
 	postgresMaxExporterConnsVersion      = version.MustParse("2.41.2-0")
 )
 
-// pmmDisabledPostgresExporterCollectors are the collectors that postgres_exporter runs by default, but PMM doesn't.
+// pmmDisabledPostgresExporterCollectors are the collectors that postgres_exporter runs by default, but PMM runs only when
+// the user enables them.
 var pmmDisabledPostgresExporterCollectors = []string{
 	// Sizes each database on every high-resolution scrape; the low-resolution custom query
 	// pg_custom_database_size_custom collects the size instead.
@@ -118,9 +119,12 @@ func postgresExporterConfig(node, serviceNode *models.Node, service *models.Serv
 	}
 
 	args = collectors.FilterOutCollectors("--collect.", args, exporter.ExporterOptions.DisabledCollectors)
+	pmmDisabled := slices.DeleteFunc(slices.Clone(pmmDisabledPostgresExporterCollectors), func(name string) bool {
+		return slices.Contains(exporter.ExporterOptions.EnabledCollectors, name)
+	})
 	args = append(args, collectors.PostgresExporterCollectorArgs(
 		exporter.ExporterOptions.EnabledCollectors,
-		slices.Concat(pmmDisabledPostgresExporterCollectors, exporter.ExporterOptions.DisabledCollectors),
+		slices.Concat(pmmDisabled, exporter.ExporterOptions.DisabledCollectors),
 		pmmAgentVersion,
 	)...)
 
