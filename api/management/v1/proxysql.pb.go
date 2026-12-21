@@ -70,6 +70,12 @@ type AddProxySQLServiceParams struct {
 	Tls bool `protobuf:"varint,16,opt,name=tls,proto3" json:"tls,omitempty"`
 	// Skip TLS certificate and hostname validation.
 	TlsSkipVerify bool `protobuf:"varint,17,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
+	// Certificate Authority certificate chain.
+	TlsCa string `protobuf:"bytes,25,opt,name=tls_ca,json=tlsCa,proto3" json:"tls_ca,omitempty"`
+	// Client certificate.
+	TlsCert string `protobuf:"bytes,26,opt,name=tls_cert,json=tlsCert,proto3" json:"tls_cert,omitempty"`
+	// Client key.
+	TlsKey string `protobuf:"bytes,27,opt,name=tls_key,json=tlsKey,proto3" json:"tls_key,omitempty"`
 	// Defines metrics flow model for this exporter.
 	// Metrics could be pushed to the server with vmagent,
 	// pulled by the server, or the server could choose behavior automatically.
@@ -237,6 +243,27 @@ func (x *AddProxySQLServiceParams) GetTlsSkipVerify() bool {
 	return false
 }
 
+func (x *AddProxySQLServiceParams) GetTlsCa() string {
+	if x != nil {
+		return x.TlsCa
+	}
+	return ""
+}
+
+func (x *AddProxySQLServiceParams) GetTlsCert() string {
+	if x != nil {
+		return x.TlsCert
+	}
+	return ""
+}
+
+func (x *AddProxySQLServiceParams) GetTlsKey() string {
+	if x != nil {
+		return x.TlsKey
+	}
+	return ""
+}
+
 func (x *AddProxySQLServiceParams) GetMetricsMode() MetricsMode {
 	if x != nil {
 		return x.MetricsMode
@@ -307,6 +334,12 @@ type UpdateProxySQLServiceParams struct {
 	Tls *bool `protobuf:"varint,11,opt,name=tls,proto3,oneof" json:"tls,omitempty"`
 	// Skip TLS certificate and hostname validation.
 	TlsSkipVerify *bool `protobuf:"varint,12,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3,oneof" json:"tls_skip_verify,omitempty"`
+	// Certificate Authority certificate chain.
+	TlsCa *string `protobuf:"bytes,19,opt,name=tls_ca,json=tlsCa,proto3,oneof" json:"tls_ca,omitempty"`
+	// Client certificate.
+	TlsCert *string `protobuf:"bytes,20,opt,name=tls_cert,json=tlsCert,proto3,oneof" json:"tls_cert,omitempty"`
+	// Client key.
+	TlsKey *string `protobuf:"bytes,21,opt,name=tls_key,json=tlsKey,proto3,oneof" json:"tls_key,omitempty"`
 	// Defines metrics flow model for this exporter.
 	MetricsMode *MetricsMode `protobuf:"varint,13,opt,name=metrics_mode,json=metricsMode,proto3,enum=management.v1.MetricsMode,oneof" json:"metrics_mode,omitempty"`
 	// Replace the list of collector names to disable in this exporter.
@@ -437,6 +470,27 @@ func (x *UpdateProxySQLServiceParams) GetTlsSkipVerify() bool {
 	return false
 }
 
+func (x *UpdateProxySQLServiceParams) GetTlsCa() string {
+	if x != nil && x.TlsCa != nil {
+		return *x.TlsCa
+	}
+	return ""
+}
+
+func (x *UpdateProxySQLServiceParams) GetTlsCert() string {
+	if x != nil && x.TlsCert != nil {
+		return *x.TlsCert
+	}
+	return ""
+}
+
+func (x *UpdateProxySQLServiceParams) GetTlsKey() string {
+	if x != nil && x.TlsKey != nil {
+		return *x.TlsKey
+	}
+	return ""
+}
+
 func (x *UpdateProxySQLServiceParams) GetMetricsMode() MetricsMode {
 	if x != nil && x.MetricsMode != nil {
 		return *x.MetricsMode
@@ -535,7 +589,7 @@ var File_management_v1_proxysql_proto protoreflect.FileDescriptor
 
 const file_management_v1_proxysql_proto_rawDesc = "" +
 	"\n" +
-	"\x1cmanagement/v1/proxysql.proto\x12\rmanagement.v1\x1a\x13common/common.proto\x1a\x1aextensions/v1/redact.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x19inventory/v1/agents.proto\x1a\x1cinventory/v1/log_level.proto\x1a\x1binventory/v1/services.proto\x1a\x1bmanagement/v1/metrics.proto\x1a\x18management/v1/node.proto\x1a\x17validate/validate.proto\"\xb2\b\n" +
+	"\x1cmanagement/v1/proxysql.proto\x12\rmanagement.v1\x1a\x13common/common.proto\x1a\x1aextensions/v1/redact.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x19inventory/v1/agents.proto\x1a\x1cinventory/v1/log_level.proto\x1a\x1binventory/v1/services.proto\x1a\x1bmanagement/v1/metrics.proto\x1a\x18management/v1/node.proto\x1a\x17validate/validate.proto\"\x89\t\n" +
 	"\x18AddProxySQLServiceParams\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1b\n" +
 	"\tnode_name\x18\x02 \x01(\tR\bnodeName\x127\n" +
@@ -555,7 +609,10 @@ const file_management_v1_proxysql_proto_rawDesc = "" +
 	"\rcustom_labels\x18\x0e \x03(\v29.management.v1.AddProxySQLServiceParams.CustomLabelsEntryR\fcustomLabels\x122\n" +
 	"\x15skip_connection_check\x18\x0f \x01(\bR\x13skipConnectionCheck\x12\x10\n" +
 	"\x03tls\x18\x10 \x01(\bR\x03tls\x12&\n" +
-	"\x0ftls_skip_verify\x18\x11 \x01(\bR\rtlsSkipVerify\x12=\n" +
+	"\x0ftls_skip_verify\x18\x11 \x01(\bR\rtlsSkipVerify\x12\x15\n" +
+	"\x06tls_ca\x18\x19 \x01(\tR\x05tlsCa\x12\x1f\n" +
+	"\btls_cert\x18\x1a \x01(\tB\x04\x88\xb5\x18\x01R\atlsCert\x12\x1d\n" +
+	"\atls_key\x18\x1b \x01(\tB\x04\x88\xb5\x18\x01R\x06tlsKey\x12=\n" +
 	"\fmetrics_mode\x18\x13 \x01(\x0e2\x1a.management.v1.MetricsModeR\vmetricsMode\x12-\n" +
 	"\x12disable_collectors\x18\x14 \x03(\tR\x11disableCollectors\x12+\n" +
 	"\x0eagent_password\x18\x15 \x01(\tB\x04\x88\xb5\x18\x01R\ragentPassword\x123\n" +
@@ -564,7 +621,7 @@ const file_management_v1_proxysql_proto_rawDesc = "" +
 	"\x12connection_timeout\x18\x18 \x01(\v2\x19.google.protobuf.DurationB\b\xfaB\x05\xaa\x01\x022\x00R\x11connectionTimeout\x1a?\n" +
 	"\x11CustomLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc2\b\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xcc\t\n" +
 	"\x1bUpdateProxySQLServiceParams\x12\x1d\n" +
 	"\aaddress\x18\x01 \x01(\tH\x00R\aaddress\x88\x01\x01\x12\"\n" +
 	"\x04port\x18\x02 \x01(\rB\t\xfaB\x06*\x04\x10\x80\x80\x04H\x01R\x04port\x88\x01\x01\x12\x1b\n" +
@@ -579,11 +636,14 @@ const file_management_v1_proxysql_proto_rawDesc = "" +
 	" \x01(\tB\x04\x88\xb5\x18\x01H\bR\ragentPassword\x88\x01\x01\x12\x15\n" +
 	"\x03tls\x18\v \x01(\bH\tR\x03tls\x88\x01\x01\x12+\n" +
 	"\x0ftls_skip_verify\x18\f \x01(\bH\n" +
-	"R\rtlsSkipVerify\x88\x01\x01\x12B\n" +
-	"\fmetrics_mode\x18\r \x01(\x0e2\x1a.management.v1.MetricsModeH\vR\vmetricsMode\x88\x01\x01\x12B\n" +
+	"R\rtlsSkipVerify\x88\x01\x01\x12\x1a\n" +
+	"\x06tls_ca\x18\x13 \x01(\tH\vR\x05tlsCa\x88\x01\x01\x12$\n" +
+	"\btls_cert\x18\x14 \x01(\tB\x04\x88\xb5\x18\x01H\fR\atlsCert\x88\x01\x01\x12\"\n" +
+	"\atls_key\x18\x15 \x01(\tB\x04\x88\xb5\x18\x01H\rR\x06tlsKey\x88\x01\x01\x12B\n" +
+	"\fmetrics_mode\x18\r \x01(\x0e2\x1a.management.v1.MetricsModeH\x0eR\vmetricsMode\x88\x01\x01\x12B\n" +
 	"\x12disable_collectors\x18\x0e \x01(\v2\x13.common.StringArrayR\x11disableCollectors\x12B\n" +
-	"\tlog_level\x18\x0f \x01(\x0e2\x16.inventory.v1.LogLevelB\b\xfaB\x05\x82\x01\x02\x10\x01H\fR\blogLevel\x88\x01\x01\x12,\n" +
-	"\x0fexpose_exporter\x18\x10 \x01(\bH\rR\x0eexposeExporter\x88\x01\x01\x12R\n" +
+	"\tlog_level\x18\x0f \x01(\x0e2\x16.inventory.v1.LogLevelB\b\xfaB\x05\x82\x01\x02\x10\x01H\x0fR\blogLevel\x88\x01\x01\x12,\n" +
+	"\x0fexpose_exporter\x18\x10 \x01(\bH\x10R\x0eexposeExporter\x88\x01\x01\x12R\n" +
 	"\x12connection_timeout\x18\x11 \x01(\v2\x19.google.protobuf.DurationB\b\xfaB\x05\xaa\x01\x022\x00R\x11connectionTimeout\x122\n" +
 	"\x15skip_connection_check\x18\x12 \x01(\bR\x13skipConnectionCheckB\n" +
 	"\n" +
@@ -598,7 +658,11 @@ const file_management_v1_proxysql_proto_rawDesc = "" +
 	"\t_passwordB\x11\n" +
 	"\x0f_agent_passwordB\x06\n" +
 	"\x04_tlsB\x12\n" +
-	"\x10_tls_skip_verifyB\x0f\n" +
+	"\x10_tls_skip_verifyB\t\n" +
+	"\a_tls_caB\v\n" +
+	"\t_tls_certB\n" +
+	"\n" +
+	"\b_tls_keyB\x0f\n" +
 	"\r_metrics_modeB\f\n" +
 	"\n" +
 	"_log_levelB\x12\n" +

@@ -3083,6 +3083,21 @@
                       "type": "boolean",
                       "x-order": 16
                     },
+                    "tls_ca": {
+                      "description": "Certificate Authority certificate chain.",
+                      "type": "string",
+                      "x-order": 17
+                    },
+                    "tls_cert": {
+                      "description": "Client certificate.",
+                      "type": "string",
+                      "x-order": 18
+                    },
+                    "tls_key": {
+                      "description": "Client key.",
+                      "type": "string",
+                      "x-order": 19
+                    },
                     "metrics_mode": {
                       "description": "MetricsMode defines desired metrics mode for agent,\nit can be pull, push or auto mode chosen by server.\n\n - METRICS_MODE_UNSPECIFIED: Auto",
                       "type": "string",
@@ -3092,7 +3107,7 @@
                         "METRICS_MODE_PULL",
                         "METRICS_MODE_PUSH"
                       ],
-                      "x-order": 17
+                      "x-order": 20
                     },
                     "disable_collectors": {
                       "description": "List of collector names to disable in this exporter.",
@@ -3100,12 +3115,12 @@
                       "items": {
                         "type": "string"
                       },
-                      "x-order": 18
+                      "x-order": 21
                     },
                     "agent_password": {
                       "description": "Custom password for exporter endpoint /metrics.",
                       "type": "string",
-                      "x-order": 19
+                      "x-order": 22
                     },
                     "log_level": {
                       "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -3120,17 +3135,17 @@
                         "LOG_LEVEL_INFO",
                         "LOG_LEVEL_DEBUG"
                       ],
-                      "x-order": 20
+                      "x-order": 23
                     },
                     "expose_exporter": {
                       "type": "boolean",
                       "title": "Optionally expose the exporter process on all public interfaces",
-                      "x-order": 21
+                      "x-order": 24
                     },
                     "connection_timeout": {
                       "description": "Connection timeout for exporter (if set).",
                       "type": "string",
-                      "x-order": 22
+                      "x-order": 25
                     }
                   },
                   "x-order": 3
@@ -8080,6 +8095,24 @@
                       "x-nullable": true,
                       "x-order": 11
                     },
+                    "tls_ca": {
+                      "description": "Certificate Authority certificate chain.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 12
+                    },
+                    "tls_cert": {
+                      "description": "Client certificate.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 13
+                    },
+                    "tls_key": {
+                      "description": "Client key.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 14
+                    },
                     "metrics_mode": {
                       "description": "MetricsMode defines desired metrics mode for agent,\nit can be pull, push or auto mode chosen by server.\n\n - METRICS_MODE_UNSPECIFIED: Auto",
                       "type": "string",
@@ -8090,7 +8123,7 @@
                         "METRICS_MODE_PUSH"
                       ],
                       "x-nullable": true,
-                      "x-order": 12
+                      "x-order": 15
                     },
                     "disable_collectors": {
                       "description": "A wrapper for a string array. This type allows to distinguish between an empty array and a null value.",
@@ -8104,7 +8137,7 @@
                           "x-order": 0
                         }
                       },
-                      "x-order": 13
+                      "x-order": 16
                     },
                     "log_level": {
                       "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -8120,23 +8153,23 @@
                         "LOG_LEVEL_DEBUG"
                       ],
                       "x-nullable": true,
-                      "x-order": 14
+                      "x-order": 17
                     },
                     "expose_exporter": {
                       "description": "Expose the exporter process on all public interfaces.",
                       "type": "boolean",
                       "x-nullable": true,
-                      "x-order": 15
+                      "x-order": 18
                     },
                     "connection_timeout": {
                       "description": "Connection timeout for exporter; zero restores the default.",
                       "type": "string",
-                      "x-order": 16
+                      "x-order": 19
                     },
                     "skip_connection_check": {
                       "description": "Skip connection check.",
                       "type": "boolean",
-                      "x-order": 17
+                      "x-order": 20
                     }
                   },
                   "x-order": 3
