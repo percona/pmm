@@ -111,6 +111,10 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 			s.stepBootstrapRun(ctx, run.ID)
 		}
 	}
+	// A listed run is known to PMM Extensions, so its wait starts over even on a tick that skips the sweep.
+	for runID := range stepped {
+		delete(s.unknownRuns, runID)
+	}
 	// A failed list leaves runs unstepped, so dropLeftoverRunSecrets would fetch each in-flight run on its own.
 	if listed {
 		s.dropLeftoverRunSecrets(ctx, registered, stepped)

@@ -201,22 +201,27 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		assert.Equal(t, earlier, svc.unknownRuns["run-flaky"])
 	})
 
-	t.Run("skips the sweep on a tick where listing runs failed", func(t *testing.T) {
+	t.Run("skips the sweep on a tick where listing runs failed, but starts over the waits of the runs it listed", func(t *testing.T) {
 		db := storeTestDB(t)
 		storeSecret(t, db, "run-ended")
+		storeSecret(t, db, "run-listed")
 		stub := newSEPStubSeqCodes(t,
-			[]int{http.StatusInternalServerError, http.StatusOK},
-			[]string{`{"detail": "unavailable"}`, `[]`})
+			[]int{http.StatusOK, http.StatusOK, http.StatusInternalServerError},
+			[]string{`[` + runBody("run-listed", bootstrapRunRunning, false) + `]`, runBody("run-listed", bootstrapRunRunning, false), `{"detail": "unavailable"}`})
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
-		waits := map[string]time.Time{"run-ended": time.Now().Add(-time.Hour)}
-		svc.unknownRuns = maps.Clone(waits)
+		earlier := time.Now().Add(-time.Hour)
+		svc.unknownRuns = map[string]time.Time{"run-ended": earlier, "run-listed": earlier}
 
 		svc.stepBootstrapRuns(asService(t.Context()))
 
-		assert.Equal(t, []string{"/api/apps/om_bootstrap/runs", "/api/apps/om_bootstrap/runs"}, callPaths(stub))
+		assert.Equal(t, []string{
+			"/api/apps/om_bootstrap/runs",
+			"/api/apps/om_bootstrap/runs/run-listed",
+			"/api/apps/om_bootstrap/runs",
+		}, callPaths(stub))
 		assert.True(t, secretStored(t, db, "run-ended"))
-		assert.Equal(t, waits, svc.unknownRuns)
+		assert.Equal(t, map[string]time.Time{"run-ended": earlier}, svc.unknownRuns)
 	})
 
 	t.Run("warns when it cannot list the stored secrets", func(t *testing.T) {
