@@ -27,10 +27,9 @@ import type {
   MemberMetrics,
 } from './ClusterDetails.types';
 
-const READ_OPS = ['query'];
+/** getMore is left out: on a sync source it counts the secondaries' oplog fetches. */
+const READ_COMMANDS = ['find', 'aggregate', 'count', 'distinct'];
 const WRITE_OPS = ['insert', 'update', 'delete'];
-/** getmore continues a counted query, and on a sync source counts the secondaries' oplog fetches. */
-const CLIENT_OPS = [...READ_OPS, ...WRITE_OPS];
 
 /** A PromQL regex, inside a double-quoted string, that matches exactly these values. */
 export const anyOf = (values: string[]) =>
@@ -42,6 +41,10 @@ export const anyOf = (values: string[]) =>
 
 const serviceScope = (serviceIds: string[]) =>
   `service_id=~"${anyOf(serviceIds)}"`;
+
+/** Each member's reads per second; whether `opcounters.query` has aggregations varies by MongoDB version. */
+const readRate = (scope: string, window: string) =>
+  `sum by (service_id) (rate({__name__=~"mongodb_ss_metrics_commands_(${anyOf(READ_COMMANDS)})_total",${scope}}[${window}]))`;
 
 type OpType = 'reads' | 'writes';
 
@@ -68,6 +71,7 @@ export const liveQueries = (serviceIds: string[], nodeIds: string[]) => {
   const scope = serviceScope(serviceIds);
   const nodes = `node_id=~"${anyOf(nodeIds)}"`;
   return {
+    reads: readRate(scope, '5m'),
     ops: `sum by (service_id, type) (rate(mongodb_op_counters_total{${scope}}[5m]))`,
     asserts: `sum by (service_id) (rate(mongodb_asserts_total{${scope},type=~"regular|user"}[5m]))`,
     connections: `max by (service_id) (mongodb_connections{${scope},state="current"})`,
@@ -102,7 +106,7 @@ export const workloadQueries = (serviceIds: string[]) => {
   const perSecond = (metric: string, filter = '') =>
     `sum(rate(${metric}{${scope}${filter}}[1h]))`;
   return {
-    reads: `sum by (service_id) (rate(mongodb_op_counters_total{${scope},type=~"${anyOf(READ_OPS)}"}[1h]))`,
+    reads: readRate(scope, '1h'),
     writes: perSecond(
       'mongodb_op_counters_total',
       `,type=~"${anyOf(WRITE_OPS)}"`
@@ -115,7 +119,6 @@ export const workloadQueries = (serviceIds: string[]) => {
     transactions: perSecond('mongodb_ss_transactions_totalStarted'),
     aborted: perSecond('mongodb_ss_transactions_totalAborted'),
     readLatency: opLatency(scope, 'reads', '1h'),
-    readOps: `sum(${opRate(scope, 'reads', '1h')})`,
     readLatencyBaseline: opLatency(scope, 'reads', '7d'),
     writeConflicts: perSecond('mongodb_ss_metrics_operation_writeConflicts'),
   };
@@ -183,9 +186,10 @@ export const toClusterMetrics = (
     const growth = valueWhere(slow?.diskUsedTrend, 'service_id', id);
     const node = nodes.get(id);
     members[id] = {
-      opsPerSecond: sumOf(
-        opsByType.filter((entry) => CLIENT_OPS.includes(entry.labels.type))
-      ),
+      opsPerSecond: sumOf([
+        ...(live.reads ?? []).filter((entry) => entry.labels.service_id === id),
+        ...opsByType.filter((entry) => WRITE_OPS.includes(entry.labels.type)),
+      ]),
       // Assertions come from commands as much as from reads and writes.
       errorRatio:
         allOps === undefined || asserts === undefined
@@ -234,7 +238,6 @@ export const toClusterWorkload = (
     readsByMember: Object.fromEntries(
       reads.map((entry) => [entry.labels.service_id, entry.value])
     ),
-    readsIdle: only(workload.readOps) === 0,
     operationsPerSecond: sumOf([...reads, ...(workload.writes ?? [])]),
     readsPerSecond: sumOf(reads),
     writesPerSecond: only(workload.writes),

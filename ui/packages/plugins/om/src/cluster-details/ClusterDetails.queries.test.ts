@@ -57,8 +57,15 @@ describe('cluster queries', () => {
     expect(replicationLag).toMatch(/^max\(max_over_time\(.*\[900s\]\)\)$/);
   });
 
-  it('counts client reads as queries, not the secondaries’ oplog getmores', () => {
-    expect(workloadQueries(['s1']).reads).toContain('type=~"query"');
+  it('counts reads by their commands, not by opcounters that vary by version', () => {
+    const readCommands =
+      '{__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"s1"}';
+    expect(liveQueries(['s1'], []).reads).toBe(
+      `sum by (service_id) (rate(${readCommands}[5m]))`
+    );
+    expect(workloadQueries(['s1']).reads).toBe(
+      `sum by (service_id) (rate(${readCommands}[1h]))`
+    );
   });
 
   it('scopes node readings to the members’ nodes, and skips them until known', () => {
@@ -74,11 +81,15 @@ describe('toClusterMetrics', () => {
     const { members } = toClusterMetrics(
       ['s1', 's2'],
       {
+        reads: [
+          series(120, { service_id: 's1' }),
+          series(0, { service_id: 's2' }),
+        ],
         ops: [
-          series(150, { service_id: 's1', type: 'query' }),
-          series(10, { service_id: 's1', type: 'command' }),
+          series(110, { service_id: 's1', type: 'query' }),
+          series(30, { service_id: 's1', type: 'insert' }),
+          series(20, { service_id: 's1', type: 'command' }),
           series(40, { service_id: 's1', type: 'getmore' }),
-          series(0, { service_id: 's2', type: 'query' }),
         ],
         asserts: [series(2, { service_id: 's1' })],
         connections: [series(340, { service_id: 's1' })],
@@ -234,7 +245,6 @@ describe('toClusterWorkload', () => {
       })
     ).toEqual({
       readsByMember: { s1: 30, s2: 10 },
-      readsIdle: false,
       operationsPerSecond: 45,
       readsPerSecond: 40,
       writesPerSecond: 5,
@@ -248,23 +258,11 @@ describe('toClusterWorkload', () => {
     });
   });
 
-  it('tells an idle cluster from one whose reads were not collected', () => {
-    expect(
-      toClusterWorkload({
-        reads: [series(0.01, { service_id: 's1' })],
-        readOps: [series(0)],
-      })
-    ).toMatchObject({ readsIdle: true, readLatencyMs: undefined });
-    expect(toClusterWorkload({ readOps: [series(3)] }).readsIdle).toBe(false);
-    expect(toClusterWorkload({}).readsIdle).toBe(false);
-  });
-
   it('leaves out what was not collected, and the aborted share without transactions', () => {
     expect(
       toClusterWorkload({ transactions: [series(0)], aborted: [series(0)] })
     ).toEqual({
       readsByMember: {},
-      readsIdle: false,
       operationsPerSecond: undefined,
       readsPerSecond: undefined,
       writesPerSecond: undefined,

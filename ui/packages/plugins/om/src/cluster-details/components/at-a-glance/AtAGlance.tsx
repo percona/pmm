@@ -107,8 +107,13 @@ export const AtAGlance = ({
           <GlanceTile
             title={glance.backup}
             metricsStatus={metricsStatus}
-            value={metrics?.lastBackupAt && formatAge(metrics.lastBackupAt)}
-            details={[!metrics?.lastBackupAt && glance.noBackup, pitr]}
+            value={
+              metrics &&
+              (metrics.lastBackupAt
+                ? formatAge(metrics.lastBackupAt)
+                : glance.noBackup)
+            }
+            details={[pitr]}
           />
           <GlanceTile
             title={glance.freeDisk}

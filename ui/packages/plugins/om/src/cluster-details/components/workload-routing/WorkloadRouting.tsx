@@ -187,8 +187,9 @@ export const WorkloadRouting = ({
         <GlanceTile
           title={copy.readLatency}
           value={
-            ifRead(data?.readLatencyMs, formatMillis) ??
-            (data?.readsIdle ? copy.noReads : undefined)
+            data?.readsPerSecond === 0
+              ? copy.noReads
+              : ifRead(data?.readLatencyMs, formatMillis)
           }
           details={[
             ifRead(data?.readLatencyBaselineMs, (baseline) =>
