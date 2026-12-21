@@ -1119,7 +1119,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "min by(environment, cluster, name) (mongodb_pbm_backup_duration_seconds{environment=~\"$environment\", cluster=~\"$cluster\"})",
+                    "expr": "min by(environment, cluster, name) (mongodb_pbm_backup_duration_seconds{environment=~\"$environment\", cluster=~\"$cluster\", status=~\"done|error\"})",
                     "format": "table",
                     "hide": false,
                     "instant": true,
