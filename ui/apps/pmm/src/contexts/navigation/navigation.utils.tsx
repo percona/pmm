@@ -4,14 +4,15 @@ import Tune from '@mui/icons-material/Tune';
 import { NavItem } from 'types/navigation.types';
 import { ServiceType } from 'types/services.types';
 import { User, UserPreferences } from 'types/user.types';
-import { Advisor } from 'types/advisors.types';
-import { groupAdvisorsIntoCategories } from 'utils/advisors.utils';
 import { PMM_NEW_NAV_GRAFANA_PATH, OM_PATH } from 'lib/constants';
 import { ColorMode } from '@pmm/shared';
 import {
   NAV_ACCOUNT,
   NAV_ADVISORS,
+  NAV_ADVISORS_CHECKS,
   NAV_ADVISORS_INSIGHTS,
+  NAV_ADVISORS_RUNS,
+  NAV_ADVISORS_SCHEDULER,
   NAV_ALERTS_RULES,
   NAV_ALERTS,
   NAV_ALERTS_CONTACT_POINTS,
@@ -50,17 +51,20 @@ import {
   NAV_HIGH_AVAILABILITY_OVERVIEW,
   NAV_HOME_PAGE,
   NAV_MANAGEMENT,
-  NAV_EXTENSIONS_ATW,
-  NAV_EXTENSIONS_MYSQL_BACKUPS,
+  NAV_EXTENSIONS_DEDICATED_APPS,
+  NAV_EXTENSIONS_FALLBACK_APPS,
 } from './navigation.constants';
 import { CombinedSettings } from 'contexts/settings';
-import { capitalize } from 'utils/text.utils';
 import { DashboardFolder } from 'types/folders.types';
 import { GetUpdatesResponse, UpdateStatus } from 'types/updates.types';
 import { HighAvailabilityIcon } from 'components/ha-icon';
 import { HighAvailabilityBadge } from 'components/ha-badge';
 import { PreviewChip } from 'components/preview-chip';
 import { HAInfo } from 'types/ha.types';
+import {
+  type ExtensionsApp,
+  extensionsAppPath,
+} from 'extensions/extensionsApps';
 
 export const addOtherDashboardsItem = (
   rootNode: NavItem,
@@ -107,7 +111,7 @@ export const addAllDashboardItem = (
 
 /**
  * `mongoExtras` are appended to the MongoDB menu, and keep it in the sidebar when no
- * MongoDB service is monitored yet: OM's Hosts and Bootstrap pages exist for exactly
+ * MongoDB service is monitored yet: OM's Nodes and install pages exist for exactly
  * that estate, so hiding the menu with the dashboards would hide them too.
  */
 export const addDashboardItems = (
@@ -173,13 +177,10 @@ export const addAlerting = (
 
   if (user) {
     children.push(NAV_ALERTS_SILENCES);
+    children.push(NAV_ALERTS_GROUPS);
 
-    if (!user.isAnonymous) {
-      children.push(NAV_ALERTS_GROUPS);
-
-      if (unifiedAlertingEnabled && user.isPMMAdmin) {
-        children.push(NAV_ALERTS_SETTINGS);
-      }
+    if (unifiedAlertingEnabled && user.isPMMAdmin) {
+      children.push(NAV_ALERTS_SETTINGS);
     }
 
     if (unifiedAlertingEnabled) {
@@ -201,20 +202,15 @@ export const addExplore = (exploreMetricsEnabled: boolean): NavItem => {
   return { ...NAV_EXPLORE, children };
 };
 
-export const addAdvisors = (advisors: Advisor[]): NavItem => {
-  const children: NavItem[] = [NAV_ADVISORS_INSIGHTS];
-  const categories = groupAdvisorsIntoCategories(advisors);
-
-  for (const category of Object.keys(categories)) {
-    children.push({
-      id: `advisors-${category}`,
-      text: `${capitalize(category)} advisors`,
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/advisors/${category}`,
-    });
-  }
-
-  return { ...NAV_ADVISORS, children };
-};
+export const addAdvisors = (): NavItem => ({
+  ...NAV_ADVISORS,
+  children: [
+    NAV_ADVISORS_INSIGHTS,
+    NAV_ADVISORS_CHECKS,
+    NAV_ADVISORS_RUNS,
+    NAV_ADVISORS_SCHEDULER,
+  ],
+});
 
 export const addAccount = (
   user: User,
@@ -326,24 +322,55 @@ export const addHomePage = (preferences?: UserPreferences): NavItem => {
   return NAV_HOME_PAGE;
 };
 
-// PMM Extensions apps mounted as native PMM routes (migration). Metadata (icons/labels/routes)
-// is lifted from the side-car's appNavConfig as data only — no PMM Extensions nav component is used.
-// Deliberately unconditional: reachability is not the gate, the per-control
-// mutation capability is (PMM-15358, and NavigationProvider for placement).
 // A collapsible with no children renders as an expandable shell that opens on
 // nothing, so a section drops out with its last child rather than outliving it.
 // Callers spread the result, which is what lets it contribute no entry at all.
 export const addSection = (section: NavItem, children: NavItem[]): NavItem[] =>
   children.length ? [{ ...section, children }] : [];
 
-export const addExtensionsApps = (): NavItem[] =>
+const toExtensionsAppNavItems = (app: ExtensionsApp): NavItem[] => {
+  if (!app.enabled) {
+    return [];
+  }
+
+  const dedicated = NAV_EXTENSIONS_DEDICATED_APPS[app.key];
+
+  if (dedicated) {
+    return [dedicated];
+  }
+
+  // A custom page needs a dedicated route; the generic one cannot render it.
+  if (app.customUi) {
+    return [];
+  }
+
+  return [
+    {
+      id: `extensions-${app.slug}`,
+      icon: app.icon,
+      text: app.label,
+      url: extensionsAppPath(app.slug),
+      matches: ['*'],
+    },
+  ];
+};
+
+/**
+ * The Apps section, built from the side-car's app list (already in nav order).
+ * Until the list arrives, or when it cannot be fetched, `apps` is undefined and
+ * the apps with a dedicated route stand in for it.
+ *
+ * Shown to every signed-in user: reachability is not the gate, the per-control
+ * mutation capability is (PMM-15358, and NavigationProvider for placement).
+ */
+export const addExtensionsApps = (apps?: ExtensionsApp[]): NavItem[] =>
   addSection(
     {
       ...NAV_MANAGEMENT,
       badge: <PreviewChip level="tech" />,
       badgeAlwaysVisible: true,
     },
-    [NAV_EXTENSIONS_MYSQL_BACKUPS, NAV_EXTENSIONS_ATW]
+    apps ? apps.flatMap(toExtensionsAppNavItems) : NAV_EXTENSIONS_FALLBACK_APPS
   );
 
 /**

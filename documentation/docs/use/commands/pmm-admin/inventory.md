@@ -2,7 +2,7 @@
 
 Use `pmm-admin inventory` from the command line to list registered services and agents, add or remove individual agents, and modify agent configurations without removing and re-adding services.
 
-To manage inventory in the UI, go to **Configuration > Inventory**. For programmatic access, see the [PMM API](../../../api/index.md).
+To manage inventory in the UI, go to [**Inventory**](../../dashboard-inventory.md). For programmatic access, see the [PMM API](../../../api/index.md).
 
 ## Commands
 
@@ -216,6 +216,8 @@ pmm-admin inventory remove agent [<agent-id>] [flags]
 
 Starting with PMM 3.7.0, you can change how an agent is configured without removing and adding the service again. Use this to rotate credentials, update TLS files and labels, turn collectors on or off, or change collection limits, while the service keeps its ID and history.
 
+To change a service and all its agents at once, use [`pmm-admin update`](update.md). Find the service by its name and pass the same flags as `pmm-admin add`.
+
 ### Syntax
 
 ```bash
@@ -225,7 +227,7 @@ pmm-admin inventory change agent <AGENT_TYPE> <AGENT_ID> [FLAGS]
 To change `pmm-agent` itself, for example its PMM Server address, use [`pmm-admin config`](config.md) instead. For every other agent, replace `<AGENT_TYPE>` with one of the following agent types:
 
 - MongoDB: `mongodb-exporter`, `qan-mongodb-profiler-agent`, `qan-mongodb-mongolog-agent`, `rta-mongodb-agent`
-- MySQL: `mysqld-exporter`, `qan-mysql-perfschema-agent`, `qan-mysql-slowlog-agent`
+- MySQL: `mysqld-exporter`, `qan-mysql-perfschema-agent`, `qan-mysql-slowlog-agent`, `rta-mysql-agent`
 - PostgreSQL: `postgres-exporter`, `qan-postgresql-pgstatements-agent`, `qan-postgresql-pgstatmonitor-agent`
 - ProxySQL: `proxysql-exporter`
 - Valkey and Redis: `valkey-exporter`
@@ -249,6 +251,7 @@ Whether you can change an agent in place or have to remove and add its service a
 | Update credentials or TLS settings | `change agent` | The service keeps its ID and history |
 | Change labels, collectors, collection limits or the log level | `change agent` | The service keeps its ID and history |
 | Turn an agent on or off | `change agent` | The service keeps its ID and history |
+| Change a service and all its agents at once, switch the Query Analytics source, or move the service to a new address | [`pmm-admin update`](update.md) | The service keeps its ID and history |
 | Rename the service or monitor a different database instance | `pmm-admin remove`, then `pmm-admin add` | PMM creates a new service with a new ID |
 
 ### Find the agent ID

@@ -25,7 +25,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AlekSi/pointer"
 	config "github.com/percona/promconfig"
 
 	"github.com/percona/pmm/managed/models"
@@ -45,6 +44,25 @@ func scrapeTimeout(interval time.Duration) config.Duration {
 		return config.Duration(time.Second)
 	default:
 		return config.Duration(float64(interval) * 0.9) //nolint:mnd
+	}
+}
+
+func scrapeConfigForCorootNodeAgent(interval time.Duration, target, otelCollectorAgentID string) *config.ScrapeConfig {
+	return &config.ScrapeConfig{
+		JobName:        "coroot_node_agent",
+		ScrapeInterval: config.Duration(interval),
+		ScrapeTimeout:  scrapeTimeout(interval),
+		MetricsPath:    "/metrics", //nolint:goconst
+		ServiceDiscoveryConfig: config.ServiceDiscoveryConfig{
+			StaticConfigs: []*config.Group{{
+				Targets: []string{target},
+				Labels: map[string]string{
+					"instance":   otelCollectorAgentID, //nolint:goconst
+					"agent_id":   otelCollectorAgentID, //nolint:goconst
+					"agent_type": "coroot_node_agent",  //nolint:goconst
+				},
+			}},
+		},
 	}
 }
 
@@ -613,10 +631,10 @@ func scrapeConfigsForExternalExporter(s *models.MetricsResolutions, params *scra
 		MetricsPath:    params.agent.ExporterOptions.MetricsPath,
 	}
 
-	if pointer.GetString(params.agent.Username) != "" {
+	if params.agent.Username.Reveal() != "" {
 		cfg.HTTPClientConfig.BasicAuth = &config.BasicAuth{
-			Username: pointer.GetString(params.agent.Username),
-			Password: pointer.GetString(params.agent.Password),
+			Username: params.agent.Username.Reveal(),
+			Password: params.agent.Password.Reveal(),
 		}
 	}
 	if params.agent.TLSSkipVerify {
@@ -651,11 +669,11 @@ func scrapeConfigsForVMAgent(s *models.MetricsResolutions, params *scrapeConfigP
 		MetricsPath:    params.agent.ExporterOptions.MetricsPath,
 	}
 
-	if pointer.GetString(params.agent.Username) != "" {
+	if params.agent.Username.Reveal() != "" {
 		cfg.HTTPClientConfig = config.HTTPClientConfig{
 			BasicAuth: &config.BasicAuth{
-				Username: pointer.GetString(params.agent.Username),
-				Password: pointer.GetString(params.agent.Password),
+				Username: params.agent.Username.Reveal(),
+				Password: params.agent.Password.Reveal(),
 			},
 		}
 	}

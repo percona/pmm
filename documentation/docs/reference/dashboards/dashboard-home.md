@@ -90,13 +90,13 @@ Shows the total number of virtual CPUs across all filtered nodes.
 
 Use this to understand total compute capacity across your environment. Click to open the **Nodes Overview** dashboard.
 
-### Failed Advisors
+### Connected Agents
 
-Shows the number of advisor checks that failed during the most recent run.
+Shows the number of `pmm-agent` instances that are currently connected to PMM Server.
 
-Use this to stay on top of advisor findings. A non-zero count means PMM has flagged conditions that need your attention. 
+Use this to confirm that your PMM Clients are reporting. If the count drops, some clients have lost their connection to PMM Server.
 
-Click to open the **Advisors** page and see which specific checks need attention.
+To find the affected clients, go to **Inventory** and look for services whose **Monitoring** status is **Failed**. Then [check the agent status](../../use/commands/pmm-admin/status.md) on that client's node.
 
 ### PMM Upgrade
 
@@ -191,7 +191,7 @@ Shows the change in disk queue depth compared to the same time last week. Positi
 Shows disk queue depth from one week ago. Use this to confirm whether the current queue depth is unusual for these nodes.
 
 ### Top 20 Write Latency
-Shows average disk write latency for the 20 nodes with the highest write latency over the last hour. 
+Shows average disk write latency for the 20 disks with the highest write latency over the last hour. Each line is labelled with the node and the device.
 
 Latency above typical values on heavily loaded storage may indicate saturation or internal storage problems.
 
@@ -202,7 +202,7 @@ Shows the change in write latency compared to the same time last week. Positive 
 Shows write latency from one week ago, for baseline comparison.
 
 ### Top 20 Read Latency
-Shows average disk read latency for the 20 nodes with the highest read latency over the last hour.
+Shows average disk read latency for the 20 disks with the highest read latency over the last hour. Each line is labelled with the node and the device.
 
 ### Read Latency Anomaly
 Shows the change in read latency compared to the same time last week. Positive bars mean latency has increased. 
