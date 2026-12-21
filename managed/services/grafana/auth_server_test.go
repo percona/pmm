@@ -984,11 +984,11 @@ func TestAuthServerClientToken(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
 
 	nodeA, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
-		NodeName: "agent-token-node-a", Address: "10.2.0.1",
+		NodeName: "client-token-node-a", Address: "10.2.0.1",
 	})
 	require.NoError(t, err)
 	nodeB, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
-		NodeName: "agent-token-node-b", Address: "10.2.0.2",
+		NodeName: "client-token-node-b", Address: "10.2.0.2",
 	})
 	require.NoError(t, err)
 
@@ -1055,7 +1055,7 @@ func TestAuthServerClientToken(t *testing.T) {
 
 	t.Run("a revoked token stops working", func(t *testing.T) {
 		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
-			NodeName: "agent-token-node-revoked", Address: "10.2.0.3",
+			NodeName: "client-token-node-revoked", Address: "10.2.0.3",
 		})
 		require.NoError(t, err)
 		_, token, err := models.CreateClientToken(db.Querier, node.NodeID)
