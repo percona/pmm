@@ -22,11 +22,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -150,7 +148,7 @@ func (s *Service) StartDump(params *Params) (string, error) {
 	go func() {
 		defer pReader.Close() //nolint:errcheck
 
-		err := s.persistLogs(dump.ID, pReader)
+		err := s.persistLogs(dump.ID, pReader, params.EncryptionPassword)
 		if err != nil && !errors.Is(err, context.Canceled) {
 			l.Errorf("Dump logs persisting failed: %v", err)
 		}
@@ -186,19 +184,11 @@ func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []
 		"export",
 		"--pmm-url=http://127.0.0.1:8080",
 		"--dump-path="+getDumpFilePath(dumpID, false))
-
-	// The URLs carry credentials, so they and the other secrets go to pmm-dump in variables, which its flags take
-	// their values from too, rather than on its command line, which every process can read.
-	secrets := map[string]string{
-		"PMM_DUMP_CLICK_HOUSE_URL":      urls.ClickhouseURL,
-		"PMM_DUMP_VICTORIA_METRICS_URL": urls.VMURL,
-		"PMM_TOKEN":                     params.Token,
-		"PMM_COOKIE":                    params.Cookie,
-	}
-	if params.User != "" {
-		secrets["PMM_USER"] = params.User
-		secrets["PMM_PASS"] = params.Password
-	}
+	// The ClickHouse and VictoriaMetrics URLs can carry passwords, so they go into this process's environment, not its command line.
+	cmd.Env = append(pmmDumpEnv(os.Environ()),
+		"PMM_DUMP_CLICK_HOUSE_URL="+urls.ClickhouseURL,
+		"PMM_DUMP_VICTORIA_METRICS_URL="+urls.VMURL)
+	cmd.Env = append(cmd.Env, pmmDumpCredentials(params)...)
 
 	for _, instance := range instances {
 		cmd.Args = append(cmd.Args, "--instance="+instance)
@@ -221,13 +211,11 @@ func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []
 	}
 
 	if params.EnableEncryption {
-		cmd.Args = append(cmd.Args, "--encryption")
-		secrets["PMM_DUMP_PASS"] = params.EncryptionPassword
+		// Without --no-just-key, pmm-dump logs only errors and the password of an encrypted export.
+		cmd.Args = append(cmd.Args, "--encryption", "--no-just-key")
 	} else {
 		cmd.Args = append(cmd.Args, "--no-encryption")
 	}
-
-	cmd.Env = pmmDumpEnv(os.Environ(), secrets)
 
 	return cmd
 }
@@ -292,13 +280,36 @@ func (s *Service) setDumpStatus(dumpID string, status models.DumpStatus) {
 	}
 }
 
-func (s *Service) persistLogs(dumpID string, r io.Reader) error {
+// pmmDumpCredentials passes credentials as environment variables, because pmm-dump records its arguments in the archive.
+func pmmDumpCredentials(params *Params) []string {
+	var env []string
+	if params.Token != "" {
+		env = append(env, "PMM_TOKEN="+params.Token)
+	}
+	if params.Cookie != "" {
+		env = append(env, "PMM_COOKIE="+params.Cookie)
+	}
+	if params.User != "" {
+		env = append(env, "PMM_USER="+params.User, "PMM_PASS="+params.Password)
+	}
+	if params.EnableEncryption {
+		env = append(env, "PMM_DUMP_PASS="+params.EncryptionPassword)
+	}
+	return env
+}
+
+// persistLogs saves pmm-dump output without the encryption password, which pmm-dump prints when it finishes.
+func (s *Service) persistLogs(dumpID string, r io.Reader, encryptionPassword string) error {
 	scanner := bufio.NewScanner(r)
 	var err error
 	var chunkN atomic.Uint32
 
 	for scanner.Scan() {
-		nErr := s.saveLogChunk(dumpID, chunkN.Add(1)-1, scanner.Text(), false)
+		line := scanner.Text()
+		if encryptionPassword != "" {
+			line = strings.ReplaceAll(line, encryptionPassword, "***")
+		}
+		nErr := s.saveLogChunk(dumpID, chunkN.Add(1)-1, line, false)
 		if nErr != nil {
 			s.l.Warnf("Failed to read pmm-dump logs: %v", nErr)
 			return nErr
@@ -359,10 +370,9 @@ func validateFilePath(path string) error {
 	return nil
 }
 
-// pmmDumpEnv returns environ with the given variables of pmm-dump set where they are not empty. The variables that
-// pmm-dump reads are dropped from environ: unset by its caller, they would set its flags otherwise.
-func pmmDumpEnv(environ []string, vars map[string]string) []string {
-	res := make([]string, 0, len(environ)+len(vars))
+// pmmDumpEnv returns environ without the variables that pmm-dump reads: inherited, they would set its flags.
+func pmmDumpEnv(environ []string) []string {
+	res := make([]string, 0, len(environ))
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
 		switch name {
@@ -373,11 +383,6 @@ func pmmDumpEnv(environ []string, vars map[string]string) []string {
 			continue
 		}
 		res = append(res, kv)
-	}
-	for _, name := range slices.Sorted(maps.Keys(vars)) {
-		if vars[name] != "" {
-			res = append(res, name+"="+vars[name])
-		}
 	}
 	return res
 }

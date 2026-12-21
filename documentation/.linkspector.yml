@@ -25,3 +25,5 @@ ignorePatterns:
   - pattern: "^https://percona-pmm\\.readme\\.io/v3/reference/release-notes-\\d+-\\d+-\\d+(#.*)?$"
   # NVD rejects automated requests (403/503); CVE detail pages are permanent.
   - pattern: "^https://nvd\\.nist\\.gov/vuln/detail/"
+  # MinIO's site answers automated requests from GitHub runners with 403.
+  - pattern: "^https://(www\\.)?min\\.io(/|$)"

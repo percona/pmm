@@ -150,7 +150,7 @@ describe('ExtensionsAppGuard', () => {
         'PostgreSQL Backups is disabled'
       );
       expect(screen.getByTestId('extensions-app-disabled')).toHaveTextContent(
-        'An administrator has disabled this app.'
+        'An administrator disabled this app in PMM Extensions. Ask them to enable it.'
       );
       expect(screen.queryByTestId('app')).not.toBeInTheDocument();
     });

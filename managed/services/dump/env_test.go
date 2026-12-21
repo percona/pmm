@@ -24,18 +24,18 @@ import (
 func TestPMMDumpEnv(t *testing.T) {
 	t.Parallel()
 
-	env := pmmDumpEnv(
-		[]string{"PATH=/usr/bin", "PMM_DEBUG=1", "PMM_TOKEN=inherited", "PMM_DUMP_PASS=inherited", "PMM_PASS=inherited"},
-		map[string]string{
-			"PMM_DUMP_CLICK_HOUSE_URL": "tcp://default:s3cr3t@127.0.0.1:9000/pmm",
-			"PMM_TOKEN":                "",
-			"PMM_DUMP_PASS":            "dump-pass",
-		},
-	)
-	assert.Equal(t, []string{
-		"PATH=/usr/bin",
-		"PMM_DEBUG=1",
-		"PMM_DUMP_CLICK_HOUSE_URL=tcp://default:s3cr3t@127.0.0.1:9000/pmm",
-		"PMM_DUMP_PASS=dump-pass",
-	}, env, "the variables of pmm-dump are its caller's only")
+	env := pmmDumpEnv([]string{"PATH=/usr/bin", "PMM_DEBUG=1", "PMM_TOKEN=inherited", "PMM_DUMP_PASS=inherited", "PMM_PASS=inherited"})
+	assert.Equal(t, []string{"PATH=/usr/bin", "PMM_DEBUG=1"}, env, "the variables of pmm-dump are its caller's only")
+}
+
+func TestPMMDumpCommandDropsInheritedVariables(t *testing.T) {
+	t.Setenv("PMM_TOKEN", "inherited")
+	t.Setenv("PMM_DUMP_PASS", "inherited")
+
+	urls := &URLs{ClickhouseURL: "tcp://127.0.0.1:9000/pmm", VMURL: "http://127.0.0.1:9090/prometheus"}
+	cmd := pmmDumpCommand(t.Context(), urls, "d1", nil, &Params{Cookie: "session"})
+
+	assert.Contains(t, cmd.Env, "PMM_COOKIE=session")
+	assert.NotContains(t, cmd.Env, "PMM_TOKEN=inherited")
+	assert.NotContains(t, cmd.Env, "PMM_DUMP_PASS=inherited")
 }
