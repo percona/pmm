@@ -134,42 +134,101 @@ func TestCreateServiceAccount(t *testing.T) {
 		assert.Equal(t, 0, *patched)
 	})
 
-	t.Run("creates the account under a login of its own when another account holds the login", func(t *testing.T) {
-		t.Parallel()
+	// recorder answers the search with accounts and a POST under the Node's own name with takenStatus, accepts
+	// every other POST as account 9 and every PATCH with patchStatus, and records the requests.
+	recorder := func(t *testing.T, accounts string, takenStatus, patchStatus int) (*Client, *[]string) {
+		t.Helper()
 
-		// An account renamed together with its Node keeps the login of the name it was created with.
 		serviceAccountName := fmt.Sprintf("%s-%s", pmmServiceAccountName, nodeName)
 		var requests []string
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			body, _ := io.ReadAll(r.Body)
-			switch {
-			case r.Method == http.MethodGet && r.URL.Path == "/api/serviceaccounts/search":
-				_, _ = fmt.Fprint(w, `{"totalCount":0,"serviceAccounts":[]}`)
+			if r.Method == http.MethodGet && r.URL.Path == "/api/serviceaccounts/search" {
+				_, _ = fmt.Fprintf(w, `{"totalCount":1,"serviceAccounts":[%s]}`, accounts)
 				return
+			}
+
+			requests = append(requests, strings.TrimSpace(r.Method+" "+r.URL.Path+" "+string(body)))
+			switch {
 			case r.Method == http.MethodPost && strings.Contains(string(body), `"name":"`+serviceAccountName+`"`):
-				w.WriteHeader(http.StatusBadRequest)
+				w.WriteHeader(takenStatus)
 				_, _ = fmt.Fprint(w, `{"messageId":"serviceaccounts.ErrAlreadyExists","message":"service account already exists"}`)
 			case r.Method == http.MethodPost:
 				_, _ = fmt.Fprint(w, `{"id": 9}`)
+			case r.Method == http.MethodPatch:
+				w.WriteHeader(patchStatus)
+				_, _ = fmt.Fprint(w, `{}`)
 			default:
 				_, _ = fmt.Fprint(w, `{}`)
 			}
-			requests = append(requests, r.Method+" "+r.URL.Path+" "+string(body))
 		}))
 		t.Cleanup(ts.Close)
-		c := NewClient(strings.TrimPrefix(ts.URL, "http://"))
+
+		return NewClient(strings.TrimPrefix(ts.URL, "http://")), &requests
+	}
+	const enable = `{"isDisabled":false,"orgId":1,"role":"Admin"}`
+
+	// Grafana's force matches the login, which an account renamed together with its Node keeps from its old name.
+	t.Run("keeps the account of a Node registered again, enabled and with its role", func(t *testing.T) {
+		t.Parallel()
+
+		c, requests := recorder(t, fmt.Sprintf(`{"id":42,"name":"%s-%s"}`, pmmServiceAccountName, nodeName), http.StatusOK, http.StatusOK)
+
+		id, err := c.createServiceAccount(ctx, admin, nodeName, true, http.Header{})
+		require.NoError(t, err)
+		assert.Equal(t, 42, id)
+		assert.Equal(t, []string{"PATCH /api/serviceaccounts/42 " + enable}, *requests)
+	})
+
+	t.Run("creates the account under a login of its own when another account holds the login", func(t *testing.T) {
+		t.Parallel()
+
+		serviceAccountName := fmt.Sprintf("%s-%s", pmmServiceAccountName, nodeName)
+		c, requests := recorder(t, "", http.StatusBadRequest, http.StatusOK)
 
 		id, err := c.createServiceAccount(ctx, admin, nodeName, true, http.Header{})
 		require.NoError(t, err)
 		assert.Equal(t, 9, id)
-		require.Len(t, requests, 4)
-		assert.Equal(t, `POST /api/serviceaccounts {"id":0,"name":"`+serviceAccountName+`","role":"Admin","force":true}`, requests[0])
-		assert.Regexp(t, `^POST /api/serviceaccounts \{"id":0,"name":"`+serviceAccountName+`-[0-9a-f-]{36}","role":"Admin","force":false\}$`, requests[1])
+		require.Len(t, *requests, 4)
+		assert.Equal(t, `POST /api/serviceaccounts {"id":0,"name":"`+serviceAccountName+`","role":"Admin","force":true}`, (*requests)[0])
+		assert.Regexp(t, `^POST /api/serviceaccounts \{"id":0,"name":"`+serviceAccountName+`-[0-9a-f-]{36}","role":"Admin","force":false\}$`, (*requests)[1])
 		assert.Equal(t, []string{
 			`PATCH /api/serviceaccounts/9 {"name":"` + serviceAccountName + `"}`,
-			`PATCH /api/serviceaccounts/9 {"orgId": 1}`,
-		}, requests[2:])
+			"PATCH /api/serviceaccounts/9 " + enable,
+		}, (*requests)[2:])
+	})
+
+	t.Run("deletes the account created under a login of its own when it can't take the name", func(t *testing.T) {
+		t.Parallel()
+
+		c, requests := recorder(t, "", http.StatusBadRequest, http.StatusInternalServerError)
+
+		_, err := c.createServiceAccount(ctx, admin, nodeName, false, http.Header{})
+		require.ErrorContains(t, err, "PATCH")
+		require.Len(t, *requests, 4)
+		assert.Equal(t, "DELETE /api/serviceaccounts/9", (*requests)[3])
+	})
+
+	t.Run("reports both refusals when Grafana refuses a name of its own too", func(t *testing.T) {
+		t.Parallel()
+
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodGet {
+				_, _ = fmt.Fprint(w, `{"totalCount":0,"serviceAccounts":[]}`)
+				return
+			}
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = fmt.Fprint(w, `{"message":"permission denied"}`)
+		}))
+		t.Cleanup(ts.Close)
+		c := NewClient(strings.TrimPrefix(ts.URL, "http://"))
+
+		_, err := c.createServiceAccount(ctx, admin, nodeName, false, http.Header{})
+		var cErr *clientError
+		require.ErrorAs(t, err, &cErr)
+		assert.Equal(t, 2, strings.Count(err.Error(), "-> 403"))
 	})
 }
 

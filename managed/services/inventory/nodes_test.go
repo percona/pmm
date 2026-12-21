@@ -546,11 +546,13 @@ func TestNodes(t *testing.T) {
 			assert.Equal(t, "db1", storedName(t, ns, ctx, nodeID))
 		})
 
-		t.Run("keeps the name when Grafana fails", func(t *testing.T) {
+		// A rename that timed out may still have been applied, so the account is renamed back.
+		t.Run("keeps the name and renames the account back when Grafana fails", func(t *testing.T) {
 			ns, ctx, _, nodeID, _ := newNode(t)
 
 			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "test-bm", "db1").
 				Return(errors.New("connection refused")).Once()
+			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "db1", "test-bm").Return(nil).Once()
 			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1")})
 			require.EqualError(t, err, "failed to rename the Grafana service account of Node test-bm: connection refused")
 			assert.Equal(t, "test-bm", storedName(t, ns, ctx, nodeID))
@@ -562,8 +564,8 @@ func TestNodes(t *testing.T) {
 			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "test-bm", "db1").
 				Return(fmt.Errorf("%w: pmm-agent-sa-db1", services.ErrServiceAccountNameTaken)).Once()
 			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1")})
-			tests.AssertGRPCError(t, status.New(codes.FailedPrecondition,
-				"Grafana has a service account named after Node 'db1', which no Node uses. Delete it in Grafana, then rename the Node."), err)
+			tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "Grafana already has a service account named after Node 'db1'. "+
+				"Delete or rename it in Grafana, then rename the Node again."), err)
 			assert.Equal(t, "test-bm", storedName(t, ns, ctx, nodeID))
 		})
 
@@ -613,20 +615,28 @@ func TestNodes(t *testing.T) {
 			assert.Equal(t, "remote1", node.(*inventoryv1.RemoteNode).NodeName)
 		})
 
-		t.Run("refuses a Node the deployment manages while its pmm-agent is connected", func(t *testing.T) {
+		// The deployment recognizes the Nodes it provisions by their name prefixes, connected or not.
+		t.Run("refuses a Node the deployment manages", func(t *testing.T) {
 			ns, ctx, vmdb, nodeID, pmmAgentID := newNode(t)
-			ns.protectedNodePrefixes = []string{"test-"}
+			ns.protectedNodePrefixes = []string{"pmm-ha-client-", "test-"}
 
-			expected := status.New(codes.FailedPrecondition,
-				"Node 'test-bm' is managed by this PMM deployment and can't be renamed while its pmm-agent is connected.")
 			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1"), DryRun: true})
-			tests.AssertGRPCError(t, expected, err)
+			tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "Node 'test-bm' is managed by this PMM deployment and can't be renamed."), err)
 
 			// Its labels can still be changed.
 			vmdb.On("RequestConfigurationUpdate").Once().Return()
 			ns.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once().Return()
 			_, err = ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeModel: new("m5")})
 			require.NoError(t, err)
+		})
+
+		t.Run("refuses a name the deployment reserves", func(t *testing.T) {
+			ns, ctx, _, nodeID, _ := newNode(t)
+			ns.protectedNodePrefixes = []string{"pmm-ha-client-"}
+
+			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("pmm-ha-client-1"), DryRun: true})
+			tests.AssertGRPCError(t, status.New(codes.FailedPrecondition,
+				"Node names starting with 'pmm-ha-client-' are reserved for the Nodes this PMM deployment manages."), err)
 		})
 	})
 

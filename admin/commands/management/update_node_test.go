@@ -141,6 +141,9 @@ Current settings:
   --region=eu-west-1
   --az=
   --custom-labels=tier=1
+
+pmm-agent shows the new name once it reconnects. If pmm-agent setup runs on every start with the Node name,
+such as PMM_AGENT_SETUP_NODE_NAME of the PMM Client container, change it to the new name too, or setup stops.
 `, res.String())
 	})
 

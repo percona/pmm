@@ -17,6 +17,7 @@ package management
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/percona/pmm/admin/agentlocal"
 	"github.com/percona/pmm/admin/commands"
@@ -33,10 +34,14 @@ otherwise override it.
 --new-node-name renames the Node. Metrics and Query Analytics data collected before keep the old name, so
 dashboards show them apart from the new data, and alert rules, silences, access roles and dashboards that
 select the Node by name have to be changed to the new one. pmm-admin status shows the new name once
-pmm-agent reconnects.
+pmm-agent reconnects. If pmm-agent setup runs on every start with the Node name, such as
+PMM_AGENT_SETUP_NODE_NAME of the PMM Client container, change it to the new name too, or setup stops.
 
 Only the flags you pass are changed; everything else stays as it is. Use an empty value, e.g. --region=
 or --custom-labels=, to clear a label.`
+
+// newNodeNameFlag is the flag that renames the Node.
+const newNodeNameFlag = "--new-node-name"
 
 // UpdateNodeCommand is used by Kong for CLI flags and commands.
 type UpdateNodeCommand struct {
@@ -117,6 +122,11 @@ Current settings:
 {{- range .Settings }}
   {{ . }}
 {{- end }}
+{{- if .Renamed }}
+
+pmm-agent shows the new name once it reconnects. If pmm-agent setup runs on every start with the Node name,
+such as PMM_AGENT_SETUP_NODE_NAME of the PMM Client container, change it to the new name too, or setup stops.
+{{- end }}
 `)
 
 type updateNodeResult struct {
@@ -129,6 +139,11 @@ type updateNodeResult struct {
 }
 
 func (res *updateNodeResult) Result() {}
+
+// Renamed reports whether the update changes the name of the Node.
+func (res *updateNodeResult) Renamed() bool {
+	return slices.ContainsFunc(res.Changes, func(c settingChange) bool { return c.Flag == newNodeNameFlag })
+}
 
 // Title returns the first line of the text output.
 func (res *updateNodeResult) Title() string {
@@ -198,7 +213,7 @@ func (cmd *UpdateNodeCommand) RunCmd() (commands.Result, error) {
 		Settings: after.settings(),
 	}
 	if before.NodeName != after.NodeName {
-		res.Changes = append(res.Changes, settingChange{Flag: "--new-node-name", Before: before.NodeName, After: after.NodeName})
+		res.Changes = append(res.Changes, settingChange{Flag: newNodeNameFlag, Before: before.NodeName, After: after.NodeName})
 	}
 	beforeSettings := before.settings()
 	for i, s := range res.Settings {

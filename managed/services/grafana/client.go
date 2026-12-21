@@ -816,10 +816,15 @@ func (c *Client) createServiceAccount(ctx context.Context, role role, nodeName s
 		return 0, err
 	}
 
-	// orgId is ignored during creating service account and default is -1
-	// orgId should be set to 1
+	// orgId is ignored during creating service account and default is -1, so it is set to 1. An account
+	// kept gets its role and is enabled again, as a registration with force did before.
+	b, err := json.Marshal(map[string]any{"orgId": 1, "role": role.String(), "isDisabled": false})
+	if err != nil {
+		return 0, fmt.Errorf("failed to marshal service account: %w", err)
+	}
+
 	var m map[string]any
-	err = c.do(ctx, "PATCH", fmt.Sprintf("/api/serviceaccounts/%d", serviceAccountID), "", authHeaders, []byte("{\"orgId\": 1}"), &m)
+	err = c.do(ctx, "PATCH", fmt.Sprintf("/api/serviceaccounts/%d", serviceAccountID), "", authHeaders, b, &m)
 	if err != nil {
 		return 0, err
 	}
@@ -839,12 +844,14 @@ func (c *Client) newServiceAccount(ctx context.Context, role role, nodeName stri
 	// created under a name of its own, for a login of its own, and then takes the name of this Node.
 	serviceAccountID, retryErr := c.postServiceAccount(ctx, serviceAccount{Name: serviceAccountName + "-" + uuid.NewString(), Role: role.String()}, authHeaders)
 	if retryErr != nil {
-		return 0, err
+		return 0, errors.Join(err, retryErr)
 	}
 
 	err = c.setServiceAccountName(ctx, serviceAccountID, grafana.SanitizeSAName(serviceAccountName), authHeaders)
 	if err != nil {
-		return 0, err
+		// An account that kept the name it was created under would be found by no Node.
+		deleteErr := c.deleteServiceAccount(ctx, serviceAccountID, authHeaders)
+		return 0, errors.Join(err, deleteErr)
 	}
 
 	return serviceAccountID, nil
@@ -872,9 +879,8 @@ func (c *Client) createServiceToken(ctx context.Context, serviceAccountID int, n
 	if err != nil {
 		return 0, "", err
 	}
-	// The token this replaces is the one of a registration which is being replaced, whether the Node is
-	// being registered again or the account is a leftover taken over above. Grafana refuses a second
-	// token under the same name, so keeping it would only fail the registration it belongs to.
+	// The token this replaces belongs to a registration being replaced, of a Node registered again or of
+	// an account taken over, so it is revoked rather than left valid next to the new one.
 	if exists {
 		err = c.deletePMMAgentServiceToken(ctx, serviceAccountID, authHeaders)
 		if err != nil {

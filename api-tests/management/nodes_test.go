@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/grafana/grafana-openapi-client-go/client/service_accounts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -473,4 +474,63 @@ func TestNodeRegister(t *testing.T) {
 		pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, `Unsupported Node type "NODE_TYPE_UNSPECIFIED".`)
 		require.Nil(t, registerOK)
 	})
+}
+
+// pmmAgentServiceAccounts returns the IDs of the Grafana service accounts whose name or login contains query, by name.
+func pmmAgentServiceAccounts(t *testing.T, query string) map[string]int64 {
+	t.Helper()
+
+	res, err := pmmapitests.GetGrafanaClient(t).ServiceAccounts.SearchOrgServiceAccountsWithPaging(
+		service_accounts.NewSearchOrgServiceAccountsWithPagingParams().WithContext(pmmapitests.Context).WithQuery(&query))
+	require.NoError(t, err)
+
+	accounts := make(map[string]int64)
+	for _, account := range res.Payload.ServiceAccounts {
+		accounts[account.Name] = account.ID
+	}
+
+	return accounts
+}
+
+func TestRenameRegisteredNode(t *testing.T) {
+	t.Parallel()
+
+	oldName := pmmapitests.TestString(t, "node")
+	newName := pmmapitests.TestString(t, "renamed")
+	register := func(name string) string {
+		nodeID, _ := RegisterNode(t, mservice.RegisterNodeBody{
+			NodeName: name,
+			NodeType: new(mservice.RegisterNodeBodyNodeTypeNODETYPEGENERICNODE),
+			Address:  pmmapitests.TestString(t, "address"),
+		})
+		return nodeID
+	}
+
+	nodeID := register(oldName)
+	accountID, ok := pmmAgentServiceAccounts(t, oldName)["pmm-agent-sa-"+oldName]
+	require.True(t, ok, "registration creates the service account of the Node")
+
+	_, err := inventoryClient.Default.NodesService.ChangeNode(&nodes.ChangeNodeParams{
+		NodeID:  nodeID,
+		Body:    nodes.ChangeNodeBody{NodeName: &newName},
+		Context: pmmapitests.Context,
+	})
+	require.NoError(t, err)
+
+	// The account follows the Node and keeps the token of its pmm-agent.
+	assert.Equal(t, map[string]int64{"pmm-agent-sa-" + newName: accountID}, pmmAgentServiceAccounts(t, newName))
+	tokens, err := pmmapitests.GetGrafanaClient(t).ServiceAccounts.ListTokens(accountID)
+	require.NoError(t, err)
+	require.Len(t, tokens.Payload, 1)
+	assert.Equal(t, "pmm-agent-st-"+oldName, tokens.Payload[0].Name)
+
+	// The renamed account keeps the login of the old name, and a Node registered under that name gets an account of its own.
+	otherID := register(oldName)
+	otherAccountID, ok := pmmAgentServiceAccounts(t, oldName)["pmm-agent-sa-"+oldName]
+	require.True(t, ok)
+	assert.NotEqual(t, accountID, otherAccountID)
+
+	pmmapitests.UnregisterNodes(t, nodeID, otherID)
+	assert.Empty(t, pmmAgentServiceAccounts(t, newName))
+	assert.Empty(t, pmmAgentServiceAccounts(t, oldName))
 }

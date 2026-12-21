@@ -181,9 +181,8 @@ func checkRegistration(ctx context.Context, cfg *config.Config, lookup agentLook
 	}
 }
 
-// reportRegisteredNode reports what PMM Server holds about the Node where it no longer matches what
-// setup was given. Setup sets the name, the address and the type of a Node only when it registers the
-// Node, so a difference is kept rather than applied.
+// reportRegisteredNode reports what PMM Server holds about the Node where it no longer matches what setup
+// was given, as setup sets the name, the address and the type of a Node only when it registers the Node.
 func reportRegisteredNode(cfg *config.Config, node serverNode) {
 	// Only reached for a name setup was not given, since a name it was given is a conflict rather than a
 	// difference to report. Saying nothing would leave the Node on PMM Server named something the operator

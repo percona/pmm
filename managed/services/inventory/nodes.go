@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 
 	"github.com/AlekSi/pointer"
 	"google.golang.org/grpc/codes"
@@ -153,13 +154,13 @@ func (s *NodesService) ChangeNode(ctx context.Context, req *inventoryv1.ChangeNo
 
 		// Last, so that only the commit can fail after Grafana has the new name.
 		if oldName != "" {
-			var renamed bool
-			renamed, err = s.renameServiceAccount(ctx, node, oldName, node.NodeName)
+			var mayHaveRenamed bool
+			mayHaveRenamed, err = s.renameServiceAccount(ctx, node, oldName, node.NodeName)
+			if mayHaveRenamed {
+				renamedFrom = oldName
+			}
 			if err != nil {
 				return err
-			}
-			if renamed {
-				renamedFrom = oldName
 			}
 		}
 
@@ -169,7 +170,8 @@ func (s *NodesService) ChangeNode(ctx context.Context, req *inventoryv1.ChangeNo
 		// The Node keeps its name, so its account has to keep it too.
 		_, err := s.renameServiceAccount(context.WithoutCancel(ctx), node, node.NodeName, renamedFrom)
 		if err != nil {
-			logger.Get(ctx).Errorf("Failed to rename the service account of node %s back from %s: %s", renamedFrom, node.NodeName, err)
+			logger.Get(ctx).WithField("node_id", node.NodeID).WithField("node_name", renamedFrom).
+				Errorf("Failed to rename the Grafana service account back from %s: %s", node.NodeName, err)
 		}
 	}
 	if e != nil && !errors.Is(e, errDryRun) {
@@ -205,21 +207,32 @@ func (s *NodesService) checkRename(q *reform.Querier, req *inventoryv1.ChangeNod
 		return "", nil
 	}
 
-	// A Node the deployment provisioned keeps the name the deployment gave it.
-	protected, err := services.IsNodeProtected(q, s.r, node, s.protectedNodePrefixes)
-	if err != nil {
-		return "", err
+	// The deployment recognizes the Nodes it provisions by their name prefixes.
+	if s.reservedNodeNamePrefix(node.NodeName) != "" {
+		return "", status.Errorf(codes.FailedPrecondition, "Node '%s' is managed by this PMM deployment and can't be renamed.", node.NodeName)
 	}
-	if protected {
+	prefix := s.reservedNodeNamePrefix(req.GetNodeName())
+	if prefix != "" {
 		return "", status.Errorf(codes.FailedPrecondition,
-			"Node '%s' is managed by this PMM deployment and can't be renamed while its pmm-agent is connected.", node.NodeName)
+			"Node names starting with '%s' are reserved for the Nodes this PMM deployment manages.", prefix)
 	}
 
 	return node.NodeName, nil
 }
 
-// renameServiceAccount renames the Grafana service account of the Node, which pmm-agent authenticates with
-// and which is named after the Node, and reports whether the Node had one.
+// reservedNodeNamePrefix returns the prefix of the name that this deployment reserves for the Nodes it provisions, if any.
+func (s *NodesService) reservedNodeNamePrefix(name string) string {
+	for _, prefix := range s.protectedNodePrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return prefix
+		}
+	}
+
+	return ""
+}
+
+// renameServiceAccount renames the Grafana service account that pmm-agent authenticates with, named after the
+// Node, and reports whether Grafana may have the new name, which a failed rename may have too.
 func (s *NodesService) renameServiceAccount(ctx context.Context, node *models.Node, oldName, newName string) (bool, error) {
 	// See removeServiceAccount.
 	if node.NodeType != models.GenericNodeType && node.NodeType != models.ContainerNodeType {
@@ -232,9 +245,10 @@ func (s *NodesService) renameServiceAccount(ctx context.Context, node *models.No
 		return false, nil
 	case errors.Is(err, services.ErrServiceAccountNameTaken):
 		return false, status.Errorf(codes.FailedPrecondition,
-			"Grafana has a service account named after Node '%s', which no Node uses. Delete it in Grafana, then rename the Node.", newName)
+			"Grafana already has a service account named after Node '%s'. Delete or rename it in Grafana, then rename the Node again.", newName)
 	case err != nil:
-		return false, fmt.Errorf("failed to rename the Grafana service account of Node %s: %w", oldName, err)
+		// A request that timed out may still have been applied.
+		return true, fmt.Errorf("failed to rename the Grafana service account of Node %s: %w", oldName, err)
 	}
 
 	return true, nil
