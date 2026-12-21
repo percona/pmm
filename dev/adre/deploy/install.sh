@@ -110,8 +110,18 @@ wait_ready() {
 }
 
 require_assistant() {
-  curl -ksf -o /dev/null -u "admin:$PMM_ADMIN_PASSWORD" "$PMM_LOCAL/v1/adre/settings" \
-    || { echo "ERROR: /v1/adre/settings is unavailable — $1 is not a build with the PMM Assistant."; exit 1; }
+  local code i
+  # PMM keeps a failed login for up to 60 s, so a password set a moment ago can still be refused.
+  for i in $(seq 1 15); do
+    code=$(curl -ks -o /dev/null -w '%{http_code}' -u "admin:$PMM_ADMIN_PASSWORD" "$PMM_LOCAL/v1/adre/settings")
+    [ "$code" = 401 ] || break
+    sleep 5
+  done
+  case $code in
+    200) ;;
+    401) echo "ERROR: PMM still refuses the admin password from .env."; exit 1 ;;
+    *) echo "ERROR: /v1/adre/settings answers $code — $1 is not a build with the PMM Assistant."; exit 1 ;;
+  esac
 }
 
 # docker.io/x:t and x:t name the same image.
