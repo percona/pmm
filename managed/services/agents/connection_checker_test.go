@@ -337,3 +337,40 @@ func TestConnectionRequestValkeyIgnoresCertificatesWithoutTLS(t *testing.T) {
 	assert.Empty(t, request.TextFiles.GetFiles())
 	require.NoError(t, f.mock.ExpectationsWereMet())
 }
+
+// proxysqlTLSRequestFixture returns the fixture with a TLS ProxySQL Service and exporter that has TLS files and skip-verify.
+func proxysqlTLSRequestFixture(t *testing.T) valkeyTLSRequestFixture {
+	t.Helper()
+
+	f := newValkeyTLSRequestFixture(t)
+	f.service = &models.Service{
+		ServiceType: models.ProxySQLServiceType,
+		Address:     new("127.0.0.1"),
+		Port:        new(uint16(6032)),
+	}
+	f.agent = &models.Agent{
+		AgentType:     models.ProxySQLExporterType,
+		PMMAgentID:    new("pmm-agent-id"),
+		Username:      new(models.AgentUsername("pmm-agent")),
+		Password:      new(models.AgentPassword("password")),
+		TLS:           true,
+		TLSSkipVerify: true,
+		MySQLOptions:  models.MySQLOptions{TLSCa: "ca-pem", TLSCert: "cert-pem", TLSKey: "key-pem"},
+	}
+
+	return f
+}
+
+func TestConnectionRequestProxySQLForwardsTLSFiles(t *testing.T) {
+	t.Parallel()
+	f := proxysqlTLSRequestFixture(t)
+
+	request, err := connectionRequest(f.db.Querier, f.service, f.agent)
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]string{"tlsCa": "ca-pem", "tlsCert": "cert-pem", "tlsKey": "key-pem"}, request.TextFiles.Files)
+	assert.True(t, request.TlsSkipVerify)
+	// A pmm-agent of an unknown version may be too old for the files, so the DSN doesn't select them.
+	assert.Equal(t, "pmm-agent:password@tcp(127.0.0.1:6032)/?timeout=2s&tls=skip-verify", request.Dsn)
+	require.NoError(t, f.mock.ExpectationsWereMet())
+}

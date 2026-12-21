@@ -1167,6 +1167,18 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		}
 	}
 
+	if agentType == ProxySQLExporterType && len(row.Files()) != 0 {
+		err = row.MySQLOptions.checkTLSKeyPair()
+		if err != nil {
+			return nil, err
+		}
+
+		err = IsAgentSupported(pmmAgent, proxySQLTLSFiles, PMMAgentMinVersionForProxySQLTLSFiles)
+		if err != nil {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+	}
+
 	trimmedAgent := trimUnicodeNilsInCertFiles(*row)
 	err = q.Insert(&trimmedAgent)
 	if err != nil {
@@ -1262,6 +1274,23 @@ type ChangeMySQLOptions struct {
 	TableCountTablestatsGroupLimit *int32
 	// nil = no change, empty = clear, populated = set
 	ExtraDSNParams *map[string]string
+}
+
+// checkTLSKeyPair checks that the client certificate and key are set together, as proxysql_exporter needs both.
+func (o MySQLOptions) checkTLSKeyPair() error {
+	if (o.TLSCert == "") != (o.TLSKey == "") {
+		return status.Error(codes.InvalidArgument, "The TLS client certificate and key must be set together.")
+	}
+
+	return nil
+}
+
+// proxySQLTLSFiles names the functionality that PMMAgentMinVersionForProxySQLTLSFiles gates.
+const proxySQLTLSFiles = "ProxySQL TLS CA, certificate and key files"
+
+// setsTLSFile reports whether the change sets a TLS file, rather than leaving or clearing it.
+func (o *ChangeMySQLOptions) setsTLSFile() bool {
+	return o != nil && (pointer.GetString(o.TLSCa) != "" || pointer.GetString(o.TLSCert) != "" || pointer.GetString(o.TLSKey) != "")
 }
 
 // ChangePostgreSQLOptions contains PostgreSQLOptions fields that can be changed.
@@ -1671,6 +1700,21 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 	// updater, and unrelated changes (disable, log level, labels) must still work on it.
 	if params.AWSOptions != nil && pointer.GetString(params.AWSOptions.AWSRoleARN) != "" {
 		err = PMMAgentSupported(q, pointer.GetString(row.PMMAgentID), "AWS IAM role assumption", PMMAgentMinVersionForAWSRoleARN)
+		if err != nil {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+	}
+
+	if row.AgentType == ProxySQLExporterType && params.MySQLOptions != nil {
+		err = row.MySQLOptions.checkTLSKeyPair()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Only when this request sets a file, so that other changes still work on an older pmm-agent.
+	if row.AgentType == ProxySQLExporterType && params.MySQLOptions.setsTLSFile() {
+		err = PMMAgentSupported(q, pointer.GetString(row.PMMAgentID), proxySQLTLSFiles, PMMAgentMinVersionForProxySQLTLSFiles)
 		if err != nil {
 			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}

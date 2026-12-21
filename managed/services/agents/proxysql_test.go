@@ -172,4 +172,79 @@ func TestProxySQLExporterConfig(t *testing.T) {
 		require.Equal(t, expected.Env, actual.Env)
 		require.Equal(t, expected, actual)
 	})
+
+	t.Run("TLSFiles", func(t *testing.T) {
+		t.Parallel()
+
+		proxysql := &models.Service{
+			Address: new("1.2.3.4"),
+			Port:    new(uint16(6032)),
+		}
+		newExporter := func(skipVerify bool, options models.MySQLOptions) *models.Agent {
+			return &models.Agent{
+				AgentID:       "agent-id",
+				AgentType:     models.ProxySQLExporterType,
+				Username:      new(models.AgentUsername("username")),
+				Password:      new(models.AgentPassword("s3cur3 p@$$w0r4.")),
+				TLS:           true,
+				TLSSkipVerify: skipVerify,
+				MySQLOptions:  options,
+			}
+		}
+		files := models.MySQLOptions{TLSCa: "ca", TLSCert: "cert", TLSKey: "key"}
+
+		t.Run("passes the files to a current pmm-agent", func(t *testing.T) {
+			t.Parallel()
+
+			actual := proxysqlExporterConfig(node, proxysql, newExporter(true, files), redactSecrets, version.MustParse("3.13.0"))
+			assert.Equal(t, []string{
+				"-collect.mysql_connection_list",
+				"-collect.mysql_connection_pool",
+				"-collect.mysql_status",
+				"-collect.runtime_mysql_servers",
+				"-collect.stats_command_counter",
+				"-collect.stats_memory_metrics",
+				"-mysql.ssl-ca-file={{ .TextFiles.tlsCa }}",
+				"-mysql.ssl-cert-file={{ .TextFiles.tlsCert }}",
+				"-mysql.ssl-key-file={{ .TextFiles.tlsKey }}",
+				"-mysql.ssl-skip-verify",
+				"-web.listen-address=0.0.0.0:{{ .listen_port }}",
+			}, actual.Args)
+			assert.Equal(t, map[string]string{"tlsCa": "ca", "tlsCert": "cert", "tlsKey": "key"}, actual.TextFiles)
+			assert.Equal(t, "DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:6032)/?timeout=2s&tls=custom", actual.Env[0])
+			assert.Equal(t, []string{"s3cur3 p@$$w0r4.", "key"}, actual.RedactWords)
+		})
+
+		t.Run("passes only the files that are set", func(t *testing.T) {
+			t.Parallel()
+
+			actual := proxysqlExporterConfig(node, proxysql, newExporter(false, models.MySQLOptions{TLSCa: "ca"}), redactSecrets, version.MustParse("3.13.0"))
+			assert.Contains(t, actual.Args, "-mysql.ssl-ca-file={{ .TextFiles.tlsCa }}")
+			assert.NotContains(t, actual.Args, "-mysql.ssl-cert-file={{ .TextFiles.tlsCert }}")
+			assert.NotContains(t, actual.Args, "-mysql.ssl-skip-verify")
+			assert.Equal(t, map[string]string{"tlsCa": "ca"}, actual.TextFiles)
+			assert.Equal(t, "DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:6032)/?timeout=2s&tls=custom", actual.Env[0])
+		})
+
+		t.Run("connects an older pmm-agent without the files", func(t *testing.T) {
+			t.Parallel()
+
+			actual := proxysqlExporterConfig(node, proxysql, newExporter(true, files), redactSecrets, version.MustParse("3.12.0"))
+			assert.Nil(t, actual.TextFiles)
+			assert.NotContains(t, actual.Args, "-mysql.ssl-ca-file={{ .TextFiles.tlsCa }}")
+			assert.NotContains(t, actual.Args, "-mysql.ssl-skip-verify")
+			assert.Equal(t, "DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:6032)/?timeout=2s&tls=skip-verify", actual.Env[0])
+		})
+
+		t.Run("ignores the files without TLS", func(t *testing.T) {
+			t.Parallel()
+
+			exporter := newExporter(true, files)
+			exporter.TLS = false
+			actual := proxysqlExporterConfig(node, proxysql, exporter, redactSecrets, version.MustParse("3.13.0"))
+			assert.Nil(t, actual.TextFiles)
+			assert.NotContains(t, actual.Args, "-mysql.ssl-skip-verify")
+			assert.Equal(t, "DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:6032)/?timeout=2s", actual.Env[0])
+		})
+	})
 }

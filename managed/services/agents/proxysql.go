@@ -59,6 +59,24 @@ func proxysqlExporterConfig(node *models.Node, service *models.Service, exporter
 
 	args = collectors.FilterOutCollectors("-collect.", args, exporter.ExporterOptions.DisabledCollectors)
 
+	// The DSN connects with the files under the same conditions, see Agent.DSN.
+	var textFiles map[string]string
+	if exporter.TLS && pmmAgentVersion.IsFeatureSupported(version.ProxySQLExporterTLSFiles) {
+		textFiles = exporter.Files()
+	}
+	for _, f := range []struct{ name, flag string }{
+		{models.TLSCaFileName, "-mysql.ssl-ca-file="},
+		{models.TLSCertFileName, "-mysql.ssl-cert-file="},
+		{models.TLSKeyFileName, "-mysql.ssl-key-file="},
+	} {
+		if _, ok := textFiles[f.name]; ok {
+			args = append(args, f.flag+textFileRef(tdp, f.name))
+		}
+	}
+	if len(textFiles) != 0 && exporter.TLSSkipVerify {
+		args = append(args, "-mysql.ssl-skip-verify")
+	}
+
 	args = withLogLevel(args, exporter.LogLevel, pmmAgentVersion, true)
 
 	sort.Strings(args)
@@ -68,6 +86,7 @@ func proxysqlExporterConfig(node *models.Node, service *models.Service, exporter
 		TemplateLeftDelim:  tdp.Left,
 		TemplateRightDelim: tdp.Right,
 		Args:               args,
+		TextFiles:          textFiles,
 		Env: []string{
 			"DATA_SOURCE_NAME=" + exporter.DSN(service, models.DSNParams{DialTimeout: exporter.EffectiveDialTimeout(), Database: ""}, nil, pmmAgentVersion),
 			"HTTP_AUTH=pmm:" + exporter.GetAgentPassword(),

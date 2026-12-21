@@ -2313,3 +2313,54 @@ func TestChangeAgentRTACredentials(t *testing.T) {
 		assert.Equal(t, "rta-password", rta.Password.Reveal())
 	})
 }
+
+func TestProxySQLExporterTLSFiles(t *testing.T) {
+	ss, as, _, teardown, ctx, _ := setup(t)
+	t.Cleanup(func() { teardown(t) })
+
+	as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000005").Return(true)
+	pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{RunsOnNodeId: models.PMMServerNodeID})
+	require.NoError(t, err)
+	pmmAgentID := pmmAgent.GetPmmAgent().AgentId
+	row, err := models.FindAgentByID(as.db.Querier, pmmAgentID)
+	require.NoError(t, err)
+	row.Version = new("3.13.0")
+	require.NoError(t, as.db.Update(row))
+
+	service, err := ss.AddProxySQL(ctx, &models.AddDBMSServiceParams{
+		ServiceName: "proxysql-tls",
+		NodeID:      models.PMMServerNodeID,
+		Address:     new("127.0.0.1"),
+		Port:        new(uint16(6032)),
+	})
+	require.NoError(t, err)
+
+	as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once()
+	added, err := as.AddProxySQLExporter(ctx, &inventoryv1.AddProxySQLExporterParams{
+		PmmAgentId:          pmmAgentID,
+		ServiceId:           service.ServiceId,
+		Username:            "admin",
+		Tls:                 true,
+		TlsCa:               "ca",
+		TlsCert:             "cert",
+		TlsKey:              "key",
+		SkipConnectionCheck: true,
+	})
+	require.NoError(t, err)
+	agentID := added.GetProxysqlExporter().AgentId
+
+	exporter, err := models.FindAgentByID(as.db.Querier, agentID)
+	require.NoError(t, err)
+	assert.Equal(t, models.MySQLOptions{TLSCa: "ca", TLSCert: "cert", TLSKey: "key"}, exporter.MySQLOptions)
+
+	as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once()
+	_, err = as.ChangeProxySQLExporter(ctx, agentID, &inventoryv1.ChangeProxySQLExporterParams{
+		TlsCa:               new("other ca"),
+		SkipConnectionCheck: new(true),
+	})
+	require.NoError(t, err)
+
+	exporter, err = models.FindAgentByID(as.db.Querier, agentID)
+	require.NoError(t, err)
+	assert.Equal(t, models.MySQLOptions{TLSCa: "other ca", TLSCert: "cert", TLSKey: "key"}, exporter.MySQLOptions)
+}

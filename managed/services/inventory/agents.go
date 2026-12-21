@@ -1226,6 +1226,11 @@ func (as *AgentsService) AddProxySQLExporter(ctx context.Context, p *inventoryv1
 		CustomLabels:  p.CustomLabels,
 		TLS:           p.Tls,
 		TLSSkipVerify: p.TlsSkipVerify,
+		MySQLOptions: models.MySQLOptions{
+			TLSCa:   p.TlsCa,
+			TLSCert: p.TlsCert,
+			TLSKey:  p.TlsKey,
+		},
 		ExporterOptions: models.ExporterOptions{
 			PushMetrics:        p.PushMetrics,
 			DisabledCollectors: p.DisableCollectors,
@@ -1272,6 +1277,12 @@ func (as *AgentsService) ChangeProxySQLExporter(
 		CustomLabels:        convertCustomLabels(p.CustomLabels),
 		LogLevel:            convertLogLevel(p.LogLevel),
 		SkipConnectionCheck: p.GetSkipConnectionCheck(),
+	}
+
+	params.MySQLOptions = &models.ChangeMySQLOptions{
+		TLSCa:   p.TlsCa,
+		TLSCert: p.TlsCert,
+		TLSKey:  p.TlsKey,
 	}
 
 	// Set ExporterOptions

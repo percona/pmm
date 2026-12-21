@@ -95,10 +95,17 @@ func serviceInfoRequest(q *reform.Querier, service *models.Service, agent *model
 			},
 		}
 	case models.ProxySQLServiceType:
+		tdp := agent.TemplateDelimiters(service)
 		request = &agentv1.ServiceInfoRequest{
 			Type:    inventoryv1.ServiceType_SERVICE_TYPE_PROXYSQL_SERVICE,
 			Dsn:     agent.DSN(service, models.DSNParams{DialTimeout: time.Second, Database: service.DatabaseName}, nil, pmmAgentVersion),
 			Timeout: durationpb.New(3 * time.Second), //nolint:mnd
+			TextFiles: &agentv1.TextFiles{
+				Files:              agent.Files(),
+				TemplateLeftDelim:  tdp.Left,
+				TemplateRightDelim: tdp.Right,
+			},
+			TlsSkipVerify: agent.TLSSkipVerify,
 		}
 	case models.ExternalServiceType:
 		exporterURL, err := agent.ExporterURL(q)

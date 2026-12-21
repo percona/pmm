@@ -77,7 +77,7 @@ func (sib *ServiceInfoBroker) GetInfoFromService(ctx context.Context, msg *agent
 	case inventoryv1.ServiceType_SERVICE_TYPE_POSTGRESQL_SERVICE:
 		return sib.getPostgreSQLInfo(ctx, msg.Dsn, msg.TextFiles, id)
 	case inventoryv1.ServiceType_SERVICE_TYPE_PROXYSQL_SERVICE:
-		return sib.getProxySQLInfo(ctx, msg.Dsn)
+		return sib.getProxySQLInfo(ctx, msg.Dsn, msg.TextFiles, msg.TlsSkipVerify)
 	case inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE:
 		return sib.getValkeyInfo(
 			ctx,
@@ -320,8 +320,17 @@ func extractValkeyVersion(infoString string) (string, error) {
 	return "", errors.New("failed to get Valkey version")
 }
 
-func (sib *ServiceInfoBroker) getProxySQLInfo(ctx context.Context, dsn string) *agentv1.ServiceInfoResponse {
+func (sib *ServiceInfoBroker) getProxySQLInfo(ctx context.Context, dsn string, files *agentv1.TextFiles, tlsSkipVerify bool) *agentv1.ServiceInfoResponse {
 	var res agentv1.ServiceInfoResponse
+
+	if files != nil {
+		err := tlshelpers.RegisterMySQLCerts(files.Files, tlsSkipVerify)
+		if err != nil {
+			sib.l.Debugf("getProxySQLInfo: failed to register cert: %s", err)
+			res.Error = err.Error()
+			return &res
+		}
+	}
 
 	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil {

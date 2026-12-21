@@ -223,6 +223,18 @@ func TestConnectionChecker(t *testing.T) {
 			expectedErr: `context deadline exceeded`,
 		},
 		{
+			name: "ProxySQL TLS files",
+			req: &agentv1.CheckConnectionRequest{
+				Dsn:  "root:root-password@tcp(127.0.0.1:3306)/?tls=custom&timeout=1s",
+				Type: inventoryv1.ServiceType_SERVICE_TYPE_PROXYSQL_SERVICE,
+				TextFiles: &agentv1.TextFiles{
+					Files: map[string]string{agentv1.TLSCertFileName: "not a certificate", agentv1.TLSKeyFileName: "not a key"},
+				},
+				Timeout: durationpb.New(3 * time.Second),
+			},
+			expectedErr: `register MySQL client cert failed: tls: failed to find any PEM data in certificate input`,
+		},
+		{
 			name: "Invalid service type",
 			req: &agentv1.CheckConnectionRequest{
 				Dsn:     "root:root-password@tcp(127.0.0.1:3306)/?clientFoundRows=true&parseTime=true&timeout=10s",

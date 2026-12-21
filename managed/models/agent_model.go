@@ -864,9 +864,13 @@ func (a *Agent) DSN(service *Service, dsnParams DSNParams, tdp *DelimiterPair, p
 		cfg.DBName = dsnParams.Database
 		cfg.Params = make(map[string]string)
 		if a.TLS {
-			if a.TLSSkipVerify {
-				cfg.Params["tls"] = "skip-verify"
-			} else {
+			// An older pmm-agent can't take the files, so it connects without them.
+			switch {
+			case len(a.Files()) != 0 && pmmAgentVersion != nil && pmmAgentVersion.IsFeatureSupported(version.ProxySQLExporterTLSFiles):
+				cfg.Params["tls"] = "custom"
+			case a.TLSSkipVerify:
+				cfg.Params["tls"] = skipVerify
+			default:
 				cfg.Params["tls"] = trueStr
 			}
 		}
@@ -1118,7 +1122,7 @@ func (a *Agent) IsMySQLTablestatsGroupEnabled() bool {
 // Files returns files map required to connect to DB.
 func (a Agent) Files() map[string]string { //nolint:gocognit
 	switch a.AgentType {
-	case MySQLdExporterType, QANMySQLPerfSchemaAgentType, QANMySQLSlowlogAgentType, RTAMySQLAgentType:
+	case MySQLdExporterType, QANMySQLPerfSchemaAgentType, QANMySQLSlowlogAgentType, RTAMySQLAgentType, ProxySQLExporterType:
 		files := make(map[string]string)
 		if a.MySQLOptions.TLSCa != "" {
 			files[TLSCaFileName] = a.MySQLOptions.TLSCa
@@ -1134,8 +1138,6 @@ func (a Agent) Files() map[string]string { //nolint:gocognit
 			return files
 		}
 
-		return nil
-	case ProxySQLExporterType:
 		return nil
 	case QANMongoDBProfilerAgentType, QANMongoDBMongologAgentType, MongoDBExporterType, RTAMongoDBAgentType:
 		files := make(map[string]string)

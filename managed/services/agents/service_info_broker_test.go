@@ -94,3 +94,15 @@ func TestServiceInfoRequestValkeyIgnoresCertificatesWithoutTLS(t *testing.T) {
 	assert.Empty(t, request.TextFiles.GetFiles())
 	require.NoError(t, f.mock.ExpectationsWereMet())
 }
+
+func TestServiceInfoRequestProxySQLForwardsTLSFiles(t *testing.T) {
+	t.Parallel()
+	f := proxysqlTLSRequestFixture(t)
+
+	request, err := serviceInfoRequest(f.db.Querier, f.service, f.agent)
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]string{"tlsCa": "ca-pem", "tlsCert": "cert-pem", "tlsKey": "key-pem"}, request.TextFiles.Files)
+	assert.True(t, request.TlsSkipVerify)
+	require.NoError(t, f.mock.ExpectationsWereMet())
+}

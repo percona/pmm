@@ -21,6 +21,8 @@ import (
 
 	"github.com/hashicorp/go-version"
 	"gopkg.in/reform.v1"
+
+	pmmversion "github.com/percona/pmm/version"
 )
 
 // PMMAgentMinVersionForPostgreSQLSSLSni is the minimum required version of PMM Agent.
@@ -30,6 +32,9 @@ var PMMAgentMinVersionForPostgreSQLSSLSni = version.Must(version.NewVersion("2.4
 // assumes an IAM role using ambient credentials. Older exporters build empty static credentials
 // instead and never sign sts:AssumeRole. The -0 suffix admits prereleases of 3.4.0.
 var PMMAgentMinVersionForAWSRoleARN = version.Must(version.NewVersion("3.4.0-0"))
+
+// PMMAgentMinVersionForProxySQLTLSFiles is the minimum pmm-agent version that connects to ProxySQL with TLS files.
+var PMMAgentMinVersionForProxySQLTLSFiles = version.Must(version.NewVersion((*pmmversion.Parsed)(pmmversion.ProxySQLExporterTLSFiles).String()))
 
 // AgentNotSupportedError is used when the target PMM agent doesn't support the requested functionality.
 type AgentNotSupportedError struct {

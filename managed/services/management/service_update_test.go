@@ -788,6 +788,59 @@ func TestUpdateService(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Unsupported DSN parameter: tls"), err)
 	})
 
+	t.Run("ProxySQLTLSFiles", func(t *testing.T) {
+		ctx, s, m := setupUpdateService(t)
+
+		m.state.On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+		added, err := s.AddService(ctx, &managementv1.AddServiceRequest{
+			Service: &managementv1.AddServiceRequest_Proxysql{
+				Proxysql: &managementv1.AddProxySQLServiceParams{
+					NodeId:              models.PMMServerNodeID,
+					PmmAgentId:          models.PMMServerAgentID,
+					ServiceName:         "proxysql-srv-1",
+					Address:             "127.0.0.1",
+					Port:                6032,
+					Username:            "admin",
+					Password:            "admin",
+					Tls:                 true,
+					SkipConnectionCheck: true,
+				},
+			},
+		})
+		require.NoError(t, err)
+		serviceID := added.GetProxysql().Service.ServiceId
+
+		req := &managementv1.UpdateServiceRequest{
+			ServiceId: serviceID,
+			Service: &managementv1.UpdateServiceRequest_Proxysql{
+				Proxysql: &managementv1.UpdateProxySQLServiceParams{
+					TlsCa:               new("ca"),
+					TlsCert:             new("cert"),
+					TlsKey:              new("key"),
+					SkipConnectionCheck: true,
+				},
+			},
+		}
+
+		setPMMServerAgentVersion(t, s, "3.12.0")
+		_, err = s.UpdateService(ctx, req)
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `'ProxySQL TLS CA, certificate and key files' functionality `+
+			`is not supported by pmm-agent "pmm-server" version "3.12.0". Required minimum version is "3.13.0-0"`), err)
+
+		setPMMServerAgentVersion(t, s, "3.13.0")
+		m.expectApplied()
+		updated, err := s.UpdateService(ctx, req)
+		require.NoError(t, err)
+
+		exporter := serviceAgents(t, s.db.Querier, serviceID)[models.ProxySQLExporterType]
+		assert.Equal(t, models.MySQLOptions{TLSCa: "ca", TLSCert: "cert", TLSKey: "key"}, exporter.MySQLOptions)
+		i := slices.IndexFunc(updated.After.Agents, func(a *managementv1.UniversalAgent) bool {
+			return a.AgentType == string(models.ProxySQLExporterType)
+		})
+		require.NotEqual(t, -1, i)
+		assert.True(t, updated.After.Agents[i].GetMysqlOptions().GetIsTlsKeySet())
+	})
+
 	t.Run("PGStatMonitorFallsBackWithoutExtension", func(t *testing.T) {
 		ctx, s, m := setupUpdateService(t)
 

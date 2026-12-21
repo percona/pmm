@@ -371,6 +371,88 @@ func TestAgentHelpers(t *testing.T) {
 		assert.Empty(t, changed.AWSOptions.AWSRoleARN)
 	})
 
+	t.Run("CreateAgentProxySQLExporterTLSFilesRequirePMMAgent3130", func(t *testing.T) {
+		q, teardown := setup(t)
+		defer teardown(t)
+
+		require.NoError(t, q.Insert(&models.Service{
+			ServiceID: "PS", ServiceType: models.ProxySQLServiceType, ServiceName: "proxysql for version gate", NodeID: "N1",
+		}))
+		require.NoError(t, q.Insert(&models.Agent{
+			AgentID: "PA-old", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.12.0"),
+		}))
+		require.NoError(t, q.Insert(&models.Agent{
+			AgentID: "PA-new", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.13.0"),
+		}))
+		files := models.MySQLOptions{TLSCa: "ca", TLSCert: "cert", TLSKey: "key"}
+
+		// An older proxysql_exporter exits on the flags that pass the files.
+		_, err := models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
+			PMMAgentID: "PA-old", ServiceID: "PS", TLS: true, MySQLOptions: files,
+		})
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `'ProxySQL TLS CA, certificate and key files' functionality `+
+			`is not supported by pmm-agent "PA-old" version "3.12.0". Required minimum version is "3.13.0-0"`), err)
+
+		_, err = models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
+			PMMAgentID: "PA-old", ServiceID: "PS", TLS: true,
+		})
+		require.NoError(t, err)
+
+		agent, err := models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
+			PMMAgentID: "PA-new", ServiceID: "PS", TLS: true, MySQLOptions: files,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{"tlsCa": "ca", "tlsCert": "cert", "tlsKey": "key"}, agent.Files())
+
+		_, err = models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
+			PMMAgentID: "PA-new", ServiceID: "PS", TLS: true, MySQLOptions: models.MySQLOptions{TLSCa: "ca", TLSCert: "cert"},
+		})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "The TLS client certificate and key must be set together."), err)
+	})
+
+	t.Run("ChangeAgentProxySQLExporterTLSFilesGateOnlyWhenRequestSetsThem", func(t *testing.T) {
+		q, teardown := setup(t)
+		defer teardown(t)
+
+		require.NoError(t, q.Insert(&models.Service{
+			ServiceID: "PS", ServiceType: models.ProxySQLServiceType, ServiceName: "proxysql for downgrade", NodeID: "N1",
+		}))
+		pmmAgent := &models.Agent{
+			AgentID: "PA", AgentType: models.PMMAgentType, RunsOnNodeID: new("N1"), Version: new("3.13.0"),
+		}
+		require.NoError(t, q.Insert(pmmAgent))
+		exporter, err := models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
+			PMMAgentID: "PA", ServiceID: "PS", TLS: true,
+			MySQLOptions: models.MySQLOptions{TLSCa: "ca", TLSCert: "cert", TLSKey: "key"},
+		})
+		require.NoError(t, err)
+
+		pmmAgent.Version = new("3.12.0")
+		require.NoError(t, q.Update(pmmAgent))
+
+		changed, err := changeAgent(q, exporter.AgentID, &models.ChangeAgentParams{Enabled: new(false)})
+		require.NoError(t, err)
+		assert.True(t, changed.Disabled)
+
+		_, err = changeAgent(q, exporter.AgentID, &models.ChangeAgentParams{
+			MySQLOptions: &models.ChangeMySQLOptions{TLSCa: new("other ca")},
+		})
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `'ProxySQL TLS CA, certificate and key files' functionality `+
+			`is not supported by pmm-agent "PA" version "3.12.0". Required minimum version is "3.13.0-0"`), err)
+
+		_, err = changeAgent(q, exporter.AgentID, &models.ChangeAgentParams{
+			MySQLOptions: &models.ChangeMySQLOptions{TLSKey: new("")},
+		})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "The TLS client certificate and key must be set together."), err)
+
+		// Clearing the files moves the exporter to a connection the old pmm-agent can make.
+		changed, err = changeAgent(q, exporter.AgentID, &models.ChangeAgentParams{
+			MySQLOptions: &models.ChangeMySQLOptions{TLSCa: new(""), TLSCert: new(""), TLSKey: new("")},
+		})
+		require.NoError(t, err)
+		assert.Nil(t, changed.Files())
+	})
+
 	t.Run("CreateAgentRDSExporterRequiresRemoteRDSNode", func(t *testing.T) {
 		q, teardown := setup(t)
 		defer teardown(t)
