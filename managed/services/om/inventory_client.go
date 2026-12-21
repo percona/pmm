@@ -247,11 +247,31 @@ func extensionsErrorDetail(resp *http.Response) string {
 	if text, ok := envelope.Detail.(string); ok {
 		return text
 	}
-	encoded, err := json.Marshal(envelope.Detail)
+	// A validation failure keeps only where and why, never the rejected input.
+	failures, ok := envelope.Detail.([]any)
+	if !ok {
+		return resp.Status
+	}
+	safe := make([]extensionsValidationFailure, 0, len(failures))
+	for _, failure := range failures {
+		fields, _ := failure.(map[string]any)
+		loc, _ := fields["loc"].([]any)
+		msg, _ := fields["msg"].(string)
+		kind, _ := fields["type"].(string)
+		safe = append(safe, extensionsValidationFailure{Loc: loc, Msg: msg, Type: kind})
+	}
+	encoded, err := json.Marshal(safe)
 	if err != nil {
 		return resp.Status
 	}
 	return string(encoded)
+}
+
+// extensionsValidationFailure is the part of a request validation failure an error message may carry.
+type extensionsValidationFailure struct {
+	Loc  []any  `json:"loc,omitempty"`
+	Msg  string `json:"msg,omitempty"`
+	Type string `json:"type,omitempty"`
 }
 
 // IDs reaching here are PMM's and may contain characters that would change the path they address.
