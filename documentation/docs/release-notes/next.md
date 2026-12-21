@@ -25,7 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
-- [PMM-16041](https://perconadev.atlassian.net/browse/PMM-16041): [Operations for MongoDB](../use/mongodb-operations.md) now deletes the MongoDB passwords and replica set keyfile that it generates for an install. PMM deletes the keyfile once the install succeeds. PMM deletes the passwords once it registers the replica set's services. If the install fails or starts rolling back, PMM deletes them at that point. After the upgrade, PMM also deletes the passwords and keyfiles that earlier installs no longer need.
+- [PMM-16041](https://perconadev.atlassian.net/browse/PMM-16041): [Operations for MongoDB](../use/mongodb-operations.md) now deletes the MongoDB passwords and replica set keyfile that it generates for an install. PMM deletes the keyfile once the install succeeds. PMM deletes the passwords once it registers the replica set's services. If the install fails or starts rolling back, PMM deletes the passwords and the keyfile at that point. After the upgrade, PMM also deletes the passwords and keyfiles that earlier installs no longer need.
 
 ## ✅ Fixed issues
 
