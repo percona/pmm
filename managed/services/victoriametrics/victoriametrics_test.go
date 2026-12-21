@@ -289,7 +289,6 @@ func TestVictoriaMetrics(t *testing.T) {
 				},
 			},
 		} {
-
 			err := db.Insert(str)
 			check.NoError(err, "%+v", str)
 		}
