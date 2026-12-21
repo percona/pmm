@@ -209,13 +209,6 @@ func (s *Service) stepBootstrapRun(ctx context.Context, runID string) {
 			s.l.Warnf("bootstrap run %s: failed to clear the administrator password: %s", run.ID, err)
 		}
 	}
-	if run.Status == bootstrapRunSucceeded {
-		// No step runs after success, and registration needs only the monitoring user.
-		err = models.ClearOmBootstrapKeyFile(s.db.Querier, run.ID)
-		if err != nil {
-			s.l.Warnf("bootstrap run %s: failed to clear the keyFile: %s", run.ID, err)
-		}
-	}
 
 	switch run.Status {
 	case bootstrapRunSucceeded:
@@ -327,13 +320,20 @@ func (s *Service) finishBootstrapRun(ctx context.Context, run *extensionsBootstr
 	}
 }
 
-// completeSucceededRun registers a succeeded run's hosts with PMM, then marks the run registered once the
-// inventory app shows a service on each host or bootstrapInventoryRefreshWindow has passed.
+// completeSucceededRun blanks a succeeded run's keyFile and registers its hosts with PMM, then marks the run
+// registered once the inventory app shows a service on each host or bootstrapInventoryRefreshWindow has passed.
 func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBootstrapRun) {
 	secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: succeeded but has no stored secret to register with: %s", run.ID, err)
 		return
+	}
+	if secret.KeyFile.Reveal() != "" {
+		// No step runs after success, and registration needs only the monitoring user.
+		err = models.ClearOmBootstrapKeyFile(s.db.Querier, run.ID)
+		if err != nil {
+			s.l.Warnf("bootstrap run %s: failed to clear the keyFile: %s", run.ID, err)
+		}
 	}
 	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
 

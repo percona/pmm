@@ -171,6 +171,47 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		assert.Equal(t, "monitoring-secret", secret.MongoDBPassword.Reveal(), "registration still needs the monitoring password")
 	})
 
+	t.Run("clears a keyFile only while it is stored, and goes on to register when the clear fails", func(t *testing.T) {
+		db := storeTestDB(t)
+		storeSecret(t, db, "run-stored")
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-blank",
+			MongoDBUsername: bootstrapMongoDBUsername,
+			MongoDBPassword: "monitoring-secret",
+		}))
+		// Every UPDATE statement fails, even one that would change no row.
+		_, err := db.Exec(`CREATE FUNCTION refuse_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'updates refused'; END $$`)
+		require.NoError(t, err)
+		_, err = db.Exec(`CREATE TRIGGER refuse_update BEFORE UPDATE ON om_bootstrap_secrets FOR EACH STATEMENT EXECUTE FUNCTION refuse_update()`)
+		require.NoError(t, err)
+		inventory := newSEPStub(t, http.StatusOK, `{"items": [], "total": 0, "offset": 0, "limit": 200}`)
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithProbeSource(inventory.server.URL, "test-token")
+
+		for _, runID := range []string{"run-blank", "run-stored"} {
+			svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+				ID:             runID,
+				Status:         bootstrapRunSucceeded,
+				ReplicaSetName: "rs-test",
+				Port:           27017,
+				Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
+			})
+		}
+
+		var warnings []string
+		for _, entry := range hook.AllEntries() {
+			if entry.Level == logrus.WarnLevel {
+				warnings = append(warnings, entry.Message)
+			}
+		}
+		assert.Equal(t, []string{
+			"bootstrap run run-blank: executor node00 has no row in the inventory app yet",
+			"bootstrap run run-stored: failed to clear the keyFile: failed to clear OM bootstrap keyFile: pq: updates refused (P0001)",
+			"bootstrap run run-stored: executor node00 has no row in the inventory app yet",
+		}, warnings)
+	})
+
 	t.Run("deletes the secrets of runs that ended where no tick saw them, and only those", func(t *testing.T) {
 		db := storeTestDB(t)
 		for _, runID := range []string{"run-ended", "run-flaky", "run-going", "run-listed", "run-registered", "run-unknown"} {

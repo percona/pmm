@@ -86,7 +86,7 @@ func TestOmBootstrapSecret(t *testing.T) {
 		assert.Equal(t, want, found)
 	})
 
-	t.Run("clears only the keyFile, and only once", func(t *testing.T) {
+	t.Run("clears only the keyFile, and clears it again without an error", func(t *testing.T) {
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-clear-keyfile")))
 
 		require.NoError(t, models.ClearOmBootstrapKeyFile(db.Querier, "run-clear-keyfile"))
@@ -178,6 +178,16 @@ func TestOmBootstrapSecretQueryErrors(t *testing.T) {
 				return models.DeleteOmBootstrapSecret(q, "run-abc")
 			},
 			want: "failed to delete OM bootstrap secret: boom",
+		},
+		{
+			name: "clearing the keyFile fails",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectExec("UPDATE om_bootstrap_secrets SET key_file").WithArgs("run-abc").WillReturnError(boom)
+			},
+			call: func(q *reform.Querier) error {
+				return models.ClearOmBootstrapKeyFile(q, "run-abc")
+			},
+			want: "failed to clear OM bootstrap keyFile: boom",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
