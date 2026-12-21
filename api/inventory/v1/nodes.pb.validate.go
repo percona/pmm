@@ -2990,6 +2990,19 @@ func (m *ChangeNodeRequest) validate(all bool) error {
 
 	// no validation rules for DryRun
 
+	if m.NodeName != nil {
+		if utf8.RuneCountInString(m.GetNodeName()) < 1 {
+			err := ChangeNodeRequestValidationError{
+				field:  "NodeName",
+				reason: "value length must be at least 1 runes",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
 	if m.Environment != nil {
 		// no validation rules for Environment
 	}

@@ -17,8 +17,10 @@ package grafana
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -109,8 +111,8 @@ func TestCreateServiceAccount(t *testing.T) {
 	t.Run("takes over the account a failed registration left behind", func(t *testing.T) {
 		t.Parallel()
 
-		// Grafana refuses to create it a second time, and the Node holds no registration - the caller has
-		// just taken its name - so the leftover is this Node's and the registration goes on with it.
+		// The Node holds no registration - the caller has just taken its name - so the leftover is this
+		// Node's, and the registration goes on with it instead of asking Grafana for another.
 		leftover := fmt.Sprintf(`{"id":42,"name":"%s-%s"}`, pmmServiceAccountName, nodeName)
 		c, patched := grafana(t, http.StatusInternalServerError, leftover)
 
@@ -130,6 +132,44 @@ func TestCreateServiceAccount(t *testing.T) {
 		require.ErrorContains(t, err, "Failed to create service account")
 		require.NotErrorIs(t, err, services.ErrServiceAccountNotFound)
 		assert.Equal(t, 0, *patched)
+	})
+
+	t.Run("creates the account under a login of its own when another account holds the login", func(t *testing.T) {
+		t.Parallel()
+
+		// An account renamed together with its Node keeps the login of the name it was created with.
+		serviceAccountName := fmt.Sprintf("%s-%s", pmmServiceAccountName, nodeName)
+		var requests []string
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			body, _ := io.ReadAll(r.Body)
+			switch {
+			case r.Method == http.MethodGet && r.URL.Path == "/api/serviceaccounts/search":
+				_, _ = fmt.Fprint(w, `{"totalCount":0,"serviceAccounts":[]}`)
+				return
+			case r.Method == http.MethodPost && strings.Contains(string(body), `"name":"`+serviceAccountName+`"`):
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = fmt.Fprint(w, `{"messageId":"serviceaccounts.ErrAlreadyExists","message":"service account already exists"}`)
+			case r.Method == http.MethodPost:
+				_, _ = fmt.Fprint(w, `{"id": 9}`)
+			default:
+				_, _ = fmt.Fprint(w, `{}`)
+			}
+			requests = append(requests, r.Method+" "+r.URL.Path+" "+string(body))
+		}))
+		t.Cleanup(ts.Close)
+		c := NewClient(strings.TrimPrefix(ts.URL, "http://"))
+
+		id, err := c.createServiceAccount(ctx, admin, nodeName, true, http.Header{})
+		require.NoError(t, err)
+		assert.Equal(t, 9, id)
+		require.Len(t, requests, 4)
+		assert.Equal(t, `POST /api/serviceaccounts {"id":0,"name":"`+serviceAccountName+`","role":"Admin","force":true}`, requests[0])
+		assert.Regexp(t, `^POST /api/serviceaccounts \{"id":0,"name":"`+serviceAccountName+`-[0-9a-f-]{36}","role":"Admin","force":false\}$`, requests[1])
+		assert.Equal(t, []string{
+			`PATCH /api/serviceaccounts/9 {"name":"` + serviceAccountName + `"}`,
+			`PATCH /api/serviceaccounts/9 {"orgId": 1}`,
+		}, requests[2:])
 	})
 }
 
@@ -177,6 +217,161 @@ func TestGetServiceAccountIDFromName(t *testing.T) {
 
 		_, err := c.getServiceAccountIDFromName(ctx, nodeName, http.Header{})
 		assert.ErrorIs(t, err, services.ErrServiceAccountNotFound)
+	})
+}
+
+// fakeServiceAccounts answers the service account calls of Client for accounts with the given names and IDs
+// from 42 on, the first of which holds tokens with the given names, and records the requests that change something.
+func fakeServiceAccounts(t *testing.T, names []string, tokenNames ...string) (*Client, context.Context, *[]string) {
+	t.Helper()
+
+	var changes []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/serviceaccounts/search":
+			accounts := make([]serviceAccount, len(names))
+			for i, n := range names {
+				accounts[i] = serviceAccount{ID: 42 + i, Name: n}
+			}
+			_ = json.NewEncoder(w).Encode(serviceAccountSearch{TotalCount: len(accounts), ServiceAccounts: accounts})
+		case r.Method == http.MethodGet && r.URL.Path == "/api/serviceaccounts/42/tokens":
+			tokens := make([]serviceToken, len(tokenNames))
+			for i, n := range tokenNames {
+				tokens[i] = serviceToken{ID: i + 1, Name: n}
+			}
+			_ = json.NewEncoder(w).Encode(tokens)
+		default:
+			body, _ := io.ReadAll(r.Body)
+			changes = append(changes, strings.TrimSpace(r.Method+" "+r.URL.Path+" "+string(body)))
+			_, _ = fmt.Fprint(w, `{}`)
+		}
+	}))
+	t.Cleanup(ts.Close)
+
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("Authorization", "Basic YWRtaW46YWRtaW4="))
+
+	return NewClient(strings.TrimPrefix(ts.URL, "http://")), ctx, &changes
+}
+
+func TestRenameServiceAccount(t *testing.T) {
+	t.Parallel()
+
+	t.Run("renames the account of the Node after it", func(t *testing.T) {
+		t.Parallel()
+
+		c, ctx, changes := fakeServiceAccounts(t, []string{"pmm-agent-sa-db1"}, "pmm-agent-st-db1")
+
+		err := c.RenameServiceAccount(ctx, "db1", "db2")
+		require.NoError(t, err)
+		assert.Equal(t, []string{`PATCH /api/serviceaccounts/42 {"name":"pmm-agent-sa-db2"}`}, *changes)
+	})
+
+	t.Run("reports a Node without an account as not found", func(t *testing.T) {
+		t.Parallel()
+
+		c, ctx, changes := fakeServiceAccounts(t, []string{"pmm-agent-sa-another-node"})
+
+		err := c.RenameServiceAccount(ctx, "db1", "db2")
+		require.ErrorIs(t, err, services.ErrServiceAccountNotFound)
+		assert.Empty(t, *changes)
+	})
+
+	t.Run("refuses a name another account has", func(t *testing.T) {
+		t.Parallel()
+
+		c, ctx, changes := fakeServiceAccounts(t, []string{"pmm-agent-sa-db1", "pmm-agent-sa-db2"})
+
+		err := c.RenameServiceAccount(ctx, "db1", "db2")
+		require.ErrorIs(t, err, services.ErrServiceAccountNameTaken)
+		require.EqualError(t, err, "service account name taken: pmm-agent-sa-db2")
+		assert.Empty(t, *changes)
+	})
+}
+
+func TestDeleteServiceAccountOfRenamedNode(t *testing.T) {
+	t.Parallel()
+
+	// The token of pmm-agent keeps the name the Node had when it registered.
+	t.Run("deletes the account whose only token pmm-agent created", func(t *testing.T) {
+		t.Parallel()
+
+		c, ctx, changes := fakeServiceAccounts(t, []string{"pmm-agent-sa-db2"}, "pmm-agent-st-db1")
+
+		warning, err := c.DeleteServiceAccount(ctx, "db2", false)
+		require.NoError(t, err)
+		assert.Empty(t, warning)
+		assert.Equal(t, []string{"DELETE /api/serviceaccounts/42"}, *changes)
+	})
+
+	t.Run("deletes the token of pmm-agent from an account that holds others", func(t *testing.T) {
+		t.Parallel()
+
+		c, ctx, changes := fakeServiceAccounts(t, []string{"pmm-agent-sa-db2"}, "my-token", "pmm-agent-st-db1")
+
+		warning, err := c.DeleteServiceAccount(ctx, "db2", false)
+		require.NoError(t, err)
+		assert.Equal(t, "The service account was not deleted, because it holds service tokens pmm-agent did not create.", warning)
+		assert.Equal(t, []string{"DELETE /api/serviceaccounts/42/tokens/2"}, *changes)
+	})
+}
+
+func TestCreateServiceToken(t *testing.T) {
+	t.Parallel()
+
+	const tokenName = "pmm-agent-st-test-node"
+
+	// grafana holds no token in account 42, and answers a token created under tokenName with takenStatus.
+	grafana := func(t *testing.T, takenStatus int) (*Client, *[]string) {
+		t.Helper()
+
+		var posted []string
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodGet {
+				_, _ = fmt.Fprint(w, `[]`)
+				return
+			}
+
+			var token serviceToken
+			_ = json.NewDecoder(r.Body).Decode(&token)
+			posted = append(posted, token.Name)
+			if token.Name == tokenName {
+				w.WriteHeader(takenStatus)
+				_, _ = fmt.Fprint(w, `{"messageId":"serviceaccounts.ErrTokenAlreadyExists"}`)
+				return
+			}
+			_, _ = fmt.Fprint(w, `{"id": 5, "key": "glsa_key"}`)
+		}))
+		t.Cleanup(ts.Close)
+
+		return NewClient(strings.TrimPrefix(ts.URL, "http://")), &posted
+	}
+
+	// The token of a Node renamed since it registered keeps the name it got then.
+	t.Run("creates the token under a name of its own when another token has the name", func(t *testing.T) {
+		t.Parallel()
+
+		c, posted := grafana(t, http.StatusBadRequest)
+
+		id, key, err := c.createServiceToken(t.Context(), 42, "test-node", http.Header{})
+		require.NoError(t, err)
+		assert.Equal(t, 5, id)
+		assert.Equal(t, "glsa_key", key)
+		require.Len(t, *posted, 2)
+		assert.Equal(t, tokenName, (*posted)[0])
+		assert.Regexp(t, `^`+tokenName+`-[0-9a-f-]{36}$`, (*posted)[1])
+		assert.True(t, isPMMAgentToken(serviceToken{Name: (*posted)[1]}))
+	})
+
+	t.Run("reports a Grafana failure without trying another name", func(t *testing.T) {
+		t.Parallel()
+
+		c, posted := grafana(t, http.StatusInternalServerError)
+
+		_, _, err := c.createServiceToken(t.Context(), 42, "test-node", http.Header{})
+		require.ErrorContains(t, err, "-> 500")
+		assert.Equal(t, []string{tokenName}, *posted)
 	})
 }
 
@@ -284,7 +479,7 @@ func TestClient(t *testing.T) {
 				require.NotZero(t, serviceTokenID)
 				require.NotEmpty(t, serviceToken)
 				defer func() {
-					err := c.deletePMMAgentServiceToken(ctx, serviceAccountID, nodeName, authHeaders)
+					err := c.deletePMMAgentServiceToken(ctx, serviceAccountID, authHeaders)
 					require.NoError(t, err)
 				}()
 

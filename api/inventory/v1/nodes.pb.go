@@ -1869,6 +1869,8 @@ type ChangeNodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unique randomly generated instance identifier.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// Unique across all Nodes. The name of a PMM Server Node can't be changed, and metrics and Query Analytics data collected before the change keep the old name.
+	NodeName *string `protobuf:"bytes,8,opt,name=node_name,json=nodeName,proto3,oneof" json:"node_name,omitempty"`
 	// Environment name.
 	Environment *string `protobuf:"bytes,2,opt,name=environment,proto3,oneof" json:"environment,omitempty"`
 	// Node model.
@@ -1918,6 +1920,13 @@ func (*ChangeNodeRequest) Descriptor() ([]byte, []int) {
 func (x *ChangeNodeRequest) GetNodeId() string {
 	if x != nil {
 		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ChangeNodeRequest) GetNodeName() string {
+	if x != nil && x.NodeName != nil {
+		return *x.NodeName
 	}
 	return ""
 }
@@ -2281,16 +2290,19 @@ const file_inventory_v1_nodes_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06nodeId\x12\x14\n" +
 	"\x05force\x18\x02 \x01(\bR\x05force\".\n" +
 	"\x12RemoveNodeResponse\x12\x18\n" +
-	"\awarning\x18\x01 \x01(\tR\awarning\"\xcb\x02\n" +
+	"\awarning\x18\x01 \x01(\tR\awarning\"\x84\x03\n" +
 	"\x11ChangeNodeRequest\x12 \n" +
-	"\anode_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06nodeId\x12%\n" +
-	"\venvironment\x18\x02 \x01(\tH\x00R\venvironment\x88\x01\x01\x12\"\n" +
+	"\anode_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06nodeId\x12)\n" +
+	"\tnode_name\x18\b \x01(\tB\a\xfaB\x04r\x02\x10\x01H\x00R\bnodeName\x88\x01\x01\x12%\n" +
+	"\venvironment\x18\x02 \x01(\tH\x01R\venvironment\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"node_model\x18\x03 \x01(\tH\x01R\tnodeModel\x88\x01\x01\x12\x1b\n" +
-	"\x06region\x18\x04 \x01(\tH\x02R\x06region\x88\x01\x01\x12\x13\n" +
-	"\x02az\x18\x05 \x01(\tH\x03R\x02az\x88\x01\x01\x12;\n" +
-	"\rcustom_labels\x18\x06 \x01(\v2\x11.common.StringMapH\x04R\fcustomLabels\x88\x01\x01\x12\x17\n" +
-	"\adry_run\x18\a \x01(\bR\x06dryRunB\x0e\n" +
+	"node_model\x18\x03 \x01(\tH\x02R\tnodeModel\x88\x01\x01\x12\x1b\n" +
+	"\x06region\x18\x04 \x01(\tH\x03R\x06region\x88\x01\x01\x12\x13\n" +
+	"\x02az\x18\x05 \x01(\tH\x04R\x02az\x88\x01\x01\x12;\n" +
+	"\rcustom_labels\x18\x06 \x01(\v2\x11.common.StringMapH\x05R\fcustomLabels\x88\x01\x01\x12\x17\n" +
+	"\adry_run\x18\a \x01(\bR\x06dryRunB\f\n" +
+	"\n" +
+	"_node_nameB\x0e\n" +
 	"\f_environmentB\r\n" +
 	"\v_node_modelB\t\n" +
 	"\a_regionB\x05\n" +
@@ -2310,7 +2322,7 @@ const file_inventory_v1_nodes_proto_rawDesc = "" +
 	"\x18NODE_TYPE_CONTAINER_NODE\x10\x02\x12\x19\n" +
 	"\x15NODE_TYPE_REMOTE_NODE\x10\x03\x12\x1d\n" +
 	"\x19NODE_TYPE_REMOTE_RDS_NODE\x10\x04\x12(\n" +
-	"$NODE_TYPE_REMOTE_AZURE_DATABASE_NODE\x10\x052\x87\b\n" +
+	"$NODE_TYPE_REMOTE_AZURE_DATABASE_NODE\x10\x052\x8d\b\n" +
 	"\fNodesService\x12\x96\x01\n" +
 	"\tListNodes\x12\x1e.inventory.v1.ListNodesRequest\x1a\x1f.inventory.v1.ListNodesResponse\"H\x92A*\x12\n" +
 	"List Nodes\x1a\x1cReturns a list of all Nodes.\x82\xd3\xe4\x93\x02\x15\x12\x13/v1/inventory/nodes\x12\x9a\x01\n" +
@@ -2319,9 +2331,9 @@ const file_inventory_v1_nodes_proto_rawDesc = "" +
 	"\aAddNode\x12\x1c.inventory.v1.AddNodeRequest\x1a\x1d.inventory.v1.AddNodeResponse\";\x92A\x1a\x12\n" +
 	"Add a Node\x1a\fAdds a Node.\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v1/inventory/nodes\x12\x99\x01\n" +
 	"\n" +
-	"RemoveNode\x12\x1f.inventory.v1.RemoveNodeRequest\x1a .inventory.v1.RemoveNodeResponse\"H\x92A \x12\rRemove a Node\x1a\x0fRemoves a Node.\x82\xd3\xe4\x93\x02\x1f*\x1d/v1/inventory/nodes/{node_id}\x12\x9e\x03\n" +
+	"RemoveNode\x12\x1f.inventory.v1.RemoveNodeRequest\x1a .inventory.v1.RemoveNodeResponse\"H\x92A \x12\rRemove a Node\x1a\x0fRemoves a Node.\x82\xd3\xe4\x93\x02\x1f*\x1d/v1/inventory/nodes/{node_id}\x12\xa4\x03\n" +
 	"\n" +
-	"ChangeNode\x12\x1f.inventory.v1.ChangeNodeRequest\x1a .inventory.v1.ChangeNodeResponse\"\xcc\x02\x92A\xa0\x02\x12\rChange a Node\x1a\x8e\x02Changes the environment, node model, region, availability zone and custom labels of a Node. Only the fields set in the request are changed, except that setting the environment, an empty one included, also removes an environment custom label from the Node and its Agents.\x82\xd3\xe4\x93\x02\":\x01*\x1a\x1d/v1/inventory/nodes/{node_id}B\xa4\x01\n" +
+	"ChangeNode\x12\x1f.inventory.v1.ChangeNodeRequest\x1a .inventory.v1.ChangeNodeResponse\"\xd2\x02\x92A\xa6\x02\x12\rChange a Node\x1a\x94\x02Changes the name, environment, node model, region, availability zone and custom labels of a Node. Only the fields set in the request are changed, except that setting the environment, an empty one included, also removes an environment custom label from the Node and its Agents.\x82\xd3\xe4\x93\x02\":\x01*\x1a\x1d/v1/inventory/nodes/{node_id}B\xa4\x01\n" +
 	"\x10com.inventory.v1B\n" +
 	"NodesProtoP\x01Z3github.com/percona/pmm/api/inventory/v1;inventoryv1\xa2\x02\x03IXX\xaa\x02\fInventory.V1\xca\x02\fInventory\\V1\xe2\x02\x18Inventory\\V1\\GPBMetadata\xea\x02\rInventory::V1b\x06proto3"
 

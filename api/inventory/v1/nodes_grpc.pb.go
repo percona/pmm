@@ -41,7 +41,7 @@ type NodesServiceClient interface {
 	AddNode(ctx context.Context, in *AddNodeRequest, opts ...grpc.CallOption) (*AddNodeResponse, error)
 	// RemoveNode removes a Node.
 	RemoveNode(ctx context.Context, in *RemoveNodeRequest, opts ...grpc.CallOption) (*RemoveNodeResponse, error)
-	// ChangeNode changes the labels of a Node.
+	// ChangeNode changes the name and labels of a Node.
 	ChangeNode(ctx context.Context, in *ChangeNodeRequest, opts ...grpc.CallOption) (*ChangeNodeResponse, error)
 }
 
@@ -117,7 +117,7 @@ type NodesServiceServer interface {
 	AddNode(context.Context, *AddNodeRequest) (*AddNodeResponse, error)
 	// RemoveNode removes a Node.
 	RemoveNode(context.Context, *RemoveNodeRequest) (*RemoveNodeResponse, error)
-	// ChangeNode changes the labels of a Node.
+	// ChangeNode changes the name and labels of a Node.
 	ChangeNode(context.Context, *ChangeNodeRequest) (*ChangeNodeResponse, error)
 	mustEmbedUnimplementedNodesServiceServer()
 }

@@ -490,6 +490,146 @@ func TestNodes(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, `Invalid label name "__name__".`), err)
 	})
 
+	t.Run("ChangeName", func(t *testing.T) {
+		// newNode returns a Generic Node named test-bm with a connected pmm-agent.
+		newNode := func(t *testing.T) (*NodesService, context.Context, *mockPrometheusService, string, string) {
+			t.Helper()
+
+			_, as, ns, teardown, ctx, vmdb := setup(t)
+			t.Cleanup(func() { teardown(t) })
+
+			addNodeResponse, err := ns.AddNode(ctx, &inventoryv1.AddNodeRequest{
+				Node: &inventoryv1.AddNodeRequest_Generic{
+					Generic: &inventoryv1.AddGenericNodeParams{NodeName: "test-bm"},
+				},
+			})
+			require.NoError(t, err)
+			nodeID := addNodeResponse.GetGeneric().NodeId
+
+			as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000006").Return(true)
+			pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{RunsOnNodeId: nodeID})
+			require.NoError(t, err)
+
+			return ns, ctx, vmdb, nodeID, pmmAgent.GetPmmAgent().AgentId
+		}
+
+		storedName := func(t *testing.T, ns *NodesService, ctx context.Context, nodeID string) string {
+			t.Helper()
+
+			node, err := ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: nodeID})
+			require.NoError(t, err)
+			return node.(*inventoryv1.GenericNode).NodeName
+		}
+
+		t.Run("renames the Node and its service account", func(t *testing.T) {
+			ns, ctx, vmdb, nodeID, pmmAgentID := newNode(t)
+
+			// node_name is on the metrics of the Node, and removing the Node later finds its account by the name.
+			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "test-bm", "db1").Return(nil).Once()
+			vmdb.On("RequestConfigurationUpdate").Once().Return()
+			ns.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once().Return()
+			node, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1")})
+			require.NoError(t, err)
+			assert.Equal(t, "db1", node.(*inventoryv1.GenericNode).NodeName)
+			assert.Equal(t, "db1", storedName(t, ns, ctx, nodeID))
+		})
+
+		t.Run("renames a Node without a service account", func(t *testing.T) {
+			ns, ctx, vmdb, nodeID, pmmAgentID := newNode(t)
+
+			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "test-bm", "db1").
+				Return(fmt.Errorf("%w: pmm-agent-sa-test-bm", services.ErrServiceAccountNotFound)).Once()
+			vmdb.On("RequestConfigurationUpdate").Once().Return()
+			ns.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once().Return()
+			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1")})
+			require.NoError(t, err)
+			assert.Equal(t, "db1", storedName(t, ns, ctx, nodeID))
+		})
+
+		t.Run("keeps the name when Grafana fails", func(t *testing.T) {
+			ns, ctx, _, nodeID, _ := newNode(t)
+
+			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "test-bm", "db1").
+				Return(errors.New("connection refused")).Once()
+			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1")})
+			require.EqualError(t, err, "failed to rename the Grafana service account of Node test-bm: connection refused")
+			assert.Equal(t, "test-bm", storedName(t, ns, ctx, nodeID))
+		})
+
+		t.Run("keeps the name when Grafana has an account under the new one", func(t *testing.T) {
+			ns, ctx, _, nodeID, _ := newNode(t)
+
+			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "test-bm", "db1").
+				Return(fmt.Errorf("%w: pmm-agent-sa-db1", services.ErrServiceAccountNameTaken)).Once()
+			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1")})
+			tests.AssertGRPCError(t, status.New(codes.FailedPrecondition,
+				"Grafana has a service account named after Node 'db1', which no Node uses. Delete it in Grafana, then rename the Node."), err)
+			assert.Equal(t, "test-bm", storedName(t, ns, ctx, nodeID))
+		})
+
+		t.Run("renames the service account back when the commit fails", func(t *testing.T) {
+			ns, ctx, _, nodeID, _ := newNode(t)
+
+			_, err := ns.db.Exec(`CREATE FUNCTION refuse_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+				BEGIN RAISE EXCEPTION 'commit refused'; END $$`)
+			require.NoError(t, err)
+			_, err = ns.db.Exec(`CREATE CONSTRAINT TRIGGER refuse_commit AFTER UPDATE ON nodes
+				DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_commit()`)
+			require.NoError(t, err)
+
+			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "test-bm", "db1").Return(nil).Once()
+			ns.grafanaClient.(*mockGrafanaClient).On("RenameServiceAccount", boundedCtx, "db1", "test-bm").Return(nil).Once()
+			_, err = ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1")})
+			require.ErrorContains(t, err, "commit refused")
+			assert.Equal(t, "test-bm", storedName(t, ns, ctx, nodeID))
+		})
+
+		t.Run("doesn't ask Grafana about a dry run, a Node keeping its name or a Remote Node", func(t *testing.T) {
+			ns, ctx, vmdb, nodeID, pmmAgentID := newNode(t)
+
+			// The mock has no expectation, so any call to Grafana fails the test.
+			node, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1"), DryRun: true})
+			require.NoError(t, err)
+			assert.Equal(t, "db1", node.(*inventoryv1.GenericNode).NodeName)
+			assert.Equal(t, "test-bm", storedName(t, ns, ctx, nodeID))
+
+			vmdb.On("RequestConfigurationUpdate").Once().Return()
+			ns.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once().Return()
+			_, err = ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("test-bm")})
+			require.NoError(t, err)
+
+			addNodeResponse, err := ns.AddNode(ctx, &inventoryv1.AddNodeRequest{
+				Node: &inventoryv1.AddNodeRequest_Remote{
+					Remote: &inventoryv1.AddRemoteNodeParams{NodeName: "test-remote"},
+				},
+			})
+			require.NoError(t, err)
+			vmdb.On("RequestConfigurationUpdate").Once().Return()
+			node, err = ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{
+				NodeId:   addNodeResponse.GetRemote().NodeId,
+				NodeName: new("remote1"),
+			})
+			require.NoError(t, err)
+			assert.Equal(t, "remote1", node.(*inventoryv1.RemoteNode).NodeName)
+		})
+
+		t.Run("refuses a Node the deployment manages while its pmm-agent is connected", func(t *testing.T) {
+			ns, ctx, vmdb, nodeID, pmmAgentID := newNode(t)
+			ns.protectedNodePrefixes = []string{"test-"}
+
+			expected := status.New(codes.FailedPrecondition,
+				"Node 'test-bm' is managed by this PMM deployment and can't be renamed while its pmm-agent is connected.")
+			_, err := ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeName: new("db1"), DryRun: true})
+			tests.AssertGRPCError(t, expected, err)
+
+			// Its labels can still be changed.
+			vmdb.On("RequestConfigurationUpdate").Once().Return()
+			ns.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once().Return()
+			_, err = ns.ChangeNode(ctx, &inventoryv1.ChangeNodeRequest{NodeId: nodeID, NodeModel: new("m5")})
+			require.NoError(t, err)
+		})
+	})
+
 	t.Run("RemoveProtectedNode", func(t *testing.T) {
 		const nodeName = "pmm-pmm-ha-client-0"
 

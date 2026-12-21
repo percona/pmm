@@ -306,6 +306,8 @@ message RemoveNodeResponse {
 message ChangeNodeRequest {
   // Unique randomly generated instance identifier.
   string node_id = 1 [(validate.rules).string.min_len = 1];
+  // Unique across all Nodes. The name of a PMM Server Node can't be changed, and metrics and Query Analytics data collected before the change keep the old name.
+  optional string node_name = 8 [(validate.rules).string.min_len = 1];
   // Environment name.
   optional string environment = 2;
   // Node model.
@@ -367,7 +369,7 @@ service NodesService {
       description: "Removes a Node."
     };
   }
-  // ChangeNode changes the labels of a Node.
+  // ChangeNode changes the name and labels of a Node.
   rpc ChangeNode(ChangeNodeRequest) returns (ChangeNodeResponse) {
     option (google.api.http) = {
       put: "/v1/inventory/nodes/{node_id}"
@@ -375,7 +377,7 @@ service NodesService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Change a Node"
-      description: "Changes the environment, node model, region, availability zone and custom labels of a Node. Only the fields set in the request are changed, except that setting the environment, an empty one included, also removes an environment custom label from the Node and its Agents."
+      description: "Changes the name, environment, node model, region, availability zone and custom labels of a Node. Only the fields set in the request are changed, except that setting the environment, an empty one included, also removes an environment custom label from the Node and its Agents."
     };
   }
 }

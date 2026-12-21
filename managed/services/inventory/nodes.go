@@ -22,6 +22,8 @@ import (
 	"maps"
 
 	"github.com/AlekSi/pointer"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
@@ -110,9 +112,10 @@ func (s *NodesService) Get(ctx context.Context, req *inventoryv1.GetNodeRequest)
 // errDryRun rolls back the transaction of a dry run.
 var errDryRun = errors.New("dry run")
 
-// ChangeNode changes the labels of a Node, or with dry_run returns the Node as it would be without changing it.
+// ChangeNode changes the name and labels of a Node, or with dry_run returns the Node as it would be without changing it.
 func (s *NodesService) ChangeNode(ctx context.Context, req *inventoryv1.ChangeNodeRequest) (inventoryv1.Node, error) { //nolint:ireturn
 	params := &models.ChangeNodeParams{
+		NodeName:    req.NodeName,
 		Environment: req.Environment,
 		NodeModel:   req.NodeModel,
 		Region:      req.Region,
@@ -127,8 +130,13 @@ func (s *NodesService) ChangeNode(ctx context.Context, req *inventoryv1.ChangeNo
 
 	var node *models.Node
 	var notify agentsToNotify
+	var renamedFrom string
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
+		oldName, err := s.checkRename(tx.Querier, req)
+		if err != nil {
+			return err
+		}
+
 		node, err = models.ChangeNode(tx.Querier, req.NodeId, params)
 		if err != nil {
 			return err
@@ -139,8 +147,31 @@ func (s *NodesService) ChangeNode(ctx context.Context, req *inventoryv1.ChangeNo
 		}
 
 		notify, err = agentsAffectedBy(tx.Querier, node.NodeID)
-		return err
+		if err != nil {
+			return err
+		}
+
+		// Last, so that only the commit can fail after Grafana has the new name.
+		if oldName != "" {
+			var renamed bool
+			renamed, err = s.renameServiceAccount(ctx, node, oldName, node.NodeName)
+			if err != nil {
+				return err
+			}
+			if renamed {
+				renamedFrom = oldName
+			}
+		}
+
+		return nil
 	})
+	if e != nil && renamedFrom != "" {
+		// The Node keeps its name, so its account has to keep it too.
+		_, err := s.renameServiceAccount(context.WithoutCancel(ctx), node, node.NodeName, renamedFrom)
+		if err != nil {
+			logger.Get(ctx).Errorf("Failed to rename the service account of node %s back from %s: %s", renamedFrom, node.NodeName, err)
+		}
+	}
 	if e != nil && !errors.Is(e, errDryRun) {
 		return nil, e
 	}
@@ -158,6 +189,55 @@ func (s *NodesService) ChangeNode(ctx context.Context, req *inventoryv1.ChangeNo
 	}
 
 	return services.ToAPINode(node)
+}
+
+// checkRename returns the current name of a Node the request renames, or an empty string when it doesn't rename it.
+func (s *NodesService) checkRename(q *reform.Querier, req *inventoryv1.ChangeNodeRequest) (string, error) {
+	if req.NodeName == nil {
+		return "", nil
+	}
+
+	node, err := models.FindNodeByIDForUpdate(q, req.NodeId)
+	if err != nil {
+		return "", err
+	}
+	if node.NodeName == req.GetNodeName() {
+		return "", nil
+	}
+
+	// A Node the deployment provisioned keeps the name the deployment gave it.
+	protected, err := services.IsNodeProtected(q, s.r, node, s.protectedNodePrefixes)
+	if err != nil {
+		return "", err
+	}
+	if protected {
+		return "", status.Errorf(codes.FailedPrecondition,
+			"Node '%s' is managed by this PMM deployment and can't be renamed while its pmm-agent is connected.", node.NodeName)
+	}
+
+	return node.NodeName, nil
+}
+
+// renameServiceAccount renames the Grafana service account of the Node, which pmm-agent authenticates with
+// and which is named after the Node, and reports whether the Node had one.
+func (s *NodesService) renameServiceAccount(ctx context.Context, node *models.Node, oldName, newName string) (bool, error) {
+	// See removeServiceAccount.
+	if node.NodeType != models.GenericNodeType && node.NodeType != models.ContainerNodeType {
+		return false, nil
+	}
+
+	err := services.RenameNodeServiceAccount(ctx, s.grafanaClient, oldName, newName)
+	switch {
+	case errors.Is(err, services.ErrServiceAccountNotFound):
+		return false, nil
+	case errors.Is(err, services.ErrServiceAccountNameTaken):
+		return false, status.Errorf(codes.FailedPrecondition,
+			"Grafana has a service account named after Node '%s', which no Node uses. Delete it in Grafana, then rename the Node.", newName)
+	case err != nil:
+		return false, fmt.Errorf("failed to rename the Grafana service account of Node %s: %w", oldName, err)
+	}
+
+	return true, nil
 }
 
 // AddNode adds any type of Node.

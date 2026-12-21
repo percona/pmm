@@ -414,6 +414,61 @@ func TestNodeHelpers(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, "qa", labels["environment"])
 		})
+
+		t.Run("Rename", func(t *testing.T) {
+			q, teardown := setup(t)
+			defer teardown(t)
+
+			node, err := models.ChangeNode(q, "MySQLNode", &models.ChangeNodeParams{NodeName: new("db1")})
+			require.NoError(t, err)
+			assert.Equal(t, "db1", node.NodeName)
+
+			stored, err := models.FindNodeByName(q, "db1")
+			require.NoError(t, err)
+			assert.Equal(t, "MySQLNode", stored.NodeID)
+
+			service, err := models.FindServiceByID(q, "MySQL")
+			require.NoError(t, err)
+			labels, err := models.MergeLabels(stored, service, nil)
+			require.NoError(t, err)
+			assert.Equal(t, "db1", labels["node_name"])
+		})
+
+		t.Run("RenameToTheSameName", func(t *testing.T) {
+			q, teardown := setup(t)
+			defer teardown(t)
+
+			node, err := models.ChangeNode(q, "MySQLNode", &models.ChangeNodeParams{NodeName: new("Node for MySQL Service")})
+			require.NoError(t, err)
+			assert.Equal(t, "Node for MySQL Service", node.NodeName)
+		})
+
+		t.Run("RenameToATakenName", func(t *testing.T) {
+			q, teardown := setup(t)
+			defer teardown(t)
+
+			_, err := models.ChangeNode(q, "MySQLNode", &models.ChangeNodeParams{NodeName: new("Empty Node")})
+			tests.AssertGRPCError(t, status.New(codes.AlreadyExists, "Node with name Empty Node already exists."), err)
+
+			_, err = models.ChangeNode(q, "MySQLNode", &models.ChangeNodeParams{NodeName: new("")})
+			tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Empty Node name."), err)
+		})
+
+		t.Run("RenamePMMServerNode", func(t *testing.T) {
+			q, teardown := setup(t)
+			defer teardown(t)
+
+			_, err := models.ChangeNode(q, models.PMMServerNodeID, &models.ChangeNodeParams{NodeName: new("db1")})
+			tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "The name of a PMM Server Node can't be changed."), err)
+
+			// Its labels can still be changed.
+			node, err := models.ChangeNode(q, models.PMMServerNodeID, &models.ChangeNodeParams{
+				NodeName:  new("pmm-server"),
+				NodeModel: new("m5"),
+			})
+			require.NoError(t, err)
+			assert.Equal(t, "m5", node.NodeModel)
+		})
 	})
 
 	t.Run("FindNodes", func(t *testing.T) {

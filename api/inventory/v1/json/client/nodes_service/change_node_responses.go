@@ -189,6 +189,9 @@ ChangeNodeBody change node body
 swagger:model ChangeNodeBody
 */
 type ChangeNodeBody struct {
+	// Unique across all Nodes. The name of a PMM Server Node can't be changed, and metrics and Query Analytics data collected before the change keep the old name.
+	NodeName *string `json:"node_name,omitempty"`
+
 	// Environment name.
 	Environment *string `json:"environment,omitempty"`
 

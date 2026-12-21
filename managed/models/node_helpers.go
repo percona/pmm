@@ -351,8 +351,9 @@ func CreateNode(q *reform.Querier, nodeType NodeType, params *CreateNodeParams) 
 	return createNodeWithID(q, id, nodeType, params)
 }
 
-// ChangeNodeParams contains the Node labels to change, leaving those that are nil as they are.
+// ChangeNodeParams contains the Node name and labels to change, leaving those that are nil as they are.
 type ChangeNodeParams struct {
+	NodeName *string
 	// Environment, empty included, also removes an environment custom label of the Node and of its Agents.
 	Environment *string
 	NodeModel   *string
@@ -362,7 +363,7 @@ type ChangeNodeParams struct {
 	CustomLabels map[string]string
 }
 
-// ChangeNode changes the labels of the Node with the given ID.
+// ChangeNode changes the name and labels of the Node with the given ID.
 func ChangeNode(q *reform.Querier, nodeID string, params *ChangeNodeParams) (*Node, error) {
 	// The lock keeps a concurrent change from invalidating the environment checks below.
 	node, err := FindNodeByIDForUpdate(q, nodeID)
@@ -371,6 +372,14 @@ func ChangeNode(q *reform.Querier, nodeID string, params *ChangeNodeParams) (*No
 	}
 
 	var columns []string
+
+	renamed, err := renameNode(q, node, params.NodeName)
+	if err != nil {
+		return nil, err
+	}
+	if renamed {
+		columns = append(columns, "node_name")
+	}
 
 	if params.Environment != nil {
 		node.Environment = strings.TrimSpace(*params.Environment)
@@ -447,6 +456,26 @@ func ChangeNode(q *reform.Querier, nodeID string, params *ChangeNodeParams) (*No
 	}
 
 	return node, nil
+}
+
+// renameNode gives the Node the given name, if any, and reports whether that changed it.
+func renameNode(q *reform.Querier, node *Node, name *string) (bool, error) {
+	if name == nil || *name == node.NodeName {
+		return false, nil
+	}
+
+	// PMM names its own Nodes, and its dashboards find them by those names.
+	if node.IsPMMServerNode {
+		return false, status.Error(codes.InvalidArgument, "The name of a PMM Server Node can't be changed.")
+	}
+
+	err := checkUniqueNodeName(q, *name)
+	if err != nil {
+		return false, err
+	}
+	node.NodeName = *name
+
+	return true, nil
 }
 
 // checkNodeRegionChange checks that the region of the Node can be changed to the given one.
