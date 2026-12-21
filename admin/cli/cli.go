@@ -18,6 +18,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -173,7 +174,14 @@ func explainTransportError(opts *flags.GlobalFlags, err error) error {
 		host = opts.ServerURL.Hostname()
 	}
 
-	return servererror.Explain(err, host, opts.SkipTLSCertificateCheck)
+	err = servererror.Explain(err, host, opts.SkipTLSCertificateCheck)
+
+	// nginx answers without telling which server it fronts, so name the one --server-url chose.
+	if _, ok := errors.AsType[servererror.NginxError](err); ok && opts.ServerURLFromFlag {
+		err = fmt.Errorf("%w\nThis response comes from %s, which --server-url points to", err, opts.ServerURL.Host)
+	}
+
+	return err
 }
 
 func printSuccessResult(opts *flags.GlobalFlags, res commands.Result) {

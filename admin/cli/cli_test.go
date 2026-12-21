@@ -117,6 +117,29 @@ func TestExplainTransportErrorNginx(t *testing.T) {
 
 		assert.Equal(t, nginxErr, explainTransportError(opts, nginxErr))
 	})
+
+	t.Run("names the server --server-url points to", func(t *testing.T) {
+		t.Parallel()
+
+		serverURL, err := url.Parse("https://admin:admin@pmm-server-second:8443/")
+		require.NoError(t, err)
+		opts := &flags.GlobalFlags{ServerURL: serverURL, ServerURLFromFlag: true} //nolint:exhaustruct
+
+		wrapped := explainTransportError(opts, nginxErr)
+		require.ErrorIs(t, wrapped, nginxErr)
+		assert.Equal(t, nginxErr.Error()+"\n"+servererror.NginxHint+"\nThis response comes from pmm-server-second:8443, which --server-url points to",
+			wrapped.Error())
+	})
+
+	t.Run("doesn't name the server of pmm-agent", func(t *testing.T) {
+		t.Parallel()
+
+		serverURL, err := url.Parse("https://admin:admin@pmm-server:8443/")
+		require.NoError(t, err)
+		opts := &flags.GlobalFlags{ServerURL: serverURL} //nolint:exhaustruct
+
+		assert.NotContains(t, explainTransportError(opts, nginxErr).Error(), "--server-url")
+	})
 }
 
 // redirectToTestServer makes the configured PMM Server clients dial srv while still using the

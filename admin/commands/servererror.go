@@ -27,7 +27,7 @@ import (
 func ServerErrorMessage(e Error, opts *flags.GlobalFlags) string {
 	hint := servererror.AuthHint(e.Code, e.GRPCCode)
 
-	// IDs shown by pmm-admin list come from the PMM Server pmm-agent is connected to, which --server-url may not be.
+	// IDs shown by pmm-admin list without --server-url come from the PMM Server pmm-agent is connected to.
 	if e.Code == http.StatusNotFound && opts.ServerURLFromFlag {
 		hint = "This error comes from PMM Server " + opts.ServerURL.Host + ", which --server-url points to"
 	}
