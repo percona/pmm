@@ -132,7 +132,7 @@ type extensionsStub struct {
 	supportedReleases     string
 	supportedReleasesCode int
 
-	// beforeReply, when set under mu, runs before the stub answers each call.
+	// beforeReply, set under mu, runs with mu held before the stub answers each call.
 	beforeReply func(call stubCall)
 }
 
