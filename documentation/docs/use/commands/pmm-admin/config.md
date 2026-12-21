@@ -64,7 +64,7 @@ pmm-admin config [<node-address> [<node-type> [<node-name>]]] [FLAGS]
 
 - `--force`:   Register the Node even if this pmm-agent is registered already, removing the Node with that name together with all dependent Services and Agents
 
-The node flags take effect when the node is registered. To change the labels of a node that is already registered, use [`pmm-admin update node`](update.md#update-a-node).
+The node flags take effect when the node is registered. To rename a node that is already registered or change its labels, use [`pmm-admin update node`](update.md#update-a-node).
 
 ### Examples
 
