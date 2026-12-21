@@ -84,7 +84,7 @@ func ValidatePostgresExporterCollectors(enabled, disabled []string, pmmAgentVers
 	for _, name := range enabled {
 		c, ok := postgresExporterCollectors[name]
 		if !ok {
-			return fmt.Errorf("unknown postgres_exporter collector '%s'; the collectors are: %s",
+			return fmt.Errorf("unknown postgres_exporter collector '%s'. Use one of: %s",
 				name, strings.Join(slices.Sorted(maps.Keys(postgresExporterCollectors)), ", "))
 		}
 
@@ -93,7 +93,7 @@ func ValidatePostgresExporterCollectors(enabled, disabled []string, pmmAgentVers
 		}
 
 		if pmmAgentVersion != nil && !c.supported(pmmAgentVersion) {
-			return fmt.Errorf("collector %s needs pmm-agent %s or newer, but the pmm-agent is %s",
+			return fmt.Errorf("collector %s needs PMM Client %s or later, but PMM Client is %s",
 				name, c.minVersion(), pmmAgentVersion)
 		}
 	}

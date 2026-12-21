@@ -43,3 +43,6 @@ Shows the ten databases that use the most disk space on the instance. PMM measur
 Starting with PMM 3.12.0, the table doesn't include `template0`, `template1`, or the `rdsadmin`, `cloudsqladmin` and `azure_maintenance` databases that cloud providers use for administration. For a service that an older PMM Client monitors, the table keeps showing them until you upgrade that PMM Client.
 
 To use database sizes in your own dashboards and alerts, query the `pg_custom_database_size_custom_bytes` metric.
+
+## Service Summary
+Shows the [`pt-pg-summary`](https://docs.percona.com/percona-toolkit/pt-pg-summary.html) report for the selected PostgreSQL service. This panel needs the [Editor or Admin role](../../admin/roles/index.md) and shows **Access denied** to Viewers.
