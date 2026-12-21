@@ -30,11 +30,11 @@ import (
 
 const canaryPassword = "canary-7f3a9c"
 
-// canaryValidationDetail is a 422 as FastAPI renders it, echoing the rejected request in input and ctx.
+// canaryValidationDetail is a 422 as FastAPI renders it, echoing the rejected request in msg, input and ctx.
 const canaryValidationDetail = `{"detail": [{
 	"type": "value_error",
 	"loc": ["body", "params", "password"],
-	"msg": "Value error, rejected",
+	"msg": "Value error, rejected ` + canaryPassword + `",
 	"input": {"username": "dba", "password": "` + canaryPassword + `"},
 	"ctx": {"error": "` + canaryPassword + `"},
 	"url": "https://errors.pydantic.dev/2.11/v/value_error"
@@ -50,10 +50,17 @@ func TestExtensionsErrorDetail(t *testing.T) {
 		want   string
 	}{
 		{
-			name:   "keeps only where a validation failure is and what it is",
+			name:   "keeps only where a validation failure in a dispatch's params is",
 			status: "422 Unprocessable Entity",
 			body:   canaryValidationDetail,
-			want:   `[{"loc":["body","params","password"],"msg":"Value error, rejected"}]`,
+			want:   `[{"loc":["body","params","password"]}]`,
+		},
+		{
+			name:   "keeps where any other validation failure is and what it is",
+			status: "422 Unprocessable Entity",
+			body: `{"detail": [{"type": "string_pattern_mismatch", "loc": ["body", "data_path"],
+				"msg": "String should match pattern '^/'", "input": "` + canaryPassword + `"}]}`,
+			want: `[{"loc":["body","data_path"],"msg":"String should match pattern '^/'"}]`,
 		},
 		{
 			name:   "keeps the app's own message",
@@ -111,7 +118,6 @@ func TestDispatchValidationFailureKeepsParamsOutOfLogs(t *testing.T) {
 	assert.Contains(t, stub.calls[0].body, canaryPassword, "the dispatch must carry the canary for this test to mean anything")
 	entries := hook.AllEntries()
 	require.Len(t, entries, 1)
-	assert.Contains(t, entries[0].Message, "failed to dispatch run-level step create_admin_user")
-	assert.Contains(t, entries[0].Message, "Value error, rejected")
-	assert.NotContains(t, entries[0].Message, canaryPassword)
+	assert.Equal(t, `bootstrap run run-abc: failed to dispatch run-level step create_admin_user: `+
+		`rpc error: code = InvalidArgument desc = [{"loc":["body","params","password"]}]`, entries[0].Message)
 }

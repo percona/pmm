@@ -238,7 +238,7 @@ func extensionsStatusError(resp *http.Response, token string, callers bool) erro
 	}
 }
 
-// extensionsFieldError keeps a validation failure entry's location and message, never the rejected value.
+// extensionsFieldError is a validation failure entry's location and message; its other keys, the input among them, are dropped.
 type extensionsFieldError struct {
 	Loc []any  `json:"loc,omitempty"`
 	Msg string `json:"msg,omitempty"`
@@ -259,6 +259,10 @@ func extensionsErrorDetail(resp *http.Response) string {
 		object, _ := entry.(map[string]any)
 		loc, _ := object["loc"].([]any)
 		msg, _ := object["msg"].(string)
+		// A validator's message can quote its input, and a dispatch's params carry secrets.
+		if len(loc) >= 2 && loc[0] == "body" && loc[1] == "params" {
+			msg = ""
+		}
 		if loc != nil || msg != "" {
 			fields = append(fields, extensionsFieldError{Loc: loc, Msg: msg})
 		}
