@@ -1,10 +1,11 @@
 import { ComponentProps } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { useSettingsList } from '@pmm-extensions/api';
 import { Settings } from './Settings';
 import { TestWrapper } from 'utils/testWrapper';
 import {
+  LocationProbe,
   measurePageSurface,
   measureSurface,
   wrapWithQueryProvider,
@@ -47,10 +48,6 @@ vi.mock('./components/servicenow', () => ({
 const getSettingsMock = vi.mocked(settingsApi.getSettings);
 const getVersionMock = vi.mocked(versionApi.getVersion);
 const useSettingsListMock = vi.mocked(useSettingsList);
-
-const LocationProbe = () => (
-  <span data-testid="location-probe">{useLocation().pathname}</span>
-);
 
 const renderWithRoute = (
   initialPath: string,
