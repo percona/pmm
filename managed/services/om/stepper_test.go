@@ -16,12 +16,14 @@
 package om
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -52,6 +54,44 @@ func TestStepBootstrapTick(t *testing.T) {
 		svc.stepBootstrapTick(asService(t.Context()))
 
 		assert.NotEmpty(t, stub.calls)
+	})
+
+	t.Run("forgets a failed cancel once its run is no longer running", func(t *testing.T) {
+		db := storeTestDB(t)
+		_, err := models.UpdateSettings(db.Querier, &models.ChangeSettingsParams{EnableOM: new(true)})
+		require.NoError(t, err)
+		stub := newSEPStub(t, http.StatusOK, `[]`)
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+		svc.cancelFailing = map[string]struct{}{"run-abc": {}}
+
+		svc.stepBootstrapTick(asService(t.Context()))
+
+		assert.Empty(t, svc.cancelFailing)
+	})
+
+	t.Run("stays quiet about a running run whose cancel still fails", func(t *testing.T) {
+		db := storeTestDB(t)
+		_, err := models.UpdateSettings(db.Querier, &models.ChangeSettingsParams{EnableOM: new(true)})
+		require.NoError(t, err)
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusOK, http.StatusInternalServerError, http.StatusOK},
+			[]string{
+				`[{"id": "run-abc", "status": "running"}]`,
+				`{"id": "run-abc", "status": "running", "run_steps": [{"name": "rs_initiate", "status": "pending"}]}`,
+				`{}`,
+				`[]`,
+			})
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logrus.NewEntry(logger)}).WithBootstrapSource(stub.server.URL, "test-token")
+		svc.cancelFailing = map[string]struct{}{"run-abc": {}}
+
+		svc.stepBootstrapTick(asService(t.Context()))
+
+		require.Len(t, stub.calls, 4)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
+		assert.Equal(t, map[string]struct{}{"run-abc": {}}, svc.cancelFailing)
+		assert.Empty(t, hook.AllEntries())
 	})
 }
 
@@ -616,23 +656,32 @@ func TestAdvanceRunningRunPlan(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		runStep  string
+		code     int
 		wantPath string
 	}{
 		{
 			name:     "dispatches the next host step of a run that plans initiate_replica_set",
 			runStep:  initiateReplicaSetStep,
+			code:     http.StatusOK,
 			wantPath: "/api/apps/om_bootstrap/runs/run-abc/hosts/node00/steps/pre_check:dispatch",
 		},
 		{
 			name:     "cancels a run an older om_bootstrap planned instead of dispatching its steps",
 			runStep:  "rs_initiate",
+			code:     http.StatusOK,
+			wantPath: "/api/apps/om_bootstrap/runs/run-abc:cancel",
+		},
+		{
+			name:     "dispatches nothing for a run an older om_bootstrap planned when its cancel fails",
+			runStep:  "rs_initiate",
+			code:     http.StatusInternalServerError,
 			wantPath: "/api/apps/om_bootstrap/runs/run-abc:cancel",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			stub := newSEPStub(t, http.StatusOK, `{}`)
+			stub := newSEPStub(t, tc.code, `{}`)
 			svc := (&Service{l: logrus.WithField("test", t.Name())}).
 				WithBootstrapSource(stub.server.URL, "test-token")
 			run := &extensionsBootstrapRun{
@@ -649,5 +698,57 @@ func TestAdvanceRunningRunPlan(t *testing.T) {
 			require.Len(t, stub.calls, 1)
 			assert.Equal(t, tc.wantPath, stub.calls[0].path)
 		})
+	}
+}
+
+func TestRunBootstrapStepper(t *testing.T) {
+	t.Parallel()
+
+	t.Run("forgets failed cancels when it starts, as on regaining leadership", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		svc := &Service{l: logrus.WithField("test", t.Name()), cancelFailing: map[string]struct{}{"run-abc": {}}}
+
+		svc.RunBootstrapStepper(ctx)
+
+		assert.Nil(t, svc.cancelFailing)
+	})
+}
+
+func TestAdvanceRunningRunCancelFailureLog(t *testing.T) {
+	t.Parallel()
+
+	logger, hook := logrustest.NewNullLogger()
+	logger.SetLevel(logrus.DebugLevel)
+	failed, ok := http.StatusInternalServerError, http.StatusOK
+	stub := newSEPStubSeqCodes(t, []int{failed, failed, ok, failed}, []string{`{}`})
+	svc := (&Service{l: logrus.NewEntry(logger)}).WithBootstrapSource(stub.server.URL, "test-token")
+	run := &extensionsBootstrapRun{
+		ID:       "run-abc",
+		Status:   bootstrapRunRunning,
+		RunSteps: []extensionsBootstrapStep{{Name: "rs_initiate", Status: bootstrapStepPending}},
+	}
+
+	lines := make([][]string, 0, 4)
+	for range 4 {
+		hook.Reset()
+		svc.advanceRunningRun(asService(t.Context()), run)
+		entries := hook.AllEntries()
+		tick := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			tick = append(tick, entry.Level.String()+" "+entry.Message)
+		}
+		lines = append(lines, tick)
+	}
+
+	failure := "warning bootstrap run run-abc: failed to cancel it, retrying on every tick: " +
+		"rpc error: code = Internal desc = the inventory app answered 500 Internal Server Error: 500 Internal Server Error"
+	cancelled := "warning bootstrap run run-abc: cancelled it: " + olderPlanReason
+	assert.Equal(t, [][]string{{failure}, {}, {cancelled}, {failure}}, lines)
+	require.Len(t, stub.calls, 4)
+	for _, call := range stub.calls {
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", call.path)
 	}
 }

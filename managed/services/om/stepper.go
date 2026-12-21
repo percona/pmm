@@ -21,6 +21,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/percona/pmm/managed/models"
@@ -59,6 +61,8 @@ const (
 // Each tick re-reads run state from PMM Extensions, so a new leader after a failover resumes where the last stopped.
 func (s *Service) RunBootstrapStepper(ctx context.Context) {
 	ctx = asService(ctx)
+	// A replica that regains leadership logs a failing cancel afresh.
+	s.cancelFailing = nil
 	ticker := time.NewTicker(bootstrapPollInterval)
 	defer ticker.Stop()
 
@@ -93,6 +97,11 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 		if err != nil {
 			s.l.Warnf("failed to list %s bootstrap runs: %s", runStatus, err)
 			continue
+		}
+		if runStatus == bootstrapRunRunning {
+			maps.DeleteFunc(s.cancelFailing, func(runID string, _ struct{}) bool {
+				return !slices.ContainsFunc(runs, func(run extensionsBootstrapRun) bool { return run.ID == runID })
+			})
 		}
 		for _, run := range runs {
 			if _, done := registered[run.ID]; done {
@@ -148,9 +157,16 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 		// Covers a run in flight at the upgrade and one whose cancel in TriggerHostBootstrap failed.
 		_, err := s.bootstrap.cancelRun(ctx, run.ID)
 		if err != nil {
-			s.l.Debugf("bootstrap run %s: failed to cancel it, retrying on the next tick: %s", run.ID, err)
+			if _, logged := s.cancelFailing[run.ID]; !logged {
+				s.l.Warnf("bootstrap run %s: failed to cancel it, retrying on every tick: %s", run.ID, err)
+				if s.cancelFailing == nil {
+					s.cancelFailing = make(map[string]struct{})
+				}
+				s.cancelFailing[run.ID] = struct{}{}
+			}
 			return
 		}
+		delete(s.cancelFailing, run.ID)
 		s.l.Warnf("bootstrap run %s: cancelled it: %s", run.ID, olderPlanReason)
 		return
 	}
