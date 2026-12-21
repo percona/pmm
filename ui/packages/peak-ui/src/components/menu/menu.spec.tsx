@@ -6,6 +6,12 @@ import { getThemeOptions } from '../../design';
 const THEMES = ['base', 'pmm', 'sep'] as const;
 const MODES: PaletteMode[] = ['light', 'dark'];
 
+// PMM swaps the Figma elevation for a softer shadow on everything that floats.
+const PMM_FLOATING: Record<PaletteMode, string> = {
+  light:
+    '0px 1px 2px rgba(20, 18, 24, 0.06), 0px 8px 24px rgba(20, 18, 24, 0.12)',
+  dark: '0px 1px 2px rgba(0, 0, 0, 0.3), 0px 8px 24px rgba(0, 0, 0, 0.45)',
+};
 const ELEVATION_8 =
   '0px 0px 1px 0px rgba(0,0,0,0.16), 0px 8px 4px 0px rgba(0,0,0,0.12), 0px 8px 16px 0px rgba(0,0,0,0.2)';
 
@@ -39,7 +45,7 @@ describe.each(THEMES)('Menu design contract — %s theme', (themeName) => {
       expect(slotStyle(theme, 'MuiPopover', 'paper')).toEqual({
         borderRadius: theme.shape.borderRadiusMd,
         border: `1px solid ${theme.palette.divider}`,
-        boxShadow: ELEVATION_8,
+        boxShadow: themeName === 'pmm' ? PMM_FLOATING[mode] : ELEVATION_8,
         backgroundImage: 'none',
         scrollbarWidth: 'thin',
         scrollbarColor: `${theme.palette.divider} ${theme.palette.action.hover}`,

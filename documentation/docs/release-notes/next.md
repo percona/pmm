@@ -28,6 +28,7 @@ The datasets list shows each dataset's status, services and time window, and say
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 - [PMM-16200](https://perconadev.atlassian.net/browse/PMM-16200): PMM's own pages, such as Inventory, Advisors and Settings, now use the Inter typeface and a more compact type scale, so text is easier to read and more information fits on screen. Grafana dashboards keep their current look.
 - [PMM-16201](https://perconadev.atlassian.net/browse/PMM-16201): Buttons, inputs, tabs, menus, dialogs and table rows on PMM's own pages are more compact, so more of each page fits on screen without scrolling.
+- [PMM-16202](https://perconadev.atlassian.net/browse/PMM-16202): PMM's own pages have a flatter look: buttons and tables have softer rounded corners and thin borders, and shadows appear only on menus and dialogs, so the data stands out more than the controls around it.
 
 ## ✅ Fixed issues
 

@@ -84,13 +84,18 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
     const lineHeight = themeName === 'pmm' ? PMM_LINE_HEIGHT : LINE_HEIGHT;
     const padding = themeName === 'pmm' ? PMM_PADDING : PADDING;
     const minHeight = themeName === 'pmm' ? PMM_MIN_HEIGHT : MIN_HEIGHT;
+    // PMM buttons are flat: 8px corners, 1px borders and no shadow.
+    const flat = themeName === 'pmm';
+    const borderWidth = flat ? 1 : 2;
 
     it.each(VARIANTS.flatMap((v) => SIZES.map((s) => [v, s] as const)))(
       'styles %s / %s per the design kit',
       (variant, size) => {
         const style = rootStyle(theme, { variant, size });
 
-        expect(style.borderRadius).toBe(theme.shape.borderRadiusFull);
+        expect(style.borderRadius).toBe(
+          flat ? 8 : theme.shape.borderRadiusFull
+        );
         expect(style.padding).toBe(padding[variant][size]);
         expect(style.minHeight).toBe(minHeight[size]);
         expect(style.fontSize).toBe(fontSize[size]);
@@ -111,21 +116,38 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
         }
 
         if (variant === 'contained') {
-          expect(style.boxShadow).toBe(ELEVATION_2);
+          expect(style.boxShadow).toBe(flat ? 'none' : ELEVATION_2);
           expect(style.border).toBe('2px solid transparent');
+          expect(style.borderWidth ?? 2).toBe(borderWidth);
           expect(hover.backgroundColor).toBe(theme.palette.primary.dark);
-          expect(hover.boxShadow).toBe(ELEVATION_4);
+          expect(hover.boxShadow).toBe(flat ? 'none' : ELEVATION_4);
+          expect(hover.borderWidth ?? 2).toBe(borderWidth);
           expect(disabled.backgroundColor).toBe(theme.palette.action.disabled);
           expect(disabled.boxShadow).toBe('none');
+          expect(disabled.borderWidth ?? 2).toBe(borderWidth);
+          if (flat) {
+            const focus = style['&.Mui-focusVisible'] as Record<
+              string,
+              unknown
+            >;
+            expect(
+              (style['&:active'] as Record<string, unknown>).boxShadow
+            ).toBe('none');
+            expect(focus.boxShadow).toBe('none');
+            expect(focus.outline).toBe(
+              `2px solid ${theme.palette.primary.focusVisible}`
+            );
+          }
         }
 
         if (variant === 'outlined') {
-          expect(style.borderWidth).toBe(2);
+          expect(style.borderWidth).toBe(borderWidth);
           expect(style.borderColor).toBe(theme.palette.primary.main);
           expect(hover.backgroundColor).toBe(theme.palette.primary.hover);
           expect(hover.borderColor).toBe(theme.palette.primary.light);
           expect(hover.color).toBe(theme.palette.primary.light);
-          expect(hover.borderWidth).toBe(2);
+          expect(hover.borderWidth).toBe(borderWidth);
+          expect(disabled.borderWidth).toBe(borderWidth);
         }
 
         if (variant === 'text') {
