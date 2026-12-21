@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
@@ -343,7 +344,7 @@ func TestService_ReconcileRaftWithMemberlist(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			leader, leaderID, _ := newTestRaftCluster(t, tc.voters)
+			leader, leaderID, _, _ := newTestRaftCluster(t, tc.voters)
 			ml := newTestMemberlist(t, leaderID)
 			s := newTestService(leaderID, leader, ml)
 			members, left := 1, 0
@@ -399,7 +400,7 @@ func TestService_HandleNodeEvent(t *testing.T) {
 	t.Run("the leader removes a node that left", func(t *testing.T) {
 		t.Parallel()
 
-		leader, leaderID, _ := newTestRaftCluster(t, 3)
+		leader, leaderID, _, _ := newTestRaftCluster(t, 3)
 		ml := newTestMemberlist(t, leaderID)
 		s := newTestService(leaderID, leader, ml)
 		var followers []string
@@ -482,7 +483,7 @@ func TestMemberlistDelegate(t *testing.T) {
 func TestService_HeartbeatObserver(t *testing.T) {
 	t.Parallel()
 
-	leader, leaderID, isolate := newTestRaftCluster(t, 3)
+	leader, leaderID, _, isolate := newTestRaftCluster(t, 3)
 	s := newTestService(leaderID, leader, nil)
 	s.startHeartbeatObserver(t.Context())
 	var follower raft.ServerID
@@ -568,14 +569,108 @@ func newTestService(nodeID string, r *raft.Raft, m *memberlist.Memberlist) *Serv
 	return s
 }
 
-func TestService_HasOtherVoters(t *testing.T) {
+func TestService_ShutdownRaft(t *testing.T) {
 	t.Parallel()
 
-	alone, aloneID, _ := newTestRaftCluster(t, 1)
-	assert.False(t, newTestService(aloneID, alone, nil).hasOtherVoters())
+	// Run's context is already canceled when it shuts Raft down.
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
 
-	leader, leaderID, _ := newTestRaftCluster(t, 3)
-	assert.True(t, newTestService(leaderID, leader, nil).hasOtherVoters())
+	// start returns the Service of the leader of n voters that are all memberlist members, and the other voters.
+	start := func(t *testing.T, n int) (*Service, map[string]*raft.Raft) {
+		t.Helper()
+
+		leader, leaderID, nodes, _ := newTestRaftCluster(t, n)
+		ml := newTestMemberlist(t, leaderID)
+		delete(nodes, leaderID)
+		for id := range nodes {
+			newTestMemberlist(t, id, ml.LocalNode().Address())
+		}
+		require.Eventually(t, func() bool { return ml.NumMembers() == n }, 5*time.Second, 10*time.Millisecond)
+		return newTestService(leaderID, leader, ml), nodes
+	}
+
+	t.Run("a single voter just shuts down", func(t *testing.T) {
+		t.Parallel()
+
+		leader, leaderID, _, _ := newTestRaftCluster(t, 1)
+		s := newTestService(leaderID, leader, nil)
+
+		s.shutdownRaft(canceled)
+
+		assert.Equal(t, raft.Shutdown, leader.State())
+	})
+
+	t.Run("a leader leaving two voters removes itself", func(t *testing.T) {
+		t.Parallel()
+
+		s, others := start(t, 2)
+		remainingID := slices.Collect(maps.Keys(others))[0]
+		remaining := others[remainingID]
+		s.raftReachable = func(ctx context.Context, _ raft.ServerAddress) bool { return ctx.Err() == nil }
+
+		s.leaveMemberlist()
+		s.shutdownRaft(canceled)
+
+		require.Eventually(t, func() bool { return remaining.State() == raft.Leader }, 10*time.Second, 10*time.Millisecond)
+		assert.Equal(t, []string{remainingID}, raftServerIDs(t, remaining))
+	})
+
+	t.Run("a leader leaving three voters hands leadership over", func(t *testing.T) {
+		t.Parallel()
+
+		s, others := start(t, 3)
+		votes := make(chan raft.Observation, 16)
+		for _, node := range others {
+			node.RegisterObserver(raft.NewObserver(votes, false, func(o *raft.Observation) bool {
+				_, ok := o.Data.(raft.RequestVoteRequest)
+				return ok
+			}))
+		}
+
+		s.leaveMemberlist()
+		s.shutdownRaft(canceled)
+
+		select {
+		case o := <-votes:
+			vote, _ := o.Data.(raft.RequestVoteRequest)
+			assert.True(t, vote.LeadershipTransfer, "the first election after the leader leaves must be its hand-off")
+		case <-time.After(10 * time.Second):
+			require.FailNow(t, "no election after the leader left")
+		}
+		var leader *raft.Raft
+		require.Eventually(t, func() bool {
+			for _, node := range others {
+				if node.State() == raft.Leader {
+					leader = node
+					return true
+				}
+			}
+			return false
+		}, 10*time.Second, 10*time.Millisecond)
+		assert.Contains(t, raftServerIDs(t, leader), s.params.NodeID, "the old leader must stay a voter for the new one to remove")
+	})
+
+	t.Run("a leader leaving two voters only shuts down when the other can't commit its removal", func(t *testing.T) {
+		t.Parallel()
+
+		s, others := start(t, 2)
+		remainingID := slices.Collect(maps.Keys(others))[0]
+		remaining := others[remainingID]
+		s.raftReachable = func(context.Context, raft.ServerAddress) bool { return false }
+		led := make(chan raft.Observation, 16)
+		remaining.RegisterObserver(raft.NewObserver(led, false, func(o *raft.Observation) bool {
+			leader, ok := o.Data.(raft.LeaderObservation)
+			return ok && string(leader.LeaderID) == remainingID
+		}))
+
+		s.leaveMemberlist()
+		s.shutdownRaft(canceled)
+
+		assert.Never(t, func() bool { return len(led) != 0 }, 2*time.Second, 10*time.Millisecond,
+			"a voter that can't commit anything without the old leader must not be handed leadership")
+		assert.ElementsMatch(t, []string{s.params.NodeID, remainingID}, raftServerIDs(t, remaining))
+	})
 }
 
 func TestBootstrapsCluster(t *testing.T) {
@@ -654,8 +749,8 @@ func TestRaftReachable(t *testing.T) {
 }
 
 // newTestRaftCluster starts n in-memory Raft voters named pmm-ha-<i> and returns the leader once it has committed,
-// with a function that cuts a node off from the others and returns the function that reconnects it.
-func newTestRaftCluster(t *testing.T, n int) (*raft.Raft, string, func(id string) func()) {
+// every node by ID, and a function that cuts a node off from the others and returns the function that reconnects it.
+func newTestRaftCluster(t *testing.T, n int) (*raft.Raft, string, map[string]*raft.Raft, func(id string) func()) {
 	t.Helper()
 
 	addrs := make([]raft.ServerAddress, n)
@@ -673,7 +768,7 @@ func newTestRaftCluster(t *testing.T, n int) (*raft.Raft, string, func(id string
 		}
 	}
 
-	nodes := make([]*raft.Raft, n)
+	nodes := make(map[string]*raft.Raft, n)
 	for i := range n {
 		cfg := raft.DefaultConfig()
 		cfg.LocalID = servers[i].ID
@@ -682,6 +777,7 @@ func newTestRaftCluster(t *testing.T, n int) (*raft.Raft, string, func(id string
 		cfg.ElectionTimeout = 500 * time.Millisecond
 		cfg.LeaderLeaseTimeout = 500 * time.Millisecond
 		cfg.CommitTimeout = 5 * time.Millisecond
+		cfg.ShutdownOnRemove = false
 
 		store := raft.NewInmemStore()
 		snapshots := raft.NewInmemSnapshotStore()
@@ -693,15 +789,15 @@ func newTestRaftCluster(t *testing.T, n int) (*raft.Raft, string, func(id string
 		t.Cleanup(func() {
 			assert.NoError(t, r.Shutdown().Error())
 		})
-		nodes[i] = r
+		nodes[string(servers[i].ID)] = r
 	}
 
 	var leader *raft.Raft
 	var leaderID string
 	require.Eventually(t, func() bool {
-		for i, r := range nodes {
+		for id, r := range nodes {
 			if r.State() == raft.Leader && r.Barrier(time.Second).Error() == nil {
-				leader, leaderID = r, string(servers[i].ID)
+				leader, leaderID = r, id
 				return true
 			}
 		}
@@ -726,7 +822,7 @@ func newTestRaftCluster(t *testing.T, n int) (*raft.Raft, string, func(id string
 		}
 	}
 
-	return leader, leaderID, isolate
+	return leader, leaderID, nodes, isolate
 }
 
 // newTestMemberlist starts a loopback memberlist node with the given name, joined to join if set.
