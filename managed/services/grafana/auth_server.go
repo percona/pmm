@@ -93,6 +93,8 @@ var rules = map[string]role{
 	"/om.v1.OmService/RevealImportCommand":           admin,
 	"/om.v1.OmService/TriggerRelease":                admin,
 	"/om.v1.OmService/TriggerElevationFix":           admin,
+	"/om.v1.OmService/InstallPbm":                    admin,
+	"/om.v1.OmService/UninstallPbm":                  admin,
 
 	// Advisor check authoring and testing; see methodRules.
 	"/advisors.v1.AdvisorService/CreateAdvisorCheck": admin,
@@ -208,7 +210,8 @@ var methodRules = map[string]role{
 	// OM operation actions are colon verbs under /v1/om/operations/, whose GET reads are viewer.
 	http.MethodPost + " /v1/om/operations/": admin,
 
-	// TriggerUninstall, TriggerRelease and TriggerElevationFix are cluster-scoped colon verbs under /v1/om/clusters/.
+	// TriggerUninstall, TriggerRelease, TriggerElevationFix, InstallPbm and UninstallPbm are cluster-scoped colon
+	// verbs under /v1/om/clusters/.
 	http.MethodPost + " /v1/om/clusters/": admin,
 	// TriggerImport is a collection colon verb at /v1/om/clusters:import, with no cluster id.
 	http.MethodPost + " /v1/om/clusters:import": admin,

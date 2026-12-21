@@ -284,6 +284,11 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodGet, "/v1/om/inventory/bootstrap-runs/run-1", viewer},
 		// Uninstall is a cluster-scoped colon verb; the destructive trigger is admin.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:uninstall", admin},
+		// Installing and uninstalling the backup agent run root steps on the cluster's hosts, so both are admin.
+		{http.MethodPost, "/v1/om/clusters/cluster-1:installPbm", admin},
+		{http.MethodPost, "/v1/om/clusters/cluster-1:uninstallPbm", admin},
+		// The backup summaries are a read and stay viewer.
+		{http.MethodGet, "/v1/om/clusters/pbmSummaries", viewer},
 		// Collection only recomputes from data PMM already holds, so it stays viewer.
 		{http.MethodPost, "/v1/om/topology/runs:collect", viewer},
 
@@ -299,6 +304,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/CancelBootstrapRun", admin},
 		{http.MethodPost, "/om.v1.OmService/GetBootstrapRun", viewer},
 		{http.MethodPost, "/om.v1.OmService/TriggerUninstall", admin},
+		{http.MethodPost, "/om.v1.OmService/InstallPbm", admin},
+		{http.MethodPost, "/om.v1.OmService/UninstallPbm", admin},
 
 		// The import review report is viewer-readable; the createUser command it carries is a separate
 		// admin-only reveal, so a viewer never reads the automation password.

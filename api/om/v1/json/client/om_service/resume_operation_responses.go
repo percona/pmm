@@ -632,6 +632,12 @@ type ResumeOperationOKBodyOperation struct {
 	// The om_bootstrap run an install operation created to carry out the install, once it
 	// has one; unset while an install is still checking, and for kinds that run no bootstrap.
 	BootstrapRunID *string `json:"bootstrap_run_id,omitempty"`
+
+	// Why a failed backup-agent operation failed, from the step it failed in.
+	ErrorDetail *string `json:"error_detail,omitempty"`
+
+	// The host of the member the failed step ran on.
+	ErrorMemberHost *string `json:"error_member_host,omitempty"`
 }
 
 // Validate validates this resume operation OK body operation
