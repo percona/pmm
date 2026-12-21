@@ -2202,8 +2202,8 @@
                         "overrides": [
                             {
                                 "matcher": {
-                                    "id": "byRegexp",
-                                    "options": "/ limit$/"
+                                    "id": "byFrameRefID",
+                                    "options": "B"
                                 },
                                 "properties": [
                                     {
