@@ -1369,6 +1369,7 @@ func TestAgentHelpers(t *testing.T) {
 				agentID  string
 				params   *models.ChangeAgentParams
 				tlsFiles func(a *models.Agent) []string
+				expected []string
 			}{
 				"MySQL": {
 					agentID: "A2",
@@ -1378,6 +1379,7 @@ func TestAgentHelpers(t *testing.T) {
 					tlsFiles: func(a *models.Agent) []string {
 						return []string{a.MySQLOptions.TLSCa, a.MySQLOptions.TLSCert, a.MySQLOptions.TLSKey}
 					},
+					expected: []string{"ca", "cert", "key"},
 				},
 				"PostgreSQL": {
 					agentID: "A7",
@@ -1387,6 +1389,7 @@ func TestAgentHelpers(t *testing.T) {
 					tlsFiles: func(a *models.Agent) []string {
 						return []string{a.PostgreSQLOptions.SSLCa, a.PostgreSQLOptions.SSLCert, a.PostgreSQLOptions.SSLKey}
 					},
+					expected: []string{"ca", "cert", "key"},
 				},
 				"MongoDB": {
 					agentID: "A8",
@@ -1394,12 +1397,14 @@ func TestAgentHelpers(t *testing.T) {
 						MongoDBOptions: &models.ChangeMongoDBOptions{
 							TLSCa:                         new("ca\x00"),
 							TLSCertificateKey:             new("cert\x00"),
-							TLSCertificateKeyFilePassword: new("key\x00"),
+							TLSCertificateKeyFilePassword: new("pass\x00word"),
 						},
 					},
 					tlsFiles: func(a *models.Agent) []string {
 						return []string{a.MongoDBOptions.TLSCa, a.MongoDBOptions.TLSCertificateKey, a.MongoDBOptions.TLSCertificateKeyFilePassword}
 					},
+					// The password is no PEM file, and it is stored encrypted, so it keeps its NUL.
+					expected: []string{"ca", "cert", "pass\x00word"},
 				},
 			} {
 				t.Run(name, func(t *testing.T) {
@@ -1408,11 +1413,11 @@ func TestAgentHelpers(t *testing.T) {
 
 					agent, err := changeAgent(q, tc.agentID, tc.params)
 					require.NoError(t, err)
-					assert.Equal(t, []string{"ca", "cert", "key"}, tc.tlsFiles(agent))
+					assert.Equal(t, tc.expected, tc.tlsFiles(agent))
 
 					persistedAgent, err := models.FindAgentByID(q, tc.agentID)
 					require.NoError(t, err)
-					assert.Equal(t, []string{"ca", "cert", "key"}, tc.tlsFiles(persistedAgent))
+					assert.Equal(t, tc.expected, tc.tlsFiles(persistedAgent))
 				})
 			}
 		})
