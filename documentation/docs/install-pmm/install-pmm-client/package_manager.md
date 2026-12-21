@@ -170,7 +170,7 @@ Registration requires authentication to verify that your PMM Client has permissi
 
     ```bash
     pmm-admin config --server-insecure-tls \
-        --server-url=https://service_token:YOUR_GLSA_TOKEN@YOUR_PMM_SERVER:443 \
+        --server-url=https://service_token:YOUR_GLSA_TOKEN@YOUR_PMM_SERVER:443
     ```
 
     **Parameters explained:**

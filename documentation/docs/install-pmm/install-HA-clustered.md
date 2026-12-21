@@ -1122,17 +1122,17 @@ For a complete list of parameters, see the [values.yaml file](https://github.com
 
 ### Connect monitoring clients
 
-To connect a PMM client to the HA cluster, use the HAProxy service endpoint:
+To connect a PMM Client inside the Kubernetes cluster, use the HAProxy service endpoint. Register it with an [enrollment token](../admin/security/index.md#create-an-enrollment-token), which can only register new nodes, or with the admin account:
 
 ```sh
-# From within the Kubernetes cluster
+# With an enrollment token (recommended)
 pmm-admin config \
-  --server-url=https://admin:your-password@pmm-ha-haproxy:443 \
+  --server-url=https://service_token:YOUR_ENROLLMENT_TOKEN@pmm-ha-haproxy:443 \
   --server-insecure-tls
 
-# Using service token (recommended for automation)
+# With the admin account
 pmm-admin config \
-  --server-url=https://service_token:your-token@pmm-ha-haproxy:443 \
+  --server-url=https://admin:your-password@pmm-ha-haproxy:443 \
   --server-insecure-tls
 ```
 
