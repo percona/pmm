@@ -15,9 +15,21 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The Fired alerts page, under the shell's router basename. */
-export const FIRED_ALERTS_PATH = '/alerting/status';
+import type { AlertSeverity } from '../../../alertSeverity';
 
 export const ALERT_RULES_LIST_PATH = '/graph/alerting/list';
 
 export const ALERT_RULE_TEMPLATES_PATH = '/graph/alerting/alert-rule-templates';
+
+export const SEVERITY_COLOR: Record<AlertSeverity, string> = {
+  critical: 'error.main',
+  warning: 'warning.main',
+  info: 'info.main',
+};
+
+/** The count and bell take the worst severity firing; warning.main is too light on white. */
+export const FIRING_TONE: Record<AlertSeverity, string> = {
+  critical: 'error.main',
+  warning: 'warning.dark',
+  info: 'text.primary',
+};

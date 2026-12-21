@@ -785,7 +785,6 @@ export const FleetServicesTab = () => {
         <Box sx={{ mb: 2 }}>
           <OmError
             placement="load"
-            severity="warning"
             title="Could not read scan results"
             messages={[
               "The scan columns are blank and no scan count is shown. The monitoring columns come from PMM's own data and are unaffected.",

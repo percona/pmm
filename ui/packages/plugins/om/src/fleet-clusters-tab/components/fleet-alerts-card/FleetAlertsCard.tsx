@@ -16,6 +16,7 @@
  */
 
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import NotificationsOutlinedIcon from '@mui/icons-material/NotificationsOutlined';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
@@ -24,19 +25,22 @@ import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useOmAlertRules, useOmFiringAlerts } from '../../../alertHooks';
+import { ALERT_SEVERITIES } from '../../../alertSeverity';
 import type { OmClusterRow } from '../../../types';
+import { FIRED_ALERTS_PAGE } from '../../../constants';
 import { Messages } from '../../FleetClustersTab.messages';
 import {
   ALERT_RULE_TEMPLATES_PATH,
   ALERT_RULES_LIST_PATH,
-  FIRED_ALERTS_PATH,
+  FIRING_TONE,
+  SEVERITY_COLOR,
 } from './FleetAlertsCard.constants';
 import {
   ruleKinds,
   summarizeFiring,
   summarizeRules,
 } from './FleetAlertsCard.utils';
-import { FleetCard, FleetCardLine } from '../fleet-card';
+import { FleetCard, FleetCardLine, SplitBar } from '../fleet-card';
 
 const { alertsCard } = Messages;
 
@@ -56,6 +60,9 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
   let label: ReactNode = null;
   let lines: ReactNode[] = [];
   let link: { to: string; text: string } | undefined;
+  const worst =
+    firing &&
+    ALERT_SEVERITIES.find((severity) => firing.bySeverity[severity] > 0);
 
   if (firing && firing.firing > 0) {
     count = firing.firing;
@@ -65,7 +72,7 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
       ruleKinds(firing.fromTemplates, firing.custom),
       firing.lastHour > 0 && alertsCard.lastHour(firing.lastHour),
     ];
-    link = { to: FIRED_ALERTS_PATH, text: alertsCard.reviewAlerts };
+    link = { to: FIRED_ALERTS_PAGE, text: alertsCard.reviewAlerts };
   } else if (alerts.isLoadingError || rules.isLoadingError) {
     lines = [alertsCard.unavailable];
   } else if (ruled && ruled.rules > 0) {
@@ -88,7 +95,16 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
   return (
     <FleetCard
       title={alertsCard.title}
-      icon={<NotificationsOutlinedIcon fontSize="small" color="action" />}
+      icon={
+        worst ? (
+          <NotificationsActiveOutlinedIcon
+            fontSize="small"
+            sx={{ color: FIRING_TONE[worst] }}
+          />
+        ) : (
+          <NotificationsOutlinedIcon fontSize="small" color="action" />
+        )
+      }
       testId="om-fleet-alerts-card"
       action={
         link && (
@@ -105,13 +121,27 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
     >
       {count !== undefined && (
         <Stack direction="row" alignItems="baseline" gap={1}>
-          <Typography variant="h4" component="span">
+          <Typography
+            variant="h4"
+            component="span"
+            color={worst ? FIRING_TONE[worst] : undefined}
+          >
             {count}
           </Typography>
           <Typography variant="body2" color="text.secondary">
             {label}
           </Typography>
         </Stack>
+      )}
+      {firing && worst && (
+        <SplitBar
+          segments={ALERT_SEVERITIES.map((severity) => ({
+            key: severity,
+            count: firing.bySeverity[severity],
+            color: SEVERITY_COLOR[severity],
+            label: alertsCard.severities[severity](firing.bySeverity[severity]),
+          }))}
+        />
       )}
       <Stack gap={0.5}>
         {lines.filter(Boolean).map((line) => (

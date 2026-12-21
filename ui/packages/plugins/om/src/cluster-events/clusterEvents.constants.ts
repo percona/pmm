@@ -19,6 +19,8 @@ import type { EventCategory } from './clusterEvents.types';
 
 /** Theme colours for each category, shared by every view that shows events. */
 export const CATEGORY_COLOR: Record<EventCategory, string> = {
+  alert: 'text.secondary',
   operation: 'info.main',
-  stateChange: 'warning.main',
+  stateChange: 'warning.dark',
+  backup: 'success.main',
 };

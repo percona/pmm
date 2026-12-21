@@ -15,13 +15,16 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { Stack, Typography } from '@mui/material';
+import type { ReactNode } from 'react';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { OmBreadcrumbs } from './OmBreadcrumbs';
 
 /**
- * Page title, subtitle, and a slot for page-level actions.
+ * Breadcrumb, page title, subtitle, and a slot for page-level actions.
  *
- * Navigation between Overview and Inventory lives in PMM's sidebar, under the
- * expandable OpenManager entry — so this deliberately renders no tabs.
+ * Navigation between the pages lives in PMM's sidebar, under Operations, so this
+ * renders no tabs.
  */
 export const OmHeader = ({
   title,
@@ -29,10 +32,11 @@ export const OmHeader = ({
   actions,
 }: {
   title: string;
-  subtitle?: React.ReactNode;
-  actions?: React.ReactNode;
-}) => {
-  return (
+  subtitle?: ReactNode;
+  actions?: ReactNode;
+}) => (
+  <Stack gap={1}>
+    <OmBreadcrumbs current={title} />
     <Stack
       direction="row"
       alignItems="flex-start"
@@ -48,5 +52,5 @@ export const OmHeader = ({
       </Stack>
       {actions}
     </Stack>
-  );
-};
+  </Stack>
+);

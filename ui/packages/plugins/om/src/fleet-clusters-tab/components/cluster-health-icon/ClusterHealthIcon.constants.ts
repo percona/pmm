@@ -20,8 +20,7 @@ import type { OmClusterHealth } from '../../../types';
 
 /** One shape per state, so none is told apart by colour alone. */
 export const HEALTH_SEVERITY: Record<OmClusterHealth, StatusIconSeverity> = {
-  down: 'error',
-  degraded: 'warning',
+  critical: 'error',
   unknown: 'indeterminate',
   healthy: 'success',
 };

@@ -119,6 +119,53 @@ export const replicaSetCluster = (overrides: Partial<OmCluster> = {}) =>
     ...overrides,
   });
 
+/** Two routers, a config server replica set and two shards. */
+export const shardedCluster = (overrides: Partial<OmCluster> = {}) =>
+  cluster({
+    name: 'orders',
+    type: 'CLUSTER_TYPE_SHARDED',
+    services: [
+      service({
+        service_name: 'shard-b-1',
+        host: 'host-b1',
+        endpoint: 'host-b1:27018',
+        replication_set: 'rs-b',
+        process_role: 'PROCESS_ROLE_SHARDSVR',
+      }),
+      service({
+        service_name: 'mongos-1',
+        host: 'mongos-1',
+        endpoint: 'mongos-1:27017',
+        replication_set: null,
+        state: null,
+        process_role: 'PROCESS_ROLE_MONGOS',
+      }),
+      service({
+        service_name: 'cfg-1',
+        host: 'cfg-1',
+        endpoint: 'cfg-1:27019',
+        replication_set: 'configRS',
+        process_role: 'PROCESS_ROLE_CONFIGSVR',
+      }),
+      service({
+        service_name: 'shard-a-1',
+        host: 'host-a1',
+        endpoint: 'host-a1:27018',
+        replication_set: 'rs-a',
+        process_role: 'PROCESS_ROLE_SHARDSVR',
+      }),
+      service({
+        service_name: 'mongos-2',
+        host: 'mongos-2',
+        endpoint: 'mongos-2:27017',
+        replication_set: null,
+        state: null,
+        process_role: 'PROCESS_ROLE_MONGOS',
+      }),
+    ],
+    ...overrides,
+  });
+
 /** A member's inventory row, probed at 11:00 on 30 November 2026 and first seen that month. */
 export const inventoryService = (
   overrides: Partial<OmInventoryService> = {}

@@ -16,11 +16,11 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { ThemeContextProvider, pmmThemeOptions } from '@percona/peak-ui';
 import type { MRT_TableInstance } from 'material-react-table';
 import { describe, expect, it, vi } from 'vitest';
 import type { OmClusterHealth, OmClusterRow } from '../../../types';
 import { FleetHealthCard } from './FleetHealthCard';
+import { PmmTheme } from '../../../../tests/testUtils';
 
 const rowsOf = (...health: OmClusterHealth[]) =>
   health.map((h, i) => ({ id: String(i), health: h }) as OmClusterRow);
@@ -31,22 +31,22 @@ const renderCard = (rows: OmClusterRow[]) => {
     getColumn: () => ({ setFilterValue }),
   } as unknown as MRT_TableInstance<OmClusterRow>;
   render(
-    <ThemeContextProvider themeOptions={pmmThemeOptions}>
+    <PmmTheme>
       <FleetHealthCard table={table} rows={rows} />
-    </ThemeContextProvider>
+    </PmmTheme>
   );
   return { setFilterValue };
 };
 
 describe('FleetHealthCard', () => {
   it('counts the healthy clusters, of all, and each state', () => {
-    renderCard(rowsOf('down', 'degraded', 'unknown', 'healthy', 'healthy'));
+    renderCard(rowsOf('critical', 'critical', 'unknown', 'healthy', 'healthy'));
 
     expect(screen.getByTestId('om-fleet-health-card')).toHaveTextContent(
       '2/ 5clusters healthy'
     );
-    expect(screen.getByTestId('om-fleet-health-down')).toHaveTextContent(
-      '1 down'
+    expect(screen.getByTestId('om-fleet-health-critical')).toHaveTextContent(
+      '2 critical'
     );
     expect(screen.getByTestId('om-fleet-health-healthy')).toHaveTextContent(
       '2 healthy'
@@ -54,24 +54,19 @@ describe('FleetHealthCard', () => {
   });
 
   it('leaves out a state no cluster is in', () => {
-    renderCard(rowsOf('down', 'healthy'));
+    renderCard(rowsOf('critical', 'healthy'));
 
-    expect(screen.queryByTestId('om-fleet-health-degraded')).toBeNull();
     expect(screen.queryByTestId('om-fleet-health-unknown')).toBeNull();
   });
 
   it('filters the table to every unhealthy state, present or not', () => {
-    const { setFilterValue } = renderCard(rowsOf('down', 'unknown', 'healthy'));
+    const { setFilterValue } = renderCard(rowsOf('critical', 'healthy'));
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Show unhealthy clusters' })
     );
 
-    expect(setFilterValue).toHaveBeenCalledWith([
-      'down',
-      'degraded',
-      'unknown',
-    ]);
+    expect(setFilterValue).toHaveBeenCalledWith(['critical', 'unknown']);
   });
 
   it('shows no breakdown and no filter when every cluster is healthy', () => {
@@ -87,13 +82,13 @@ describe('FleetHealthCard', () => {
   });
 
   it('counts no healthy cluster when none is healthy', () => {
-    renderCard(rowsOf('down'));
+    renderCard(rowsOf('critical'));
 
     expect(screen.getByTestId('om-fleet-health-card')).toHaveTextContent(
       '0/ 1cluster healthy'
     );
-    expect(screen.getByTestId('om-fleet-health-down')).toHaveTextContent(
-      '1 down'
+    expect(screen.getByTestId('om-fleet-health-critical')).toHaveTextContent(
+      '1 critical'
     );
   });
 });

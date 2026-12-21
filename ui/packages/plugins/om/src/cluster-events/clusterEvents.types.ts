@@ -15,10 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-export type EventCategory = 'operation' | 'stateChange';
+export type EventCategory = 'alert' | 'operation' | 'stateChange' | 'backup';
 
 export interface ClusterEvent {
+  id: string;
   at: string;
   category: EventCategory;
+  /** The member host, node or cluster it happened to. */
+  entity: string;
   text: string;
+  source: string;
 }

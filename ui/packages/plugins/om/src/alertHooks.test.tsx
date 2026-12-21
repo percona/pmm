@@ -47,7 +47,10 @@ describe('alertHooks', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchStub).toHaveBeenCalledWith(
       '/graph/api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false',
-      { credentials: 'same-origin' }
+      {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+      }
     );
   });
 
@@ -65,7 +68,10 @@ describe('alertHooks', () => {
     await waitFor(() => expect(result.current.data).toEqual([{ rules: [] }]));
     expect(fetchStub).toHaveBeenCalledWith(
       '/graph/api/prometheus/grafana/api/v1/rules',
-      { credentials: 'same-origin' }
+      {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+      }
     );
   });
 });

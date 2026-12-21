@@ -15,10 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { CATEGORY_COLOR, type EventCategory } from '../../../cluster-events';
+import type { EventCategory } from '../../../cluster-events';
 import type { OmGetBootstrapRunResponse } from '../../../types';
 
-export const CATEGORY_ORDER = Object.keys(CATEGORY_COLOR) as EventCategory[];
+/** The categories the card counts: it reads no alerts or backups. */
+export const CATEGORY_ORDER = [
+  'operation',
+  'stateChange',
+] as const satisfies EventCategory[];
 
 /** pmm-managed's maximum; the card says when a busy week has more. */
 export const INSTALL_RUN_LIMIT = 100;

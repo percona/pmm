@@ -21,6 +21,7 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { OmHeader } from './components/OmHeader';
+import { ReadableTheme } from './components/ReadableTheme';
 import { SyncButton } from './components/SyncButton';
 import { tabPanelProps, tabProps } from './tabA11y';
 import { FleetClustersSummary, FleetClustersTab } from './fleet-clusters-tab';
@@ -38,7 +39,7 @@ type TabId = (typeof TABS)[number];
  */
 const SUBTITLE: Record<TabId, string> = {
   clusters:
-    'Every monitored MongoDB cluster and the state of its members. Unfold one to see them.',
+    'Every monitored MongoDB cluster and the state of its members. Open one to see them.',
   services:
     'The same fleet as one row per MongoDB service, for sorting and filtering across it.',
 };
@@ -75,7 +76,7 @@ export const FleetPage = () => {
   );
 
   return (
-    <Box>
+    <ReadableTheme>
       <OmHeader
         title="Fleet"
         subtitle={
@@ -112,6 +113,6 @@ export const FleetPage = () => {
       <Box {...tabPanelProps('fleet', tab)}>
         {tab === 'clusters' ? <FleetClustersTab /> : <FleetServicesTab />}
       </Box>
-    </Box>
+    </ReadableTheme>
   );
 };

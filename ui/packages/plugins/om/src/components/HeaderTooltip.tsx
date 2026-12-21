@@ -15,4 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-export { ClusterMembersTable } from './ClusterMembersTable';
+import Tooltip from '@mui/material/Tooltip';
+
+/** A table column header with its definition on hover and on focus. */
+export const withTooltip = (label: string, tooltip: string) => () => (
+  <Tooltip title={tooltip}>
+    <span tabIndex={0}>{label}</span>
+  </Tooltip>
+);

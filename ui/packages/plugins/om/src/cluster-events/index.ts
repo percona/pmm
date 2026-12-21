@@ -20,6 +20,7 @@ export { clusterEvents, pendingRestarts } from './clusterEvents';
 export type { ClusterEvent, EventCategory } from './clusterEvents.types';
 export {
   inventoryById,
+  memberHost,
   memberInventory,
   servicesByNode,
   sharedNodes,

@@ -21,11 +21,31 @@ import Card from '@mui/material/Card';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
+import {
+  OmBreadcrumbBar,
+  OmBreadcrumbProvider,
+  type OmCrumb,
+} from '@pmm/plugins-om';
 import { Page } from 'components/page';
 import { useAuth } from 'contexts/auth';
+import {
+  NAV_HOME_PAGE,
+  NAV_MONGO,
+} from 'contexts/navigation/navigation.constants';
 import { ExtensionsAuthProvider } from 'extensions/ExtensionsAuthProvider';
 import { useReadonlySettings } from 'hooks/api/useSettings';
 import { Messages } from './OmPage.messages';
+
+/** The sidebar entries that lead to Operations, ahead of the page's own crumbs. */
+const ROOT_CRUMBS: OmCrumb[] = [
+  {
+    label: NAV_HOME_PAGE.text ?? '',
+    to: NAV_HOME_PAGE.url ?? '',
+    icon: <HomeOutlinedIcon fontSize="small" />,
+  },
+  { label: NAV_MONGO.text ?? '', to: NAV_MONGO.url ?? '' },
+];
 
 /**
  * Host chrome for the OM page.
@@ -42,6 +62,8 @@ import { Messages } from './OmPage.messages';
  *
  * Every signed-in role may open it. `ExtensionsAuthProvider` shares only the admin flag the
  * plugin gates its actions on; unlike `ExtensionsPage`, it mints no bearer and gates nothing.
+ *
+ * The page's breadcrumb renders in the bar above the banner, where Grafana's dashboards have theirs.
  *
  * The developer-preview banner cannot be dismissed. It is the only in-app marker of the
  * preview status, and anyone reaching the page from a shared link never saw the
@@ -64,7 +86,8 @@ export const OmPage: FC<PropsWithChildren> = ({ children }) => {
             <CircularProgress data-testid="om-loading" />
           </Stack>
         ) : settings?.omEnabled ? (
-          <>
+          <OmBreadcrumbProvider root={ROOT_CRUMBS}>
+            <OmBreadcrumbBar />
             <Alert severity="warning" data-testid="om-developer-preview">
               <Typography variant="body2">
                 <strong>{Messages.developerPreview}</strong>{' '}
@@ -74,7 +97,7 @@ export const OmPage: FC<PropsWithChildren> = ({ children }) => {
             <ExtensionsAuthProvider>
               <div>{children}</div>
             </ExtensionsAuthProvider>
-          </>
+          </OmBreadcrumbProvider>
         ) : (
           <Card variant="outlined" sx={{ p: 2 }}>
             <Alert severity="info" data-testid="om-switched-off">

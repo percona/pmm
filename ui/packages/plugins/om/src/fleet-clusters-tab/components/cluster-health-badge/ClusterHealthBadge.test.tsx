@@ -16,24 +16,23 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { ThemeContextProvider, pmmThemeOptions } from '@percona/peak-ui';
 import { describe, expect, it } from 'vitest';
 import type { OmClusterHealth } from '../../../types';
 import { ClusterHealthBadge } from './ClusterHealthBadge';
+import { PmmTheme } from '../../../../tests/testUtils';
 
 describe('ClusterHealthBadge', () => {
   it.each([
     ['healthy', 'Healthy'],
-    ['degraded', 'Degraded'],
-    ['down', 'Down'],
+    ['critical', 'Critical'],
     ['unknown', 'Unknown'],
   ] as const)(
     'reads %s as "%s" with the status icon used across the tab',
     (health, label) => {
       render(
-        <ThemeContextProvider themeOptions={pmmThemeOptions}>
+        <PmmTheme>
           <ClusterHealthBadge health={health as OmClusterHealth} />
-        </ThemeContextProvider>
+        </PmmTheme>
       );
 
       const chip = screen.getByTestId('om-cluster-health');
@@ -47,9 +46,9 @@ describe('ClusterHealthBadge', () => {
 
   it("spaces the icon as a chip icon, over the row's own background", () => {
     render(
-      <ThemeContextProvider themeOptions={pmmThemeOptions}>
+      <PmmTheme>
         <ClusterHealthBadge health="healthy" />
-      </ThemeContextProvider>
+      </PmmTheme>
     );
 
     const icon = screen.getByTestId('om-cluster-health-icon-healthy');

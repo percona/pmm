@@ -21,6 +21,11 @@ import {
   formatCompactDuration,
   formatRunDuration,
   pluralize,
+  formatBytes,
+  formatCompactNumber,
+  formatHours,
+  formatMillis,
+  formatSeconds,
 } from '../src/format';
 
 describe('formatCompactDuration', () => {
@@ -96,5 +101,45 @@ describe('pluralize', () => {
 
   it('takes an irregular plural', () => {
     expect(pluralize(3, 'entry', 'entries')).toBe('entries');
+  });
+});
+
+describe('formatCompactNumber', () => {
+  it.each([
+    [465, '465'],
+    [3100, '3.1K'],
+    [1_250_000, '1.3M'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatCompactNumber(value)).toBe(expected);
+  });
+});
+
+describe('formatBytes', () => {
+  it.each([
+    [512, '512 B'],
+    [61 * 1024 ** 3, '61 GiB'],
+    [1.6 * 1024 ** 4, '1.6 TiB'],
+    [-5, '0 B'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatBytes(value)).toBe(expected);
+  });
+});
+
+describe('formatMillis', () => {
+  it.each([
+    [31.2, '31 ms'],
+    [6.14, '6.1 ms'],
+    [0.185, '0.2 ms'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatMillis(value)).toBe(expected);
+  });
+});
+
+describe('formatHours and formatSeconds', () => {
+  it('round to one decimal and drop a trailing zero', () => {
+    expect(formatHours(20.46)).toBe('20.5 h');
+    expect(formatHours(24)).toBe('24 h');
+    expect(formatSeconds(1.04)).toBe('1 s');
+    expect(formatSeconds(0.25)).toBe('0.3 s');
   });
 });
