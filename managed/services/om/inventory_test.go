@@ -131,6 +131,9 @@ type extensionsStub struct {
 	// supportedReleases answers those reads with supportedReleasesCode.
 	supportedReleases     string
 	supportedReleasesCode int
+
+	// beforeReply, when set under mu, runs before the stub answers each call.
+	beforeReply func(call stubCall)
 }
 
 // stubSupportedReleasesPath is om_bootstrap's supported-release table, which the stub answers apart from calls.
@@ -227,6 +230,9 @@ func newExtensionsStub(t *testing.T, exchangeCode int, codes []int, bodies []str
 			code = codes[min(len(stub.calls), len(codes)-1)]
 		}
 		stub.calls = append(stub.calls, call)
+		if stub.beforeReply != nil {
+			stub.beforeReply(call)
+		}
 
 		w.WriteHeader(code)
 		_, _ = w.Write([]byte(body))

@@ -330,6 +330,36 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		assert.True(t, secretStored(t, db, "run-unknown"))
 	})
 
+	t.Run("times a run's wait from its own 404, not from the start of the sweep", func(t *testing.T) {
+		db := storeTestDB(t)
+		storeSecret(t, db, "run-slow")
+		storeSecret(t, db, "run-unknown")
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusOK, http.StatusOK, http.StatusNotFound},
+			[]string{`[]`, `[]`, runBody("run-slow", bootstrapRunRunning, false), `{"detail": "No run with id run-unknown"}`})
+		var answered time.Time
+		stub.mu.Lock()
+		stub.beforeReply = func(call stubCall) {
+			switch call.path {
+			case "/api/apps/om_bootstrap/runs/run-slow":
+				time.Sleep(50 * time.Millisecond)
+			case "/api/apps/om_bootstrap/runs/run-unknown":
+				answered = time.Now()
+			}
+		}
+		stub.mu.Unlock()
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.stepBootstrapRuns(asService(t.Context()))
+
+		require.Contains(t, svc.unknownRuns, "run-unknown")
+		stub.mu.Lock()
+		defer stub.mu.Unlock()
+		assert.False(t, svc.unknownRuns["run-unknown"].Before(answered),
+			"the wait began at %s, before PMM Extensions answered 404 at %s", svc.unknownRuns["run-unknown"], answered)
+	})
+
 	t.Run("deletes the secret of a run PMM Extensions has not known for a day", func(t *testing.T) {
 		db := storeTestDB(t)
 		storeSecret(t, db, "run-old")

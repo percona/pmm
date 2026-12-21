@@ -142,7 +142,6 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 		return
 	}
 
-	now := time.Now()
 	unknown := make(map[string]time.Time)
 	for _, runID := range runIDs {
 		if _, ok := stepped[runID]; ok {
@@ -154,6 +153,8 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 		}
 		run, err := s.bootstrap.getRun(ctx, runID)
 		if status.Code(err) == codes.NotFound {
+			// Earlier lookups in this sweep can be slow, so the wait is timed from this answer.
+			now := time.Now()
 			since, seen := s.unknownRuns[runID]
 			if !seen {
 				since = now
