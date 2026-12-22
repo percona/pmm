@@ -12,6 +12,12 @@ dnf install -y https://repo.percona.com/yum/percona-release-latest.noarch.rpm \
 # Oracle Linux leaves $releasever_minor empty, so PGDG's repo uses its major-only rhel-9 paths.
 # shellcheck disable=SC2016 # dnf's variables, not the shell's
 sed -i 's/\$releasever_major\.\$releasever_minor/$releasever_major/' /etc/yum.repos.d/pgdg-redhat-all.repo
+# PGDG's package drops a version at its end of life but its packages stay, so copy another version's entry.
+if ! grep -q "^\[pgdg$version\]" /etc/yum.repos.d/pgdg-redhat-all.repo; then
+  sed -n '/^\[pgdg18\]/,/^$/p' /etc/yum.repos.d/pgdg-redhat-all.repo |
+    sed "s/pgdg18/pgdg$version/; s/PostgreSQL 18/PostgreSQL $version/; s|/yum/18/|/yum/$version/|" \
+      >"/etc/yum.repos.d/pgdg$version.repo"
+fi
 dnf install -y "postgresql$version-server" "postgresql$version-contrib" \
   systemd sudo initscripts-service iproute procps-ng findutils gzip tar wget
 dnf clean all
