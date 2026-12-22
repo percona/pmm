@@ -1057,7 +1057,9 @@ func TestKeyMetricsMongoDB(t *testing.T) {
 		"response_length":                        {Sum: 6400, Avg: 128},
 		"storage_bytes_read":                     {},
 		"locks_global_acquire_count_read_shared": {Sum: 100, Avg: 2},
-	}))
+		"rows_examined":                          {},
+		"rows_sent":                              {},
+	}, engineMongoDB))
 	assert.Equal(t, "calls=50, query_time_sum=2.5, query_time_avg=0.05, docs_examined_avg=10000, docs_returned_avg=1, "+
 		"response_length_avg=128, locks_global_acquire_count_read_shared=100", got)
 }
@@ -1072,8 +1074,19 @@ func TestKeyMetricsPostgreSQL(t *testing.T) {
 		"shared_blks_read":     {Sum: 400, Avg: 40},
 		"blk_read_time":        {},
 		"shared_blk_read_time": {Sum: 0.3, Avg: 0.03},
-	}))
-	assert.Equal(t, "calls=10, query_time_sum=1, query_time_avg=0.1, shared_blks_read_sum=400, shared_blk_read_time_sum=0.3", got)
+		"rows_examined":        {},
+		"rows_sent":            {},
+	}, enginePostgreSQL))
+	assert.Equal(t, "calls=10, query_time_sum=1, query_time_avg=0.1, rows_sent_avg=0, shared_blks_read_sum=400, "+
+		"shared_blk_read_time_sum=0.3", got)
+}
+
+// TestKeyMetricsMySQL pins that a measured zero stays for the engine that records rows.
+func TestKeyMetricsMySQL(t *testing.T) {
+	t.Parallel()
+
+	got := metricsText(keyMetrics(map[string]metricStats{"rows_examined": {}, "rows_sent": {}}, engineMySQL))
+	assert.Equal(t, "rows_examined_avg=0, rows_sent_avg=0", got)
 }
 
 // TestRenderRowPrintsRankedValue checks that the order_by column also prints the value qan-api2 sorted by:
@@ -1738,6 +1751,37 @@ func TestRowAverageFromNestedCalls(t *testing.T) {
 	r := (&reportQuery{groupBy: "username", orderBy: "load"}).row(row, 1, "", false)
 	assert.InDelta(t, 4, r.Calls, 0)
 	assert.InDelta(t, 2, r.QueryTimeAvg, 0)
+}
+
+// TestRowCallsAboveUint32 pins that calls come from the nested sum, which holds counts the row's uint32 can't.
+func TestRowCallsAboveUint32(t *testing.T) {
+	t.Parallel()
+
+	var row qanReportRow
+	err := json.Unmarshal([]byte(`{"dimension": "app", "num_queries": 705032704, "metrics": {
+		"num_queries": {"stats": {"sum": 5000000000}},
+		"query_time": {"stats": {"sum": 10000000000}}}}`), &row)
+	require.NoError(t, err)
+
+	r := (&reportQuery{groupBy: "username", orderBy: "load"}).row(row, 1, "", false)
+	assert.InDelta(t, 5e9, r.Calls, 0)
+	assert.InDelta(t, 2, r.QueryTimeAvg, 0)
+}
+
+// TestRowAverageOfRankedCount pins the average of a count column, for which QAN sends only the sum.
+func TestRowAverageOfRankedCount(t *testing.T) {
+	t.Parallel()
+
+	var row qanReportRow
+	err := json.Unmarshal([]byte(`{"dimension": "app", "metrics": {
+		"num_queries": {"stats": {"sum": 60}},
+		"num_queries_with_errors": {"stats": {"sum": 15}}}}`), &row)
+	require.NoError(t, err)
+
+	q := &reportQuery{groupBy: "username", orderBy: "-num_queries_with_errors", columns: []string{"num_queries_with_errors"}}
+	r := q.row(row, 1, "", false)
+	assert.InDelta(t, 15, r.Columns["num_queries_with_errors"], 0)
+	assert.InDelta(t, 0.25, r.Columns["num_queries_with_errors_avg"], 0)
 }
 
 // TestQueryRefKeepsReportFilters checks that the query_ref of a filtered report

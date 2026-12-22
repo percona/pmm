@@ -717,6 +717,10 @@ func groupNames(names []string, limit int) ([]string, []nameGroup) {
 	if len(groups) > limit {
 		groups = groupByPrefix(names, groupPrefixParts-1)
 	}
+	// One group can't be narrowed any further, so its names are paged instead.
+	if len(groups) == 1 {
+		return names, nil
+	}
 	return nil, groups
 }
 

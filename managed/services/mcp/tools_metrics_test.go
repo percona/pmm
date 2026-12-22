@@ -1176,7 +1176,8 @@ func TestListMetricsTool(t *testing.T) {
 		require.False(t, isError, text)
 		assert.Equal(t, "Kind: names\nTotal: 1\n"+strconv.Quote(evil), text)
 
-		fake = newFakePMM(t, listRoutes(map[string]fixture{vmNames: {body: stringsBody(numbered("a\nb_c_d_", 150))}}))
+		grouped := append(numbered("a\nb_c_d_", 150), "up")
+		fake = newFakePMM(t, listRoutes(map[string]fixture{vmNames: {body: stringsBody(grouped)}}))
 		_, text, isError = callAs[listMetricsResult](t, newQANService(t, fake, false), "pmm_list_metrics", nil)
 		require.False(t, isError, text)
 		assert.Contains(t, text, "\n"+strconv.Quote("a\nb_c_d_*")+" (150)")
@@ -1383,6 +1384,15 @@ func TestGroupNames(t *testing.T) {
 		names, groups := groupNames([]string{"mysql_global_status_a", "mysql_global_status_b", "mysql_global_variables_a", "mysql_info_schema_x"}, 2)
 		assert.Nil(t, names)
 		assert.Equal(t, []nameGroup{{"mysql_global_*", 3}, {"mysql_info_*", 1}}, groups)
+	})
+
+	t.Run("OneGroupStaysAsNames", func(t *testing.T) {
+		t.Parallel()
+
+		in := []string{"mysql_global_status_a", "mysql_global_status_b", "mysql_global_status_c"}
+		names, groups := groupNames(in, 2)
+		assert.Equal(t, in, names)
+		assert.Nil(t, groups)
 	})
 
 	t.Run("ShortNamesKeepTheirName", func(t *testing.T) {

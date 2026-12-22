@@ -497,7 +497,8 @@ func checkLabels(labels map[string][]string) error {
 func (q *reportQuery) row(row qanReportRow, rank int, engine string, raw bool) queryRow {
 	numQueries := finite(row.NumQueries)
 	load := finite(row.Load)
-	if nq, ok := row.Metrics["num_queries"]; ok && nq.Stats != nil && numQueries == 0 {
+	// The row's own num_queries is a uint32 that wraps above 2^32 calls, so the nested sum comes first.
+	if nq, ok := row.Metrics["num_queries"]; ok && nq.Stats != nil && finite(nq.Stats.Sum) > 0 {
 		numQueries = finite(nq.Stats.Sum)
 	}
 	var total, avg float64
@@ -528,6 +529,10 @@ func (q *reportQuery) row(row qanReportRow, rank int, engine string, raw bool) q
 		}
 		c, _ := qanColumnByName(name)
 		st := columnStat{name: name, avg: finite(m.Stats.Avg), sum: finite(m.Stats.Sum)}
+		// QAN sends no average for a count, so it is the sum per call.
+		if st.avg == 0 && numQueries > 0 {
+			st.avg = st.sum / numQueries
+		}
 		r.stats = append(r.stats, st)
 		r.Columns[name] = st.sum
 		if c.avg {
@@ -791,7 +796,7 @@ func (d *queryDetail) result(rawSQL bool, base string, from, to time.Time) query
 		r.Fingerprint = fingerprintText(d.fingerprint, d.engine, rawSQL)
 	}
 	if d.metrics != nil {
-		r.keyMetrics = keyMetrics(d.metrics.Metrics)
+		r.keyMetrics = keyMetrics(d.metrics.Metrics, d.engine)
 		r.Metrics = make(map[string]float64, len(r.keyMetrics))
 		for _, m := range r.keyMetrics {
 			r.Metrics[m.name] = m.value
@@ -994,7 +999,7 @@ func metricsText(metrics []metricValue) string {
 }
 
 // keyMetrics returns the diagnostic metrics the triage cares about, in the order the text prints them.
-func keyMetrics(m map[string]metricStats) []metricValue {
+func keyMetrics(m map[string]metricStats, engine string) []metricValue {
 	var out []metricValue
 	add := func(name, label string, pick func(metricStats) float64, skipZero bool) {
 		v, ok := m[name]
@@ -1012,8 +1017,13 @@ func keyMetrics(m map[string]metricStats) []metricValue {
 	add("num_queries", "calls", sum, false)
 	add("query_time", "query_time_sum", sum, false)
 	add("query_time", "query_time_avg", avg, false)
-	add("rows_examined", "rows_examined_avg", avg, false)
-	add("rows_sent", "rows_sent_avg", avg, false)
+	// QAN reports 0 for what an engine never records: rows examined outside MySQL, and rows for MongoDB.
+	if engine != enginePostgreSQL && engine != engineMongoDB {
+		add("rows_examined", "rows_examined_avg", avg, false)
+	}
+	if engine != engineMongoDB {
+		add("rows_sent", "rows_sent_avg", avg, false)
+	}
 	add("lock_time", "lock_time_sum", sum, true)
 	add("no_index_used", "no_index_used", sum, true)
 	add("full_scan", "full_scan", sum, true)
