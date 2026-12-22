@@ -2348,8 +2348,7 @@ func TestJoinedDatabaseNames(t *testing.T) {
 	})
 }
 
-// TestExplainDatabaseDescription pins that pmm_get_explain's database input says what pmm-agent does with it: it is
-// the connection's database, and pmm-agent still switches to the schema QAN recorded for the query.
+// TestExplainDatabaseDescription pins that pmm_get_explain's database input says where a MySQL EXPLAIN runs.
 func TestExplainDatabaseDescription(t *testing.T) {
 	t.Parallel()
 
@@ -2361,9 +2360,8 @@ func TestExplainDatabaseDescription(t *testing.T) {
 		} `json:"properties"`
 	}
 	require.NoError(t, json.Unmarshal(mustJSON(t, tool.InputSchema), &schema))
-	desc := schema.Properties["database"].Description
-	assert.NotContains(t, desc, "override")
-	assert.Contains(t, desc, "pmm-agent still switches to the schema QAN recorded for the query")
+	assert.Equal(t, "MySQL: database (schema) to run the EXPLAIN in; default the one QAN recorded for the query",
+		schema.Properties["database"].Description)
 }
 
 // TestRunActionPollErrorOutlastedByCancel pins that a failed poll keeps its own error when the cancel after it

@@ -381,7 +381,7 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "MySQL: database to connect to; pmm-agent still switches to the schema QAN recorded for the query",
+          "description": "MySQL: database (schema) to run the EXPLAIN in; default the one QAN recorded for the query",
           "type": "string"
         },
         "format": {

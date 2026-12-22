@@ -64,6 +64,7 @@ func (s *ActionsService) StartMySQLExplainAction(
 	serviceID string,
 	dsn string,
 	queryID string,
+	database string,
 	placeholders []string,
 	format agentv1.MysqlExplainOutputFormat,
 	files map[string]string,
@@ -74,7 +75,6 @@ func (s *ActionsService) StartMySQLExplainAction(
 		return status.Error(codes.FailedPrecondition, "query or query_id is required")
 	}
 
-	var q, schema string
 	res, err := s.qanClient.ExplainFingerprintByQueryID(ctx, serviceID, queryID)
 	if err != nil {
 		return err
@@ -83,13 +83,12 @@ func (s *ActionsService) StartMySQLExplainAction(
 	if res.PlaceholdersCount != uint32(len(placeholders)) {
 		return status.Error(codes.FailedPrecondition, "placeholders count is not correct")
 	}
-	q = res.ExplainFingerprint
+	q := res.ExplainFingerprint
 
-	sc, err := s.qanClient.SchemaByQueryID(ctx, serviceID, queryID)
+	schema, err := s.explainSchema(ctx, serviceID, queryID, database)
 	if err != nil {
 		return err
 	}
-	schema = sc.Schema
 
 	aRequest := &agentv1.StartActionRequest{
 		ActionId: id,
@@ -112,6 +111,18 @@ func (s *ActionsService) StartMySQLExplainAction(
 	}
 
 	return s.sendActionRequest(ctx, pmmAgentID, aRequest)
+}
+
+// explainSchema is the schema an EXPLAIN runs in: the database the caller asked for, else one that QAN recorded for the query.
+func (s *ActionsService) explainSchema(ctx context.Context, serviceID, queryID, database string) (string, error) {
+	if database != "" {
+		return database, nil
+	}
+	sc, err := s.qanClient.SchemaByQueryID(ctx, serviceID, queryID)
+	if err != nil {
+		return "", err
+	}
+	return sc.Schema, nil
 }
 
 // StartMySQLShowCreateTableAction starts mysql-show-create-table action on pmm-agent.
