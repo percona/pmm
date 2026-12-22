@@ -155,7 +155,7 @@ jobs:
           echo "CLIENT_INSTALL_VERSION set to: $TARBALL_URL"
 
       - name: Checkout pmm-qa
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: percona/pmm
           ref: ${{ env.PMM_QA_BRANCH }}
@@ -250,7 +250,7 @@ jobs:
           python3 pmm/testing/scripts/check_upgrade.py -v "$V" -p pre
 
       - name: Checkout pre-upgrade tests
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRE_UPGRADE_REPO }}
           ref: ${{ env.PRE_UPGRADE_BRANCH }}
@@ -331,7 +331,7 @@ jobs:
           docker cp pmm-server:/srv/logs srv-logs || true
           tar -zcf srv-logs.tar.gz srv-logs || true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
           name: upgrade-logs-${{ inputs.upgrade_type }}-${{ inputs.version }}

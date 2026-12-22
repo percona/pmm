@@ -188,19 +188,18 @@ jobs:
           echo "CLIENT_INSTALL=${v}" >> "$GITHUB_ENV"
 
       - name: Setup PMM-Client against remote PMM Server
-        uses: nick-fields/retry@v4
-        with:
-          timeout_minutes: 20
-          retry_wait_seconds: '10'
-          max_attempts: 2
-          retry_on: 'any'
-          command: |
-            cd pmm/testing/qa-integration/pmm_qa
+        run: |
+          cd pmm/testing/qa-integration/pmm_qa
+          for attempt in 1 2; do
             sudo timeout -k 30 19m bash -x pmm3-client-setup.sh \
               --pmm_server_ip "${SERVER_IP}" \
               --client_version "${{ env.CLIENT_INSTALL }}" \
               --admin_password "${{ env.ADMIN_PASSWORD }}" \
-              --use_metrics_mode no
+              --use_metrics_mode no && exit 0
+            echo "attempt $attempt failed"
+            [ "$attempt" -eq 2 ] || sleep 10
+          done
+          exit 1
 
       - name: Start databases (${{ matrix.shard_name }})
         timeout-minutes: 60
@@ -230,7 +229,7 @@ jobs:
 
       - name: Upload pmm-framework setup logs
         if: ${{ (failure() || cancelled()) && steps.framework_logs.outcome == 'success' && steps.framework_logs.outputs.artifact_name != '' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         continue-on-error: true
         with:
           name: ${{ steps.framework_logs.outputs.artifact_name }}
@@ -241,7 +240,7 @@ jobs:
         run: echo "Setup finished on shard ${SHARD_NAME}."
 
       - name: Wait for every setup shard
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           retries: 3
           script: |
@@ -306,7 +305,7 @@ jobs:
           npx playwright install-deps
           npx playwright install chromium
 
-      - uses: actions/github-script@v9
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: tags_processed
         with:
           script: |
@@ -360,14 +359,14 @@ jobs:
 
       - name: Upload test results
         if: ${{ always() && steps.test_results.outputs.name != '' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         continue-on-error: true
         with:
           name: ${{ steps.test_results.outputs.name }}
           path: pmm/testing/e2e/test-results.json
           retention-days: 30
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ always() && steps.select_tests.outputs.has_tests == 'true' }}
         continue-on-error: true
         with:
@@ -378,7 +377,7 @@ jobs:
             ${{ env.TESTS_DIR }}/test-results
             ${{ env.TESTS_DIR }}/logs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ always() && steps.select_tests.outputs.has_tests == 'true' }}
         continue-on-error: true
         with:
@@ -393,7 +392,7 @@ jobs:
 
       - name: Waiting for tests execution
         if: ${{ always() && steps.setup_barrier.outcome == 'success' }}
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           retries: 3
           script: |
