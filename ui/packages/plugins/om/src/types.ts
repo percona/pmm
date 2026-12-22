@@ -1230,3 +1230,76 @@ export interface OmPbmSummary {
 export interface OmListClusterPbmSummariesResponse {
   summaries?: OmPbmSummary[] | null;
 }
+
+/** Where an Operations setting's effective value came from. */
+export type OmSettingSource =
+  | 'OM_SETTING_SOURCE_UNSPECIFIED'
+  | 'OM_SETTING_SOURCE_CLUSTER'
+  | 'OM_SETTING_SOURCE_PROJECT'
+  | 'OM_SETTING_SOURCE_GLOBAL'
+  | 'OM_SETTING_SOURCE_DEFAULT';
+
+/** One Operations policy setting resolved for a scope; a secret, and an admin-only value read by a viewer, carry no value. */
+export interface OmSetting {
+  key: string;
+  value?: unknown;
+  source: OmSettingSource;
+  has_override: boolean;
+  secret: boolean;
+  is_set: boolean;
+  description?: string | null;
+  admin_only?: boolean;
+  converges_onto_hosts?: boolean;
+}
+
+export interface OmSettingsResponse {
+  settings?: OmSetting[] | null;
+}
+
+/** The scope a settings read or write acts on: a cluster, a project, or neither for the global scope. */
+export interface OmSettingScope {
+  cluster_id?: string;
+  project_id?: string;
+}
+
+export interface OmUpdateSettingsRequest extends OmSettingScope {
+  values: Record<string, unknown>;
+}
+
+export type OmBackupStorageType = 's3' | 's3_compatible' | 'filesystem';
+
+export type OmBackupCredentialSource = 'host' | 'pmm';
+
+/** The `backup.storage` value as stored, which GetAdminSettings returns to admins only. */
+export interface OmBackupStorage {
+  type: OmBackupStorageType;
+  s3?: { endpoint?: string; region?: string; bucket?: string } | null;
+  filesystem?: { path?: string } | null;
+  path_template?: string;
+  credential_source?: OmBackupCredentialSource;
+}
+
+export type OmBackupStorageTypeEnum =
+  | 'BACKUP_STORAGE_TYPE_S3'
+  | 'BACKUP_STORAGE_TYPE_S3_COMPATIBLE'
+  | 'BACKUP_STORAGE_TYPE_FILESYSTEM';
+
+export type OmBackupCredentialSourceEnum =
+  | 'BACKUP_CREDENTIAL_SOURCE_HOST'
+  | 'BACKUP_CREDENTIAL_SOURCE_PMM';
+
+/** A backup storage as UpdateBackupStorage takes it. */
+export interface OmBackupStorageInput {
+  type: OmBackupStorageTypeEnum;
+  s3?: { endpoint?: string; region?: string; bucket: string };
+  filesystem?: { path: string };
+  path_template?: string;
+  credential_source?: OmBackupCredentialSourceEnum;
+}
+
+export interface OmUpdateBackupStorageRequest extends OmSettingScope {
+  storage?: OmBackupStorageInput;
+  inherit_storage?: boolean;
+  credentials?: { access_key_id: string; secret_access_key: string };
+  clear_credentials?: boolean;
+}

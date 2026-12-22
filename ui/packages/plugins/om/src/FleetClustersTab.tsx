@@ -61,6 +61,7 @@ import { Duration, Percent } from './components/Metric';
 import { Age } from './components/Age';
 import { BackupBadge } from './components/BackupBadge';
 import { PbmActions } from './components/PbmActions';
+import { BackupSettingsButton } from './components/BackupSettingsDialog';
 import { PbmAtRestIcon } from './components/PbmNotices';
 import {
   pbmByClusterId,
@@ -372,6 +373,11 @@ function useColumns(
               <Stack direction="row" alignItems="center" gap={0.5}>
                 <BackupBadge summary={summary} />
                 <PbmAtRestIcon members={unencryptedPbmMembers(summary)} />
+                <BackupSettingsButton
+                  clusterId={summary.cluster_id}
+                  clusterName={original.cluster_name ?? null}
+                  backupOwner={summary.backup_owner}
+                />
                 <PbmActions
                   summary={summary}
                   clusterName={original.cluster_name ?? null}

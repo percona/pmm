@@ -1,0 +1,565 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+import { useState } from 'react';
+import {
+  Alert,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
+  IconButton,
+  Stack,
+  Switch,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import { useAuth } from '@pmm-extensions/api';
+import { OmError } from './OmError';
+import {
+  BackupStorageForm,
+  NO_KEYS,
+  type TypedKeys,
+} from './BackupStorageForm';
+import {
+  BACKUP_ENABLED_KEY,
+  BACKUP_STORAGE_KEY,
+  EMPTY_STORAGE_FORM,
+  effectiveBackupEnabled,
+  fieldOfServerError,
+  findSetting,
+  formFromStorage,
+  isSettingSet,
+  keysBound,
+  keysTargetChanged,
+  overlaySettings,
+  scopeName,
+  scopeWord,
+  storageInput,
+  storageValue,
+  typedKeysOpen,
+  validateCredentials,
+  validateStorageForm,
+  type BackupField,
+  type BackupFieldErrors,
+  type BackupStorageForm as StorageForm,
+} from '../backupSettings';
+import {
+  useOmAdminSettings,
+  useOmSettings,
+  useUpdateBackupStorage,
+  useUpdateSettings,
+} from '../settingsHooks';
+import type { OmSetting, OmUpdateBackupStorageRequest } from '../types';
+
+const BACKUP_OWNER_OPERATIONS = 'operations';
+const CLUSTER_SOURCE = 'OM_SETTING_SOURCE_CLUSTER';
+
+/** The icon that opens a managed cluster's backup settings, for every role. */
+export const BackupSettingsButton = ({
+  clusterId,
+  clusterName,
+  backupOwner,
+}: {
+  clusterId: string;
+  clusterName: string | null;
+  backupOwner: string | undefined;
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Tooltip title="Backup settings">
+        <IconButton
+          size="small"
+          aria-label={`Backup settings for ${clusterName ?? 'cluster'}`}
+          onClick={() => setOpen(true)}
+        >
+          <SettingsOutlinedIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      {open && (
+        <BackupSettingsDialog
+          clusterId={clusterId}
+          clusterName={clusterName}
+          backupOwner={backupOwner}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+};
+
+/** A managed cluster's backup settings: editable for an admin who can mutate, and admin-only values read only by an admin. */
+export const BackupSettingsDialog = ({
+  clusterId,
+  clusterName,
+  backupOwner,
+  onClose,
+}: {
+  clusterId: string;
+  clusterName: string | null;
+  backupOwner: string | undefined;
+  onClose: () => void;
+}) => {
+  const { isAdmin, canMutate } = useAuth();
+  const scope = { cluster_id: clusterId };
+  const viewerRead = useOmSettings(scope, { enabled: !isAdmin });
+  const adminRead = useOmAdminSettings(scope, { enabled: isAdmin });
+  const read = isAdmin ? adminRead : viewerRead;
+
+  let body;
+  if (read.isPending) {
+    body = (
+      <DialogContent dividers>
+        <Stack alignItems="center" sx={{ py: 3 }}>
+          <CircularProgress aria-label="Reading the backup settings" />
+        </Stack>
+      </DialogContent>
+    );
+  } else if (read.isError) {
+    body = (
+      <DialogContent dividers>
+        <OmError
+          placement="load"
+          title="Could not read the backup settings"
+          messages={read.error.message}
+        />
+      </DialogContent>
+    );
+  } else if (isAdmin) {
+    return (
+      <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          Backup settings for {clusterName ?? 'cluster'}
+        </DialogTitle>
+        <AdminBackupSettings
+          clusterId={clusterId}
+          settings={read.data}
+          backupOwner={backupOwner}
+          canMutate={canMutate}
+          onClose={onClose}
+        />
+      </Dialog>
+    );
+  } else {
+    body = <ReadOnlyBackupSettings settings={read.data} />;
+  }
+
+  return (
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Backup settings for {clusterName ?? 'cluster'}</DialogTitle>
+      {body}
+      <DialogActions>
+        <Button onClick={onClose}>Close</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+const SwitchedOffBanner = ({ settings }: { settings: OmSetting[] }) =>
+  effectiveBackupEnabled(settings).reason === 'switched_off_globally' ? (
+    <Alert severity="warning">Backup is switched off for this PMM.</Alert>
+  ) : null;
+
+const enabledSourceText = (setting: OmSetting | undefined) =>
+  setting?.source === CLUSTER_SOURCE
+    ? 'set on this cluster'
+    : `inherited from ${scopeName(setting?.source)}`;
+
+/** What a viewer or editor sees: the switch and whether storage and keys are set, never where the storage is. */
+const ReadOnlyBackupSettings = ({ settings }: { settings: OmSetting[] }) => {
+  const { on } = effectiveBackupEnabled(settings);
+  const storage = findSetting(settings, BACKUP_STORAGE_KEY);
+  return (
+    <DialogContent dividers>
+      <Stack spacing={1.5}>
+        <SwitchedOffBanner settings={settings} />
+        <Typography variant="body2">
+          Backup: {on ? 'On' : 'Off'} (
+          {enabledSourceText(findSetting(settings, BACKUP_ENABLED_KEY))})
+        </Typography>
+        <Typography variant="body2">
+          {isSettingSet(storage)
+            ? `Storage: set (${scopeWord(storage?.source)}); details are for admins`
+            : 'Storage: not set'}
+        </Typography>
+        {typedKeysOpen(settings) && (
+          <Typography variant="body2">
+            Keys: {keysBound(settings) ? 'set' : 'not set'}
+          </Typography>
+        )}
+      </Stack>
+    </DialogContent>
+  );
+};
+
+const keysTyped = (keys: TypedKeys) =>
+  keys.accessKeyId !== '' || keys.secretAccessKey !== '';
+
+/** Whether the form shows a field, so a refusal naming a hidden one goes above the form instead. */
+const fieldShown = (
+  field: BackupField,
+  form: StorageForm,
+  keyInputs: boolean
+): boolean => {
+  switch (field) {
+    case 's3.endpoint':
+      return form.type === 's3_compatible';
+    case 's3.region':
+    case 's3.bucket':
+    case 'credential_source':
+      return form.type !== 'filesystem';
+    case 'filesystem.path':
+      return form.type === 'filesystem';
+    case 'access_key_id':
+    case 'secret_access_key':
+      return keyInputs;
+    default:
+      return true;
+  }
+};
+
+/** An admin's view of the cluster's backup switch and storage, an editor when they can mutate. */
+const AdminBackupSettings = ({
+  clusterId,
+  settings: read,
+  backupOwner,
+  canMutate,
+  onClose,
+}: {
+  clusterId: string;
+  settings: OmSetting[];
+  backupOwner: string | undefined;
+  canMutate: boolean;
+  onClose: () => void;
+}) => {
+  const updateSettings = useUpdateSettings();
+  const updateStorage = useUpdateBackupStorage();
+  // Saved values stand in for the read until its refetch lands.
+  const [justSaved, setJustSaved] = useState<{
+    over: OmSetting[];
+    written: OmSetting[];
+  } | null>(null);
+  const settings =
+    justSaved?.over === read ? overlaySettings(read, justSaved.written) : read;
+
+  const enabledSetting = findSetting(settings, BACKUP_ENABLED_KEY);
+  const resolvedEnabled = enabledSetting?.value === true;
+  const storageSetting = findSetting(settings, BACKUP_STORAGE_KEY);
+  const storageSet = isSettingSet(storageSetting);
+  const ownStorage = storageSet && storageSetting?.source === CLUSTER_SOURCE;
+  const stored = storageValue(storageSetting);
+  const keysOpen = typedKeysOpen(settings);
+  const pbmByOperations = backupOwner === BACKUP_OWNER_OPERATIONS;
+
+  const [enabledDraft, setEnabledDraft] = useState<boolean | null>(null);
+  const [overriding, setOverriding] = useState(false);
+  const [form, setForm] = useState<StorageForm>(() =>
+    ownStorage ? formFromStorage(stored) : EMPTY_STORAGE_FORM
+  );
+  const [keys, setKeys] = useState<TypedKeys>(NO_KEYS);
+  const [replacingKeys, setReplacingKeys] = useState(false);
+  const [errors, setErrors] = useState<BackupFieldErrors>({});
+  const [saved, setSaved] = useState(false);
+
+  const editable =
+    canMutate && pbmByOperations && (ownStorage || !storageSet || overriding);
+  const keysHere = ownStorage && keysBound(settings);
+  const baseline = ownStorage ? formFromStorage(stored) : EMPTY_STORAGE_FORM;
+  const storageDirty =
+    editable &&
+    (overriding ||
+      keysTyped(keys) ||
+      JSON.stringify(storageInput(form)) !==
+        JSON.stringify(storageInput(baseline)));
+  const toggleDirty = enabledDraft !== null && enabledDraft !== resolvedEnabled;
+  const typedSource =
+    form.type !== 'filesystem' && form.credentialSource === 'pmm';
+  const keysWillBeDeleted = editable && keysHere && !typedSource;
+  const keysForOtherStorage =
+    keysOpen && keysHere && typedSource && keysTargetChanged(form, baseline);
+  const needKeys =
+    keysOpen &&
+    typedSource &&
+    (!keysHere || replacingKeys || keysForOtherStorage);
+  const keyInputs = editable && needKeys;
+  const busy = updateSettings.isPending || updateStorage.isPending;
+  // Keys typed for inputs that are gone would be hidden and dropped by the next Save.
+  const [keyInputsBefore, setKeyInputsBefore] = useState(keyInputs);
+  if (keyInputs !== keyInputsBefore) {
+    setKeyInputsBefore(keyInputs);
+    if (!keyInputs) {
+      setKeys(NO_KEYS);
+      setReplacingKeys(false);
+    }
+  }
+
+  const { on } = effectiveBackupEnabled(
+    settings.map((setting) =>
+      setting.key === BACKUP_ENABLED_KEY && enabledDraft !== null
+        ? { ...setting, value: enabledDraft }
+        : setting
+    )
+  );
+
+  const changed = () => {
+    setSaved(false);
+    setErrors({});
+    if (updateStorage.isError) {
+      updateStorage.reset();
+    }
+    if (updateSettings.isError) {
+      updateSettings.reset();
+    }
+  };
+
+  const keepWritten = (written: OmSetting[]) =>
+    setJustSaved((before) => ({
+      over: read,
+      written: [
+        ...(before?.over === read
+          ? before.written.filter(
+              (old) => !written.some((next) => next.key === old.key)
+            )
+          : []),
+        ...written,
+      ],
+    }));
+
+  const afterStorageSaved = (written: OmSetting[]) => {
+    keepWritten(written);
+    setKeys(NO_KEYS);
+    setReplacingKeys(false);
+    setOverriding(false);
+    updateStorage.reset();
+    setSaved(true);
+  };
+
+  const onSave = () => {
+    changed();
+    let request: OmUpdateBackupStorageRequest | null = null;
+    if (storageDirty) {
+      const found = {
+        ...validateStorageForm(form, { typedKeysOpen: keysOpen }),
+        ...(needKeys &&
+          validateCredentials(keys.accessKeyId, keys.secretAccessKey)),
+      };
+      if (Object.keys(found).length > 0) {
+        setErrors(found);
+        return;
+      }
+      request = {
+        cluster_id: clusterId,
+        storage: storageInput(form),
+        ...(needKeys && {
+          credentials: {
+            access_key_id: keys.accessKeyId,
+            secret_access_key: keys.secretAccessKey,
+          },
+        }),
+      };
+    }
+    if (toggleDirty) {
+      updateSettings.mutate(
+        {
+          cluster_id: clusterId,
+          values: { [BACKUP_ENABLED_KEY]: enabledDraft },
+        },
+        {
+          onSuccess: (written) => {
+            keepWritten(
+              written.filter((setting) => setting.key === BACKUP_ENABLED_KEY)
+            );
+            setEnabledDraft(null);
+            setSaved(true);
+          },
+        }
+      );
+    }
+    if (request) {
+      updateStorage.mutate(request, { onSuccess: afterStorageSaved });
+    }
+  };
+
+  const onRevert = () => {
+    changed();
+    updateStorage.mutate(
+      { cluster_id: clusterId, inherit_storage: true },
+      {
+        onSuccess: (written) => {
+          afterStorageSaved(written);
+          setForm(EMPTY_STORAGE_FORM);
+        },
+      }
+    );
+  };
+
+  const onOverride = () => {
+    changed();
+    setForm(formFromStorage(stored));
+    setKeys(NO_KEYS);
+    setOverriding(true);
+  };
+
+  const serverMessage = updateStorage.error?.message ?? '';
+  const namedField = serverMessage ? fieldOfServerError(serverMessage) : null;
+  const serverField =
+    namedField && editable && fieldShown(namedField, form, keyInputs)
+      ? namedField
+      : null;
+  const fieldErrors: BackupFieldErrors = serverField
+    ? { ...errors, [serverField]: serverMessage }
+    : errors;
+
+  let storageCaption: string;
+  if (!storageSet && !overriding) {
+    storageCaption = 'Storage: not set';
+  } else if (ownStorage) {
+    storageCaption = 'Set on this cluster';
+  } else if (overriding) {
+    storageCaption = 'Overriding for this cluster';
+  } else {
+    storageCaption = `Inherited from ${scopeName(storageSetting?.source)}`;
+  }
+
+  return (
+    <>
+      <DialogContent dividers>
+        <Stack spacing={2}>
+          <SwitchedOffBanner settings={settings} />
+          {updateSettings.isError && (
+            <OmError
+              placement="item"
+              title="Could not change backup for this cluster"
+              messages={updateSettings.error.message}
+            />
+          )}
+          <Stack spacing={0.5}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={enabledDraft ?? resolvedEnabled}
+                  disabled={busy || !canMutate}
+                  onChange={(event) => {
+                    changed();
+                    setEnabledDraft(event.target.checked);
+                  }}
+                />
+              }
+              label="Back up this cluster"
+            />
+            <Typography variant="caption" color="text.secondary">
+              {enabledDraft === null &&
+              enabledSetting?.source !== CLUSTER_SOURCE
+                ? `Inherited from ${scopeName(enabledSetting?.source)}. `
+                : ''}
+              Backup for this cluster: {on ? 'On' : 'Off'}
+            </Typography>
+          </Stack>
+
+          <Typography variant="subtitle2">Storage</Typography>
+          {!pbmByOperations && (
+            <Alert severity="info">Install PBM to choose its storage.</Alert>
+          )}
+          <Typography variant="body2" data-testid="om-backup-storage-caption">
+            {storageCaption}
+          </Typography>
+          {serverMessage && !serverField && (
+            <OmError
+              placement="item"
+              title="Could not save the storage"
+              messages={serverMessage}
+            />
+          )}
+          {(editable || storageSet) && (
+            <BackupStorageForm
+              form={editable ? form : formFromStorage(stored)}
+              onChange={(next) => {
+                changed();
+                setForm(next);
+              }}
+              errors={editable ? fieldErrors : {}}
+              disabled={!editable || busy}
+              typedKeysOpen={keysOpen}
+              keys={keys}
+              onKeysChange={(next) => {
+                changed();
+                setKeys(next);
+              }}
+              keysSet={editable ? keysHere : keysBound(settings)}
+              keyInputs={keyInputs}
+              keysForOtherStorage={editable && keysForOtherStorage}
+              onReplaceKeys={() => setReplacingKeys(true)}
+              keysWillBeDeleted={keysWillBeDeleted}
+            />
+          )}
+          {saved &&
+            !busy &&
+            !updateStorage.isError &&
+            !updateSettings.isError && <Alert severity="success">Saved.</Alert>}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        {canMutate && pbmByOperations && ownStorage && (
+          <Button color="inherit" disabled={busy} onClick={onRevert}>
+            Revert to inherited
+          </Button>
+        )}
+        {canMutate &&
+          pbmByOperations &&
+          storageSet &&
+          !ownStorage &&
+          !overriding && (
+            <Button disabled={busy} onClick={onOverride}>
+              Override for this cluster
+            </Button>
+          )}
+        {overriding && (
+          <Button
+            color="inherit"
+            disabled={busy}
+            onClick={() => {
+              changed();
+              setOverriding(false);
+              setKeys(NO_KEYS);
+            }}
+          >
+            Keep inherited
+          </Button>
+        )}
+        <Button onClick={onClose} disabled={busy}>
+          Close
+        </Button>
+        {canMutate && (
+          <Button
+            variant="contained"
+            disabled={busy || (!storageDirty && !toggleDirty)}
+            onClick={onSave}
+            startIcon={
+              busy ? <CircularProgress size={16} color="inherit" /> : undefined
+            }
+          >
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+        )}
+      </DialogActions>
+    </>
+  );
+};
