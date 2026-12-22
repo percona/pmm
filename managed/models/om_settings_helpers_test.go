@@ -495,3 +495,111 @@ func (v secretValue) SecretPayload() (json.RawMessage, error) {
 func (secretValue) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, "***") }
 
 func (secretValue) MarshalJSON() ([]byte, error) { return nil, errors.New("a secret does not marshal") }
+
+func TestFindOmSettingSecretRefusesOtherRows(t *testing.T) {
+	db := omTestDB(t)
+	reg := settingsRegistry(t)
+	write := func(target models.OmSettingTarget, tok string) string {
+		t.Helper()
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, target, nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"` + tok + `"`)}))
+		id, err := models.OmScopeSecretID(db.Querier, target, "api_token")
+		require.NoError(t, err)
+		require.NotEmpty(t, id)
+		return id
+	}
+	// refused asserts a cluster scope neither reads id nor reports its key set when the stored reference names it.
+	refused := func(t *testing.T, clusterID, id string) {
+		t.Helper()
+		target := models.ClusterSettingTarget(clusterID)
+		_, err := models.FindOmSettingSecret(db.Querier, target, "api_token", id)
+		require.EqualError(t, err, "secret "+id+" is not the api_token setting of this scope")
+		_, err = db.Exec("UPDATE om_settings SET value = $1 WHERE key = 'api_token' AND cluster_id = $2", `{"secret_id":"`+id+`"}`, clusterID)
+		require.NoError(t, err)
+		assert.False(t, effective(mustGet(t, db.Querier, reg, target), "api_token").IsSet, "a foreign reference reads unset")
+		scopeID, err := models.OmScopeSecretID(db.Querier, target, "api_token")
+		require.NoError(t, err)
+		assert.Empty(t, scopeID)
+	}
+
+	t.Run("the scope's own current row is read", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		target := models.ClusterSettingTarget(clusterID)
+		id := write(target, "tok-own")
+		secret, err := models.FindOmSettingSecret(db.Querier, target, "api_token", id)
+		require.NoError(t, err)
+		assert.JSONEq(t, `"tok-own"`, secret.Payload.Reveal())
+		assert.True(t, effective(mustGet(t, db.Querier, reg, target), "api_token").IsSet)
+	})
+
+	t.Run("a row that is not a current scope-level setting secret is refused", func(t *testing.T) {
+		for name, row := range map[string]func(clusterID, rsID, opID string) string{
+			"another purpose": func(clusterID, _, _ string) string {
+				return "INSERT INTO om_secrets (id, purpose, cluster_id, generation, payload, created_at) " +
+					"VALUES ($1, 'pbm_user', '" + clusterID + "', 'current', 'payload', now())"
+			},
+			"another key": func(clusterID, _, _ string) string {
+				return "INSERT INTO om_secrets (id, purpose, discriminator, cluster_id, generation, payload, created_at) " +
+					"VALUES ($1, 'setting', 'other_key', '" + clusterID + "', 'current', 'payload', now())"
+			},
+			"operation-bound": func(clusterID, _, opID string) string {
+				return "INSERT INTO om_secrets (id, purpose, discriminator, cluster_id, operation_id, generation, payload, created_at) " +
+					"VALUES ($1, 'setting', 'api_token', '" + clusterID + "', '" + opID + "', 'pending', 'payload', now())"
+			},
+			"replica-set-bound": func(clusterID, rsID, _ string) string {
+				return "INSERT INTO om_secrets (id, purpose, discriminator, cluster_id, replica_set_ref, generation, payload, created_at) " +
+					"VALUES ($1, 'setting', 'api_token', '" + clusterID + "', '" + rsID + "', 'current', 'payload', now())"
+			},
+			"retired": func(clusterID, _, _ string) string {
+				return "INSERT INTO om_secrets (id, purpose, discriminator, cluster_id, generation, payload, created_at) " +
+					"VALUES ($1, 'setting', 'api_token', '" + clusterID + "', 'retired', 'payload', now())"
+			},
+			"owned": func(clusterID, _, _ string) string {
+				return "INSERT INTO om_secrets (id, purpose, discriminator, cluster_id, owner_kind, generation, payload, created_at) " +
+					"VALUES ($1, 'setting', 'api_token', '" + clusterID + "', 'pbm', 'current', 'payload', now())"
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				clusterID := newCluster(t, db.Querier)
+				rsID := newReplicaSet(t, db.Querier, clusterID, uuid.NewString())
+				opID := newOperation(t, db.Querier, &clusterID)
+				target := models.ClusterSettingTarget(clusterID)
+				write(target, "tok-"+name)
+				_, err := db.Exec("DELETE FROM om_secrets WHERE cluster_id = $1 AND purpose = 'setting'", clusterID)
+				require.NoError(t, err)
+				id := uuid.NewString()
+				_, err = db.Exec(row(clusterID, rsID, opID), id)
+				require.NoError(t, err)
+				refused(t, clusterID, id)
+			})
+		}
+	})
+
+	t.Run("another scope's row is refused", func(t *testing.T) {
+		p1, err := models.CreateOmProject(db.Querier, "Find P1", nil)
+		require.NoError(t, err)
+		p2, err := models.CreateOmProject(db.Querier, "Find P2", nil)
+		require.NoError(t, err)
+		require.NoError(t, reg.Register(models.OmSettingDef{Key: "project_token", Scopes: []models.OmSettingScope{models.OmSettingProject}, Secret: true}))
+		for _, p := range []*models.OmProject{p1, p2} {
+			require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.ProjectSettingTarget(p.ID), nil, "admin",
+				map[string]json.RawMessage{"project_token": json.RawMessage(`"tok"`)}))
+		}
+		p1ID, err := models.OmScopeSecretID(db.Querier, models.ProjectSettingTarget(p1.ID), "project_token")
+		require.NoError(t, err)
+		_, err = models.FindOmSettingSecret(db.Querier, models.ProjectSettingTarget(p2.ID), "project_token", p1ID)
+		require.EqualError(t, err, "secret "+p1ID+" is not the project_token setting of this scope")
+		_, err = models.FindOmSettingSecret(db.Querier, models.GlobalSettingTarget(), "project_token", p1ID)
+		require.EqualError(t, err, "secret "+p1ID+" is not the project_token setting of this scope")
+
+		_, err = db.Exec("UPDATE om_settings SET value = $1 WHERE key = 'project_token' AND project_id = $2", `{"secret_id":"`+p1ID+`"}`, p2.ID)
+		require.NoError(t, err)
+		assert.False(t, effective(mustGet(t, db.Querier, reg, models.ProjectSettingTarget(p2.ID)), "project_token").IsSet)
+	})
+
+	t.Run("an id that is no uuid or names no row is not found", func(t *testing.T) {
+		for _, id := range []string{"", "not-a-uuid", uuid.NewString()} {
+			_, err := models.FindOmSettingSecret(db.Querier, models.GlobalSettingTarget(), "api_token", id)
+			require.ErrorIs(t, err, models.ErrNotFound)
+		}
+	})
+}

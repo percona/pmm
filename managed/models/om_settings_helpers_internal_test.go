@@ -45,11 +45,14 @@ func TestOmSettingsHelpersFailOnDatabaseErrors(t *testing.T) {
 	err := deleteSettingSecret(q, ProjectSettingTarget("p1"), "api_token")
 	require.EqualError(t, err, "failed to delete setting secret: sql: database is closed")
 
-	_, err = settingSecretID(q, json.RawMessage(`{"secret_id":"0b9e6b52-5d1c-4a7e-9a59-2d4f0d6f7c11"}`))
+	_, err = settingSecretID(q, GlobalSettingTarget(), "api_token", json.RawMessage(`{"secret_id":"0b9e6b52-5d1c-4a7e-9a59-2d4f0d6f7c11"}`))
 	require.EqualError(t, err, "failed to read a setting secret: sql: database is closed")
 
 	_, err = DropOmSettingOverride(q, ClusterSettingTarget("c1"), "backup.storage.credentials")
 	require.EqualError(t, err, "failed to delete setting: sql: database is closed")
+
+	_, err = FindOmSettingSecret(q, GlobalSettingTarget(), "api_token", "0b9e6b52-5d1c-4a7e-9a59-2d4f0d6f7c11")
+	require.EqualError(t, err, "failed to select OM secret: sql: database is closed")
 
 	err = LockOmSettingScope(q, ProjectSettingTarget("p1"))
 	require.EqualError(t, err, "failed to lock the settings scope: sql: database is closed")

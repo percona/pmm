@@ -17,6 +17,7 @@ package om
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -49,13 +52,23 @@ const (
 	credentialSourcePMM     = "pmm"
 )
 
+// Why a cluster's backup storage cannot be used yet.
 const (
-	maxBackupStorageBytes  = 4096
-	maxFilesystemPathBytes = 1024
-	maxPathTemplateBytes   = 256
-	maxAccessKeyIDLen      = 128
-	maxSecretAccessKeyLen  = 256
-	redactedCredentials    = "***"
+	backupStorageNotSet     = "storage_not_set"
+	backupCredentialsNotSet = "credentials_not_set"
+	backupTypedKeysClosed   = "typed_keys_closed"
+	backupNotManaged        = "not_managed"
+	backupStorageInvalid    = "storage_invalid"
+)
+
+const (
+	defaultBackupPathTemplate = "{project_id}/{cluster_id}"
+	maxBackupStorageBytes     = 4096
+	maxFilesystemPathBytes    = 1024
+	maxPathTemplateBytes      = 256
+	maxAccessKeyIDLen         = 128
+	maxSecretAccessKeyLen     = 256
+	redactedCredentials       = "***"
 )
 
 var (
@@ -67,6 +80,12 @@ var (
 	errNotJSONObject   = errors.New("the value must be a JSON object")
 	errCredentialsJSON = errors.New("typed storage keys are never marshalled")
 )
+
+// errStoredKeysClosed refuses to read stored typed keys while typed keys are closed.
+var errStoredKeysClosed = errors.New("typed storage keys are closed")
+
+// errBackupStorageChanged refuses a resolution whose source scope changed while it was read.
+var errBackupStorageChanged = errors.New("the backup storage changed while it was read")
 
 // backupStorage is backup.storage's stored value.
 type backupStorage struct {
@@ -100,10 +119,21 @@ type backupStorageCredentials struct {
 	keys **storageKeys
 }
 
-// storageKeys are the typed storage keys themselves.
+// storageKeys are the typed storage keys themselves; they print as *** too.
 type storageKeys struct {
 	accessKeyID     string
 	secretAccessKey string
+}
+
+// String implements fmt.Stringer without the keys.
+func (storageKeys) String() string { return redactedCredentials }
+
+// GoString implements fmt.GoStringer without the keys.
+func (storageKeys) GoString() string { return redactedCredentials }
+
+// Format implements fmt.Formatter, so no verb prints the keys.
+func (storageKeys) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, redactedCredentials)
 }
 
 // newBackupStorageCredentials holds typed storage keys.
@@ -444,12 +474,167 @@ func (c backupStorageCredentials) validate() error {
 		return fmt.Errorf("access_key_id must be 1-%d printable ASCII characters without spaces", maxAccessKeyIDLen)
 	case k.secretAccessKey == "":
 		return errors.New("secret_access_key is required")
-	case utf8.RuneCountInString(k.secretAccessKey) > maxSecretAccessKeyLen || strings.IndexFunc(k.secretAccessKey, unicode.IsControl) >= 0:
-		return fmt.Errorf("secret_access_key must be 1-%d characters without control characters", maxSecretAccessKeyLen)
+	case len(k.secretAccessKey) > maxSecretAccessKeyLen || strings.IndexFunc(k.secretAccessKey, notSecretKeyChar) >= 0:
+		return fmt.Errorf("secret_access_key must be 1-%d printable ASCII characters without spaces, quotes or backslashes",
+			maxSecretAccessKeyLen)
 	}
 	return nil
 }
 
 func notPrintableASCII(r rune) bool {
 	return r <= ' ' || r > '~'
+}
+
+// notSecretKeyChar refuses what a secret access key may not hold, so its JSON form is the key as typed.
+func notSecretKeyChar(r rune) bool {
+	return notPrintableASCII(r) || r == '"' || r == '\\'
+}
+
+// readBackupStorageCredentials decodes the typed storage keys a secret id names at one scope while typed keys are
+// open; it is their only reader.
+func readBackupStorageCredentials(
+	q *reform.Querier, reg *models.OmSettingsRegistry, target models.OmSettingTarget, secretID string,
+) (backupStorageCredentials, error) {
+	if !typedKeysOpen(reg) {
+		return backupStorageCredentials{}, errStoredKeysClosed
+	}
+	secret, err := models.FindOmSettingSecret(q, target, backupCredentialsKey, secretID)
+	if err != nil {
+		return backupStorageCredentials{}, fmt.Errorf("failed to read the typed storage keys: %w", err)
+	}
+	var keys backupCredentialsPayload
+	err = decodeStrictObject(json.RawMessage(secret.Payload), &keys)
+	if err != nil {
+		return backupStorageCredentials{}, fmt.Errorf("the typed storage keys do not decode: %w", err)
+	}
+	creds := newBackupStorageCredentials(keys.AccessKeyID, keys.SecretAccessKey)
+	err = creds.validate()
+	if err != nil {
+		return backupStorageCredentials{}, fmt.Errorf("the stored typed storage keys are invalid: %w", err)
+	}
+	return creds, nil
+}
+
+// backupStorageResolution is a cluster's effective backup storage with the typed keys bound to it.
+type backupStorageResolution struct {
+	storage             backupStorage
+	scope               models.OmSettingSource
+	pathTemplate        string
+	credentialSource    string
+	credentialsTarget   models.OmSettingTarget
+	credentialsSecretID string
+	complete            bool
+	reason              string
+	// invalid names the field and rule a stored storage breaks, never a value.
+	invalid string
+}
+
+// resolveBackupStorage resolves a managed cluster's backup storage and its keys reference from one locked scope, so
+// keys typed for one storage never pair with another; call it in a transaction.
+func resolveBackupStorage(q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string) (backupStorageResolution, error) {
+	managed, err := clusterManaged(q, clusterID)
+	if err != nil {
+		return backupStorageResolution{}, err
+	}
+	if !managed {
+		return backupStorageResolution{reason: backupNotManaged}, nil
+	}
+	settings, err := models.GetOmSettings(q, reg, models.ClusterSettingTarget(clusterID))
+	if err != nil {
+		return backupStorageResolution{}, err
+	}
+	i := slices.IndexFunc(settings, func(s models.OmEffectiveSetting) bool { return s.Key == backupStorageKey })
+	if i < 0 || settings[i].Source == models.OmSettingSourceDefault || settings[i].Value == nil {
+		return backupStorageResolution{reason: backupStorageNotSet}, nil
+	}
+	return resolveAtSource(q, reg, clusterID, settings[i])
+}
+
+// resolveAtSource locks the scope a storage resolved from and reads the storage and its keys reference there in one
+// statement, refusing when the storage there differs from the one resolved.
+func resolveAtSource(
+	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, resolved models.OmEffectiveSetting,
+) (backupStorageResolution, error) {
+	target, ok, err := models.OmSourceTarget(q, clusterID, resolved.Source)
+	if err != nil {
+		return backupStorageResolution{}, err
+	}
+	if !ok {
+		return backupStorageResolution{}, errBackupStorageChanged
+	}
+	err = models.LockOmSettingScope(q, target)
+	if err != nil {
+		return backupStorageResolution{}, err
+	}
+	stored, err := models.OmStoredSettings(q, target)
+	if err != nil {
+		return backupStorageResolution{}, err
+	}
+	if !bytes.Equal(stored[backupStorageKey], resolved.Value) {
+		return backupStorageResolution{}, errBackupStorageChanged
+	}
+	return resolveStoredStorage(q, reg, resolved.Source, target, stored[backupStorageKey], stored[backupCredentialsKey])
+}
+
+// resolveStoredStorage checks a storage and its keys reference as one scope stores them, failing closed on a storage
+// that does not validate.
+func resolveStoredStorage(
+	q *reform.Querier, reg *models.OmSettingsRegistry, scope models.OmSettingSource, target models.OmSettingTarget,
+	rawStorage, rawKeys json.RawMessage,
+) (backupStorageResolution, error) {
+	storage, invalid := storedBackupStorage(rawStorage)
+	if invalid != "" {
+		return backupStorageResolution{reason: backupStorageInvalid, invalid: invalid}, nil
+	}
+	res := backupStorageResolution{
+		storage:          storage,
+		scope:            scope,
+		pathTemplate:     cmp.Or(storage.PathTemplate, defaultBackupPathTemplate),
+		credentialSource: storage.CredentialSource,
+		complete:         true,
+	}
+	if storage.CredentialSource != credentialSourcePMM {
+		return res, nil
+	}
+	if !typedKeysOpen(reg) {
+		res.complete, res.reason = false, backupTypedKeysClosed
+		return res, nil
+	}
+	res.credentialsTarget = target
+	var err error
+	res.credentialsSecretID, err = models.OmScopeSecretRef(q, target, backupCredentialsKey, rawKeys)
+	if err != nil {
+		return backupStorageResolution{}, err
+	}
+	if res.credentialsSecretID == "" {
+		res.complete, res.reason = false, backupCredentialsNotSet
+	}
+	return res, nil
+}
+
+// storedBackupStorage decodes and validates a stored storage, returning the field and rule it breaks, if any.
+func storedBackupStorage(raw json.RawMessage) (backupStorage, string) {
+	storage, err := decodeBackupStorage(raw)
+	if err == nil {
+		err = storage.validate(true)
+	}
+	if err != nil {
+		return backupStorage{}, err.Error()
+	}
+	return storage, ""
+}
+
+// clusterManaged reports whether a cluster is known, managed and not removed.
+func clusterManaged(q *reform.Querier, clusterID string) (bool, error) {
+	if !models.IsUUID(clusterID) {
+		return false, nil
+	}
+	var managed bool
+	err := q.QueryRow(
+		"SELECT EXISTS (SELECT 1 FROM om_clusters WHERE id = $1 AND status = $2 AND removed_at IS NULL)",
+		clusterID, models.OmClusterManaged).Scan(&managed)
+	if err != nil {
+		return false, fmt.Errorf("failed to read cluster %s: %w", clusterID, err)
+	}
+	return managed, nil
 }

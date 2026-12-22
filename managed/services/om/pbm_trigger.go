@@ -368,8 +368,7 @@ func pbmItemMembers(q *reform.Querier, clusterID string) (map[string]bool, error
 // operation does not apply to: only a managed replica set.
 func findPbmCluster(tx *reform.TX, clusterID string) (*models.OmCluster, error) {
 	notFound := status.Errorf(codes.NotFound, "managed cluster %s was not found", clusterID)
-	// A value the uuid column cannot parse fails the query with a raw input error.
-	if len(clusterID) != 36 || uuid.Validate(clusterID) != nil {
+	if !models.IsUUID(clusterID) {
 		return nil, notFound
 	}
 	row, err := tx.SelectOneFrom(models.OmClusterTable, "WHERE id = $1 FOR UPDATE", clusterID)

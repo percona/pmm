@@ -19,12 +19,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -173,6 +176,10 @@ func TestBackupCredentialsValidator(t *testing.T) {
 		{"newline in the secret", keys(exampleAccessKeyID, exampleSecretAccessKey+"\n"), "secret_access_key"},
 		{"NUL in the secret", keys(exampleAccessKeyID, exampleSecretAccessKey+"\x00"), "secret_access_key"},
 		{"long secret", keys(exampleAccessKeyID, strings.Repeat("s", 257)), "secret_access_key"},
+		{"a quote in the secret", keys(exampleAccessKeyID, `wJalr"EXAMPLEKEY`), "secret_access_key"},
+		{"a backslash in the secret", keys(exampleAccessKeyID, `wJalr\\EXAMPLEKEY`), "secret_access_key"},
+		{"a space in the secret", keys(exampleAccessKeyID, "wJalr EXAMPLEKEY"), "secret_access_key"},
+		{"a non-ASCII secret", keys(exampleAccessKeyID, "wJalréEXAMPLEKEY"), "secret_access_key"},
 		{"space in the access key", keys("AKIA IOSFODNN7EXAMPLE", exampleSecretAccessKey), "access_key_id"},
 		{"long access key", keys(strings.Repeat("A", 129), exampleSecretAccessKey), "access_key_id"},
 		{"not an object", quote(exampleSecretAccessKey), "JSON object"},
@@ -186,8 +193,10 @@ func TestBackupCredentialsValidator(t *testing.T) {
 			assert.NotContains(t, err.Error(), "IOSF")
 		})
 	}
-	assert.NoError(t, validateBackupCredentials(json.RawMessage(keys(exampleAccessKeyID, strings.Repeat("é", 256)))),
-		"the secret's limit counts characters")
+	require.NoError(t, validateBackupCredentials(json.RawMessage(keys(exampleAccessKeyID, strings.Repeat("a/+<>&", 42)+"aaaa"))),
+		"a 256-character secret of printable ASCII passes")
+	assert.EqualError(t, validateBackupCredentials(json.RawMessage(keys(exampleAccessKeyID, `wJalr"EXAMPLEKEY`))),
+		"secret_access_key must be 1-256 printable ASCII characters without spaces, quotes or backslashes")
 }
 
 func TestBackupBoolValidator(t *testing.T) {
@@ -370,6 +379,419 @@ func TestRegisterBackupSettings(t *testing.T) {
 	svc := &Service{l: logrus.WithField("test", t.Name()), settingsRegistry: models.NewOmSettingsRegistry()}
 	svc.WithBackupSettings(true).WithBackupSettings(true)
 	assert.True(t, typedKeysOpen(svc.settingsRegistry), "a second registration is logged, not fatal")
+}
+
+// projectCluster creates a project and a managed cluster in it.
+func projectCluster(t *testing.T, db *reform.DB) (string, string) {
+	t.Helper()
+	projectID := newProject(t, db)
+	clusterID := lockCluster(t, db.Querier)
+	_, err := db.Exec("UPDATE om_clusters SET project_id = $1 WHERE id = $2", projectID, clusterID)
+	require.NoError(t, err)
+	return projectID, clusterID
+}
+
+// applyBackupSettings writes values at one scope through ApplyOmSettingsChange, typed keys as a secret value.
+func applyBackupSettings(t *testing.T, db *reform.DB, reg *models.OmSettingsRegistry, target models.OmSettingTarget, values map[string]string) {
+	t.Helper()
+	change := models.OmSettingsChange{Values: make(map[string]json.RawMessage, len(values))}
+	for key, value := range values {
+		if key != backupCredentialsKey {
+			change.Values[key] = json.RawMessage(value)
+			continue
+		}
+		var keys backupCredentialsPayload
+		require.NoError(t, json.Unmarshal([]byte(value), &keys))
+		creds := newBackupStorageCredentials(keys.AccessKeyID, keys.SecretAccessKey)
+		change.Secrets = map[string]models.OmSecretValue{key: &creds}
+	}
+	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return models.ApplyOmSettingsChange(tx, reg, target, nil, "t", change)
+	}))
+}
+
+func TestResolveBackupStorage(t *testing.T) {
+	const (
+		pmmStorage  = `{"type":"s3_compatible","s3":{"endpoint":"https://minio.lab:9000","bucket":"pmm"},"credential_source":"pmm"}`
+		hostStorage = `{"type":"s3","s3":{"region":"us-east-1","bucket":"pmm"},"credential_source":"host","path_template":"backups/{cluster_id}"}`
+		fsStorage   = `{"type":"filesystem","filesystem":{"path":"/mnt/pbm"}}`
+	)
+	keys := func(id string) string {
+		return `{"access_key_id":"AKIA` + id + `","secret_access_key":"` + exampleSecretAccessKey + `"}`
+	}
+	svc := backupStorageService(t)
+	db, reg := svc.db, svc.settingsRegistry
+	secretAt := func(t *testing.T, where string, args ...any) string {
+		t.Helper()
+		var id string
+		require.NoError(t, db.QueryRow("SELECT value->>'secret_id' FROM om_settings WHERE key = 'backup.storage.credentials' AND "+where, args...).Scan(&id))
+		return id
+	}
+	fresh := func(t *testing.T) (string, string) {
+		t.Helper()
+		_, err := db.Exec("DELETE FROM om_settings")
+		require.NoError(t, err)
+		return projectCluster(t, db)
+	}
+
+	t.Run("storage and keys at the cluster", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{backupCredentialsKey: keys("GLOBAL")})
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("CLUSTER"),
+		})
+
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		assert.True(t, res.complete)
+		assert.Empty(t, res.reason)
+		assert.Equal(t, models.OmSettingSourceCluster, res.scope)
+		assert.Equal(t, storageTypeS3Compatible, res.storage.Type)
+		assert.Equal(t, defaultBackupPathTemplate, res.pathTemplate)
+		assert.Empty(t, res.storage.PathTemplate, "the default is applied, not stored")
+		assert.Equal(t, credentialSourcePMM, res.credentialSource)
+		assert.Equal(t, models.ClusterSettingTarget(clusterID), res.credentialsTarget)
+		assert.Equal(t, secretAt(t, "cluster_id = $1", clusterID), res.credentialsSecretID)
+
+		creds, err := readBackupStorageCredentials(db.Querier, reg, res.credentialsTarget, res.credentialsSecretID)
+		require.NoError(t, err)
+		assert.Equal(t, "AKIACLUSTER", creds.keyValues().accessKeyID)
+		assert.Equal(t, exampleSecretAccessKey, creds.keyValues().secretAccessKey)
+
+		globalID := secretAt(t, "cluster_id IS NULL AND project_id IS NULL")
+		_, err = readBackupStorageCredentials(db.Querier, reg, res.credentialsTarget, globalID)
+		require.EqualError(t, err, "failed to read the typed storage keys: secret "+globalID+
+			" is not the backup.storage.credentials setting of this scope")
+	})
+
+	t.Run("keys only at a wider scope than the storage", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{backupCredentialsKey: keys("GLOBAL")})
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{backupStorageKey: pmmStorage})
+
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		assert.False(t, res.complete)
+		assert.Equal(t, backupCredentialsNotSet, res.reason)
+		assert.Empty(t, res.credentialsSecretID, "keys typed for another storage never pair with this one")
+	})
+
+	t.Run("storage and keys at global", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("GLOBAL"),
+		})
+
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		assert.True(t, res.complete)
+		assert.Equal(t, models.OmSettingSourceGlobal, res.scope)
+		assert.Equal(t, secretAt(t, "cluster_id IS NULL AND project_id IS NULL"), res.credentialsSecretID)
+	})
+
+	t.Run("a host storage needs no keys", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{backupCredentialsKey: keys("GLOBAL")})
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{backupStorageKey: hostStorage})
+
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		assert.True(t, res.complete)
+		assert.Equal(t, credentialSourceHost, res.credentialSource)
+		assert.Empty(t, res.credentialsSecretID)
+		assert.Equal(t, "backups/{cluster_id}", res.pathTemplate)
+	})
+
+	t.Run("a cluster storage override drops the project's keys", func(t *testing.T) {
+		projectID, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.ProjectSettingTarget(projectID), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("PROJECT"),
+		})
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		assert.Equal(t, models.OmSettingSourceProject, res.scope)
+		assert.Equal(t, models.ProjectSettingTarget(projectID), res.credentialsTarget)
+		assert.Equal(t, secretAt(t, "project_id = $1", projectID), res.credentialsSecretID)
+
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{backupStorageKey: fsStorage})
+		res, err = resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		assert.True(t, res.complete)
+		assert.Equal(t, models.OmSettingSourceCluster, res.scope)
+		assert.Equal(t, storageTypeFilesystem, res.storage.Type)
+		assert.Empty(t, res.credentialsSecretID)
+	})
+
+	t.Run("nothing set", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		assert.False(t, res.complete)
+		assert.Equal(t, backupStorageNotSet, res.reason)
+	})
+
+	t.Run("a stored pmm storage while typed keys are closed", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("CLUSTER"),
+		})
+		closed := models.NewOmSettingsRegistry()
+		require.NoError(t, registerBackupSettings(closed, false))
+
+		res, err := resolveBackupStorage(db.Querier, closed, clusterID)
+		require.NoError(t, err)
+		assert.False(t, res.complete)
+		assert.Equal(t, backupTypedKeysClosed, res.reason)
+		assert.Empty(t, res.credentialsSecretID)
+	})
+
+	t.Run("reading keys that are gone fails without quoting them", func(t *testing.T) {
+		_, err := readBackupStorageCredentials(db.Querier, reg, models.GlobalSettingTarget(), uuid.NewString())
+		require.ErrorIs(t, err, models.ErrNotFound)
+		require.EqualError(t, err, "failed to read the typed storage keys: "+models.ErrNotFound.Error())
+	})
+
+	t.Run("a storage changed at its scope between the reads is refused", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("FIRST"),
+		})
+		resolved := storageSetting(t, db, reg, clusterID)
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{
+			backupStorageKey: hostStorage,
+		})
+
+		_, err := resolveAtSource(db.Querier, reg, clusterID, resolved)
+		require.ErrorIs(t, err, errBackupStorageChanged)
+	})
+
+	t.Run("a storage dropped from its scope between the reads is refused", func(t *testing.T) {
+		projectID, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.ProjectSettingTarget(projectID), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("PROJECT"),
+		})
+		resolved := storageSetting(t, db, reg, clusterID)
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return models.ApplyOmSettingsChange(tx, reg, models.ProjectSettingTarget(projectID), nil, "t",
+				models.OmSettingsChange{Removals: []string{backupStorageKey, backupCredentialsKey}})
+		}))
+
+		_, err := resolveAtSource(db.Querier, reg, clusterID, resolved)
+		require.ErrorIs(t, err, errBackupStorageChanged)
+	})
+
+	t.Run("keys typed again between the reads pair with the storage they were typed for", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("FIRST"),
+		})
+		resolved := storageSetting(t, db, reg, clusterID)
+		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{backupCredentialsKey: keys("SECOND")})
+
+		res, err := resolveAtSource(db.Querier, reg, clusterID, resolved)
+		require.NoError(t, err)
+		assert.True(t, res.complete)
+		assert.Equal(t, secretAt(t, "cluster_id IS NULL AND project_id IS NULL"), res.credentialsSecretID)
+		creds, err := readBackupStorageCredentials(db.Querier, reg, res.credentialsTarget, res.credentialsSecretID)
+		require.NoError(t, err)
+		assert.Equal(t, "AKIASECOND", creds.keyValues().accessKeyID, "the keys are the ones the scope holds now")
+	})
+
+	t.Run("a cluster that is not managed resolves no storage", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("GLOBAL"),
+		})
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		require.NoError(t, err)
+		require.True(t, res.complete, "the managed cluster resolves the global storage")
+
+		for name, update := range map[string]string{
+			"released": "UPDATE om_clusters SET status = 'monitored' WHERE id = $1",
+			"removed":  "UPDATE om_clusters SET status = 'removed', removed_at = now() WHERE id = $1",
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, other := projectCluster(t, db)
+				_, err := db.Exec(update, other)
+				require.NoError(t, err)
+				res, err := resolveBackupStorage(db.Querier, reg, other)
+				require.NoError(t, err)
+				assert.False(t, res.complete)
+				assert.Equal(t, backupNotManaged, res.reason)
+				assert.Empty(t, res.credentialsSecretID)
+			})
+		}
+		for _, unknown := range []string{uuid.NewString(), "not-a-uuid"} {
+			res, err := resolveBackupStorage(db.Querier, reg, unknown)
+			require.NoError(t, err)
+			assert.Equal(t, backupNotManaged, res.reason)
+			assert.Empty(t, res.credentialsSecretID)
+		}
+	})
+
+	t.Run("a stored storage that no longer validates fails closed", func(t *testing.T) {
+		_, clusterID := fresh(t)
+		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{
+			backupStorageKey: pmmStorage, backupCredentialsKey: keys("CLUSTER"),
+		})
+		for name, tc := range map[string]struct{ stored, invalid string }{
+			"user info in the endpoint": {
+				stored:  `{"type":"s3_compatible","s3":{"endpoint":"https://canary-user:canary-pass@minio.lab:9000","bucket":"pmm"},"credential_source":"pmm"}`,
+				invalid: "s3.endpoint must be an http or https URL with a host and an optional port, without user info, query, fragment or path",
+			},
+			"a control character": {
+				stored:  `{"type":"filesystem","filesystem":{"path":"/mnt/canary\u0007"}}`,
+				invalid: "filesystem.path must not contain control characters",
+			},
+			"an unknown field": {
+				stored:  `{"type":"filesystem","filesystem":{"path":"/mnt/pbm"},"canary":"x"}`,
+				invalid: "the value has an unknown field or a field of the wrong type",
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, err := db.Exec("UPDATE om_settings SET value = $1 WHERE key = $2 AND cluster_id = $3", tc.stored, backupStorageKey, clusterID)
+				require.NoError(t, err)
+				res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+				require.NoError(t, err)
+				assert.False(t, res.complete)
+				assert.Equal(t, backupStorageInvalid, res.reason)
+				assert.Equal(t, tc.invalid, res.invalid)
+				assert.NotContains(t, res.invalid, "canary")
+				assert.Empty(t, res.credentialsSecretID)
+			})
+		}
+	})
+}
+
+// storageSetting returns backup.storage as GetOmSettings resolves it for a cluster.
+func storageSetting(t *testing.T, db *reform.DB, reg *models.OmSettingsRegistry, clusterID string) models.OmEffectiveSetting {
+	t.Helper()
+	settings, err := models.GetOmSettings(db.Querier, reg, models.ClusterSettingTarget(clusterID))
+	require.NoError(t, err)
+	for _, setting := range settings {
+		if setting.Key == backupStorageKey {
+			return setting
+		}
+	}
+	require.FailNow(t, "backup.storage is not registered")
+	return models.OmEffectiveSetting{}
+}
+
+func TestReadBackupStorageCredentialsRefusals(t *testing.T) {
+	svc := backupStorageService(t)
+	db, reg := svc.db, svc.settingsRegistry
+	_, err := db.Exec("DELETE FROM om_settings")
+	require.NoError(t, err)
+	projectA, clusterID := projectCluster(t, db)
+	projectB := newProject(t, db)
+	keys := `{"access_key_id":"` + exampleAccessKeyID + `","secret_access_key":"` + exampleSecretAccessKey + `"}`
+	for _, target := range []models.OmSettingTarget{models.ProjectSettingTarget(projectA), models.ProjectSettingTarget(projectB)} {
+		applyBackupSettings(t, db, reg, target, map[string]string{backupCredentialsKey: keys})
+	}
+	applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{backupCredentialsKey: keys})
+	targetA := models.ProjectSettingTarget(projectA)
+	idA, err := models.OmScopeSecretID(db.Querier, targetA, backupCredentialsKey)
+	require.NoError(t, err)
+	clusterTarget := models.ClusterSettingTarget(clusterID)
+	clusterKeys, err := models.OmScopeSecretID(db.Querier, clusterTarget, backupCredentialsKey)
+	require.NoError(t, err)
+
+	t.Run("stored keys are not read while typed keys are closed", func(t *testing.T) {
+		closed := models.NewOmSettingsRegistry()
+		require.NoError(t, registerBackupSettings(closed, false))
+		creds, err := readBackupStorageCredentials(db.Querier, closed, targetA, idA)
+		require.ErrorIs(t, err, errStoredKeysClosed)
+		assert.Empty(t, creds.keyValues().accessKeyID, "nothing is decoded")
+
+		open, err := readBackupStorageCredentials(db.Querier, reg, targetA, idA)
+		require.NoError(t, err)
+		assert.Equal(t, exampleAccessKeyID, open.keyValues().accessKeyID, "the same row reads once typed keys are open")
+	})
+
+	t.Run("a stored payload that does not decode or validate is refused without quoting it", func(t *testing.T) {
+		for name, tc := range map[string]struct{ payload, err string }{
+			"corrupt": {
+				payload: `canary-not-json`,
+				err:     "the typed storage keys do not decode: the value must be a JSON object",
+			},
+			"an unknown field": {
+				payload: `{"access_key_id":"AKIACANARY","secret_access_key":"canary-secret","session_token":"canary-token"}`,
+				err:     "the typed storage keys do not decode: the value has an unknown field or a field of the wrong type",
+			},
+			"a control character": {
+				payload: `{"access_key_id":"AKIACANARY","secret_access_key":"canary\u0007secret"}`,
+				err: "the stored typed storage keys are invalid: secret_access_key must be 1-" + strconv.Itoa(maxSecretAccessKeyLen) +
+					" printable ASCII characters without spaces, quotes or backslashes",
+			},
+			"an empty access key id": {
+				payload: `{"access_key_id":"","secret_access_key":"canary-secret"}`,
+				err:     "the stored typed storage keys are invalid: access_key_id is required",
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				secret, err := models.FindOmSecretByID(db.Querier, idA)
+				require.NoError(t, err)
+				secret.Payload = models.OmSecretPayload(tc.payload)
+				require.NoError(t, db.Update(secret))
+
+				_, err = readBackupStorageCredentials(db.Querier, reg, targetA, idA)
+				require.EqualError(t, err, tc.err)
+				assert.NotContains(t, err.Error(), "canary")
+				assert.NotContains(t, err.Error(), "AKIA")
+			})
+		}
+	})
+
+	t.Run("a row that is not this scope's keys is refused", func(t *testing.T) {
+		replicaSet := &models.OmReplicaSet{
+			ID: uuid.NewString(), ClusterID: clusterID, Name: "rs0", ReplicaSetID: new(uuid.NewString()), Role: models.OmReplicaSetRolePlain,
+		}
+		require.NoError(t, db.Insert(replicaSet))
+		replicaSetID := replicaSet.ID
+		opID := lockOperation(t, db.Querier, clusterID)
+		foreign := map[string]*models.OmSecret{
+			"another purpose": {Purpose: pbmSecretPurpose, ClusterID: &clusterID, ReplicaSetRef: &replicaSetID, Generation: models.OmSecretCurrent},
+			"operation-bound": {
+				Purpose: "setting", Discriminator: new(backupCredentialsKey), ClusterID: &clusterID, OperationID: &opID,
+				Generation: models.OmSecretPending,
+			},
+			"replica-set-bound": {
+				Purpose: "setting", Discriminator: new(backupCredentialsKey), ClusterID: &clusterID, ReplicaSetRef: &replicaSetID,
+				Generation: models.OmSecretCurrent,
+			},
+		}
+		for name, secret := range foreign {
+			t.Run(name, func(t *testing.T) {
+				secret.Payload = models.OmSecretPayload(keys)
+				require.NoError(t, models.CreateOmSecret(db.Querier, secret))
+				_, err := readBackupStorageCredentials(db.Querier, reg, clusterTarget, secret.ID)
+				require.EqualError(t, err, "failed to read the typed storage keys: secret "+secret.ID+
+					" is not the backup.storage.credentials setting of this scope")
+			})
+		}
+
+		t.Run("another project's keys", func(t *testing.T) {
+			_, err := readBackupStorageCredentials(db.Querier, reg, models.ProjectSettingTarget(projectB), idA)
+			require.EqualError(t, err, "failed to read the typed storage keys: secret "+idA+
+				" is not the backup.storage.credentials setting of this scope")
+		})
+
+		creds, err := readBackupStorageCredentials(db.Querier, reg, clusterTarget, clusterKeys)
+		require.NoError(t, err)
+		assert.Equal(t, exampleSecretAccessKey, creds.keyValues().secretAccessKey, "the scope's own keys still read")
+	})
+}
+
+func TestStorageKeysNeverPrint(t *testing.T) {
+	keys := newBackupStorageCredentials(exampleAccessKeyID, exampleSecretAccessKey).keyValues()
+	for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x", "%d"} {
+		printed := fmt.Sprintf(verb, keys)
+		assert.NotContains(t, printed, exampleAccessKeyID, verb)
+		assert.NotContains(t, printed, exampleSecretAccessKey, verb)
+	}
+	assert.Equal(t, redactedCredentials, keys.String())
+	assert.Equal(t, redactedCredentials, keys.GoString())
+	assert.Equal(t, redactedCredentials, fmt.Sprint(&keys))
 }
 
 // quote returns s as a JSON string.
