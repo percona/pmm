@@ -29,6 +29,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## ✅ Fixed issues
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
+- [PMM-15784](https://perconadev.atlassian.net/browse/PMM-15784): Fixed an issue where the **Replicas** panel on the [PostgreSQL Replication Overview](../reference/dashboards/dashboard-postgresql-replication.md#replicas) dashboard showed **No Replicas Detected** when the primary had no writes for longer than the selected time range, although the replicas were still connected. The panel now lists every connected replica and shows `idle` in **Lag (seconds)** when there is no recent lag to report.
 - [PMM-15808](https://perconadev.atlassian.net/browse/PMM-15808): Fixed an issue where the **Backup history** panel on the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#backup-history) dashboard showed **Error transforming data** instead of **No data** when the selected cluster had no PBM backups. The panel now lists only finished backups, so a cluster whose first backup is still running also shows **No data**.
 
 ## 🔶 Known issues

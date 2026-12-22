@@ -20,7 +20,9 @@ Shows how many replica servers are currently connected and replicating from your
 Watch for drops in replica count - missing replicas reduce your high availability protection and may indicate network or configuration problems.
 
 ## Replicas
-Shows detailed information about each replica including client address, replication state, sync state, and current lag in seconds. 
+Shows detailed information about each connected replica including client address, replication state, sync state, and lag in seconds. The panel lists the same replicas that **Number of Replicas** counts.
+
+**Lag (seconds)** shows the highest flush lag in the selected time range. It shows `idle` when PostgreSQL reported no lag for the replica in that range, which happens when the replica has caught up and the primary has no new writes.
 
 Focus on replicas with high lag values or "streaming" state issues - these indicate replication problems that need immediate attention.
 
