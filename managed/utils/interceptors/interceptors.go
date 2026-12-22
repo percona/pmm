@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"runtime/pprof"
+	"strings"
 	"syscall"
 	"time"
 
@@ -98,8 +99,11 @@ func isUnavailable(err error) bool {
 	}
 
 	switch pqErr.Code {
-	case pqerror.AdminShutdown, pqerror.CrashShutdown, pqerror.CannotConnectNow:
+	case pqerror.AdminShutdown, pqerror.CrashShutdown, pqerror.CannotConnectNow, pqerror.ReadOnlySQLTransaction:
 		return true
+	case pqerror.FeatureNotSupported:
+		// a standby refuses a read-write transaction with this otherwise permanent code
+		return strings.Contains(pqErr.Message, "during recovery")
 	default:
 		return false
 	}
