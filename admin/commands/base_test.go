@@ -265,7 +265,7 @@ func TestReadFile(t *testing.T) {
 
 		filepath := "not-existed-file"
 		certificate, err := ReadFile(filepath)
-		require.EqualError(t, err, fmt.Sprintf("cannot load file in path %q: open not-existed-file: no such file or directory", filepath))
+		require.EqualError(t, err, fmt.Sprintf("cannot load file in path '%s': open not-existed-file: no such file or directory", filepath))
 		assert.Empty(t, certificate)
 	})
 
