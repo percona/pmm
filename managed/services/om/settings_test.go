@@ -175,3 +175,23 @@ func TestSettingsAdminRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(viewerOut), "bucket-canary")
 }
+
+func TestSettingsConvergingKey(t *testing.T) {
+	svc := settingsService(t)
+	ctx := t.Context()
+	require.NoError(t, svc.settingsRegistry.Register(models.OmSettingDef{
+		Key: "storage", Scopes: []models.OmSettingScope{models.OmSettingGlobal}, ConvergesOntoHosts: true,
+	}))
+
+	values, err := structpb.NewStruct(map[string]any{"storage": "x"})
+	require.NoError(t, err)
+	_, err = svc.UpdateSettings(ctx, &omv1.UpdateSettingsRequest{Values: values})
+	assert.Equal(t, status.Error(codes.InvalidArgument, "setting storage changes only through its operation"), err)
+	_, err = svc.DeleteSettingOverride(ctx, &omv1.DeleteSettingOverrideRequest{Key: "storage"})
+	assert.Equal(t, status.Error(codes.InvalidArgument, "setting storage changes only through its operation"), err)
+
+	got, err := svc.GetSettings(ctx, &omv1.GetSettingsRequest{})
+	require.NoError(t, err)
+	assert.True(t, findSetting(got.GetSettings(), "storage").GetConvergesOntoHosts())
+	assert.False(t, findSetting(got.GetSettings(), "retention_days").GetConvergesOntoHosts())
+}

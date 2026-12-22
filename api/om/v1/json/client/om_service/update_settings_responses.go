@@ -596,6 +596,9 @@ type UpdateSettingsOKBodySettingsItems0 struct {
 
 	// Whether the value is returned only by GetAdminSettings; GetSettings omits it.
 	AdminOnly bool `json:"admin_only,omitempty"`
+
+	// Whether the setting changes only through its operation, never through UpdateSettings or DeleteSettingOverride.
+	ConvergesOntoHosts bool `json:"converges_onto_hosts,omitempty"`
 }
 
 // Validate validates this update settings OK body settings items0

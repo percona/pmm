@@ -35056,6 +35056,11 @@
                         "description": "Whether the value is returned only by GetAdminSettings; GetSettings omits it.",
                         "type": "boolean",
                         "x-order": 7
+                      },
+                      "converges_onto_hosts": {
+                        "description": "Whether the setting changes only through its operation, never through UpdateSettings or DeleteSettingOverride.",
+                        "type": "boolean",
+                        "x-order": 8
                       }
                     }
                   },
@@ -41991,6 +41996,11 @@
                         "description": "Whether the value is returned only by GetAdminSettings; GetSettings omits it.",
                         "type": "boolean",
                         "x-order": 7
+                      },
+                      "converges_onto_hosts": {
+                        "description": "Whether the setting changes only through its operation, never through UpdateSettings or DeleteSettingOverride.",
+                        "type": "boolean",
+                        "x-order": 8
                       }
                     }
                   },
@@ -42130,6 +42140,11 @@
                         "description": "Whether the value is returned only by GetAdminSettings; GetSettings omits it.",
                         "type": "boolean",
                         "x-order": 7
+                      },
+                      "converges_onto_hosts": {
+                        "description": "Whether the setting changes only through its operation, never through UpdateSettings or DeleteSettingOverride.",
+                        "type": "boolean",
+                        "x-order": 8
                       }
                     }
                   },

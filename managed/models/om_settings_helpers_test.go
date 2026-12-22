@@ -319,3 +319,106 @@ func TestOmSettingsProjectSecret(t *testing.T) {
 	assert.Equal(t, models.OmSettingSourceProject, got.Source)
 	assert.Nil(t, got.Value)
 }
+
+func TestOmSettingsConvergingKeys(t *testing.T) {
+	db := omTestDB(t)
+	reg := settingsRegistry(t)
+	scopes := []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingCluster}
+	require.NoError(t, reg.Register(models.OmSettingDef{Key: "storage", Scopes: scopes, ConvergesOntoHosts: true, Validate: intValidate}))
+	require.NoError(t, reg.Register(models.OmSettingDef{Key: "storage_keys", Scopes: scopes, ConvergesOntoHosts: true, Secret: true}))
+	clusterID := newCluster(t, db.Querier)
+	target := models.ClusterSettingTarget(clusterID)
+	apply := func(values map[string]json.RawMessage, removals ...string) error {
+		return db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return models.ApplyOmSettingsChange(tx, reg, target, nil, "admin", values, removals)
+		})
+	}
+	lastParams := func(t *testing.T) map[string]any {
+		t.Helper()
+		var raw []byte
+		require.NoError(t, db.QueryRow("SELECT params FROM om_operations WHERE kind = 'settings_change' ORDER BY created_at DESC, id LIMIT 1").Scan(&raw))
+		var params map[string]any
+		require.NoError(t, json.Unmarshal(raw, &params))
+		return params
+	}
+
+	t.Run("the generic writes refuse a marked key", func(t *testing.T) {
+		before := countOps(t, db.Querier)
+		err := models.UpdateOmSettings(t.Context(), db, reg, target, nil, "admin", map[string]json.RawMessage{
+			"retention_days": json.RawMessage(`3`), "storage": json.RawMessage(`1`),
+		})
+		require.EqualError(t, err, "setting storage changes only through its operation")
+		_, err = models.DeleteOmSettingOverride(t.Context(), db, reg, target, "admin", nil, "storage_keys")
+		require.EqualError(t, err, "setting storage_keys changes only through its operation")
+		assert.Equal(t, before, countOps(t, db.Querier))
+		assert.Equal(t, models.OmSettingSourceDefault, effective(mustGet(t, db.Querier, reg, target), "retention_days").Source)
+	})
+
+	t.Run("a change writes marked keys and records one settings_change", func(t *testing.T) {
+		before := countOps(t, db.Querier)
+		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`1`), "storage_keys": json.RawMessage(`"k1"`)}))
+		assert.Equal(t, before+1, countOps(t, db.Querier))
+		params := lastParams(t)
+		assert.Equal(t, "update", params["verb"])
+		assert.Equal(t, []any{"storage", "storage_keys"}, params["keys"])
+		assert.NotContains(t, params, "removed_keys")
+		settings := mustGet(t, db.Querier, reg, target)
+		assert.True(t, effective(settings, "storage").ConvergesOntoHosts)
+		assert.False(t, effective(settings, "retention_days").ConvergesOntoHosts)
+		assert.True(t, effective(settings, "storage_keys").IsSet)
+	})
+
+	t.Run("a change can set one key and remove another", func(t *testing.T) {
+		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`2`)}, "storage_keys"))
+		params := lastParams(t)
+		assert.Equal(t, "update", params["verb"])
+		assert.Equal(t, []any{"storage"}, params["keys"])
+		assert.Equal(t, []any{"storage_keys"}, params["removed_keys"])
+		var secrets int
+		require.NoError(t, db.QueryRow("SELECT count(*) FROM om_secrets WHERE cluster_id = $1", clusterID).Scan(&secrets))
+		assert.Equal(t, 0, secrets)
+		assert.False(t, effective(mustGet(t, db.Querier, reg, target), "storage_keys").IsSet)
+	})
+
+	t.Run("removals alone record a delete, and nothing to remove records nothing", func(t *testing.T) {
+		require.NoError(t, apply(nil, "storage"))
+		params := lastParams(t)
+		assert.Equal(t, "delete", params["verb"])
+		assert.Equal(t, []any{"storage"}, params["keys"])
+
+		before := countOps(t, db.Querier)
+		require.NoError(t, apply(nil, "storage", "storage_keys"))
+		assert.Equal(t, before, countOps(t, db.Querier))
+	})
+
+	t.Run("a value the scope already holds is skipped, and a sent secret is always written", func(t *testing.T) {
+		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`7`), "storage_keys": json.RawMessage(`"k7"`)}))
+		var firstSecret string
+		require.NoError(t, db.QueryRow("SELECT id FROM om_secrets WHERE cluster_id = $1", clusterID).Scan(&firstSecret))
+
+		before := countOps(t, db.Querier)
+		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(` 7 `)}))
+		assert.Equal(t, before, countOps(t, db.Querier), "an unchanged value records nothing")
+
+		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`7`), "storage_keys": json.RawMessage(`"k7"`)}))
+		assert.Equal(t, before+1, countOps(t, db.Querier))
+		assert.Equal(t, []any{"storage_keys"}, lastParams(t)["keys"], "only the secret is written")
+		var secretID string
+		require.NoError(t, db.QueryRow("SELECT id FROM om_secrets WHERE cluster_id = $1", clusterID).Scan(&secretID))
+		assert.NotEqual(t, firstSecret, secretID)
+		require.NoError(t, apply(nil, "storage", "storage_keys"))
+	})
+
+	t.Run("a bad change is refused", func(t *testing.T) {
+		before := countOps(t, db.Querier)
+		require.EqualError(t, apply(nil), "invalid argument: at least one value or removal is required")
+		require.EqualError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`1`)}, "storage"),
+			"invalid argument: setting storage is both set and removed")
+		require.EqualError(t, apply(nil, "nope"), "settings: unknown key 'nope'")
+		require.Error(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`"x"`)}))
+		require.EqualError(t, apply(map[string]json.RawMessage{"telemetry": json.RawMessage(`false`)}),
+			"settings: key 'telemetry' cannot be set at scope cluster")
+		assert.Equal(t, before, countOps(t, db.Querier))
+		assert.Equal(t, models.OmSettingSourceDefault, effective(mustGet(t, db.Querier, reg, target), "storage").Source)
+	})
+}

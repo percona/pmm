@@ -21,7 +21,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
+	"reflect"
+	"slices"
 
 	"github.com/google/uuid"
 	"gopkg.in/reform.v1"
@@ -30,14 +31,15 @@ import (
 // OmEffectiveSetting is one key's resolved value for a scope. For a secret key Value is nil and
 // only IsSet and Source are meaningful, so the payload never leaves storage.
 type OmEffectiveSetting struct {
-	Key         string
-	Value       json.RawMessage
-	Source      OmSettingSource
-	HasOverride bool
-	Secret      bool
-	IsSet       bool
-	Description string
-	AdminRead   bool
+	Key                string
+	Value              json.RawMessage
+	Source             OmSettingSource
+	HasOverride        bool
+	Secret             bool
+	IsSet              bool
+	Description        string
+	AdminRead          bool
+	ConvergesOntoHosts bool
 }
 
 // OmSettingTarget selects the scope a settings read or write acts on; its fields are unexported so
@@ -98,7 +100,10 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 	out := make([]OmEffectiveSetting, 0, len(reg.defs))
 	for _, key := range reg.Keys() {
 		def, _ := reg.Def(key)
-		eff := OmEffectiveSetting{Key: key, Secret: def.Secret, Description: def.Description, AdminRead: def.AdminRead}
+		eff := OmEffectiveSetting{
+			Key: key, Secret: def.Secret, Description: def.Description, AdminRead: def.AdminRead,
+			ConvergesOntoHosts: def.ConvergesOntoHosts,
+		}
 		clusterVal, hasCluster := cluster[key]
 		projectVal, hasProject := project[key]
 		globalVal, hasGlobal := global[key]
@@ -204,34 +209,145 @@ func UpdateOmSettings(
 	if len(values) == 0 {
 		return NewInvalidArgumentError("at least one value is required")
 	}
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		_, err := reg.validateValue(key, target.scope, values[key])
+	keys, err := reg.validateValues(target.scope, values)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		err = refuseConvergingKey(reg, key)
 		if err != nil {
 			return err
 		}
-		keys = append(keys, key)
 	}
-	sort.Strings(keys)
 
 	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		for _, key := range keys {
-			def, _ := reg.Def(key)
-			stored := values[key]
-			if def.Secret {
-				ref, err := storeSettingSecret(tx.Querier, target, key, values[key])
-				if err != nil {
-					return err
-				}
-				stored = ref
-			}
-			err := upsertSetting(tx.Querier, target, key, stored, who)
+		err := writeSettingValues(tx.Querier, reg, target, who, keys, values)
+		if err != nil {
+			return err
+		}
+		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys, nil)
+	})
+}
+
+// ApplyOmSettingsChange sets the values the scope does not already hold, always writing a sent secret, and removes
+// overrides at one scope in the caller's transaction, recording one settings_change when a row changed.
+func ApplyOmSettingsChange(
+	tx *reform.TX, reg *OmSettingsRegistry, target OmSettingTarget, principal json.RawMessage, who string,
+	values map[string]json.RawMessage, removals []string,
+) error {
+	if len(values) == 0 && len(removals) == 0 {
+		return NewInvalidArgumentError("at least one value or removal is required")
+	}
+	keys, err := reg.validateValues(target.scope, values)
+	if err != nil {
+		return err
+	}
+	removals = slices.Sorted(slices.Values(removals))
+	removals = slices.Compact(removals)
+	for _, key := range removals {
+		_, ok := reg.Def(key)
+		if !ok {
+			return fmt.Errorf("settings: unknown key '%s'", key)
+		}
+		_, set := values[key]
+		if set {
+			return NewInvalidArgumentError("setting %s is both set and removed", key)
+		}
+	}
+
+	stored, err := settingRows(tx.Querier, target)
+	if err != nil {
+		return err
+	}
+	keys = slices.DeleteFunc(keys, func(key string) bool {
+		def, _ := reg.Def(key)
+		return !def.Secret && sameJSON(stored[key], values[key])
+	})
+	err = writeSettingValues(tx.Querier, reg, target, who, keys, values)
+	if err != nil {
+		return err
+	}
+	removed := make([]string, 0, len(removals))
+	for _, key := range removals {
+		ok, err := removeSettingOverride(tx.Querier, reg, target, key)
+		if err != nil {
+			return err
+		}
+		if ok {
+			removed = append(removed, key)
+		}
+	}
+	switch {
+	case len(keys) > 0:
+		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys, removed)
+	case len(removed) > 0:
+		return recordSettingsChange(tx.Querier, target, principal, who, "delete", removed, nil)
+	default:
+		return nil
+	}
+}
+
+// sameJSON reports whether a stored value holds the same JSON as a new one.
+func sameJSON(stored, value json.RawMessage) bool {
+	if stored == nil {
+		return false
+	}
+	var a, b any
+	if json.Unmarshal(stored, &a) != nil || json.Unmarshal(value, &b) != nil {
+		return false
+	}
+	return reflect.DeepEqual(a, b)
+}
+
+// refuseConvergingKey refuses a key that only its operation changes.
+func refuseConvergingKey(reg *OmSettingsRegistry, key string) error {
+	def, _ := reg.Def(key)
+	if def.ConvergesOntoHosts {
+		return fmt.Errorf("setting %s changes only through its operation", key)
+	}
+	return nil
+}
+
+// writeSettingValues stores validated values at one scope, a secret value encrypted by reference.
+func writeSettingValues(
+	q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, who string, keys []string, values map[string]json.RawMessage,
+) error {
+	for _, key := range keys {
+		def, _ := reg.Def(key)
+		stored := values[key]
+		if def.Secret {
+			ref, err := storeSettingSecret(q, target, key, values[key])
 			if err != nil {
 				return err
 			}
+			stored = ref
 		}
-		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys)
-	})
+		err := upsertSetting(q, target, key, stored, who)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// removeSettingOverride deletes one scope's override and its secret, reporting whether an override was there.
+func removeSettingOverride(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, key string) (bool, error) {
+	res, err := deleteSettingRow(q, target, key)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	def, _ := reg.Def(key)
+	if def.Secret {
+		err = deleteSettingSecret(q, target, key)
+		if err != nil {
+			return false, err
+		}
+	}
+	return n > 0, nil
 }
 
 // DeleteOmSettingOverride removes one scope's override. A delete of an absent override is a no-op
@@ -244,28 +360,18 @@ func DeleteOmSettingOverride(
 	if !ok {
 		return false, fmt.Errorf("settings: unknown key '%s'", key)
 	}
+	err := refuseConvergingKey(reg, key)
+	if err != nil {
+		return false, err
+	}
 	removed := false
-	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		res, err := deleteSettingRow(tx.Querier, target, key)
-		if err != nil {
+	err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		var err error
+		removed, err = removeSettingOverride(tx.Querier, reg, target, key)
+		if err != nil || !removed {
 			return err
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return nil
-		}
-		removed = true
-		def, _ := reg.Def(key)
-		if def.Secret {
-			err = deleteSettingSecret(tx.Querier, target, key)
-			if err != nil {
-				return err
-			}
-		}
-		return recordSettingsChange(tx.Querier, target, principal, who, "delete", []string{key})
+		return recordSettingsChange(tx.Querier, target, principal, who, "delete", []string{key}, nil)
 	})
 	return removed, err
 }
@@ -365,9 +471,14 @@ func deleteSettingRow(q *reform.Querier, target OmSettingTarget, key string) (sq
 }
 
 // recordSettingsChange writes one succeeded settings_change operation, with params holding the verb,
-// keys and scope and never a secret value.
-func recordSettingsChange(q *reform.Querier, target OmSettingTarget, principal json.RawMessage, who, verb string, keys []string) error {
+// keys, removed keys and scope and never a value.
+func recordSettingsChange(
+	q *reform.Querier, target OmSettingTarget, principal json.RawMessage, who, verb string, keys, removedKeys []string,
+) error {
 	paramsMap := map[string]any{"verb": verb, "keys": keys, "scope": target.scope}
+	if len(removedKeys) > 0 {
+		paramsMap["removed_keys"] = removedKeys
+	}
 	if target.projectID != nil {
 		paramsMap["project_id"] = *target.projectID
 	}

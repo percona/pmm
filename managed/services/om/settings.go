@@ -155,12 +155,13 @@ func omSettingsToProto(settings []models.OmEffectiveSetting, withAdminValues boo
 	for i := range settings {
 		eff := settings[i]
 		p := &omv1.OmSetting{
-			Key:         eff.Key,
-			Source:      sourceToProto(eff.Source),
-			HasOverride: eff.HasOverride,
-			Secret:      eff.Secret,
-			IsSet:       eff.IsSet,
-			AdminOnly:   eff.AdminRead,
+			Key:                eff.Key,
+			Source:             sourceToProto(eff.Source),
+			HasOverride:        eff.HasOverride,
+			Secret:             eff.Secret,
+			IsSet:              eff.IsSet,
+			AdminOnly:          eff.AdminRead,
+			ConvergesOntoHosts: eff.ConvergesOntoHosts,
 		}
 		if eff.Description != "" {
 			p.Description = &eff.Description

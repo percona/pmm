@@ -1619,6 +1619,8 @@ message OmSetting {
   optional string description = 7;
   // Whether the value is returned only by GetAdminSettings; GetSettings omits it.
   bool admin_only = 8;
+  // Whether the setting changes only through its operation, never through UpdateSettings or DeleteSettingOverride.
+  bool converges_onto_hosts = 9;
 }
 
 // GetSettingsRequest is the request for GetSettings.

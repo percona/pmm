@@ -54,6 +54,8 @@ type OmSettingDef struct {
 	Validate    func(json.RawMessage) error
 	// AdminRead keeps the value to admin reads; the viewer read reports only where it is set.
 	AdminRead bool
+	// ConvergesOntoHosts marks a key only its operation writes, through ApplyOmSettingsChange.
+	ConvergesOntoHosts bool
 }
 
 // AllowsScope reports whether a value for this key may be set at the given scope.
@@ -109,6 +111,22 @@ func (r *OmSettingsRegistry) Keys() []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+// validateValues checks a batch of values and returns its keys, sorted.
+func (r *OmSettingsRegistry) validateValues(scope OmSettingScope, values map[string]json.RawMessage) ([]string, error) {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		_, err := r.validateValue(key, scope, values[key])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return keys, nil
 }
 
 // validateValue checks a key is known, the scope is allowed, and the value passes the key's

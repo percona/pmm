@@ -7735,9 +7735,11 @@ type OmSetting struct {
 	// The setting's documentation, where it has any.
 	Description *string `protobuf:"bytes,7,opt,name=description,proto3,oneof" json:"description,omitempty"`
 	// Whether the value is returned only by GetAdminSettings; GetSettings omits it.
-	AdminOnly     bool `protobuf:"varint,8,opt,name=admin_only,json=adminOnly,proto3" json:"admin_only,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AdminOnly bool `protobuf:"varint,8,opt,name=admin_only,json=adminOnly,proto3" json:"admin_only,omitempty"`
+	// Whether the setting changes only through its operation, never through UpdateSettings or DeleteSettingOverride.
+	ConvergesOntoHosts bool `protobuf:"varint,9,opt,name=converges_onto_hosts,json=convergesOntoHosts,proto3" json:"converges_onto_hosts,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *OmSetting) Reset() {
@@ -7822,6 +7824,13 @@ func (x *OmSetting) GetDescription() string {
 func (x *OmSetting) GetAdminOnly() bool {
 	if x != nil {
 		return x.AdminOnly
+	}
+	return false
+}
+
+func (x *OmSetting) GetConvergesOntoHosts() bool {
+	if x != nil {
+		return x.ConvergesOntoHosts
 	}
 	return false
 }
@@ -10473,7 +10482,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\bsettings\x18\x01 \x03(\v2\x17.om.v1.InventorySettingR\bsettings\"A\n" +
 	"$DeleteInventoryConfigOverrideRequest\x12\x19\n" +
 	"\x03key\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x03key\"'\n" +
-	"%DeleteInventoryConfigOverrideResponse\"\xa3\x02\n" +
+	"%DeleteInventoryConfigOverrideResponse\"\xd5\x02\n" +
 	"\tOmSetting\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value\x12.\n" +
@@ -10483,7 +10492,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x06is_set\x18\x06 \x01(\bR\x05isSet\x12%\n" +
 	"\vdescription\x18\a \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"admin_only\x18\b \x01(\bR\tadminOnlyB\x0e\n" +
+	"admin_only\x18\b \x01(\bR\tadminOnly\x120\n" +
+	"\x14converges_onto_hosts\x18\t \x01(\bR\x12convergesOntoHostsB\x0e\n" +
 	"\f_description\"z\n" +
 	"\x12GetSettingsRequest\x12\"\n" +
 	"\n" +

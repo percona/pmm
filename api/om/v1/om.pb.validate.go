@@ -13117,6 +13117,8 @@ func (m *OmSetting) validate(all bool) error {
 
 	// no validation rules for AdminOnly
 
+	// no validation rules for ConvergesOntoHosts
+
 	if m.Description != nil {
 		// no validation rules for Description
 	}
