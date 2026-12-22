@@ -27,11 +27,23 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// uninstallOnEnterRunning moves the cluster to removing in the enter-running transaction; it is
-// idempotent, moving only a managed or monitored cluster.
+// uninstallOnEnterRunning refuses while backup-agent work or items remain, then restarts the deadline and moves the
+// cluster to removing; it is idempotent, moving only a managed or monitored cluster.
 func uninstallOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 	params := uninstallParamsOf(op)
-	_, err := tx.Exec(
+	err := refuseClusterPbmWork(tx, params.ClusterID)
+	if err != nil {
+		return err
+	}
+	err = refuseInstalledPbm(tx, params.ClusterID)
+	if err != nil {
+		return err
+	}
+	err = restartDeadline(tx, op.ID, uninstallDeadline)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(
 		"UPDATE om_clusters SET status = $1, updated_at = now() WHERE id = $2 AND status IN ($3, $4)",
 		models.OmClusterRemoving, params.ClusterID, models.OmClusterManaged, models.OmClusterMonitored)
 	return err

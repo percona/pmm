@@ -86,6 +86,9 @@ func (s *Service) ConfirmOperation(ctx context.Context, req *omv1.ConfirmOperati
 	}
 	outcome, err := startGate(ctx, s.db, op, models.OmOperationAwaitingConfirmation, req.GetVersion(), guard, kind, lockSubjects(kind.LockSet(op)), recheck)
 	if err != nil {
+		if _, ok := status.FromError(err); ok {
+			return nil, err
+		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if outcome != StartedRunning {

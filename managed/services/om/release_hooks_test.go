@@ -110,6 +110,15 @@ func runReleaseOnSucceeded(t *testing.T, db *reform.DB, op *models.OmOperation) 
 	}))
 }
 
+func TestReleaseOnEnterRunningCannotLockTheCluster(t *testing.T) {
+	tx, mock := mockTx(t)
+	failNext(mock, "SELECT 1 FROM om_clusters WHERE id = $1 FOR UPDATE")
+
+	err := releaseOnEnterRunning(tx, &models.OmOperation{ID: "op-1", Params: []byte(`{"cluster_id": "c-1"}`)})
+	require.Error(t, err)
+	assert.Equal(t, "failed to lock cluster c-1: connection reset", err.Error())
+}
+
 func TestReleaseOnSucceededTombstonesImportedCluster(t *testing.T) {
 	db := lockTestDB(t)
 	fixture := newManagedCluster(t, db, models.OmClusterImported)

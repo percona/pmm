@@ -17,6 +17,7 @@ package om
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
@@ -60,6 +61,51 @@ func TestTriggerReleaseSealsAManagedCluster(t *testing.T) {
 	assert.Equal(t, fixture.secretID, params.AutomationSecretID)
 	assert.Equal(t, fixture.itemID, params.AutomationItemID)
 	assert.Len(t, params.Members, 2, "both data-bearing members are sealed as drop-user targets")
+}
+
+func TestTriggerReleaseRefusesDuringPbmWork(t *testing.T) {
+	db := lockTestDB(t)
+	svc := releaseService(t, db)
+	fixture := newManagedCluster(t, db, models.OmClusterImported)
+	opID := insertPbmOperation(t, db, fixture.clusterID, pbmUninstallKind, models.OmOperationRunning)
+
+	_, err := svc.TriggerRelease(t.Context(), &omv1.TriggerReleaseRequest{ClusterId: fixture.clusterID})
+	require.Error(t, err)
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Equal(t, "cluster "+fixture.clusterID+" is busy with pbm.uninstall operation "+opID, status.Convert(err).Message())
+}
+
+func TestConfirmReleaseRefusesDuringPbmWork(t *testing.T) {
+	db := lockTestDB(t)
+	reg := NewOperationRegistry()
+	require.NoError(t, reg.Register(ReleaseKind()))
+	svc := &Service{db: db, l: logrus.WithField("test", t.Name()), operationRegistry: reg}
+	fixture := newManagedCluster(t, db, models.OmClusterImported)
+	op := insertReleaseOp(t, db, models.OmClusterImported, fixture.clusterID)
+	digest := "sha256:reviewed"
+	_, err := db.Exec("UPDATE om_operations SET status = $1, report_digest = $2, deadline_at = now() - interval '1 hour' WHERE id = $3",
+		models.OmOperationAwaitingConfirmation, digest, op.ID)
+	require.NoError(t, err)
+	pbmOpID := insertPbmOperation(t, db, fixture.clusterID, pbmInstallKind, models.OmOperationChecking)
+
+	_, err = svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{OperationId: op.ID, Version: 1})
+	require.Error(t, err)
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Equal(t, "cluster "+fixture.clusterID+" is busy with pbm.install operation "+pbmOpID, status.Convert(err).Message())
+
+	stored, _, err := getOperation(db.Querier, op.ID)
+	require.NoError(t, err)
+	assert.Equal(t, models.OmOperationAwaitingConfirmation, stored.Status, "the release waits for a later confirm")
+	assert.Equal(t, 0, heldLocks(t, db, op.ID))
+
+	_, err = db.Exec("UPDATE om_operations SET status = $1 WHERE id = $2", models.OmOperationSucceeded, pbmOpID)
+	require.NoError(t, err)
+	resp, err := svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{OperationId: op.ID, Version: 1})
+	require.NoError(t, err)
+	assert.Equal(t, string(models.OmOperationRunning), resp.Operation.Status)
+	var deadline time.Time
+	require.NoError(t, db.QueryRow("SELECT deadline_at FROM om_operations WHERE id = $1", op.ID).Scan(&deadline))
+	assert.WithinDuration(t, time.Now().Add(releaseDeadline), deadline, time.Minute, "a late confirm gets the whole deadline")
 }
 
 func TestTriggerReleaseRefusesANonManagedCluster(t *testing.T) {

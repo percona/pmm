@@ -174,7 +174,12 @@ patching the driver. Each **must be idempotent** (recovery re-runs transactions)
 - **`OnEnterRunning`** runs inside the enter-running (start-gate) transaction, after the
   locks are taken, before any step. A create-kind writes its cluster/replica-set/member
   rows, the initial `pending` secrets and `planned` owned items here. The hook does **not**
-  acquire locks (the gate already did).
+  acquire locks (the gate already did). A hook that refuses the start returns a gRPC
+  `status` error: the transaction rolls back, and a confirm answers with that error.
+  Release and uninstall refuse here while backup-agent work is open on the cluster, and
+  uninstall also while PMM's backup-agent items are live on a managed cluster. Release,
+  uninstall and `pbm.uninstall` restart their deadline here, since a confirm can come long
+  after the trigger stamped it.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
   administrator-secret expiry cancel), `rolled_back`, `abandoned`, and a **non-resumable**

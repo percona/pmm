@@ -17,8 +17,10 @@ package om
 
 import (
 	"encoding/json"
+	"regexp"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
@@ -128,6 +130,121 @@ func TestTriggerUninstallRefusesLockedCluster(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 	assert.Contains(t, status.Convert(err).Message(), holder)
+}
+
+// insertPbmOperation records an open backup-agent operation on the cluster.
+func insertPbmOperation(t *testing.T, db *reform.DB, clusterID, kind string, st models.OmOperationStatus) string {
+	t.Helper()
+	id := uuid.New().String()
+	require.NoError(t, db.Insert(&models.OmOperation{
+		ID: id, Kind: kind, KindVersion: 1, ClusterID: &clusterID,
+		Status: st, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+	}))
+	return id
+}
+
+// insertPbmPackageItem records a live backup-agent package on the cluster.
+func insertPbmPackageItem(t *testing.T, db *reform.DB, clusterID string) {
+	t.Helper()
+	require.NoError(t, db.Insert(&models.OmOwnedItem{
+		ID: uuid.New().String(), ClusterID: clusterID, Kind: "package", NaturalKey: "percona-backup-mongodb",
+		Action: models.OmOwnedCreated, Purpose: pbmItemPurpose, State: models.OmOwnedPresent,
+		OnRelease: models.OmOnReleaseKeep, CreatedByOperation: lockOperation(t, db.Querier, clusterID),
+	}))
+}
+
+func TestTriggerUninstallRefusesPbmWork(t *testing.T) {
+	db := lockTestDB(t)
+	svc := uninstallService(t, db)
+	newCluster := func(t *testing.T) string {
+		t.Helper()
+		clusterID := lockCluster(t, db.Querier)
+		insertUninstallMarker(t, db, clusterID, "run-1")
+		return clusterID
+	}
+
+	t.Run("an open backup-agent operation", func(t *testing.T) {
+		clusterID := newCluster(t)
+		opID := insertPbmOperation(t, db, clusterID, pbmInstallKind, models.OmOperationAwaitingConfirmation)
+
+		_, err := svc.TriggerUninstall(t.Context(), &omv1.TriggerUninstallRequest{ClusterId: clusterID})
+		require.Error(t, err)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Equal(t, "cluster "+clusterID+" is busy with pbm.install operation "+opID, status.Convert(err).Message())
+	})
+
+	t.Run("a held backup lock", func(t *testing.T) {
+		clusterID := newCluster(t)
+		holder := lockOperation(t, db.Querier, clusterID)
+		require.NoError(t, acquireLocks(db.Querier, holder, []LockResource{{Kind: "pbm_op", ID: clusterID, Mode: models.OmLockExclusive}}))
+
+		_, err := svc.TriggerUninstall(t.Context(), &omv1.TriggerUninstallRequest{ClusterId: clusterID})
+		require.Error(t, err)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Equal(t, "cluster "+clusterID+" is busy with operation "+holder, status.Convert(err).Message())
+	})
+
+	t.Run("an installed backup agent", func(t *testing.T) {
+		clusterID := newCluster(t)
+		insertPbmPackageItem(t, db, clusterID)
+
+		_, err := svc.TriggerUninstall(t.Context(), &omv1.TriggerUninstallRequest{ClusterId: clusterID})
+		require.Error(t, err)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Equal(t, "PMM installed Percona Backup for MongoDB on cluster "+clusterID+"; uninstall PBM first",
+			status.Convert(err).Message())
+	})
+
+	t.Run("a released cluster whose backup agent was handed over", func(t *testing.T) {
+		clusterID := newManagedCluster(t, db, models.OmClusterInstalled).clusterID
+		insertUninstallMarker(t, db, clusterID, "run-1")
+		insertPbmPackageItem(t, db, clusterID)
+		_, err := db.Exec("UPDATE om_clusters SET status = $1 WHERE id = $2", models.OmClusterMonitored, clusterID)
+		require.NoError(t, err)
+
+		resp, err := svc.TriggerUninstall(t.Context(), &omv1.TriggerUninstallRequest{ClusterId: clusterID})
+		require.NoError(t, err, "UninstallPbm refuses a cluster that is no longer managed, so the uninstall goes ahead")
+		assert.NotEmpty(t, resp.OperationId)
+	})
+}
+
+func TestRefusePbmWorkReadErrors(t *testing.T) {
+	t.Run("the open operation read", func(t *testing.T) {
+		tx, mock := mockTx(t)
+		failNextQuery(mock, "FROM om_operations")
+
+		err := refusePbmWork(tx, "c-1")
+		assertStatus(t, err, codes.Internal, "failed to check for an open backup-agent operation: connection reset")
+	})
+
+	t.Run("the backup lock read", func(t *testing.T) {
+		tx, mock := mockTx(t)
+		mock.ExpectQuery(regexp.QuoteMeta("FROM om_operations")).WillReturnRows(sqlmock.NewRows([]string{"id", "kind"}))
+		failNextQuery(mock, "FROM om_locks")
+
+		err := refusePbmWork(tx, "c-1")
+		assertStatus(t, err, codes.Internal, "failed to check the cluster's backup lock: connection reset")
+	})
+}
+
+func TestRefuseInstalledPbmReadErrors(t *testing.T) {
+	t.Run("the cluster status read", func(t *testing.T) {
+		tx, mock := mockTx(t)
+		failNextQuery(mock, "SELECT status FROM om_clusters")
+
+		err := refuseInstalledPbm(tx, "c-1")
+		assertStatus(t, err, codes.Internal, "failed to read the status of cluster c-1: connection reset")
+	})
+
+	t.Run("the backup-agent items read", func(t *testing.T) {
+		tx, mock := mockTx(t)
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT status FROM om_clusters")).
+			WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow(string(models.OmClusterManaged)))
+		failNextQuery(mock, "FROM om_owned_items")
+
+		err := refuseInstalledPbm(tx, "c-1")
+		assertStatus(t, err, codes.Internal, "failed to count the backup agent's items: connection reset")
+	})
 }
 
 func TestTriggerUninstallSealsRemovalPlan(t *testing.T) {
