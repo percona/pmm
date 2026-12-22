@@ -51,7 +51,7 @@ jobs:
             --name pmm-server \
             --hostname pmm-server \
             --network default \
-            -p 443:8443 \
+            -p 127.0.0.1:443:8443 \
             -e AWS_ACCESS_KEY=${AWS_ACCESS_KEY:-} \
             -e AWS_SECRET_KEY=${AWS_SECRET_KEY:-} \
             -e PMM_RELEASE_PATH=/root/go/bin \
