@@ -71,11 +71,40 @@ describe('cluster queries', () => {
     const readCommands =
       '{__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"s1"}';
     expect(liveQueries(['s1'], []).reads).toBe(
-      `sum by (service_id) (rate(${readCommands}[5m]))`
+      `sum by (service_id) (rate((max by (__name__, service_id, replication_set, type) (${readCommands}))[5m:30s]))`
     );
     expect(workloadQueries(['s1']).reads).toBe(
-      `sum by (service_id) (rate(${readCommands}[1h]))`
+      `sum by (service_id) (rate((max by (__name__, service_id, replication_set, type) (${readCommands}))[1h:30s]))`
     );
+  });
+
+  it('merges a member’s series across a failover before taking any rate that adds series up', () => {
+    const { ops, asserts } = liveQueries(['s1'], []);
+    const {
+      writes,
+      examined,
+      returned,
+      transactions,
+      aborted,
+      writeConflicts,
+    } = workloadQueries(['s1']);
+    for (const expr of [ops, asserts]) {
+      expect(expr).toMatch(
+        /\(rate\(\(max by \(__name__, service_id, replication_set, type\) \(mongodb_\w+\{.*\}\)\)\[5m:30s\]\)\)$/
+      );
+    }
+    for (const expr of [
+      writes,
+      examined,
+      returned,
+      transactions,
+      aborted,
+      writeConflicts,
+    ]) {
+      expect(expr).toMatch(
+        /^sum\(rate\(\(max by \(__name__, service_id, replication_set, type\) \(mongodb_\w+\{.*\}\)\)\[1h:30s\]\)\)$/
+      );
+    }
   });
 
   it('leaves out the whole-cluster write latency for a sharded cluster, which reads it per member', () => {
@@ -323,10 +352,10 @@ describe('sharded queries', () => {
   it('counts each shard’s client commands over the last hour, not its own operations', () => {
     const { writes, reads } = shardedQueries(['s1']);
     expect(writes).toBe(
-      'sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(insert|update|delete|findAndModify|bulkWrite)_total",service_id=~"s1",cl_role="shardsvr"}[1h]))'
+      'sum by (replication_set) (rate((max by (__name__, service_id, replication_set, type) ({__name__=~"mongodb_ss_metrics_commands_(insert|update|delete|findAndModify|bulkWrite)_total",service_id=~"s1",cl_role="shardsvr"}))[1h:30s]))'
     );
     expect(reads).toBe(
-      'sum by (replication_set) (rate({__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"s1",cl_role="shardsvr"}[1h]))'
+      'sum by (replication_set) (rate((max by (__name__, service_id, replication_set, type) ({__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"s1",cl_role="shardsvr"}))[1h:30s]))'
     );
   });
 

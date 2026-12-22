@@ -52,13 +52,20 @@ export const anyOf = (values: string[]) =>
 const serviceScope = (serviceIds: string[]) =>
   `service_id=~"${anyOf(serviceIds)}"`;
 
-/** Commands received per second. Opcounters also count a member's own writes, and aggregations only on some versions. */
-const commandRate = (commands: string[], scope: string, window: string) =>
-  `rate({__name__=~"mongodb_ss_metrics_commands_(${anyOf(commands)})_total",${scope}}[${window}])`;
+/** Each command's counter. Opcounters also count a member's own writes, and aggregations only on some versions. */
+const commandCounters = (commands: string[], scope: string) =>
+  `{__name__=~"mongodb_ss_metrics_commands_(${anyOf(commands)})_total",${scope}}`;
+
+/**
+ * Each member's rate of the counters, merged across the rs_state series a failover splits:
+ * rate() gives each series its full rate, so adding them would count the member twice.
+ */
+const memberRate = (counters: string, window: string) =>
+  `rate((max by (__name__, service_id, replication_set, type) (${counters}))[${window}:30s])`;
 
 /** Each member's reads per second. */
 const readRate = (scope: string, window: string) =>
-  `sum by (service_id) (${commandRate(READ_COMMANDS, scope, window)})`;
+  `sum by (service_id) (${memberRate(commandCounters(READ_COMMANDS, scope), window)})`;
 
 type OpType = 'reads' | 'writes';
 
@@ -97,8 +104,8 @@ export const liveQueries = (
   const nodes = `node_id=~"${anyOf(nodeIds)}"`;
   return {
     reads: readRate(scope, '5m'),
-    ops: `sum by (service_id, type) (rate(mongodb_op_counters_total{${scope}}[5m]))`,
-    asserts: `sum by (service_id) (rate(mongodb_asserts_total{${scope},type=~"regular|user"}[5m]))`,
+    ops: `sum by (service_id, type) (${memberRate(`mongodb_op_counters_total{${scope}}`, '5m')})`,
+    asserts: `sum by (service_id) (${memberRate(`mongodb_asserts_total{${scope},type=~"regular|user"}`, '5m')})`,
     connections: `max by (service_id) (mongodb_connections{${scope},state="current"})`,
     diskUsed: `max by (service_id) (mongodb_dbstats_fsUsedSize{${scope}})`,
     diskTotal: `max by (service_id) (mongodb_dbstats_fsTotalSize{${scope}})`,
@@ -150,7 +157,7 @@ export const shardedSlowQueries = (serviceIds: string[]) => {
   const userData = `${shardPrimaries},database!~"${anyOf(SYSTEM_DATABASES)}"`;
   const routerConnections = `mongodb_connections{${scope},cl_role="mongos",state="current"}`;
   const shardRate = (commands: string[]) =>
-    `sum by (replication_set) (${commandRate(commands, shards, '1h')})`;
+    `sum by (replication_set) (${memberRate(commandCounters(commands, shards), '1h')})`;
   // Every member, since only the donor's counter moves, merged across the rs_state series a failover
   // splits: increase() can take a new series' first value as growth.
   const migrations = (outcome: 'Committed' | 'Aborted') =>
@@ -178,7 +185,7 @@ export const shardedWorkloadQueries = (
   const window = `${windowSeconds}s`;
   return {
     ...(routerIds.length > 0 && {
-      reads: `sum(${commandRate(READ_COMMANDS, routers, window)})`,
+      reads: `sum(rate(${commandCounters(READ_COMMANDS, routers)}[${window}]))`,
       writes: `sum(rate(mongodb_op_counters_total{${routers},type=~"${anyOf(WRITE_OPS)}"}[${window}]))`,
     }),
     ...(dataMemberIds.length > 0 && {
@@ -192,7 +199,7 @@ export const shardedWorkloadQueries = (
 export const workloadQueries = (serviceIds: string[]) => {
   const scope = serviceScope(serviceIds);
   const perSecond = (metric: string, filter = '') =>
-    `sum(rate(${metric}{${scope}${filter}}[1h]))`;
+    `sum(${memberRate(`${metric}{${scope}${filter}}`, '1h')})`;
   return {
     reads: readRate(scope, '1h'),
     writes: perSecond(
