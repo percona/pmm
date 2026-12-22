@@ -7,7 +7,7 @@ set -Eeuo pipefail
 RUN_JSON="${1:?usage: publish_report.sh <run.json>}"
 PAGES_BRANCH="${PAGES_BRANCH:-gh-pages}"
 PAGE_SRC="$(cd "$(dirname "$0")/../pages" && pwd)"
-SITE_SRC="$(cd "$(dirname "$0")/../.." && pwd)/pages"
+SITE_SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 LANDING_SRC="$SITE_SRC/index.html"
 TESTS_PAGE_SRC="$SITE_SRC/tests/index.html"
 MIGRATION_PAGE_SRC="$SITE_SRC/migration/index.html"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publish one performance run's report to the GitHub Pages site (gh-pages branch).
-# See README.md for usage and the credentials the push needs.
+# See testing/performance/README.md for usage and the credentials the push needs.
 set -Eeuo pipefail
 
 RUN_JSON="${1:?usage: publish_report.sh <run.json>}"
@@ -32,7 +32,7 @@ trap 'exit 143' TERM; trap 'exit 130' INT; trap 'exit 129' HUP
 git clone --quiet --depth 1 --branch "$PAGES_BRANCH" "$remote" "$wt"
 
 PAGE_SRC="$(cd "$(dirname "$0")/.." && pwd)/pages/index.html"
-SITE_CSS="$(cd "$(dirname "$0")/../.." && pwd)/pages/site.css"
+SITE_CSS="$(cd "$(dirname "$0")/../.." && pwd)/site.css"
 
 # Called from `if`, so set -e is off inside: every step returns its own failure.
 publish() {

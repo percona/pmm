@@ -429,7 +429,7 @@ jobs:
         id: test_results
         working-directory: pmm/testing/e2e
         run: |
-          script=../nightly/ci/compact_results.js
+          script=../pages/nightly/ci/compact_results.js
           [[ -f $script && -f output/results.json ]] || { echo "no results to keep"; exit 0; }
           node "$script" output/results.json "e2e ${{ env.PMM_TEST_FLAG }}" > test-results.json
           echo "name=test-results-$(date +%s%N)" >> "$GITHUB_OUTPUT"

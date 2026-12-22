@@ -347,7 +347,7 @@ jobs:
         continue-on-error: true
         run: |
           [[ -f output/results.json ]] || { echo "no results to keep"; exit 0; }
-          node ../nightly/ci/compact_results.js output/results.json "e2e ${{ env.PMM_TEST_FLAG }}" > test-results.json
+          node ../pages/nightly/ci/compact_results.js output/results.json "e2e ${{ env.PMM_TEST_FLAG }}" > test-results.json
           echo "name=test-results-$(date +%s%N)" >> "$GITHUB_OUTPUT"
 
       - name: Upload test results

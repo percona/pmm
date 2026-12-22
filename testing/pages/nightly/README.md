@@ -4,11 +4,11 @@ The Jenkins nightly orchestrator (`pmm/v3/pmm3-nightly-orchestrator.groovy` in
 Percona-Lab/jenkins-pipelines) publishes one report per build at the end of its
 `Report` stage, to the `gh-pages` branch under `nightly/`:
 
-- `nightly/index.html` — copied from `nightly/pages/index.html` on every publish.
+- `nightly/index.html` — copied from `pages/nightly/pages/index.html` on every publish.
 - `nightly/data/index.json` — every report, oldest first; rebuilt on each publish.
 - `nightly/reports/<run_id>.json` — one report per build (`run_id` is `jenkins-<build number>`).
 
-`nightly/ci/build_report.sh <results.json>` turns the orchestrator's `results` map into
+`pages/nightly/ci/build_report.sh <results.json>` turns the orchestrator's `results` map into
 a report. A lane that is a GitHub Actions run (`github nightly-test-suite`) is expanded
 into that run's jobs. Every job carries its `source` (`jenkins` or `github`) and one of
 these groups, which is the unit the page summarises and one Investigate button covers:
@@ -30,7 +30,7 @@ these groups, which is the unit the page summarises and one Investigate button c
 
 A lane or job no rule matches lands in `Other`; add a rule in `build_report.sh`
 (and the page's `GROUP_ORDER`) when the orchestrator gains a lane.
-`nightly/ci/publish_report.sh <report.json>` pushes it.
+`pages/nightly/ci/publish_report.sh <report.json>` pushes it.
 
 The page lists the builds; Details opens one build, one section per group and one row
 per job. A group with failures gets one Investigate in Claude button whose prompt
@@ -44,10 +44,10 @@ the existing report instead of replacing it.
 ```sh
 # Before investigating a group: others see "Being investigated by <login>" on it
 # for 12 hours, and the Investigate in Claude button asks before a second session starts.
-nightly/ci/claim.sh jenkins-123 "CLI Integration Compatibility" <login>
+pages/nightly/ci/claim.sh jenkins-123 "CLI Integration Compatibility" <login>
 
 # One finding per root cause, listing every group it explains. Drops that author's claim.
-nightly/ci/finding.sh jenkins-123 <login> "test bug" "one-line summary" \
+pages/nightly/ci/finding.sh jenkins-123 <login> "test bug" "one-line summary" \
   https://github.com/percona/pmm-qa/pull/1511 "CLI Integration Compatibility" "E2E Tests"
 ```
 
@@ -70,7 +70,7 @@ authenticated; in a session the git credentials of the checkout are used.
 ## Tests page and quarantine
 
 Every Playwright job in the GitHub suites uploads a `test-results-*` artifact
-(`nightly/ci/compact_results.js` over Playwright's JSON report). With `GH_TOKEN` set,
+(`pages/nightly/ci/compact_results.js` over Playwright's JSON report). With `GH_TOKEN` set,
 `build_report.sh` adds those results to the report as `tests`; `publish_report.sh` keeps
 them in `nightly/tests/<run_id>.json` for the last 30 runs (`HISTORY_RUNS`) and builds
 `nightly/data/tests.json`, which the Tests page (`pages/tests/index.html`, served at
@@ -92,4 +92,4 @@ ends in `-rc`, as the QA evidence for a release.
 `pages/index.html` is the site landing page; the nightly publisher writes it, `pages/site.css`,
 `pages/tests/` and `pages/migration/` to the `gh-pages` root. Every page links `site.css` for
 the palette, font and top bar: add a tab there and in each page's `<nav class="tabs">`. The performance dashboard lives under
-`performance/`, published by `performance/ci/publish_report.sh`.
+`performance/`, published by `pages/performance/ci/publish_report.sh`.

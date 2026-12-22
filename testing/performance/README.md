@@ -73,7 +73,7 @@ deviation chart, runs table with shared PMM snapshot links). Nothing in this rep
 the script yet. The report schema lives in that branch's `README.md`.
 
 ```bash
-performance/ci/publish_report.sh perf-report.json   # adds performance/reports/<run_id>.json, rebuilds performance/data/index.json, pushes
+pages/performance/ci/publish_report.sh perf-report.json   # adds performance/reports/<run_id>.json, rebuilds performance/data/index.json, pushes
 ```
 
 In CI the job needs `permissions: contents: write` and either `PAGES_REMOTE` set to an

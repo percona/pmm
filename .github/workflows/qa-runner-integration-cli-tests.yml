@@ -205,7 +205,7 @@ jobs:
         id: test_results
         working-directory: pmm/testing/cli
         run: |
-          script=../nightly/ci/compact_results.js
+          script=../pages/nightly/ci/compact_results.js
           [[ -f $script && -f output/results.json ]] || { echo "no results to keep"; exit 0; }
           node "$script" output/results.json "cli ${{ inputs.cli_tag }}" > test-results.json
           echo "name=test-results-$(date +%s%N)" >> "$GITHUB_OUTPUT"

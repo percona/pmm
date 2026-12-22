@@ -7,7 +7,7 @@ set -Eeuo pipefail
 REPORT="${1:?usage: publish_status.sh <report.json>}"
 PAGES_BRANCH="${PAGES_BRANCH:-gh-pages}"
 PAGE_SRC="$(cd "$(dirname "$0")/../pages" && pwd)/index.html"
-LANDING_SRC="$(cd "$(dirname "$0")/../.." && pwd)/pages/index.html"
+LANDING_SRC="$(cd "$(dirname "$0")/../.." && pwd)/index.html"
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 [ -s "$REPORT" ] || { echo "missing or empty: $REPORT" >&2; exit 1; }
 jq -e '(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) and (.updated | type == "string") and (.steps | type == "array")

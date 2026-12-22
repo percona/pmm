@@ -9,7 +9,7 @@ failed and where, and what is still missing, and finish a step by hand if the au
   `reports/` on each publish.
 - `reports/<version>.json` — one report per release, rewritten on every run of the release-orchestrator agent.
 
-Reports are published by `releases/ci/publish_status.sh <report.json>` on `main`, run by the pmm-ai
+Reports are published by `pages/releases/ci/publish_status.sh <report.json>` on `main`, run by the pmm-ai
 release-orchestrator agent. It clones `gh-pages`, copies the page and the landing page, writes the report, rebuilds
 `data/index.json`, and pushes, retrying when another publish wins the race. The commit message carries the counts
 (`release 3.12.0: 8 done, 1 failed, ...`), so `git log -- releases/reports/<version>.json` is the step history.
