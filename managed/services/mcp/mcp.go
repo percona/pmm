@@ -182,6 +182,9 @@ func New(params Params) (*Service, error) {
 		Version: version.Version,
 	}, &mcp.ServerOptions{
 		Instructions: Instructions,
+		// The tool list never changes. Advertising listChanged would let subscriptions/listen hold a request open,
+		// outside every limit and after the endpoint is switched off.
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: false}},
 	})
 	s.registerTools(server)
 

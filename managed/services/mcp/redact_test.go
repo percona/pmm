@@ -869,3 +869,20 @@ func TestMapActionErrorRedaction(t *testing.T) {
 
 	assert.Contains(t, mapActionError(syntax, false).Error(), "emea", "raw SQL on leaves the message verbatim")
 }
+
+// TestMaskMySQLPlanWarningQuotingValue covers a warning that quotes a value
+// without escaping it, so an apostrophe in the value breaks any quote pairing.
+// Captured on MySQL 8.0.46 and 8.4.13.
+func TestMaskMySQLPlanWarningQuotingValue(t *testing.T) {
+	t.Parallel()
+
+	got, ok := maskMySQLPlan(`{"warnings": [
+		{"Code": 1292, "Level": "Warning", "Message": "Truncated incorrect DOUBLE value: 'O'Brien secretword'"},
+		{"Code": 1292, "Level": "Warning", "Message": "Truncated incorrect DOUBLE value: '12x' hunter2token'"}
+	]}`)
+	require.True(t, ok)
+	for _, literal := range []string{"Brien", "secretword", "12x", "hunter2token"} {
+		assert.NotContains(t, got, literal)
+	}
+	assert.Contains(t, got, `"Code": 1292`)
+}

@@ -16,6 +16,8 @@
 package mcp
 
 import (
+	"context"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -646,4 +648,33 @@ func TestOriginCheck(t *testing.T) {
 			assert.Equal(t, tc.want, resp.StatusCode)
 		})
 	}
+}
+
+// TestSubscriptionsListenReturns checks that no request can hold a stream open: the tool list never changes.
+func TestSubscriptionsListenReturns(t *testing.T) {
+	t.Parallel()
+
+	s, err := New(Params{Enabled: func() bool { return true }})
+	require.NoError(t, err)
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	t.Cleanup(srv.CloseClientConnections)
+
+	const body = `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true},` +
+		`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",` +
+		`"io.modelcontextprotocol/clientInfo":{"name":"x","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+	req.Header.Set("Mcp-Method", "subscriptions/listen")
+
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer res.Body.Close()
+	_, err = io.ReadAll(res.Body)
+	require.NoError(t, err, "the stream stayed open")
 }

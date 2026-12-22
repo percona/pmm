@@ -494,7 +494,7 @@ func TestServiceHealthTool(t *testing.T) {
 		t.Parallel()
 
 		assert.ElementsMatch(t,
-			[]string{"service_id", "service_name", "engine", "window", "signals", "partial", "note", "pmm_url"},
+			[]string{"service_id", "service_name", "engine", "window", "node_name", "signals", "partial", "note", "pmm_url"},
 			jsonTags(reflect.TypeFor[healthResult]()))
 		assert.ElementsMatch(t,
 			[]string{"name", "unit", "source", "min", "avg", "max", "last", "last_at", "no_data", "error"},
@@ -774,7 +774,7 @@ func TestHealthSignalsPass(t *testing.T) {
 			}
 		}
 	}
-	assert.Equal(t, 31, count)
+	assert.Equal(t, 33, count)
 	assert.Len(t, healthSignals[engineNode], 6)
 	assert.Len(t, healthSignals, 4)
 }
@@ -1101,4 +1101,26 @@ func TestHealthRDSLatencyInSeconds(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 2, found)
+}
+
+// TestHealthCacheHitRatioIsOfTheWindow checks that the ratio is of rates, not of counters since the statistics reset.
+func TestHealthCacheHitRatioIsOfTheWindow(t *testing.T) {
+	t.Parallel()
+
+	i := slices.IndexFunc(healthSignals[enginePostgreSQL], func(s signal) bool { return s.Name == "cache_hit_ratio" })
+	require.GreaterOrEqual(t, i, 0)
+	query := healthSignals[enginePostgreSQL][i].Query
+	assert.Equal(t, strings.Count(query, "pg_stat_database_blks_"), strings.Count(query, "rate(pg_stat_database_blks_"), query)
+}
+
+func TestHealthMongoDBLatencyCoversReadsAndWrites(t *testing.T) {
+	t.Parallel()
+
+	var latency []string
+	for _, sig := range healthSignals[engineMongoDB] {
+		if strings.HasSuffix(sig.Name, "_latency") {
+			latency = append(latency, sig.Name)
+		}
+	}
+	assert.Equal(t, []string{"read_latency", "write_latency", "command_latency"}, latency)
 }

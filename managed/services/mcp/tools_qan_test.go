@@ -415,15 +415,16 @@ func TestTopQueriesTool(t *testing.T) {
 			args      map[string]any
 			serviceID string
 			lookups   int
+			labels    map[string][]string
 		}{
-			{map[string]any{}, "", 0},
-			{map[string]any{"service_id": "svc-9"}, "svc-9", 0},
-			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-2"}}}, "svc-2", 0},
-			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-1", "svc-2"}}}, "", 0},
-			{map[string]any{"service_name": "shop-mysql"}, "svc-1", 1},
-			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-postgres"}}}, "svc-2", 1},
-			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-mysql", "shop-postgres"}}}, "", 0},
-			{map[string]any{"service_name": "not-in-the-list"}, "", 1},
+			{map[string]any{}, "", 0, nil},
+			{map[string]any{"service_id": "svc-9"}, "svc-9", 0, nil},
+			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-2"}}}, "svc-2", 0, nil},
+			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-1", "svc-2"}}}, "", 0, map[string][]string{"service_id": {"svc-1", "svc-2"}}},
+			{map[string]any{"service_name": "shop-mysql"}, "svc-1", 1, nil},
+			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-postgres"}}}, "svc-2", 1, nil},
+			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-mysql", "shop-postgres"}}}, "", 0, map[string][]string{"service_name": {"shop-mysql", "shop-postgres"}}},
+			{map[string]any{"service_name": "not-in-the-list"}, "", 1, map[string][]string{"service_name": {"not-in-the-list"}}},
 		} {
 			fake := newFakePMM(t, qanRoutes())
 			session := connect(t, newQANService(t, fake, true))
@@ -434,6 +435,7 @@ func TestTopQueriesTool(t *testing.T) {
 			for _, row := range got.Rows {
 				assert.Equal(t, &queryRef{
 					QueryID: row.Dimension, ServiceID: tc.serviceID, PeriodFrom: testNow.Add(-2 * time.Hour), PeriodTo: testNow.Add(-time.Hour),
+					Labels: tc.labels,
 				}, row.QueryRef, "%v", tc.args)
 			}
 			assert.Equal(t, tc.lookups, listQueries(fake), "%v", tc.args)
@@ -465,11 +467,11 @@ func TestTopQueriesTool(t *testing.T) {
 		assert.Equal(t, []queryRow{
 			{
 				Rank: 11, Dimension: "app", Load: 0.4, Calls: 700, QueryTimeTotal: 120, QueryTimeAvg: 0.171,
-				Columns: map[string]float64{"rows_examined": 100, "full_scan": 12},
+				Columns: map[string]float64{"rows_examined": 100, "rows_examined_sum": 70000, "full_scan": 12},
 			},
 			{
 				Rank: 12, Dimension: "", Load: 0.1, Calls: 200, QueryTimeTotal: 30, QueryTimeAvg: 0.15,
-				Columns: map[string]float64{"rows_examined": 0, "full_scan": 0},
+				Columns: map[string]float64{"rows_examined": 0, "rows_examined_sum": 0, "full_scan": 0},
 			},
 		}, got.Rows, "avg columns carry the average, the others the sum; base columns are not repeated; no query_ref off queryid")
 		assert.Equal(t, page{Total: 14, Offset: 10, Limit: 2, Truncated: true}, got.Page)
@@ -1099,8 +1101,8 @@ func TestRenderRowPrintsRankedValue(t *testing.T) {
 			q := &reportQuery{groupBy: "username", orderBy: tc.orderBy, columns: []string{"shared_blk_read_time", "docs_examined"}}
 			r := q.row(row, 1, "", false)
 			line := topQueriesResult{GroupBy: q.groupBy, OrderBy: q.orderBy}.renderRow(r)
-			assert.Equal(t, map[string]float64{"shared_blk_read_time": 30, "docs_examined": 2000}, r.Columns,
-				"the catalogue's statistic, whatever the ranking")
+			assert.InDelta(t, 30, r.Columns["shared_blk_read_time"], 0, "the catalogue's statistic, whatever the ranking")
+			assert.InDelta(t, 2000, r.Columns["docs_examined"], 0, "the catalogue's statistic, whatever the ranking")
 			for _, w := range tc.want {
 				assert.Contains(t, line, w)
 			}
@@ -1736,4 +1738,61 @@ func TestRowAverageFromNestedCalls(t *testing.T) {
 	r := (&reportQuery{groupBy: "username", orderBy: "load"}).row(row, 1, "", false)
 	assert.InDelta(t, 4, r.Calls, 0)
 	assert.InDelta(t, 2, r.QueryTimeAvg, 0)
+}
+
+// TestQueryRefKeepsReportFilters checks that the query_ref of a filtered report
+// limits the follow-up tools to what the report counted.
+func TestQueryRefKeepsReportFilters(t *testing.T) {
+	t.Parallel()
+
+	fake := newFakePMM(t, qanRoutes())
+	session := connect(t, newQANService(t, fake, true))
+	top := structured[topQueriesResult](t, callTool(t, session, "pmm_top_queries", map[string]any{
+		"labels": map[string]any{"environment": []string{"prod"}},
+	}))
+	require.NotEmpty(t, top.Rows)
+	ref := top.Rows[0].QueryRef
+	require.NotNil(t, ref)
+	assert.Equal(t, map[string][]string{"environment": {"prod"}}, ref.Labels)
+
+	detail := structured[queryDetailResult](t, callTool(t, session, "pmm_query_detail", map[string]any{"query_ref": ref}))
+	assert.Equal(t, ref.Labels, detail.QueryRef.Labels)
+	for _, path := range []string{"/v1/qan:getMetrics", "/v1/qan/query:getExample"} {
+		requests := fake.requestsTo(path)
+		require.NotEmpty(t, requests)
+		assert.Contains(t, string(requests[len(requests)-1].body), `"key":"environment","value":["prod"]`, path)
+	}
+}
+
+func TestQueryRefLabelsAreChecked(t *testing.T) {
+	t.Parallel()
+
+	for _, labels := range []map[string][]string{
+		{"env'; DROP": {"prod"}},
+		{"environment": {}},
+		{"environment": {"a'b"}},
+		{"queryid": {"other"}},
+	} {
+		_, err := refFromInput(&queryRefInput{QueryID: "q", PeriodFrom: "now-1h", PeriodTo: "now", Labels: labels}, "", "", "", "", testNow)
+		assert.Error(t, err, "%v", labels)
+	}
+}
+
+// TestRankedColumnCarriesBothStatistics checks that the structured row holds the statistic QAN ranked by.
+func TestRankedColumnCarriesBothStatistics(t *testing.T) {
+	t.Parallel()
+
+	var row qanReportRow
+	err := json.Unmarshal([]byte(`{"dimension": "app", "metrics": {
+		"shared_blk_read_time": {"stats": {"sum": 30, "avg": 3}},
+		"rows_examined": {"stats": {"sum": 20000, "avg": 2000}}}}`), &row)
+	require.NoError(t, err)
+
+	for orderBy, want := range map[string]map[string]float64{
+		"-rows_examined":        {"rows_examined": 2000, "rows_examined_sum": 20000, "shared_blk_read_time": 30},
+		"-shared_blk_read_time": {"rows_examined": 2000, "shared_blk_read_time": 30, "shared_blk_read_time_avg": 3},
+	} {
+		q := &reportQuery{groupBy: "username", orderBy: orderBy, columns: []string{"shared_blk_read_time", "rows_examined"}}
+		assert.Equal(t, want, q.row(row, 1, "", false).Columns, orderBy)
+	}
 }

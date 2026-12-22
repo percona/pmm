@@ -164,7 +164,7 @@ func TestUntrustedFieldsMarked(t *testing.T) {
 		"pmm_catalog":        {},
 		"pmm_query_metrics":  {"series[].labels", "shared_labels"},
 		"pmm_list_metrics":   {"names[].name", "groups[].prefix", "labels", "values", "series"},
-		"pmm_service_health": {"service_name", "signals[].error.message"},
+		"pmm_service_health": {"service_name", "node_name", "signals[].error.message"},
 	}
 	tools := listedTools(t)
 	requireEntries(t, tools, slices.Collect(maps.Keys(untrusted)))

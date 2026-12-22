@@ -482,9 +482,13 @@ func maskMySQLValue(path []string, v any) any {
 	return v
 }
 
+// mysqlNameWarnings are the codes of MySQL messages that quote only identifiers: a reference resolved in an outer
+// SELECT (1276) and an index that a type or collation conversion rules out (1739).
+var mysqlNameWarnings = []json.Number{"1276", "1739"}
+
 // maskMySQLWarnings masks the SHOW WARNINGS rows pmm-agent appends to a plan, objects with Level, Code and Message.
-// The message of Note 1003 is the rewritten statement and is withheld, as is any message whose code is not a number
-// or not there; the other messages are masked. A row that is not an object is masked whole.
+// MySQL quotes values into its messages without escaping them, so quotes cannot be paired to mask them: a message is
+// masked only when its code is in mysqlNameWarnings, and withheld otherwise. A row that is not an object is masked whole.
 func maskMySQLWarnings(warnings any) any {
 	rows, ok := warnings.([]any)
 	switch {
@@ -503,7 +507,7 @@ func maskMySQLWarnings(warnings any) any {
 		for k, v := range fields {
 			switch {
 			case k == "Code" && code != "":
-			case k == "Message" && (code == "" || code == "1003"):
+			case k == "Message" && !slices.Contains(mysqlNameWarnings, code):
 				fields[k] = statementWithheld
 			default:
 				fields[k] = maskMySQLTree([]string{"warnings", k}, v)

@@ -488,6 +488,12 @@ func (w *exprWalk) rollup(re *metricsql.RollupExpr, p path) error {
 	// never shrinks as the step grows.
 	units := max(p.step, inner)
 	p.lookbehind = addCapped(p.lookbehind, durationOf(re.Offset, units))
+	// A window over a written subquery is read at each point it is evaluated at, as one over a selector is.
+	if re.ForSubquery() {
+		w.windows = append(w.windows, rollupWindow{
+			window: durationOf(re.Window, units), step: p.step, queryStep: p.queryStep, extent: p.extent, leadSteps: p.leadSteps,
+		})
+	}
 	// [range:] outside any subquery with a written step runs at the query's step, so it rises with that step.
 	inherited := re.InheritStep && p.queryStep
 	return w.subquery(re.Expr, durationOf(re.Window, units), inner, re.ForSubquery() && !inherited, inherited, p)

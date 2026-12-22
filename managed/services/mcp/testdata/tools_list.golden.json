@@ -410,6 +410,19 @@
           "additionalProperties": false,
           "description": "The query_ref of a pmm_top_queries or pmm_query_detail row; pass it alone, or pass queryid",
           "properties": {
+            "labels": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "description": "The report's filters; keep them as returned.",
+              "type": "object"
+            },
             "period_from": {
               "description": "Start of the window the query was seen in.",
               "type": "string"
@@ -474,6 +487,18 @@
           "additionalProperties": false,
           "description": "Identifies the query and the window it was read in.",
           "properties": {
+            "labels": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "period_from": {
               "type": "string"
             },
@@ -561,6 +586,19 @@
           "additionalProperties": false,
           "description": "The query_ref of a pmm_top_queries or pmm_query_detail row; pass it alone, or pass queryid",
           "properties": {
+            "labels": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "description": "The report's filters; keep them as returned.",
+              "type": "object"
+            },
             "period_from": {
               "description": "Start of the window the query was seen in.",
               "type": "string"
@@ -629,6 +667,18 @@
           "additionalProperties": false,
           "description": "Identifies the query and the window it was read in; set when the tables come from a query.",
           "properties": {
+            "labels": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "period_from": {
               "type": "string"
             },
@@ -1092,6 +1142,19 @@
           "additionalProperties": false,
           "description": "The query_ref of a pmm_top_queries or pmm_query_detail row; pass it alone, or pass queryid",
           "properties": {
+            "labels": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "description": "The report's filters; keep them as returned.",
+              "type": "object"
+            },
             "period_from": {
               "description": "Start of the window the query was seen in.",
               "type": "string"
@@ -1205,6 +1268,18 @@
           "additionalProperties": false,
           "description": "Identifies the query and the window it was read in.",
           "properties": {
+            "labels": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "period_from": {
               "type": "string"
             },
@@ -1517,6 +1592,10 @@
           "description": "mysql, postgresql or mongodb.",
           "type": "string"
         },
+        "node_name": {
+          "description": "Untrusted. Node of the node signals; not a remote database host.",
+          "type": "string"
+        },
         "note": {
           "description": "What no_data and null values can mean.",
           "type": "string"
@@ -1792,7 +1871,7 @@
                 "additionalProperties": {
                   "type": "number"
                 },
-                "description": "Requested columns by name: the per-call average for an avg column, else the sum.",
+                "description": "Average for avg columns, else sum; order_by column also as name_sum or name_avg.",
                 "type": "object"
               },
               "dimension": {
@@ -1811,6 +1890,18 @@
                 "additionalProperties": false,
                 "description": "Identifies the query and the window it was read in; on queryid rows.",
                 "properties": {
+                  "labels": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "type": "object"
+                  },
                   "period_from": {
                     "type": "string"
                   },

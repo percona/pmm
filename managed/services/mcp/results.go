@@ -17,7 +17,9 @@ package mcp
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -81,9 +83,18 @@ type queryRef struct {
 	ServiceID  string    `json:"service_id,omitempty"`
 	PeriodFrom time.Time `json:"period_from"`
 	PeriodTo   time.Time `json:"period_to"`
+	// Labels are the other filters of the report the query was read from, which follow-up tools apply too.
+	Labels map[string][]string `json:"labels,omitempty"`
 
 	// fromQueryRef is set when the caller passed the reference as query_ref, not as flat fields, so that messages name the right field.
 	fromQueryRef bool
+}
+
+// filterKeys are the sorted keys of Labels to send to QAN beside the query and the services; service_id is left out,
+// since callerServices applies it to the services.
+func (r queryRef) filterKeys() []string {
+	keys := slices.Sorted(maps.Keys(r.Labels))
+	return slices.DeleteFunc(keys, func(k string) bool { return k == "service_id" })
 }
 
 // partError is the failure of one part of a partial result.

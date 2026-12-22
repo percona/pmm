@@ -43,10 +43,11 @@ const (
 
 // queryRefInput is the input form of queryRef, with string times, so that a bad time is invalid_input.
 type queryRefInput struct {
-	QueryID    string `json:"queryid,omitempty" jsonschema:"Query id."`
-	ServiceID  string `json:"service_id,omitempty" jsonschema:"Service id the query ran on."`
-	PeriodFrom string `json:"period_from,omitempty" jsonschema:"Start of the window the query was seen in."`
-	PeriodTo   string `json:"period_to,omitempty" jsonschema:"End of the window the query was seen in."`
+	QueryID    string              `json:"queryid,omitempty" jsonschema:"Query id."`
+	ServiceID  string              `json:"service_id,omitempty" jsonschema:"Service id the query ran on."`
+	PeriodFrom string              `json:"period_from,omitempty" jsonschema:"Start of the window the query was seen in."`
+	PeriodTo   string              `json:"period_to,omitempty" jsonschema:"End of the window the query was seen in."`
+	Labels     map[string][]string `json:"labels,omitempty" jsonschema:"The report's filters; keep them as returned."`
 }
 
 // resolvedQuery is a query reference resolved to one service in the caller's list.
@@ -72,6 +73,7 @@ type resolvedQuery struct {
 // checks its window and, with checkQANValue, its queryid and service_id.
 func refFromInput(ref *queryRefInput, queryID, serviceID, periodFrom, periodTo string, now time.Time) (queryRef, error) {
 	flat := queryID != "" || serviceID != "" || periodFrom != "" || periodTo != ""
+	var labels map[string][]string
 	switch {
 	case ref == nil && !flat:
 		return queryRef{}, newToolError(codeInvalidInput,
@@ -85,6 +87,14 @@ func refFromInput(ref *queryRefInput, queryID, serviceID, periodFrom, periodTo s
 				"query_ref needs queryid, period_from and period_to; pass it as pmm_top_queries or pmm_query_detail return it")
 		}
 		queryID, serviceID, periodFrom, periodTo = ref.QueryID, ref.ServiceID, ref.PeriodFrom, ref.PeriodTo
+		labels = ref.Labels
+		if _, ok := labels[groupByQuery]; ok {
+			return queryRef{}, newToolError(codeInvalidInput, "query_ref.labels cannot filter by %s", groupByQuery)
+		}
+		err := checkLabels(labels)
+		if err != nil {
+			return queryRef{}, err
+		}
 	case queryID == "":
 		return queryRef{}, newToolError(codeInvalidInput, "service_id, period_from and period_to need a queryid")
 	}
@@ -97,7 +107,7 @@ func refFromInput(ref *queryRefInput, queryID, serviceID, periodFrom, periodTo s
 	if err != nil {
 		return queryRef{}, err
 	}
-	return queryRef{QueryID: queryID, ServiceID: serviceID, PeriodFrom: from, PeriodTo: to, fromQueryRef: ref != nil}, nil
+	return queryRef{QueryID: queryID, ServiceID: serviceID, PeriodFrom: from, PeriodTo: to, Labels: labels, fromQueryRef: ref != nil}, nil
 }
 
 // resolveLive resolves the query of a live-inspection tool's input under one metric-call slot, as the QAN tools take,
@@ -132,7 +142,7 @@ func (s *Service) resolveLive(
 // example, for a reference that refFromInput built.
 func (s *Service) resolveQuery(ctx context.Context, auth callerAuth, ref queryRef) (*resolvedQuery, error) {
 	w := window{From: ref.PeriodFrom, To: ref.PeriodTo}
-	asked, ids, err := s.callerServices(ctx, auth, ref.ServiceID, w)
+	asked, ids, err := s.callerServices(ctx, auth, ref.ServiceID, ref.Labels["service_id"], w)
 	if err != nil {
 		return nil, err
 	}
@@ -239,14 +249,16 @@ func listCutHint(w window, now time.Time) string {
 }
 
 // callerServices returns the services of the caller's list that QAN may be asked about, and their ids: the given one,
-// which must be in the list, else every one that passes checkQANValue.
-func (s *Service) callerServices(ctx context.Context, auth callerAuth, serviceID string, w window) ([]serviceInfo, []string, error) {
+// which must be in the list, else every one that passes checkQANValue,
+// in both cases among only when it is not empty.
+func (s *Service) callerServices(ctx context.Context, auth callerAuth, serviceID string, only []string, w window) ([]serviceInfo, []string, error) {
 	services, err := s.listServices(ctx, auth, w)
 	if err != nil {
 		return nil, nil, err
 	}
 	asked := slices.DeleteFunc(services, func(svc serviceInfo) bool {
-		return checkQANValue("service_id", svc.ServiceID) != nil || serviceID != "" && svc.ServiceID != serviceID
+		return checkQANValue("service_id", svc.ServiceID) != nil || serviceID != "" && svc.ServiceID != serviceID ||
+			len(only) > 0 && !slices.Contains(only, svc.ServiceID)
 	})
 	if len(asked) == 0 {
 		return nil, nil, errNotInList(w, s.now(), "")
@@ -279,6 +291,14 @@ func (s *Service) findService(ctx context.Context, auth callerAuth, w window, id
 
 // queryCandidates returns the services of asked, whose ids are ids, that the query was seen on, and the report's total row count.
 func (s *Service) queryCandidates(ctx context.Context, auth callerAuth, ref queryRef, asked []serviceInfo, ids []string) ([]serviceInfo, int64, error) {
+	filterKeys := ref.filterKeys()
+	labels := make([]*qan_service.GetReportParamsBodyLabelsItems0, 0, len(filterKeys)+2) //nolint:mnd // the query and the services
+	labels = append(labels,
+		&qan_service.GetReportParamsBodyLabelsItems0{Key: groupByQuery, Value: []string{ref.QueryID}},
+		&qan_service.GetReportParamsBodyLabelsItems0{Key: "service_id", Value: ids})
+	for _, key := range filterKeys {
+		labels = append(labels, &qan_service.GetReportParamsBodyLabelsItems0{Key: key, Value: ref.Labels[key]})
+	}
 	report, err := s.api.GetReport(ctx, auth, qan_service.GetReportBody{
 		PeriodStartFrom: strfmt.DateTime(ref.PeriodFrom),
 		PeriodStartTo:   strfmt.DateTime(ref.PeriodTo),
@@ -287,10 +307,7 @@ func (s *Service) queryCandidates(ctx context.Context, auth callerAuth, ref quer
 		Limit:           resolveReportLimit,
 		Columns:         slices.Clone(baseColumns),
 		MainMetric:      "load",
-		Labels: []*qan_service.GetReportParamsBodyLabelsItems0{
-			{Key: groupByQuery, Value: []string{ref.QueryID}},
-			{Key: "service_id", Value: ids},
-		},
+		Labels:          labels,
 	})
 	if err != nil {
 		return nil, 0, err

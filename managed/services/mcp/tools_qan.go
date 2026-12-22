@@ -112,7 +112,7 @@ type queryRow struct {
 	Calls          float64            `json:"calls" jsonschema:"Number of calls."`
 	QueryTimeTotal float64            `json:"query_time_total" jsonschema:"Total query time, in seconds."`
 	QueryTimeAvg   float64            `json:"query_time_avg" jsonschema:"Average query time per call, in seconds."`
-	Columns        map[string]float64 `json:"columns,omitempty" jsonschema:"Requested columns by name: the per-call average for an avg column, else the sum."`
+	Columns        map[string]float64 `json:"columns,omitempty" jsonschema:"Average for avg columns, else sum; order_by column also as name_sum or name_avg."`
 	QueryRef       *queryRef          `json:"query_ref,omitempty" jsonschema:"Identifies the query and the window it was read in; on queryid rows."`
 
 	// stats are the requested columns the row has, in request order, for the text.
@@ -279,9 +279,10 @@ func (s *Service) topQueries(ctx context.Context, req *mcp.CallToolRequest, in t
 	}
 	if q.groupBy == groupByQuery && len(rows) > 0 {
 		serviceID := s.pinnedServiceID(ctx, auth, q.labels, w)
+		filters := refLabels(q.labels, serviceID)
 		for i := range rows {
 			if rows[i].Dimension != "" {
-				rows[i].QueryRef = &queryRef{QueryID: rows[i].Dimension, ServiceID: serviceID, PeriodFrom: from, PeriodTo: to}
+				rows[i].QueryRef = &queryRef{QueryID: rows[i].Dimension, ServiceID: serviceID, PeriodFrom: from, PeriodTo: to, Labels: filters}
 			}
 		}
 	}
@@ -334,6 +335,21 @@ func (s *Service) pinnedServiceID(ctx context.Context, auth callerAuth, labels m
 		return ""
 	}
 	return named[0].ServiceID
+}
+
+// refLabels are the filters of a report that a query_ref carries: all but the query, and but the service when
+// serviceID pins it.
+func refLabels(labels map[string][]string, serviceID string) map[string][]string {
+	out := maps.Clone(labels)
+	delete(out, groupByQuery)
+	if serviceID != "" {
+		delete(out, "service_id")
+		delete(out, "service_name")
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // reportQuery is a validated pmm_top_queries request.
@@ -450,21 +466,30 @@ func reportLabels(in topQueriesInput) (map[string][]string, error) {
 		}
 		labels[sc.key] = []string{sc.value}
 	}
+	err := checkLabels(labels)
+	if err != nil {
+		return nil, err
+	}
+	return labels, nil
+}
+
+// checkLabels checks every label name and value that goes to QAN.
+func checkLabels(labels map[string][]string) error {
 	for key, values := range labels {
 		if !labelKey.MatchString(key) {
-			return nil, newToolError(codeInvalidInput, "label name '%s' must match %s", echo(key), labelKey)
+			return newToolError(codeInvalidInput, "label name '%s' must match %s", echo(key), labelKey)
 		}
 		if len(values) == 0 {
-			return nil, newToolError(codeInvalidInput, "labels.%s needs at least one value", echo(key))
+			return newToolError(codeInvalidInput, "labels.%s needs at least one value", echo(key))
 		}
 		for _, v := range values {
 			err := checkQANValue("labels."+echo(key), v)
 			if err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
-	return labels, nil
+	return nil
 }
 
 // row builds one report row: its load, calls, total and average time, the
@@ -507,6 +532,14 @@ func (q *reportQuery) row(row qanReportRow, rank int, engine string, raw bool) q
 		r.Columns[name] = st.sum
 		if c.avg {
 			r.Columns[name] = st.avg
+		}
+		// QAN ranks a time metric by its average and any other column by its sum, so give the other one too.
+		if name == strings.TrimPrefix(q.orderBy, "-") {
+			if c.avg {
+				r.Columns[name+"_sum"] = st.sum
+			} else {
+				r.Columns[name+"_avg"] = st.avg
+			}
 		}
 	}
 	if q.groupBy == groupByQuery {
@@ -605,7 +638,7 @@ func (s *Service) queryDetail(ctx context.Context, req *mcp.CallToolRequest, in 
 	defer release()
 
 	w := window{From: ref.PeriodFrom, To: ref.PeriodTo}
-	asked, serviceIDs, err := s.callerServices(ctx, auth, ref.ServiceID, w)
+	asked, serviceIDs, err := s.callerServices(ctx, auth, ref.ServiceID, ref.Labels["service_id"], w)
 	if err != nil {
 		return queryDetailResult{}, err
 	}
@@ -642,7 +675,9 @@ func (s *Service) queryDetail(ctx context.Context, req *mcp.CallToolRequest, in 
 		d.version = s.serviceVersion(ctx, auth, d.engine, named[0].ServiceID, time.Time{})
 	}
 
-	return d.result(s.rawSQL, s.publicBaseURL(ctx, req.Extra.Header), ref.PeriodFrom, ref.PeriodTo), nil
+	res := d.result(s.rawSQL, s.publicBaseURL(ctx, req.Extra.Header), ref.PeriodFrom, ref.PeriodTo)
+	res.QueryRef.Labels = ref.Labels
+	return res, nil
 }
 
 // queryDetail is the merged view of qan:getMetrics and qan/query:getExample
@@ -679,6 +714,10 @@ func (s *Service) fetchQueryDetail(ctx context.Context, auth callerAuth, ref que
 	exampleLabels := []*qan_service.GetQueryExampleParamsBodyLabelsItems0{
 		{Key: groupByQuery, Value: []string{ref.QueryID}},
 		{Key: "service_id", Value: serviceIDs},
+	}
+	for _, key := range ref.filterKeys() {
+		labels = append(labels, &qan_service.GetMetricsParamsBodyLabelsItems0{Key: key, Value: ref.Labels[key]})
+		exampleLabels = append(exampleLabels, &qan_service.GetQueryExampleParamsBodyLabelsItems0{Key: key, Value: ref.Labels[key]})
 	}
 
 	metrics, metricsErr := s.api.GetMetrics(ctx, auth, qan_service.GetMetricsBody{

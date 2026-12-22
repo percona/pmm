@@ -693,3 +693,14 @@ func TestCheckExprWindowRaisesOnlyTheQueryStep(t *testing.T) {
 		})
 	}
 }
+
+// TestSubqueryWindowBudget checks that writing a rollup window as a subquery does not skip its budget.
+func TestSubqueryWindowBudget(t *testing.T) {
+	t.Parallel()
+
+	_, err := checkExpr(`max_over_time(mysql_global_status_questions{service_name="db1"}[6d:5m])`, time.Hour, 2*time.Second)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "hours of samples per series")
+	_, err = checkExpr(`max_over_time(rate(mysql_global_status_questions{service_name="db1"}[5m])[1h:1m])`, time.Hour, 2*time.Second)
+	require.NoError(t, err)
+}
