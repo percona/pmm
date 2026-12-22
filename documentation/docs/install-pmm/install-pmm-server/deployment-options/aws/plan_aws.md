@@ -35,6 +35,8 @@ As a reference, the [PMM Demo](https://pmmdemo.percona.com/) site consumes appro
 
 For 50 hosts with 30-day retention: 50 × 6.9 GB = 345 GB minimum storage. 
 
+The data filesystem uses 80% of the EBS volume size. For example, 345 GB of data needs an EBS volume of at least 432 GB.
+
 ### Storage recommendations
 
 - include 20-30% buffer for unexpected spikes and growth
