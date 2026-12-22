@@ -55,8 +55,8 @@ docker_client_tag_file=${root_dir}/results/docker/CLIENT_TAG
 source_tarball=${root_dir}/results/source_tarball/pmm-client-${pmm_version}.tar.gz
 binary_tarball=${root_dir}/results/tarball/pmm-client-${pmm_version}.tar.gz
 dynamic_binary_tarball=${root_dir}/results/tarball/pmm-client-${pmm_version}-${BUILD_TYPE}-${OS_VARIANT}.tar.gz
-# https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/pmm-6401-v1.156.0
-vmagent_commit_hash=38a301f56d8406c5b2aa6242db0aad5913dc5635
+# https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/pmm-6401-v1.159.0
+vmagent_commit_hash=1e971e01f7eab6b53baa23c7a9341c4a35350319
 # https://github.com/oliver006/redis_exporter/releases/tag/v1.100.0
 redis_exporter_commit_hash=15d287e38f152c0c1ba395b344908dbac61bc794
 # https://github.com/hashicorp/nomad/releases/tag/v2.1.1
