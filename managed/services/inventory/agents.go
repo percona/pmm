@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/AlekSi/pointer"
 	"google.golang.org/grpc/codes"
@@ -50,7 +51,13 @@ type AgentsService struct {
 	// protectedNodePrefixes holds the Node name prefixes of the Nodes this PMM deployment
 	// provisioned for itself, whose pmm-agents users cannot remove, see services.CheckPMMAgentRemovable.
 	protectedNodePrefixes []string
+
+	// restoreTimeout bounds the restore of disabled collectors after a failed change, which the request can't cancel.
+	restoreTimeout time.Duration
 }
+
+// defaultRestoreTimeout is the restoreTimeout of AgentsService.
+const defaultRestoreTimeout = 30 * time.Second
 
 // NewAgentsService creates new AgentsService.
 func NewAgentsService(
@@ -72,6 +79,7 @@ func NewAgentsService(
 		cc:                    cc,
 		sib:                   sib,
 		protectedNodePrefixes: protectedNodePrefixes,
+		restoreTimeout:        defaultRestoreTimeout,
 	}
 }
 
@@ -378,7 +386,10 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 			}
 
 			// The change may have failed because ctx was canceled, which must not stop the restore.
-			restoreErr := as.db.InTransactionContext(context.WithoutCancel(ctx), nil, func(tx *reform.TX) error {
+			restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), as.restoreTimeout)
+			defer cancel()
+
+			restoreErr := as.db.InTransactionContext(restoreCtx, nil, func(tx *reform.TX) error {
 				current, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
 				if err != nil {
 					return err

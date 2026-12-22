@@ -2010,6 +2010,43 @@ func TestChangeNodeExporterRestoresWidenedCollectorsAfterCancel(t *testing.T) {
 	assert.Equal(t, []string{"cpu"}, []string(actual.ExporterOptions.DisabledCollectors))
 }
 
+func TestChangeNodeExporterBoundsRestoreLockWait(t *testing.T) {
+	_, as, _, teardown, ctx, vmdb := setup(t)
+	t.Cleanup(func() { teardown(t) })
+	as.restoreTimeout = 100 * time.Millisecond
+
+	exporter, err := models.CreateNodeExporter(as.db.Querier, models.PMMServerAgentID, nil, false, false, []string{"cpu"}, nil, "")
+	require.NoError(t, err)
+
+	// Another transaction holds the row when this change fails.
+	blocker, err := as.db.Begin()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = blocker.Rollback() })
+
+	changeCtx, cancel := context.WithCancel(ctx)
+	vmdb.On("ForceConfigurationUpdate", mock.Anything).Run(func(mock.Arguments) {
+		_, err := models.FindAgentByIDForUpdate(blocker.Querier, exporter.AgentID)
+		require.NoError(t, err)
+		cancel()
+	}).Return(nil).Once()
+	vmdb.On("RequestConfigurationUpdate").Once()
+
+	done := make(chan error)
+	go func() {
+		_, err := as.ChangeNodeExporter(changeCtx, exporter.AgentID, &inventoryv1.ChangeNodeExporterParams{
+			DisableCollectors: []string{"cpu", "meminfo"},
+		})
+		done <- err
+	}()
+
+	select {
+	case err = <-done:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the restore kept waiting for the row lock")
+	}
+}
+
 func TestChangeNodeExporterKeepsConcurrentCollectorChangeOnRestore(t *testing.T) {
 	_, as, _, teardown, ctx, vmdb := setup(t)
 	t.Cleanup(func() { teardown(t) })
