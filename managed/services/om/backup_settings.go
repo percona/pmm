@@ -1,0 +1,444 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// The backup settings keys.
+const (
+	backupEnabledKey     = "backup.enabled"
+	backupAllowedKey     = "backup.allowed"
+	backupStorageKey     = "backup.storage"
+	backupCredentialsKey = "backup.storage.credentials"
+)
+
+// Storage types and credential sources as backup.storage stores them.
+const (
+	storageTypeS3           = "s3"
+	storageTypeS3Compatible = "s3_compatible"
+	storageTypeFilesystem   = "filesystem"
+	credentialSourceHost    = "host"
+	credentialSourcePMM     = "pmm"
+)
+
+const (
+	maxBackupStorageBytes  = 4096
+	maxFilesystemPathBytes = 1024
+	maxPathTemplateBytes   = 256
+	maxAccessKeyIDLen      = 128
+	maxSecretAccessKeyLen  = 256
+	redactedCredentials    = "***"
+)
+
+var (
+	awsRegionRE        = regexp.MustCompile(`^[a-z]{2}-[a-z-]+-\d+$`)
+	compatibleRegionRE = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
+	bucketRE           = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$`)
+	bucketIPRE         = regexp.MustCompile(`^\d+(?:\.\d+){3}$`)
+	templateVariables  = []string{"project_id", "cluster_id", "replset", "cluster_name", "project_name"}
+	errNotJSONObject   = errors.New("the value must be a JSON object")
+	errCredentialsJSON = errors.New("typed storage keys are never marshalled")
+)
+
+// backupStorage is backup.storage's stored value.
+type backupStorage struct {
+	Type             string                   `json:"type"`
+	S3               *backupStorageS3         `json:"s3,omitempty"`
+	Filesystem       *backupStorageFilesystem `json:"filesystem,omitempty"`
+	PathTemplate     string                   `json:"path_template,omitempty"`
+	CredentialSource string                   `json:"credential_source,omitempty"`
+}
+
+// backupStorageS3 locates an S3 or S3-compatible bucket.
+type backupStorageS3 struct {
+	Endpoint string `json:"endpoint,omitempty"`
+	Region   string `json:"region,omitempty"`
+	Bucket   string `json:"bucket"`
+}
+
+// backupStorageFilesystem is a directory every member mounts.
+type backupStorageFilesystem struct {
+	Path string `json:"path"`
+}
+
+// backupCredentialsPayload is the om_secrets payload of typed storage keys.
+type backupCredentialsPayload struct {
+	AccessKeyID     string `json:"access_key_id"`
+	SecretAccessKey string `json:"secret_access_key"`
+}
+
+// backupStorageCredentials prints as *** and keeps its keys behind two pointers, so a value holding it prints an address.
+type backupStorageCredentials struct {
+	keys **storageKeys
+}
+
+// storageKeys are the typed storage keys themselves.
+type storageKeys struct {
+	accessKeyID     string
+	secretAccessKey string
+}
+
+// newBackupStorageCredentials holds typed storage keys.
+func newBackupStorageCredentials(accessKeyID, secretAccessKey string) backupStorageCredentials {
+	keys := &storageKeys{accessKeyID: accessKeyID, secretAccessKey: secretAccessKey}
+	return backupStorageCredentials{keys: &keys}
+}
+
+// String implements fmt.Stringer without the keys.
+func (backupStorageCredentials) String() string { return redactedCredentials }
+
+// GoString implements fmt.GoStringer without the keys.
+func (backupStorageCredentials) GoString() string { return redactedCredentials }
+
+// Format implements fmt.Formatter, so no verb prints the keys.
+func (backupStorageCredentials) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, redactedCredentials)
+}
+
+// MarshalJSON refuses, so the keys never reach operation params or a log by accident.
+func (backupStorageCredentials) MarshalJSON() ([]byte, error) {
+	return nil, errCredentialsJSON
+}
+
+// typedKeysOpen reports whether typed storage keys are open, which registers their key.
+func typedKeysOpen(reg *models.OmSettingsRegistry) bool {
+	_, ok := reg.Def(backupCredentialsKey)
+	return ok
+}
+
+// WithBackupSettings registers the backup settings keys; typedKeys also registers the typed storage keys.
+func (s *Service) WithBackupSettings(typedKeys bool) *Service {
+	err := registerBackupSettings(s.settingsRegistry, typedKeys)
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the backup settings")
+	}
+	return s
+}
+
+// registerBackupSettings registers the backup keys; typedKeys also registers the typed storage keys.
+func registerBackupSettings(reg *models.OmSettingsRegistry, typedKeys bool) error {
+	allScopes := []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject, models.OmSettingCluster}
+	defs := []models.OmSettingDef{
+		{
+			Key: backupEnabledKey, Default: json.RawMessage(`false`), Scopes: allScopes, Validate: validateJSONBool,
+			Description: "Whether PMM backs up the clusters in this scope.",
+		},
+		{
+			Key: backupAllowedKey, Default: json.RawMessage(`true`), Scopes: []models.OmSettingScope{models.OmSettingGlobal},
+			Validate:    validateJSONBool,
+			Description: "Whether backup may run at all; false switches it off for every cluster.",
+		},
+		{
+			Key: backupStorageKey, Scopes: allScopes, AdminRead: true, ConvergesOntoHosts: true,
+			Validate:    validateBackupStorage(typedKeys),
+			Description: "Where the clusters in this scope store their backups.",
+		},
+	}
+	if typedKeys {
+		defs = append(defs, models.OmSettingDef{
+			Key: backupCredentialsKey, Scopes: allScopes, Secret: true, ConvergesOntoHosts: true,
+			Validate:    validateBackupCredentials,
+			Description: "The storage keys of a storage whose credential source is pmm.",
+		})
+	}
+	for _, def := range defs {
+		err := reg.Register(def)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateJSONBool accepts a JSON true or false only.
+func validateJSONBool(raw json.RawMessage) error {
+	switch string(bytes.TrimSpace(raw)) {
+	case "true", "false":
+		return nil
+	default:
+		return errors.New("the value must be true or false")
+	}
+}
+
+// decodeStrictObject decodes one JSON object into v, refusing unknown fields and trailing data; its errors never
+// quote the input.
+func decodeStrictObject(raw json.RawMessage, v any) error {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return errNotJSONObject
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.DisallowUnknownFields()
+	err := dec.Decode(v)
+	if err != nil {
+		return errors.New("the value has an unknown field or a field of the wrong type")
+	}
+	if dec.More() {
+		return errNotJSONObject
+	}
+	return nil
+}
+
+// decodeBackupStorage decodes backup.storage's value strictly.
+func decodeBackupStorage(raw json.RawMessage) (backupStorage, error) {
+	if len(raw) > maxBackupStorageBytes {
+		return backupStorage{}, fmt.Errorf("the value must be at most %d bytes", maxBackupStorageBytes)
+	}
+	var s backupStorage
+	err := decodeStrictObject(raw, &s)
+	if err != nil {
+		return backupStorage{}, err
+	}
+	return s, nil
+}
+
+// validateBackupStorage returns backup.storage's validator; its messages name a field and a rule, never a value.
+func validateBackupStorage(typedKeys bool) func(json.RawMessage) error {
+	return func(raw json.RawMessage) error {
+		s, err := decodeBackupStorage(raw)
+		if err != nil {
+			return err
+		}
+		return s.validate(typedKeys)
+	}
+}
+
+func (s backupStorage) validate(typedKeys bool) error {
+	err := s.refuseControlCharacters()
+	if err != nil {
+		return err
+	}
+	switch s.Type {
+	case storageTypeS3, storageTypeS3Compatible:
+		err = s.validateS3(typedKeys)
+	case storageTypeFilesystem:
+		err = s.validateFilesystem()
+	case "":
+		return errors.New("type is required")
+	default:
+		return errors.New("type must be s3, s3_compatible or filesystem")
+	}
+	if err != nil {
+		return err
+	}
+	if s.PathTemplate != "" {
+		return validatePathTemplate(s.PathTemplate)
+	}
+	return nil
+}
+
+// refuseControlCharacters refuses a control character, newlines included, in any field the backup agent's
+// configuration will carry.
+func (s backupStorage) refuseControlCharacters() error {
+	fields := [][2]string{{"type", s.Type}, {"path_template", s.PathTemplate}, {"credential_source", s.CredentialSource}}
+	if s.S3 != nil {
+		fields = append(fields, [2]string{"s3.endpoint", s.S3.Endpoint}, [2]string{"s3.region", s.S3.Region}, [2]string{"s3.bucket", s.S3.Bucket})
+	}
+	if s.Filesystem != nil {
+		fields = append(fields, [2]string{"filesystem.path", s.Filesystem.Path})
+	}
+	for _, field := range fields {
+		if strings.IndexFunc(field[1], unicode.IsControl) >= 0 {
+			return fmt.Errorf("%s must not contain control characters", field[0])
+		}
+	}
+	return nil
+}
+
+func (s backupStorage) validateS3(typedKeys bool) error {
+	if s.Filesystem != nil {
+		return errors.New("filesystem must not be set for an S3 storage")
+	}
+	if s.S3 == nil {
+		return errors.New("s3 is required for an S3 storage")
+	}
+	err := s.S3.validate(s.Type)
+	if err != nil {
+		return err
+	}
+	switch s.CredentialSource {
+	case credentialSourceHost:
+		return nil
+	case credentialSourcePMM:
+		if !typedKeys {
+			return errors.New("credential_source pmm is not available yet; use host")
+		}
+		return nil
+	case "":
+		return errors.New("credential_source is required for an S3 storage")
+	default:
+		return errors.New("credential_source must be host or pmm")
+	}
+}
+
+func (b *backupStorageS3) validate(storageType string) error {
+	if storageType == storageTypeS3 {
+		switch {
+		case b.Endpoint != "":
+			return errors.New("s3.endpoint must not be set for type s3; use s3_compatible")
+		case b.Region == "":
+			return errors.New("s3.region is required for type s3")
+		case !awsRegionRE.MatchString(b.Region):
+			return errors.New("s3.region must be an AWS region")
+		}
+	} else {
+		if b.Endpoint == "" {
+			return errors.New("s3.endpoint is required for type s3_compatible")
+		}
+		err := validateEndpoint(b.Endpoint)
+		if err != nil {
+			return err
+		}
+		if b.Region != "" && !compatibleRegionRE.MatchString(b.Region) {
+			return errors.New("s3.region must be 1-64 lower-case letters, digits or hyphens")
+		}
+	}
+	switch {
+	case b.Bucket == "":
+		return errors.New("s3.bucket is required")
+	case len(b.Bucket) < 3 || len(b.Bucket) > 63 || !bucketRE.MatchString(b.Bucket) || bucketIPRE.MatchString(b.Bucket):
+		return errors.New("s3.bucket must be a DNS-compliant bucket name of 3-63 lower-case letters, digits, dots and hyphens, " +
+			"not an IP address")
+	}
+	return nil
+}
+
+// validateEndpoint accepts an absolute http or https URL with a host and an optional port only, so no credential
+// can travel in it.
+func validateEndpoint(endpoint string) error {
+	errEndpoint := errors.New("s3.endpoint must be an http or https URL with a host and an optional port, " +
+		"without user info, query, fragment or path")
+	if strings.ContainsAny(endpoint, "?#@ ") {
+		return errEndpoint
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Opaque != "" || u.User != nil || u.Hostname() == "" {
+		return errEndpoint
+	}
+	if u.Path != "" && u.Path != "/" {
+		return errEndpoint
+	}
+	return nil
+}
+
+func (s backupStorage) validateFilesystem() error {
+	if s.S3 != nil {
+		return errors.New("s3 must not be set for a filesystem storage")
+	}
+	if s.Filesystem == nil {
+		return errors.New("filesystem is required for a filesystem storage")
+	}
+	if s.CredentialSource != "" {
+		return errors.New("credential_source must not be set for a filesystem storage")
+	}
+	p := s.Filesystem.Path
+	if !strings.HasPrefix(p, "/") || p == "/" || path.Clean(p) != p || len(p) > maxFilesystemPathBytes {
+		return fmt.Errorf("filesystem.path must be an absolute, clean path other than / of at most %d bytes", maxFilesystemPathBytes)
+	}
+	return nil
+}
+
+// validatePathTemplate accepts a relative path of literal segments and the known variables.
+func validatePathTemplate(template string) error {
+	if len(template) > maxPathTemplateBytes {
+		return fmt.Errorf("path_template must be at most %d bytes", maxPathTemplateBytes)
+	}
+	if strings.HasPrefix(template, "/") {
+		return errors.New("path_template must be a relative path")
+	}
+	for segment := range strings.SplitSeq(template, "/") {
+		if segment == "" || segment == "." || segment == ".." {
+			return errors.New("path_template must not have an empty, . or .. segment")
+		}
+		err := validateTemplateSegment(segment)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateTemplateSegment(segment string) error {
+	for i := 0; i < len(segment); {
+		c := segment[i]
+		switch {
+		case c == '{':
+			end := strings.IndexByte(segment[i:], '}')
+			if end < 0 {
+				return errors.New("path_template has a variable without its closing brace")
+			}
+			if !slices.Contains(templateVariables, segment[i+1:i+end]) {
+				return errors.New("path_template may use only the variables " +
+					"{project_id}, {cluster_id}, {replset}, {cluster_name} and {project_name}")
+			}
+			i += end + 1
+		case c == '}':
+			return errors.New("path_template has a closing brace without its variable")
+		case c == '.' || c == '_' || c == '-' || (c < utf8.RuneSelf && (unicode.IsLetter(rune(c)) || unicode.IsDigit(rune(c)))):
+			i++
+		default:
+			return errors.New("path_template may hold only letters, digits, dots, hyphens, underscores, slashes and variables")
+		}
+	}
+	return nil
+}
+
+// validateBackupCredentials checks typed storage keys; its messages name a field and a rule, never a value.
+func validateBackupCredentials(raw json.RawMessage) error {
+	var keys backupCredentialsPayload
+	err := decodeStrictObject(raw, &keys)
+	if err != nil {
+		return err
+	}
+	return newBackupStorageCredentials(keys.AccessKeyID, keys.SecretAccessKey).validate()
+}
+
+func (c backupStorageCredentials) validate() error {
+	var k storageKeys
+	if c.keys != nil && *c.keys != nil {
+		k = **c.keys
+	}
+	switch {
+	case k.accessKeyID == "":
+		return errors.New("access_key_id is required")
+	case len(k.accessKeyID) > maxAccessKeyIDLen || strings.IndexFunc(k.accessKeyID, notPrintableASCII) >= 0:
+		return fmt.Errorf("access_key_id must be 1-%d printable ASCII characters without spaces", maxAccessKeyIDLen)
+	case k.secretAccessKey == "":
+		return errors.New("secret_access_key is required")
+	case utf8.RuneCountInString(k.secretAccessKey) > maxSecretAccessKeyLen || strings.IndexFunc(k.secretAccessKey, unicode.IsControl) >= 0:
+		return fmt.Errorf("secret_access_key must be 1-%d characters without control characters", maxSecretAccessKeyLen)
+	}
+	return nil
+}
+
+func notPrintableASCII(r rune) bool {
+	return r <= ' ' || r > '~'
+}
