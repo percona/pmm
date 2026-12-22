@@ -884,5 +884,7 @@ func TestMaskMySQLPlanWarningQuotingValue(t *testing.T) {
 	for _, literal := range []string{"Brien", "secretword", "12x", "hunter2token"} {
 		assert.NotContains(t, got, literal)
 	}
+	assert.Equal(t, 2, strings.Count(got, warningWithheld), got)
+	assert.NotContains(t, got, "rewritten statement")
 	assert.Contains(t, got, `"Code": 1292`)
 }

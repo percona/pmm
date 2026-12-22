@@ -44,6 +44,9 @@ const planTooLarge = "(plan withheld: it is larger than 4 MiB, the most PMM pars
 // statementWithheld replaces the rewritten statement MySQL puts in a plan.
 const statementWithheld = "(statement withheld: MySQL's rewritten statement can quote values, and PMM_MCP_RAW_SQL is off)"
 
+// warningWithheld replaces the message of any other MySQL warning that can quote a value.
+const warningWithheld = "(message withheld: MySQL's warning can quote values, and PMM_MCP_RAW_SQL is off)"
+
 // mongoLiteralKeys are the MongoDB explain keys whose subtrees hold query
 // values, numbers included: the echoed command whole, with its filter,
 // bounds, comment and projection, and the parsed filter, index bounds,
@@ -507,8 +510,10 @@ func maskMySQLWarnings(warnings any) any {
 		for k, v := range fields {
 			switch {
 			case k == "Code" && code != "":
-			case k == "Message" && !slices.Contains(mysqlNameWarnings, code):
+			case k == "Message" && (code == "" || code == "1003"):
 				fields[k] = statementWithheld
+			case k == "Message" && !slices.Contains(mysqlNameWarnings, code):
+				fields[k] = warningWithheld
 			default:
 				fields[k] = maskMySQLTree([]string{"warnings", k}, v)
 			}

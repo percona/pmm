@@ -373,7 +373,7 @@ var metricsCatalog = []catalogEntry{
 	},
 	{
 		Name: "pg_replication_lag_seconds", Engine: enginePostgreSQL,
-		Meaning: "Seconds a standby is behind its primary; only a standby reports it.",
+		Meaning: "Seconds a standby is behind its primary; a primary reports 0.",
 		Unit:    "s", Type: "gauge",
 		Query: `pg_replication_lag_seconds{service_name="<service>"}`,
 	},
@@ -433,13 +433,13 @@ var metricsCatalog = []catalogEntry{
 	},
 	{
 		Name: "pg_stat_bgwriter_buffers_backend", Engine: enginePostgreSQL,
-		Meaning: "Buffers backends wrote directly, per second.",
+		Meaning: "Buffers backends wrote directly, per second; always 0 on PostgreSQL 17 and later.",
 		Unit:    "ops", Type: "counter", Labels: []string{"collector", "server"},
 		Query: `rate(pg_stat_bgwriter_buffers_backend{service_name="<service>"}[5m])`,
 	},
 	{
 		Name: "pg_stat_bgwriter_buffers_backend_fsync", Engine: enginePostgreSQL,
-		Meaning: "Times a backend had to run its own fsync, per second.",
+		Meaning: "Times a backend had to run its own fsync, per second; always 0 on PostgreSQL 17 and later.",
 		Unit:    "ops", Type: "counter", Labels: []string{"collector", "server"},
 		Query: `rate(pg_stat_bgwriter_buffers_backend_fsync{service_name="<service>"}[5m])`,
 	},

@@ -707,15 +707,16 @@ type queryDetail struct {
 // partial data still returns with the other's error; it fails only when both fail.
 // Both calls are limited to serviceIDs, which the caller has checked against the service list.
 func (s *Service) fetchQueryDetail(ctx context.Context, auth callerAuth, ref queryRef, serviceIDs []string) (*queryDetail, error) {
-	labels := []*qan_service.GetMetricsParamsBodyLabelsItems0{
-		{Key: groupByQuery, Value: []string{ref.QueryID}},
-		{Key: "service_id", Value: serviceIDs},
-	}
-	exampleLabels := []*qan_service.GetQueryExampleParamsBodyLabelsItems0{
-		{Key: groupByQuery, Value: []string{ref.QueryID}},
-		{Key: "service_id", Value: serviceIDs},
-	}
-	for _, key := range ref.filterKeys() {
+	filterKeys := ref.filterKeys()
+	labels := make([]*qan_service.GetMetricsParamsBodyLabelsItems0, 0, len(filterKeys)+2) //nolint:mnd // the query and the services
+	labels = append(labels,
+		&qan_service.GetMetricsParamsBodyLabelsItems0{Key: groupByQuery, Value: []string{ref.QueryID}},
+		&qan_service.GetMetricsParamsBodyLabelsItems0{Key: "service_id", Value: serviceIDs})
+	exampleLabels := make([]*qan_service.GetQueryExampleParamsBodyLabelsItems0, 0, len(filterKeys)+2) //nolint:mnd // the query and the services
+	exampleLabels = append(exampleLabels,
+		&qan_service.GetQueryExampleParamsBodyLabelsItems0{Key: groupByQuery, Value: []string{ref.QueryID}},
+		&qan_service.GetQueryExampleParamsBodyLabelsItems0{Key: "service_id", Value: serviceIDs})
+	for _, key := range filterKeys {
 		labels = append(labels, &qan_service.GetMetricsParamsBodyLabelsItems0{Key: key, Value: ref.Labels[key]})
 		exampleLabels = append(exampleLabels, &qan_service.GetQueryExampleParamsBodyLabelsItems0{Key: key, Value: ref.Labels[key]})
 	}

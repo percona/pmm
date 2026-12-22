@@ -120,6 +120,9 @@ func TestServiceHealthTool(t *testing.T) {
 		assert.Equal(t, "ops", qps.Unit)
 		assert.Equal(t, "mysql_global_status_queries", qps.Source)
 
+		assert.Equal(t, "demo-node", res.NodeName)
+		assert.Contains(t, text, "Node signals are of node demo-node, where the service is registered")
+
 		assert.Contains(t, text, "qps [ops]: min=1 avg=3 max=6 last=6 at 2026-09-14T12:00:00Z")
 		assert.Contains(t, text, "[View in PMM ↗](")
 
