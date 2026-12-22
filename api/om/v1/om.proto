@@ -1605,7 +1605,7 @@ message UpdateSettingsRequest {
   // Unset selects the global scope; set selects a cluster.
   optional string cluster_id = 1;
   // The keys to change, as `{key: value}`; the batch is validated and applied atomically.
-  google.protobuf.Struct values = 2;
+  google.protobuf.Struct values = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Set to write a project's settings; at most one of cluster_id and project_id.
   optional string project_id = 3;
 }
