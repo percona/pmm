@@ -57,7 +57,7 @@ func TestServiceInfoBroker(t *testing.T) {
 				},
 				Timeout: durationpb.New(3 * time.Second),
 			},
-			expectedErr: `register MySQL client cert failed: tls: failed to find any PEM data in certificate input`,
+			expectedErr: `invalid ProxySQL client certificate: tls: failed to find any PEM data in certificate input`,
 		},
 		{
 			name: "ProxySQL CA without certificates",
@@ -70,7 +70,7 @@ func TestServiceInfoBroker(t *testing.T) {
 				TlsSkipVerify: true,
 				Timeout:       durationpb.New(3 * time.Second),
 			},
-			expectedErr: `register ProxySQL CA cert failed: no PEM certificates found`,
+			expectedErr: `invalid ProxySQL CA: no PEM certificates found`,
 		},
 		{
 			name: "MySQL wrong params",

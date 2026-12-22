@@ -20,6 +20,8 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/go-sql-driver/mysql"
 
@@ -32,31 +34,12 @@ func RegisterMySQLCerts(files map[string]string, tlsSkipVerify bool) error {
 		return nil
 	}
 
-	tlsConfig := &tls.Config{
-		InsecureSkipVerify: tlsSkipVerify, // #nosec G402
+	tlsConfig, err := mysqlTLSConfig(files, tlsSkipVerify)
+	if err != nil {
+		return fmt.Errorf("register MySQL client cert failed: %w", err)
 	}
 
-	var certs []tls.Certificate
-	// Only load client cert/key if both are provided
-	if files[agentv1.TLSCertFileName] != "" && files[agentv1.TLSKeyFileName] != "" {
-		cert, err := tls.X509KeyPair([]byte(files[agentv1.TLSCertFileName]), []byte(files[agentv1.TLSKeyFileName]))
-		if err != nil {
-			return fmt.Errorf("register MySQL client cert failed: %w", err)
-		}
-
-		certs = append(certs, cert)
-	}
-
-	if len(certs) != 0 {
-		tlsConfig.Certificates = certs
-	}
-
-	ca := x509.NewCertPool()
-	if ok := ca.AppendCertsFromPEM([]byte(files[agentv1.TLSCaFileName])); ok {
-		tlsConfig.RootCAs = ca
-	}
-
-	err := mysql.RegisterTLSConfig("custom", tlsConfig)
+	err = mysql.RegisterTLSConfig("custom", tlsConfig)
 	if err != nil {
 		return fmt.Errorf("register MySQL CA cert failed: %w", err)
 	}
@@ -64,14 +47,72 @@ func RegisterMySQLCerts(files map[string]string, tlsSkipVerify bool) error {
 	return nil
 }
 
-// RegisterProxySQLCerts registers the files like RegisterMySQLCerts, but refuses a CA without certificates, as proxysql_exporter does.
-func RegisterProxySQLCerts(files map[string]string, tlsSkipVerify bool) error {
-	ca := files[agentv1.TLSCaFileName]
-	if ca != "" && !x509.NewCertPool().AppendCertsFromPEM([]byte(ca)) {
-		return errors.New("register ProxySQL CA cert failed: no PEM certificates found")
+// ParseProxySQLDSN parses a ProxySQL DSN. With TLS files, the connection gets a TLS config of its own built from them
+// instead of the one registered under the name in the DSN, which other connections can replace.
+func ParseProxySQLDSN(dsn string, files map[string]string, tlsSkipVerify bool) (*mysql.Config, error) {
+	if len(files) == 0 {
+		return mysql.ParseDSN(dsn)
 	}
 
-	return RegisterMySQLCerts(files, tlsSkipVerify)
+	ca := files[agentv1.TLSCaFileName]
+	if ca != "" && !x509.NewCertPool().AppendCertsFromPEM([]byte(ca)) {
+		return nil, errors.New("invalid ProxySQL CA: no PEM certificates found")
+	}
+
+	tlsConfig, err := mysqlTLSConfig(files, tlsSkipVerify)
+	if err != nil {
+		return nil, fmt.Errorf("invalid ProxySQL client certificate: %w", err)
+	}
+
+	cfg, err := mysql.ParseDSN(withoutTLSParam(dsn))
+	if err != nil {
+		return nil, err
+	}
+
+	cfg.TLS = tlsConfig
+	return cfg, nil
+}
+
+// withoutTLSParam removes the tls parameter from a DSN, finding the parameters as mysql.ParseDSN does: after the first
+// "?" that follows the last "/".
+func withoutTLSParam(dsn string) string {
+	slash := strings.LastIndex(dsn, "/")
+	question := strings.Index(dsn[slash+1:], "?")
+	if question < 0 {
+		return dsn
+	}
+
+	start := slash + 1 + question + 1
+	params := slices.DeleteFunc(strings.Split(dsn[start:], "&"), func(param string) bool {
+		name, _, _ := strings.Cut(param, "=")
+		return name == "tls"
+	})
+
+	return dsn[:start] + strings.Join(params, "&")
+}
+
+// mysqlTLSConfig builds the TLS config of a MySQL connection from its TLS files.
+func mysqlTLSConfig(files map[string]string, tlsSkipVerify bool) (*tls.Config, error) {
+	tlsConfig := &tls.Config{
+		InsecureSkipVerify: tlsSkipVerify, // #nosec G402
+	}
+
+	// Only load client cert/key if both are provided
+	if files[agentv1.TLSCertFileName] != "" && files[agentv1.TLSKeyFileName] != "" {
+		cert, err := tls.X509KeyPair([]byte(files[agentv1.TLSCertFileName]), []byte(files[agentv1.TLSKeyFileName]))
+		if err != nil {
+			return nil, err
+		}
+
+		tlsConfig.Certificates = []tls.Certificate{cert}
+	}
+
+	ca := x509.NewCertPool()
+	if ok := ca.AppendCertsFromPEM([]byte(files[agentv1.TLSCaFileName])); ok {
+		tlsConfig.RootCAs = ca
+	}
+
+	return tlsConfig, nil
 }
 
 // DeregisterMySQLCerts is used for deregister TLS config.

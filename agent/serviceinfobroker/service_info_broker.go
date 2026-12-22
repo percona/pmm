@@ -323,16 +323,7 @@ func extractValkeyVersion(infoString string) (string, error) {
 func (sib *ServiceInfoBroker) getProxySQLInfo(ctx context.Context, dsn string, files *agentv1.TextFiles, tlsSkipVerify bool) *agentv1.ServiceInfoResponse {
 	var res agentv1.ServiceInfoResponse
 
-	if files != nil {
-		err := tlshelpers.RegisterProxySQLCerts(files.Files, tlsSkipVerify)
-		if err != nil {
-			sib.l.Debugf("getProxySQLInfo: failed to register cert: %s", err)
-			res.Error = err.Error()
-			return &res
-		}
-	}
-
-	cfg, err := mysql.ParseDSN(dsn)
+	cfg, err := tlshelpers.ParseProxySQLDSN(dsn, files.GetFiles(), tlsSkipVerify)
 	if err != nil {
 		res.Error = err.Error()
 		return &res
