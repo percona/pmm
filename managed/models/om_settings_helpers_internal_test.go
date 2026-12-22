@@ -17,6 +17,7 @@ package models
 
 import (
 	"database/sql"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -38,4 +39,7 @@ func TestOmSettingsHelpersFailOnDatabaseErrors(t *testing.T) {
 
 	err := deleteSettingSecret(q, ProjectSettingTarget("p1"), "api_token")
 	require.EqualError(t, err, "failed to delete setting secret: sql: database is closed")
+
+	_, err = settingSecretID(q, json.RawMessage(`{"secret_id":"0b9e6b52-5d1c-4a7e-9a59-2d4f0d6f7c11"}`))
+	require.EqualError(t, err, "failed to read a setting secret: sql: database is closed")
 }

@@ -140,6 +140,20 @@ func TestOmSettingsSecret(t *testing.T) {
 		assert.Equal(t, 0, left)
 	})
 
+	t.Run("a secret whose stored row is gone reads unset", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		target := models.ClusterSettingTarget(clusterID)
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, target, nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"tok-gone"`)}))
+		_, err := db.Exec("DELETE FROM om_secrets WHERE cluster_id = $1", clusterID)
+		require.NoError(t, err)
+
+		tok := effective(mustGet(t, db.Querier, reg, target), "api_token")
+		assert.Equal(t, models.OmSettingSourceCluster, tok.Source)
+		assert.True(t, tok.HasOverride)
+		assert.False(t, tok.IsSet)
+		assert.Nil(t, tok.Value)
+	})
+
 	t.Run("a cluster rotation keeps one row and removing the override deletes it", func(t *testing.T) {
 		clusterID := newCluster(t, db.Querier)
 		target := models.ClusterSettingTarget(clusterID)

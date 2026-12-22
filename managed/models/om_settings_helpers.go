@@ -62,8 +62,8 @@ func ClusterSettingTarget(clusterID string) OmSettingTarget {
 	return OmSettingTarget{scope: OmSettingCluster, clusterID: &clusterID}
 }
 
-// GetOmSettings resolves each registered key for a target as cluster > project > global >
-// default, consulting a layer only when the key allows that scope; a secret reports set/unset only.
+// GetOmSettings resolves each registered key for a target as cluster > project > global > default,
+// consulting a layer only when the key allows that scope; a secret reads set only while its stored row exists.
 func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget) ([]OmEffectiveSetting, error) {
 	global, err := settingRows(q, GlobalSettingTarget())
 	if err != nil {
@@ -118,11 +118,38 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 		eff.HasOverride = eff.Source != OmSettingSourceDefault
 		eff.IsSet = eff.HasOverride
 		if def.Secret {
+			if eff.IsSet {
+				secretID, err := settingSecretID(q, eff.Value)
+				if err != nil {
+					return nil, err
+				}
+				eff.IsSet = secretID != ""
+			}
 			eff.Value = nil
 		}
 		out = append(out, eff)
 	}
 	return out, nil
+}
+
+// settingSecretID returns the id a secret setting's stored reference names, or "" when that om_secrets row is gone.
+func settingSecretID(q *reform.Querier, value json.RawMessage) (string, error) {
+	var ref struct {
+		SecretID string `json:"secret_id"`
+	}
+	// A reference that does not parse names no row.
+	_ = json.Unmarshal(value, &ref)
+	exists := false
+	if uuid.Validate(ref.SecretID) == nil {
+		err := q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_secrets WHERE id = $1)", ref.SecretID).Scan(&exists)
+		if err != nil {
+			return "", fmt.Errorf("failed to read a setting secret: %w", err)
+		}
+	}
+	if !exists {
+		return "", nil
+	}
+	return ref.SecretID, nil
 }
 
 // clusterProjectID returns the project a cluster belongs to, or "" when the cluster is unknown.
