@@ -25,10 +25,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/grafana/grafana-openapi-client-go/client"
 	"github.com/grafana/grafana-openapi-client-go/client/folders"
 	"github.com/grafana/grafana-openapi-client-go/models"
@@ -435,13 +437,17 @@ func (c *Client) getNotPMMAgentTokenCountForServiceAccount(ctx context.Context, 
 
 	count := 0
 	for _, token := range tokens {
-		serviceTokenName := fmt.Sprintf("%s-%s", pmmServiceTokenName, nodeName)
-		if !strings.HasPrefix(token.Name, grafana.SanitizeSAName(serviceTokenName)) {
+		if !isPMMAgentToken(token) {
 			count++
 		}
 	}
 
 	return count, nil
+}
+
+// isPMMAgentToken reports whether the registration of a pmm-agent created the token, under the name its Node had then.
+func isPMMAgentToken(token serviceToken) bool {
+	return strings.HasPrefix(token.Name, pmmServiceTokenName+"-")
 }
 
 func (c *Client) testCreateUser(ctx context.Context, login string, role role, authHeaders http.Header) (int, error) {
@@ -526,7 +532,7 @@ func (c *Client) DeleteServiceAccount(ctx context.Context, nodeName string, forc
 
 	if !force && customsTokensCount > 0 {
 		warning = "The service account was not deleted, because it holds service tokens pmm-agent did not create."
-		err = c.deletePMMAgentServiceToken(ctx, serviceAccountID, nodeName, authHeaders)
+		err = c.deletePMMAgentServiceToken(ctx, serviceAccountID, authHeaders)
 	} else {
 		err = c.deleteServiceAccount(ctx, serviceAccountID, authHeaders)
 	}
@@ -535,6 +541,41 @@ func (c *Client) DeleteServiceAccount(ctx context.Context, nodeName string, forc
 	}
 
 	return warning, err
+}
+
+// RenameServiceAccount renames the service account of a Node after the Node.
+func (c *Client) RenameServiceAccount(ctx context.Context, nodeName, newNodeName string) error {
+	authHeaders, err := auth.GetHeadersFromContext(ctx)
+	if err != nil {
+		return err
+	}
+
+	serviceAccountID, err := c.getServiceAccountIDFromName(ctx, nodeName, authHeaders)
+	if err != nil {
+		return err
+	}
+
+	// Grafana allows two accounts under one name, and removing the Node would then delete either of them.
+	newName := grafana.SanitizeSAName(fmt.Sprintf("%s-%s", pmmServiceAccountName, newNodeName))
+	_, err = c.getServiceAccountIDFromName(ctx, newNodeName, authHeaders)
+	switch {
+	case err == nil:
+		return fmt.Errorf("%w: %s", services.ErrServiceAccountNameTaken, newName)
+	case !errors.Is(err, services.ErrServiceAccountNotFound):
+		return err
+	}
+
+	return c.setServiceAccountName(ctx, serviceAccountID, newName, authHeaders)
+}
+
+// setServiceAccountName changes the name of the service account, but not its login.
+func (c *Client) setServiceAccountName(ctx context.Context, serviceAccountID int, name string, authHeaders http.Header) error {
+	b, err := json.Marshal(map[string]string{"name": name})
+	if err != nil {
+		return fmt.Errorf("failed to marshal service account: %w", err)
+	}
+
+	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/api/serviceaccounts/%d", serviceAccountID), "", authHeaders, b, nil)
 }
 
 // CreateAlertRule creates Grafana alert rule.
@@ -766,32 +807,24 @@ func (c *Client) createServiceAccount(ctx context.Context, role role, nodeName s
 		return 0, errors.New("you cannot create service account with empty role")
 	}
 
-	serviceAccountName := fmt.Sprintf("%s-%s", pmmServiceAccountName, nodeName)
-	b, err := json.Marshal(serviceAccount{Name: serviceAccountName, Role: role.String(), Force: reregister})
+	// A Node registered again keeps its account, and a Node whose failed registration left one behind takes it over.
+	serviceAccountID, err := c.getServiceAccountIDFromName(ctx, nodeName, authHeaders)
+	if errors.Is(err, services.ErrServiceAccountNotFound) {
+		serviceAccountID, err = c.newServiceAccount(ctx, role, nodeName, reregister, authHeaders)
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	// orgId is ignored during creating service account and default is -1, so it is set to 1. An account
+	// kept gets its role and is enabled again, as a registration with force did before.
+	b, err := json.Marshal(map[string]any{"orgId": 1, "role": role.String(), "isDisabled": false})
 	if err != nil {
 		return 0, fmt.Errorf("failed to marshal service account: %w", err)
 	}
 
 	var m map[string]any
-	err = c.do(ctx, "POST", "/api/serviceaccounts", "", authHeaders, b, &m)
-	serviceAccountID := 0
-	if err == nil {
-		serviceAccountID = int(m["id"].(float64)) //nolint:forcetypeassert
-	} else {
-		// A registration which failed after creating the account leaves it behind, and Grafana refuses to
-		// create the same account twice. The Node it is named after holds no registration - the caller has
-		// just taken that name - so the account is that leftover, and taking it over is what carries the
-		// next attempt through. Where there is none to take over, the failure to create one is the answer.
-		id, lookupErr := c.getServiceAccountIDFromName(ctx, nodeName, authHeaders)
-		if lookupErr != nil {
-			return 0, err
-		}
-		serviceAccountID = id
-	}
-
-	// orgId is ignored during creating service account and default is -1
-	// orgId should be set to 1
-	err = c.do(ctx, "PATCH", fmt.Sprintf("/api/serviceaccounts/%d", serviceAccountID), "", authHeaders, []byte("{\"orgId\": 1}"), &m)
+	err = c.do(ctx, "PATCH", fmt.Sprintf("/api/serviceaccounts/%d", serviceAccountID), "", authHeaders, b, &m)
 	if err != nil {
 		return 0, err
 	}
@@ -799,23 +832,80 @@ func (c *Client) createServiceAccount(ctx context.Context, role role, nodeName s
 	return serviceAccountID, nil
 }
 
+// newServiceAccount creates the service account of a Node which has none.
+func (c *Client) newServiceAccount(ctx context.Context, role role, nodeName string, reregister bool, authHeaders http.Header) (int, error) {
+	serviceAccountName := fmt.Sprintf("%s-%s", pmmServiceAccountName, nodeName)
+	serviceAccountID, err := c.postServiceAccount(ctx, serviceAccount{Name: serviceAccountName, Role: role.String(), Force: reregister}, authHeaders)
+	if !refusedByGrafana(err) {
+		return serviceAccountID, err
+	}
+
+	// An account renamed with its Node keeps the login Grafana derived from its old name, so this account is
+	// created under a name of its own, for a login of its own, and then takes the name of this Node.
+	serviceAccountID, retryErr := c.postServiceAccount(ctx, serviceAccount{Name: serviceAccountName + "-" + uuid.NewString(), Role: role.String()}, authHeaders)
+	if retryErr != nil {
+		return 0, errors.Join(err, retryErr)
+	}
+
+	err = c.setServiceAccountName(ctx, serviceAccountID, grafana.SanitizeSAName(serviceAccountName), authHeaders)
+	if err != nil {
+		// An account that kept the name it was created under would be found by no Node.
+		deleteErr := c.deleteServiceAccount(ctx, serviceAccountID, authHeaders)
+		return 0, errors.Join(err, deleteErr)
+	}
+
+	return serviceAccountID, nil
+}
+
+// postServiceAccount creates a service account and returns its ID.
+func (c *Client) postServiceAccount(ctx context.Context, sa serviceAccount, authHeaders http.Header) (int, error) {
+	b, err := json.Marshal(sa)
+	if err != nil {
+		return 0, fmt.Errorf("failed to marshal service account: %w", err)
+	}
+
+	var m map[string]any
+	err = c.do(ctx, "POST", "/api/serviceaccounts", "", authHeaders, b, &m)
+	if err != nil {
+		return 0, err
+	}
+
+	return int(m["id"].(float64)), nil //nolint:forcetypeassert
+}
+
 func (c *Client) createServiceToken(ctx context.Context, serviceAccountID int, nodeName string, authHeaders http.Header) (int, string, error) {
 	serviceTokenName := fmt.Sprintf("%s-%s", pmmServiceTokenName, nodeName)
-	exists, err := c.serviceTokenExists(ctx, serviceAccountID, nodeName, authHeaders)
+	exists, err := c.serviceTokenExists(ctx, serviceAccountID, authHeaders)
 	if err != nil {
 		return 0, "", err
 	}
-	// The token this replaces is the one of a registration which is being replaced, whether the Node is
-	// being registered again or the account is a leftover taken over above. Grafana refuses a second
-	// token under the same name, so keeping it would only fail the registration it belongs to.
+	// The token this replaces belongs to a registration being replaced, of a Node registered again or of
+	// an account taken over, so it is revoked rather than left valid next to the new one.
 	if exists {
-		err = c.deletePMMAgentServiceToken(ctx, serviceAccountID, nodeName, authHeaders)
+		err = c.deletePMMAgentServiceToken(ctx, serviceAccountID, authHeaders)
 		if err != nil {
 			return 0, "", err
 		}
 	}
 
-	b, err := json.Marshal(serviceToken{Name: serviceTokenName, Role: admin.String()})
+	serviceTokenID, serviceTokenKey, err := c.postServiceToken(ctx, serviceAccountID, serviceTokenName, authHeaders)
+	if !refusedByGrafana(err) {
+		return serviceTokenID, serviceTokenKey, err
+	}
+
+	// Grafana keeps token names unique in the organization, and the token of a Node renamed since it
+	// registered keeps the name it got then. A name of its own keeps the prefix of pmm-agent tokens.
+	serviceTokenID, serviceTokenKey, retryErr := c.postServiceToken(ctx, serviceAccountID, serviceTokenName+"-"+uuid.NewString(), authHeaders)
+	if retryErr != nil {
+		return 0, "", err
+	}
+
+	return serviceTokenID, serviceTokenKey, nil
+}
+
+// postServiceToken creates a service token of the account and returns its ID and key.
+func (c *Client) postServiceToken(ctx context.Context, serviceAccountID int, name string, authHeaders http.Header) (int, string, error) {
+	b, err := json.Marshal(serviceToken{Name: name, Role: admin.String()})
 	if err != nil {
 		return 0, "", fmt.Errorf("failed to marshal service token: %w", err)
 	}
@@ -825,41 +915,35 @@ func (c *Client) createServiceToken(ctx context.Context, serviceAccountID int, n
 	if err != nil {
 		return 0, "", err
 	}
-	serviceTokenID := int(m["id"].(float64)) //nolint:forcetypeassert
-	serviceTokenKey := m["key"].(string)     //nolint:forcetypeassert
 
-	return serviceTokenID, serviceTokenKey, nil
+	return int(m["id"].(float64)), m["key"].(string), nil //nolint:forcetypeassert
 }
 
-func (c *Client) serviceTokenExists(ctx context.Context, serviceAccountID int, nodeName string, authHeaders http.Header) (bool, error) {
+// refusedByGrafana reports whether Grafana answered the request with a client error, such as a name another account or token has.
+func refusedByGrafana(err error) bool {
+	var cErr *clientError
+	return errors.As(err, &cErr) && cErr.Code < http.StatusInternalServerError
+}
+
+func (c *Client) serviceTokenExists(ctx context.Context, serviceAccountID int, authHeaders http.Header) (bool, error) {
 	var tokens []serviceToken
 	err := c.do(ctx, "GET", fmt.Sprintf("/api/serviceaccounts/%d/tokens", serviceAccountID), "", authHeaders, nil, &tokens)
 	if err != nil {
 		return false, err
 	}
 
-	serviceTokenName := fmt.Sprintf("%s-%s", pmmServiceTokenName, nodeName)
-	for _, token := range tokens {
-		if !strings.HasPrefix(token.Name, grafana.SanitizeSAName(serviceTokenName)) {
-			continue
-		}
-
-		return true, nil
-	}
-
-	return false, nil
+	return slices.ContainsFunc(tokens, isPMMAgentToken), nil
 }
 
-func (c *Client) deletePMMAgentServiceToken(ctx context.Context, serviceAccountID int, nodeName string, authHeaders http.Header) error {
+func (c *Client) deletePMMAgentServiceToken(ctx context.Context, serviceAccountID int, authHeaders http.Header) error {
 	var tokens []serviceToken
 	err := c.do(ctx, "GET", fmt.Sprintf("/api/serviceaccounts/%d/tokens", serviceAccountID), "", authHeaders, nil, &tokens)
 	if err != nil {
 		return err
 	}
 
-	serviceTokenName := fmt.Sprintf("%s-%s", pmmServiceTokenName, nodeName)
 	for _, token := range tokens {
-		if strings.HasPrefix(token.Name, grafana.SanitizeSAName(serviceTokenName)) {
+		if isPMMAgentToken(token) {
 			err := c.do(ctx, "DELETE", fmt.Sprintf("/api/serviceaccounts/%d/tokens/%d", serviceAccountID, token.ID), "", authHeaders, nil, nil)
 			if err != nil {
 				return err

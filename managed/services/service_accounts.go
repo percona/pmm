@@ -26,6 +26,10 @@ import (
 // failure leaves a live token behind and is, so the two must not look alike to the caller.
 var ErrServiceAccountNotFound = errors.New("service account not found")
 
+// ErrServiceAccountNameTaken reports that Grafana holds a service account under the name of a Node that
+// doesn't exist, such as one a removed Node left behind because it holds tokens pmm-agent didn't create.
+var ErrServiceAccountNameTaken = errors.New("service account name taken")
+
 // serviceAccountTimeout bounds the Grafana calls of this file, so that an unresponsive Grafana holds
 // neither the caller nor a transaction the caller runs this in.
 const serviceAccountTimeout = 10 * time.Second
@@ -66,4 +70,18 @@ func RemoveNodeServiceAccount(ctx context.Context, c ServiceAccountRemover, node
 	defer cancel()
 
 	return c.DeleteServiceAccount(cleanupCtx, nodeName, force)
+}
+
+// ServiceAccountRenamer renames the Grafana service account of a Node.
+type ServiceAccountRenamer interface {
+	RenameServiceAccount(ctx context.Context, nodeName, newNodeName string) error
+}
+
+// RenameNodeServiceAccount renames the Grafana service account named after a Node being renamed, so that
+// removing the Node later finds the account and deletes the token of its pmm-agent.
+func RenameNodeServiceAccount(ctx context.Context, c ServiceAccountRenamer, nodeName, newNodeName string) error {
+	renameCtx, cancel := context.WithTimeout(ctx, serviceAccountTimeout)
+	defer cancel()
+
+	return c.RenameServiceAccount(renameCtx, nodeName, newNodeName)
 }
