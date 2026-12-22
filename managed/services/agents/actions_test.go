@@ -16,37 +16,75 @@
 package agents
 
 import (
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	agentv1 "github.com/percona/pmm/api/agent/v1"
 	qanv1 "github.com/percona/pmm/api/qan/v1"
+	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/services/agents/channel"
+	"github.com/percona/pmm/utils/logger"
 )
 
-func TestExplainSchema(t *testing.T) {
+// explainAgent is a pmm-agent's stream that accepts an action and keeps the request.
+type explainAgent struct {
+	requests chan *agentv1.ServerMessage
+	replies  chan *agentv1.AgentMessage
+}
+
+func (a explainAgent) Send(msg *agentv1.ServerMessage) error {
+	a.requests <- msg
+	a.replies <- &agentv1.AgentMessage{
+		Id:      msg.Id,
+		Payload: &agentv1.AgentMessage_StartAction{StartAction: &agentv1.StartActionResponse{}},
+	}
+	return nil
+}
+
+func (a explainAgent) Recv() (*agentv1.AgentMessage, error) {
+	msg, ok := <-a.replies
+	if !ok {
+		return nil, io.EOF
+	}
+	return msg, nil
+}
+
+// TestStartMySQLExplainActionSchema pins the schema that pmm-agent is told to run the EXPLAIN in.
+func TestStartMySQLExplainActionSchema(t *testing.T) {
 	t.Parallel()
 
-	t.Run("RequestedDatabase", func(t *testing.T) {
-		t.Parallel()
+	for name, tc := range map[string]struct {
+		database, want string
+	}{
+		"RequestedDatabase": {database: "tenant_b", want: "tenant_b"},
+		"RecordedSchema":    {want: "tenant_a"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-		// The mock fails the test on any call, so QAN's own pick is not read.
-		s := NewActionsService(newMockQanClient(t), nil)
-		schema, err := s.explainSchema(t.Context(), "service-id", "query-id", "tenant_b")
-		require.NoError(t, err)
-		assert.Equal(t, "tenant_b", schema)
-	})
+			qan := newMockQanClient(t)
+			qan.On("ExplainFingerprintByQueryID", mock.Anything, "service-id", "query-id").
+				Return(&qanv1.ExplainFingerprintByQueryIDResponse{ExplainFingerprint: "SELECT 1"}, nil).Once()
+			// The mock fails the test on a call it doesn't expect, so a requested database leaves QAN's pick unread.
+			if tc.database == "" {
+				qan.On("SchemaByQueryID", mock.Anything, "service-id", "query-id").
+					Return(&qanv1.SchemaByQueryIDResponse{Schema: "tenant_a"}, nil).Once()
+			}
 
-	t.Run("RecordedSchema", func(t *testing.T) {
-		t.Parallel()
+			agent := explainAgent{requests: make(chan *agentv1.ServerMessage, 1), replies: make(chan *agentv1.AgentMessage, 1)}
+			t.Cleanup(func() { close(agent.replies) })
+			r := &Registry{agents: map[string]*pmmAgentInfo{"agent-id": {channel: channel.New(logger.Set(t.Context(), name), agent)}}}
 
-		qan := newMockQanClient(t)
-		qan.On("SchemaByQueryID", mock.Anything, "service-id", "query-id").
-			Return(&qanv1.SchemaByQueryIDResponse{Schema: "tenant_a"}, nil).Once()
-		s := NewActionsService(qan, nil)
-		schema, err := s.explainSchema(t.Context(), "service-id", "query-id", "")
-		require.NoError(t, err)
-		assert.Equal(t, "tenant_a", schema)
-	})
+			err := NewActionsService(qan, r).StartMySQLExplainAction(t.Context(), "action-id", "agent-id", "service-id", "dsn",
+				"query-id", tc.database, nil, agentv1.MysqlExplainOutputFormat_MYSQL_EXPLAIN_OUTPUT_FORMAT_JSON,
+				nil, &models.DelimiterPair{}, false)
+			require.NoError(t, err)
+			request := <-agent.requests
+			assert.Equal(t, tc.want, request.GetStartAction().GetMysqlExplainParams().GetSchema())
+		})
+	}
 }

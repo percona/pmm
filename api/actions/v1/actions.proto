@@ -50,7 +50,7 @@ message StartMySQLExplainActionParams {
   string query_id = 4;
   // Array of placeholder values
   repeated string placeholders = 5;
-  // Database name. Required if it can't be deduced from the query ID.
+  // Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
   string database = 6;
 }
 
@@ -71,7 +71,7 @@ message StartMySQLExplainJSONActionParams {
   string query_id = 4;
   // Array of placeholder values
   repeated string placeholders = 5;
-  // Database name. Required if it can't be deduced from the query ID.
+  // Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
   string database = 6;
 }
 
@@ -91,7 +91,7 @@ message StartMySQLExplainTraditionalJSONActionParams {
   string query_id = 4;
   // Array of placeholder values
   repeated string placeholders = 5;
-  // Database name. Required if it can't be deduced from the query ID.
+  // Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
   string database = 6;
 }
 

@@ -292,7 +292,7 @@
                       "x-order": 3
                     },
                     "database": {
-                      "description": "Database name. Required if it can't be deduced from the query ID.",
+                      "description": "Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.",
                       "type": "string",
                       "x-order": 4
                     }
@@ -326,7 +326,7 @@
                       "x-order": 3
                     },
                     "database": {
-                      "description": "Database name. Required if it can't be deduced from the query ID.",
+                      "description": "Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.",
                       "type": "string",
                       "x-order": 4
                     }
@@ -360,7 +360,7 @@
                       "x-order": 3
                     },
                     "database": {
-                      "description": "Database name. Required if it can't be deduced from the query ID.",
+                      "description": "Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.",
                       "type": "string",
                       "x-order": 4
                     }
