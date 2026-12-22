@@ -1,4 +1,4 @@
-# Publishes pmm-qa/<engine>:<version> to ghcr.io/percona/pmm-qa for ensure_image
+# Publishes pmm-qa/<engine>:<version> to ghcr.io/percona/pmm/qa for ensure_image
 # in testing/qa-integration/pmm_qa/pmm-framework/lib/images.sh.
 name: "QA Build prebaked database images"
 
@@ -80,7 +80,7 @@ jobs:
                 echo "::warning::could not read the upstream version of $engine:$version"
                 continue
               fi
-              have=$(docker buildx imagetools inspect "ghcr.io/percona/pmm-qa/$engine:$version" --format '{{json .Image}}' 2>/dev/null |
+              have=$(docker buildx imagetools inspect "ghcr.io/percona/pmm/qa/$engine:$version" --format '{{json .Image}}' 2>/dev/null |
                 jq -r 'if has("config") then . else .["linux/amd64"] end | .config.Labels["pmm-qa.upstream-version"] // ""') || have=''
               if [ "$want" != "$have" ]; then
                 echo "- \`$engine:$version\`: ${have:-unlabelled} -> $want" >>"$GITHUB_STEP_SUMMARY"
@@ -177,7 +177,7 @@ jobs:
         env:
           TAG: ${{ matrix.version }}-${{ matrix.arch }}
         run: |
-          name="ghcr.io/percona/pmm-qa/${ENGINE}"
+          name="ghcr.io/percona/pmm/qa/${ENGINE}"
           docker tag "$IMAGE" "${name}:${TAG}"
 
           for attempt in 1 2 3 4 5; do
@@ -226,7 +226,7 @@ jobs:
 
       - name: Publish the multi-arch tag
         env:
-          NAME: ghcr.io/percona/pmm-qa/${{ matrix.engine }}
+          NAME: ghcr.io/percona/pmm/qa/${{ matrix.engine }}
           VERSION: ${{ matrix.version }}
           ARCHES: ${{ join(matrix.arches, ' ') }}
         run: |
@@ -262,7 +262,7 @@ jobs:
       - name: Delete the versions no current tag points at
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSIONS: orgs/${{ github.repository_owner }}/packages/container/pmm-qa%2F${{ matrix.engine }}/versions
+          VERSIONS: orgs/${{ github.repository_owner }}/packages/container/pmm%2Fqa%2F${{ matrix.engine }}/versions
           ENGINE: ${{ matrix.engine }}
           TAGS: ${{ needs.plan.outputs.tags }}
         run: |

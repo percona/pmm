@@ -132,7 +132,7 @@ concurrency:
 
 env:
   # qa-build-package-test-images.yml publishes package_tests:<os> there.
-  CLIENT_IMAGE_REPO: ghcr.io/percona/pmm-qa
+  CLIENT_IMAGE_REPO: ghcr.io/percona/pmm/qa
   SERVER_IMAGE: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
   INSTALL_REPO: ${{ inputs.install_repo || 'dev-latest' }}
   METRICS_MODE: ${{ inputs.metrics_mode || 'auto' }}

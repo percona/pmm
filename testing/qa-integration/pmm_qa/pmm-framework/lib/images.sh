@@ -4,7 +4,7 @@
 # images/<database>/Dockerfile. Only the choice of build args lives here.
 
 # Links each published package to this repository on GitHub.
-readonly PREBAKED_SOURCE_LABEL=org.opencontainers.image.source=https://github.com/percona/pmm-qa
+readonly PREBAKED_SOURCE_LABEL=org.opencontainers.image.source=https://github.com/percona/pmm
 
 # Tools baked into the images. Dockerfile ARGs have no defaults: each builder
 # passes every ARG its Dockerfile declares (tests/dispatch.bats checks).
@@ -150,7 +150,7 @@ pxc_proxysql_tag() {
 
 # Where .github/workflows/qa-build-prebaked-images.yml publishes. Set it empty to
 # always build locally, e.g. to try a Dockerfile change.
-PREBAKED_REGISTRY=${PREBAKED_REGISTRY-ghcr.io/percona/pmm-qa}
+PREBAKED_REGISTRY=${PREBAKED_REGISTRY-ghcr.io/percona/pmm/qa}
 
 # Local copy, else pull, else build. PREBAKED_PULL=always pulls over a local
 # copy, keeping it if the pull fails. The builder gets BUILD_ARGS, or TAG.

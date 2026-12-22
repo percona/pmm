@@ -17,7 +17,7 @@ get the containers and services the CLI and E2E tests expect.
 On macOS, ensure Homebrew Bash precedes `/bin/bash` in `PATH`; Apple's bundled
 Bash 3.2 is unsupported.
 
-Images are pulled from `ghcr.io/percona/pmm-qa`, or built locally from
+Images are pulled from `ghcr.io/percona/pmm/qa`, or built locally from
 `images/<image>/Dockerfile` when the pull fails, with a warning saying why.
 A local copy is reused without checking the registry; set `PREBAKED_PULL=always`
 to pull the latest published image anyway, e.g. on a long-lived machine. Set

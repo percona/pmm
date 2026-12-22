@@ -32,7 +32,7 @@ flowchart TB
         DK["lib/images.sh + lib/run_helpers.sh + lib/pmm_client.sh<br/>ensure_image, docker run/exec, PMM Client"]
     end
 
-    GHCR[("ghcr.io/percona/pmm-qa<br/>prebaked images")]
+    GHCR[("ghcr.io/percona/pmm/qa<br/>prebaked images")]
     DOCKER[("Docker containers<br/>+ PMM Client")]
 
     ARGS --> PARSE --> PRE --> STRAT
@@ -80,7 +80,7 @@ calls at source time, and they validate themselves with `lib/common.sh`'s
 `die()`.
 
 `.github/workflows/qa-build-prebaked-images.yml` builds, starts and checks
-each image and publishes it to `ghcr.io/percona/pmm-qa/<engine>:<version>`,
+each image and publishes it to `ghcr.io/percona/pmm/qa/<engine>:<version>`,
 labelled `pmm-qa.upstream-version` with what `upstream_version` reported. A
 push to `main` rebuilds and publishes only the images whose baked-in files
 changed; a pull request builds and checks them without publishing. Daily at

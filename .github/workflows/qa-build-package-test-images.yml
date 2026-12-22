@@ -1,4 +1,4 @@
-# Builds the systemd client images for qa-package-tests-matrix.yml as ghcr.io/percona/pmm-qa/package_tests:<os>.
+# Builds the systemd client images for qa-package-tests-matrix.yml as ghcr.io/percona/pmm/qa/package_tests:<os>.
 name: "QA Build package test images"
 
 on:
@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # qa-package-tests-matrix.yml pulls package_tests:<os> from the same place.
-  IMAGE_REPO: ghcr.io/percona/pmm-qa
+  IMAGE_REPO: ghcr.io/percona/pmm/qa
 
 jobs:
   build:

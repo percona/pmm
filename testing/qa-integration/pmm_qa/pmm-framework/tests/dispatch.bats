@@ -286,8 +286,8 @@ stub_prebaked_docker() {
     [[ $1 != image ]]
   }
   ensure_image ps 8.4
-  grep -q '^pull --quiet ghcr.io/percona/pmm-qa/ps:8.4$' "$DOCKER_CALLS"
-  grep -q '^tag ghcr.io/percona/pmm-qa/ps:8.4 pmm-qa/ps:8.4$' "$DOCKER_CALLS"
+  grep -q '^pull --quiet ghcr.io/percona/pmm/qa/ps:8.4$' "$DOCKER_CALLS"
+  grep -q '^tag ghcr.io/percona/pmm/qa/ps:8.4 pmm-qa/ps:8.4$' "$DOCKER_CALLS"
   [[ $(grep -c '^build ' "$DOCKER_CALLS") -eq 0 ]]
 
   : >"$DOCKER_CALLS"
@@ -307,7 +307,7 @@ stub_prebaked_docker() {
     esac
   }
   run ensure_image ps 8.4
-  [[ $output == *'WARNING: Could not pull ghcr.io/percona/pmm-qa/ps:8.4: Error response from daemon: Head "https://ghcr.io/v2/": unauthorized'* ]]
+  [[ $output == *'WARNING: Could not pull ghcr.io/percona/pmm/qa/ps:8.4: Error response from daemon: Head "https://ghcr.io/v2/": unauthorized'* ]]
   grep -q '^build .* -t pmm-qa/ps:8.4 ' "$DOCKER_CALLS"
 
   : >"$DOCKER_CALLS"
@@ -316,14 +316,14 @@ stub_prebaked_docker() {
 
   LOCAL_COPY=yes PREBAKED_PULL=always run ensure_image ps 8.4
   [[ $status -eq 0 && $output == *'WARNING: Could not pull '* ]]
-  grep -q '^pull --quiet ghcr.io/percona/pmm-qa/ps:8.4$' "$DOCKER_CALLS"
+  grep -q '^pull --quiet ghcr.io/percona/pmm/qa/ps:8.4$' "$DOCKER_CALLS"
   [[ $(grep -c '^build ' "$DOCKER_CALLS") -eq 0 ]]
 }
 
 @test "the PS image builds on BASE_OS from the version's repository" {
   stub_prebaked_docker
   build_ps_image 8.0
-  grep -q -- "^build --build-arg BASE_OS=oraclelinux:9 --build-arg PS_VERSION=8.0 --label org.opencontainers.image.source=https://github.com/percona/pmm-qa -t pmm-qa/ps:8.0 $FRAMEWORK_DIR/images/ps$" "$DOCKER_CALLS"
+  grep -q -- "^build --build-arg BASE_OS=oraclelinux:9 --build-arg PS_VERSION=8.0 --label org.opencontainers.image.source=https://github.com/percona/pmm -t pmm-qa/ps:8.0 $FRAMEWORK_DIR/images/ps$" "$DOCKER_CALLS"
   run build_ps_image 9.9
   [[ $status -ne 0 ]]
 }
@@ -385,9 +385,9 @@ stub_prebaked_docker() {
   grep -q -- '^exec --detach --user root mysql_pmm_5_7_1 sh -c exec pmm-agent ' "$DOCKER_CALLS"
 
   build_mysql_image 5.7
-  grep -q -- "^build --target mysql-57 --build-arg BASE_OS=oraclelinux:9 --build-arg MYSQL_VERSION=5.7 --build-arg SYSBENCH_VERSION=$SYSBENCH_VERSION --label org.opencontainers.image.source=https://github.com/percona/pmm-qa -t pmm-qa/mysql:5.7 $FRAMEWORK_DIR/images/mysql$" "$DOCKER_CALLS"
+  grep -q -- "^build --target mysql-57 --build-arg BASE_OS=oraclelinux:9 --build-arg MYSQL_VERSION=5.7 --build-arg SYSBENCH_VERSION=$SYSBENCH_VERSION --label org.opencontainers.image.source=https://github.com/percona/pmm -t pmm-qa/mysql:5.7 $FRAMEWORK_DIR/images/mysql$" "$DOCKER_CALLS"
   build_mysql_image 8.0
-  grep -q -- "--target mysql-el9 --build-arg BASE_OS=oraclelinux:9 --build-arg MYSQL_VERSION=8.0 --build-arg SYSBENCH_VERSION=$SYSBENCH_VERSION --label org.opencontainers.image.source=https://github.com/percona/pmm-qa -t pmm-qa/mysql:8.0 " "$DOCKER_CALLS"
+  grep -q -- "--target mysql-el9 --build-arg BASE_OS=oraclelinux:9 --build-arg MYSQL_VERSION=8.0 --build-arg SYSBENCH_VERSION=$SYSBENCH_VERSION --label org.opencontainers.image.source=https://github.com/percona/pmm -t pmm-qa/mysql:8.0 " "$DOCKER_CALLS"
 }
 
 @test "MariaDB runs its unit on the mariadb image with Performance Schema and its statements consumer on" {
@@ -409,7 +409,7 @@ stub_prebaked_docker() {
 
   : >"$DOCKER_CALLS"
   build_mariadb_image 12.3
-  grep -q -- "^build --build-arg BASE_OS=oraclelinux:9 --build-arg MARIADB_VERSION=12.3 --label org.opencontainers.image.source=https://github.com/percona/pmm-qa -t pmm-qa/mariadb:12.3 $FRAMEWORK_DIR/images/mariadb$" "$DOCKER_CALLS"
+  grep -q -- "^build --build-arg BASE_OS=oraclelinux:9 --build-arg MARIADB_VERSION=12.3 --label org.opencontainers.image.source=https://github.com/percona/pmm -t pmm-qa/mariadb:12.3 $FRAMEWORK_DIR/images/mariadb$" "$DOCKER_CALLS"
 }
 
 @test "MariaDB rejects a topology or a version it cannot provision before touching docker" {
@@ -1184,9 +1184,9 @@ STUB
     [[ $1 != image ]]
   }
   build_pxc_proxysql_image 8.0 https://example.com/pxc.tar.gz
-  grep -Eq -- '--build-arg PXC_VERSION=8.0 --build-arg PROXYSQL_PACKAGE= --build-arg PXC_TARBALL=https://example.com/pxc.tar.gz --label org.opencontainers.image.source=https://github.com/percona/pmm-qa -t pmm-qa/pxc-proxysql:8.0-tb[0-9a-f]{8} ' "$DOCKER_CALLS"
+  grep -Eq -- '--build-arg PXC_VERSION=8.0 --build-arg PROXYSQL_PACKAGE= --build-arg PXC_TARBALL=https://example.com/pxc.tar.gz --label org.opencontainers.image.source=https://github.com/percona/pmm -t pmm-qa/pxc-proxysql:8.0-tb[0-9a-f]{8} ' "$DOCKER_CALLS"
   build_pxc_proxysql_image 9.7
-  grep -q -- 'PROXYSQL_PACKAGE=https://github.com/sysown/proxysql/releases/download/v3.0.11/proxysql-3.0.11-1-almalinux9.x86_64.rpm --build-arg PXC_TARBALL= --label org.opencontainers.image.source=https://github.com/percona/pmm-qa -t pmm-qa/pxc-proxysql:9.7 ' "$DOCKER_CALLS"
+  grep -q -- 'PROXYSQL_PACKAGE=https://github.com/sysown/proxysql/releases/download/v3.0.11/proxysql-3.0.11-1-almalinux9.x86_64.rpm --build-arg PXC_TARBALL= --label org.opencontainers.image.source=https://github.com/percona/pmm -t pmm-qa/pxc-proxysql:9.7 ' "$DOCKER_CALLS"
 
   parse_database_spec 'pxc=8.0'
   PROXYSQL_VERSION=3 run dispatch_setup
