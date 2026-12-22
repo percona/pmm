@@ -51,7 +51,7 @@ describe('healthReason', () => {
       text: 'All 3 members down',
     });
     expect(healthReason(rowOf([DOWN]))).toEqual({
-      text: 'Its only member is down',
+      text: 'The only member in this cluster is down',
     });
   });
 
@@ -71,12 +71,13 @@ describe('healthReason', () => {
 
   it('counts the silent members of an unknown cluster, or says it has none', () => {
     expect(healthReason(rowOf(['SERVICE_STATUS_UP', SILENT]))).toEqual({
-      text: '1 of 2 not reporting',
+      text: 'No status from 1 of 2',
       members: ['host-2'],
     });
     expect(healthReason(rowOf([SILENT, SILENT]))).toEqual({
-      text: 'No members reporting',
+      text: 'Health unknown',
       members: ['host-1', 'host-2'],
+      hint: "Couldn't get this cluster's member status, so its health is unknown. Click Refresh to check again.",
     });
     expect(healthReason(rowOf([]))).toEqual({
       text: 'No members found',
@@ -90,7 +91,7 @@ describe('healthReason', () => {
     expect(
       healthReason(rowOf(['SERVICE_STATUS_UP', missing, unknown]))
     ).toEqual({
-      text: '2 of 3 not reporting',
+      text: 'No status from 2 of 3',
       members: ['host-2', 'host-3'],
     });
   });

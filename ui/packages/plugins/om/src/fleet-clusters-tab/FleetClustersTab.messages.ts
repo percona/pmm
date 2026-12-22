@@ -51,8 +51,7 @@ export const Messages = {
     onClusters: (count: number) => `on ${count} ${pluralize(count, 'cluster')}`,
     rulesWatching: (rules: number, clusters: number) =>
       `${rules} MongoDB ${pluralize(rules, 'rule')} watching ${clusters} ${pluralize(clusters, 'cluster')}`,
-    fromTemplates: (count: number) =>
-      `${count} Percona ${pluralize(count, 'template')}`,
+    fromTemplates: (count: number) => `${count} from Percona templates`,
     custom: (count: number) => `${count} custom`,
     lastHour: (count: number) => `+${count} in the last hour`,
     severities: {
@@ -60,11 +59,10 @@ export const Messages = {
       warning: (count: number) => `${count} warning`,
       info: (count: number) => `${count} info`,
     },
-    noRules: 'No MongoDB alert rules',
-    noRulesHint: "PMM can't alert on these clusters yet.",
+    noRules: 'No alerts set up for these clusters',
     noRulesDetail:
-      'PMM ships templates for MongoDB, such as MongoDB down, replication lag and oplog window, but creates no rules from them. Create rules from the templates to see firing alerts here.',
-    unavailable: 'Alerts unavailable',
+      "Turn on alerts from PMM's MongoDB templates to catch problems such as a member going down, replication falling behind or the oplog window running short.",
+    unavailable: "Couldn't load alerts. PMM tries again every 30 seconds.",
     reviewAlerts: 'Review alerts',
     openRules: 'Open alert rules',
     createRules: 'Create rules from templates',
@@ -87,14 +85,15 @@ export const Messages = {
     latest: (cluster: string, text: string, age: string) =>
       `Latest: ${cluster} · ${text} · ${age}`,
     latestCluster: (cluster: string, environment?: string | null) =>
-      environment ? `${cluster} (${environment})` : cluster,
+      environment ? `${cluster} in ${environment}` : cluster,
     scansCutShort: (scans: number, age: string) =>
-      `Failed scans counted from the last ${scans} scans, back to ${age}; any older ones this week aren't counted`,
+      `PMM checks only the latest ${scans} scans, so failed scans older than ${age} aren't counted.`,
     installsCutShort: (runs: number, age: string) =>
-      `Installs counted from the last ${runs} install runs, back to ${age}; any older ones this week aren't counted`,
-    installsUnavailable: 'Installs not counted: install history unavailable',
-    needsExtensions: 'Scan history needs PMM Extensions',
-    unavailable: 'Scan history unavailable',
+      `PMM loads only the latest ${runs} installs, so installs older than ${age} aren't counted.`,
+    installsUnavailable:
+      "Couldn't load install history, so installs aren't counted. PMM tries again every minute.",
+    needsExtensions: 'Set up PMM Extensions to see scan history.',
+    unavailable: "Couldn't load scan history. PMM tries again every minute.",
     openScanHistory: 'Open scan history',
   },
   columns: {
@@ -129,21 +128,24 @@ export const Messages = {
   unknownType: 'Unknown type',
   healthReason: {
     allDown: (total: number) =>
-      total === 1 ? 'Its only member is down' : `All ${total} members down`,
+      total === 1
+        ? 'The only member in this cluster is down'
+        : `All ${total} members down`,
     oneDown: (member: string) => `${member} down`,
     someDown: (down: number, total: number) =>
       `${down} of ${total} members down`,
     noMembers: 'No members found',
     notReporting: (count: number, total: number) =>
-      count === total
-        ? 'No members reporting'
-        : `${count} of ${total} not reporting`,
+      count === total ? 'Health unknown' : `No status from ${count} of ${total}`,
+    notReportingTooltip:
+      "Couldn't get this cluster's member status, so its health is unknown. Click Refresh to check again.",
   },
   membersUnreported: '?',
-  membersUnreportedTooltip: 'No member has reported in this snapshot',
+  membersUnreportedTooltip:
+    "Couldn't get this cluster's member status, so its health is unknown. Click Refresh to check again.",
   lastSeenStale: (limit: string) => `Not observed for over ${limit}`,
   thresholds: {
-    lagAbove: (limit: string) => `Above ${limit}, the alert threshold`,
+    lagAbove: (limit: string) => `Lag of ${limit} or more`,
     oplogBelow: (limit: string) =>
       `Below ${limit}: a secondary down longer than this needs a full resync`,
   },

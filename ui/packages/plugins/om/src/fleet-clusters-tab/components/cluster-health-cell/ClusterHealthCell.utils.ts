@@ -24,6 +24,8 @@ export interface HealthReason {
   text: string;
   /** Every member the text sums up, when it names fewer than all of them. */
   members?: string[];
+  /** Shown on hover in place of the member names. */
+  hint?: string;
 }
 
 /** Why a cluster is in its state, in a line; nothing for a healthy one. */
@@ -56,6 +58,8 @@ export const healthReason = (
       return {
         text: TEXT.notReporting(silent.length, total),
         members: silent,
+        hint:
+          silent.length === total ? TEXT.notReportingTooltip : undefined,
       };
     }
     default:

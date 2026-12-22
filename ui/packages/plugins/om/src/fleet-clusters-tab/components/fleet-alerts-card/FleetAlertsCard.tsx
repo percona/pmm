@@ -86,7 +86,7 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
   } else if (ruled) {
     count = '–';
     label = alertsCard.noRules;
-    lines = [alertsCard.noRulesHint, alertsCard.noRulesDetail];
+    lines = [alertsCard.noRulesDetail];
     link = { to: ALERT_RULE_TEMPLATES_PATH, text: alertsCard.createRules };
   } else {
     count = <Skeleton width={40} />;

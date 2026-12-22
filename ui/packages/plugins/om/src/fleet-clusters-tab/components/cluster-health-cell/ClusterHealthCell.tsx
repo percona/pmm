@@ -29,14 +29,14 @@ export const ClusterHealthCell = ({ cluster }: { cluster: OmClusterRow }) => {
   if (!reason) {
     return badge;
   }
-  const named = !!reason.members?.length;
+  const title = reason.hint ?? reason.members?.join(', ');
   const text = (
     <Typography
       variant="caption"
       color="text.secondary"
       noWrap
-      // Focusable when it has a tooltip, so a keyboard reaches the member names.
-      tabIndex={named ? 0 : undefined}
+      // Focusable when it has a tooltip, so a keyboard reaches it.
+      tabIndex={title ? 0 : undefined}
       data-testid="om-cluster-health-reason"
     >
       {reason.text}
@@ -45,11 +45,7 @@ export const ClusterHealthCell = ({ cluster }: { cluster: OmClusterRow }) => {
   return (
     <Stack alignItems="flex-start" gap={0.25} sx={{ minWidth: 0 }}>
       {badge}
-      {named ? (
-        <Tooltip title={reason.members?.join(', ')}>{text}</Tooltip>
-      ) : (
-        text
-      )}
+      {title ? <Tooltip title={title}>{text}</Tooltip> : text}
     </Stack>
   );
 };
