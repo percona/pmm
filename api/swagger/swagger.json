@@ -34974,6 +34974,130 @@
         }
       }
     },
+    "/v1/om/adminSettings": {
+      "get": {
+        "description": "Returns every Operations policy setting resolved for a scope with admin-only values included, to admins only; a secret setting reports only whether it is set.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get Operations settings as an admin",
+        "operationId": "GetAdminSettings",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "Unset selects the global scope; set selects a cluster's effective settings.",
+            "name": "cluster_id",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Set to resolve a project's effective settings; at most one of cluster_id and project_id.",
+            "name": "project_id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetAdminSettingsResponse returns the settings resolved for a scope, admin-only values included.",
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "array",
+                  "items": {
+                    "description": "OmSetting is one Operations policy setting's effective value for a scope.",
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "description": "The setting key.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "value": {
+                        "description": "The effective value.",
+                        "x-order": 1
+                      },
+                      "source": {
+                        "description": "OmSettingSource says where an effective setting value came from.",
+                        "type": "string",
+                        "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                        "enum": [
+                          "OM_SETTING_SOURCE_UNSPECIFIED",
+                          "OM_SETTING_SOURCE_CLUSTER",
+                          "OM_SETTING_SOURCE_GLOBAL",
+                          "OM_SETTING_SOURCE_DEFAULT",
+                          "OM_SETTING_SOURCE_PROJECT"
+                        ],
+                        "x-order": 2
+                      },
+                      "has_override": {
+                        "description": "Whether an override is in effect, i.e. the value is not the registry default.",
+                        "type": "boolean",
+                        "x-order": 3
+                      },
+                      "secret": {
+                        "description": "Whether the value is held encrypted and never returned.",
+                        "type": "boolean",
+                        "x-order": 4
+                      },
+                      "is_set": {
+                        "description": "Whether a secret key has a value set.",
+                        "type": "boolean",
+                        "x-order": 5
+                      },
+                      "description": {
+                        "description": "The setting's documentation, where it has any.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 6
+                      },
+                      "admin_only": {
+                        "description": "Whether the value is returned only by GetAdminSettings; GetSettings omits it.",
+                        "type": "boolean",
+                        "x-order": 7
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/clusters/pbmSummaries": {
       "get": {
         "description": "Returns each managed cluster's public Percona Backup for MongoDB state and members' backup-agent host facts, never the admin-only storage location.",
@@ -41787,7 +41911,7 @@
     },
     "/v1/om/settings": {
       "get": {
-        "description": "Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set.",
+        "description": "Returns every Operations policy setting resolved for a scope; a secret setting reports only whether it is set, and an admin-only setting omits its value.",
         "tags": [
           "OmService"
         ],
@@ -41826,7 +41950,7 @@
                         "x-order": 0
                       },
                       "value": {
-                        "description": "The effective value; omitted for a secret key.",
+                        "description": "The effective value.",
                         "x-order": 1
                       },
                       "source": {
@@ -41862,6 +41986,11 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 6
+                      },
+                      "admin_only": {
+                        "description": "Whether the value is returned only by GetAdminSettings; GetSettings omits it.",
+                        "type": "boolean",
+                        "x-order": 7
                       }
                     }
                   },
@@ -41960,7 +42089,7 @@
                         "x-order": 0
                       },
                       "value": {
-                        "description": "The effective value; omitted for a secret key.",
+                        "description": "The effective value.",
                         "x-order": 1
                       },
                       "source": {
@@ -41996,6 +42125,11 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 6
+                      },
+                      "admin_only": {
+                        "description": "Whether the value is returned only by GetAdminSettings; GetSettings omits it.",
+                        "type": "boolean",
+                        "x-order": 7
                       }
                     }
                   },

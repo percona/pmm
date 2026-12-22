@@ -26,6 +26,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
@@ -120,4 +122,56 @@ func TestSettingsHandler(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, omv1.OmSettingSource_OM_SETTING_SOURCE_DEFAULT, findSetting(got.GetSettings(), "retention_days").GetSource())
 	})
+}
+
+func TestSettingsAdminRead(t *testing.T) {
+	svc := settingsService(t)
+	ctx := t.Context()
+	global := []models.OmSettingScope{models.OmSettingGlobal}
+	require.NoError(t, svc.settingsRegistry.Register(models.OmSettingDef{Key: "location", Scopes: global, AdminRead: true}))
+	require.NoError(t, svc.settingsRegistry.Register(models.OmSettingDef{Key: "token", Scopes: global, Secret: true}))
+
+	values, err := structpb.NewStruct(map[string]any{"location": "bucket-canary"})
+	require.NoError(t, err)
+	updated, err := svc.UpdateSettings(ctx, &omv1.UpdateSettingsRequest{Values: values})
+	require.NoError(t, err)
+	assert.Nil(t, findSetting(updated.GetSettings(), "location").GetValue(), "the write's reply withholds the value too")
+	require.NoError(t, models.UpdateOmSettings(ctx, svc.db, svc.settingsRegistry, models.GlobalSettingTarget(), nil, "admin",
+		map[string]json.RawMessage{"token": json.RawMessage(`"token-canary"`)}))
+	var secretID string
+	require.NoError(t, svc.db.QueryRow("SELECT value->>'secret_id' FROM om_settings WHERE key = 'token'").Scan(&secretID))
+	require.NotEmpty(t, secretID)
+
+	viewer, err := svc.GetSettings(ctx, &omv1.GetSettingsRequest{})
+	require.NoError(t, err)
+	location := findSetting(viewer.GetSettings(), "location")
+	require.NotNil(t, location)
+	assert.True(t, location.GetAdminOnly())
+	assert.True(t, location.GetIsSet())
+	assert.True(t, location.GetHasOverride())
+	assert.Equal(t, omv1.OmSettingSource_OM_SETTING_SOURCE_GLOBAL, location.GetSource())
+	assert.Nil(t, location.GetValue(), "GetSettings withholds an admin-only value")
+	assert.False(t, findSetting(viewer.GetSettings(), "retention_days").GetAdminOnly())
+
+	admin, err := svc.GetAdminSettings(ctx, &omv1.GetAdminSettingsRequest{})
+	require.NoError(t, err)
+	location = findSetting(admin.GetSettings(), "location")
+	require.NotNil(t, location)
+	assert.True(t, location.GetAdminOnly())
+	assert.Equal(t, "bucket-canary", location.GetValue().GetStringValue())
+	token := findSetting(admin.GetSettings(), "token")
+	require.NotNil(t, token)
+	assert.True(t, token.GetSecret())
+	assert.True(t, token.GetIsSet())
+	assert.Nil(t, token.GetValue())
+
+	for name, msg := range map[string]proto.Message{"GetSettings": viewer, "GetAdminSettings": admin} {
+		out, err := protojson.Marshal(msg)
+		require.NoError(t, err)
+		assert.NotContains(t, string(out), "token-canary", "%s returned a secret value", name)
+		assert.NotContains(t, string(out), secretID, "%s returned a secret reference", name)
+	}
+	viewerOut, err := protojson.Marshal(viewer)
+	require.NoError(t, err)
+	assert.NotContains(t, string(viewerOut), "bucket-canary")
 }

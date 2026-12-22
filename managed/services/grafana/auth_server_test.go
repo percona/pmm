@@ -84,8 +84,7 @@ func TestHealthCheckRulesMatchTheProto(t *testing.T) {
 	}
 }
 
-// TestOmServiceAuthDefaultDeny requires every mutating OmService method to resolve to admin, so a new
-// operation cannot silently reach a viewer; read methods (Get/List) are left to the resolver's own rules.
+// TestOmServiceAuthDefaultDeny requires every mutating OmService method and every admin read to resolve to admin.
 func TestOmServiceAuthDefaultDeny(t *testing.T) {
 	t.Parallel()
 
@@ -94,10 +93,21 @@ func TestOmServiceAuthDefaultDeny(t *testing.T) {
 
 	// TriggerTopologyCollection only recomputes from data PMM already holds, so it stays viewer.
 	deliberateViewer := map[string]struct{}{"TriggerTopologyCollection": {}}
+	// Reads that return admin-only values; the Get/List skip below would otherwise leave them unchecked.
+	adminReads := map[string]struct{}{"GetAdminSettings": {}}
+	for name := range adminReads {
+		m := service.Methods().ByName(protoreflect.Name(name))
+		require.NotNil(t, m, "admin read %s is missing from OmService", name)
+		rule, _ := proto.GetExtension(m.Options(), annotations.E_Http).(*annotations.HttpRule)
+		require.NotNil(t, rule, "%s has no google.api.http annotation", name)
+		got, _ := resolveRule(http.MethodGet, rule.GetGet(), logrus.WithField("test", t.Name()))
+		assert.Equal(t, admin, got, "admin read %s must require admin on %s", name, rule.GetGet())
+	}
 	methods := service.Methods()
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		if strings.HasPrefix(name, "Get") || strings.HasPrefix(name, "List") {
+		_, adminRead := adminReads[name]
+		if !adminRead && (strings.HasPrefix(name, "Get") || strings.HasPrefix(name, "List")) {
 			continue
 		}
 		if _, ok := deliberateViewer[name]; ok {
@@ -322,13 +332,15 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodGet, "/v1/actions/action-1", viewer},
 		{http.MethodPost, "/v1/actions:cancelAction", viewer},
 
-		// OM settings: GetSettings is the viewer read; writes are admin (default-deny).
+		// OM settings: GetSettings is the viewer read; GetAdminSettings and writes are admin (default-deny).
 		{http.MethodGet, "/v1/om/settings", viewer},
 		{http.MethodPut, "/v1/om/settings", admin},
 		{http.MethodDelete, "/v1/om/settings/overrides/retention_days", admin},
 		{http.MethodPost, "/om.v1.OmService/GetSettings", viewer},
 		{http.MethodPost, "/om.v1.OmService/UpdateSettings", admin},
 		{http.MethodPost, "/om.v1.OmService/DeleteSettingOverride", admin},
+		{http.MethodGet, "/v1/om/adminSettings", admin},
+		{http.MethodPost, "/om.v1.OmService/GetAdminSettings", admin},
 
 		// No matching rule falls back to grafanaAdmin.
 		{http.MethodGet, "/v1/unknown", grafanaAdmin},

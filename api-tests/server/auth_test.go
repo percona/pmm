@@ -293,6 +293,19 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		// Operations settings are a viewer read, and their admin-only values an admin read
+		{name: "operations settings", url: "/v1/om/settings", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "operations admin settings", url: "/v1/om/adminSettings", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 	}
 
 	for _, test := range tests {

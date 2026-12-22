@@ -78,6 +78,7 @@ var rules = map[string]role{
 	"/om.v1.OmService/DeleteInventoryConfigOverride": admin,
 	"/om.v1.OmService/TriggerHostBootstrap":          admin,
 	"/om.v1.OmService/CancelBootstrapRun":            admin,
+	"/om.v1.OmService/GetAdminSettings":              admin,
 	"/om.v1.OmService/UpdateSettings":                admin,
 	"/om.v1.OmService/DeleteSettingOverride":         admin,
 	"/om.v1.OmService/ConfirmOperation":              admin,
@@ -143,7 +144,8 @@ var rules = map[string]role{
 	"/v1/qan":  viewer,
 	"/v1/qan:": viewer,
 
-	"/v1/om": viewer,
+	"/v1/om":               viewer,
+	"/v1/om/adminSettings": admin,
 
 	"/prometheus":      admin,
 	"/victoriametrics": admin,

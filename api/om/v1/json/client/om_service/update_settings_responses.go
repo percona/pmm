@@ -575,7 +575,7 @@ type UpdateSettingsOKBodySettingsItems0 struct {
 	// The setting key.
 	Key string `json:"key,omitempty"`
 
-	// The effective value; omitted for a secret key.
+	// The effective value.
 	Value any `json:"value,omitempty"`
 
 	// OmSettingSource says where an effective setting value came from.
@@ -593,6 +593,9 @@ type UpdateSettingsOKBodySettingsItems0 struct {
 
 	// The setting's documentation, where it has any.
 	Description *string `json:"description,omitempty"`
+
+	// Whether the value is returned only by GetAdminSettings; GetSettings omits it.
+	AdminOnly bool `json:"admin_only,omitempty"`
 }
 
 // Validate validates this update settings OK body settings items0

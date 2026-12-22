@@ -73,6 +73,8 @@ type ClientService interface {
 
 	DeleteSettingOverride(params *DeleteSettingOverrideParams, opts ...ClientOption) (*DeleteSettingOverrideOK, error)
 
+	GetAdminSettings(params *GetAdminSettingsParams, opts ...ClientOption) (*GetAdminSettingsOK, error)
+
 	GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error)
 
 	GetImportReport(params *GetImportReportParams, opts ...ClientOption) (*GetImportReportOK, error)
@@ -629,6 +631,50 @@ func (a *Client) DeleteSettingOverride(params *DeleteSettingOverrideParams, opts
 }
 
 /*
+GetAdminSettings gets operations settings as an admin
+
+Returns every Operations policy setting resolved for a scope with admin-only values included, to admins only; a secret setting reports only whether it is set.
+*/
+func (a *Client) GetAdminSettings(params *GetAdminSettingsParams, opts ...ClientOption) (*GetAdminSettingsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetAdminSettingsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetAdminSettings",
+		Method:             "GET",
+		PathPattern:        "/v1/om/adminSettings",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetAdminSettingsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetAdminSettingsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetAdminSettingsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 GetBootstrapRun gets a bootstrap run s progress po c
 
 Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap.
@@ -983,7 +1029,7 @@ func (a *Client) GetProject(params *GetProjectParams, opts ...ClientOption) (*Ge
 /*
 GetSettings gets operations settings
 
-Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set.
+Returns every Operations policy setting resolved for a scope; a secret setting reports only whether it is set, and an admin-only setting omits its value.
 */
 func (a *Client) GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error) {
 	// NOTE: parameters are not validated before sending

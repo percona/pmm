@@ -37,6 +37,7 @@ type OmEffectiveSetting struct {
 	Secret      bool
 	IsSet       bool
 	Description string
+	AdminRead   bool
 }
 
 // OmSettingTarget selects the scope a settings read or write acts on; its fields are unexported so
@@ -97,7 +98,7 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 	out := make([]OmEffectiveSetting, 0, len(reg.defs))
 	for _, key := range reg.Keys() {
 		def, _ := reg.Def(key)
-		eff := OmEffectiveSetting{Key: key, Secret: def.Secret, Description: def.Description}
+		eff := OmEffectiveSetting{Key: key, Secret: def.Secret, Description: def.Description, AdminRead: def.AdminRead}
 		clusterVal, hasCluster := cluster[key]
 		projectVal, hasProject := project[key]
 		globalVal, hasGlobal := global[key]

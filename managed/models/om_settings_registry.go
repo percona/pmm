@@ -52,6 +52,8 @@ type OmSettingDef struct {
 	Secret      bool
 	Description string
 	Validate    func(json.RawMessage) error
+	// AdminRead keeps the value to admin reads; the viewer read reports only where it is set.
+	AdminRead bool
 }
 
 // AllowsScope reports whether a value for this key may be set at the given scope.

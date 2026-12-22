@@ -41,6 +41,7 @@ const (
 	OmService_UpdateInventoryConfig_FullMethodName         = "/om.v1.OmService/UpdateInventoryConfig"
 	OmService_DeleteInventoryConfigOverride_FullMethodName = "/om.v1.OmService/DeleteInventoryConfigOverride"
 	OmService_GetSettings_FullMethodName                   = "/om.v1.OmService/GetSettings"
+	OmService_GetAdminSettings_FullMethodName              = "/om.v1.OmService/GetAdminSettings"
 	OmService_UpdateSettings_FullMethodName                = "/om.v1.OmService/UpdateSettings"
 	OmService_DeleteSettingOverride_FullMethodName         = "/om.v1.OmService/DeleteSettingOverride"
 	OmService_ListProjects_FullMethodName                  = "/om.v1.OmService/ListProjects"
@@ -152,6 +153,8 @@ type OmServiceClient interface {
 	DeleteInventoryConfigOverride(ctx context.Context, in *DeleteInventoryConfigOverrideRequest, opts ...grpc.CallOption) (*DeleteInventoryConfigOverrideResponse, error)
 	// GetSettings returns the Operations policy settings resolved for a scope.
 	GetSettings(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*GetSettingsResponse, error)
+	// GetAdminSettings returns the Operations policy settings resolved for a scope, admin-only values included.
+	GetAdminSettings(ctx context.Context, in *GetAdminSettingsRequest, opts ...grpc.CallOption) (*GetAdminSettingsResponse, error)
 	// UpdateSettings changes Operations policy settings for a scope.
 	UpdateSettings(ctx context.Context, in *UpdateSettingsRequest, opts ...grpc.CallOption) (*UpdateSettingsResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
@@ -415,6 +418,16 @@ func (c *omServiceClient) GetSettings(ctx context.Context, in *GetSettingsReques
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetSettingsResponse)
 	err := c.cc.Invoke(ctx, OmService_GetSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetAdminSettings(ctx context.Context, in *GetAdminSettingsRequest, opts ...grpc.CallOption) (*GetAdminSettingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAdminSettingsResponse)
+	err := c.cc.Invoke(ctx, OmService_GetAdminSettings_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -746,6 +759,8 @@ type OmServiceServer interface {
 	DeleteInventoryConfigOverride(context.Context, *DeleteInventoryConfigOverrideRequest) (*DeleteInventoryConfigOverrideResponse, error)
 	// GetSettings returns the Operations policy settings resolved for a scope.
 	GetSettings(context.Context, *GetSettingsRequest) (*GetSettingsResponse, error)
+	// GetAdminSettings returns the Operations policy settings resolved for a scope, admin-only values included.
+	GetAdminSettings(context.Context, *GetAdminSettingsRequest) (*GetAdminSettingsResponse, error)
 	// UpdateSettings changes Operations policy settings for a scope.
 	UpdateSettings(context.Context, *UpdateSettingsRequest) (*UpdateSettingsResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
@@ -887,6 +902,10 @@ func (UnimplementedOmServiceServer) DeleteInventoryConfigOverride(context.Contex
 
 func (UnimplementedOmServiceServer) GetSettings(context.Context, *GetSettingsRequest) (*GetSettingsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSettings not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetAdminSettings(context.Context, *GetAdminSettingsRequest) (*GetAdminSettingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAdminSettings not implemented")
 }
 
 func (UnimplementedOmServiceServer) UpdateSettings(context.Context, *UpdateSettingsRequest) (*UpdateSettingsResponse, error) {
@@ -1379,6 +1398,24 @@ func _OmService_GetSettings_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(OmServiceServer).GetSettings(ctx, req.(*GetSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetAdminSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAdminSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetAdminSettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetAdminSettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetAdminSettings(ctx, req.(*GetAdminSettingsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1905,6 +1942,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSettings",
 			Handler:    _OmService_GetSettings_Handler,
+		},
+		{
+			MethodName: "GetAdminSettings",
+			Handler:    _OmService_GetAdminSettings_Handler,
 		},
 		{
 			MethodName: "UpdateSettings",

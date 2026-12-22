@@ -59,9 +59,27 @@ func (s *Service) settingScope(projectID, clusterID *string) (models.OmSettingTa
 	}
 }
 
-// GetSettings resolves the Operations policy settings for a scope.
+// GetSettings resolves the Operations policy settings for a scope, withholding admin-only values.
 func (s *Service) GetSettings(_ context.Context, req *omv1.GetSettingsRequest) (*omv1.GetSettingsResponse, error) {
-	target, err := s.settingScope(req.ProjectId, req.ClusterId)
+	settings, err := s.resolveSettings(req.ProjectId, req.ClusterId)
+	if err != nil {
+		return nil, err
+	}
+	return &omv1.GetSettingsResponse{Settings: omSettingsToProto(settings, false)}, nil
+}
+
+// GetAdminSettings resolves the Operations policy settings for a scope, admin-only values included.
+func (s *Service) GetAdminSettings(_ context.Context, req *omv1.GetAdminSettingsRequest) (*omv1.GetAdminSettingsResponse, error) {
+	settings, err := s.resolveSettings(req.ProjectId, req.ClusterId)
+	if err != nil {
+		return nil, err
+	}
+	return &omv1.GetAdminSettingsResponse{Settings: omSettingsToProto(settings, true)}, nil
+}
+
+// resolveSettings resolves the settings for the scope the request selectors name.
+func (s *Service) resolveSettings(projectID, clusterID *string) ([]models.OmEffectiveSetting, error) {
+	target, err := s.settingScope(projectID, clusterID)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +87,7 @@ func (s *Service) GetSettings(_ context.Context, req *omv1.GetSettingsRequest) (
 	if err != nil {
 		return nil, settingsError(err, codes.Internal)
 	}
-	return &omv1.GetSettingsResponse{Settings: omSettingsToProto(settings)}, nil
+	return settings, nil
 }
 
 // UpdateSettings validates and applies a batch of settings changes for a scope, then returns the
@@ -91,7 +109,7 @@ func (s *Service) UpdateSettings(ctx context.Context, req *omv1.UpdateSettingsRe
 	if err != nil {
 		return nil, settingsError(err, codes.Internal)
 	}
-	return &omv1.UpdateSettingsResponse{Settings: omSettingsToProto(current)}, nil
+	return &omv1.UpdateSettingsResponse{Settings: omSettingsToProto(current, false)}, nil
 }
 
 // DeleteSettingOverride removes a scope's override for one setting.
@@ -130,8 +148,9 @@ func structToRawMap(s *structpb.Struct) (map[string]json.RawMessage, error) {
 	return out, nil
 }
 
-// omSettingsToProto maps resolved settings to their proto form; a secret key carries no value.
-func omSettingsToProto(settings []models.OmEffectiveSetting) []*omv1.OmSetting {
+// omSettingsToProto maps resolved settings to their proto form; a secret key carries no value, and an admin-only
+// key carries one only when withAdminValues is set.
+func omSettingsToProto(settings []models.OmEffectiveSetting, withAdminValues bool) []*omv1.OmSetting {
 	out := make([]*omv1.OmSetting, 0, len(settings))
 	for i := range settings {
 		eff := settings[i]
@@ -141,11 +160,12 @@ func omSettingsToProto(settings []models.OmEffectiveSetting) []*omv1.OmSetting {
 			HasOverride: eff.HasOverride,
 			Secret:      eff.Secret,
 			IsSet:       eff.IsSet,
+			AdminOnly:   eff.AdminRead,
 		}
 		if eff.Description != "" {
 			p.Description = &eff.Description
 		}
-		if eff.Value != nil {
+		if eff.Value != nil && !eff.Secret && (withAdminValues || !eff.AdminRead) {
 			value, err := rawToValue(eff.Value)
 			if err == nil {
 				p.Value = value

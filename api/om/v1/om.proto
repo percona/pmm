@@ -1605,7 +1605,7 @@ enum OmSettingSource {
 message OmSetting {
   // The setting key.
   string key = 1;
-  // The effective value; omitted for a secret key.
+  // The effective value.
   google.protobuf.Value value = 2;
   // Where the effective value came from.
   OmSettingSource source = 3;
@@ -1617,6 +1617,8 @@ message OmSetting {
   bool is_set = 6;
   // The setting's documentation, where it has any.
   optional string description = 7;
+  // Whether the value is returned only by GetAdminSettings; GetSettings omits it.
+  bool admin_only = 8;
 }
 
 // GetSettingsRequest is the request for GetSettings.
@@ -1629,6 +1631,19 @@ message GetSettingsRequest {
 
 // GetSettingsResponse returns the settings resolved for a scope.
 message GetSettingsResponse {
+  repeated OmSetting settings = 1;
+}
+
+// GetAdminSettingsRequest is the request for GetAdminSettings.
+message GetAdminSettingsRequest {
+  // Unset selects the global scope; set selects a cluster's effective settings.
+  optional string cluster_id = 1;
+  // Set to resolve a project's effective settings; at most one of cluster_id and project_id.
+  optional string project_id = 2;
+}
+
+// GetAdminSettingsResponse returns the settings resolved for a scope, admin-only values included.
+message GetAdminSettingsResponse {
   repeated OmSetting settings = 1;
 }
 
@@ -2165,7 +2180,16 @@ service OmService {
     option (google.api.http) = {get: "/v1/om/settings"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get Operations settings"
-      description: "Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set."
+      description: "Returns every Operations policy setting resolved for a scope; a secret setting reports only whether it is set, and an admin-only setting omits its value."
+    };
+  }
+
+  // GetAdminSettings returns the Operations policy settings resolved for a scope, admin-only values included.
+  rpc GetAdminSettings(GetAdminSettingsRequest) returns (GetAdminSettingsResponse) {
+    option (google.api.http) = {get: "/v1/om/adminSettings"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get Operations settings as an admin"
+      description: "Returns every Operations policy setting resolved for a scope with admin-only values included, to admins only; a secret setting reports only whether it is set."
     };
   }
 

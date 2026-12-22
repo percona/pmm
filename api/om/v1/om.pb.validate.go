@@ -13115,6 +13115,8 @@ func (m *OmSetting) validate(all bool) error {
 
 	// no validation rules for IsSet
 
+	// no validation rules for AdminOnly
+
 	if m.Description != nil {
 		// no validation rules for Description
 	}
@@ -13441,6 +13443,252 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = GetSettingsResponseValidationError{}
+
+// Validate checks the field values on GetAdminSettingsRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetAdminSettingsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetAdminSettingsRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetAdminSettingsRequestMultiError, or nil if none found.
+func (m *GetAdminSettingsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetAdminSettingsRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if m.ClusterId != nil {
+		// no validation rules for ClusterId
+	}
+
+	if m.ProjectId != nil {
+		// no validation rules for ProjectId
+	}
+
+	if len(errors) > 0 {
+		return GetAdminSettingsRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetAdminSettingsRequestMultiError is an error wrapping multiple validation
+// errors returned by GetAdminSettingsRequest.ValidateAll() if the designated
+// constraints aren't met.
+type GetAdminSettingsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetAdminSettingsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetAdminSettingsRequestMultiError) AllErrors() []error { return m }
+
+// GetAdminSettingsRequestValidationError is the validation error returned by
+// GetAdminSettingsRequest.Validate if the designated constraints aren't met.
+type GetAdminSettingsRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetAdminSettingsRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetAdminSettingsRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetAdminSettingsRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetAdminSettingsRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetAdminSettingsRequestValidationError) ErrorName() string {
+	return "GetAdminSettingsRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetAdminSettingsRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetAdminSettingsRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetAdminSettingsRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetAdminSettingsRequestValidationError{}
+
+// Validate checks the field values on GetAdminSettingsResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetAdminSettingsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetAdminSettingsResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetAdminSettingsResponseMultiError, or nil if none found.
+func (m *GetAdminSettingsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetAdminSettingsResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetSettings() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetAdminSettingsResponseValidationError{
+						field:  fmt.Sprintf("Settings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetAdminSettingsResponseValidationError{
+						field:  fmt.Sprintf("Settings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetAdminSettingsResponseValidationError{
+					field:  fmt.Sprintf("Settings[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return GetAdminSettingsResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetAdminSettingsResponseMultiError is an error wrapping multiple validation
+// errors returned by GetAdminSettingsResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetAdminSettingsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetAdminSettingsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetAdminSettingsResponseMultiError) AllErrors() []error { return m }
+
+// GetAdminSettingsResponseValidationError is the validation error returned by
+// GetAdminSettingsResponse.Validate if the designated constraints aren't met.
+type GetAdminSettingsResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetAdminSettingsResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetAdminSettingsResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetAdminSettingsResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetAdminSettingsResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetAdminSettingsResponseValidationError) ErrorName() string {
+	return "GetAdminSettingsResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetAdminSettingsResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetAdminSettingsResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetAdminSettingsResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetAdminSettingsResponseValidationError{}
 
 // Validate checks the field values on UpdateSettingsRequest with the rules
 // defined in the proto definition for this message. If any rules are
