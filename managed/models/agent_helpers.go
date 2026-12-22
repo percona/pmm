@@ -1278,7 +1278,9 @@ type ChangeMySQLOptions struct {
 
 // checkTLSKeyPair checks that the client certificate and key are set together, as proxysql_exporter needs both.
 func (o MySQLOptions) checkTLSKeyPair() error {
-	if (o.TLSCert == "") != (o.TLSKey == "") {
+	// The files are stored without NUL bytes, so a file of NULs alone counts as none.
+	empty := func(file string) bool { return strings.Trim(file, "\x00") == "" }
+	if empty(o.TLSCert) != empty(o.TLSKey) {
 		return status.Error(codes.InvalidArgument, "The TLS client certificate and key must be set together.")
 	}
 

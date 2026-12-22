@@ -408,6 +408,12 @@ func TestAgentHelpers(t *testing.T) {
 			PMMAgentID: "PA-new", ServiceID: "PS", TLS: true, MySQLOptions: models.MySQLOptions{TLSCa: "ca", TLSCert: "cert"},
 		})
 		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "The TLS client certificate and key must be set together."), err)
+
+		// NUL bytes are stripped before the files are stored.
+		_, err = models.CreateAgent(q, models.ProxySQLExporterType, &models.CreateAgentParams{
+			PMMAgentID: "PA-new", ServiceID: "PS", TLS: true, MySQLOptions: models.MySQLOptions{TLSCert: "\x00", TLSKey: "key"},
+		})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "The TLS client certificate and key must be set together."), err)
 	})
 
 	t.Run("ChangeAgentProxySQLExporterTLSFilesGateOnlyWhenRequestSetsThem", func(t *testing.T) {
