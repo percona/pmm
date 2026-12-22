@@ -546,7 +546,7 @@ func (r *Registry) addVMAgentToPMMAgent(q *reform.Querier, pmmAgentID, runsOnNod
 			},
 		})
 		if err != nil {
-			return fmt.Errorf("can't create 'vmAgent' for pmm-agent with ID %q: %w", pmmAgentID, err)
+			return fmt.Errorf("can't create 'vmAgent' for pmm-agent with ID '%s': %w", pmmAgentID, err)
 		}
 	}
 	return nil
@@ -566,7 +566,7 @@ func (r *Registry) addNomadAgentToPMMAgent(q *reform.Querier, pmmAgentID, runsOn
 			NodeID:     runsOnNodeID,
 		})
 		if err != nil {
-			return fmt.Errorf("can't create 'nomadClient' for pmm-agent with ID %q: %w", pmmAgentID, err)
+			return fmt.Errorf("can't create 'nomadClient' for pmm-agent with ID '%s': %w", pmmAgentID, err)
 		}
 	}
 	return nil

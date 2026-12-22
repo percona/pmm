@@ -1034,7 +1034,7 @@ func (a *Agent) DSN(service *Service, dsnParams DSNParams, tdp *DelimiterPair, p
 
 		return dsn
 	default:
-		panic(fmt.Errorf("unhandled AgentType %q", a.AgentType))
+		panic(fmt.Errorf("unhandled AgentType '%s'", a.AgentType))
 	}
 }
 
@@ -1100,7 +1100,7 @@ func (a *Agent) ExporterURL(q *reform.Querier) (string, error) {
 // IsMySQLTablestatsGroupEnabled returns true if mysqld_exporter tablestats group collectors should be enabled.
 func (a *Agent) IsMySQLTablestatsGroupEnabled() bool {
 	if a.AgentType != MySQLdExporterType {
-		panic(fmt.Errorf("unhandled AgentType %q", a.AgentType))
+		panic(fmt.Errorf("unhandled AgentType '%s'", a.AgentType))
 	}
 
 	switch {
@@ -1195,7 +1195,7 @@ func (a Agent) Files() map[string]string { //nolint:gocognit
 
 		return nil
 	default:
-		panic(fmt.Errorf("unhandled AgentType %q", a.AgentType))
+		panic(fmt.Errorf("unhandled AgentType '%s'", a.AgentType))
 	}
 }
 

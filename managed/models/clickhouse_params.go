@@ -54,7 +54,7 @@ func NewClickHouseParams(addr, dbName, dbUsername, dbPassword string) (*ClickHou
 	}
 	_, err = strconv.ParseUint(port, 10, 16)
 	if err != nil {
-		return nil, fmt.Errorf("invalid port in addr %q: %w", addr, err)
+		return nil, fmt.Errorf("invalid port in addr '%s': %w", addr, err)
 	}
 	if dbName == "" {
 		return nil, errors.New("database name is required")

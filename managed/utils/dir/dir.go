@@ -35,7 +35,7 @@ func CreateDataDir(path string, perm os.FileMode) error {
 
 	err = os.Chmod(path, perm)
 	if err != nil && storedErr == nil {
-		storedErr = fmt.Errorf("cannot chmod path %q: %w", path, err)
+		storedErr = fmt.Errorf("cannot chmod path '%s': %w", path, err)
 	}
 
 	return storedErr

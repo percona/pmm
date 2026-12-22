@@ -117,7 +117,7 @@ func (c *Client) RemoveRecursive(ctx context.Context, endpoint, accessKey, secre
 	}
 
 	if errorsEncountered {
-		return fmt.Errorf("errors encountered while removing objects from bucket %q", bucketName)
+		return fmt.Errorf("errors encountered while removing objects from bucket '%s'", bucketName)
 	}
 
 	return nil

@@ -209,7 +209,7 @@ func (s *RemovalService) lockArtifact(artifactID string, lockingStatus models.Ba
 		currentStatus = artifact.Status
 
 		if !models.IsArtifactFinalStatus(artifact.Status) {
-			return fmt.Errorf("artifact with ID %q isn't in a final status: %w", artifact.ID, ErrIncorrectArtifactStatus)
+			return fmt.Errorf("artifact with ID '%s' isn't in a final status: %w", artifact.ID, ErrIncorrectArtifactStatus)
 		}
 
 		restoreItems, err := models.FindRestoreHistoryItems(tx.Querier, models.RestoreHistoryItemFilters{

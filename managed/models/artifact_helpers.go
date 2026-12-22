@@ -149,7 +149,7 @@ func FindArtifactByName(q *reform.Querier, name string) (*Artifact, error) {
 	err := q.FindOneTo(artifact, "name", name)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, fmt.Errorf("backup artifact with name %q not found: %w", name, ErrNotFound)
+			return nil, fmt.Errorf("backup artifact with name '%s' not found: %w", name, ErrNotFound)
 		}
 		return nil, err
 	}

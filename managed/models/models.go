@@ -179,7 +179,7 @@ func jsonScan(v, src any) error {
 	case nil:
 		return nil
 	default:
-		return fmt.Errorf("expected []byte or string, got %T (%q)", src, src)
+		return fmt.Errorf("expected []byte or string, got %T ('%s')", src, src)
 	}
 
 	err := json.Unmarshal(b, v)

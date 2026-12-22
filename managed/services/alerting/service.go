@@ -224,23 +224,23 @@ func loadBuiltinTemplatesFromDir(builtinTemplatesDir string) ([]*models.Template
 		}
 
 		if l := len(templates); l != 1 {
-			return nil, fmt.Errorf("%q should contain exactly one template, got %d", file, l)
+			return nil, fmt.Errorf("'%s' should contain exactly one template, got %d", file, l)
 		}
 
 		t := templates[0]
 
 		filename := filepath.Base(file)
 		if strings.HasPrefix(filename, "pmm_") {
-			return nil, fmt.Errorf("%q file name should not start with 'pmm_' prefix", file)
+			return nil, fmt.Errorf("'%s' file name should not start with 'pmm_' prefix", file)
 		}
 		if !strings.HasPrefix(t.Name, "pmm_") {
-			return nil, fmt.Errorf("%s %q: template name should start with 'pmm_' prefix", file, t.Name)
+			return nil, fmt.Errorf("%s '%s': template name should start with 'pmm_' prefix", file, t.Name)
 		}
 		if expected := strings.TrimPrefix(t.Name, "pmm_") + ".yml"; filename != expected {
-			return nil, fmt.Errorf("template file name %q should be %q", filename, expected)
+			return nil, fmt.Errorf("template file name '%s' should be '%s'", filename, expected)
 		}
 		if len(t.Annotations) != 2 || t.Annotations["summary"] == "" || t.Annotations["description"] == "" {
-			return nil, fmt.Errorf("%s %q: template should contain exactly two annotations: summary and description", file, t.Name)
+			return nil, fmt.Errorf("%s '%s': template should contain exactly two annotations: summary and description", file, t.Name)
 		}
 
 		tm, err := models.ConvertTemplate(&t, models.BuiltInSource)

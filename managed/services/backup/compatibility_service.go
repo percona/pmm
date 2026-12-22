@@ -150,7 +150,7 @@ func (s *CompatibilityService) CheckSoftwareCompatibilityForService(ctx context.
 			return err
 		}
 		if len(pmmAgents) == 0 {
-			return fmt.Errorf("pmmAgent not found for service %q", serviceID)
+			return fmt.Errorf("pmmAgent not found for service '%s'", serviceID)
 		}
 		agentModel = pmmAgents[0]
 		return nil
