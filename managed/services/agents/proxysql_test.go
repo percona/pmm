@@ -234,6 +234,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 			assert.NotContains(t, actual.Args, "-mysql.ssl-ca-file={{ .TextFiles.tlsCa }}")
 			assert.NotContains(t, actual.Args, "-mysql.ssl-skip-verify")
 			assert.Equal(t, "DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:6032)/?timeout=2s&tls=skip-verify", actual.Env[0])
+			assert.Equal(t, []string{"s3cur3 p@$$w0r4."}, actual.RedactWords)
 		})
 
 		t.Run("ignores the files without TLS", func(t *testing.T) {
@@ -245,6 +246,7 @@ func TestProxySQLExporterConfig(t *testing.T) {
 			assert.Nil(t, actual.TextFiles)
 			assert.NotContains(t, actual.Args, "-mysql.ssl-skip-verify")
 			assert.Equal(t, "DATA_SOURCE_NAME=username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:6032)/?timeout=2s", actual.Env[0])
+			assert.Equal(t, []string{"s3cur3 p@$$w0r4."}, actual.RedactWords)
 		})
 	})
 }
