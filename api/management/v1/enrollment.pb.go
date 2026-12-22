@@ -15,6 +15,8 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/percona/pmm/api/extensions/v1"
 )
 
 const (
@@ -405,7 +407,7 @@ var File_management_v1_enrollment_proto protoreflect.FileDescriptor
 
 const file_management_v1_enrollment_proto_rawDesc = "" +
 	"\n" +
-	"\x1emanagement/v1/enrollment.proto\x12\rmanagement.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17validate/validate.proto\"\x82\x02\n" +
+	"\x1emanagement/v1/enrollment.proto\x12\rmanagement.v1\x1a\x1aextensions/v1/redact.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17validate/validate.proto\"\x82\x02\n" +
 	"\x0fEnrollmentToken\x12\x1d\n" +
 	"\n" +
 	"token_hash\x18\x01 \x01(\tR\ttokenHash\x12 \n" +
@@ -421,10 +423,10 @@ const file_management_v1_enrollment_proto_rawDesc = "" +
 	"\vdescription\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\vdescription\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\"\n" +
-	"\bmax_uses\x18\x03 \x01(\x05B\a\xfaB\x04\x1a\x02(\x00R\amaxUses\"\x80\x01\n" +
+	"\bmax_uses\x18\x03 \x01(\x05B\a\xfaB\x04\x1a\x02(\x00R\amaxUses\"\x86\x01\n" +
 	"\x1dCreateEnrollmentTokenResponse\x12I\n" +
-	"\x10enrollment_token\x18\x01 \x01(\v2\x1e.management.v1.EnrollmentTokenR\x0fenrollmentToken\x12\x14\n" +
-	"\x05token\x18\x02 \x01(\tR\x05token\"\x1d\n" +
+	"\x10enrollment_token\x18\x01 \x01(\v2\x1e.management.v1.EnrollmentTokenR\x0fenrollmentToken\x12\x1a\n" +
+	"\x05token\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x05token\"\x1d\n" +
 	"\x1bListEnrollmentTokensRequest\"k\n" +
 	"\x1cListEnrollmentTokensResponse\x12K\n" +
 	"\x11enrollment_tokens\x18\x01 \x03(\v2\x1e.management.v1.EnrollmentTokenR\x10enrollmentTokens\"F\n" +

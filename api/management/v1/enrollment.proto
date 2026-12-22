@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package management.v1;
 
+import "extensions/v1/redact.proto";
 import "google/protobuf/timestamp.proto";
 import "validate/validate.proto";
 
@@ -38,7 +39,7 @@ message CreateEnrollmentTokenRequest {
 message CreateEnrollmentTokenResponse {
   EnrollmentToken enrollment_token = 1;
   // The token itself. Returned only here, never stored and never logged.
-  string token = 2;
+  string token = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
 // ListEnrollmentTokensRequest is a request to list enrollment tokens.

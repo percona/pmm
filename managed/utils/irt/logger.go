@@ -18,6 +18,8 @@ package irt
 import (
 	"net/http"
 	"net/http/httputil"
+
+	"github.com/percona/pmm/utils/logger"
 )
 
 // WithLogger returns http.RoundTripper with request/response logger.
@@ -36,7 +38,7 @@ type loggerRoundTripper struct {
 func (lrt *loggerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	b, _ := httputil.DumpRequestOut(req, true)
 	if len(b) != 0 {
-		lrt.printf("Request:\n%s", b)
+		lrt.printf("Request:\n%s", logger.RedactHTTPDump(b))
 	}
 
 	resp, err := lrt.t.RoundTrip(req)
@@ -44,7 +46,7 @@ func (lrt *loggerRoundTripper) RoundTrip(req *http.Request) (*http.Response, err
 	if resp != nil {
 		b, _ = httputil.DumpResponse(resp, true)
 		if len(b) != 0 {
-			lrt.printf("Response:\n%s", b)
+			lrt.printf("Response:\n%s", logger.RedactHTTPDump(b))
 		}
 	}
 
