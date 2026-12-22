@@ -135,7 +135,7 @@ func TestDeleteOmProjectEmptyOnly(t *testing.T) {
 		require.NoError(t, models.DeleteOmProject(q, p.ID))
 	})
 
-	t.Run("deleting a project cleans up its settings and retires its secrets", func(t *testing.T) {
+	t.Run("deleting a project cleans up its settings and deletes its secrets", func(t *testing.T) {
 		reg := models.NewOmSettingsRegistry()
 		require.NoError(t, reg.Register(models.OmSettingDef{Key: "repo", Default: json.RawMessage(`"base"`), Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject}}))
 		require.NoError(t, reg.Register(models.OmSettingDef{Key: "tok", Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject}, Secret: true}))
@@ -145,11 +145,11 @@ func TestDeleteOmProjectEmptyOnly(t *testing.T) {
 
 		require.NoError(t, models.DeleteOmProject(q, p.ID))
 
-		var settings, currentSecrets int
+		var settings, secrets int
 		require.NoError(t, q.QueryRow("SELECT count(*) FROM om_settings WHERE project_id = $1", p.ID).Scan(&settings))
 		assert.Equal(t, 0, settings)
-		require.NoError(t, q.QueryRow("SELECT count(*) FROM om_secrets WHERE project_id = $1 AND generation = 'current'", p.ID).Scan(&currentSecrets))
-		assert.Equal(t, 0, currentSecrets)
+		require.NoError(t, q.QueryRow("SELECT count(*) FROM om_secrets WHERE project_id = $1", p.ID).Scan(&secrets))
+		assert.Equal(t, 0, secrets)
 	})
 
 	t.Run("a blank project name is rejected", func(t *testing.T) {

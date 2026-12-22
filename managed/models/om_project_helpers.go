@@ -160,7 +160,7 @@ func DeleteOmProject(q *reform.Querier, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.Exec("UPDATE om_secrets SET generation = 'retired', rotated_at = now() WHERE project_id = $1 AND generation = 'current'", id)
+	_, err = q.Exec("DELETE FROM om_secrets WHERE project_id = $1 AND purpose = 'setting'", id)
 	if err != nil {
 		return err
 	}

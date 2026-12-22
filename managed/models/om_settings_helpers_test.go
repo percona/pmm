@@ -130,12 +130,39 @@ func TestOmSettingsSecret(t *testing.T) {
 	assert.Contains(t, settingValue, "secret_id")
 	assert.NotContains(t, settingValue, token)
 
-	t.Run("a second write retires the old secret and keeps one current", func(t *testing.T) {
+	t.Run("a second write deletes the old secret", func(t *testing.T) {
+		var oldID string
+		require.NoError(t, db.QueryRow("SELECT id FROM om_secrets WHERE purpose = 'setting' AND discriminator = 'api_token' AND cluster_id IS NULL").Scan(&oldID))
 		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"tok-rotated"`)}))
-		var current int
-		require.NoError(t, db.QueryRow("SELECT count(*) FROM om_secrets WHERE purpose = 'setting' AND discriminator = 'api_token' AND generation = 'current' AND cluster_id IS NULL").Scan(&current))
-		assert.Equal(t, 1, current)
+		assert.Equal(t, 1, apiTokenSecretRows(t, db.Querier, "cluster_id IS NULL AND project_id IS NULL"))
+		var left int
+		require.NoError(t, db.QueryRow("SELECT count(*) FROM om_secrets WHERE id = $1", oldID).Scan(&left))
+		assert.Equal(t, 0, left)
 	})
+
+	t.Run("a cluster rotation keeps one row and removing the override deletes it", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		target := models.ClusterSettingTarget(clusterID)
+		for _, tok := range []string{"tok-c1", "tok-c2"} {
+			require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, target, nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"` + tok + `"`)}))
+		}
+		assert.Equal(t, 1, apiTokenSecretRows(t, db.Querier, "cluster_id = $1", clusterID))
+
+		removed, err := models.DeleteOmSettingOverride(t.Context(), db, reg, target, "admin", nil, "api_token")
+		require.NoError(t, err)
+		assert.True(t, removed)
+		assert.Equal(t, 0, apiTokenSecretRows(t, db.Querier, "cluster_id = $1", clusterID))
+		assert.Equal(t, 1, apiTokenSecretRows(t, db.Querier, "cluster_id IS NULL AND project_id IS NULL"))
+	})
+}
+
+// apiTokenSecretRows counts the api_token setting secrets of every generation matching where.
+func apiTokenSecretRows(t *testing.T, q *reform.Querier, where string, args ...any) int {
+	t.Helper()
+	var n int
+	query := "SELECT count(*) FROM om_secrets WHERE purpose = 'setting' AND discriminator = 'api_token' AND " + where
+	require.NoError(t, q.QueryRow(query, args...).Scan(&n))
+	return n
 }
 
 func TestOmSettingsChangeAudit(t *testing.T) {
@@ -268,6 +295,7 @@ func TestOmSettingsProjectSecret(t *testing.T) {
 
 	write(models.ProjectSettingTarget(p1.ID), "p1tok2")
 	assert.Equal(t, 1, currentCount("project_id = $1", p1.ID))
+	assert.Equal(t, 1, apiTokenSecretRows(t, db.Querier, "project_id = $1", p1.ID))
 	assert.Equal(t, 1, currentCount("project_id = $1", p2.ID))
 	assert.Equal(t, 1, currentCount("cluster_id IS NULL AND project_id IS NULL"))
 
