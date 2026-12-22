@@ -74,7 +74,7 @@ jobs:
               environment:
                 - PMM_DEBUG=1
               ports:
-                - 443:8443
+                - 127.0.0.1:443:8443
               volumes:
                 - pmm-data:/srv
           volumes:
