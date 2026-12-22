@@ -43,10 +43,15 @@ func refuseClusterPbmWork(tx *reform.TX, clusterID string) error {
 }
 
 // releaseOnSucceeded finalises a release once its steps have dropped PMM's automation user: it settles the cluster's
-// own items and secrets, hands over its backup agent, returns the cluster to monitored, and clears its attention.
+// own items, secrets and backup settings, hands over its backup agent, returns it to monitored, and clears its attention.
 func releaseOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	params := releaseParamsOf(op)
-	err := settleReleasedItems(tx, op, params.ClusterID)
+	// A backup storage change row-locks the cluster too, so none lands between the settings delete and the hand-back.
+	_, err := tx.Exec("SELECT 1 FROM om_clusters WHERE id = $1 FOR UPDATE", params.ClusterID)
+	if err != nil {
+		return fmt.Errorf("failed to lock cluster %s: %w", params.ClusterID, err)
+	}
+	err = settleReleasedItems(tx, op, params.ClusterID)
 	if err != nil {
 		return err
 	}
@@ -55,6 +60,10 @@ func releaseOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 		return err
 	}
 	err = deleteClusterOwnSecrets(tx, params.ClusterID)
+	if err != nil {
+		return err
+	}
+	err = deleteClusterBackupSettings(tx, params.ClusterID)
 	if err != nil {
 		return err
 	}
@@ -92,6 +101,16 @@ func deleteClusterOwnSecrets(tx *reform.TX, clusterID string) error {
 		"DELETE FROM om_secrets WHERE cluster_id = $1 AND owner_kind IS NULL",
 		clusterID)
 	return err
+}
+
+// deleteClusterBackupSettings deletes the cluster's own backup settings, so a later import starts from the inherited
+// ones rather than a storage that pointed at the backup agent PMM handed over.
+func deleteClusterBackupSettings(tx *reform.TX, clusterID string) error {
+	_, err := tx.Exec("DELETE FROM om_settings WHERE cluster_id = $1 AND key LIKE 'backup.%'", clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to delete the backup settings of cluster %s: %w", clusterID, err)
+	}
+	return nil
 }
 
 // handBackToMonitored returns the released cluster to monitored: an imported cluster tombstones so the

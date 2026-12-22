@@ -111,6 +111,33 @@ func TestUninstallOnEnterRunningRefusesPbm(t *testing.T) {
 	})
 }
 
+func TestUninstallOnSucceededDropsBackupSettings(t *testing.T) {
+	db := lockTestDB(t)
+	for _, finish := range []struct {
+		name string
+		hook func(tx *reform.TX, op *models.OmOperation) error
+	}{
+		{"succeeded", uninstallOnSucceeded},
+		{"abandoned after the teardown began", uninstallOnTerminal},
+	} {
+		t.Run(finish.name, func(t *testing.T) {
+			fixture := newManagedCluster(t, db, models.OmClusterInstalled)
+			secretID := seedClusterBackupSettings(t, db, fixture.clusterID)
+			started := time.Now()
+			op := &models.OmOperation{
+				ID: lockOperation(t, db.Querier, fixture.clusterID), StartedAt: &started,
+				Params: []byte(`{"cluster_id":"` + fixture.clusterID + `"}`),
+			}
+
+			require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+				return finish.hook(tx, op)
+			}))
+
+			assertBackupSettingsDropped(t, db, fixture.clusterID, secretID)
+		})
+	}
+}
+
 func TestUninstallAfterSucceededSettlesMemberNodes(t *testing.T) {
 	params, err := json.Marshal(uninstallParams{
 		ClusterID: "c1", ClusterName: "rs",
