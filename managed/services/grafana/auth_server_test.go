@@ -1067,9 +1067,8 @@ func TestAuthServerClientToken(t *testing.T) {
 		// Unregistering the node is what revokes its tokens.
 		require.NoError(t, models.RemoveNode(db.Querier, node.NodeID, models.RemoveCascade))
 
-		// Falls through to Grafana, which is unreachable, so it cannot be replayed.
 		_, authErr = authenticate(t, http.MethodGet, "/v1/inventory/services", token)
-		require.NotNil(t, authErr)
+		assert.Equal(t, &authError{code: codes.Unauthenticated, message: "This client token is unknown or revoked. Register the node again."}, authErr)
 
 		md := metadata.New(map[string]string{"Authorization": "Bearer " + token})
 		assert.Empty(t, s.BoundNodeID(metadata.NewIncomingContext(ctx, md)))
@@ -1186,13 +1185,15 @@ func TestAuthServerEnrollmentToken(t *testing.T) {
 		}
 	})
 
+	unusable := &authError{code: codes.Unauthenticated, message: "This enrollment token is unknown, expired, used up or revoked."}
+
 	t.Run("an exhausted token registers nothing", func(t *testing.T) {
 		_, authErr := authenticate(t, http.MethodPost, "/v1/management/nodes", exhausted)
-		require.NotNil(t, authErr)
+		assert.Equal(t, unusable, authErr)
 	})
 
 	t.Run("an unknown token registers nothing", func(t *testing.T) {
 		_, authErr := authenticate(t, http.MethodPost, "/v1/management/nodes", models.EnrollmentTokenPrefix+"nope")
-		require.NotNil(t, authErr)
+		assert.Equal(t, unusable, authErr)
 	})
 }

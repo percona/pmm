@@ -740,7 +740,11 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 
 	// An enrollment token authorizes creating a node and nothing else. It is what lets an
 	// operator add hosts without holding Grafana Org Admin.
-	if s.authenticateEnrollmentToken(req, l) {
+	enrollment, authErr := s.authenticateEnrollmentToken(req, l)
+	if authErr != nil {
+		return nil, nil, authErr
+	}
+	if enrollment {
 		if req.Method == http.MethodPost && cleanedPath == registerNodePath {
 			l.Debugf("Enrollment token, granting node registration.")
 			return &authUser{role: none}, nil, nil
@@ -751,10 +755,14 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 	}
 
 	// PMM-issued tokens never reach Grafana, so agents keep working while Grafana is down.
-	if user, ok := s.authenticateClientToken(req, l); ok {
+	tokenUser, authErr := s.authenticateClientToken(req, l)
+	if authErr != nil {
+		return nil, nil, authErr
+	}
+	if tokenUser != nil {
 		if isGrantedByBinding(req.Method, cleanedPath) {
-			l.WithField("node_id", user.nodeID).Debugf("Client token, granting access.")
-			return user, nil, nil
+			l.WithField("node_id", tokenUser.nodeID).Debugf("Client token, granting access.")
+			return tokenUser, nil, nil
 		}
 
 		l.Warnf("Client token may not call this path, denying access.")
@@ -778,7 +786,6 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 
 	var newCookies []string
 	if user == nil {
-		var authErr *authError
 		// Get authenticated user from Grafana
 		user, newCookies, authErr = s.getAuthUser(ctx, req, l)
 		if authErr != nil {
@@ -801,55 +808,58 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 	return nil, newCookies, &authError{code: codes.PermissionDenied, message: "Access denied"}
 }
 
-// authenticateClientToken resolves a PMM-issued client token to its node; false sends the request
-// on to the Grafana path, which refuses an unknown PMM token too.
-func (s *AuthServer) authenticateClientToken(req *http.Request, l *logrus.Entry) (*authUser, bool) {
+// authenticateClientToken resolves a PMM-issued client token to its node. It returns neither
+// a user nor an error when the request carries no client token.
+func (s *AuthServer) authenticateClientToken(req *http.Request, l *logrus.Entry) (*authUser, *authError) {
 	if s.db == nil {
-		return nil, false
+		return nil, nil
 	}
 
 	token := auth.GetTokenFromHeaders(s.authHeaders(req))
 	if !models.IsClientToken(token) {
-		return nil, false
+		return nil, nil
 	}
 
 	nodeID, err := models.FindNodeIDByClientToken(s.db.Querier, token)
 	if err != nil {
 		if !errors.Is(err, models.ErrInvalidClientToken) {
 			l.Warnf("Failed to look up client token: %s", err)
+			return nil, &authError{code: codes.Internal, message: "Internal server error."}
 		}
-		return nil, false
+		return nil, &authError{code: codes.Unauthenticated, message: "This client token is unknown or revoked. Register the node again."}
 	}
 
-	return &authUser{role: none, nodeID: nodeID}, true
+	return &authUser{role: none, nodeID: nodeID}, nil
 }
 
 // authenticateEnrollmentToken reports whether the request carries a usable enrollment token;
 // registration counts the use, in its own transaction.
-func (s *AuthServer) authenticateEnrollmentToken(req *http.Request, l *logrus.Entry) bool {
+func (s *AuthServer) authenticateEnrollmentToken(req *http.Request, l *logrus.Entry) (bool, *authError) {
 	if s.db == nil {
-		return false
+		return false, nil
 	}
 
 	token := auth.GetTokenFromHeaders(s.authHeaders(req))
 	if !models.IsEnrollmentToken(token) {
-		return false
+		return false, nil
 	}
 
+	unusable := &authError{code: codes.Unauthenticated, message: "This enrollment token is unknown, expired, used up or revoked."}
 	row, err := models.FindEnrollmentToken(s.db.Querier, token)
 	if err != nil {
 		if !errors.Is(err, models.ErrInvalidEnrollmentToken) {
 			l.Warnf("Failed to look up enrollment token: %s", err)
+			return false, &authError{code: codes.Internal, message: "Internal server error."}
 		}
-		return false
+		return false, unusable
 	}
 
 	if !row.Usable() {
 		l.Warnf("Enrollment token is expired or exhausted.")
-		return false
+		return false, unusable
 	}
 
-	return true
+	return true, nil
 }
 
 // isGrantedByBinding reports whether a node's own token may perform this operation.
