@@ -46,12 +46,6 @@ func (s *ManagementService) AddAnnotation(ctx context.Context, req *managementv1
 	if len(req.ServiceNames) == 0 && req.NodeName == "" {
 		tags = append([]string{"pmm_annotation"}, tags...)
 	}
-	// A node's own token may only annotate that node and the services on it. An annotation
-	// naming neither is server-wide, so it is refused too.
-	_, scoped := auth.NodeScope(ctx)
-	if scoped && len(req.ServiceNames) == 0 && req.NodeName == "" {
-		return nil, status.Error(codes.PermissionDenied, "This token may only annotate its own node or its services.")
-	}
 
 	var postfix []string
 	if len(req.ServiceNames) != 0 {
@@ -97,7 +91,9 @@ func (s *ManagementService) AddAnnotation(ctx context.Context, req *managementv1
 		req.Text += " (" + strings.Join(postfix, ". ") + ")"
 	}
 
-	// Grafana stores annotations and doesn't accept the tokens PMM issues to nodes.
+	// Grafana stores annotations and doesn't accept client tokens. This also refuses their
+	// server-wide annotations, which name no node or service for the scope checks above.
+	_, scoped := auth.NodeScope(ctx)
 	if scoped {
 		return nil, status.Error(codes.PermissionDenied, "Client tokens can't add annotations yet. Use the credentials of a user with the Admin role, "+
 			"for example in pmm-admin's --server-url flag.")

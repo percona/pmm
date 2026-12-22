@@ -301,4 +301,20 @@ func TestAnnotations(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "Client tokens can't add annotations yet. "+
 			"Use the credentials of a user with the Admin role, for example in pmm-admin's --server-url flag."), err)
 	})
+
+	t.Run("Client token, server-wide", func(t *testing.T) {
+		ctx, s, db, _, teardown := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
+			NodeName: "node-test",
+		})
+		require.NoError(t, err)
+
+		_, err = s.AddAnnotation(auth.WithNodeScope(ctx, node.NodeID), &managementv1.AddAnnotationRequest{
+			Text: "Some text",
+		})
+		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "Client tokens can't add annotations yet. "+
+			"Use the credentials of a user with the Admin role, for example in pmm-admin's --server-url flag."), err)
+	})
 }
