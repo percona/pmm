@@ -6,10 +6,11 @@ import {
   UserInfo,
   UserOrg,
 } from 'types/user.types';
+import type { AxiosRequestConfig } from 'axios';
 import { api, grafanaApi } from './api';
 
-export const getCurrentUser = async () => {
-  const res = await grafanaApi.get<GetUserResponse>('/user');
+export const getCurrentUser = async (config?: AxiosRequestConfig) => {
+  const res = await grafanaApi.get<GetUserResponse>('/user', config);
   return res.data;
 };
 

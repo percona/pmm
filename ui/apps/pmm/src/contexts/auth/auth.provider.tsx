@@ -9,12 +9,12 @@ import {
 import { Navigate, useLocation } from 'react-router-dom';
 import { AuthContext } from './auth.context';
 import { useQuery } from '@tanstack/react-query';
-import { rotateToken } from 'api/auth';
 import {
   establishClientSession,
   ensureClientSessionListener,
   useClientSession,
 } from './auth.clientSession';
+import { checkSession } from './auth.session';
 import { MIN_ROTATE_DELAY_MS } from './auth.constants';
 import { ROTATE_TOKEN_QUERY_KEY } from './auth.queryKeys';
 import {
@@ -42,9 +42,9 @@ export const AuthProvider: FC<PropsWithChildren> = ({ children }) => {
   const { error, isLoading, isFetched, data } = useQuery({
     queryKey: ROTATE_TOKEN_QUERY_KEY,
     queryFn: async () => {
-      const token = await rotateToken();
+      const session = await checkSession();
       establishClientSession();
-      return token;
+      return session;
     },
     refetchInterval: (query) => {
       if (query.state.data) {
