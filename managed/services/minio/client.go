@@ -113,7 +113,7 @@ func (c *Client) RemoveRecursive(ctx context.Context, endpoint, accessKey, secre
 	var errorsEncountered bool
 	for rErr := range mc.RemoveObjects(ctx, bucketName, objectsCh, minio.RemoveObjectsOptions{}) { //nolint:exhaustruct
 		errorsEncountered = true
-		c.l.WithError(rErr.Err).Debugf("failed to remove object %q", rErr.ObjectName)
+		c.l.WithError(rErr.Err).Debugf("failed to remove object '%s'", rErr.ObjectName)
 	}
 
 	if errorsEncountered {

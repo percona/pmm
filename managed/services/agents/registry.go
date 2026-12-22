@@ -323,9 +323,9 @@ func (r *Registry) register(stream agentv1.AgentService_ConnectServer) (*pmmAgen
 			return nil, status.Errorf(codes.AlreadyExists, "pmm-agent with ID %q is already connected.", agentMD.ID)
 		}
 
-		l.Warningf("Failed to ping pmm-agent with ID %q: %v", agentMD.ID, err)
+		l.Warningf("Failed to ping pmm-agent with ID '%s': %v", agentMD.ID, err)
 		r.kickConn(ctx, currentAgent)
-		l.Warningf("pmm-agent with ID %q is kicked.", agentMD.ID)
+		l.Warningf("pmm-agent with ID '%s' is kicked.", agentMD.ID)
 	}
 	r.rw.Lock()
 	defer r.rw.Unlock()

@@ -140,7 +140,7 @@ func (s *RemovalService) TrimPITRArtifact(storage Storage, artifactID string, fi
 				// We need to release PITR artifact in case of error, otherwise it will be blocked for restoring.
 				err = s.releaseArtifact(artifactID, oldStatus)
 				if err != nil {
-					s.l.WithError(err).Errorf("couldn't unlock artifact %q", artifactID)
+					s.l.WithError(err).Errorf("couldn't unlock artifact '%s'", artifactID)
 					return
 				}
 			}
@@ -177,7 +177,7 @@ func (s *RemovalService) TrimPITRArtifact(storage Storage, artifactID string, fi
 
 		err = s.releaseArtifact(artifactID, oldStatus)
 		if err != nil {
-			s.l.WithError(err).Errorf("couldn't unlock artifact %q", artifactID)
+			s.l.WithError(err).Errorf("couldn't unlock artifact '%s'", artifactID)
 			return
 		}
 	}()
@@ -262,7 +262,7 @@ func (s *RemovalService) setArtifactStatus(artifactID string, status models.Back
 		Status: status.Pointer(),
 	})
 	if err != nil {
-		s.l.WithError(err).Errorf("failed to set status %q for artifact %q", status, artifactID)
+		s.l.WithError(err).Errorf("failed to set status '%s' for artifact '%s'", status, artifactID)
 		return err
 	}
 	return nil

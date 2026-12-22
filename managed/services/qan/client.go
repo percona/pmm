@@ -324,20 +324,20 @@ func (c *Client) Collect(ctx context.Context, metricsBuckets []*agentv1.MetricsB
 		agentID, _ := strings.CutPrefix(m.Common.AgentId, "/agent_id/")
 		agent := agents[agentID]
 		if agent == nil {
-			c.l.Errorf("No Agent with ID %q for bucket with query_id %q, can't add labels.", m.Common.AgentId, m.Common.Queryid)
+			c.l.Errorf("No Agent with ID '%s' for bucket with query_id '%s', can't add labels.", m.Common.AgentId, m.Common.Queryid)
 			continue
 		}
 
 		serviceID := pointer.GetString(agent.ServiceID)
 		service := services[serviceID]
 		if service == nil {
-			c.l.Errorf("No Service with ID %q for bucket with query_id %q, can't add labels.", serviceID, m.Common.Queryid)
+			c.l.Errorf("No Service with ID '%s' for bucket with query_id '%s', can't add labels.", serviceID, m.Common.Queryid)
 			continue
 		}
 
 		node := nodes[service.NodeID]
 		if node == nil {
-			c.l.Errorf("No Node with ID %q for bucket with query_id %q, can't add labels.", service.NodeID, m.Common.Queryid)
+			c.l.Errorf("No Node with ID '%s' for bucket with query_id '%s', can't add labels.", service.NodeID, m.Common.Queryid)
 			continue
 		}
 
@@ -405,9 +405,9 @@ func (c *Client) Collect(ctx context.Context, metricsBuckets []*agentv1.MetricsB
 			delete(labels, labelName)
 			if *field != "" {
 				if *field == value {
-					c.l.Debugf("%q is not empty, but has the same value %q.", labelName, *field)
+					c.l.Debugf("'%s' is not empty, but has the same value '%s'.", labelName, *field)
 				} else {
-					c.l.Warnf("%q is not empty: overwriting %q with %q.", labelName, *field, value)
+					c.l.Warnf("'%s' is not empty: overwriting '%s' with '%s'.", labelName, *field, value)
 				}
 			}
 			*field = value

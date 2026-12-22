@@ -90,7 +90,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		}
 
 		k, v := strings.ToUpper(p[0]), strings.ToLower(p[1])
-		logrus.Tracef("ParseEnvVars: k=%#q v=%#q", k, redactSecretEnvVar(k, v))
+		logrus.Tracef("ParseEnvVars: k='%s' v='%s'", k, redactSecretEnvVar(k, v))
 
 		var err error
 		switch k {

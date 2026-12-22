@@ -419,7 +419,7 @@ func (s *Service) supervisorctl(ctx context.Context, args ...string) ([]byte, er
 
 	cmd := exec.CommandContext(ctx, s.supervisorctlPath, args...) //nolint:gosec
 	cmdLine := strings.Join(cmd.Args, " ")
-	s.l.Debugf("Running %q...", cmdLine)
+	s.l.Debugf("Running '%s'...", cmdLine)
 	pdeathsig.Set(cmd, unix.SIGKILL)
 	b, err := cmd.Output()
 	if err != nil {

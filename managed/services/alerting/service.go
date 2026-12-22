@@ -168,7 +168,7 @@ func (s *Service) CollectTemplates(ctx context.Context) {
 		if err != nil {
 			// A template stored by an older PMM can fail stricter validation. Still list it, so it
 			// can be found and replaced, without its multi-expression fields; CreateRule rejects it.
-			s.l.Errorf("template %q produced YAML that failed to re-parse; listed without multi-expression fields: %s", t.Name, err)
+			s.l.Errorf("template '%s' produced YAML that failed to re-parse; listed without multi-expression fields: %s", t.Name, err)
 			at = nil
 		}
 		proto, err := convertTemplate(s.l, *t, at)
@@ -176,7 +176,7 @@ func (s *Service) CollectTemplates(ctx context.Context) {
 			// convertTemplate only errors on malformed labels/annotations/created_at, which
 			// are machine-generated and thus effectively unreachable. Log and skip the one
 			// template rather than dropping the whole collected set.
-			s.l.Errorf("template %q failed to convert; dropped from list: %s", t.Name, err)
+			s.l.Errorf("template '%s' failed to convert; dropped from list: %s", t.Name, err)
 			continue
 		}
 		converted[t.Name] = proto
@@ -679,7 +679,7 @@ func convertParamDefinitions(l *logrus.Entry, params models.AlertExprParamsDefin
 			res = append(res, pd)
 
 		case models.Bool, models.String:
-			l.Warnf("Skipping unsupported parameter type %q.", p.Type)
+			l.Warnf("Skipping unsupported parameter type '%s'.", p.Type)
 		}
 
 		// do not add `default:` to make exhaustive linter do its job

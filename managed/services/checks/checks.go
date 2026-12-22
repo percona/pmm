@@ -1281,7 +1281,7 @@ func (s *Service) minPMMAgentVersionForType(t check.Type) *version.Parsed {
 		return nil // These types of queries don't require pmm agent at all, so any version is good.
 
 	default:
-		s.l.Warnf("minPMMAgentVersion: unhandled check type %q.", t)
+		s.l.Warnf("minPMMAgentVersion: unhandled check type '%s'.", t)
 		return pmmAgentInvalid
 	}
 }

@@ -446,7 +446,7 @@ func (s *Service) Run(ctx context.Context) error {
 		}
 		err := s.raftNode.Shutdown().Error()
 		if err != nil {
-			s.l.Errorf("error during the shutdown of raft node: %q", err)
+			s.l.Errorf("error during the shutdown of raft node: '%s'", err)
 		}
 	}()
 
@@ -564,11 +564,11 @@ func (s *Service) leaveMemberlist() {
 	}
 	err := s.memberlist.Leave(defaultLeaveTimeout)
 	if err != nil {
-		s.l.Errorf("couldn't leave memberlist cluster: %q", err)
+		s.l.Errorf("couldn't leave memberlist cluster: '%s'", err)
 	}
 	err = s.memberlist.Shutdown()
 	if err != nil {
-		s.l.Errorf("couldn't shutdown memberlist listeners: %q", err)
+		s.l.Errorf("couldn't shutdown memberlist listeners: '%s'", err)
 	}
 }
 

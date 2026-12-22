@@ -171,7 +171,7 @@ func (s *Service) updateVersionsForNextService() (time.Duration, error) {
 		name := software.Name()
 
 		if versions[i].Error != "" {
-			s.l.Warnf("failed to get version of %q software: %s", name, versions[i].Error)
+			s.l.Warnf("failed to get version of '%s' software: %s", name, versions[i].Error)
 			continue
 		}
 		if versions[i].Version == "" {

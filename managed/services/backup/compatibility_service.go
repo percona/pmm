@@ -116,12 +116,12 @@ func (s *CompatibilityService) findCompatibleServiceIDs(artifactModel *models.Ar
 		}
 
 		if err != nil {
-			s.l.WithError(err).Debugf("skip incompatible service id %q", sv.ServiceID)
+			s.l.WithError(err).Debugf("skip incompatible service id '%s'", sv.ServiceID)
 			continue
 		}
 
 		if artifactModel.DBVersion != serviceDBVersion {
-			s.l.Debugf("skip incompatible service id %q: artifact version %q != db version %q\"", sv.ServiceID,
+			s.l.Debugf("skip incompatible service id '%s': artifact version '%s' != db version '%s'", sv.ServiceID,
 				artifactModel.DBVersion, serviceDBVersion)
 			continue
 		}
@@ -197,7 +197,7 @@ func (s *CompatibilityService) FindArtifactCompatibleServices(
 		if onlySameService {
 			service, err := models.FindServiceByID(tx.Querier, artifactModel.ServiceID)
 			if err != nil {
-				s.l.WithError(err).Warnf("restore is not possible to the service id %q", artifactModel.ServiceID)
+				s.l.WithError(err).Warnf("restore is not possible to the service id '%s'", artifactModel.ServiceID)
 				return nil
 			}
 			compatibleServices = []*models.Service{service}
