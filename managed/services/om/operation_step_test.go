@@ -114,21 +114,29 @@ func TestResolveUnknownStep(t *testing.T) {
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 
+	stepResult := func(stepID string) string {
+		var result string
+		require.NoError(t, db.QueryRow("SELECT result FROM om_operation_steps WHERE id = $1", stepID).Scan(&result))
+		return result
+	}
+
 	proven := dispatchingStep(t, db.Querier, op)
-	_, err := recordStepResult(db.Querier, proven, models.OmStepDispatching, StepResultUnknown, nil)
+	_, err := recordStepResult(db.Querier, proven, models.OmStepDispatching, StepResultUnknown, []byte(`{"run_id": "run-1"}`))
 	require.NoError(t, err)
-	moved, err := resolveUnknownStep(db.Querier, proven, true)
+	moved, err := resolveUnknownStep(db.Querier, proven, true, []byte(`{"run_id": "run-2", "member_index": 1}`))
 	require.NoError(t, err)
 	assert.True(t, moved)
 	assert.Equal(t, string(models.OmStepSucceeded), stepStatus(t, db, proven))
+	assert.JSONEq(t, `{"run_id": "run-2", "member_index": 1}`, stepResult(proven), "the resolving probe's result is kept")
 
 	disproven := dispatchingStep(t, db.Querier, op)
-	_, err = recordStepResult(db.Querier, disproven, models.OmStepDispatching, StepResultTimedOut, nil)
+	_, err = recordStepResult(db.Querier, disproven, models.OmStepDispatching, StepResultTimedOut, []byte(`{"run_id": "run-1"}`))
 	require.NoError(t, err)
-	moved, err = resolveUnknownStep(db.Querier, disproven, false)
+	moved, err = resolveUnknownStep(db.Querier, disproven, false, nil)
 	require.NoError(t, err)
 	assert.True(t, moved)
 	assert.Equal(t, string(models.OmStepFailed), stepStatus(t, db, disproven))
+	assert.JSONEq(t, `{"run_id": "run-1"}`, stepResult(disproven), "a probe that returned no result keeps the stored one")
 }
 
 func TestPromotePendingSecret(t *testing.T) {

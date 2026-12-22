@@ -204,7 +204,7 @@ func reprobeStep(
 	err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		var resolveErr error
 		if step.Status == models.OmStepUnknown {
-			moved, resolveErr = resolveUnknownStep(tx.Querier, step.ID, mapStepResult(result) == models.OmStepSucceeded)
+			moved, resolveErr = resolveUnknownStep(tx.Querier, step.ID, mapStepResult(result) == models.OmStepSucceeded, resultJSON)
 		} else {
 			moved, resolveErr = recordStepResult(tx.Querier, step.ID, step.Status, result, resultJSON)
 		}

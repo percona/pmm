@@ -163,6 +163,27 @@ func TestDriveRunningPersistsAnAdvancedReferenceWhileUnknown(t *testing.T) {
 	assert.Equal(t, 1, stepCount(t, db, opID), "the re-probes reused the one step")
 }
 
+func TestDriveRunningKeepsTheResolvingProbesResult(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+	kind := runningKind(&ran)
+	executor := &refSequenceExecutor{steps: []refStep{
+		{StepResultTimedOut, `{"ref":"member-0"}`},
+		{StepResultOk, `{"ref":"member-1"}`},
+	}}
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome)
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome)
+	assert.JSONEq(t, `{"ref":"member-1"}`, storedStepResult(t, db, opID), "a later step reads where the resolving probe landed")
+}
+
 func TestDriveRunningReprobesAnInconclusiveStepToFailure(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
