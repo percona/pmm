@@ -64,11 +64,6 @@ on:
         required: false
         default: 'docker'
         type: string
-    secrets:
-      GH_TOKEN:
-        required: false
-      ZEPHYR_PMM_API_KEY:
-        required: false
 
 jobs:
   shard:
@@ -100,7 +95,6 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 210
     env:
-      GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
       ADMIN_PASSWORD: ${{ inputs.admin_password }}
       PMM_SERVER_ADDRESS: ${{ inputs.pmm_server_address }}
       PMM_QA_BRANCH: ${{ inputs.pmm_qa_branch || 'main' }}
@@ -115,7 +109,6 @@ jobs:
       TEST_SHARD: ${{ matrix.test_shard }}
       WORKERS: ${{ 1 }}
       INSTALLATION_TYPE: ${{ inputs.installation_type || 'docker' }}
-      ZEPHYR_PMM_API_KEY: ${{ secrets.ZEPHYR_PMM_API_KEY }}
       TESTS_DIR: pmm/testing/e2e
       SETUP_BARRIER_STEP: 'Barrier: setup complete'
       TEST_BARRIER_STEP: 'Barrier: tests complete'

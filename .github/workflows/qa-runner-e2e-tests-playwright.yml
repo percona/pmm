@@ -111,9 +111,6 @@ on:
       pmm_extensions_image:
         type: string
         required: false
-    secrets:
-      ZEPHYR_PMM_API_KEY:
-        required: false
 jobs:
   tests:
     name: "e2e tests: ${{ inputs.pmm_test_flag || '' }}"
@@ -136,7 +133,6 @@ jobs:
       PMM_CLIENT_VERSION: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
       CLIENT_VERSION: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
       WIZARD_ARGS: ${{ inputs.setup_services || github.event.inputs.setup_services || '' }}
-      ZEPHYR_PMM_API_KEY: ${{ secrets.ZEPHYR_PMM_API_KEY }}
       ADMIN_PASSWORD: 'PMM3testuser!'
       PMM_ENABLE_NOMAD: ${{ inputs.enable_nomad && '1' || '0' }}
       ENABLE_EXTENSIONS: ${{ (inputs.enable_extensions || inputs.enable_mongodb_operations) && 'true' || 'false' }}
