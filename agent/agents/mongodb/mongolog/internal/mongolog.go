@@ -181,8 +181,8 @@ func start(ctx context.Context, monitor *Monitor, aggregator *aggregator.Aggrega
 	defer wg.Done()
 	defer monitor.Stop()
 
+	// docsChan stays open, as the monitor may still be sending to it when this function returns.
 	docsChan := make(chan proto.SystemProfile, collectorChanCapacity)
-	defer close(docsChan)
 
 	// monitor log file
 	monitor.Start(ctx, docsChan, doneChan, wg)
@@ -200,11 +200,7 @@ func start(ctx context.Context, monitor *Monitor, aggregator *aggregator.Aggrega
 		}
 
 		select {
-		case doc, ok := <-docsChan:
-			if !ok {
-				return
-			}
-
+		case doc := <-docsChan:
 			logger.Debugf("added to aggregator %v", doc.Query)
 			err := aggregator.Add(ctx, doc)
 			if err != nil {

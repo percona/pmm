@@ -391,3 +391,44 @@ func TestReadFileBoundsConnections(t *testing.T) {
 	assert.Equal(t, expectedUsers, users)
 	assert.Equal(t, limit-1, connections.len())
 }
+
+func TestReadFileStopsWhileSending(t *testing.T) {
+	t.Parallel()
+
+	queryLine := `{"t":{"$date":"2026-12-16T10:00:01.000+00:00"},"s":"I","c":"COMMAND","id":51803,"ctx":"conn1",` +
+		`"msg":"Slow query","attr":{"type":"command","ns":"test.coll","command":{"find":"coll","$db":"test"},"remote":"10.0.0.1:40000","durationMillis":1}}`
+
+	path := filepath.Join(t.TempDir(), "mongod.log")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	l := logrus.WithField("test", t.Name())
+	reader, err := filereader.NewContinuousFileReader(path, l)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, reader.Close())
+	})
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString(queryLine + "\n" + queryLine + "\n")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+
+	// Nothing receives from the channel, so the second query waits for room in it.
+	docsChan := make(chan proto.SystemProfile, 1)
+	doneChan := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go readFile(t.Context(), reader, newConnectionUsers(maxConnectionUsers), docsChan, doneChan, &wg, l)
+	require.Eventually(t, func() bool { return len(docsChan) == 1 }, timeout, delay)
+
+	close(doneChan)
+	stopped := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(timeout):
+		require.FailNow(t, "readFile kept sending a query after doneChan was closed")
+	}
+}
