@@ -82,8 +82,11 @@ case $engine in
     ;;
   pdpgsql | ssl-pdpgsql) percona "ppg-$tag" "percona-postgresql$tag-server" ;;
   pgsql)
-    newest "https://download.postgresql.org/pub/repos/yum/$tag/redhat/rhel-9-x86_64/" "postgresql$tag-server" \
-      'PGDG\.rhel9[^"<]*\.x86_64\.rpm'
+    # PGDG moves a version to its archive some time after end of life.
+    for host in download.postgresql.org/pub/repos/yum yum-archive.postgresql.org; do
+      newest "https://$host/$tag/redhat/rhel-9-x86_64/" "postgresql$tag-server" \
+        'PGDG\.rhel9[^"<]*\.x86_64\.rpm' && break
+    done
     ;;
   *) echo "No upstream for '$engine'." >&2; exit 2 ;;
 esac

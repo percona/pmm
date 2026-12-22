@@ -1470,3 +1470,22 @@ STUB
   grep -Eq '^exec haproxy_pmm pmm-admin add haproxy --listen-port=42100 --environment=haproxy haproxy_pmm_service_[0-9]+$' "$DOCKER_CALLS"
   grep -q '^exec --detach haproxy_pmm sh -c while true; do curl -s http://127.0.0.1:42100/' "$DOCKER_CALLS"
 }
+
+@test "upstream_version reads a PGDG version from the archive once the main host drops it" {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat >"$BATS_TEST_TMPDIR/bin/curl" <<'EOF'
+#!/bin/sh
+case "$*" in
+  *//yum-archive.postgresql.org/14/*)
+    echo '<a href="postgresql14-server-14.24-1PGDG.rhel9.7.x86_64.rpm">' '<a href="postgresql14-server-14.25-1PGDG.rhel9.7.x86_64.rpm">'
+    ;;
+  *) exit 22 ;;
+esac
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/curl"
+
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run "$FRAMEWORK_DIR/upstream_version" pgsql=14
+  [[ $status -eq 0 && $output == 14.25-1 ]]
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run "$FRAMEWORK_DIR/upstream_version" pgsql=99
+  [[ $status -ne 0 && -z $output ]]
+}

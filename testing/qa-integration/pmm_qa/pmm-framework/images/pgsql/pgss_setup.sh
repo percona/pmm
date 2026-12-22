@@ -12,13 +12,21 @@ dnf install -y https://repo.percona.com/yum/percona-release-latest.noarch.rpm \
 # Oracle Linux leaves $releasever_minor empty, so PGDG's repo uses its major-only rhel-9 paths.
 # shellcheck disable=SC2016 # dnf's variables, not the shell's
 sed -i 's/\$releasever_major\.\$releasever_minor/$releasever_major/' /etc/yum.repos.d/pgdg-redhat-all.repo
-# PGDG's package drops a version at its end of life but its packages stay, so copy another version's entry.
+# At end of life PGDG drops a version from its repo RPM, and later moves its packages to the archive.
+# The key file's name depends on the architecture, so copy PGDG's own gpgkey line.
 if ! grep -q "^\[pgdg$version\]" /etc/yum.repos.d/pgdg-redhat-all.repo; then
-  sed -n '/^\[pgdg18\]/,/^$/p' /etc/yum.repos.d/pgdg-redhat-all.repo |
-    sed "s/pgdg18/pgdg$version/; s/PostgreSQL 18/PostgreSQL $version/; s|/yum/18/|/yum/$version/|" \
-      >"/etc/yum.repos.d/pgdg$version.repo"
+  cat >"/etc/yum.repos.d/pgdg$version.repo" <<EOF
+[pgdg$version]
+name=PostgreSQL $version for EL 9 - \$basearch
+baseurl=https://download.postgresql.org/pub/repos/yum/$version/redhat/rhel-9-\$basearch
+        https://yum-archive.postgresql.org/$version/redhat/rhel-9-\$basearch
+enabled=0
+gpgcheck=1
+$(grep -m1 '^gpgkey=' /etc/yum.repos.d/pgdg-redhat-all.repo)
+repo_gpgcheck=1
+EOF
 fi
-dnf install -y "postgresql$version-server" "postgresql$version-contrib" \
+dnf install -y --enablerepo="pgdg$version" "postgresql$version-server" "postgresql$version-contrib" \
   systemd sudo initscripts-service iproute procps-ng findutils gzip tar wget
 dnf clean all
 rm -rf /var/cache/dnf
