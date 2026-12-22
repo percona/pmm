@@ -43,6 +43,7 @@ const (
 	OmService_GetSettings_FullMethodName                   = "/om.v1.OmService/GetSettings"
 	OmService_GetAdminSettings_FullMethodName              = "/om.v1.OmService/GetAdminSettings"
 	OmService_UpdateSettings_FullMethodName                = "/om.v1.OmService/UpdateSettings"
+	OmService_UpdateBackupStorage_FullMethodName           = "/om.v1.OmService/UpdateBackupStorage"
 	OmService_DeleteSettingOverride_FullMethodName         = "/om.v1.OmService/DeleteSettingOverride"
 	OmService_ListProjects_FullMethodName                  = "/om.v1.OmService/ListProjects"
 	OmService_GetProject_FullMethodName                    = "/om.v1.OmService/GetProject"
@@ -157,6 +158,8 @@ type OmServiceClient interface {
 	GetAdminSettings(ctx context.Context, in *GetAdminSettingsRequest, opts ...grpc.CallOption) (*GetAdminSettingsResponse, error)
 	// UpdateSettings changes Operations policy settings for a scope.
 	UpdateSettings(ctx context.Context, in *UpdateSettingsRequest, opts ...grpc.CallOption) (*UpdateSettingsResponse, error)
+	// UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys.
+	UpdateBackupStorage(ctx context.Context, in *UpdateBackupStorageRequest, opts ...grpc.CallOption) (*UpdateBackupStorageResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
 	DeleteSettingOverride(ctx context.Context, in *DeleteSettingOverrideRequest, opts ...grpc.CallOption) (*DeleteSettingOverrideResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
@@ -438,6 +441,16 @@ func (c *omServiceClient) UpdateSettings(ctx context.Context, in *UpdateSettings
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpdateSettingsResponse)
 	err := c.cc.Invoke(ctx, OmService_UpdateSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) UpdateBackupStorage(ctx context.Context, in *UpdateBackupStorageRequest, opts ...grpc.CallOption) (*UpdateBackupStorageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateBackupStorageResponse)
+	err := c.cc.Invoke(ctx, OmService_UpdateBackupStorage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -763,6 +776,8 @@ type OmServiceServer interface {
 	GetAdminSettings(context.Context, *GetAdminSettingsRequest) (*GetAdminSettingsResponse, error)
 	// UpdateSettings changes Operations policy settings for a scope.
 	UpdateSettings(context.Context, *UpdateSettingsRequest) (*UpdateSettingsResponse, error)
+	// UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys.
+	UpdateBackupStorage(context.Context, *UpdateBackupStorageRequest) (*UpdateBackupStorageResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
 	DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
@@ -910,6 +925,10 @@ func (UnimplementedOmServiceServer) GetAdminSettings(context.Context, *GetAdminS
 
 func (UnimplementedOmServiceServer) UpdateSettings(context.Context, *UpdateSettingsRequest) (*UpdateSettingsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateSettings not implemented")
+}
+
+func (UnimplementedOmServiceServer) UpdateBackupStorage(context.Context, *UpdateBackupStorageRequest) (*UpdateBackupStorageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateBackupStorage not implemented")
 }
 
 func (UnimplementedOmServiceServer) DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error) {
@@ -1438,6 +1457,24 @@ func _OmService_UpdateSettings_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_UpdateBackupStorage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateBackupStorageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).UpdateBackupStorage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_UpdateBackupStorage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).UpdateBackupStorage(ctx, req.(*UpdateBackupStorageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_DeleteSettingOverride_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteSettingOverrideRequest)
 	if err := dec(in); err != nil {
@@ -1950,6 +1987,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateSettings",
 			Handler:    _OmService_UpdateSettings_Handler,
+		},
+		{
+			MethodName: "UpdateBackupStorage",
+			Handler:    _OmService_UpdateBackupStorage_Handler,
 		},
 		{
 			MethodName: "DeleteSettingOverride",

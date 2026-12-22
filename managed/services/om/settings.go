@@ -18,6 +18,8 @@ package om
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -100,6 +102,15 @@ func (s *Service) UpdateSettings(ctx context.Context, req *omv1.UpdateSettingsRe
 	values, err := structToRawMap(req.GetValues())
 	if err != nil {
 		return nil, settingsError(err, codes.InvalidArgument)
+	}
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		def, ok := s.settingsRegistry.Def(key)
+		switch {
+		case ok && def.Secret && key == backupCredentialsKey:
+			return nil, status.Errorf(codes.InvalidArgument, "setting %s is secret, and UpdateSettings takes no secret; use UpdateBackupStorage", key)
+		case ok && def.Secret:
+			return nil, status.Errorf(codes.InvalidArgument, "setting %s is secret, and UpdateSettings takes no secret", key)
+		}
 	}
 	err = models.UpdateOmSettings(ctx, s.db, s.settingsRegistry, target, nil, settingsPrincipal, values)
 	if err != nil {

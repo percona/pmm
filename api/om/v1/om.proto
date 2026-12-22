@@ -1680,6 +1680,96 @@ message DeleteSettingOverrideResponse {
   bool removed = 1;
 }
 
+// BackupStorageType is the kind of store a scope's backups go to.
+enum BackupStorageType {
+  BACKUP_STORAGE_TYPE_UNSPECIFIED = 0;
+  BACKUP_STORAGE_TYPE_S3 = 1;
+  BACKUP_STORAGE_TYPE_S3_COMPATIBLE = 2;
+  BACKUP_STORAGE_TYPE_FILESYSTEM = 3;
+}
+
+// BackupCredentialSource is where the backup agents get their storage keys.
+enum BackupCredentialSource {
+  BACKUP_CREDENTIAL_SOURCE_UNSPECIFIED = 0;
+  BACKUP_CREDENTIAL_SOURCE_HOST = 1;
+  BACKUP_CREDENTIAL_SOURCE_PMM = 2;
+}
+
+// BackupStorageS3 locates an S3 or S3-compatible bucket.
+message BackupStorageS3 {
+  // The S3-compatible store's http or https URL; empty for Amazon S3.
+  string endpoint = 1 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The bucket's region; required for Amazon S3.
+  string region = 2;
+  // The bucket name.
+  string bucket = 3;
+}
+
+// BackupStorageFilesystem is a directory every member mounts.
+message BackupStorageFilesystem {
+  // The directory's absolute path.
+  string path = 1;
+}
+
+// BackupStorage is a scope's backup storage.
+message BackupStorage {
+  // The kind of store.
+  BackupStorageType type = 1 [(validate.rules).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // The bucket, for S3 and S3-compatible storage.
+  BackupStorageS3 s3 = 2;
+  // The directory, for filesystem storage.
+  BackupStorageFilesystem filesystem = 3;
+  // The path under the bucket or directory, with variables such as {cluster_id}; empty means {project_id}/{cluster_id}.
+  string path_template = 4;
+  // Where the backup agents get their storage keys.
+  BackupCredentialSource credential_source = 5 [(validate.rules).enum.defined_only = true];
+}
+
+// BackupStorageCredentials are typed storage keys; they are write-only and never returned.
+message BackupStorageCredentials {
+  // The access key ID.
+  string access_key_id = 1 [
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL,
+    (validate.rules).string = {
+      min_len: 1
+      max_len: 128
+    }
+  ];
+  // The secret access key.
+  string secret_access_key = 2 [
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL,
+    (validate.rules).string = {
+      min_len: 1
+      max_len: 256
+    }
+  ];
+}
+
+// UpdateBackupStorageRequest is the request for UpdateBackupStorage.
+message UpdateBackupStorageRequest {
+  // Set to change a cluster's storage.
+  optional string cluster_id = 1;
+  // Set to change a project's storage; at most one of cluster_id and project_id.
+  optional string project_id = 2;
+  // This scope's storage.
+  BackupStorage storage = 3;
+  // Remove this scope's storage and its keys, so the scope inherits both.
+  bool inherit_storage = 4;
+  // This scope's new keys.
+  BackupStorageCredentials credentials = 5;
+  // Remove this scope's keys.
+  bool clear_credentials = 6;
+}
+
+// UpdateBackupStorageResponse returns the scope's backup storage settings as they now stand.
+message UpdateBackupStorageResponse {
+  // backup.storage and backup.storage.credentials as they now resolve for the scope, as GetAdminSettings returns them.
+  repeated OmSetting settings = 1;
+}
+
 // OmProject is a configuration-grouping project for managed clusters.
 message OmProject {
   // The project's ID.
@@ -2203,7 +2293,19 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Change Operations settings"
-      description: "Applies a batch of settings changes atomically for a scope: one invalid field rejects the whole batch and writes nothing."
+      description: "Applies a batch of settings changes atomically for a scope; one invalid field, secret setting or operation-managed setting rejects the whole batch."
+    };
+  }
+
+  // UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys.
+  rpc UpdateBackupStorage(UpdateBackupStorageRequest) returns (UpdateBackupStorageResponse) {
+    option (google.api.http) = {
+      put: "/v1/om/settings/backupStorage"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Change the backup storage"
+      description: "Sets, replaces or removes a scope's backup storage and its typed keys in one change; the keys are write-only and never returned."
     };
   }
 

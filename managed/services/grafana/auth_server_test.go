@@ -341,6 +341,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/DeleteSettingOverride", admin},
 		{http.MethodGet, "/v1/om/adminSettings", admin},
 		{http.MethodPost, "/om.v1.OmService/GetAdminSettings", admin},
+		{http.MethodPut, "/v1/om/settings/backupStorage", admin},
+		{http.MethodPost, "/om.v1.OmService/UpdateBackupStorage", admin},
 
 		// No matching rule falls back to grafanaAdmin.
 		{http.MethodGet, "/v1/unknown", grafanaAdmin},

@@ -17,6 +17,9 @@ package models_test
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"testing"
 
 	"github.com/google/uuid"
@@ -328,10 +331,13 @@ func TestOmSettingsConvergingKeys(t *testing.T) {
 	require.NoError(t, reg.Register(models.OmSettingDef{Key: "storage_keys", Scopes: scopes, ConvergesOntoHosts: true, Secret: true}))
 	clusterID := newCluster(t, db.Querier)
 	target := models.ClusterSettingTarget(clusterID)
-	apply := func(values map[string]json.RawMessage, removals ...string) error {
+	applyChange := func(change models.OmSettingsChange) error {
 		return db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-			return models.ApplyOmSettingsChange(tx, reg, target, nil, "admin", values, removals)
+			return models.ApplyOmSettingsChange(tx, reg, target, nil, "admin", change)
 		})
+	}
+	apply := func(values map[string]json.RawMessage, removals ...string) error {
+		return applyChange(models.OmSettingsChange{Values: values, Removals: removals})
 	}
 	lastParams := func(t *testing.T) map[string]any {
 		t.Helper()
@@ -356,7 +362,10 @@ func TestOmSettingsConvergingKeys(t *testing.T) {
 
 	t.Run("a change writes marked keys and records one settings_change", func(t *testing.T) {
 		before := countOps(t, db.Querier)
-		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`1`), "storage_keys": json.RawMessage(`"k1"`)}))
+		require.NoError(t, applyChange(models.OmSettingsChange{
+			Values:  map[string]json.RawMessage{"storage": json.RawMessage(`1`)},
+			Secrets: map[string]models.OmSecretValue{"storage_keys": secretValue{payload: `"k1"`}},
+		}))
 		assert.Equal(t, before+1, countOps(t, db.Querier))
 		params := lastParams(t)
 		assert.Equal(t, "update", params["verb"])
@@ -392,7 +401,11 @@ func TestOmSettingsConvergingKeys(t *testing.T) {
 	})
 
 	t.Run("a value the scope already holds is skipped, and a sent secret is always written", func(t *testing.T) {
-		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`7`), "storage_keys": json.RawMessage(`"k7"`)}))
+		storageWithKeys := models.OmSettingsChange{
+			Values:  map[string]json.RawMessage{"storage": json.RawMessage(`7`)},
+			Secrets: map[string]models.OmSecretValue{"storage_keys": secretValue{payload: `"k7"`}},
+		}
+		require.NoError(t, applyChange(storageWithKeys))
 		var firstSecret string
 		require.NoError(t, db.QueryRow("SELECT id FROM om_secrets WHERE cluster_id = $1", clusterID).Scan(&firstSecret))
 
@@ -400,13 +413,59 @@ func TestOmSettingsConvergingKeys(t *testing.T) {
 		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(` 7 `)}))
 		assert.Equal(t, before, countOps(t, db.Querier), "an unchanged value records nothing")
 
-		require.NoError(t, apply(map[string]json.RawMessage{"storage": json.RawMessage(`7`), "storage_keys": json.RawMessage(`"k7"`)}))
+		require.NoError(t, applyChange(storageWithKeys))
 		assert.Equal(t, before+1, countOps(t, db.Querier))
 		assert.Equal(t, []any{"storage_keys"}, lastParams(t)["keys"], "only the secret is written")
 		var secretID string
 		require.NoError(t, db.QueryRow("SELECT id FROM om_secrets WHERE cluster_id = $1", clusterID).Scan(&secretID))
 		assert.NotEqual(t, firstSecret, secretID)
 		require.NoError(t, apply(nil, "storage", "storage_keys"))
+	})
+
+	t.Run("a secret value is stored from its payload, and dropped keys are recorded as removed", func(t *testing.T) {
+		require.NoError(t, applyChange(models.OmSettingsChange{
+			Values:  map[string]json.RawMessage{"storage": json.RawMessage(`3`)},
+			Secrets: map[string]models.OmSecretValue{"storage_keys": secretValue{payload: `"k3"`}},
+		}))
+		params := lastParams(t)
+		assert.Equal(t, "update", params["verb"])
+		assert.Equal(t, []any{"storage", "storage_keys"}, params["keys"])
+		id, err := models.OmScopeSecretID(db.Querier, target, "storage_keys")
+		require.NoError(t, err)
+		secret, err := models.FindOmSecretByID(db.Querier, id)
+		require.NoError(t, err)
+		assert.JSONEq(t, `"k3"`, secret.Payload.Reveal())
+
+		dropped, err := models.DropOmSettingOverride(db.Querier, target, "storage_keys")
+		require.NoError(t, err)
+		require.True(t, dropped)
+		require.NoError(t, applyChange(models.OmSettingsChange{Dropped: []string{"storage_keys"}}))
+		params = lastParams(t)
+		assert.Equal(t, "delete", params["verb"])
+		assert.Equal(t, []any{"storage_keys"}, params["keys"])
+
+		require.NoError(t, applyChange(models.OmSettingsChange{Removals: []string{"storage"}, Dropped: []string{"storage_keys"}}))
+		assert.Equal(t, []any{"storage", "storage_keys"}, lastParams(t)["keys"])
+	})
+
+	t.Run("a bad secret value is refused", func(t *testing.T) {
+		before := countOps(t, db.Querier)
+		keys := secretValue{payload: `"k"`}
+		require.EqualError(t, applyChange(models.OmSettingsChange{
+			Values: map[string]json.RawMessage{"storage_keys": json.RawMessage(`"k"`)},
+		}), "invalid argument: setting storage_keys is secret; pass it in Secrets")
+		require.EqualError(t, applyChange(models.OmSettingsChange{
+			Secrets: map[string]models.OmSecretValue{"storage_keys": keys}, Removals: []string{"storage_keys"},
+		}), "invalid argument: setting storage_keys is both set and removed")
+		sealed := secretValue{err: errors.New("sealed")}
+		require.EqualError(t, applyChange(models.OmSettingsChange{Secrets: map[string]models.OmSecretValue{"storage": sealed}}),
+			"invalid argument: setting storage is not secret")
+		require.EqualError(t, applyChange(models.OmSettingsChange{Secrets: map[string]models.OmSecretValue{"nope": sealed}}),
+			"invalid argument: setting nope is not secret")
+		require.EqualError(t, applyChange(models.OmSettingsChange{
+			Secrets: map[string]models.OmSecretValue{"storage_keys": sealed},
+		}), "failed to read the value of setting storage_keys: sealed")
+		assert.Equal(t, before, countOps(t, db.Querier))
 	})
 
 	t.Run("a bad change is refused", func(t *testing.T) {
@@ -422,3 +481,17 @@ func TestOmSettingsConvergingKeys(t *testing.T) {
 		assert.Equal(t, models.OmSettingSourceDefault, effective(mustGet(t, db.Querier, reg, target), "storage").Source)
 	})
 }
+
+// secretValue is an OmSecretValue that returns the given payload or error.
+type secretValue struct {
+	payload string
+	err     error
+}
+
+func (v secretValue) SecretPayload() (json.RawMessage, error) {
+	return json.RawMessage(v.payload), v.err
+}
+
+func (secretValue) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, "***") }
+
+func (secretValue) MarshalJSON() ([]byte, error) { return nil, errors.New("a secret does not marshal") }

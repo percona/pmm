@@ -7084,7 +7084,7 @@
         }
       },
       "put": {
-        "description": "Applies a batch of settings changes atomically for a scope: one invalid field rejects the whole batch and writes nothing.",
+        "description": "Applies a batch of settings changes atomically for a scope; one invalid field, secret setting or operation-managed setting rejects the whole batch.",
         "tags": [
           "OmService"
         ],
@@ -7129,6 +7129,244 @@
               "type": "object",
               "properties": {
                 "settings": {
+                  "type": "array",
+                  "items": {
+                    "description": "OmSetting is one Operations policy setting's effective value for a scope.",
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "description": "The setting key.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "value": {
+                        "description": "The effective value.",
+                        "x-order": 1
+                      },
+                      "source": {
+                        "description": "OmSettingSource says where an effective setting value came from.",
+                        "type": "string",
+                        "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                        "enum": [
+                          "OM_SETTING_SOURCE_UNSPECIFIED",
+                          "OM_SETTING_SOURCE_CLUSTER",
+                          "OM_SETTING_SOURCE_GLOBAL",
+                          "OM_SETTING_SOURCE_DEFAULT",
+                          "OM_SETTING_SOURCE_PROJECT"
+                        ],
+                        "x-order": 2
+                      },
+                      "has_override": {
+                        "description": "Whether an override is in effect, i.e. the value is not the registry default.",
+                        "type": "boolean",
+                        "x-order": 3
+                      },
+                      "secret": {
+                        "description": "Whether the value is held encrypted and never returned.",
+                        "type": "boolean",
+                        "x-order": 4
+                      },
+                      "is_set": {
+                        "description": "Whether a secret key has a value set.",
+                        "type": "boolean",
+                        "x-order": 5
+                      },
+                      "description": {
+                        "description": "The setting's documentation, where it has any.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 6
+                      },
+                      "admin_only": {
+                        "description": "Whether the value is returned only by GetAdminSettings; GetSettings omits it.",
+                        "type": "boolean",
+                        "x-order": 7
+                      },
+                      "converges_onto_hosts": {
+                        "description": "Whether the setting changes only through its operation, never through UpdateSettings or DeleteSettingOverride.",
+                        "type": "boolean",
+                        "x-order": 8
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/settings/backupStorage": {
+      "put": {
+        "description": "Sets, replaces or removes a scope's backup storage and its typed keys in one change; the keys are write-only and never returned.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Change the backup storage",
+        "operationId": "UpdateBackupStorage",
+        "parameters": [
+          {
+            "description": "UpdateBackupStorageRequest is the request for UpdateBackupStorage.",
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "UpdateBackupStorageRequest is the request for UpdateBackupStorage.",
+              "type": "object",
+              "properties": {
+                "cluster_id": {
+                  "description": "Set to change a cluster's storage.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 0
+                },
+                "project_id": {
+                  "description": "Set to change a project's storage; at most one of cluster_id and project_id.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "storage": {
+                  "description": "BackupStorage is a scope's backup storage.",
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "BackupStorageType is the kind of store a scope's backups go to.",
+                      "type": "string",
+                      "default": "BACKUP_STORAGE_TYPE_UNSPECIFIED",
+                      "enum": [
+                        "BACKUP_STORAGE_TYPE_UNSPECIFIED",
+                        "BACKUP_STORAGE_TYPE_S3",
+                        "BACKUP_STORAGE_TYPE_S3_COMPATIBLE",
+                        "BACKUP_STORAGE_TYPE_FILESYSTEM"
+                      ],
+                      "x-order": 0
+                    },
+                    "s3": {
+                      "description": "BackupStorageS3 locates an S3 or S3-compatible bucket.",
+                      "type": "object",
+                      "properties": {
+                        "endpoint": {
+                          "description": "The S3-compatible store's http or https URL; empty for Amazon S3.",
+                          "type": "string",
+                          "x-order": 0
+                        },
+                        "region": {
+                          "description": "The bucket's region; required for Amazon S3.",
+                          "type": "string",
+                          "x-order": 1
+                        },
+                        "bucket": {
+                          "description": "The bucket name.",
+                          "type": "string",
+                          "x-order": 2
+                        }
+                      },
+                      "x-order": 1
+                    },
+                    "filesystem": {
+                      "description": "BackupStorageFilesystem is a directory every member mounts.",
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "description": "The directory's absolute path.",
+                          "type": "string",
+                          "x-order": 0
+                        }
+                      },
+                      "x-order": 2
+                    },
+                    "path_template": {
+                      "description": "The path under the bucket or directory, with variables such as {cluster_id}; empty means {project_id}/{cluster_id}.",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "credential_source": {
+                      "description": "BackupCredentialSource is where the backup agents get their storage keys.",
+                      "type": "string",
+                      "default": "BACKUP_CREDENTIAL_SOURCE_UNSPECIFIED",
+                      "enum": [
+                        "BACKUP_CREDENTIAL_SOURCE_UNSPECIFIED",
+                        "BACKUP_CREDENTIAL_SOURCE_HOST",
+                        "BACKUP_CREDENTIAL_SOURCE_PMM"
+                      ],
+                      "x-order": 4
+                    }
+                  },
+                  "x-order": 2
+                },
+                "inherit_storage": {
+                  "description": "Remove this scope's storage and its keys, so the scope inherits both.",
+                  "type": "boolean",
+                  "x-order": 3
+                },
+                "credentials": {
+                  "description": "BackupStorageCredentials are typed storage keys; they are write-only and never returned.",
+                  "type": "object",
+                  "properties": {
+                    "access_key_id": {
+                      "description": "The access key ID.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "secret_access_key": {
+                      "description": "The secret access key.",
+                      "type": "string",
+                      "x-order": 1
+                    }
+                  },
+                  "x-order": 4
+                },
+                "clear_credentials": {
+                  "description": "Remove this scope's keys.",
+                  "type": "boolean",
+                  "x-order": 5
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "UpdateBackupStorageResponse returns the scope's backup storage settings as they now stand.",
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "description": "backup.storage and backup.storage.credentials as they now resolve for the scope, as GetAdminSettings returns them.",
                   "type": "array",
                   "items": {
                     "description": "OmSetting is one Operations policy setting's effective value for a scope.",

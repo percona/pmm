@@ -81,6 +81,7 @@ var rules = map[string]role{
 	"/om.v1.OmService/GetAdminSettings":              admin,
 	"/om.v1.OmService/UpdateSettings":                admin,
 	"/om.v1.OmService/DeleteSettingOverride":         admin,
+	"/om.v1.OmService/UpdateBackupStorage":           admin,
 	"/om.v1.OmService/ConfirmOperation":              admin,
 	"/om.v1.OmService/CancelOperation":               admin,
 	"/om.v1.OmService/ResumeOperation":               admin,

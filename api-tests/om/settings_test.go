@@ -32,3 +32,14 @@ func TestGetAdminSettings(t *testing.T) {
 	_, err := omClient.Default.OMService.GetAdminSettings(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
+
+func TestUpdateBackupStorage(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.UpdateBackupStorageParams{
+		Body:    omservice.UpdateBackupStorageBody{InheritStorage: true},
+		Context: pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.UpdateBackupStorage(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}

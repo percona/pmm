@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -63,6 +64,22 @@ func ProjectSettingTarget(projectID string) OmSettingTarget {
 // ClusterSettingTarget targets a cluster scope.
 func ClusterSettingTarget(clusterID string) OmSettingTarget {
 	return OmSettingTarget{scope: OmSettingCluster, clusterID: &clusterID}
+}
+
+// ClusterID returns the target's cluster, or "" for a project or the global scope.
+func (t OmSettingTarget) ClusterID() string {
+	if t.clusterID == nil {
+		return ""
+	}
+	return *t.clusterID
+}
+
+// ProjectID returns the target's project, or "" for a cluster or the global scope.
+func (t OmSettingTarget) ProjectID() string {
+	if t.projectID == nil {
+		return ""
+	}
+	return *t.projectID
 }
 
 // GetOmSettings resolves each registered key for a target as cluster > project > global > default,
@@ -158,6 +175,24 @@ func settingSecretID(q *reform.Querier, value json.RawMessage) (string, error) {
 	return ref.SecretID, nil
 }
 
+// OmScopeSecretID returns the secret id a secret key holds at exactly one scope, or "" when it holds none.
+func OmScopeSecretID(q *reform.Querier, target OmSettingTarget, key string) (string, error) {
+	value, err := OmStoredSetting(q, target, key)
+	if err != nil || value == nil {
+		return "", err
+	}
+	return settingSecretID(q, value)
+}
+
+// OmStoredSetting returns a key's stored value at exactly one scope, or nil when that scope does not set it.
+func OmStoredSetting(q *reform.Querier, target OmSettingTarget, key string) (json.RawMessage, error) {
+	rows, err := settingRows(q, target)
+	if err != nil {
+		return nil, err
+	}
+	return rows[key], nil
+}
+
 // clusterProjectID returns the project a cluster belongs to, or "" when the cluster is unknown.
 func clusterProjectID(q *reform.Querier, clusterID string) (string, error) {
 	cluster := &OmCluster{}
@@ -229,20 +264,48 @@ func UpdateOmSettings(
 	})
 }
 
+// OmSecretValue is a secret setting value that never prints or marshals its payload and hands it only to the secret
+// write.
+type OmSecretValue interface {
+	fmt.Formatter
+	json.Marshaler
+	SecretPayload() (json.RawMessage, error)
+}
+
+// OmSettingsChange is what ApplyOmSettingsChange writes at one scope.
+type OmSettingsChange struct {
+	// Values are new values of keys that are not secret.
+	Values map[string]json.RawMessage
+	// Secrets are secret values whose payload is read only when it is stored.
+	Secrets map[string]OmSecretValue
+	// Removals are registered keys whose override is removed.
+	Removals []string
+	// Dropped are keys the caller already deleted at the scope, recorded with the removals.
+	Dropped []string
+}
+
 // ApplyOmSettingsChange sets the values the scope does not already hold, always writing a sent secret, and removes
 // overrides at one scope in the caller's transaction, recording one settings_change when a row changed.
 func ApplyOmSettingsChange(
 	tx *reform.TX, reg *OmSettingsRegistry, target OmSettingTarget, principal json.RawMessage, who string,
-	values map[string]json.RawMessage, removals []string,
+	change OmSettingsChange,
 ) error {
-	if len(values) == 0 && len(removals) == 0 {
+	values := change.Values
+	if len(values) == 0 && len(change.Secrets) == 0 && len(change.Removals) == 0 && len(change.Dropped) == 0 {
 		return NewInvalidArgumentError("at least one value or removal is required")
 	}
 	keys, err := reg.validateValues(target.scope, values)
 	if err != nil {
 		return err
 	}
-	removals = slices.Sorted(slices.Values(removals))
+	for _, key := range keys {
+		def, _ := reg.Def(key)
+		if def.Secret {
+			return NewInvalidArgumentError("setting %s is secret; pass it in Secrets", key)
+		}
+	}
+	secretKeys := slices.Sorted(maps.Keys(change.Secrets))
+	removals := slices.Sorted(slices.Values(change.Removals))
 	removals = slices.Compact(removals)
 	for _, key := range removals {
 		_, ok := reg.Def(key)
@@ -250,7 +313,8 @@ func ApplyOmSettingsChange(
 			return fmt.Errorf("settings: unknown key '%s'", key)
 		}
 		_, set := values[key]
-		if set {
+		_, secret := change.Secrets[key]
+		if set || secret {
 			return NewInvalidArgumentError("setting %s is both set and removed", key)
 		}
 	}
@@ -260,14 +324,18 @@ func ApplyOmSettingsChange(
 		return err
 	}
 	keys = slices.DeleteFunc(keys, func(key string) bool {
-		def, _ := reg.Def(key)
-		return !def.Secret && sameJSON(stored[key], values[key])
+		return sameJSON(stored[key], values[key])
 	})
 	err = writeSettingValues(tx.Querier, reg, target, who, keys, values)
 	if err != nil {
 		return err
 	}
-	removed := make([]string, 0, len(removals))
+	err = writeSettingSecrets(tx.Querier, reg, target, who, change.Secrets)
+	if err != nil {
+		return err
+	}
+	keys = slices.Sorted(slices.Values(append(keys, secretKeys...)))
+	removed := make([]string, 0, len(removals)+len(change.Dropped))
 	for _, key := range removals {
 		ok, err := removeSettingOverride(tx.Querier, reg, target, key)
 		if err != nil {
@@ -277,6 +345,7 @@ func ApplyOmSettingsChange(
 			removed = append(removed, key)
 		}
 	}
+	removed = append(removed, change.Dropped...)
 	switch {
 	case len(keys) > 0:
 		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys, removed)
@@ -285,6 +354,31 @@ func ApplyOmSettingsChange(
 	default:
 		return nil
 	}
+}
+
+// writeSettingSecrets validates and stores secret values at one scope; it is the only reader of their payloads.
+func writeSettingSecrets(
+	q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, who string, secrets map[string]OmSecretValue,
+) error {
+	for _, key := range slices.Sorted(maps.Keys(secrets)) {
+		def, ok := reg.Def(key)
+		if !ok || !def.Secret {
+			return NewInvalidArgumentError("setting %s is not secret", key)
+		}
+		payload, err := secrets[key].SecretPayload()
+		if err != nil {
+			return fmt.Errorf("failed to read the value of setting %s: %w", key, err)
+		}
+		_, err = reg.validateValue(key, target.scope, payload)
+		if err != nil {
+			return err
+		}
+		err = writeSecretSetting(q, target, key, payload, who)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // sameJSON reports whether a stored value holds the same JSON as a new one.
@@ -314,15 +408,12 @@ func writeSettingValues(
 ) error {
 	for _, key := range keys {
 		def, _ := reg.Def(key)
-		stored := values[key]
+		var err error
 		if def.Secret {
-			ref, err := storeSettingSecret(q, target, key, values[key])
-			if err != nil {
-				return err
-			}
-			stored = ref
+			err = writeSecretSetting(q, target, key, values[key], who)
+		} else {
+			err = upsertSetting(q, target, key, values[key], who)
 		}
-		err := upsertSetting(q, target, key, stored, who)
 		if err != nil {
 			return err
 		}
@@ -330,24 +421,67 @@ func writeSettingValues(
 	return nil
 }
 
-// removeSettingOverride deletes one scope's override and its secret, reporting whether an override was there.
+// writeSecretSetting stores a secret value encrypted and points the scope's setting at it.
+func writeSecretSetting(q *reform.Querier, target OmSettingTarget, key string, value json.RawMessage, who string) error {
+	ref, err := storeSettingSecret(q, target, key, value)
+	if err != nil {
+		return err
+	}
+	return upsertSetting(q, target, key, ref, who)
+}
+
+// removeSettingOverride deletes one scope's override and, for a secret key, its secret, reporting whether an override
+// was there.
 func removeSettingOverride(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, key string) (bool, error) {
+	def, _ := reg.Def(key)
+	return dropSetting(q, target, key, def.Secret)
+}
+
+// DropOmSettingOverride deletes one scope's stored value for a key and the key's setting secret, whether or not the
+// key is registered, reporting whether a value was stored.
+func DropOmSettingOverride(q *reform.Querier, target OmSettingTarget, key string) (bool, error) {
+	return dropSetting(q, target, key, true)
+}
+
+// dropSetting deletes one scope's stored value for a key and, when secret is set, the key's setting secret.
+func dropSetting(q *reform.Querier, target OmSettingTarget, key string, secret bool) (bool, error) {
 	res, err := deleteSettingRow(q, target, key)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("failed to delete setting: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("failed to delete setting: %w", err)
 	}
-	def, _ := reg.Def(key)
-	if def.Secret {
+	if secret {
 		err = deleteSettingSecret(q, target, key)
 		if err != nil {
 			return false, err
 		}
 	}
 	return n > 0, nil
+}
+
+// omSettingScopeLockClass is the advisory lock class of settings scopes.
+const omSettingScopeLockClass = 0x4f4d5354
+
+// LockOmSettingScope takes a transaction-scoped advisory lock on one settings scope, which serializes the backup
+// storage changes at that scope.
+func LockOmSettingScope(q *reform.Querier, target OmSettingTarget) error {
+	var key string
+	switch target.scope {
+	case OmSettingProject:
+		key = "project:" + *target.projectID
+	case OmSettingCluster:
+		key = "cluster:" + *target.clusterID
+	case OmSettingGlobal:
+		key = "global"
+	}
+	_, err := q.Exec("SELECT pg_advisory_xact_lock($1, hashtext($2))", omSettingScopeLockClass, key)
+	if err != nil {
+		return fmt.Errorf("failed to lock the settings scope: %w", err)
+	}
+	return nil
 }
 
 // DeleteOmSettingOverride removes one scope's override. A delete of an absent override is a no-op

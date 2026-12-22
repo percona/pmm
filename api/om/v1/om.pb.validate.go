@@ -14194,6 +14194,846 @@ var _ interface {
 	ErrorName() string
 } = DeleteSettingOverrideResponseValidationError{}
 
+// Validate checks the field values on BackupStorageS3 with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *BackupStorageS3) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupStorageS3 with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BackupStorageS3MultiError, or nil if none found.
+func (m *BackupStorageS3) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupStorageS3) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Endpoint
+
+	// no validation rules for Region
+
+	// no validation rules for Bucket
+
+	if len(errors) > 0 {
+		return BackupStorageS3MultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupStorageS3MultiError is an error wrapping multiple validation errors
+// returned by BackupStorageS3.ValidateAll() if the designated constraints
+// aren't met.
+type BackupStorageS3MultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupStorageS3MultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupStorageS3MultiError) AllErrors() []error { return m }
+
+// BackupStorageS3ValidationError is the validation error returned by
+// BackupStorageS3.Validate if the designated constraints aren't met.
+type BackupStorageS3ValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupStorageS3ValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupStorageS3ValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupStorageS3ValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupStorageS3ValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupStorageS3ValidationError) ErrorName() string { return "BackupStorageS3ValidationError" }
+
+// Error satisfies the builtin error interface
+func (e BackupStorageS3ValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupStorageS3.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupStorageS3ValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupStorageS3ValidationError{}
+
+// Validate checks the field values on BackupStorageFilesystem with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BackupStorageFilesystem) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupStorageFilesystem with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BackupStorageFilesystemMultiError, or nil if none found.
+func (m *BackupStorageFilesystem) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupStorageFilesystem) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Path
+
+	if len(errors) > 0 {
+		return BackupStorageFilesystemMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupStorageFilesystemMultiError is an error wrapping multiple validation
+// errors returned by BackupStorageFilesystem.ValidateAll() if the designated
+// constraints aren't met.
+type BackupStorageFilesystemMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupStorageFilesystemMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupStorageFilesystemMultiError) AllErrors() []error { return m }
+
+// BackupStorageFilesystemValidationError is the validation error returned by
+// BackupStorageFilesystem.Validate if the designated constraints aren't met.
+type BackupStorageFilesystemValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupStorageFilesystemValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupStorageFilesystemValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupStorageFilesystemValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupStorageFilesystemValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupStorageFilesystemValidationError) ErrorName() string {
+	return "BackupStorageFilesystemValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BackupStorageFilesystemValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupStorageFilesystem.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupStorageFilesystemValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupStorageFilesystemValidationError{}
+
+// Validate checks the field values on BackupStorage with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *BackupStorage) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupStorage with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in BackupStorageMultiError, or
+// nil if none found.
+func (m *BackupStorage) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupStorage) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if _, ok := _BackupStorage_Type_NotInLookup[m.GetType()]; ok {
+		err := BackupStorageValidationError{
+			field:  "Type",
+			reason: "value must not be in list [BACKUP_STORAGE_TYPE_UNSPECIFIED]",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if _, ok := BackupStorageType_name[int32(m.GetType())]; !ok {
+		err := BackupStorageValidationError{
+			field:  "Type",
+			reason: "value must be one of the defined enum values",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetS3()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, BackupStorageValidationError{
+					field:  "S3",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, BackupStorageValidationError{
+					field:  "S3",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetS3()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return BackupStorageValidationError{
+				field:  "S3",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetFilesystem()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, BackupStorageValidationError{
+					field:  "Filesystem",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, BackupStorageValidationError{
+					field:  "Filesystem",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetFilesystem()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return BackupStorageValidationError{
+				field:  "Filesystem",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for PathTemplate
+
+	if _, ok := BackupCredentialSource_name[int32(m.GetCredentialSource())]; !ok {
+		err := BackupStorageValidationError{
+			field:  "CredentialSource",
+			reason: "value must be one of the defined enum values",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return BackupStorageMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupStorageMultiError is an error wrapping multiple validation errors
+// returned by BackupStorage.ValidateAll() if the designated constraints
+// aren't met.
+type BackupStorageMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupStorageMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupStorageMultiError) AllErrors() []error { return m }
+
+// BackupStorageValidationError is the validation error returned by
+// BackupStorage.Validate if the designated constraints aren't met.
+type BackupStorageValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupStorageValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupStorageValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupStorageValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupStorageValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupStorageValidationError) ErrorName() string { return "BackupStorageValidationError" }
+
+// Error satisfies the builtin error interface
+func (e BackupStorageValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupStorage.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupStorageValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupStorageValidationError{}
+
+var _BackupStorage_Type_NotInLookup = map[BackupStorageType]struct{}{
+	0: {},
+}
+
+// Validate checks the field values on BackupStorageCredentials with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BackupStorageCredentials) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupStorageCredentials with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BackupStorageCredentialsMultiError, or nil if none found.
+func (m *BackupStorageCredentials) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupStorageCredentials) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if l := utf8.RuneCountInString(m.GetAccessKeyId()); l < 1 || l > 128 {
+		err := BackupStorageCredentialsValidationError{
+			field:  "AccessKeyId",
+			reason: "value length must be between 1 and 128 runes, inclusive",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if l := utf8.RuneCountInString(m.GetSecretAccessKey()); l < 1 || l > 256 {
+		err := BackupStorageCredentialsValidationError{
+			field:  "SecretAccessKey",
+			reason: "value length must be between 1 and 256 runes, inclusive",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return BackupStorageCredentialsMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupStorageCredentialsMultiError is an error wrapping multiple validation
+// errors returned by BackupStorageCredentials.ValidateAll() if the designated
+// constraints aren't met.
+type BackupStorageCredentialsMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupStorageCredentialsMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupStorageCredentialsMultiError) AllErrors() []error { return m }
+
+// BackupStorageCredentialsValidationError is the validation error returned by
+// BackupStorageCredentials.Validate if the designated constraints aren't met.
+type BackupStorageCredentialsValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupStorageCredentialsValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupStorageCredentialsValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupStorageCredentialsValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupStorageCredentialsValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupStorageCredentialsValidationError) ErrorName() string {
+	return "BackupStorageCredentialsValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BackupStorageCredentialsValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupStorageCredentials.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupStorageCredentialsValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupStorageCredentialsValidationError{}
+
+// Validate checks the field values on UpdateBackupStorageRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *UpdateBackupStorageRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdateBackupStorageRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdateBackupStorageRequestMultiError, or nil if none found.
+func (m *UpdateBackupStorageRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdateBackupStorageRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetStorage()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, UpdateBackupStorageRequestValidationError{
+					field:  "Storage",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, UpdateBackupStorageRequestValidationError{
+					field:  "Storage",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStorage()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return UpdateBackupStorageRequestValidationError{
+				field:  "Storage",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for InheritStorage
+
+	if all {
+		switch v := interface{}(m.GetCredentials()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, UpdateBackupStorageRequestValidationError{
+					field:  "Credentials",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, UpdateBackupStorageRequestValidationError{
+					field:  "Credentials",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCredentials()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return UpdateBackupStorageRequestValidationError{
+				field:  "Credentials",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for ClearCredentials
+
+	if m.ClusterId != nil {
+		// no validation rules for ClusterId
+	}
+
+	if m.ProjectId != nil {
+		// no validation rules for ProjectId
+	}
+
+	if len(errors) > 0 {
+		return UpdateBackupStorageRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// UpdateBackupStorageRequestMultiError is an error wrapping multiple
+// validation errors returned by UpdateBackupStorageRequest.ValidateAll() if
+// the designated constraints aren't met.
+type UpdateBackupStorageRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdateBackupStorageRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdateBackupStorageRequestMultiError) AllErrors() []error { return m }
+
+// UpdateBackupStorageRequestValidationError is the validation error returned
+// by UpdateBackupStorageRequest.Validate if the designated constraints aren't met.
+type UpdateBackupStorageRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UpdateBackupStorageRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UpdateBackupStorageRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UpdateBackupStorageRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UpdateBackupStorageRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UpdateBackupStorageRequestValidationError) ErrorName() string {
+	return "UpdateBackupStorageRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UpdateBackupStorageRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUpdateBackupStorageRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UpdateBackupStorageRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UpdateBackupStorageRequestValidationError{}
+
+// Validate checks the field values on UpdateBackupStorageResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *UpdateBackupStorageResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdateBackupStorageResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdateBackupStorageResponseMultiError, or nil if none found.
+func (m *UpdateBackupStorageResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdateBackupStorageResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetSettings() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, UpdateBackupStorageResponseValidationError{
+						field:  fmt.Sprintf("Settings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, UpdateBackupStorageResponseValidationError{
+						field:  fmt.Sprintf("Settings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return UpdateBackupStorageResponseValidationError{
+					field:  fmt.Sprintf("Settings[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return UpdateBackupStorageResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// UpdateBackupStorageResponseMultiError is an error wrapping multiple
+// validation errors returned by UpdateBackupStorageResponse.ValidateAll() if
+// the designated constraints aren't met.
+type UpdateBackupStorageResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdateBackupStorageResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdateBackupStorageResponseMultiError) AllErrors() []error { return m }
+
+// UpdateBackupStorageResponseValidationError is the validation error returned
+// by UpdateBackupStorageResponse.Validate if the designated constraints
+// aren't met.
+type UpdateBackupStorageResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UpdateBackupStorageResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UpdateBackupStorageResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UpdateBackupStorageResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UpdateBackupStorageResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UpdateBackupStorageResponseValidationError) ErrorName() string {
+	return "UpdateBackupStorageResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UpdateBackupStorageResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUpdateBackupStorageResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UpdateBackupStorageResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UpdateBackupStorageResponseValidationError{}
+
 // Validate checks the field values on OmProject with the rules defined in the
 // proto definition for this message. If any rules are violated, the first
 // error encountered is returned, or nil if there are no violations.

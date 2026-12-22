@@ -137,6 +137,8 @@ type ClientService interface {
 
 	UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) (*UninstallPbmOK, error)
 
+	UpdateBackupStorage(params *UpdateBackupStorageParams, opts ...ClientOption) (*UpdateBackupStorageOK, error)
+
 	UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts ...ClientOption) (*UpdateInventoryConfigOK, error)
 
 	UpdateProject(params *UpdateProjectParams, opts ...ClientOption) (*UpdateProjectOK, error)
@@ -2039,6 +2041,50 @@ func (a *Client) UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) 
 }
 
 /*
+UpdateBackupStorage changes the backup storage
+
+Sets, replaces or removes a scope's backup storage and its typed keys in one change; the keys are write-only and never returned.
+*/
+func (a *Client) UpdateBackupStorage(params *UpdateBackupStorageParams, opts ...ClientOption) (*UpdateBackupStorageOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUpdateBackupStorageParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UpdateBackupStorage",
+		Method:             "PUT",
+		PathPattern:        "/v1/om/settings/backupStorage",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UpdateBackupStorageReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UpdateBackupStorageOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UpdateBackupStorageDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 UpdateInventoryConfig changes the inventory configuration
 
 Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted.
@@ -2129,7 +2175,7 @@ func (a *Client) UpdateProject(params *UpdateProjectParams, opts ...ClientOption
 /*
 UpdateSettings changes operations settings
 
-Applies a batch of settings changes atomically for a scope: one invalid field rejects the whole batch and writes nothing.
+Applies a batch of settings changes atomically for a scope; one invalid field, secret setting or operation-managed setting rejects the whole batch.
 */
 func (a *Client) UpdateSettings(params *UpdateSettingsParams, opts ...ClientOption) (*UpdateSettingsOK, error) {
 	// NOTE: parameters are not validated before sending

@@ -136,6 +136,10 @@ func TestSettingsAdminRead(t *testing.T) {
 	updated, err := svc.UpdateSettings(ctx, &omv1.UpdateSettingsRequest{Values: values})
 	require.NoError(t, err)
 	assert.Nil(t, findSetting(updated.GetSettings(), "location").GetValue(), "the write's reply withholds the value too")
+	values, err = structpb.NewStruct(map[string]any{"token": "token-canary"})
+	require.NoError(t, err)
+	_, err = svc.UpdateSettings(ctx, &omv1.UpdateSettingsRequest{Values: values})
+	assert.Equal(t, status.Error(codes.InvalidArgument, "setting token is secret, and UpdateSettings takes no secret"), err)
 	require.NoError(t, models.UpdateOmSettings(ctx, svc.db, svc.settingsRegistry, models.GlobalSettingTarget(), nil, "admin",
 		map[string]json.RawMessage{"token": json.RawMessage(`"token-canary"`)}))
 	var secretID string

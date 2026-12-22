@@ -128,6 +128,20 @@ func (backupStorageCredentials) MarshalJSON() ([]byte, error) {
 	return nil, errCredentialsJSON
 }
 
+// SecretPayload returns the keys as their om_secrets payload holds them, for the secret write alone.
+func (c backupStorageCredentials) SecretPayload() (json.RawMessage, error) {
+	k := c.keyValues()
+	return json.Marshal(backupCredentialsPayload{AccessKeyID: k.accessKeyID, SecretAccessKey: k.secretAccessKey})
+}
+
+// keyValues returns the keys, empty for a zero value.
+func (c backupStorageCredentials) keyValues() storageKeys {
+	if c.keys == nil || *c.keys == nil {
+		return storageKeys{}
+	}
+	return **c.keys
+}
+
 // typedKeysOpen reports whether typed storage keys are open, which registers their key.
 func typedKeysOpen(reg *models.OmSettingsRegistry) bool {
 	_, ok := reg.Def(backupCredentialsKey)
@@ -422,10 +436,7 @@ func validateBackupCredentials(raw json.RawMessage) error {
 }
 
 func (c backupStorageCredentials) validate() error {
-	var k storageKeys
-	if c.keys != nil && *c.keys != nil {
-		k = **c.keys
-	}
+	k := c.keyValues()
 	switch {
 	case k.accessKeyID == "":
 		return errors.New("access_key_id is required")

@@ -19,6 +19,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"regexp"
 	"testing"
 
@@ -45,6 +47,39 @@ func TestOmSettingsHelpersFailOnDatabaseErrors(t *testing.T) {
 
 	_, err = settingSecretID(q, json.RawMessage(`{"secret_id":"0b9e6b52-5d1c-4a7e-9a59-2d4f0d6f7c11"}`))
 	require.EqualError(t, err, "failed to read a setting secret: sql: database is closed")
+
+	_, err = DropOmSettingOverride(q, ClusterSettingTarget("c1"), "backup.storage.credentials")
+	require.EqualError(t, err, "failed to delete setting: sql: database is closed")
+
+	err = LockOmSettingScope(q, ProjectSettingTarget("p1"))
+	require.EqualError(t, err, "failed to lock the settings scope: sql: database is closed")
+
+	reg := NewOmSettingsRegistry()
+	require.NoError(t, reg.Register(OmSettingDef{Key: "api_token", Scopes: []OmSettingScope{OmSettingProject}, Secret: true}))
+	err = writeSettingSecrets(q, reg, ProjectSettingTarget("p1"), "admin", map[string]OmSecretValue{"api_token": rawSecret(`"t"`)})
+	require.EqualError(t, err, "failed to delete setting secret: sql: database is closed")
+}
+
+// rawSecret is an OmSecretValue holding its payload as is.
+type rawSecret json.RawMessage
+
+func (s rawSecret) SecretPayload() (json.RawMessage, error) {
+	return json.RawMessage(s), nil
+}
+
+func (rawSecret) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, "***") }
+
+func (rawSecret) MarshalJSON() ([]byte, error) { return nil, errors.New("a secret does not marshal") }
+
+func TestDropOmSettingOverrideFailsCountingRows(t *testing.T) {
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	mock.ExpectExec(regexp.QuoteMeta("DELETE FROM om_settings")).WillReturnResult(sqlmock.NewErrorResult(errors.New("connection reset")))
+
+	_, err = DropOmSettingOverride(reform.NewDB(sqlDB, postgresql.Dialect, nil).Querier, GlobalSettingTarget(), "backup.storage.credentials")
+	require.EqualError(t, err, "failed to delete setting: connection reset")
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestApplyOmSettingsChangeFailsReadingTheScope(t *testing.T) {
@@ -58,7 +93,9 @@ func TestApplyOmSettingsChangeFailsReadingTheScope(t *testing.T) {
 	reg := NewOmSettingsRegistry()
 	require.NoError(t, reg.Register(OmSettingDef{Key: "storage", Scopes: []OmSettingScope{OmSettingGlobal}, ConvergesOntoHosts: true}))
 
-	err = ApplyOmSettingsChange(tx, reg, GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"storage": json.RawMessage(`1`)}, nil)
+	err = ApplyOmSettingsChange(tx, reg, GlobalSettingTarget(), nil, "admin", OmSettingsChange{
+		Values: map[string]json.RawMessage{"storage": json.RawMessage(`1`)},
+	})
 	require.EqualError(t, err, "failed to read settings: connection reset")
 	require.NoError(t, mock.ExpectationsWereMet())
 }
