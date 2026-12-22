@@ -1,0 +1,462 @@
+name: "QA Nightly E2E tests Matrix (remote PMM Server)"
+# Triggered by Jenkins (pmm3-ui-tests-nightly-gha.groovy) once the PMM Server
+# is up. Fans out one setup shard per group of client setups and one job per
+# tag bucket: @qan on one, the nightly tags split over the other four (--shard).
+
+# Only compat lanes pass an exact client version (3.x.y); the rest need no label.
+run-name: >-
+  Nightly E2E (${{ inputs.installation_type }})${{ startsWith(inputs.pmm_client_version, '3.')
+  && format(' compat {0}', inputs.pmm_client_version) || '' }} pmm@${{ inputs.pmm_server_address }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pmm_server_address:
+        description: "Hostname/IP of the externally-managed PMM Server (no scheme). Example: 12.34.56.78"
+        required: true
+        type: string
+      admin_password:
+        description: "Admin password configured on the remote PMM Server"
+        required: true
+        type: string
+      pmm_qa_branch:
+        description: "Branch for pmm-qa repository to checkout"
+        required: false
+        default: 'main'
+        type: string
+      pmm_client_version:
+        description: "PMM Client version (latest-tarball|pmm3-rc|x.xx.x|https://...)"
+        required: false
+        default: 'latest-tarball'
+        type: string
+      pmm_server_image:
+        description: "PMM Server docker container version (image-name:version-tag)"
+        required: false
+        default: 'perconalab/pmm-server:3-dev-latest'
+        type: string
+      installation_type:
+        description: "PMM Server installation type (docker|ami|helm|ha)"
+        required: false
+        default: 'docker'
+        type: string
+
+  workflow_call:
+    inputs:
+      pmm_server_address:
+        required: true
+        type: string
+      admin_password:
+        required: true
+        type: string
+      pmm_qa_branch:
+        required: false
+        default: 'main'
+        type: string
+      pmm_client_version:
+        required: false
+        default: 'latest-tarball'
+        type: string
+      pmm_server_image:
+        required: false
+        default: 'perconalab/pmm-server:3-dev-latest'
+        type: string
+      installation_type:
+        required: false
+        default: 'docker'
+        type: string
+    secrets:
+      GH_TOKEN:
+        required: false
+      ZEPHYR_PMM_API_KEY:
+        required: false
+
+jobs:
+  shard:
+    name: ${{ matrix.test_shard && format('Nightly {0}', matrix.test_shard) || 'QAN' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard_name: mysql-psmdb-pgsql
+            setup_services: '--database mysql --database psmdb,SETUP_TYPE=pss --database pgsql'
+            tags_for_tests: '@qan'
+          - shard_name: ps-gr-pxc-valkey
+            setup_services: '--database ps,SETUP_TYPE=gr --database pxc --database valkey'
+            tags_for_tests: '@nightly|@permissions-nightly|@pt-summary-nightly|@pbm-nightly'
+            test_shard: 1/4
+          - shard_name: ps-replication-psmdb-sharded
+            setup_services: '--database ps,SETUP_TYPE=replication --database psmdb,SETUP_TYPE=sharding'
+            tags_for_tests: '@nightly|@permissions-nightly|@pt-summary-nightly|@pbm-nightly'
+            test_shard: 2/4
+          - shard_name: ps-myrocks-pdpgsql-patroni-external
+            setup_services: '--database ps,QUERY_SOURCE=slowlog,MY_ROCKS=true --database pdpgsql,SETUP_TYPE=patroni --database external'
+            tags_for_tests: '@nightly|@permissions-nightly|@pt-summary-nightly|@pbm-nightly'
+            test_shard: 3/4
+          - shard_name: extra-pxc-pdpgsql-haproxy
+            setup_services: '--database pxc --database pdpgsql --database haproxy'
+            tags_for_tests: '@nightly|@permissions-nightly|@pt-summary-nightly|@pbm-nightly'
+            test_shard: 4/4
+
+    runs-on: ubuntu-22.04
+    timeout-minutes: 210
+    env:
+      GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+      ADMIN_PASSWORD: ${{ inputs.admin_password }}
+      PMM_SERVER_ADDRESS: ${{ inputs.pmm_server_address }}
+      PMM_QA_BRANCH: ${{ inputs.pmm_qa_branch || 'main' }}
+      PMM_QA_GIT_BRANCH: ${{ inputs.pmm_qa_branch || 'main' }}
+      PMM_CLIENT_VERSION: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      CLIENT_VERSION: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      DOCKER_VERSION: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      WIZARD_ARGS: ${{ matrix.setup_services }}
+      SHARD_NAME: ${{ matrix.shard_name }}
+      TAGS_FOR_TESTS: ${{ matrix.tags_for_tests }}
+      PMM_TEST_FLAG: ${{ matrix.tags_for_tests }}
+      TEST_SHARD: ${{ matrix.test_shard }}
+      WORKERS: ${{ 1 }}
+      INSTALLATION_TYPE: ${{ inputs.installation_type || 'docker' }}
+      ZEPHYR_PMM_API_KEY: ${{ secrets.ZEPHYR_PMM_API_KEY }}
+      TESTS_DIR: pmm/testing/e2e
+      SETUP_BARRIER_STEP: 'Barrier: setup complete'
+      TEST_BARRIER_STEP: 'Barrier: tests complete'
+      EXPECTED_SETUP_JOBS: ${{ 5 }}
+      EXPECTED_TEST_SHARDS: ${{ 5 }}
+      WAIT_POLL_INTERVAL_SECONDS: 300
+      WAIT_TIMEOUT_SECONDS: 10800
+
+    steps:
+      - name: Checkout pmm-qa repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: percona/pmm
+          ref: ${{ env.PMM_QA_BRANCH }}
+          path: ./pmm
+
+      - name: Prepare the runner (resilient apt-get update)
+        run: |
+          script=pmm/testing/scripts/ci/prepare-gh-runner.sh
+          # Older refs checked out by callers predate the script.
+          [[ -f $script ]] || { echo "$script is not on this ref"; exit 0; }
+          bash "$script" --apt-only
+
+      - name: Cleanup disk space on a worker according to https://github.com/actions/runner-images/issues/2840#issuecomment-790492173
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+
+      - name: Resolve PMM Server URLs
+        id: pmm_urls
+        run: |
+          ADDR="${{ env.PMM_SERVER_ADDRESS }}"
+          ADDR_NO_SCHEME=${ADDR#http://}
+          ADDR_NO_SCHEME=${ADDR_NO_SCHEME#https://}
+          ADDR_NO_SCHEME=${ADDR_NO_SCHEME%/}
+          {
+            echo "PMM_UI_URL=https://${ADDR_NO_SCHEME}/"
+            echo "PMM_URL=https://admin:${{ env.ADMIN_PASSWORD }}@${ADDR_NO_SCHEME}"
+            echo "SERVER_IP=${ADDR_NO_SCHEME}"
+          } >> "$GITHUB_ENV"
+
+      - name: Sanity check remote PMM Server reachability
+        run: |
+          set -eux
+          for i in $(seq 1 30); do
+            code=$(curl -ksS -o /dev/null -w "%{http_code}" "https://${SERVER_IP}/v1/server/readyz" || echo "000")
+            if [ "$code" = "200" ]; then
+              echo "Remote PMM Server is ready"
+              exit 0
+            fi
+            echo "Attempt $i: PMM Server not ready (http=$code), sleeping 5s"
+            sleep 5
+          done
+          echo "Remote PMM Server did not become ready in time" >&2
+          exit 1
+
+      - name: Export path to qa-integration repo
+        working-directory: pmm/testing/qa-integration
+        run: echo "PATH_TO_PMM_QA=$(pwd)" >> "$GITHUB_ENV"
+
+      # An exact version (compat lanes) installs its release tarball, not the repo package.
+      - name: Resolve pmm-client install source
+        run: |
+          v="${PMM_CLIENT_VERSION}"
+          if [[ "$v" =~ ^3\.[0-9]+\.[0-9]+$ ]]; then
+            v="https://downloads.percona.com/downloads/pmm3/${v}/binary/tarball/pmm-client-${v}-x86_64.tar.gz"
+          fi
+          echo "CLIENT_INSTALL=${v}" >> "$GITHUB_ENV"
+
+      - name: Setup PMM-Client against remote PMM Server
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 20
+          retry_wait_seconds: '10'
+          max_attempts: 2
+          retry_on: 'any'
+          command: |
+            cd pmm/testing/qa-integration/pmm_qa
+            sudo timeout -k 30 19m bash -x pmm3-client-setup.sh \
+              --pmm_server_ip "${SERVER_IP}" \
+              --client_version "${{ env.CLIENT_INSTALL }}" \
+              --admin_password "${{ env.ADMIN_PASSWORD }}" \
+              --use_metrics_mode no
+
+      - name: Start databases (${{ matrix.shard_name }})
+        timeout-minutes: 60
+        working-directory: pmm/testing/qa-integration/pmm_qa
+        run: |
+          mkdir -p /tmp/backup_data || true
+          chmod 777 /tmp/backup_data || true
+          timeout -k 30 59m ./pmm-framework/pmm-framework \
+            --parallel \
+            --setup-retries 1 \
+            --pmm-server-ip "${SERVER_IP}" \
+            --pmm-server-password "${{ env.ADMIN_PASSWORD }}" \
+            --client-version "${{ env.CLIENT_INSTALL }}" \
+            ${{ env.WIZARD_ARGS }}
+
+      - name: Collect pmm-framework setup logs
+        id: framework_logs
+        if: ${{ failure() || cancelled() }}
+        continue-on-error: true
+        env:
+          ARTIFACT_LABEL: ${{ matrix.shard_name }}
+        run: |
+          script=pmm/testing/scripts/ci/collect-framework-logs.sh
+          # Older refs checked out by callers predate the script.
+          [[ -f $script ]] || { echo "$script is not on this ref"; exit 0; }
+          bash "$script" framework-logs ADMIN_PASSWORD
+
+      - name: Upload pmm-framework setup logs
+        if: ${{ (failure() || cancelled()) && steps.framework_logs.outcome == 'success' && steps.framework_logs.outputs.artifact_name != '' }}
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: ${{ steps.framework_logs.outputs.artifact_name }}
+          path: framework-logs
+
+      - name: 'Barrier: setup complete'
+        id: setup_barrier
+        run: echo "Setup finished on shard ${SHARD_NAME}."
+
+      - name: Wait for every setup shard
+        uses: actions/github-script@v9
+        with:
+          retries: 3
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const run_id = context.runId;
+            const expectedSetupJobs = Number(process.env.EXPECTED_SETUP_JOBS);
+            const pollIntervalMs = Number(process.env.WAIT_POLL_INTERVAL_SECONDS) * 1000;
+            const timeoutMs = Number(process.env.WAIT_TIMEOUT_SECONDS) * 1000;
+            const barrierStep = process.env.SETUP_BARRIER_STEP;
+            const startedAt = Date.now();
+
+            async function sleep(ms) {
+              return new Promise((resolve) => setTimeout(resolve, ms));
+            }
+
+            async function listJobs() {
+              return github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                owner,
+                repo,
+                run_id,
+                filter: 'latest',
+                per_page: 100,
+                headers: { 'X-GitHub-Api-Version': '2026-03-10' },
+              });
+            }
+
+            function passedBarrier(job) {
+              const step = (job.steps || []).find((s) => s.name === barrierStep);
+              return step?.status === 'completed' && step?.conclusion === 'success';
+            }
+
+            while (true) {
+              const jobs = await listJobs();
+              const setupJobs = jobs.filter((job) => (job.steps || []).some((s) => s.name === 'Barrier: setup complete'));
+              const detailed = setupJobs;
+
+              const broken = detailed.filter((job) => ['failure', 'cancelled'].includes(job.conclusion));
+              if (broken.length > 0) {
+                throw new Error(`Not running tests: setup failed on ${broken.map((job) => job.name).join(', ')}.`);
+              }
+
+              const ready = detailed.filter(passedBarrier);
+              core.info(`Setup shards past the barrier: ${ready.length}/${expectedSetupJobs}`);
+
+              if (ready.length >= expectedSetupJobs) {
+                core.info('Every setup shard is ready.');
+                return;
+              }
+
+              if (Date.now() - startedAt > timeoutMs) {
+                throw new Error(`Timed out waiting for ${expectedSetupJobs} setup shards to reach '${barrierStep}'.`);
+              }
+
+              await sleep(pollIntervalMs);
+            }
+
+      - name: Setup npm modules
+        working-directory: pmm/testing/e2e
+        run: |
+          npm ci
+          npx playwright install-deps
+          npx playwright install chromium
+
+      - uses: actions/github-script@v9
+        id: tags_processed
+        with:
+          script: |
+            return `${process.env.TAGS_FOR_TESTS.replaceAll('|', '-')}`
+          result-encoding: string
+
+      - name: Select test files
+        id: select_tests
+        working-directory: pmm/testing/e2e
+        run: |
+          node select-tests.js "${{ env.PMM_TEST_FLAG }}"
+          if [ -s test-files.txt ]; then
+            echo "has_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "No test file matches ${{ env.PMM_TEST_FLAG }}. Test execution is skipped."
+          fi
+
+      - name: Wait for metrics to be collected
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        run: sleep 60
+
+      - name: Execute e2e tests
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        continue-on-error: true
+        id: e2e_tests
+        working-directory: pmm/testing/e2e
+        run: |
+          # shellcheck disable=SC2046
+          # test-files.txt is a newline-separated list of test files,
+          # so it has to split into separate arguments.
+          npx playwright test --grep "$PMM_TEST_FLAG" ${TEST_SHARD:+--shard="$TEST_SHARD"} $(cat test-files.txt)
+
+      - name: Download PMM Server logs
+        if: ${{ always() && steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: ${{ env.TESTS_DIR }}
+        continue-on-error: true
+        run: |
+          curl --insecure "https://admin:${{ env.ADMIN_PASSWORD }}@${SERVER_IP}/logs.zip" --output logs.zip
+          unzip logs.zip -d logs || true
+
+      - name: Keep test results for the Tests page
+        if: ${{ always() && steps.select_tests.outputs.has_tests == 'true' }}
+        id: test_results
+        working-directory: pmm/testing/e2e
+        continue-on-error: true
+        run: |
+          [[ -f output/results.json ]] || { echo "no results to keep"; exit 0; }
+          node ../nightly/ci/compact_results.js output/results.json "e2e ${{ env.PMM_TEST_FLAG }}" > test-results.json
+          echo "name=test-results-$(date +%s%N)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test results
+        if: ${{ always() && steps.test_results.outputs.name != '' }}
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: ${{ steps.test_results.outputs.name }}
+          path: pmm/testing/e2e/test-results.json
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && steps.select_tests.outputs.has_tests == 'true' }}
+        continue-on-error: true
+        with:
+          name: "artifacts_${{ matrix.shard_name }}"
+          if-no-files-found: ignore
+          path: |
+            ${{ env.TESTS_DIR }}/playwright-report
+            ${{ env.TESTS_DIR }}/test-results
+            ${{ env.TESTS_DIR }}/logs
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && steps.select_tests.outputs.has_tests == 'true' }}
+        continue-on-error: true
+        with:
+          name: "junit_${{ matrix.shard_name }}"
+          if-no-files-found: ignore
+          path: |
+            ${{ env.TESTS_DIR }}/output/junit.xml
+
+      - name: 'Barrier: tests complete'
+        if: ${{ always() }}
+        run: echo "Tests finished on shard ${SHARD_NAME}."
+
+      - name: Waiting for tests execution
+        if: ${{ always() && steps.setup_barrier.outcome == 'success' }}
+        uses: actions/github-script@v9
+        with:
+          retries: 3
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const run_id = context.runId;
+            const expectedTestShards = Number(process.env.EXPECTED_TEST_SHARDS);
+            const pollIntervalMs = Number(process.env.WAIT_POLL_INTERVAL_SECONDS) * 1000;
+            const timeoutMs = Number(process.env.WAIT_TIMEOUT_SECONDS) * 1000;
+            const barrierStep = process.env.TEST_BARRIER_STEP;
+            const startedAt = Date.now();
+
+            async function sleep(ms) {
+              return new Promise((resolve) => setTimeout(resolve, ms));
+            }
+
+            async function listJobs() {
+              return github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                owner,
+                repo,
+                run_id,
+                filter: 'latest',
+                per_page: 100,
+                headers: { 'X-GitHub-Api-Version': '2026-03-10' },
+              });
+            }
+
+            function ranTestsAndFinished(job) {
+              const step = (job.steps || []).find((s) => s.name === barrierStep);
+              return step?.status === 'completed' && step?.conclusion !== 'skipped';
+            }
+
+            while (true) {
+              const jobs = await listJobs();
+              const setupJobs = jobs.filter((job) => (job.steps || []).some((s) => s.name === 'Barrier: setup complete'));
+              const detailed = setupJobs;
+
+              const cancelled = detailed.filter((job) => job.conclusion === 'cancelled');
+              if (cancelled.length > 0) {
+                core.warning(`Not waiting any longer: ${cancelled.map((job) => job.name).join(', ')} were cancelled.`);
+                return;
+              }
+
+              const finished = detailed.filter(ranTestsAndFinished);
+              core.info(`Shards done testing: ${finished.length}/${expectedTestShards}`);
+              for (const job of finished) {
+                core.info(`- ${job.name}: ${job.conclusion || 'in progress'}`);
+              }
+
+              if (finished.length >= expectedTestShards) {
+                core.info('Every test-bearing shard has finished.');
+                return;
+              }
+
+              if (Date.now() - startedAt > timeoutMs) {
+                throw new Error(`Timed out waiting for ${expectedTestShards} shards to reach '${barrierStep}'.`);
+              }
+
+              await sleep(pollIntervalMs);
+            }
+
+      - name: Fail the shard if its own tests failed
+        if: steps.e2e_tests.outcome == 'failure'
+        run: |
+          echo "Test execution failed on shard ${SHARD_NAME} (${TAGS_FOR_TESTS})." >&2
+          exit 1
