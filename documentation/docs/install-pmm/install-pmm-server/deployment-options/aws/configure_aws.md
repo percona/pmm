@@ -22,11 +22,11 @@ Replace the self-signed certificate with a proper SSL certificate for production
     {.power-number}
 
     1. Make sure that the domain name is pointing to your PMM Server's IP address.
+    2. Allow inbound TCP port `80` in the security group of the instance. Let's Encrypt connects to this port to validate the domain.
     3. Install and configure:
     ```bash
     # Install certbot
-    sudo apt update
-    sudo apt install certbot
+    sudo dnf install certbot
 
     # Obtain certificate (replace yourdomain.com)
     sudo certbot certonly --standalone -d pmm.yourdomain.com
@@ -65,16 +65,20 @@ Replace the self-signed certificate with a proper SSL certificate for production
 
 ### Harden network access
 
-Configure the operating system-level firewall on your PMM Server instance to further restrict access to required ports. This adds an additional layer of security beyond AWS Security Groups.
+The PMM Server instance runs `firewalld` as an operating system-level firewall, in addition to AWS Security Groups. By default, `firewalld` allows inbound traffic on ports `22` (SSH), `80` (HTTP) and `443` (HTTPS). PMM Server listens only on port `443`.
+
+Port `80` is needed only to validate and renew a Let's Encrypt certificate. If you don't use Let's Encrypt, close port `80`:
 
 ```sh
 # SSH to PMM Server
 ssh -i /path/to/your-key.pem admin@<your-instance-ip>
 
-# Configure firewall rules
-sudo ufw allow 22/tcp    # SSH access
-sudo ufw allow 443/tcp   # HTTPS PMM interface
-sudo ufw --force enable
+# Review the current firewall rules
+sudo firewall-cmd --list-all
+
+# Close port 80
+sudo firewall-cmd --permanent --remove-port=80/tcp
+sudo firewall-cmd --reload
 ```
 ## Manage users and access
 
@@ -128,38 +132,30 @@ For detailed information on EC2 instance IP addressing, see the [AWS documentati
 
 ### Resize PMM data volume
 
-When monitoring more hosts or extending data retention, you may need additional storage space:
+When monitoring more hosts or extending data retention, you may need additional storage space. The PMM Server instance checks the size of the data volume every five minutes and extends the filesystem automatically, so you only resize the EBS volume.
+
+To resize the data volume:
 {.power-number}
 
-1. Increase the EBS volume size in the AWS Console following the [AWS documentation](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-modify-volume.html). 
+1. Increase the EBS volume size in the AWS Console following the [AWS documentation](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-modify-volume.html).
 
-2. Expand the file system to use the additional space:
+2. Wait up to five minutes, then verify that the filesystem has grown:
 
     ```sh
     # SSH to your PMM instance
     ssh -i /path/to/your-key.pem admin@<pmm-server-ip>
 
-    # Verify the volume size increase was detected
-    sudo dmesg | grep "capacity change"
-
-    # Resize the physical volume to use new space
-    sudo pvresize /dev/xvdb
-
-    # Extend the thin pool to use all available space
-    sudo lvextend /dev/mapper/DataVG-ThinPool -l 100%VG
-
-    # Extend the data volume to use remaining space
-    sudo lvextend /dev/mapper/DataVG-DataLV -l 100%FREE
-
-    # Grow the XFS filesystem
-    sudo xfs_growfs /home/admin/volume
-
     # Verify the expansion
     df -h /home/admin/volume
-
     ```
 
-3. PMM automatically detects the storage increase within ~5 minutes and adjusts its configuration.
+    The filesystem uses 80% of the volume size. For example, a 200 GB volume gives a 160 GB filesystem.
+
+3. If the filesystem has not grown, run the resize script manually:
+
+    ```sh
+    sudo /var/lib/cloud/scripts/per-boot/resize-xfs
+    ```
 
 ### Resize root volume
 
@@ -241,7 +237,7 @@ To upgrade the instance type:
 
 1. Open the Amazon EC2 console.
 
-2. In the navigation pane, choose **PMM Server Instances**.
+2. In the navigation pane, choose **Instances**.
 
 3. Select the instance and choose **Actions > Instance state > Stop instance**.
 
@@ -282,12 +278,12 @@ Test PMM Client connectivity:
 
 ```bash
 # Test PMM Server connectivity
-curl -k https://<pmm-server-ip>:443/ping
-# Expected response: "OK"
+curl -k https://<pmm-server-ip>:443/v1/server/readyz
+# Expected response: {}
 
 # Test API authentication
-curl -k -u admin:your-password https://<pmm-server-ip>:443/v1/readyz
-# Expected response: {"status":"ok"}
+curl -k -u admin:your-password https://<pmm-server-ip>:443/v1/server/version
+# Expected response: JSON that includes the PMM Server version
 ```
 
 ## Back up and restore 
@@ -315,7 +311,10 @@ The restore process typically takes 5-15 minutes depending on volume size and AW
 ## Remove PMM Server from AWS
 
 !!! danger "Data loss warning"
-    Instance termination permanently deletes all data. Ensure you have completed all backup procedures before terminating an instance.
+    Removing PMM Server permanently deletes its data. Ensure that you have completed all backup procedures before you terminate the instance and delete its data volume.
+
+!!! note "Data volume"
+    By default, AWS keeps the PMM data volume when you terminate the instance, and continues to bill for it. To stop the storage charges, delete the volume after you terminate the instance.
 
 To permanently delete your PMM Server instance and clean up resources:
 
@@ -367,6 +366,10 @@ To permanently delete your PMM Server instance and clean up resources:
        ```bash
        # Release Elastic IP if allocated
        aws ec2 release-address --allocation-id eipalloc-12345678
+
+       # Delete the PMM data volume after the instance is terminated
+       aws ec2 wait instance-terminated --instance-ids i-1234567890abcdef0
+       aws ec2 delete-volume --volume-id $DATA_VOLUME_ID
        ```
 
 ## Next steps

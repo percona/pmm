@@ -52,7 +52,7 @@ Required ports:
 
 ## Estimate costs
 
-PMM Server software is free, but plan for AWS infrastructure costs depending on your instance size and storage needs.
+PMM Server from AWS Marketplace is billed per hour. AWS infrastructure costs for the instance and its storage apply from launch. After a 30-day free trial, you also pay a software fee that depends on the instance size. For current prices, see the [PMM listing on AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-s2hfhzrvsmawu).
 
 Use the [AWS pricing calculator](https://calculator.aws/#/) to estimate monthly costs based on your planned configuration.
 
