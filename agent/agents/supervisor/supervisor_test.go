@@ -1221,7 +1221,7 @@ plugin "raw_exec" {
 		}
 		_, err := s.processParams("ID", agentProcess, 0)
 		require.Error(t, err)
-		assert.Regexp(t, `invalid text file name "../bar"`, err.Error())
+		assert.Regexp(t, `invalid text file name '../bar'`, err.Error())
 	})
 
 	t.Run("TrimPrefix", func(t *testing.T) {

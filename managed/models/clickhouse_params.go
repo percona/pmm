@@ -47,10 +47,10 @@ func NewClickHouseParams(addr, dbName, dbUsername, dbPassword string) (*ClickHou
 	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return nil, fmt.Errorf("invalid addr %q: %w", addr, err)
+		return nil, fmt.Errorf("invalid addr '%s': %w", addr, err)
 	}
 	if host == "" {
-		return nil, fmt.Errorf("invalid addr %q: empty host", addr)
+		return nil, fmt.Errorf("invalid addr '%s': empty host", addr)
 	}
 	_, err = strconv.ParseUint(port, 10, 16)
 	if err != nil {
