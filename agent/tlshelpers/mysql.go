@@ -18,6 +18,7 @@ package tlshelpers
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 
 	"github.com/go-sql-driver/mysql"
@@ -61,6 +62,16 @@ func RegisterMySQLCerts(files map[string]string, tlsSkipVerify bool) error {
 	}
 
 	return nil
+}
+
+// RegisterProxySQLCerts registers the files like RegisterMySQLCerts, but refuses a CA without certificates, as proxysql_exporter does.
+func RegisterProxySQLCerts(files map[string]string, tlsSkipVerify bool) error {
+	ca := files[agentv1.TLSCaFileName]
+	if ca != "" && !x509.NewCertPool().AppendCertsFromPEM([]byte(ca)) {
+		return errors.New("register ProxySQL CA cert failed: no PEM certificates found")
+	}
+
+	return RegisterMySQLCerts(files, tlsSkipVerify)
 }
 
 // DeregisterMySQLCerts is used for deregister TLS config.

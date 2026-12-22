@@ -60,6 +60,19 @@ func TestServiceInfoBroker(t *testing.T) {
 			expectedErr: `register MySQL client cert failed: tls: failed to find any PEM data in certificate input`,
 		},
 		{
+			name: "ProxySQL CA without certificates",
+			req: &agentv1.ServiceInfoRequest{
+				Dsn:  "root:root-password@tcp(127.0.0.1:3306)/?tls=custom&timeout=1s",
+				Type: inventoryv1.ServiceType_SERVICE_TYPE_PROXYSQL_SERVICE,
+				TextFiles: &agentv1.TextFiles{
+					Files: map[string]string{agentv1.TLSCaFileName: "not a certificate"},
+				},
+				TlsSkipVerify: true,
+				Timeout:       durationpb.New(3 * time.Second),
+			},
+			expectedErr: `register ProxySQL CA cert failed: no PEM certificates found`,
+		},
+		{
 			name: "MySQL wrong params",
 			req: &agentv1.ServiceInfoRequest{
 				Dsn:     "pmm-agent:pmm-agent-wrong-password@tcp(127.0.0.1:3306)/?clientFoundRows=true&parseTime=true&timeout=1s",

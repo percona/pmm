@@ -307,7 +307,7 @@ func (cc *ConnectionChecker) checkProxySQLConnection(
 	var res agentv1.CheckConnectionResponse
 
 	if files != nil {
-		err := tlshelpers.RegisterMySQLCerts(files.Files, tlsSkipVerify)
+		err := tlshelpers.RegisterProxySQLCerts(files.Files, tlsSkipVerify)
 		if err != nil {
 			cc.l.Debugf("checkProxySQLConnection: failed to register cert: %s", err)
 			res.Error = err.Error()

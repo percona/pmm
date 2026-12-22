@@ -324,7 +324,7 @@ func (sib *ServiceInfoBroker) getProxySQLInfo(ctx context.Context, dsn string, f
 	var res agentv1.ServiceInfoResponse
 
 	if files != nil {
-		err := tlshelpers.RegisterMySQLCerts(files.Files, tlsSkipVerify)
+		err := tlshelpers.RegisterProxySQLCerts(files.Files, tlsSkipVerify)
 		if err != nil {
 			sib.l.Debugf("getProxySQLInfo: failed to register cert: %s", err)
 			res.Error = err.Error()

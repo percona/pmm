@@ -163,6 +163,36 @@ func TestRegisterMySQLCerts(t *testing.T) {
 	})
 }
 
+func TestRegisterProxySQLCerts(t *testing.T) {
+	t.Run("refuses a CA without certificates even when skipping verification", func(t *testing.T) {
+		t.Cleanup(DeregisterMySQLCerts)
+
+		err := RegisterProxySQLCerts(map[string]string{agentv1.TLSCaFileName: "not a certificate"}, true)
+		require.EqualError(t, err, "register ProxySQL CA cert failed: no PEM certificates found")
+		requireNoMySQLTLSConfig(t)
+	})
+
+	t.Run("registers a valid CA", func(t *testing.T) {
+		t.Cleanup(DeregisterMySQLCerts)
+
+		cert, _ := generateCertPair(t)
+		require.NoError(t, RegisterProxySQLCerts(map[string]string{agentv1.TLSCaFileName: cert}, false))
+
+		cfg := registeredMySQLTLSConfig(t)
+		assert.NotNil(t, cfg.RootCAs)
+	})
+
+	t.Run("registers without a CA", func(t *testing.T) {
+		t.Cleanup(DeregisterMySQLCerts)
+
+		require.NoError(t, RegisterProxySQLCerts(map[string]string{}, true))
+
+		cfg := registeredMySQLTLSConfig(t)
+		assert.True(t, cfg.InsecureSkipVerify)
+		assert.Nil(t, cfg.RootCAs)
+	})
+}
+
 // startValkeyTLSServer starts a TLS listener that only completes handshakes and returns its address.
 func startValkeyTLSServer(t *testing.T, cfg *tls.Config) string {
 	t.Helper()
