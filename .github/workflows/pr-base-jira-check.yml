@@ -1,0 +1,52 @@
+---
+name: PR base Jira check
+
+on:
+  pull_request:
+    # `edited` fires when the base branch changes.
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  check:
+    name: PR base Jira check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Compare the Jira keys of the base and head branches
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          key_of() {
+            if [[ "${1^^}" =~ ^(PMM-[0-9]+)([-_]|$) ]]; then
+              echo "${BASH_REMATCH[1]}"
+            fi
+          }
+          base_key="$(key_of "${BASE_REF}")"
+          head_key="$(key_of "${HEAD_REF}")"
+
+          if [[ -z "${base_key}" ]]; then
+            echo "Base branch '${BASE_REF}' is not a ticket branch."
+            exit 0
+          fi
+          if [[ "${base_key}" == "${head_key}" ]]; then
+            echo "Head branch '${HEAD_REF}' works on the same ticket as base branch '${BASE_REF}' (${base_key})."
+            exit 0
+          fi
+
+          echo "::error title=PR targets another ticket's branch::Base branch '${BASE_REF}' belongs to ${base_key}, head branch '${HEAD_REF}' to ${head_key:-no ticket}."
+          {
+            echo "### PR targets another ticket's branch"
+            echo
+            echo "Base \`${BASE_REF}\` belongs to **${base_key}**, head \`${HEAD_REF}\` to **${head_key:-no ticket}**."
+            echo "Merging it moves ${head_key:-this work} into ${base_key}'s branch, not into \`main\`, while its ticket looks done."
+            echo
+            echo "Do one of these:"
+            echo "- Retarget the PR to \`main\` (or the release branch) once ${base_key} merges."
+            echo "- Put both changes under one ticket and one branch."
+            echo "- For shared work of several tickets, use a feature branch whose name does not start with a Jira key."
+          } >>"${GITHUB_STEP_SUMMARY}"
+          exit 1
