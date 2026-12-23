@@ -1,22 +1,26 @@
 import { expect, requirePmmClient, test } from '@helpers/test';
-import { pmmAdminUpdateVersion } from '@helpers/versionGates';
+import { pmmAdminUpdateNodeVersion, pmmAdminUpdateVersion, versionBelow } from '@helpers/versionGates';
 import * as cli from '@helpers/cli-helper';
 import * as pmmAdmin from '@helpers/pmm-admin';
 
 const serviceTypes: pmmAdmin.UpdateServiceType[] = ['external', 'external-serverless', 'haproxy', 'mongodb', 'mysql', 'postgresql', 'proxysql', 'valkey'];
-const nodeFlagsOfExternalServerless = ['url', 'address', 'host', 'machine-id', 'distro', 'container-id', 'container-name', 'node-model', 'region', 'az'];
+const nodeFlagsOfExternalServerless = ['url', 'address', 'host', 'machine-id', 'distro', 'container-id', 'container-name'];
+const nodeLabelFlags = ['node-model', 'region', 'az'];
 
 test.describe('PMM Client "update" help and validation', { tag: '@help-cli' }, () => {
+  let hasUpdateNode: boolean;
+
   test.beforeAll(async ({}) => {
     const result = await cli.exec('sudo pmm-admin status');
     await result.outContains('Running', 'pmm-client is not installed/connected locally, please run pmm3-client-setup script');
     await requirePmmClient('', pmmAdminUpdateVersion);
+    hasUpdateNode = !versionBelow(await pmmAdmin.getPmmAdminVersion(''), pmmAdminUpdateNodeVersion);
   });
 
   test('PMM-T2751 - Verify pmm-admin update is listed in help with its subcommands and flags', async ({}) => {
     const root = await cli.exec('sudo pmm-admin --help');
     await root.assertSuccess();
-    expect(root.stdout).toMatch(/^\s+update\s+Change a monitored Service in place/m);
+    expect(root.stdout).toMatch(hasUpdateNode ? /^\s+update\s+Change a monitored Service or a Node in place/m : /^\s+update\s+Change a monitored Service in place/m);
 
     const update = await cli.exec('sudo pmm-admin update --help');
     await update.assertSuccess();
@@ -41,12 +45,20 @@ test.describe('PMM Client "update" help and validation', { tag: '@help-cli' }, (
       ['haproxy', 'svc --node-id=x', 'node-id'],
       ...(['mysql', 'postgresql', 'proxysql', 'valkey'] as const).flatMap((serviceType) => ['node-id', 'pmm-agent-id']
         .map((flag): [pmmAdmin.UpdateServiceType, string, string] => [serviceType, `svc --${flag}=x`, flag])),
-      ...nodeFlagsOfExternalServerless.map((flag): [pmmAdmin.UpdateServiceType, string, string] => ['external-serverless', `--external-name=svc --${flag}=x`, flag]),
+      ...[...nodeFlagsOfExternalServerless, ...(hasUpdateNode ? [] : nodeLabelFlags)]
+        .map((flag): [pmmAdmin.UpdateServiceType, string, string] => ['external-serverless', `--external-name=svc --${flag}=x`, flag]),
     ];
 
     for (const [serviceType, args, flag] of rejected) {
       const output = await pmmAdmin.updateService('', serviceType, args);
       await cli.expectFailure(output, `--${flag} cannot be changed by update; remove the Service and add it again`);
+    }
+
+    if (hasUpdateNode) {
+      for (const flag of nodeLabelFlags) {
+        const output = await pmmAdmin.updateService('', 'external-serverless', `--external-name=svc --${flag}=x`);
+        await cli.expectFailure(output, `--${flag} is a label of the Node; change it with pmm-admin update node --node-id=<Node ID>`);
+      }
     }
   });
 
