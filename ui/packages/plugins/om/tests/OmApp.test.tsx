@@ -18,7 +18,12 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { OM_ROUTE_INSTALL } from '../src/constants';
+import {
+  OM_ROUTE_AUTOMATIONS,
+  OM_ROUTE_INSTALL,
+  OM_ROUTE_NODES,
+  OM_ROUTE_SETTINGS,
+} from '../src/constants';
 import { OmApp } from '../src/OmApp';
 import { asReadOnlyReader } from './auth';
 
@@ -27,6 +32,18 @@ vi.mock('../src/inventoryHooks', () => ({
 }));
 vi.mock('../src/BootstrapPage', () => ({
   BootstrapPage: () => <div data-testid="bootstrap-page" />,
+}));
+vi.mock('../src/FleetPage', () => ({
+  FleetPage: () => <div data-testid="fleet-page" />,
+}));
+vi.mock('../src/NodesPage', () => ({
+  NodesPage: () => <div data-testid="nodes-page" />,
+}));
+vi.mock('../src/AutomationsPage', () => ({
+  AutomationsPage: () => <div data-testid="automations-page" />,
+}));
+vi.mock('../src/SettingsPage', () => ({
+  SettingsPage: () => <div data-testid="settings-page" />,
 }));
 
 const MOUNT = '/operations';
@@ -41,6 +58,25 @@ const openInstall = () =>
   );
 
 describe('OmApp', () => {
+  it.each([
+    ['Fleet', MOUNT, 'fleet-page'],
+    ['Nodes', `${MOUNT}/${OM_ROUTE_NODES}`, 'nodes-page'],
+    ['Automations', `${MOUNT}/${OM_ROUTE_AUTOMATIONS}`, 'automations-page'],
+    ['Settings', `${MOUNT}/${OM_ROUTE_SETTINGS}`, 'settings-page'],
+    ['legacy hosts (redirects to Nodes)', `${MOUNT}/hosts`, 'nodes-page'],
+  ])('renders %s rather than the not-found page', (_, path, testId) => {
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={`${MOUNT}/*`} element={<OmApp />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId(testId)).toBeInTheDocument();
+    expect(screen.queryByTestId('not-found-page')).toBeNull();
+  });
+
   it('answers an unknown address with the not-found page', () => {
     render(
       <MemoryRouter initialEntries={[`${MOUNT}/no-such-page`]}>
