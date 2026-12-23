@@ -235,7 +235,8 @@ type TriggerHostBootstrapBody struct {
 	// BootstrapMemberConfig.priority. A key outside node_ids is rejected.
 	MemberConfigs map[string]TriggerHostBootstrapParamsBodyMemberConfigsAnon `json:"member_configs,omitempty"`
 
-	// MongoDB administrator to create with the root role; empty creates none.
+	// MongoDB administrator to create with the root role and keep; empty uses a
+	// temporary one that the install drops.
 	AdminUsername string `json:"admin_username,omitempty"`
 
 	// Administrator's password, valid under SASLprep; requires admin_username.
@@ -624,10 +625,8 @@ type TriggerHostBootstrapParamsBodyMemberConfigsAnon struct {
 	// db.hello()'s own output.
 	Hidden bool `json:"hidden,omitempty"`
 
-	// Seconds this member's data intentionally lags the primary
-	// (secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and
-	// votes off whenever this is nonzero -- TriggerHostBootstrap rejects a
-	// request that sets this without also setting those.
+	// Seconds this member's data lags the primary (secondaryDelaySecs), 0 for
+	// none; a nonzero value needs priority 0 and votes off.
 	DelaySecs int64 `json:"delay_secs,omitempty"`
 
 	// The interface(s) this member's mongod listens on, overriding the run-level
