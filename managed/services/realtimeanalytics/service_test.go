@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -829,6 +830,140 @@ func TestStartSession(t *testing.T) {
 			assert.Empty(t, agents)
 		}
 	})
+}
+
+func TestStartSessionWithSeveralAgents(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "test-node"})
+	require.NoError(t, err)
+
+	addPMMAgent := func() string {
+		pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+		require.NoError(t, err)
+		pmmAgent.Version = new("3.7.0")
+		require.NoError(t, db.Update(pmmAgent))
+
+		return pmmAgent.AgentID
+	}
+	first, second := addPMMAgent(), addPMMAgent()
+
+	running := inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String()
+	failing := inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR.String()
+
+	for _, tc := range []struct {
+		name string
+		// The agent of the lower ID comes first.
+		agents       []models.Agent
+		disconnected []string
+		wantEnabled  int
+		wantRestart  bool
+		stateUpdates []string
+	}{
+		{
+			name:        "running one stays when the lower ID is stopped",
+			agents:      []models.Agent{{PMMAgentID: &first, Disabled: true}, {PMMAgentID: &first, Status: running}},
+			wantEnabled: 1,
+		},
+		{
+			name:         "running one stays when the lower ID fails",
+			agents:       []models.Agent{{PMMAgentID: &first, Status: failing}, {PMMAgentID: &first, Status: running}},
+			wantEnabled:  1,
+			stateUpdates: []string{first},
+		},
+		{
+			name:        "enabled one stays when the lower ID is stopped",
+			agents:      []models.Agent{{PMMAgentID: &first, Disabled: true}, {PMMAgentID: &first, Status: failing}},
+			wantEnabled: 1,
+		},
+		{
+			name:         "one of two running ones stays",
+			agents:       []models.Agent{{PMMAgentID: &first, Status: running}, {PMMAgentID: &first, Status: running}},
+			stateUpdates: []string{first},
+		},
+		{
+			name:         "one of two running ones on different pmm-agents stays",
+			agents:       []models.Agent{{PMMAgentID: &first, Status: running}, {PMMAgentID: &second, Status: running}},
+			stateUpdates: []string{second},
+		},
+		{
+			name:         "one of two stopped ones starts",
+			agents:       []models.Agent{{PMMAgentID: &first, Disabled: true}, {PMMAgentID: &first, Disabled: true}},
+			wantRestart:  true,
+			stateUpdates: []string{first},
+		},
+		{
+			name:         "one on a connected pmm-agent stays when the lower ID is on a disconnected one",
+			agents:       []models.Agent{{PMMAgentID: &first, Status: running}, {PMMAgentID: &second, Status: running}},
+			disconnected: []string{first},
+			wantEnabled:  1,
+			stateUpdates: []string{first},
+		},
+		{
+			name:         "stopped one on a connected pmm-agent starts when the enabled one is on a disconnected one",
+			agents:       []models.Agent{{PMMAgentID: &first, Status: running}, {PMMAgentID: &second, Disabled: true}},
+			disconnected: []string{first},
+			wantEnabled:  1,
+			wantRestart:  true,
+			stateUpdates: []string{first, second},
+		},
+		{
+			name:         "enabled one stays when both pmm-agents are disconnected",
+			agents:       []models.Agent{{PMMAgentID: &first, Disabled: true}, {PMMAgentID: &second, Status: running}},
+			disconnected: []string{first, second},
+			wantEnabled:  1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+				ServiceName: t.Name(),
+				NodeID:      node.NodeID,
+				Address:     new("127.0.0.1"),
+				Port:        new(uint16(27017)),
+			})
+			require.NoError(t, err)
+
+			before := make([]*models.Agent, 0, len(tc.agents))
+			for i, agent := range tc.agents {
+				agent.AgentID = fmt.Sprintf("%s-%d", service.ServiceID, i)
+				agent.ServiceID = &service.ServiceID
+				insertRTAAgent(t, db, &agent)
+
+				row, err := models.FindAgentByID(db.Querier, agent.AgentID)
+				require.NoError(t, err)
+				before = append(before, row)
+			}
+
+			registry := newMockAgentsRegistry(t)
+			for _, agent := range tc.agents {
+				registry.On("IsConnected", *agent.PMMAgentID).Return(!slices.Contains(tc.disconnected, *agent.PMMAgentID))
+			}
+			stateUpdater := newMockAgentsStateUpdater(t)
+			for _, pmmAgentID := range tc.stateUpdates {
+				stateUpdater.On("RequestStateUpdate", mock.Anything, pmmAgentID).Return().Once()
+			}
+
+			resp, err := NewService(db, registry, stateUpdater, NewStore()).StartSession(t.Context(), &rtav1.StartSessionRequest{ServiceId: service.ServiceID})
+			require.NoError(t, err)
+
+			for i, agent := range before {
+				after, err := models.FindAgentByID(db.Querier, agent.AgentID)
+				require.NoError(t, err)
+				assert.Equal(t, i != tc.wantEnabled, after.Disabled, "agent %d", i)
+
+				if i != tc.wantEnabled {
+					continue
+				}
+				assert.WithinDuration(t, after.CreatedAt, resp.Session.StartTime.AsTime(), time.Millisecond)
+				if tc.wantRestart {
+					assert.True(t, after.CreatedAt.After(agent.CreatedAt), "start time")
+				} else {
+					assert.Equal(t, agent.CreatedAt, after.CreatedAt)
+				}
+			}
+		})
+	}
 }
 
 func TestStopSession(t *testing.T) {
