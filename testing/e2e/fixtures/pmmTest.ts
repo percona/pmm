@@ -4,6 +4,7 @@ import UrlHelper from '@helpers/url.helper';
 import GrafanaHelper from '@helpers/grafana.helper';
 import QanStoredMetrics from '@pages/qan/storedMetrics/storedMetrics.page';
 import CliHelper from '@helpers/cli.helper';
+import DiskLoadHelper from '@helpers/diskLoad.helper';
 import DockerHelper from '@helpers/docker.helper';
 import EncryptionHelper from '@helpers/encryption.helper';
 import AccessControlHelper from '@helpers/accessControl.helper';
@@ -90,6 +91,7 @@ const pmmTest = base.extend<{
   changePasswordPage: ChangePasswordPage;
   clickHouseHelper: ClickHouseHelper;
   cliHelper: CliHelper;
+  diskLoadHelper: DiskLoadHelper;
   dockerHelper: DockerHelper;
   credentials: Credentials;
   loginPage: LoginPage;
@@ -203,6 +205,7 @@ const pmmTest = base.extend<{
     await use(dashboardPage);
   },
   dataSourcesPage: async ({ page }, use) => await use(new DataSourcesPage(page)),
+  diskLoadHelper: async ({ cliHelper }, use) => await use(new DiskLoadHelper(cliHelper)),
   dockerHelper: async ({ cliHelper }, use) => await use(new DockerHelper(cliHelper)),
   downloadsPage: async ({ page }, use) => await use(new DownloadsPage(page)),
   dumpPage: async ({ page }, use) => await use(new DumpPage(page)),
