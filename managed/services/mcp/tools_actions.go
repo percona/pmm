@@ -848,8 +848,9 @@ const (
 	// Where MongoDB's index information is, since PMM has no action that reads a collection's indexes.
 	mongoSchemaRemediation = "For MongoDB indexes: pmm_get_explain shows the index that a query uses (indexName and keyPattern; COLLSCAN means none). " +
 		"pmm_query_metrics with mongodb_indexstats_accesses_ops{service_name=\"...\",database=\"...\",collection=\"...\"} lists a collection's " +
-		"indexes by key_name, with how often each was used; no series can mean that the exporter's indexstats collector is off " +
-		"(pmm-admin add mongodb --enable-all-collectors turns it on). For the full definitions, run db.collection.getIndexes() in mongosh"
+		"indexes by key_name, with how often each was used; no series can mean that the exporter's indexstats collector is off: " +
+		"pmm-admin add mongodb --enable-all-collectors turns it on, but above 200 collections it stays off unless --max-collections-limit " +
+		"allows more (0 is no limit). For the full definitions, run db.collection.getIndexes() in mongosh"
 	mongoExplainRemediation = "pmm-agent explains MongoDB queries, updates, removes and getMores, and the find, findAndModify, " +
 		"update, aggregate, count, distinct, mapReduce, group and getMore commands; it refuses inserts, drops and other commands. " +
 		"Pick another query from pmm_top_queries"
