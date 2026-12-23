@@ -7,7 +7,7 @@ Use Operations for MongoDB to check the health of every MongoDB cluster that PMM
 
 ## Check your role
 
-Monitoring and installing need different roles. Any signed-in PMM user can monitor clusters in **MongoDB > Operations**: check fleet health, open every page except the install form, and click **Refresh** on **Fleet**. To scan nodes and install replica sets, check that you have the [Admin role](../admin/roles/index.md). Only Admins can:
+Monitoring and installing need different roles. Any signed-in PMM user can monitor clusters in **Apps > Operations for MongoDB**: check fleet health, open every page except the install form, and click **Refresh** on **Fleet**. To scan nodes and install replica sets, check that you have the [Admin role](../admin/roles/index.md). Only Admins can:
 
 - scan nodes
 - start or abort installs
@@ -28,7 +28,7 @@ Before you enable Operations for MongoDB, prepare PMM Server:
 
 ### Enable Operations for MongoDB
 
-Until you enable Operations for MongoDB, **MongoDB > Operations** doesn't appear in the side menu and PMM doesn't scan your nodes. You can enable it via PMM settings or an environment variable:
+Until you enable Operations for MongoDB, **Apps > Operations for MongoDB** doesn't appear in the side menu and PMM doesn't scan your nodes. You can enable it via PMM settings or an environment variable:
 
 === "via PMM settings"
 
@@ -47,7 +47,7 @@ Until you enable Operations for MongoDB, **MongoDB > Operations** doesn't appear
 
     Start PMM Server with `PMM_ENABLE_OM=1`. While this variable is set, you can't change the setting in the UI. The **Operations for MongoDB** toggle stays visible, but **Apply changes** returns an error.
 
-After you enable it, **MongoDB > Operations** appears in the side menu with a **Preview** label. It includes these pages:
+After you enable it, **Apps > Operations for MongoDB** appears in the side menu with a **Preview** label. It includes these pages:
 
 - **Fleet**: check the health of every MongoDB cluster that PMM monitors.
 - **Nodes**: see every node PMM knows about and whether it's ready to be scanned or have Percona Server for MongoDB installed.
@@ -82,11 +82,11 @@ Starting with PMM 3.12.0, scans connect to each `mongod` without credentials, so
 
 On MongoDB 8.1 and later, a server that requires a login answers `buildInfo` only after one. Because scans no longer log in, they can't show that server's running version.
 
-To check which services a scan reached, go to **MongoDB > Operations > Automations**, select the **Scans** tab, and expand the latest scan. If the scan shows **Partial** and a service shows **(no answer)** in red, the scan got no answer from that `mongod`. To see why, hover over the service.
+To check which services a scan reached, go to **Apps > Operations for MongoDB > Automations**, select the **Scans** tab, and expand the latest scan. If the scan shows **Partial** and a service shows **(no answer)** in red, the scan got no answer from that `mongod`. To see why, hover over the service.
 
 #### Scan without connecting to MongoDB
 
-To keep scans from connecting to `mongod`, go to **MongoDB > Operations > Settings > General**, turn off **Connect to MongoDB**, and click **Save**. The change applies to the next scan, without a restart. A scan that starts within about 30 seconds of saving can still use the previous setting.
+To keep scans from connecting to `mongod`, go to **Apps > Operations for MongoDB > Settings > General**, turn off **Connect to MongoDB**, and click **Save**. The change applies to the next scan, without a restart. A scan that starts within about 30 seconds of saving can still use the previous setting.
 
 With **Connect to MongoDB** off, scans collect only process and OS details and the installed MongoDB version. Scans don't report the replica set state or the running version.
 
@@ -98,7 +98,7 @@ With automatic scans on, PMM scans every node every 10 minutes by default. PMM a
 
 ### Run a scan now
 
-To scan right away, for example after you add a node, go to **MongoDB > Operations > Nodes** and do one of the following:
+To scan right away, for example after you add a node, go to **Apps > Operations for MongoDB > Nodes** and do one of the following:
 
 - To scan every node, click **Scan all**.
 - To scan one node, click **Scan** in its row.
@@ -108,7 +108,7 @@ To scan right away, for example after you add a node, go to **MongoDB > Operatio
 By default, PMM scans every node every 10 minutes. Each scan sends a job to every node. To scan more or less often:
 {.power-number}
 
-1. Go to **MongoDB > Operations > Settings** and select the **General** tab.
+1. Go to **Apps > Operations for MongoDB > Settings** and select the **General** tab.
 2. In **Scan every** and **Period**, set the time between scans.
 3. Click **Save**. The change takes effect without a restart.
 
@@ -117,7 +117,7 @@ By default, PMM scans every node every 10 minutes. Each scan sends a job to ever
 If you want PMM to scan only when you ask, turn off automatic scans:
 {.power-number}
 
-1. Go to **MongoDB > Operations > Settings** and select the **General** tab.
+1. Go to **Apps > Operations for MongoDB > Settings** and select the **General** tab.
 2. Turn off **Automatic node scans**.
 3. Click **Save**.
 
@@ -136,7 +136,7 @@ Before you install, check your nodes and reduce the security exposure, so that t
 PMM checks some requirements only when the install starts, and some not at all. To avoid a failed install, check each node before you start:
 {.power-number}
 
-1. Go to **MongoDB > Operations > Nodes** and check the **Automation** column of each node you plan to use. PMM blocks a node, and shows the reason there, when the node:
+1. Go to **Apps > Operations for MongoDB > Nodes** and check the **Automation** column of each node you plan to use. PMM blocks a node, and shows the reason there, when the node:
 
     - runs an OS release that PMM doesn't [support for MongoDB](#supported-os-releases), such as Ubuntu 20.04
     - already has `mongod` installed or running, or a MongoDB service registered in PMM
@@ -182,7 +182,7 @@ To reduce this risk:
 Once your nodes pass the checks and you've reduced the security exposure, you're ready to install. To install a MongoDB replica set:
 {.power-number}
 
-1. Go to **MongoDB > Operations > Nodes**. To show only nodes without a database, select the **Not monitored** filter.
+1. Go to **Apps > Operations for MongoDB > Nodes**. To show only nodes without a database, select the **Not monitored** filter.
 
 2. Select one node for a single-member replica set, or three nodes for a three-member replica set, and click **Install MongoDB**. To install on a single node, you can also click **Install MongoDB** in its row.
 
@@ -201,7 +201,7 @@ Once your nodes pass the checks and you've reduced the security exposure, you're
     !!! warning "Save the generated password"
         PMM shows a generated password only once and deletes its copy after it creates the user. Save the password before you close the confirmation screen.
 
-5. Track progress in **MongoDB > Operations > Automations**. On the **Installs** tab, expand your install to see the status of each node. The newest installs are at the top. When all nodes finish, PMM forms the replica set, creates the users, and turns on authentication.
+5. Track progress in **Apps > Operations for MongoDB > Automations**. On the **Installs** tab, expand your install to see the status of each node. The newest installs are at the top. When all nodes finish, PMM forms the replica set, creates the users, and turns on authentication.
 
 PMM installs on all nodes in parallel, so the install takes a few minutes in total, mostly for downloading packages. When it finishes, the replica set appears on the **Fleet** page and PMM starts monitoring it.
 
@@ -212,7 +212,7 @@ Check fleet health as part of your regular operational checks, or when a cluster
 To view fleet health:
 {.power-number}
 
-1. Go to **MongoDB > Operations > Fleet**.
+1. Go to **Apps > Operations for MongoDB > Fleet**.
 2. On the **Clusters** tab, check the summary at the top: how many environments, clusters, and services PMM monitors, and how many services are up or down.
 3. To narrow the list, type part of a cluster name in **Search clusters**, or select values in the **Health**, **Type**, and **Environment** filters. A cluster must match the search and every filter that you set. Within one filter, any selected value matches. The filters are saved in the page URL, so you can share the filtered view. To reset, click **Clear filters**.
 4. By default, clusters are grouped by environment. If you change **Group by**, the table keeps your choice for the browser session. For each cluster, check the following columns:
@@ -243,11 +243,11 @@ If the container sets it to `false`, remove the variable and recreate the contai
 
 ### A node shows no data or Needs attention
 
-If a node shows no data, or **Needs attention** in the **Automation** column on **MongoDB > Operations > Nodes**:
+If a node shows no data, or **Needs attention** in the **Automation** column on **Apps > Operations for MongoDB > Nodes**:
 {.power-number}
 
 1. Read the reason under the node's status, and fix it on the node.
-2. If the reason isn't clear, open **MongoDB > Operations > Automations**, select the **Scans** tab, and check the scan errors for the node.
+2. If the reason isn't clear, open **Apps > Operations for MongoDB > Automations**, select the **Scans** tab, and check the scan errors for the node.
 3. If a scan shows **Partial**, some nodes or services didn't answer. Check [the node's service](#a-service-is-failing).
 
 <a id="provide-mongodb-credentials-for-scans"></a>
@@ -258,7 +258,7 @@ Before PMM 3.12.0, scans log in to MongoDB with the `/root/.mongodb_uri` file on
 
 ### A service is failing
 
-If a service shows **Down** or no data on **MongoDB > Operations > Fleet**:
+If a service shows **Down** or no data on **Apps > Operations for MongoDB > Fleet**:
 {.power-number}
 
 1. Select the **Services** tab and find the service.
