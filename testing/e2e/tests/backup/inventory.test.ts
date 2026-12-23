@@ -432,7 +432,7 @@ pmmTest(
     });
 
     await expect(backupInventoryPage.messages.popUp).toContainText(
-      'software "mongodb" is not installed: incompatible service',
+      "software 'mongodb' is not installed: incompatible service",
       { timeout: Timeouts.THIRTY_SECONDS },
     );
   },
