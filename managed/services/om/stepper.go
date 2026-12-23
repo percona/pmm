@@ -132,7 +132,7 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 			return
 		}
 		for _, host := range run.Hosts {
-			if action := nextRollbackAction(host); action != nil {
+			if action := nextRollbackAction(*run, host); action != nil {
 				s.dispatchRollback(ctx, run, host.Host, action.name)
 			} else if hostRollbackStarted(host) && !hostRollbackDone(host) {
 				s.l.Warnf("bootstrap run %s: host %s's rollback is stuck; an operator needs to intervene",
