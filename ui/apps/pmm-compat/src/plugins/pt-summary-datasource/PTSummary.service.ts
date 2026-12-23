@@ -1,0 +1,103 @@
+import { getTemplateSrv } from '@grafana/runtime';
+import {
+  ACTION_POLL_ATTEMPTS,
+  ACTION_POLL_INITIAL_DELAY_MS,
+  ACTIONS_URL,
+  DEFAULT_VARIABLE_NAMES,
+  SERVICE_ACTION_KEYS,
+} from './PTSummary.constants';
+import { Messages } from './PTSummary.messages';
+import {
+  type ActionResponse,
+  type ActionResult,
+  type ActionStarted,
+  DatasourceType,
+  type StartNodeActionRequest,
+  type StartServiceActionRequest,
+  type StartServiceActionResponse,
+} from './PTSummary.types';
+
+// Absolute /v1 paths reach the PMM API; getBackendSrv() would resolve them under /graph/.
+const request = async <T>(path: string, body?: unknown): Promise<T> => {
+  const init: RequestInit =
+    body === undefined
+      ? { method: 'GET', credentials: 'same-origin' }
+      : {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        };
+  const response = await fetch(path, init);
+
+  if (!response.ok) {
+    const json = await response.json().catch(() => undefined);
+
+    throw new Error(
+      json?.message || response.statusText || `HTTP ${response.status}`
+    );
+  }
+
+  return response.json();
+};
+
+const resolveVariable = (type: DatasourceType, variableName?: string) =>
+  getTemplateSrv().replace(`$${variableName || DEFAULT_VARIABLE_NAMES[type]}`);
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const startPTSummaryAction = async (
+  type: DatasourceType,
+  variableName?: string
+): Promise<string | undefined> => {
+  const key = SERVICE_ACTION_KEYS[type];
+
+  if (!key) {
+    const body: StartNodeActionRequest = {
+      node_id: resolveVariable(DatasourceType.node, variableName),
+    };
+    const response = await request<ActionStarted>(
+      `${ACTIONS_URL}:startNodeAction`,
+      body
+    );
+
+    return response.action_id;
+  }
+
+  const body: StartServiceActionRequest = {
+    [key]: { service_id: resolveVariable(type, variableName) },
+  };
+  const response = await request<StartServiceActionResponse>(
+    `${ACTIONS_URL}:startServiceAction`,
+    body
+  );
+
+  return response[key]?.action_id;
+};
+
+export const getActionResult = async (
+  actionId: string
+): Promise<ActionResult> => {
+  let delay = ACTION_POLL_INITIAL_DELAY_MS;
+
+  for (let attempt = 1; attempt <= ACTION_POLL_ATTEMPTS; attempt++) {
+    try {
+      const result = await request<ActionResponse>(
+        `${ACTIONS_URL}/${actionId}`
+      );
+
+      if (result.done || result.error) {
+        return { value: result.output ?? '', error: result.error ?? '' };
+      }
+    } catch {
+      // A failed poll counts as an attempt.
+    }
+
+    if (attempt < ACTION_POLL_ATTEMPTS) {
+      await sleep(delay);
+      delay *= 2;
+    }
+  }
+
+  return { value: null, error: Messages.unknownError };
+};

@@ -586,7 +586,7 @@
             },
             "gridPos": {
                 "h": 9,
-                "w": 17,
+                "w": 24,
                 "x": 0,
                 "y": 6
             },
@@ -744,18 +744,6 @@
             ],
             "title": "Environment Overview",
             "type": "stat"
-        },
-        {
-            "datasource": "Metrics",
-            "gridPos": {
-                "h": 9,
-                "w": 7,
-                "x": 17,
-                "y": 6
-            },
-            "id": 1975,
-            "title": "PMM Upgrade",
-            "type": "pmm-update-panel"
         },
         {
             "datasource": "Metrics",

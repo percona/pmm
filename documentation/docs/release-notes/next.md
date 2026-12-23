@@ -25,6 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 ## 📈 Improvements
 
+- [PMM-15743](https://perconadev.atlassian.net/browse/PMM-15743): The **PMM Upgrade** panel is no longer on the **Home** and **Environments Overview** dashboards. To see whether a new version is available, open the **Updates** page. If you saved a copy of either dashboard, delete the **PMM Upgrade** panel from it. To upgrade, see [About PMM Server upgrade](../pmm-upgrade/index.md).
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 
 ## ✅ Fixed issues

@@ -98,10 +98,6 @@ Use this to confirm that your PMM Clients are reporting. If the count drops, som
 
 To find the affected clients, go to **Inventory** and look for services whose **Monitoring** status is **Failed**. Then [check the agent status](../../use/commands/pmm-admin/status.md) on that client's node.
 
-### PMM Upgrade
-
-Shows the current PMM version and whether a newer version is available. Use this to stay current. You can start an upgrade directly from the dashboard.
-
 ## Anomaly Detection
 
 The **Anomaly Detection** section highlights two types of conditions: nodes that currently exceed a resource threshold, and nodes whose usage has changed significantly compared to the same time last week.
