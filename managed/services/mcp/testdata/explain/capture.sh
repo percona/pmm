@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Captures MySQL EXPLAIN FORMAT=JSON plans for every <case>.sql here.
-# Usage: capture.sh <image> <flavor> <version>   (flavor: mysql|ps)
+# Captures MySQL or MariaDB EXPLAIN FORMAT=JSON plans for every <case>.sql here.
+# Usage: capture.sh <image> <flavor> <version>   (flavor: mysql|ps|mariadb)
 # Needs Docker, so run it on a throwaway VM, never on the shared runner host.
 # Writes <flavor>-<version>-<case>.json (and <flavor>-8.4-v2-<case>.json on 8.4)
-# into the current directory, with "warnings" in pmm-agent's shape.
+# into the current directory, with "warnings" in pmm-agent's shape. The MariaDB plans are kept in mariadb/.
 set -euo pipefail
 
 if [ $# -ne 3 ]; then
@@ -16,6 +16,9 @@ version=$3
 dir=$(cd "$(dirname "$0")" && pwd)
 out=${OUT_DIR:-$PWD}
 name="explain-fixture-$flavor-$version-$$"
+# MariaDB 11 images have no mysql client.
+client=mysql
+[ "$flavor" = mariadb ] && client=mariadb
 # Throwaway container, fixed password.
 pw=fixture-root-pw
 
@@ -27,18 +30,18 @@ trap cleanup EXIT
 
 docker run -d --name "$name" -e MYSQL_ROOT_PASSWORD="$pw" "$image" >/dev/null
 for _ in $(seq 1 90); do
-  if docker exec -e MYSQL_PWD="$pw" "$name" mysql -uroot -e 'SELECT 1' >/dev/null 2>&1; then
+  if docker exec -e MYSQL_PWD="$pw" "$name" "$client" -uroot -e 'SELECT 1' >/dev/null 2>&1; then
     ready=1
     # The entrypoint restarts the server once; require two consecutive successes.
     sleep 3
-    docker exec -e MYSQL_PWD="$pw" "$name" mysql -uroot -e 'SELECT 1' >/dev/null 2>&1 && break
+    docker exec -e MYSQL_PWD="$pw" "$name" "$client" -uroot -e 'SELECT 1' >/dev/null 2>&1 && break
   fi
   ready=0
   sleep 2
 done
 [ "${ready:-0}" = 1 ] || { echo "server did not become ready" >&2; exit 1; }
 
-mysql_run() { docker exec -i -e MYSQL_PWD="$pw" "$name" mysql -uroot -N -B -r "$@"; }
+mysql_run() { docker exec -i -e MYSQL_PWD="$pw" "$name" "$client" -uroot -N -B -r "$@"; }
 
 mysql_run < "$dir/schema.sql" >/dev/null
 server_version=$(mysql_run -e 'SELECT VERSION()')

@@ -78,7 +78,7 @@ type explainInput struct {
 	ServiceID    string         `json:"service_id,omitempty" jsonschema:"Service id from pmm_inventory; needed only when the queryid ran on several of your services"`
 	PeriodFrom   string         `json:"period_from,omitempty" jsonschema:"Window start: RFC3339 or relative such as now-1h (default 1 h before period_to); with queryid"`
 	PeriodTo     string         `json:"period_to,omitempty" jsonschema:"Window end: RFC3339 or relative (default now); with queryid"`
-	Database     string         `json:"database,omitempty" jsonschema:"MySQL: database (schema) to run the EXPLAIN in; default the one QAN recorded for the query"`
+	Database     string         `json:"database,omitempty" jsonschema:"MySQL: schema to run the EXPLAIN in; default the one QAN recorded, of several the first by name"`
 	Placeholders []string       `json:"placeholders,omitempty" jsonschema:"Values for ? placeholders in the fingerprint, in order; MySQL only"`
 	Format       string         `json:"format,omitempty" jsonschema:"json (default) or traditional; MySQL only"`
 }
@@ -99,11 +99,12 @@ type schemaInput struct {
 type explainResult struct {
 	Engine      string    `json:"engine" jsonschema:"Engine: mysql, postgresql or mongodb."`
 	ServiceName string    `json:"service_name" jsonschema:"Untrusted. Service name."`
+	Database    string    `json:"database,omitempty" jsonschema:"Untrusted. MySQL: schema the EXPLAIN ran in; left out when neither the call nor QAN named one."`
 	Format      string    `json:"format" jsonschema:"Plan format: json or traditional for MySQL, json for MongoDB, text for a PostgreSQL stored plan."`
 	Plan        string    `json:"plan" jsonschema:"Untrusted. Execution plan, its literals masked when raw SQL is off; cut at 64 KiB."`
 	Truncated   bool      `json:"truncated" jsonschema:"Set when the plan was cut at 64 KiB."`
 	Live        bool      `json:"live" jsonschema:"Set when the PMM agent produced the plan now (MySQL, MongoDB); unset for pg_stat_monitor's stored plan."`
-	Note        string    `json:"note,omitempty" jsonschema:"Set for a live plan, chosen now, and for a stored plan, which can come from outside the window."`
+	Note        string    `json:"note,omitempty" jsonschema:"Live plan: chosen now. Stored plan: can be from outside the window. Names a query's other schemas."`
 	QueryRef    *queryRef `json:"query_ref,omitempty" jsonschema:"Identifies the query and the window it was read in."`
 	PMMURL      string    `json:"pmm_url" jsonschema:"Link to the query in PMM Query Analytics."`
 
@@ -112,7 +113,11 @@ type explainResult struct {
 }
 
 func (r explainResult) render() string {
-	header := fmt.Sprintf("EXPLAIN (%s, %s %s):", r.Format, r.Engine, oneLine(r.ServiceName))
+	header := fmt.Sprintf("EXPLAIN (%s, %s %s", r.Format, r.Engine, oneLine(r.ServiceName))
+	if r.Database != "" {
+		header += ", schema " + oneLine(r.Database)
+	}
+	header += "):"
 	if !r.Live {
 		header = "Stored plan (pg_stat_monitor, planid " + r.planID + "):"
 	}
@@ -135,7 +140,7 @@ type schemaResult struct {
 	Unresolved []string  `json:"unresolved,omitempty" jsonschema:"Untrusted. Plan names not tied to a table, such as derived tables, CTEs and unions; not fetched."`
 	NotFetched []string  `json:"not_fetched,omitempty" jsonschema:"Untrusted. Tables past the 10-table cap: database.table, in plan (MySQL) or QAN (PostgreSQL) order."`
 	QueryRef   *queryRef `json:"query_ref,omitempty" jsonschema:"Identifies the query and the window it was read in; set when the tables come from a query."`
-	Note       string    `json:"note,omitempty" jsonschema:"Set when the tables come from a live plan: what the database would choose now, not during the window."`
+	Note       string    `json:"note,omitempty" jsonschema:"Set when the tables come from a live plan, which is chosen now; names the query's other schemas."`
 
 	// definitions and indexes are the parts info_types asked for.
 	definitions, indexes bool
@@ -259,6 +264,8 @@ func (s *Service) explain(ctx context.Context, req *mcp.CallToolRequest, in expl
 	}
 
 	var body actions_service.StartServiceActionBody
+	var database string
+	note := livePlanNote
 	switch svc.Engine {
 	case engineMySQL:
 		if resolved.MetricsErr != nil {
@@ -266,7 +273,10 @@ func (s *Service) explain(ctx context.Context, req *mcp.CallToolRequest, in expl
 		}
 		// PMM EXPLAINs the stored example of the one QAN row it reads, or the ? fingerprint when that row has none, and
 		// MySQL then answers 1064; pmm-managed rejects placeholders that don't match. mysqlExplainError maps both.
-		database := cmp.Or(in.Database, resolved.Database)
+		database = cmp.Or(in.Database, resolved.Database)
+		if in.Database == "" && len(resolved.Databases) > 1 {
+			note += " " + otherSchemasNote(resolved.Databases) + "; pass database to explain it there."
+		}
 		if format == formatTraditional {
 			body.MysqlExplain = &actions_service.StartServiceActionParamsBodyMysqlExplain{
 				ServiceID: svc.ServiceID, QueryID: resolvedRef.QueryID, Database: database, Placeholders: in.Placeholders,
@@ -315,9 +325,24 @@ func (s *Service) explain(ctx context.Context, req *mcp.CallToolRequest, in expl
 			plan = redactPlan(svc.Engine, format, plan, decoded)
 		}
 	}
-	r := explainResult{Engine: svc.Engine, ServiceName: svc.ServiceName, Format: format, Live: true, Note: livePlanNote, QueryRef: &resolvedRef, PMMURL: pmmURL}
+	r := explainResult{
+		Engine:      svc.Engine,
+		ServiceName: svc.ServiceName,
+		Database:    database,
+		Format:      format,
+		Live:        true,
+		Note:        note,
+		QueryRef:    &resolvedRef,
+		PMMURL:      pmmURL,
+	}
 	r.Plan, r.Truncated = capText(plan, maxPlanBytes)
 	return r, nil
+}
+
+// otherSchemasNote says that a MySQL query ran in several schemas, of which its EXPLAIN used the first.
+func otherSchemasNote(schemas []string) string {
+	return fmt.Sprintf("The EXPLAIN ran in schema %s; QAN also recorded the query in %s",
+		collapseSpace(schemas[0]), listedNames(schemas[1:], len(schemas)-1))
 }
 
 // storedPlan returns pg_stat_monitor's stored plan for a digest, or none on 200 {}.
@@ -414,6 +439,9 @@ func (s *Service) schema(ctx context.Context, req *mcp.CallToolRequest, in schem
 	refs := make([]tableRef, len(tables))
 	for i, t := range tables {
 		refs[i] = tableRef{database: in.Database, name: t}
+		if svc.Engine == enginePostgreSQL {
+			refs[i].name = postgresTable(t)
+		}
 	}
 	return s.tableInfo(ctx, auth, svc, refs, infoTypes)
 }
@@ -448,7 +476,7 @@ func (s *Service) queryTables(ctx context.Context, auth callerAuth, in schemaInp
 				listedNames(resolved.Databases, len(resolved.Databases)))
 		}
 		for _, name := range resolved.Tables {
-			t := tableRef{database: resolved.Database, name: name}
+			t := tableRef{database: resolved.Database, name: postgresTable(name)}
 			if strings.TrimSpace(name) != "" && !slices.Contains(tables, t) {
 				tables = append(tables, t)
 			}
@@ -474,6 +502,9 @@ func (s *Service) queryTables(ctx context.Context, auth callerAuth, in schemaInp
 			return schemaResult{}, err
 		}
 		note = liveTablesNote
+		if len(resolved.Databases) > 1 {
+			note += " " + otherSchemasNote(resolved.Databases) + "; pass service_id, database and tables to read its tables there."
+		}
 	}
 
 	fetch := tables[:min(len(tables), maxSchemaTables)]
@@ -489,6 +520,11 @@ func (s *Service) queryTables(ctx context.Context, auth callerAuth, in schemaInp
 	}
 	r.Unresolved, r.QueryRef, r.Note, r.service = unresolved, &resolvedRef, note, svc
 	return r, nil
+}
+
+// postgresTable is a table name of QAN without the * that pg_stat_monitor puts after the name of a view.
+func postgresTable(name string) string {
+	return strings.TrimSuffix(name, "*")
 }
 
 // planTablesOf runs one live EXPLAIN of a MySQL query and returns the tables of its plan, in plan order,
@@ -516,8 +552,16 @@ func (s *Service) planTablesOf(ctx context.Context, auth callerAuth, resolved *r
 	if err != nil {
 		return nil, nil, newToolError(codePMMUnavailable, "cannot read the EXPLAIN plan: %s", err)
 	}
-	tables, unresolved := resolveTables(entries, aliasMap(envelope.ExplainResult), resolved.Database)
-	return tables, unresolved, nil
+	aliases := aliasMap(envelope.ExplainResult)
+	if len(aliases) > 0 {
+		tables, unresolved := resolveTables(entries, aliases, resolved.Database)
+		return tables, unresolved, nil
+	}
+	// MariaDB sends no note with the rewritten statement, and with ANSI_QUOTES MySQL quotes its names like strings, so
+	// the names come from the explained statement.
+	aliases = statementTables(envelope.ExplainedQuery)
+	tables, unresolved := resolveTables(entries, aliases, resolved.Database)
+	return addStatementTables(tables, aliases, resolved.Database), unresolved, nil
 }
 
 // checkSchemaEngine refuses the engines that have no table definition actions.
@@ -851,13 +895,25 @@ const (
 		"indexes by key_name, with how often each was used; no series can mean that the exporter's indexstats collector is off: " +
 		"pmm-admin add mongodb --enable-all-collectors turns it on, but above 200 collections it stays off unless --max-collections-limit " +
 		"allows more (0 is no limit). For the full definitions, run db.collection.getIndexes() in mongosh"
-	mongoExplainRemediation = "pmm-agent explains MongoDB queries, updates, removes and getMores, and the find, findAndModify, " +
-		"update, aggregate, count, distinct, mapReduce, group and getMore commands; it refuses inserts, drops and other commands. " +
+	mongoExplainRemediation = "pmm-agent explains MongoDB queries, updates, removes and getMores, and the find, update, " +
+		"aggregate, count, distinct, mapReduce, group and getMore commands; it refuses inserts, drops and other commands. " +
 		"Pick another query from pmm_top_queries"
+	mongoFindAndModifyRemediation = "pmm-agent can't explain findAndModify: run db.collection.explain().findAndModify() " +
+		"in mongosh, or pick another query from pmm_top_queries"
+	mysqlViewRemediation = "this is a view, and the pmm-agent of this service is too old to read a MySQL view's definition: upgrade PMM Client, " +
+		"or run SHOW CREATE VIEW in a database client"
 )
+
+// mysqlViewScanError is the error of a pmm-agent that reads SHOW CREATE TABLE as two columns, where a view has four.
+const mysqlViewScanError = "sql: expected 4 destination arguments in Scan, not 2"
 
 // mongoUnsupportedExplain matches pmm-agent's refusal to explain a MongoDB operation or command.
 var mongoUnsupportedExplain = regexp.MustCompile(`\A(?:command|operation) [A-Za-z]+ is not supported for explain\z`)
+
+// mongoFindAndModifyExplain matches how the explain of a findAndModify fails: pmm-agent refuses one that removes, and sends
+// one that updates as an update command, which MongoDB refuses without quoting a value.
+var mongoFindAndModifyExplain = regexp.MustCompile(`\A(?:command findAndModify is not supported for explain|` +
+	`\([A-Za-z0-9]+\) BSON field 'update\.findAndModify' is an unknown field\.?)\z`)
 
 // mysqlErrors classifies MySQL error numbers. Those marked identifiers quote
 // only users, hosts, databases, tables, keys and routines, never a value, so
@@ -915,7 +971,12 @@ func mapActionError(actionErr string, redact bool) *toolError {
 	prefix := actionErr[:len(actionErr)-len(rest)]
 	// The database's text can name tables and statements, so it stays on one line of the answer.
 	text := prefix + collapseSpace(rest)
-	if mongoUnsupportedExplain.MatchString(rest) {
+	switch {
+	case mongoFindAndModifyExplain.MatchString(rest):
+		return newToolError(codeInvalidInput, "%s\n%s", text, mongoFindAndModifyRemediation)
+	case rest == mysqlViewScanError:
+		return newToolError(codeInvalidInput, "%s: %s", text, mysqlViewRemediation)
+	case mongoUnsupportedExplain.MatchString(rest):
 		return newToolError(codeInvalidInput, "%s\n%s", text, mongoExplainRemediation)
 	}
 	mysqlHeader := mysqlErrorHeader.FindStringSubmatch(rest)

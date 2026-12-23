@@ -17,6 +17,7 @@ package mcp
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,7 +31,8 @@ import (
 // plan, so a schema can be fetched from a queryid alone. Format 1 names a table by
 // its alias and carries no schema, so the real names come from Note 1003 (the
 // rewritten statement SHOW WARNINGS returns after the EXPLAIN); format 2 carries
-// the real name, schema and alias on every table.
+// the real name, schema and alias on every table. MariaDB has neither the note nor the
+// schema, so there the names come from the explained statement itself.
 
 // planTable is one table entry of a plan.
 type planTable struct {
@@ -93,7 +95,7 @@ func collectPlanTables(v any, out *[]planTable) {
 }
 
 // aliasMap maps the alias, or the table name when there is none, of each table
-// noteTables finds in Note 1003 to its table. An alias or name that stands for two
+// statementTables finds in Note 1003 to its table. An alias or name that stands for two
 // different tables in the note is left out: it cannot be told apart.
 func aliasMap(plan []byte) map[string]tableRef {
 	var envelope struct {
@@ -108,7 +110,7 @@ func aliasMap(plan []byte) map[string]tableRef {
 	}
 	for _, w := range envelope.Warnings {
 		if fmt.Sprint(w.Code) == "1003" {
-			return noteTables(w.Message)
+			return statementTables(w.Message)
 		}
 	}
 	return map[string]tableRef{}
@@ -125,18 +127,54 @@ func (t noteToken) isWord(w string) bool {
 	return !t.quoted && !t.punct && strings.EqualFold(t.text, w)
 }
 
+func (t noteToken) isPunct(p string) bool {
+	return t.punct && t.text == p
+}
+
+// isClause reports whether a word ends a list of tables.
+func (t noteToken) isClause() bool {
+	return !t.quoted && !t.punct && slices.Contains(noteClauses, strings.ToLower(t.text))
+}
+
+// opensTables reports whether a parenthesis after the token can list tables, as in FROM (a, b).
+func (t noteToken) opensTables() bool {
+	return t.isWord("from") || t.isWord("join") || t.isWord("straight_join") || t.isPunct(",") || t.isPunct("(")
+}
+
+// isAlias reports whether a token that follows a table is its alias.
+func (t noteToken) isAlias() bool {
+	return t.quoted || !t.punct && !t.isClause() && !slices.Contains(noteTableWords, strings.ToLower(t.text))
+}
+
 func (t noteToken) isIdent() bool {
 	return t.quoted || (!t.punct && !t.isWord("select"))
 }
 
-// tokenizeNote splits a rewritten statement into tokens, leaving out literals and
-// comments.
+// noteClauses are the words that end a list of tables, and noteTableWords the others that can follow a table in one.
+var (
+	noteClauses = []string{
+		"where", "group", "having", "order", "limit", "union", "except", "intersect", "minus", "for", "lock", "set", "window",
+		"procedure", "into", "values", "value", "select", "returning", "offset", "fetch",
+	}
+	noteTableWords = []string{
+		"join", "inner", "cross", "left", "right", "full", "outer", "natural", "straight_join", "semi", "anti", "on", "using",
+		"use", "force", "ignore", "partition", "as",
+	}
+)
+
+// tokenizeNote splits a statement into tokens, leaving out numbers and comments. A string
+// is one punctuation token, so that what follows it can't pass for what precedes it.
 func tokenizeNote(s string) []noteToken {
 	marks := sqlMarks(s, true, false)
 	var out []noteToken
 	for i := 0; i < len(s); {
 		c := s[i]
 		switch {
+		case marks[i] == stringMark:
+			if i == 0 || marks[i-1] != stringMark {
+				out = append(out, noteToken{text: string(c), punct: true})
+			}
+			i++
 		case marks[i] != 0 || c == ' ' || c == '\t' || c == '\n' || c == '\r':
 			i++
 		case c == '#':
@@ -178,10 +216,11 @@ func tokenizeNote(s string) []noteToken {
 	return out
 }
 
-// noteTables returns the tables of a rewritten statement by alias or name: the FROM entries of a SELECT or DELETE, the
-// JOIN and STRAIGHT_JOIN entries, the table of an UPDATE, and the INTO table of an INSERT or REPLACE.
-func noteTables(note string) map[string]tableRef {
-	toks := tokenizeNote(note)
+// statementTables returns the tables of a statement, as an application wrote it or as MySQL rewrites it, by alias or
+// name: the FROM entries of a SELECT or DELETE, the JOIN and STRAIGHT_JOIN entries, the tables of an UPDATE, and the INTO
+// table of an INSERT or REPLACE.
+func statementTables(statement string) map[string]tableRef {
+	toks := tokenizeNote(statement)
 
 	ctes := map[string]bool{}
 	for i := 0; i+2 < len(toks); i++ {
@@ -192,27 +231,35 @@ func noteTables(note string) map[string]tableRef {
 
 	out := map[string]tableRef{}
 	ambiguous := map[string]bool{}
-	// queries holds, for the statement and each open parenthesis, whether a SELECT or DELETE started in it, so that the
-	// FROM of a function such as EXTRACT(YEAR FROM ...) is not read as a clause.
-	queries := []bool{false}
+	// levels holds the state of the statement and of each open parenthesis.
+	levels := []noteLevel{{}}
 	for i := range toks {
 		table := false
+		level := &levels[len(levels)-1]
 		switch {
-		case toks[i].punct && toks[i].text == "(":
-			queries = append(queries, false)
-		case toks[i].punct && toks[i].text == ")" && len(queries) > 1:
-			queries = queries[:len(queries)-1]
+		case toks[i].isPunct("("):
+			levels = append(levels, noteLevel{tables: level.tables && toks[i-1].opensTables()})
+		case toks[i].isPunct(")") && len(levels) > 1:
+			levels = levels[:len(levels)-1]
+		case toks[i].isPunct(","):
+			table = level.tables
 		case toks[i].isWord("select") || toks[i].isWord("delete"):
-			queries[len(queries)-1] = true
+			*level = noteLevel{query: true}
 		case toks[i].isWord("from"):
-			table = queries[len(queries)-1]
+			table = level.query
+			level.tables = table
 		case toks[i].isWord("join") || toks[i].isWord("straight_join"):
-			table = true
+			// SELECT STRAIGHT_JOIN is an option, not a join.
+			table = level.tables
 		// The UPDATE of FOR UPDATE and of ON DUPLICATE KEY UPDATE names no table.
 		case toks[i].isWord("update"):
 			table = i == 0 || !toks[i-1].isWord("for") && !toks[i-1].isWord("key")
+			level.tables = table
 		case toks[i].isWord("into"):
 			table = toks[0].isWord("insert") || toks[0].isWord("replace")
+			level.tables = false
+		case toks[i].isClause():
+			level.tables = false
 		}
 		if !table {
 			continue
@@ -233,17 +280,39 @@ func noteTables(note string) map[string]tableRef {
 	return out
 }
 
-// tableAfter reads the table that the keyword toks[i] introduces, with the alias or name it goes by; ok is false when
+// noteLevel is what tells, within one parenthesis of a statement, where its tables are.
+type noteLevel struct {
+	// query is set once a SELECT or DELETE started, so that the FROM of a function such as EXTRACT(YEAR FROM ...) is not
+	// read as a clause.
+	query bool
+	// tables is set in a list of tables, where a comma introduces the next one.
+	tables bool
+}
+
+// addStatementTables adds the tables of a statement that its plan doesn't show, such as a view, which the plan replaces
+// with the tables behind it, in name order.
+func addStatementTables(tables []tableRef, statement map[string]tableRef, database string) []tableRef {
+	for _, key := range slices.Sorted(maps.Keys(statement)) {
+		ref := statement[key]
+		ref.database = cmp.Or(ref.database, database)
+		if !slices.Contains(tables, ref) {
+			tables = append(tables, ref)
+		}
+	}
+	return tables
+}
+
+// tableAfter reads the table that toks[i], a keyword or a comma, introduces, with the alias or name it goes by; ok is false when
 // toks[i] is followed by no table, by a column of one, or by a CTE.
 func tableAfter(toks []noteToken, i int, ctes map[string]bool) (string, tableRef, bool) {
 	j := i + 1
 	for toks[i].isWord("update") && j < len(toks) && (toks[j].isWord("low_priority") || toks[j].isWord("ignore")) {
 		j++
 	}
-	if j+1 < len(toks) && toks[j].punct && toks[j].text == "(" && toks[j+1].isIdent() {
+	for j+1 < len(toks) && toks[j].isPunct("(") && (toks[j+1].isIdent() || toks[j+1].isPunct("(")) {
 		j++
 	}
-	if j >= len(toks) || !toks[j].isIdent() {
+	if j >= len(toks) || !toks[j].isIdent() || toks[j].isWord("dual") {
 		return "", tableRef{}, false
 	}
 	ref := tableRef{name: toks[j].text}
@@ -252,15 +321,19 @@ func tableAfter(toks []noteToken, i int, ctes map[string]bool) (string, tableRef
 		ref.database, ref.name = ref.name, toks[j+1].text
 		j += 2
 	}
-	if j < len(toks) && toks[j].punct && toks[j].text == "." {
+	// A name that ends in a dot is a column of the table, and one before a parenthesis a function such as JSON_TABLE.
+	if j < len(toks) && (toks[j].isPunct(".") || toks[j].isPunct("(") && !toks[i].isWord("into")) {
 		return "", tableRef{}, false
 	}
 	if ref.database == "" && ctes[ref.name] {
 		return "", tableRef{}, false
 	}
 	j = skipPartitionList(toks, j)
+	if j < len(toks) && toks[j].isWord("as") {
+		j++
+	}
 	key := ref.name
-	if j < len(toks) && toks[j].quoted {
+	if j < len(toks) && toks[j].isAlias() {
 		key = toks[j].text
 	}
 	return key, ref, true

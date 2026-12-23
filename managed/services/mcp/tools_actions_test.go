@@ -82,7 +82,7 @@ func TestExplainTool(t *testing.T) {
 		res := callTool(t, session, "pmm_get_explain", map[string]any{"service_id": "svc-1", "queryid": "QID-AAA"})
 		text, isError := textOf(t, res), res.IsError
 		assert.False(t, isError)
-		assert.True(t, strings.HasPrefix(text, "EXPLAIN (json, mysql shop-mysql):\n```\n-- "+customersQuery+"\n{\n  \"query_block\""), text)
+		assert.True(t, strings.HasPrefix(text, "EXPLAIN (json, mysql shop-mysql, schema shop):\n```\n-- "+customersQuery+"\n{\n  \"query_block\""), text)
 		assert.Contains(t, text, `"access_type": "ALL"`)
 		assert.Contains(t, text, "details_tab=explain&filter_by=QID-AAA")
 		fake.assertForwardedAuth(t)
@@ -90,6 +90,7 @@ func TestExplainTool(t *testing.T) {
 		got := structured[explainResult](t, res)
 		assert.Equal(t, engineMySQL, got.Engine)
 		assert.Equal(t, "shop-mysql", got.ServiceName)
+		assert.Equal(t, "shop", got.Database)
 		assert.Equal(t, "json", got.Format)
 		assert.True(t, got.Live)
 		assert.False(t, got.Truncated)
@@ -141,7 +142,7 @@ func TestExplainTool(t *testing.T) {
 		text, isError := callText(t, session, "pmm_get_explain", map[string]any{"service_id": "svc-1", "queryid": "QID-AAA", "format": "traditional", "placeholders": []string{"a"}})
 		assert.False(t, isError)
 		assert.NotContains(t, text, "user42@example.com")
-		assert.True(t, strings.HasPrefix(text, "EXPLAIN (traditional, mysql shop-mysql):\n```\n{\n"), text)
+		assert.True(t, strings.HasPrefix(text, "EXPLAIN (traditional, mysql shop-mysql, schema shop):\n```\n{\n"), text)
 		body := unmarshalBody[actions_service.StartServiceActionBody](t, fake.requestsTo("/v1/actions:startServiceAction")[0])
 		require.NotNil(t, body.MysqlExplain)
 		assert.Equal(t, []string{"a"}, body.MysqlExplain.Placeholders)
@@ -546,10 +547,31 @@ func TestExplainTool(t *testing.T) {
 		assert.Equal(t, map[string]any{"code": "invalid_input", "retryable": false}, res.Meta["com.percona/error"])
 		text := textOf(t, res)
 		assertToolError(t, text, codeInvalidInput, "cannot explain this type of query\noperation insert is not supported for explain")
-		assert.Contains(t, text, "pmm-agent explains MongoDB queries, updates, removes and getMores, and the find, findAndModify, update, "+
+		assert.Contains(t, text, "pmm-agent explains MongoDB queries, updates, removes and getMores, and the find, update, "+
 			"aggregate, count, distinct, mapReduce, group and getMore commands; it refuses inserts, drops and other commands. "+
 			"Pick another query from pmm_top_queries")
 		assert.NotContains(t, text, "read operations only")
+	})
+
+	// pmm-agent refuses a findAndModify that removes, and MongoDB one that updates.
+	t.Run("MongoDBFindAndModify", func(t *testing.T) {
+		t.Parallel()
+
+		for _, cause := range []string{
+			"command findAndModify is not supported for explain",
+			"(IDLUnknownField) BSON field 'update.findAndModify' is an unknown field.",
+		} {
+			fake, stub := newActionStub(t, 0)
+			mongoExplain(fake)
+			stub.errs = map[string]string{"explain-": "cannot explain this type of query\n" + cause}
+			session := connect(t, newQANService(t, fake, false))
+
+			res := callTool(t, session, "pmm_get_explain", map[string]any{"queryid": "QID-AAA"})
+			assert.True(t, res.IsError)
+			assert.Equal(t, map[string]any{"code": "invalid_input", "retryable": false}, res.Meta["com.percona/error"])
+			assert.Equal(t, "error: invalid_input\ncannot explain this type of query\n"+cause+"\npmm-agent can't explain findAndModify: "+
+				"run db.collection.explain().findAndModify() in mongosh, or pick another query from pmm_top_queries", textOf(t, res))
+		}
 	})
 
 	t.Run("MongoDBTrimmedExample", func(t *testing.T) {
@@ -767,7 +789,7 @@ func TestDetailFetchFails(t *testing.T) {
 		{"ExplainStoredPlanDetails", "pmm_get_explain", enginePostgreSQL, []string{metrics, example}, storedPlan, nil},
 		{"ExplainStoredPlanExample", "pmm_get_explain", enginePostgreSQL, []string{example}, storedPlan, nil},
 		// pmm-managed picks the MySQL statement itself.
-		{"ExplainMySQLExample", "pmm_get_explain", engineMySQL, []string{example}, "EXPLAIN (json, mysql shop-mysql):\n", []actions_service.StartServiceActionBody{mysqlExplain}},
+		{"ExplainMySQLExample", "pmm_get_explain", engineMySQL, []string{example}, "EXPLAIN (json, mysql shop-mysql, schema shop):\n", []actions_service.StartServiceActionBody{mysqlExplain}},
 		// A failed metrics call can drop the database the MySQL EXPLAIN runs in.
 		{"ExplainMySQLMetrics", "pmm_get_explain", engineMySQL, []string{metrics}, unavailable, nil},
 		// A failed example call is not an absent example.
@@ -1018,6 +1040,34 @@ func TestSchemaTool(t *testing.T) {
 		assert.Len(t, ddlTables(t, stub.starts, "svc-2", "shop_pg"), 10)
 	})
 
+	// pg_stat_monitor puts a * after the name of a view, which the database doesn't know it by.
+	t.Run("PostgreSQLView", func(t *testing.T) {
+		t.Parallel()
+
+		fake, stub := newActionStub(t, 0)
+		postgresQuery(fake)
+		fake.routes["POST /v1/qan/query:getExample"] = fixture{body: []byte(`{"query_examples":[{"example":"SELECT id FROM v_orders",` +
+			`"service_id":"svc-2","service_type":"postgresql","tables":["public.v_orders*","public.orders","public.v_orders"]}]}`)}
+		session := connect(t, newQANService(t, fake, true))
+
+		got := structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{"queryid": "QID-AAA"}))
+		assert.Equal(t, []tableResult{
+			{Database: "shop_pg", Name: "public.v_orders", Definition: "CREATE TABLE `public.v_orders` (`id` int)"},
+			{Database: "shop_pg", Name: "public.orders", Definition: "CREATE TABLE `public.orders` (`id` int)"},
+		}, got.Tables, "once each")
+		assert.ElementsMatch(t, []string{"public.v_orders", "public.orders"}, ddlTables(t, stub.starts, "svc-2", "shop_pg"))
+
+		// pmm_query_detail shows the name with its *.
+		fake, stub = newActionStub(t, 0)
+		session = connect(t, newQANService(t, fake, true))
+		got = structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{
+			"service_id": "svc-2", "database": "shop_pg", "tables": []string{"public.v_orders*"},
+		}))
+		require.Len(t, got.Tables, 1)
+		assert.Equal(t, "public.v_orders", got.Tables[0].Name)
+		assert.Equal(t, []string{"public.v_orders"}, ddlTables(t, stub.starts, "svc-2", "shop_pg"))
+	})
+
 	t.Run("PostgreSQLWithoutTables", func(t *testing.T) {
 		t.Parallel()
 
@@ -1071,6 +1121,67 @@ func TestSchemaTool(t *testing.T) {
 		require.Len(t, reports, 1)
 		body := unmarshalBody[qan_service.GetReportBody](t, reports[0])
 		assert.Equal(t, from, time.Time(body.PeriodStartFrom).UTC(), "the resolver searched the window passed")
+	})
+
+	// MariaDB's plan names the tables by alias and carries no Note 1003.
+	t.Run("MariaDBByQueryID", func(t *testing.T) {
+		t.Parallel()
+
+		statement := strings.TrimSpace(string(readFixture(t, "explain/derived-table.sql")))
+		fake, stub := newActionStub(t, 0)
+		stub.explain = explainOutput(t, readFixture(t, "explain/mariadb/mariadb-11.4-derived-table.json"), statement)
+		session := connect(t, newQANService(t, fake, false))
+
+		got := structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{"queryid": "QID-AAA"}))
+		assert.Equal(t, []tableResult{
+			{Database: "shop", Name: "customers", Definition: "CREATE TABLE `customers` (`id` int)"},
+			{Database: "shop", Name: "orders", Definition: "CREATE TABLE `orders` (`id` int)"},
+		}, got.Tables)
+		assert.Equal(t, []string{"<derived2>"}, got.Unresolved)
+	})
+
+	// With the sql_mode ANSI_QUOTES, MySQL writes the names of Note 1003 in double quotes.
+	t.Run("MySQLWithANSIQuotes", func(t *testing.T) {
+		t.Parallel()
+
+		plan := strings.ReplaceAll(string(readFixture(t, "explain/mysql-8.0-join-aliases.json")), "`", `\"`)
+		require.Contains(t, plan, `from \"shop\".\"orders\" \"o\" join`)
+		fake, stub := newActionStub(t, 0)
+		stub.explain = explainOutput(t, []byte(plan), strings.TrimSpace(string(readFixture(t, "explain/join-aliases.sql"))))
+		session := connect(t, newQANService(t, fake, false))
+
+		got := structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{"queryid": "QID-AAA"}))
+		require.Len(t, got.Tables, 2)
+		assert.ElementsMatch(t, []string{"orders", "customers"}, []string{got.Tables[0].Name, got.Tables[1].Name})
+		assert.Empty(t, got.Unresolved)
+	})
+
+	// The plan of a query on a view shows the tables behind it, under the names the view gives them.
+	t.Run("MariaDBView", func(t *testing.T) {
+		t.Parallel()
+
+		fake, stub := newActionStub(t, 0)
+		stub.explain = explainOutput(t, []byte(`{"query_block":{"select_id":1,"nested_loop":[{"table":{"table_name":"o"}},{"table":{"table_name":"c"}}]},"warnings":null}`),
+			"SELECT id FROM v_orders WHERE id = 1")
+		session := connect(t, newQANService(t, fake, true))
+
+		got := structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{"queryid": "QID-AAA"}))
+		assert.Equal(t, []tableResult{{Database: "shop", Name: "v_orders", Definition: "CREATE TABLE `v_orders` (`id` int)"}}, got.Tables)
+		assert.Equal(t, []string{"o", "c"}, got.Unresolved)
+	})
+
+	t.Run("MySQLViewWithOlderAgent", func(t *testing.T) {
+		t.Parallel()
+
+		fake, stub := newActionStub(t, 0)
+		stub.errs = map[string]string{"ddl-v_orders": mysqlViewScanError}
+		session := connect(t, newQANService(t, fake, true))
+
+		res := callTool(t, session, "pmm_get_schema", map[string]any{"service_id": "svc-1", "database": "shop", "tables": []string{"v_orders"}})
+		assert.True(t, res.IsError)
+		assert.Equal(t, map[string]any{"code": "invalid_input", "retryable": false}, res.Meta["com.percona/error"])
+		assert.Equal(t, "error: invalid_input\nsql: expected 4 destination arguments in Scan, not 2: this is a view, and the pmm-agent of this "+
+			"service is too old to read a MySQL view's definition: upgrade PMM Client, or run SHOW CREATE VIEW in a database client", textOf(t, res))
 	})
 
 	t.Run("MySQLQueryRef", func(t *testing.T) {
@@ -2429,8 +2540,27 @@ func TestJoinedDatabaseNames(t *testing.T) {
 
 	t.Run("MySQLSeveral", func(t *testing.T) {
 		t.Parallel()
-		assert.Empty(t, explainDatabase(t, "shop, tenant2", map[string]any{"queryid": "QID-AAA"}), "pmm-agent switches to QAN's schema itself")
+		assert.Equal(t, "shop", explainDatabase(t, "shop, tenant2", map[string]any{"queryid": "QID-AAA"}), "the first by name")
 		assert.Equal(t, "tenant2", explainDatabase(t, "shop, tenant2", map[string]any{"queryid": "QID-AAA", "database": "tenant2"}))
+	})
+
+	t.Run("MySQLSeveralAreNamed", func(t *testing.T) {
+		t.Parallel()
+
+		fake, stub := newActionStub(t, 0)
+		stub.explain = customersExplain(t)
+		fake.routes["POST /v1/qan:getMetrics"] = metricsMetadata(t, "shop-mysql", "shop, tenant2, tenant3", "")
+		session := connect(t, newQANService(t, fake, true))
+
+		res := callTool(t, session, "pmm_get_explain", map[string]any{"queryid": "QID-AAA"})
+		got := structured[explainResult](t, res)
+		assert.Equal(t, "shop", got.Database)
+		assert.Equal(t, livePlanNote+" The EXPLAIN ran in schema shop; QAN also recorded the query in tenant2, tenant3; pass database to explain it there.", got.Note)
+		assert.Contains(t, textOf(t, res), got.Note)
+
+		got = structured[explainResult](t, callTool(t, session, "pmm_get_explain", map[string]any{"queryid": "QID-AAA", "database": "tenant2"}))
+		assert.Equal(t, "tenant2", got.Database)
+		assert.Equal(t, livePlanNote, got.Note, "the call chose the schema")
 	})
 
 	t.Run("MySQLSeveralTables", func(t *testing.T) {
@@ -2439,11 +2569,12 @@ func TestJoinedDatabaseNames(t *testing.T) {
 		fake, stub := newActionStub(t, 0)
 		stub.explain = explainOutput(t, readFixture(t, "explain/mysql-8.0-join-aliases.json"), "SELECT 1")
 		fake.routes["POST /v1/qan:getMetrics"] = metricsMetadata(t, "shop-mysql", "shop, tenant2", "")
-		text, isError := callText(t, connect(t, newQANService(t, fake, true)), "pmm_get_schema", map[string]any{"queryid": "QID-AAA"})
-		require.False(t, isError, text)
+		got := structured[schemaResult](t, callTool(t, connect(t, newQANService(t, fake, true)), "pmm_get_schema", map[string]any{"queryid": "QID-AAA"}))
 		require.NotEmpty(t, stub.starts)
 		require.NotNil(t, stub.starts[0].MysqlExplainJSON)
-		assert.Empty(t, stub.starts[0].MysqlExplainJSON.Database)
+		assert.Equal(t, "shop", stub.starts[0].MysqlExplainJSON.Database)
+		assert.Equal(t, liveTablesNote+" The EXPLAIN ran in schema shop; QAN also recorded the query in tenant2; "+
+			"pass service_id, database and tables to read its tables there.", got.Note)
 	})
 
 	t.Run("PostgreSQLEmptyAndOne", func(t *testing.T) {
@@ -2493,7 +2624,7 @@ func TestExplainDatabaseDescription(t *testing.T) {
 		} `json:"properties"`
 	}
 	require.NoError(t, json.Unmarshal(mustJSON(t, tool.InputSchema), &schema))
-	assert.Equal(t, "MySQL: database (schema) to run the EXPLAIN in; default the one QAN recorded for the query",
+	assert.Equal(t, "MySQL: schema to run the EXPLAIN in; default the one QAN recorded, of several the first by name",
 		schema.Properties["database"].Description)
 }
 

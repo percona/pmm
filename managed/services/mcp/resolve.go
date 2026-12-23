@@ -59,9 +59,10 @@ type queryRefInput struct {
 type resolvedQuery struct {
 	Service serviceInfo
 	Ref     queryRef
-	// Database is the one database or schema QAN recorded for the query, empty when it recorded none or several.
+	// Database is the database or schema QAN recorded for the query, empty when it recorded none. When it recorded
+	// several, it is the first by name for MySQL, whose EXPLAIN runs in one of them, and empty for the other engines.
 	Database string
-	// Databases are the distinct databases or schemas QAN recorded for the query.
+	// Databases are the distinct databases or schemas QAN recorded for the query, sorted.
 	Databases []string
 	Tables    []string
 	// Example is the stored statement as QAN holds it, empty when QAN has none for this service.
@@ -208,7 +209,7 @@ func (s *Service) resolveQuery(ctx context.Context, auth callerAuth, ref queryRe
 	default:
 		out.Databases = metadataValues(database)
 	}
-	if len(out.Databases) == 1 {
+	if len(out.Databases) == 1 || svc.Engine == engineMySQL && len(out.Databases) > 1 {
 		out.Database = out.Databases[0]
 	}
 	return out, nil

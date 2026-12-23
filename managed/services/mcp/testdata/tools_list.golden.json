@@ -381,7 +381,7 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "MySQL: database (schema) to run the EXPLAIN in; default the one QAN recorded for the query",
+          "description": "MySQL: schema to run the EXPLAIN in; default the one QAN recorded, of several the first by name",
           "type": "string"
         },
         "format": {
@@ -459,6 +459,10 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "database": {
+          "description": "Untrusted. MySQL: schema the EXPLAIN ran in; left out when neither the call nor QAN named one.",
+          "type": "string"
+        },
         "engine": {
           "description": "Engine: mysql, postgresql or mongodb.",
           "type": "string"
@@ -472,7 +476,7 @@
           "type": "boolean"
         },
         "note": {
-          "description": "Set for a live plan, chosen now, and for a stored plan, which can come from outside the window.",
+          "description": "Live plan: chosen now. Stored plan: can be from outside the window. Names a query's other schemas.",
           "type": "string"
         },
         "plan": {
@@ -656,7 +660,7 @@
           ]
         },
         "note": {
-          "description": "Set when the tables come from a live plan: what the database would choose now, not during the window.",
+          "description": "Set when the tables come from a live plan, which is chosen now; names the query's other schemas.",
           "type": "string"
         },
         "partial": {

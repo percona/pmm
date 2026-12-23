@@ -155,7 +155,7 @@ func TestUntrustedFieldsMarked(t *testing.T) {
 			"service_name", "version", "database", "schema", "fingerprint", "example", "tables",
 			"metrics_error.message", "example_error.message",
 		},
-		"pmm_get_explain": {"service_name", "plan"},
+		"pmm_get_explain": {"service_name", "database", "plan"},
 		"pmm_get_schema": {
 			"tables[].database", "tables[].name", "tables[].definition", "tables[].indexes",
 			"tables[].definition_error.message", "tables[].indexes_error.message", "unresolved", "not_fetched",

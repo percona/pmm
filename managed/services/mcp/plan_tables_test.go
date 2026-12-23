@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -93,6 +94,45 @@ func TestPlanTablesFixtures(t *testing.T) {
 			require.NoError(t, err)
 			resolved, unresolved := resolveTables(tables, aliasMap(plan), "shop")
 			assert.ElementsMatch(t, want.resolved, refStrings(resolved))
+			assert.ElementsMatch(t, want.unresolved, unresolved)
+		})
+	}
+}
+
+// TestStatementTablesMariaDBFixtures reads the tables of MariaDB's plans, which name them by alias, without a schema or
+// Note 1003, from the statement of each.
+func TestStatementTablesMariaDBFixtures(t *testing.T) {
+	t.Parallel()
+
+	files, err := filepath.Glob("testdata/explain/mariadb/*.json")
+	require.NoError(t, err)
+	require.Len(t, files, len(fixtureExpectations))
+
+	for _, file := range files {
+		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(file), "mariadb-11.4-"), ".json")
+		want, ok := fixtureExpectations[name]
+		require.True(t, ok, "no expectation for case %s", name)
+		if len(want.unresolved) > 0 && name != "union" {
+			want.unresolved = []string{"<derived2>"}
+		}
+		if name == "scalar-subquery-literal" {
+			// The plan leaves customers out; the statement names it.
+			want.resolved = []string{"shop.orders", "shop.customers"}
+		}
+
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			plan, err := os.ReadFile(file)
+			require.NoError(t, err)
+			statement, err := os.ReadFile(filepath.Join("testdata", "explain", name+".sql"))
+			require.NoError(t, err)
+			assert.Empty(t, aliasMap(plan))
+			tables, err := planTables(plan)
+			require.NoError(t, err)
+			aliases := statementTables(string(statement))
+			resolved, unresolved := resolveTables(tables, aliases, "shop")
+			assert.ElementsMatch(t, want.resolved, refStrings(addStatementTables(resolved, aliases, "shop")))
 			assert.ElementsMatch(t, want.unresolved, unresolved)
 		})
 	}
@@ -363,6 +403,44 @@ func TestAliasMap(t *testing.T) {
 			t.Parallel()
 
 			assert.Equal(t, tc.want, aliasMap(tc.plan))
+		})
+	}
+}
+
+// TestStatementTables reads statements as applications write them, with unquoted names, AS and comma lists.
+func TestStatementTables(t *testing.T) {
+	t.Parallel()
+
+	o, c := tableRef{name: "orders"}, tableRef{name: "customers"}
+	for _, tc := range []struct {
+		name      string
+		statement string
+		want      map[string]tableRef
+	}{
+		{"no alias", "SELECT id FROM orders WHERE id = 1", map[string]tableRef{"orders": o}},
+		{"aliases", "SELECT 1 FROM orders o JOIN shop.customers AS c ON c.id = o.cid", map[string]tableRef{"o": o, "c": {database: "shop", name: "customers"}}},
+		{"left join", "SELECT 1 FROM orders LEFT JOIN customers USING (id)", map[string]tableRef{"orders": o, "customers": c}},
+		{"comma list", "SELECT o.a, c.b FROM orders o, customers c WHERE o.cid = c.id ORDER BY o.a, c.b", map[string]tableRef{"o": o, "c": c}},
+		{"parenthesized list", "SELECT 1 FROM (orders o, customers c)", map[string]tableRef{"o": o, "c": c}},
+		{"list with a derived table", "SELECT 1 FROM (SELECT id, cid FROM orders) d, customers", map[string]tableRef{"orders": o, "customers": c}},
+		{"index hint", "SELECT 1 FROM orders FORCE INDEX (a, b), customers c", map[string]tableRef{"orders": o, "c": c}},
+		{"function arguments", "SELECT 1 FROM orders o WHERE COALESCE(o.a, o.b) IN (o.c, o.d)", map[string]tableRef{"o": o}},
+		{"option of a select", "SELECT STRAIGHT_JOIN o.id FROM orders o", map[string]tableRef{"o": o}},
+		{"straight join", "SELECT 1 FROM orders STRAIGHT_JOIN customers", map[string]tableRef{"orders": o, "customers": c}},
+		{"union", "SELECT 1 FROM orders UNION ALL SELECT 2 FROM customers LIMIT 1", map[string]tableRef{"orders": o, "customers": c}},
+		{"delete", "DELETE FROM orders WHERE id = 1", map[string]tableRef{"orders": o}},
+		{"update list", "UPDATE orders o, customers c SET o.a = 1, c.b = 2 WHERE o.cid = c.id", map[string]tableRef{"o": o, "c": c}},
+		{"insert with columns", "INSERT INTO orders (id, a) SELECT id, a FROM customers", map[string]tableRef{"orders": o, "customers": c}},
+		{"dual", "SELECT 1 FROM DUAL", map[string]tableRef{}},
+		{"table function", "SELECT 1 FROM orders o, JSON_TABLE(o.doc, '$[*]' COLUMNS (id INT PATH '$')) j", map[string]tableRef{"o": o}},
+		{"double-quoted string", `SELECT 1 FROM orders WHERE a = "x" AND b = 'from customers'`, map[string]tableRef{"orders": o}},
+		{"names in ANSI quotes", `SELECT 1 FROM "orders" JOIN customers`, map[string]tableRef{"customers": c}},
+		{"empty", "", map[string]tableRef{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tc.want, statementTables(tc.statement))
 		})
 	}
 }
