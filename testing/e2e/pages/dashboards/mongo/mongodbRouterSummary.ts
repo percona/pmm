@@ -3,6 +3,12 @@ import DashboardInterface from '@interfaces/dashboard';
 
 export default class MongodbRouterSummaryDashboard implements DashboardInterface {
   url = 'graph/d/mongodb-router-summary/mongodb-router-summary';
+  diskIo = {
+    iops: 'Disk IOPS',
+    read: (nodeName: string) => `${nodeName} Read`,
+    utilization: 'Disk IO Utilization',
+    write: (nodeName: string) => `${nodeName} Write`,
+  };
   metrics: GrafanaPanel[] = [
     { name: 'Routers', type: 'polyStat' },
     { name: 'CPU Usage', type: 'gauge' },

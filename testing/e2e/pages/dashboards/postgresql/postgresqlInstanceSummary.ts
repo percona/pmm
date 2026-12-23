@@ -3,6 +3,7 @@ import DashboardInterface from '@interfaces/dashboard';
 
 export default class PostgresqlInstanceSummary implements DashboardInterface {
   url = 'graph/d/postgresql-instance-summary/postgresql-instance-summary';
+  diskLatency = { name: 'Disk IO Latency', read: 'Read Latency', write: 'Write Latency' };
   metrics: GrafanaPanel[] = [
     { name: 'Service', type: 'text' },
     { name: 'Connections', type: 'text' },

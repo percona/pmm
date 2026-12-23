@@ -4,6 +4,10 @@ import { GetService } from '@interfaces/inventory';
 
 export default class NodeSummaryDashboard implements DashboardInterface {
   url = 'graph/d/node-instance-summary/node-summary';
+  diskIo = {
+    latency: { name: 'Disk IO Latency', read: 'Read Latency', write: 'Write Latency' },
+    load: { name: 'Disk IO Load', read: 'Read Load', total: 'Total', write: 'Write Load' },
+  };
   diskOperations = { panelName: 'Disk Operations', read: 'Read', write: 'Write' };
   diskPanels = ['Disk Operations', 'Disk IO Latency', 'Disk IO Utilization', 'Disk IO Load'];
   diskSpace = 'Disk Space';
