@@ -353,7 +353,7 @@ func (r *stepRaise) note(step time.Duration) string {
 // startMetricsRequests takes a metric-call slot for the caller and finds the Metrics datasource, returning its UID and
 // the slot's release.
 func (s *Service) startMetricsRequests(ctx context.Context, auth callerAuth) (string, func(), error) {
-	release, err := s.startMetricCall(auth)
+	release, err := s.startMetricCall(ctx, auth)
 	if err != nil {
 		return "", nil, err
 	}

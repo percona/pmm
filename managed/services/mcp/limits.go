@@ -36,9 +36,9 @@ const (
 	maxLiveCallsPerReplica = 8
 	// Live-inspection calls one service may have in flight on a replica.
 	maxLiveCallsPerService = 1
-	// How long a live-inspection call waits for its lookup's metric-call slot, and then for its service's and its caller's
-	// slot, before it answers rate_limited.
-	liveServiceWait = 10 * time.Second
+	// How long a call waits for a metric-call slot, and a live-inspection call then for its service's and its caller's slot,
+	// before it answers rate_limited.
+	slotWait = 10 * time.Second
 	// Metric and QAN calls one caller may have in flight.
 	maxMetricCallsPerCaller = 4
 	// Metric and QAN calls one pmm-managed replica may have in flight.
@@ -48,7 +48,7 @@ const (
 	liveCallsPerMinute = 10
 	// Live-inspection calls one caller may start at once: the plan and the tables of each query of a default
 	// pmm_top_queries page. A database still runs one at a time (maxLiveCallsPerService), so a larger burst never adds to
-	// what runs there at once, and calls on a slow one can still be refused after liveServiceWait.
+	// what runs there at once, and calls on a slow one can still be refused after slotWait.
 	liveCallsBurst = 2 * defaultLimit
 	// Metric calls per minute one caller may start, and how many it may start at once.
 	metricCallsPerMinute = 60
@@ -94,17 +94,8 @@ func (l *limiter) refusal(hit limitHit) error {
 	return nil
 }
 
-// acquire takes a slot for key. It returns a release function and limitNone, or nil
-// and the cap that refused the call; the per-caller cap is checked first.
-func (l *limiter) acquire(key string) (func(), limitHit) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	return l.acquireLocked(key)
-}
-
-// acquireWait is acquire, but while the per-caller cap refuses the call it waits for a release,
-// for at most wait or until ctx is done; the per-replica cap still refuses at once.
+// acquireWait takes a slot for key, waiting for one for at most wait or until ctx is done. It returns a release function
+// and limitNone, or nil and the cap that refused the call last.
 func (l *limiter) acquireWait(ctx context.Context, key string, wait time.Duration) (func(), limitHit, error) {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
@@ -113,20 +104,21 @@ func (l *limiter) acquireWait(ctx context.Context, key string, wait time.Duratio
 		release, hit := l.acquireLocked(key)
 		released := l.released
 		l.mu.Unlock()
-		if hit != limitPerCaller {
-			return release, hit, nil
+		if hit == limitNone {
+			return release, limitNone, nil
 		}
 
 		select {
 		case <-released:
 		case <-timer.C:
-			return nil, limitPerCaller, nil
+			return nil, hit, nil
 		case <-ctx.Done():
-			return nil, limitPerCaller, ctx.Err()
+			return nil, hit, ctx.Err()
 		}
 	}
 }
 
+// acquireLocked takes a slot for key, or returns nil and the cap that refuses it.
 func (l *limiter) acquireLocked(key string) (func(), limitHit) {
 	hit := l.hitLocked(key)
 	if hit != limitNone {
@@ -276,7 +268,7 @@ func hashKey(s string) string {
 }
 
 // startLive starts a live-inspection call on a service: it takes the service's slot and a caller and a replica slot,
-// waiting up to liveServiceWait for the first two, and then a token without waiting. When one refuses, it keeps none of
+// waiting up to slotWait for the first two, and then a token without waiting. When one refuses, it keeps none of
 // them and answers rate_limited.
 func (s *Service) startLive(ctx context.Context, a callerAuth, serviceID string) (func(), error) {
 	release, err := s.waitForLiveSlots(ctx, a, serviceID)
@@ -292,11 +284,11 @@ func (s *Service) startLive(ctx context.Context, a callerAuth, serviceID string)
 }
 
 // waitForLiveSlots takes the live-inspection slots of a service and of the caller together. AI clients send calls on one
-// and on several services at once, so it waits up to liveServiceWait while either is taken, holding neither: a call that
+// and on several services at once, so it waits up to slotWait while either is taken, holding neither: a call that
 // waits keeps no other caller off the service. The per-replica cap refuses at once, and a deadline that passes meanwhile
 // answers rate_limited too.
 func (s *Service) waitForLiveSlots(ctx context.Context, a callerAuth, serviceID string) (func(), error) {
-	timer := time.NewTimer(s.liveServiceWait)
+	timer := time.NewTimer(s.slotWait)
 	defer timer.Stop()
 	for {
 		release, busy, hit := s.tryLiveSlots(a.key, serviceID)
@@ -313,7 +305,7 @@ func (s *Service) waitForLiveSlots(ctx context.Context, a callerAuth, serviceID 
 		case <-timer.C:
 			if onService {
 				return nil, newToolError(codeRateLimited,
-					"a live-inspection call on this service is still in flight after %s; retry when it finishes", s.liveServiceWait)
+					"a live-inspection call on this service is still in flight after %s; retry when it finishes", s.slotWait)
 			}
 			return nil, busy.limiter.refusal(hit)
 		case <-ctx.Done():
@@ -376,31 +368,28 @@ func (s *Service) lockLive() func() {
 	}
 }
 
-// startLiveLookup takes the metric-call slot of a live-inspection tool's lookup. AI clients send several of these calls at
-// once, more than a caller's slots, so it waits up to liveServiceWait for one, where the metric tools are refused at once.
-func (s *Service) startLiveLookup(ctx context.Context, a callerAuth) (func(), error) {
-	release, hit, err := s.metrics.acquireWait(ctx, a.key, s.liveServiceWait)
-	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+// startMetricCall takes a metric slot for the caller, as startMetrics does, and then a metric token without waiting, so that
+// a call without a slot takes no token. When either refuses, it keeps neither and answers rate_limited.
+func (s *Service) startMetricCall(ctx context.Context, a callerAuth) (func(), error) {
+	release, err := s.startMetrics(ctx, a)
+	if err != nil {
 		return nil, err
 	}
-	if hit != limitNone {
-		return nil, s.metrics.refusal(hit)
+	err = s.takeToken(s.metricRate, a)
+	if err != nil {
+		release()
+		return nil, err
 	}
 	return release, nil
 }
 
-// startMetricCall takes a metric token and then a metric slot for the caller, or answers rate_limited.
-func (s *Service) startMetricCall(a callerAuth) (func(), error) {
-	err := s.takeToken(s.metricRate, a)
-	if err != nil {
+// startMetrics takes a metric-call slot for the caller. AI clients send more calls at once than a caller has slots, so it
+// waits up to slotWait for one, and answers rate_limited when none is free by then or by the deadline of ctx.
+func (s *Service) startMetrics(ctx context.Context, a callerAuth) (func(), error) {
+	release, hit, err := s.metrics.acquireWait(ctx, a.key, s.slotWait)
+	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		return nil, err
 	}
-	return s.startMetrics(a)
-}
-
-// startMetrics takes a metric-call slot for the caller, or answers rate_limited.
-func (s *Service) startMetrics(a callerAuth) (func(), error) {
-	release, hit := s.metrics.acquire(a.key)
 	if hit != limitNone {
 		return nil, s.metrics.refusal(hit)
 	}

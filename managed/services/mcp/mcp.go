@@ -93,13 +93,13 @@ type Service struct {
 	now           func() time.Time
 	live          *limiter
 	liveByService *limiter
-	// liveServiceWait is how long a live-inspection call waits for its lookup's metric-call slot, and then for its
-	// service's and its caller's slot.
-	liveServiceWait time.Duration
-	metrics         *limiter
-	liveRate        *rateLimiter
-	metricRate      *rateLimiter
-	callMetrics     *callMetrics
+	// slotWait is how long a call waits for a metric-call slot, and a live-inspection call then for its service's and its
+	// caller's slot.
+	slotWait    time.Duration
+	metrics     *limiter
+	liveRate    *rateLimiter
+	metricRate  *rateLimiter
+	callMetrics *callMetrics
 
 	// warnPeer logs the first non-loopback rejection at the default level.
 	warnPeer sync.Once
@@ -143,20 +143,20 @@ func isLoopbackPeer(remoteAddr string) bool {
 // New creates a new MCP service.
 func New(params Params) (*Service, error) {
 	s := &Service{
-		l:               logrus.WithField("component", "mcp"),
-		enabled:         params.Enabled,
-		api:             params.API,
-		rawSQL:          params.RawSQL,
-		actionTimeout:   cmp.Or(params.ActionTimeout, DefaultActionTimeout),
-		publicAddress:   params.PublicAddress,
-		now:             time.Now,
-		live:            newLimiter("live-inspection", maxLiveCallsPerCaller, maxLiveCallsPerReplica),
-		liveByService:   newLimiter("live-inspection", maxLiveCallsPerService, maxLiveCallsPerReplica),
-		liveServiceWait: liveServiceWait,
-		metrics:         newLimiter("metric", maxMetricCallsPerCaller, maxMetricCallsPerReplica),
-		liveRate:        newRateLimiter(liveCallsPerMinute, liveCallsBurst),
-		metricRate:      newRateLimiter(metricCallsPerMinute, metricCallsBurst),
-		callMetrics:     newCallMetrics(),
+		l:             logrus.WithField("component", "mcp"),
+		enabled:       params.Enabled,
+		api:           params.API,
+		rawSQL:        params.RawSQL,
+		actionTimeout: cmp.Or(params.ActionTimeout, DefaultActionTimeout),
+		publicAddress: params.PublicAddress,
+		now:           time.Now,
+		live:          newLimiter("live-inspection", maxLiveCallsPerCaller, maxLiveCallsPerReplica),
+		liveByService: newLimiter("live-inspection", maxLiveCallsPerService, maxLiveCallsPerReplica),
+		slotWait:      slotWait,
+		metrics:       newLimiter("metric", maxMetricCallsPerCaller, maxMetricCallsPerReplica),
+		liveRate:      newRateLimiter(liveCallsPerMinute, liveCallsBurst),
+		metricRate:    newRateLimiter(metricCallsPerMinute, metricCallsBurst),
+		callMetrics:   newCallMetrics(),
 	}
 	// The endpoint defaults to off when the caller supplies no callback, so a
 	// wiring mistake cannot expose it. This matches models.MCPEnabledDefault.

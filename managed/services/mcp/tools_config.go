@@ -139,7 +139,7 @@ func (s *Service) config(ctx context.Context, req *mcp.CallToolRequest, in confi
 	// UTC in whole seconds, so that the text and the structured at read the same.
 	at = at.UTC().Truncate(time.Second)
 	auth := callerAuthFromHeader(req.Extra.Header)
-	release, err := s.startMetricCall(auth)
+	release, err := s.startMetricCall(ctx, auth)
 	if err != nil {
 		return configResult{}, err
 	}

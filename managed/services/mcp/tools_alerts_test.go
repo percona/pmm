@@ -641,6 +641,7 @@ func TestAlertsTool(t *testing.T) {
 
 		fake := newFakePMM(t, alertsRoutes())
 		s := newQANService(t, fake, false)
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 		key := keyOf(callerAuth{authorization: testToken})
 

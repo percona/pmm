@@ -326,6 +326,7 @@ func TestQueryMetricsTool(t *testing.T) {
 
 		fake := newFakePMM(t, metricsRoutes(nil))
 		s := newQANService(t, fake, false)
+		s.slotWait = 50 * time.Millisecond
 		args := map[string]any{"query": questions}
 		key := keyOf(callerAuth{authorization: testToken})
 
@@ -1372,6 +1373,7 @@ func TestListMetricsTool(t *testing.T) {
 
 		fake := newFakePMM(t, listRoutes(nil))
 		s := newQANService(t, fake, false)
+		s.slotWait = 50 * time.Millisecond
 		key := keyOf(callerAuth{authorization: testToken})
 		releases := make([]func(), 0, maxMetricCallsPerCaller)
 		for range maxMetricCallsPerCaller - 1 {

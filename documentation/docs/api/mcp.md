@@ -303,7 +303,7 @@ A failed tool call returns `isError: true` with a text of the form `error: <code
 
 Every error result also carries `_meta["com.percona/error"]` with the `code` and a `retryable` flag, and has no `structuredContent`. A client can act on the flag without parsing the text. These codes are retryable, because the same call can succeed later: `timeout`, `agent_unreachable`, `pmm_unavailable` and `rate_limited`. The others (`not_found`, `invalid_input`, `unauthorized`, `no_query_source`, `insufficient_privileges`) are not: change the request or the setup first.
 
-`rate_limited`: a call was refused by a limit on how many calls a caller or a replica takes. The limits are listed under [Rate limits](#rate-limits). A refusal for call rate carries `retry_after` in `_meta`. A refusal for calls in flight doesn't: retry when one finishes. The message doesn't name a service.
+`rate_limited`: a call was refused by a limit on how many calls a caller or a replica takes. The limits are listed under [Rate limits](#rate-limits). A refusal for call rate carries `retry_after` in `_meta`. A refusal for calls in flight comes after the call waited up to 10 seconds, except at the live-inspection limit per replica, and has no `retry_after`: retry when a call finishes. The message doesn't name a service.
 
 A model-written metrics query that breaks a budget is `invalid_input`, and the message says which budget and how to fit it. See [Metrics tools](#metrics-tools).
 
@@ -475,7 +475,14 @@ A call of `pmm_query_metrics`, `pmm_list_metrics` or `pmm_service_health` counts
 
 MCP has no fleet size of its own. PMM's [hardware sizing](../install-pmm/plan-pmm-installation/hardware_and_system.md) applies. This is the setup that MCP was load-tested on, not a limit: a server with 4 CPU cores and 8 GB of memory that monitored 53 MySQL services. Five clients called the metric tools at the caps for 10 minutes, once with about 2 days of data and once with about 6. In both runs no alert-rule evaluation failed and no PMM Server component restarted. The p95 of a dashboard query went from 47 ms to 170 ms with 2 days of data and from 50 ms to 167 ms with 6. VictoriaMetrics' CPU peaked at 2.3 and 2.9 cores, and the p95 of an answered metric call rose from 2.9 s to 6.7 s. The load test ran no live-inspection calls.
 
-A call refused for its rate is `rate_limited` and says in the message how many seconds to wait. `_meta["com.percona/error"]` carries the wait as `retry_after`, in whole seconds, at least 1. A call refused for the calls in flight is `rate_limited` without `retry_after`. AI clients often send several `pmm_get_explain` and `pmm_get_schema` calls together, so the lookup of such a call waits up to 10 seconds for one of the caller's slots instead of being refused at once. A live-inspection call also waits up to 10 seconds while its service has a call in flight, or its caller has two. It is `rate_limited` if no slot is free by then, or if `PMM_MCP_ACTION_TIMEOUT` ends first. While it waits, it holds no live-inspection slot, so it keeps no other caller off the service, and it has taken no live-inspection token. A call over the limit per replica is refused at once. A live-inspection call refused for the calls in flight takes no live-inspection token.
+AI clients often send many calls together, more than the limits on calls in flight. Such a call waits instead of being refused at once:
+
+- **Metric and Query Analytics calls**, and the lookups of `pmm_get_explain` and `pmm_get_schema`, wait up to 10 seconds for a slot, both at the limit per caller and at the limit per replica.
+- **Live-inspection calls** then wait up to another 10 seconds while their service has a call in flight, or their caller has two. While such a call waits, it holds no live-inspection slot, so it keeps no other caller off the service. A live-inspection call over the limit per replica is refused at once.
+
+A call is `rate_limited`, without `retry_after`, if no slot is free by then. For `pmm_get_explain` and `pmm_get_schema`, that is also the case if `PMM_MCP_ACTION_TIMEOUT` ends first.
+
+The call rate is checked once a call has its slot, so a call refused for the calls in flight doesn't count towards the rate. A call over the rate doesn't wait for it: it is `rate_limited` and says in the message how many seconds to wait. `_meta["com.percona/error"]` carries the wait as `retry_after`, in whole seconds, at least 1.
 
 ### QAN window
 

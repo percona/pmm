@@ -225,7 +225,7 @@ func (s *Service) topQueries(ctx context.Context, req *mcp.CallToolRequest, in t
 		return topQueriesResult{}, err
 	}
 	auth := callerAuthFromHeader(req.Extra.Header)
-	release, err := s.startMetrics(auth)
+	release, err := s.startMetrics(ctx, auth)
 	if err != nil {
 		return topQueriesResult{}, err
 	}
@@ -675,7 +675,7 @@ func (s *Service) queryDetail(ctx context.Context, req *mcp.CallToolRequest, in 
 		return queryDetailResult{}, err
 	}
 	auth := callerAuthFromHeader(req.Extra.Header)
-	release, err := s.startMetrics(auth)
+	release, err := s.startMetrics(ctx, auth)
 	if err != nil {
 		return queryDetailResult{}, err
 	}

@@ -16,11 +16,13 @@
 package mcp
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -423,6 +425,7 @@ func TestQANCallsShareMetricSlots(t *testing.T) {
 
 		fake := newFakePMM(t, qanRoutes())
 		s := newQANService(t, fake, true)
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 		rels := make([]func(), 0, maxMetricCallsPerCaller)
 		for range maxMetricCallsPerCaller {
@@ -455,6 +458,7 @@ func TestQANCallsShareMetricSlots(t *testing.T) {
 
 		fake := newFakePMM(t, qanRoutes())
 		s := newQANService(t, fake, true)
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 		for i := range maxMetricCallsPerReplica {
 			rel, hit := s.metrics.acquire("other-" + strconv.Itoa(i))
@@ -525,7 +529,7 @@ func TestLiveLookupSharesMetricCaps(t *testing.T) {
 
 		fake := newFakePMM(t, qanRoutes())
 		s := newQANService(t, fake, true)
-		s.liveServiceWait = 50 * time.Millisecond
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 		for range maxMetricCallsPerCaller {
 			rel, hit := s.metrics.acquire(key)
@@ -622,6 +626,7 @@ func TestInventoryAndConfigShareMetricCaps(t *testing.T) {
 
 	fake := newFakePMM(t, withRoutes(inventoryRoutes(), map[string]fixture{vmQuery + " ?mysql_global_variables_": {file: "vm_variables.json"}}))
 	s := newQANService(t, fake, true)
+	s.slotWait = 50 * time.Millisecond
 	session := connect(t, s)
 
 	for name, a := range map[string]map[string]any{
@@ -661,6 +666,155 @@ func TestInventoryAndConfigShareMetricCaps(t *testing.T) {
 	s.metricRate.mu.Lock()
 	assert.Len(t, s.metricRate.buckets, 1, "the calls took metric tokens")
 	s.metricRate.mu.Unlock()
+}
+
+// TestMetricCallsWaitForASlot pins that a metric or QAN call over a cap on the calls in flight waits for a slot, and takes
+// its metric token only once it has one.
+func TestMetricCallsWaitForASlot(t *testing.T) {
+	t.Parallel()
+
+	key := keyOf(callerAuth{authorization: testToken})
+	other := http.Header{"Authorization": {"Bearer glsa_other_token"}}
+	healthArgs := map[string]any{"service_id": "svc-1"}
+	takeAll := func(t *testing.T, s *Service, keys ...string) func() {
+		t.Helper()
+
+		rels := make([]func(), 0, len(keys))
+		for _, k := range keys {
+			rel, hit := s.metrics.acquire(k)
+			require.Equal(t, limitNone, hit)
+			rels = append(rels, rel)
+		}
+		releaseAll := func() {
+			for _, rel := range rels {
+				rel()
+			}
+		}
+		t.Cleanup(releaseAll)
+		return releaseAll
+	}
+	callerSlots := slices.Repeat([]string{key}, maxMetricCallsPerCaller)
+	replicaSlots := make([]string, maxMetricCallsPerReplica)
+	for i := range replicaSlots {
+		replicaSlots[i] = "holder-" + strconv.Itoa(i)
+	}
+	assertNoToken := func(t *testing.T, s *Service) {
+		t.Helper()
+
+		s.metricRate.mu.Lock()
+		defer s.metricRate.mu.Unlock()
+		assert.Empty(t, s.metricRate.buckets, "a call without a slot takes no token")
+	}
+	// answers sends n health calls together from each session and returns their results.
+	answers := func(t *testing.T, n int, sessions ...*mcp.ClientSession) []*mcp.CallToolResult {
+		t.Helper()
+
+		results := make([]*mcp.CallToolResult, n*len(sessions))
+		var wg sync.WaitGroup
+		for i := range results {
+			wg.Go(func() {
+				res, err := sessions[i%len(sessions)].CallTool(t.Context(), &mcp.CallToolParams{Name: "pmm_service_health", Arguments: healthArgs})
+				assert.NoError(t, err)
+				results[i] = res
+			})
+		}
+		wg.Wait()
+		return results
+	}
+
+	t.Run("BurstOfOneCaller", func(t *testing.T) {
+		t.Parallel()
+
+		s := newQANService(t, newFakePMM(t, healthRoutes(nil)), false)
+		session := connect(t, s)
+		time.AfterFunc(100*time.Millisecond, takeAll(t, s, callerSlots...))
+
+		for _, res := range answers(t, metricCallsBurst, session) {
+			require.NotNil(t, res)
+			assert.False(t, res.IsError, textOf(t, res))
+		}
+		assertLimitersEmpty(t, s)
+	})
+
+	t.Run("TwoCallersOnAFullReplica", func(t *testing.T) {
+		t.Parallel()
+
+		s := newQANService(t, newFakePMM(t, healthRoutes(nil)), false)
+		sessions := []*mcp.ClientSession{connect(t, s), connectWithHeaders(t, s, other)}
+		time.AfterFunc(100*time.Millisecond, takeAll(t, s, replicaSlots...))
+
+		for _, res := range answers(t, maxMetricCallsPerCaller+1, sessions...) {
+			require.NotNil(t, res)
+			assert.False(t, res.IsError, textOf(t, res))
+		}
+		assertLimitersEmpty(t, s)
+	})
+
+	t.Run("NoSlotInTime", func(t *testing.T) {
+		t.Parallel()
+
+		for message, slots := range map[string][]string{
+			"at most 4 metric calls can be in flight for these credentials; retry when one finishes": callerSlots,
+			"this replica already has 8 metric calls in flight; retry when one finishes":             replicaSlots,
+		} {
+			fake := newFakePMM(t, withRoutes(healthRoutes(nil), qanRoutes()))
+			s := newQANService(t, fake, false)
+			s.slotWait = 50 * time.Millisecond
+			session := connect(t, s)
+			takeAll(t, s, slots...)
+
+			for tool, args := range map[string]map[string]any{"pmm_service_health": healthArgs, "pmm_top_queries": {}} {
+				start := time.Now()
+				res := callTool(t, session, tool, args)
+				assert.GreaterOrEqual(t, time.Since(start), s.slotWait, tool)
+				assert.True(t, res.IsError, tool)
+				assert.Equal(t, "error: rate_limited\n"+message, textOf(t, res), tool)
+				assert.NotContains(t, res.Meta["com.percona/error"], "retry_after", tool)
+			}
+			assert.Zero(t, fake.requestCount())
+			assertNoToken(t, s)
+		}
+	})
+
+	t.Run("CanceledOrOutOfTime", func(t *testing.T) {
+		t.Parallel()
+
+		s := newQANService(t, newFakePMM(t, healthRoutes(nil)), false)
+		release := takeAll(t, s, callerSlots...)
+		req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{Header: http.Header{"Authorization": {testToken}}}}
+
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(50*time.Millisecond, cancel)
+		_, err := s.serviceHealth(ctx, req, serviceHealthInput{ServiceID: "svc-1"})
+		require.ErrorIs(t, err, context.Canceled)
+
+		ctx, cancel = context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		_, err = s.serviceHealth(ctx, req, serviceHealthInput{ServiceID: "svc-1"})
+		te := mapError(err)
+		assert.Equal(t, codeRateLimited, te.code, te.message)
+		assert.Contains(t, te.message, "at most 4 metric calls can be in flight for these credentials")
+
+		assertNoToken(t, s)
+		release()
+		assertLimitersEmpty(t, s)
+	})
+
+	t.Run("RateRefusalGivesTheSlotBack", func(t *testing.T) {
+		t.Parallel()
+
+		s := newQANService(t, newFakePMM(t, healthRoutes(nil)), false)
+		for range metricCallsBurst {
+			_, ok := s.metricRate.take(key, testNow)
+			require.True(t, ok)
+		}
+		start := time.Now()
+		text, isError := callText(t, connect(t, s), "pmm_service_health", healthArgs)
+		assert.True(t, isError)
+		assert.Equal(t, "error: rate_limited\ntoo many calls for these credentials; retry in 1 s", text)
+		assert.Less(t, time.Since(start), s.slotWait, "a call refused for its rate doesn't wait")
+		assertLimitersEmpty(t, s)
+	})
 }
 
 // TestSchemaByNameLookupSharesMetricCaps pins that pmm_get_schema with service_id, database and tables looks the

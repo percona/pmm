@@ -244,7 +244,7 @@ func (s *Service) alerts(ctx context.Context, req *mcp.CallToolRequest, in alert
 		return alertsResult{}, err
 	}
 	auth := callerAuthFromHeader(req.Extra.Header)
-	release, err := s.startMetricCall(auth)
+	release, err := s.startMetricCall(ctx, auth)
 	if err != nil {
 		return alertsResult{}, err
 	}

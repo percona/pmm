@@ -318,7 +318,7 @@ func (s *Service) serviceHealth(ctx context.Context, req *mcp.CallToolRequest, i
 	}
 
 	auth := callerAuthFromHeader(req.Extra.Header)
-	release, err := s.startMetricCall(auth)
+	release, err := s.startMetricCall(ctx, auth)
 	if err != nil {
 		return healthResult{}, err
 	}

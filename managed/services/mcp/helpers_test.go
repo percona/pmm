@@ -281,6 +281,15 @@ func assertLimitersEmpty(t *testing.T, s *Service) {
 	}
 }
 
+// acquire takes a slot for key without waiting: it returns a release function and limitNone, or nil and the cap that
+// refuses the slot.
+func (l *limiter) acquire(key string) (func(), limitHit) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.acquireLocked(key)
+}
+
 // connect starts an httptest server around the MCP handler and opens a client
 // session that sends the test token with every request.
 func connect(t *testing.T, s *Service) *mcp.ClientSession {

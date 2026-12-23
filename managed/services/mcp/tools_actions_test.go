@@ -1432,7 +1432,7 @@ func TestSchemaTool(t *testing.T) {
 		fake, stub := newActionStub(t, 0)
 		stub.explain = explainOutput(t, readFixture(t, "explain/mysql-8.0-join-aliases.json"), "SELECT 1")
 		s := newQANService(t, fake, true)
-		s.liveServiceWait = 50 * time.Millisecond
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 		key := keyOf(callerAuth{authorization: testToken})
 		rel1, hit := s.live.acquire(key)
@@ -2088,7 +2088,7 @@ func TestLiveInspectionRateLimited(t *testing.T) {
 
 		fake, _ := newActionStub(t, 0)
 		s := newQANService(t, fake, true)
-		s.liveServiceWait = 50 * time.Millisecond
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 		rel1 := take(t, s, key)
 		rel2 := take(t, s, key)
@@ -2137,7 +2137,7 @@ func TestLiveInspectionRateLimited(t *testing.T) {
 
 		fake, _ := newActionStub(t, 0)
 		s := newQANService(t, fake, true)
-		s.liveServiceWait = 50 * time.Millisecond
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 		held, hit := s.liveByService.acquire("svc-1")
 		require.Equal(t, limitNone, hit)
@@ -2289,7 +2289,7 @@ func TestLiveInspectionRateLimited(t *testing.T) {
 
 		fake, _ := newActionStub(t, 0)
 		s := newQANService(t, fake, true)
-		s.liveServiceWait = 50 * time.Millisecond
+		s.slotWait = 50 * time.Millisecond
 		session := connect(t, s)
 
 		rel1 := take(t, s, key)
@@ -2426,7 +2426,7 @@ func TestLiveInspectionRateLimited(t *testing.T) {
 
 		fake, stub := newActionStub(t, 0, "ddl-customers")
 		s := newQANService(t, fake, true)
-		s.liveServiceWait = 50 * time.Millisecond
+		s.slotWait = 50 * time.Millisecond
 
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()

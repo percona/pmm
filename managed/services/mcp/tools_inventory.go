@@ -200,7 +200,7 @@ func (s *Service) inventory(ctx context.Context, req *mcp.CallToolRequest, in in
 		return inventoryResult{}, err
 	}
 	auth := callerAuthFromHeader(req.Extra.Header)
-	release, err := s.startMetricCall(auth)
+	release, err := s.startMetricCall(ctx, auth)
 	if err != nil {
 		return inventoryResult{}, err
 	}
