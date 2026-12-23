@@ -221,15 +221,19 @@ const ServerTools: FC = () => {
   );
 };
 
-// Exposes PMM to browser agents through WebMCP while the MCP endpoint is enabled.
-export const WebMcpTools: FC = () => {
+// Whether this tab exposes PMM's tools: signed in, MCP enabled, and a secure context.
+export const useWebMcpEnabled = () => {
   const { isLoggedIn } = useAuth();
   const { data: readonlySettings } = useReadonlySettings({
     enabled: isLoggedIn,
   });
+  return isLoggedIn && !!readonlySettings?.mcpEnabled && window.isSecureContext;
+};
+
+// Exposes PMM to browser agents through WebMCP while the MCP endpoint is enabled.
+export const WebMcpTools: FC = () => {
   const [installed, setInstalled] = useState(false);
-  const enabled =
-    isLoggedIn && !!readonlySettings?.mcpEnabled && window.isSecureContext;
+  const enabled = useWebMcpEnabled();
 
   useEffect(() => {
     if (!enabled || installed) {

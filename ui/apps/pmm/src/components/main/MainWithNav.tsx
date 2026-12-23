@@ -10,6 +10,7 @@ import { ReloadPrompt } from 'components/main/reload-prompt';
 import { DelayedRender } from 'components/delayed-render';
 import { SHOW_UPDATE_INFO_DELAY_MS } from 'lib/constants';
 import { isRenderingServer } from '@pmm/shared';
+import { Assistant } from 'webmcp/assistant/Assistant';
 import Header from './header/Header';
 
 const useMainNavVisible = () => {
@@ -46,6 +47,7 @@ export const MainWithNav = () => {
         <Outlet />
         <GrafanaPage />
       </Stack>
+      {showNav && <Assistant />}
       <DelayedRender delay={SHOW_UPDATE_INFO_DELAY_MS}>
         <UpdateModal />
       </DelayedRender>

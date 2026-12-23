@@ -27,6 +27,7 @@
     "@mui/icons-material": "^7.3.7",
     "@mui/material": "^7.3.7",
     "@mui/x-charts": "^9.16.0",
+    "@mui/x-chat": "9.0.0-alpha.22",
     "@mui/x-date-pickers": "^7.5.0",
     "@percona/peak-ui": "workspace:*",
     "@pmm-extensions/api": "workspace:*",
