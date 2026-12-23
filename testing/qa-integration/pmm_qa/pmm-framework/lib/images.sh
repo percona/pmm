@@ -95,6 +95,17 @@ build_pcsm_image() {
   build_image "pcsm:$1" pcsm --build-arg "PCSM_VERSION=$1"
 }
 
+# The Operations for MongoDB install targets and fault nodes, one tag per OS an install supports.
+build_operations_node_image() {
+  local base
+  case $1 in
+    rocky9) base=rockylinux/rockylinux:9 ;;
+    ubuntu24.04) base=ubuntu:24.04 ;;
+    *) die "operations-node has no prebaked image '$1'; use rocky9 or ubuntu24.04." ;;
+  esac
+  build_image "operations-node:$1" operations-node --build-arg "BASE_OS=$base"
+}
+
 # <redis_exporter version>-<process-exporter version>
 readonly EXTERNAL_TAG=1.58.0-0.7.10
 
@@ -135,6 +146,7 @@ image_tags() {
       ;;
     haproxy | kerberos) echo latest; return ;;
     external) echo "$EXTERNAL_TAG"; return ;;
+    operations-node) printf '%s\n' rocky9 ubuntu24.04; return ;;
     *) die "No prebaked image for '$1'." ;;
   esac
   tr ' ' '\n' <<<"${DB_VERSIONS[$type]}"

@@ -115,6 +115,7 @@ Names and option keys are case-insensitive. Supported setup keys are:
 - `PGSQL`, `PDPGSQL`, `SSL_PDPGSQL`
 - `PSMDB`, `SSL_PSMDB`, `PCSM`
 - `HAPROXY`, `EXTERNAL`, `VALKEY`
+- `OPERATIONS_NODES`
 
 `PCSM` syncs PSMDB replica set `rs-src` (containers `pcsm-src-N`) to `rs-tgt`
 (`pcsm-tgt-N`) with an HA group of Percona ClusterSync for MongoDB instances
@@ -183,6 +184,32 @@ The replica set and sharded containers already give Nomad writable cgroups and r
 ```bash
 qa-integration/pmm_qa/pmm-framework/pmm-framework \
   --database psmdb,SETUP_TYPE=pss,OPERATIONS=true
+```
+
+`OPERATIONS_NODES` starts the hosts the Operations for MongoDB e2e tests find by their PMM node custom labels, each
+on the `pmm-qa/operations-node` image (`images/operations-node/`): `ROCKY_TARGETS` (default `3`) empty Rocky Linux 9
+install targets `operations-rocky-N` and `UBUNTU_TARGETS` (default `1`) empty Ubuntu 24.04 ones `operations-ubuntu-N`,
+labelled `operations_e2e_target=install`, and one `operations-fault-<fault>` node per fault in `FAULTS`, labelled
+`operations_e2e_fault=<fault>`. `FAULTS` is `all` (default), `none`, or faults joined by `+`, since a comma ends the option:
+
+| Fault | The node |
+| --- | --- |
+| `crash`, `silent`, `hang` | Its scan script exits 1 with a traceback, exits 0 with no output, or sleeps for an hour |
+| `no-pypi`, `no-python` | pip reads an index that refuses connections, or there is no `python3` |
+| `mongod-present` | A fake `/usr/local/bin/mongod` that prints a version |
+| `port-busy` | Something listens on 27017 |
+| `low-disk` | `/var/lib/mongo` is a 1 GiB tmpfs |
+| `no-repo` | `repo.percona.com` resolves to 127.0.0.1 |
+| `db-auth`, `db-down` | A standalone mongod on the PSMDB image (`PSMDB_VERSION` picks it), registered as cluster and service `operations-fault-<fault>`; the scan's `/root/.mongodb_uri` has a wrong password, or mongod is stopped with SIGSTOP once its exporter runs |
+
+Every node runs privileged, for Nomad, with `pmm-agent` as root, registered under its container name (no shard
+suffix) and forced. Faults are in place before PMM Client registers the node, except `db-down`. The defaults start 15
+containers, enough for an install of three Rocky members, about 4 GiB of memory once registered; `FAULTS` and the
+target counts cut that. PMM Server needs PMM Extensions with Operations on, as for `PSMDB` `OPERATIONS=true`:
+
+```bash
+qa-integration/pmm_qa/pmm-framework/pmm-framework \
+  --database psmdb,SETUP_TYPE=pss,OPERATIONS=true --database operations_nodes
 ```
 
 A version or option not registered in `lib/config.sh` is refused, so a typo cannot quietly run a different setup.

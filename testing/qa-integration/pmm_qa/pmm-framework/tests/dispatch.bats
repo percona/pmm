@@ -93,6 +93,10 @@ stub_prebaked_docker() {
           "percona_clustersync_mongodb_ha_active $([[ $2 == "$(pcsm_lease_holder)" ]] && echo 1 || echo 0)"
         ;;
       *information_schema.engines* | *'testdb.testdb WHERE'*) printf '1\n' ;;
+      'ps -aq --filter label=pmm-qa.engine=operations-nodes')
+        [[ -z ${OPERATIONS_EARLIER:-} ]] || tr ' ' '\n' <<<"$OPERATIONS_EARLIER"
+        ;;
+      'exec '*'-gone pmm-admin unregister --force') return 1 ;;
     esac
   }
 }
@@ -331,7 +335,7 @@ stub_prebaked_docker() {
 @test "every build passes every ARG its Dockerfile declares, for every published tag" {
   local engine tags tag call dockerfile arg
   stub_prebaked_docker
-  for engine in ps mysql mariadb pxc-proxysql psmdb haproxy kerberos external valkey pdpgsql ssl-pdpgsql pgsql pcsm; do
+  for engine in ps mysql mariadb pxc-proxysql psmdb haproxy kerberos external valkey pdpgsql ssl-pdpgsql pgsql pcsm operations-node; do
     # Not `for tag in $(...)`: a failing image_tags there loops over nothing.
     tags=$(image_tags "$engine")
     for tag in $tags; do
@@ -1488,4 +1492,64 @@ EOF
   [[ $status -eq 0 && $output == 14.25-1 ]]
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" run "$FRAMEWORK_DIR/upstream_version" pgsql=99
   [[ $status -ne 0 && -z $output ]]
+}
+
+@test "OPERATIONS_NODES starts labelled targets and fault nodes, each registered under its container name" {
+  local systemd='--cgroupns=host --volume /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock --privileged'
+  local run='--label pmm-qa.engine=operations-nodes --network pmm-qa --env PMM_AGENT_SETUP_CUSTOM_LABELS'
+  stub_prebaked_docker
+  SHARD_NAME=nightly
+  PSMDB_VERSION=7.0
+  OPERATIONS_EARLIER='a1b2c3 old-gone'
+  parse_database_spec 'operations_nodes,ROCKY_TARGETS=1,FAULTS=low-disk+crash+db-down+crash+db-auth'
+  dispatch_setup
+
+  grep -q '^image inspect pmm-qa/operations-node:rocky9$' "$DOCKER_CALLS"
+  grep -q '^image inspect pmm-qa/operations-node:ubuntu24.04$' "$DOCKER_CALLS"
+  grep -q '^image inspect pmm-qa/psmdb:7.0-ol9$' "$DOCKER_CALLS"
+  grep -qx -- "run --detach --name operations-rocky-1 --hostname operations-rocky-1 $run=operations_e2e_target=install $systemd pmm-qa/operations-node:rocky9" "$DOCKER_CALLS"
+  grep -qx -- "run --detach --name operations-ubuntu-1 --hostname operations-ubuntu-1 $run=operations_e2e_target=install $systemd pmm-qa/operations-node:ubuntu24.04" "$DOCKER_CALLS"
+  grep -qx -- "run --detach --name operations-fault-low-disk --hostname operations-fault-low-disk $run=operations_e2e_fault=low-disk --tmpfs /var/lib/mongo:size=1g $systemd pmm-qa/operations-node:rocky9" "$DOCKER_CALLS"
+  grep -qxF -- "run --detach --name operations-fault-db-down --hostname operations-fault-db-down $run=operations_e2e_fault=db-down --volume $QA_INTEGRATION_ROOT/pmm_psmdb-pbm_setup/conf/mongod-standalone:/etc/mongod $systemd pmm-qa/psmdb:7.0-ol9" "$DOCKER_CALLS"
+  [[ $(grep -c '^run --detach --name operations-' "$DOCKER_CALLS") -eq 6 ]]
+  grep -qx 'ps -aq --filter label=pmm-qa.engine=operations-nodes' "$DOCKER_CALLS"
+  # An earlier run's nodes leave PMM before their containers go, even when one cannot.
+  awk '$0 == "exec a1b2c3 pmm-admin unregister --force" { kept = NR }
+    $0 == "exec old-gone pmm-admin unregister --force" { gone = NR }
+    $0 ~ /^rm -fv operations-rocky-1 .* a1b2c3 old-gone$/ { removed = NR }
+    END { exit !(kept && gone && removed > kept && removed > gone) }' "$DOCKER_CALLS"
+  # Booted before PMM Client is copied in: Ubuntu's systemd empties /tmp while it boots.
+  awk '$0 ~ /^exec operations-ubuntu-1 sh -c state=\$\(systemctl is-system-running --wait/ && !booted { booted = NR }
+    $0 ~ /^cp .* operations-ubuntu-1:\/tmp\/pmm-client.tar.gz$/ && !copied { copied = NR }
+    END { exit !(booted && copied > booted) }' "$DOCKER_CALLS"
+  grep -qx 'exec operations-fault-crash sh -c echo crash >/etc/pmm-qa-scan-fault' "$DOCKER_CALLS"
+  grep -q -- 'pmm-agent setup .* operations-ubuntu-1 container operations-ubuntu-1$' "$DOCKER_CALLS"
+  [[ $(grep -c '^exec operations-.* rm -rf /tmp/pmm-client /tmp/pmm-client.tar.gz$' "$DOCKER_CALLS") -eq 6 ]]
+  grep -q '^exec --user root operations-fault-db-down sh -ceu umask 077; echo mongodb://pmm:pmmpass@operations-fault-db-down:27017 >/root/.mongodb_uri$' "$DOCKER_CALLS"
+  # db-auth's wrong password is the URI its scan reads.
+  awk '/^exec .*operations-fault-db-auth sh -ceu .*>\/root\/\.mongodb_uri$/ { last = $0 }
+    END { exit !(last ~ /mongodb:\/\/pmm:not-the-password@operations-fault-db-auth:27017 /) }' "$DOCKER_CALLS"
+  grep -qx 'exec operations-fault-db-down pmm-admin add mongodb --username=pmm --password=pmmpass --host=operations-fault-db-down --port=27017 --cluster=operations-fault-db-down operations-fault-db-down' "$DOCKER_CALLS"
+  # Stopped only once its exporter has come up.
+  awk '$0 ~ /^exec operations-fault-db-down pmm-admin add mongodb / { added = NR }
+    added && !status && $0 == "exec operations-fault-db-down pmm-admin status" { status = NR }
+    !stopped && $0 == "exec operations-fault-db-down pkill -STOP -x mongod" { stopped = NR }
+    END { exit !(status && stopped > status) }' "$DOCKER_CALLS"
+}
+
+@test "OPERATIONS_NODES refuses an unknown fault, a target count past 9, a setup with no node and a client that is no tarball, starting nothing" {
+  stub_prebaked_docker
+  parse_database_spec 'operations_nodes,FAULTS=crash+nosuch'
+  run dispatch_setup
+  [[ $status -ne 0 && $output == *"OPERATIONS_NODES has no fault 'nosuch'."* ]]
+  parse_database_spec 'operations_nodes,UBUNTU_TARGETS=10'
+  run dispatch_setup
+  [[ $status -ne 0 && $output == *"OPERATIONS_NODES UBUNTU_TARGETS must be a number from 0 to 9, got '10'."* ]]
+  parse_database_spec 'operations_nodes,ROCKY_TARGETS=0,UBUNTU_TARGETS=0,FAULTS=none'
+  run dispatch_setup
+  [[ $status -ne 0 && $output == *'OPERATIONS_NODES has no node to start'* ]]
+  parse_database_spec 'operations_nodes,UBUNTU_TARGETS=0,FAULTS=no-repo,CLIENT_VERSION=pmm3-rc'
+  run dispatch_setup
+  [[ $status -ne 0 && $output == *"use a tarball CLIENT_VERSION, not 'pmm3-rc'."* ]]
+  ! grep -q '^run ' "$DOCKER_CALLS" || false
 }

@@ -70,6 +70,13 @@ case $engine in
     boot --privileged
     docker exec probe sh -c 'redis_exporter --version && process-exporter --version'
     ;;
+  operations-node)
+    # Privileged as setups run it, for Nomad; an install needs these, and a venv for the scan.
+    boot --privileged
+    # shellcheck disable=SC2016 # expanded by the container's shell
+    docker exec probe sh -ceu 'for tool in sudo ss curl tar gzip find; do command -v "$tool" >/dev/null; done
+      python3 -m venv /tmp/venv; ! command -v mongod'
+    ;;
   pcsm)
     # PCSM needs both clusters to start, so check it runs and the client install's tools are there.
     docker run --rm --entrypoint sh "$image" -c 'pcsm version && command -v tar gzip find curl jq pkill'
