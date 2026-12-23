@@ -32,7 +32,7 @@ A component guide covers only what is specific to its area. Global conventions �
 Keep them accurate. Update this file, and the matching component guide, when you:
 
 - Add, remove, or rename a top-level directory or component
-- Add or remove a component `AGENTS.md` — every directory with one also carries a `CLAUDE.md` whose only line is `@AGENTS.md`; add or remove both together
+- Add or remove a component `AGENTS.md` — every directory with one also carries a `CLAUDE.md` whose only line is `@AGENTS.md`; add or remove both together. The exception is `ui/packages/peak-ui`: its `AGENTS.md` is the consumer guide published to npm, so its `CLAUDE.md` imports the contributor guide, `CONTRIBUTING.md`
 - Change the tech stack, the build targets in `Makefile` / `Makefile.include`, global conventions, architecture or data flow, or the development environment (`docker-compose*.yml`, `.devcontainer/`)
 
 Don't update them for routine code changes. This file summarizes and links the process docs; copy a rule here only when agents routinely get it wrong.
@@ -82,7 +82,7 @@ Mechanical style (imports, formatting, lint rules) is enforced by the linters in
 
 ## Verifying a change
 
-PMM has three test layers ([`CONTRIBUTING.md`](CONTRIBUTING.md)): unit, API integration, and e2e (in [pmm-qa](https://github.com/percona/pmm-qa)). For **every** area you touched, run the smallest tests that cover the change and the linter CI runs for that area; fix errors, not just warnings, unless CI allows them.
+PMM has three test layers ([`CONTRIBUTING.md`](CONTRIBUTING.md)): unit, API integration, and e2e (in [`testing/`](testing/AGENTS.md)). For **every** area you touched, run the smallest tests that cover the change and the linter CI runs for that area; fix errors, not just warnings, unless CI allows them.
 
 The Go linter is `bin/golangci-lint`, pinned to the version CI uses. Install it with **`make init`** — do not install golangci-lint another way, since a different build reports different findings than CI.
 
@@ -183,7 +183,7 @@ Full rules: [`dev/docs/process/GIT_AND_GITHUB.md`](dev/docs/process/GIT_AND_GITH
 
 User-facing docs are Markdown under [`documentation/docs/`](documentation/docs/). The rules for writing them — voice, page structure, Markdown conventions, release-note entries — are in [`documentation/AGENTS.md`](documentation/AGENTS.md); read it before editing anything under `documentation/`. It links out to [`WRITERS-NOTES.md`](documentation/WRITERS-NOTES.md) (admonition colours, icons, symbols) and [`documentation/CONTRIBUTING.md`](documentation/CONTRIBUTING.md) (contributor workflow + local preview) for the parts those files own. MkDocs config lives in [`documentation/`](documentation/); this is separate from the developer process docs in [`dev/docs/process/`](dev/docs/process/).
 
-Documentation is published from the release branch of the latest GA version, not from `main`, so docs merged with an unreleased feature are not published until it ships. When you write the code for a user-facing feature or fix, write or update its docs in the same PR and add its ticket to `documentation/docs/release-notes/next.md`, or, for a fix for a version in RC, to that version's `X.Y.Z.md` ([Release notes](documentation/AGENTS.md#release-notes)). A separate documentation PR is for filling gaps in the docs and for ad-hoc fixes. A fix to the live docs merges to `main` with the `doc-hotfix` label, which copies it to that release branch; a docs fix for a version in RC is cherry-picked like code, without the label ([Publishing](documentation/AGENTS.md#publishing)).
+Documentation is published from the release branch of the latest GA version, not from `main`, so docs merged with an unreleased feature are not published until it ships. When you write the code for a user-facing feature or fix, write or update its docs in the same PR and add its ticket to `documentation/docs/release-notes/next.md`, or, for a fix for a version in RC, to that version's `X.Y.Z.md` ([Release notes](documentation/AGENTS.md#release-notes)). A separate documentation PR is for filling gaps in the docs and for ad-hoc fixes. A fix to the live docs merges to `main` with the `doc-hotfix` label, which copies it to that release branch; a code or docs fix for a version in RC merges to `main` with the `rc-hotfix` label, which cherry-picks it to `pmm-X.Y.Z` ([Publishing](documentation/AGENTS.md#publishing)).
 
 ---
 
@@ -272,7 +272,6 @@ Core components and per-area guides: see [Component Guides](#component-guides) a
 | [percona/proxysql_exporter](https://github.com/percona/proxysql_exporter) | ProxySQL server metrics exporter             |
 | [percona/rds_exporter](https://github.com/percona/rds_exporter) | AWS RDS metrics exporter                               |
 | [percona/azure_metrics_exporter](https://github.com/percona/azure_metrics_exporter) | Azure database metrics exporter    |
-| [percona/pmm-qa](https://github.com/percona/pmm-qa) | End-to-end UI tests, QA automation DB setups and CLI tests         |
 | [Percona-Lab/pmm-submodules](https://github.com/Percona-Lab/pmm-submodules) | Feature build orchestration                |
 | [Percona-Lab/pmm-specs](https://github.com/Percona-Lab/pmm-specs) | Specs, implementation plans and ADRs ([Specs, plans and decisions](#specs-plans-and-decisions)) |
 
@@ -347,7 +346,7 @@ Core components and per-area guides: see [Component Guides](#component-guides) a
 - Mock generation via `mockery` (config in `.mockery.yaml`)
 - Unit tests: `*_test.go` next to implementation; they never call external services — use mocks, or `/api-tests/` for integration
 - Integration tests: `/api-tests/`, run against live PMM Server
-- E2E tests: [pmm-qa](https://github.com/percona/pmm-qa)
+- E2E tests: [`testing/`](testing/AGENTS.md)
 - A test must fail if the change it covers is reverted: build mocks with mockery's `newMockX(t)` constructor, which asserts the expectations at cleanup, and give them exact arguments (`mock.Anything` only for a `context.Context`) and `.Once()`; assert the exact error message (an empty expected substring matches anything), and cover each new error branch
 - Inject a value a test needs to change instead of making it a mutable package global; set every environment variable the code under test reads with `t.Setenv`; to unset one, call `t.Setenv(key, "")`, then `os.Unsetenv(key)`, so the original value is restored
 

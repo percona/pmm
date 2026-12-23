@@ -446,6 +446,41 @@ export const NAV_VALKEY: NavItem = {
   ],
 };
 
+export const NAV_KUBERNETES: NavItem = {
+  id: 'kubernetes',
+  text: 'Kubernetes',
+  icon: 'kubernetes',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/k8s-overview/kubernetes-overview`,
+  children: [
+    {
+      id: 'kubernetes-overview',
+      text: 'Overview',
+      icon: PageviewOutlined,
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/k8s-overview/kubernetes-overview`,
+    },
+    {
+      id: 'kubernetes-cluster-summary',
+      text: 'Cluster summary',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/k8s-cluster-summary/kubernetes-cluster-summary`,
+    },
+    {
+      id: 'kubernetes-db-cluster',
+      text: 'Database cluster',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/k8s-db-cluster/database-cluster-on-kubernetes`,
+    },
+    {
+      id: 'kubernetes-pod',
+      text: 'Pod',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/k8s-pod/kubernetes-pod`,
+    },
+    {
+      id: 'kubernetes-node',
+      text: 'Node',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/k8s-node/kubernetes-node`,
+    },
+  ],
+};
+
 //
 // QAN
 //
@@ -875,6 +910,7 @@ export const NAV_FOLDER_MAP: Record<string, string> = {
   mongo: 'MongoDB',
   postgre: 'PostgreSQL',
   valkey: 'Valkey',
+  kubernetes: 'Kubernetes',
 };
 
 export const NAV_OTHER_DASHBOARDS_TEMPLATE: Partial<NavItem> = {
@@ -933,3 +969,17 @@ export const NAV_EXTENSIONS_MYSQL_BACKUPS: NavItem = {
   url: EXTENSIONS_MYSQL_BACKUPS_PATH,
   matches: ['*'],
 };
+
+// Apps with a dedicated route keep their own label and icon; the side-car's list
+// decides only whether they show and where. Keyed by app key.
+export const NAV_EXTENSIONS_DEDICATED_APPS: Record<string, NavItem> = {
+  atw: NAV_EXTENSIONS_ATW,
+  mysql_backups: NAV_EXTENSIONS_MYSQL_BACKUPS,
+};
+
+// Shown while the app list loads or when it cannot be fetched, in the list's
+// own order (by `nav_order`), so the section does not reorder when it arrives.
+export const NAV_EXTENSIONS_FALLBACK_APPS: NavItem[] = [
+  NAV_EXTENSIONS_ATW,
+  NAV_EXTENSIONS_MYSQL_BACKUPS,
+];

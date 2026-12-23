@@ -14,14 +14,16 @@ import { useHaInfo } from 'hooks/api/useHA';
 import { useNodes, useRemoveNodes } from 'hooks/api/useNodes';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
 import { enqueueSnackbar } from 'notistack';
-import { type FC, useMemo, useState } from 'react';
-import { DeleteModal } from '../components/delete-modal';
+import { type FC, useEffect, useMemo, useState } from 'react';
+import { DeleteModal } from 'components/delete-modal';
+import { DEFAULT_TABLE_OPTIONS } from 'lib/table.constants';
+import { TableMessages } from 'lib/table.messages';
 import {
   getUrlStateOptions,
   INVENTORY_REFETCH_INTERVAL,
-  INVENTORY_TABLE_OPTIONS,
 } from '../Inventory.constants';
 import { Messages as InventoryMessages } from '../Inventory.messages';
+import { keepSelectableRows } from '../Inventory.utils';
 import { useIdColumnVisibility } from '../useIdColumnVisibility';
 import { NodeDetails } from './node-details';
 import {
@@ -47,6 +49,20 @@ export const Nodes: FC = () => {
     () => toNodeRows(data ?? [], ha.nodes),
     [data, ha.nodes]
   );
+
+  useEffect(
+    () =>
+      setRowSelection((selection) =>
+        keepSelectableRows(
+          selection,
+          nodes,
+          ({ nodeId }) => nodeId,
+          canRemoveNode
+        )
+      ),
+    [nodes]
+  );
+
   const { tableProps } = useTableUrlState({
     ...getUrlStateOptions('nodes'),
     additionalState: { rowSelection },
@@ -90,7 +106,7 @@ export const Nodes: FC = () => {
   return (
     <>
       <Table
-        {...INVENTORY_TABLE_OPTIONS}
+        {...DEFAULT_TABLE_OPTIONS}
         {...tableProps}
         state={{
           ...tableProps.state,
@@ -166,7 +182,7 @@ export const Nodes: FC = () => {
               </Button>
               {!!selectedNodes.length && (
                 <Typography variant="body2">
-                  {InventoryMessages.selected(selectedNodes.length)}
+                  {TableMessages.selected(selectedNodes.length)}
                 </Typography>
               )}
               {(ha.enabled || pmmServerOnly) && (
@@ -191,6 +207,7 @@ export const Nodes: FC = () => {
         onClose={() => setThresholdsNode(null)}
       />
       <DeleteModal
+        testId="inventory-delete-modal"
         open={!!nodesToDelete.length}
         title={Messages.delete.title}
         message={Messages.delete.message(nodesToDelete.length)}

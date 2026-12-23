@@ -22,6 +22,10 @@ export const GRAFANA_HOME_PATHS: string[] = [
 ];
 export const PMM_SETTINGS_URL = `${PMM_BASE_PATH}/settings`;
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
+export const PMM_DUMP_PATH = `${PMM_NEW_NAV_PATH}/pmm-dump`;
+export const PMM_DUMP_NEW_PATH = `${PMM_DUMP_PATH}/new`;
+// Served by nginx from /srv/dump, outside the /v1 API
+export const PMM_DUMP_ARCHIVE_PATH = '/dump';
 export const PMM_NEW_NAV_UPDATES_PATH = `${PMM_NEW_NAV_PATH}/updates`;
 export const PMM_SUPPORT_URL = 'https://per.co.na/pmm_documentation';
 export const PMM_DOCS_UPDATES_URL = 'https://per.co.na/pmm-upgrade';
@@ -39,8 +43,10 @@ export const PMM_QAN_URL = `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-qan/pmm-query-anal
 // each plugin's `routeBase`) and the navigation builder (`url` / `matches`), so
 // the two cannot drift: a plugin's absolute nav links resolve against
 // `routeBase`, and a mismatch silently sends them outside the mount.
-export const EXTENSIONS_ATW_PATH = `${PMM_NEW_NAV_PATH}/extensions/atw`;
-export const EXTENSIONS_MYSQL_BACKUPS_PATH = `${PMM_NEW_NAV_PATH}/extensions/mysql-backups`;
+// Every other schema-driven app is mounted under `EXTENSIONS_PATH` by slug.
+export const EXTENSIONS_PATH = `${PMM_NEW_NAV_PATH}/extensions`;
+export const EXTENSIONS_ATW_PATH = `${EXTENSIONS_PATH}/atw`;
+export const EXTENSIONS_MYSQL_BACKUPS_PATH = `${EXTENSIONS_PATH}/mysql-backups`;
 
 // In-app (router-relative, no basename) path of the settings tab that owns the
 // ServiceNow connection — handed to the Support diagnostics app so its disabled

@@ -31,13 +31,19 @@ import { useFolders } from 'hooks/api/useFolders';
 import { useUpdates } from 'contexts/updates';
 import { useLocalStorage } from 'hooks/utils/useLocalStorage';
 import { useHaInfo } from 'hooks/api/useHA';
+import { useHasKubernetesData } from 'hooks/api/useKubernetes';
 import { useAuth } from 'contexts/auth';
 import { ServiceType } from 'types/services.types';
+import { useExtensionsApps } from 'hooks/api/useExtensionsApps';
 
 export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
   const { user } = useUser();
   const { isLoggedIn, isAnonymous } = useAuth();
   const { data: serviceTypes } = useServiceTypes({
+    enabled: !!user,
+    refetchInterval: INTERVALS_MS.SERVICE_TYPES,
+  });
+  const { data: hasKubernetes = false } = useHasKubernetesData({
     enabled: !!user,
     refetchInterval: INTERVALS_MS.SERVICE_TYPES,
   });
@@ -52,6 +58,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
   const { data: haInfo } = useHaInfo({
     enabled: !!user,
   });
+  const { data: extensionsApps } = useExtensionsApps();
 
   const navTree = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [];
@@ -74,7 +81,13 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     const mongoExtras = user && settings?.omEnabled ? [addOm()] : [];
 
     items.push(
-      ...addDashboardItems(currentServiceTypes, folders, user, mongoExtras)
+      ...addDashboardItems(
+        currentServiceTypes,
+        folders,
+        user,
+        mongoExtras,
+        hasKubernetes
+      )
     );
 
     if (user) {
@@ -114,7 +127,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
       // PMM Extensions navigation is withheld when the integration is disabled
       // (PMM_ENABLE_EXTENSIONS).
       if (settings?.extensionsEnabled) {
-        items.push(...addExtensionsApps());
+        items.push(...addExtensionsApps(extensionsApps));
       }
 
       if (user.isPMMAdmin) {
@@ -145,6 +158,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     return items;
   }, [
     serviceTypes?.serviceTypes,
+    hasKubernetes,
     user,
     haInfo,
     folders,
@@ -155,6 +169,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     versionInfo,
     isLoggedIn,
     isAnonymous,
+    extensionsApps,
   ]);
 
   return (

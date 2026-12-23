@@ -1,0 +1,227 @@
+x-networks: &networks
+  - pmm-qa
+  - pmm-ui-tests1
+  - qa-integration
+  - pmm-ui-tests2
+  - pmm-ui-tests3
+
+x-member: &member
+  image: replica_member/local
+  privileged: true
+  cgroup: host
+  environment:
+    PBM_MONGODB_URI: mongodb://${PBM_USER:-pbm}:${PBM_PASS:-pbmpass}@127.0.0.1:27017
+    PMM_AGENT_SERVER_ADDRESS: ${PMM_SERVER_CONTAINER_ADDRESS:-pmm-server:8443}
+    PMM_AGENT_SERVER_USERNAME: admin
+    PMM_AGENT_SERVER_PASSWORD: ${ADMIN_PASSWORD:-password}
+    PMM_AGENT_SERVER_INSECURE_TLS: 1
+  networks: *networks
+
+services:
+  rs101:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_RS1_CONFIG_DIR:-./conf/mongod-rs1}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rs101
+    hostname: rs101
+    ports:
+      - "27027:27017"
+
+  rs102:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_RS1_CONFIG_DIR:-./conf/mongod-rs1}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rs102
+    hostname: rs102
+
+  rs103:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_RS1_CONFIG_DIR:-./conf/mongod-rs1}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rs103
+    hostname: rs103
+
+  rs201:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_RS2_CONFIG_DIR:-./conf/mongod-rs2}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rs201
+    hostname: rs201
+
+  rs202:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_RS2_CONFIG_DIR:-./conf/mongod-rs2}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rs202
+    hostname: rs202
+
+  rs203:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_RS2_CONFIG_DIR:-./conf/mongod-rs2}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rs203
+    hostname: rs203
+
+  rscfg01:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_CFG_CONFIG_DIR:-./conf/mongod-cfg}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rscfg01
+    hostname: rscfg01
+
+  rscfg02:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_CFG_CONFIG_DIR:-./conf/mongod-cfg}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rscfg02
+    hostname: rscfg02
+
+  rscfg03:
+    <<: *member
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_CFG_CONFIG_DIR:-./conf/mongod-cfg}:/etc/mongod
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    container_name: rscfg03
+    hostname: rscfg03
+
+  mongos:
+    image: replica_member/local
+    container_name: mongos
+    hostname: mongos
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - ./conf/datagen:/etc/datagen:ro
+      - ${MONGOS_CONFIG_DIR:-./conf/mongos}:/etc/mongos
+    privileged: true
+    cgroup: host
+    environment:
+      - "PMM_AGENT_SERVER_ADDRESS=${PMM_SERVER_CONTAINER_ADDRESS:-pmm-server:8443}"
+      - "PMM_AGENT_SERVER_USERNAME=admin"
+      - "PMM_AGENT_SERVER_PASSWORD=${ADMIN_PASSWORD:-password}"
+      - "PMM_AGENT_SERVER_INSECURE_TLS=1"
+      # Run mongos as a proper systemd-managed service (see conf/mongos/mongos.service)
+      # instead of as the container's raw PID 1, so this container can also run
+      # its own local pmm-agent -- otherwise the router has to be registered
+      # "remotely" from another node's agent and ends up misattributed to that
+      # node's identity instead of its own.
+    entrypoint: bash -c "systemctl enable mongos && exec /usr/sbin/init"
+    networks: *networks
+    depends_on:
+      - rscfg01
+      - rscfg02
+      - rscfg03
+
+  chunk-churn:
+    image: replica_member/local
+    container_name: chunk-churn
+    hostname: chunk-churn
+    restart: unless-stopped
+    volumes:
+      - ./conf/chunk-churn:/etc/chunk-churn:ro
+    environment:
+      - "CHURN_NAMESPACE=${CHURN_NAMESPACE:-test.test}"
+      - "CHURN_INTERVAL_SECONDS=${CHURN_INTERVAL_SECONDS:-120}"
+      - "CHURN_MAX_CHUNKS=${CHURN_MAX_CHUNKS:-64}"
+      - "CHURN_COMMAND_TIMEOUT_SECONDS=${CHURN_COMMAND_TIMEOUT_SECONDS:-45}"
+      - "CHURN_CYCLE_TIMEOUT_SECONDS=${CHURN_CYCLE_TIMEOUT_SECONDS:-90}"
+    # The repeat loop lives here rather than in chunk_churn.js so `timeout` can
+    # kill a cycle the server has blocked; the script's own maxTimeMS
+    # (CHURN_COMMAND_TIMEOUT_SECONDS) is the shorter, softer bound. Both are
+    # rejected unless they are positive integers of at most five digits with no
+    # leading zero: `timeout 0` and `maxTimeMS: 0` each mean "no limit",
+    # `timeout 00` is the same zero by another spelling, a leading zero would
+    # make the shell read the value as octal, and an oversized value is the same
+    # "no limit" from the other end -- `sleep 9999999999` never wakes and
+    # `timeout 9999999999` never fires. The cycle bound needs at least 2s so the
+    # command bound derived from it cannot round down to an unlimited 0, and
+    # cycle + interval must stay under the metric's 10-minute window, since a
+    # gap longer than that is what blanks the panels in the first place.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        uri="mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASS:-root}@mongos:27017/admin";
+        case "$${CHURN_CYCLE_TIMEOUT_SECONDS}" in ''|*[!0-9]*|0*|??????*) CHURN_CYCLE_TIMEOUT_SECONDS=90;; esac;
+        [ "$${CHURN_CYCLE_TIMEOUT_SECONDS}" -ge 2 ] && [ "$${CHURN_CYCLE_TIMEOUT_SECONDS}" -le 300 ]
+        || CHURN_CYCLE_TIMEOUT_SECONDS=90;
+        case "$${CHURN_INTERVAL_SECONDS}" in ''|*[!0-9]*|0*|??????*) CHURN_INTERVAL_SECONDS=120;; esac;
+        [ "$${CHURN_INTERVAL_SECONDS}" -le 300 ] || CHURN_INTERVAL_SECONDS=120;
+        [ $$(( CHURN_CYCLE_TIMEOUT_SECONDS + CHURN_INTERVAL_SECONDS )) -le 540 ]
+        || { CHURN_CYCLE_TIMEOUT_SECONDS=90; CHURN_INTERVAL_SECONDS=120; };
+        case "$${CHURN_COMMAND_TIMEOUT_SECONDS}" in ''|*[!0-9]*|0*|??????*) CHURN_COMMAND_TIMEOUT_SECONDS=45;; esac;
+        [ "$${CHURN_COMMAND_TIMEOUT_SECONDS}" -lt "$${CHURN_CYCLE_TIMEOUT_SECONDS}" ]
+        || CHURN_COMMAND_TIMEOUT_SECONDS=$$(( CHURN_CYCLE_TIMEOUT_SECONDS / 2 ));
+        export CHURN_COMMAND_TIMEOUT_SECONDS;
+        until mongosh "$$uri" --quiet --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; do sleep 10; done;
+        while true; do
+        timeout --signal=KILL "$${CHURN_CYCLE_TIMEOUT_SECONDS}" mongosh "$$uri" --quiet --file /etc/chunk-churn/chunk_churn.js
+        || echo "churn cycle failed or timed out";
+        sleep "$${CHURN_INTERVAL_SECONDS}";
+        done
+    networks: *networks
+    depends_on:
+      - mongos
+
+  # Behind the "minio" profile, with a fixed container_name, so one minio is
+  # shared across concurrent PSMDB projects.
+  minio:
+    profiles: ["minio"]
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    container_name: minio
+    ports:
+      - "9001:9000"
+    networks: *networks
+    volumes:
+      - backups:/backups
+    environment:
+      - "MINIO_ACCESS_KEY=minio1234"
+      - "MINIO_SECRET_KEY=minio1234"
+    command: server /backups
+
+  createbucket:
+    profiles: ["minio"]
+    container_name: createbucket
+    image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    networks: *networks
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c " sleep 5; /usr/bin/mc alias set myminio http://minio:9000 minio1234 minio1234; /usr/bin/mc mb myminio/bcp; exit 0; "
+
+networks:
+  qa-integration:
+    external: true
+  pmm-ui-tests1:
+    external: true
+    name: pmm-ui-tests_pmm-network
+  pmm-ui-tests2:
+    external: true
+    name: pmm2-upgrade-tests_pmm-network
+  pmm-ui-tests3:
+    external: true
+    name: pmm2-ui-tests_pmm-network
+  pmm-qa:
+    name: pmm-qa
+    external: true
+
+volumes:
+  backups: null

@@ -18,10 +18,12 @@ package apitests
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"math"
 	"math/big"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -36,6 +38,7 @@ import (
 	agents "github.com/percona/pmm/api/inventory/v1/json/client/agents_service"
 	nodes "github.com/percona/pmm/api/inventory/v1/json/client/nodes_service"
 	services "github.com/percona/pmm/api/inventory/v1/json/client/services_service"
+	"github.com/percona/pmm/api/inventory/v1/types"
 	managementClient "github.com/percona/pmm/api/management/v1/json/client"
 	mservice "github.com/percona/pmm/api/management/v1/json/client/management_service"
 	serverClient "github.com/percona/pmm/api/server/v1/json/client"
@@ -330,6 +333,9 @@ func AddAgent(t *testing.T, body agents.AddAgentBody) *agents.AddAgentOKBody {
 	case body.RtaMongodbAgent != nil:
 		require.NotNil(t, res.Payload.RtaMongodbAgent)
 		agentID = res.Payload.RtaMongodbAgent.AgentID
+	case body.RtaMysqlAgent != nil:
+		require.NotNil(t, res.Payload.RtaMysqlAgent)
+		agentID = res.Payload.RtaMysqlAgent.AgentID
 	case body.QANMongodbMongologAgent != nil:
 		require.NotNil(t, res.Payload.QANMongodbMongologAgent)
 		agentID = res.Payload.QANMongodbMongologAgent.AgentID
@@ -410,7 +416,7 @@ var (
 	gOnce   sync.Once
 )
 
-// WaitServerReady checks if the server is ready by calling the readiness endpoint and fetching user details.
+// WaitServerReady waits until the server passes its readiness probe, returns user details and has its own pmm-agent connected.
 func WaitServerReady(ctx context.Context) error {
 	return retryWithBackoff(ctx, 10, func() error {
 		_, err := serverClient.Default.ServerService.Readiness(&server.ReadinessParams{
@@ -426,6 +432,23 @@ func WaitServerReady(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("failed to get user details: %w", err)
 		}
+
+		// The server's pmm-agent connects after the readiness probe passes; until then its version is
+		// unknown, and the services it runs, such as those offered for Real-Time Analytics, are filtered out.
+		res, err := client.Default.AgentsService.ListAgents(&agents.ListAgentsParams{
+			AgentType: new(types.AgentTypePMMAgent),
+			Context:   ctx,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to list pmm-agents: %w", err)
+		}
+		connected := slices.ContainsFunc(res.Payload.PMMAgent, func(a *agents.ListAgentsOKBodyPMMAgentItems0) bool {
+			return a.AgentID == "pmm-server" && a.Connected
+		})
+		if !connected {
+			return errors.New("the server's pmm-agent is not connected yet")
+		}
+
 		return nil
 	})
 }

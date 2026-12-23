@@ -71,7 +71,7 @@ To add a query to a check:
 
 3. In **Query**, enter the query text. Leave it empty for `POSTGRESQL_SHOW` and the `MONGODB_*` types, which take none. To query only the service that the check runs on, use these placeholders:
 
-    - {% raw %}`{{.ServiceName}}`{% endraw %} and {% raw %}`{{.NodeName}}`{% endraw %} in `METRICS_INSTANT` and `METRICS_RANGE` queries, for the names of the service and its node
+    - {% raw %}`{{.ServiceName}}`{% endraw %}, {% raw %}`{{.ServiceID}}`{% endraw %} and {% raw %}`{{.NodeName}}`{% endraw %} in `METRICS_INSTANT` and `METRICS_RANGE` queries, for the name and ID of the service and the name of its node
     - {% raw %}`{{.ServiceName}}`{% endraw %} and {% raw %}`{{.ServiceID}}`{% endraw %} in `CLICKHOUSE_SELECT` queries, for the name and ID of the service
 
 4. If the query type accepts parameters, click **Add parameter** under the query, select or type the parameter name in **Parameter**, and enter its **Value**. Durations take a number with a unit, such as `30s`, `5m` or `8h`. You can set each parameter only once per query:
