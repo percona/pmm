@@ -104,7 +104,7 @@ pmmTest(
     await page.goto(agentsPage.serviceAgentsUrl(service_id));
     await agentsPage.verifyAgentDetailsLabel('PostgreSQL exporter', 'disabled_collectors=stat_database');
     await api.grafanaApi.waitForMetric(
-      `pg_database_size_bytes{service_id="${service_id}"}`,
+      `pg_locks_count{service_id="${service_id}"}`,
       Timeouts.ONE_MINUTE,
       'now-5m',
     );
