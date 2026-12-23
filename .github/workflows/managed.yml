@@ -70,14 +70,15 @@ jobs:
             -v ./managed/data/alerting-templates/:/usr/local/percona/alerting-templates/ \
             -v ./.devcontainer/Makefile:/root/go/src/github.com/percona/pmm/Makefile:ro \
             ${PMM_SERVER_IMAGE}
+          # Install the build tools while the server starts.
+          docker exec -u root pmm-server microdnf install -y --nodocs --setopt=install_weak_deps=0 gcc make &
           sleep 20
+          wait $!
           docker exec -t pmm-server id
           docker logs pmm-server
 
-      - name: Install the build tools
-        run: |
-          docker exec -u root pmm-server ln -s /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
-          docker exec -u root pmm-server microdnf install -y --nodocs --setopt=install_weak_deps=0 gcc make
+      - name: Add Go to the PATH
+        run: docker exec -u root pmm-server ln -s /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
 
       - name: Mark the root directory of pmm as safe
         run: docker exec -i -u root pmm-server git config --global --add safe.directory /root/go/src/github.com/percona/pmm
