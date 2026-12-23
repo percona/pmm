@@ -8479,6 +8479,223 @@ var _ interface {
 	ErrorName() string
 } = UninstallPbmResponseValidationError{}
 
+// Validate checks the field values on ConfigurePbmRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ConfigurePbmRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ConfigurePbmRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ConfigurePbmRequestMultiError, or nil if none found.
+func (m *ConfigurePbmRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ConfigurePbmRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := ConfigurePbmRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return ConfigurePbmRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ConfigurePbmRequestMultiError is an error wrapping multiple validation
+// errors returned by ConfigurePbmRequest.ValidateAll() if the designated
+// constraints aren't met.
+type ConfigurePbmRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ConfigurePbmRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ConfigurePbmRequestMultiError) AllErrors() []error { return m }
+
+// ConfigurePbmRequestValidationError is the validation error returned by
+// ConfigurePbmRequest.Validate if the designated constraints aren't met.
+type ConfigurePbmRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ConfigurePbmRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ConfigurePbmRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ConfigurePbmRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ConfigurePbmRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ConfigurePbmRequestValidationError) ErrorName() string {
+	return "ConfigurePbmRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ConfigurePbmRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sConfigurePbmRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ConfigurePbmRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ConfigurePbmRequestValidationError{}
+
+// Validate checks the field values on ConfigurePbmResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ConfigurePbmResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ConfigurePbmResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ConfigurePbmResponseMultiError, or nil if none found.
+func (m *ConfigurePbmResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ConfigurePbmResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return ConfigurePbmResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ConfigurePbmResponseMultiError is an error wrapping multiple validation
+// errors returned by ConfigurePbmResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ConfigurePbmResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ConfigurePbmResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ConfigurePbmResponseMultiError) AllErrors() []error { return m }
+
+// ConfigurePbmResponseValidationError is the validation error returned by
+// ConfigurePbmResponse.Validate if the designated constraints aren't met.
+type ConfigurePbmResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ConfigurePbmResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ConfigurePbmResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ConfigurePbmResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ConfigurePbmResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ConfigurePbmResponseValidationError) ErrorName() string {
+	return "ConfigurePbmResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ConfigurePbmResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sConfigurePbmResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ConfigurePbmResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ConfigurePbmResponseValidationError{}
+
 // Validate checks the field values on ConfirmUninstallLivePlanRequest with the
 // rules defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -10214,6 +10431,35 @@ func (m *PbmSummary) validate(all bool) error {
 
 	// no validation rules for BackupOwner
 
+	if all {
+		switch v := interface{}(m.GetConfigure()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Configure",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Configure",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetConfigure()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PbmSummaryValidationError{
+				field:  "Configure",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
 	if m.ReadAt != nil {
 		if all {
 			switch v := interface{}(m.GetReadAt()).(type) {
@@ -10352,6 +10598,147 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = PbmSummaryValidationError{}
+
+// Validate checks the field values on PbmConfigureState with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *PbmConfigureState) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PbmConfigureState with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// PbmConfigureStateMultiError, or nil if none found.
+func (m *PbmConfigureState) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PbmConfigureState) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for State
+
+	// no validation rules for OperationId
+
+	// no validation rules for Reason
+
+	// no validation rules for Detail
+
+	if m.AppliedAt != nil {
+		if all {
+			switch v := interface{}(m.GetAppliedAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmConfigureStateValidationError{
+						field:  "AppliedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmConfigureStateValidationError{
+						field:  "AppliedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetAppliedAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmConfigureStateValidationError{
+					field:  "AppliedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return PbmConfigureStateMultiError(errors)
+	}
+
+	return nil
+}
+
+// PbmConfigureStateMultiError is an error wrapping multiple validation errors
+// returned by PbmConfigureState.ValidateAll() if the designated constraints
+// aren't met.
+type PbmConfigureStateMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PbmConfigureStateMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PbmConfigureStateMultiError) AllErrors() []error { return m }
+
+// PbmConfigureStateValidationError is the validation error returned by
+// PbmConfigureState.Validate if the designated constraints aren't met.
+type PbmConfigureStateValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PbmConfigureStateValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PbmConfigureStateValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PbmConfigureStateValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PbmConfigureStateValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PbmConfigureStateValidationError) ErrorName() string {
+	return "PbmConfigureStateValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e PbmConfigureStateValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPbmConfigureState.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PbmConfigureStateValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PbmConfigureStateValidationError{}
 
 // Validate checks the field values on PbmAgent with the rules defined in the
 // proto definition for this message. If any rules are violated, the first
@@ -14953,6 +15340,10 @@ func (m *UpdateBackupStorageResponse) validate(all bool) error {
 
 	}
 
+	if m.OperationId != nil {
+		// no validation rules for OperationId
+	}
+
 	if len(errors) > 0 {
 		return UpdateBackupStorageResponseMultiError(errors)
 	}
@@ -15033,6 +15424,377 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = UpdateBackupStorageResponseValidationError{}
+
+// Validate checks the field values on GetBackupConfigurePlanRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBackupConfigurePlanRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBackupConfigurePlanRequest with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// GetBackupConfigurePlanRequestMultiError, or nil if none found.
+func (m *GetBackupConfigurePlanRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBackupConfigurePlanRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetOperationId()) < 1 {
+		err := GetBackupConfigurePlanRequestValidationError{
+			field:  "OperationId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetBackupConfigurePlanRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBackupConfigurePlanRequestMultiError is an error wrapping multiple
+// validation errors returned by GetBackupConfigurePlanRequest.ValidateAll()
+// if the designated constraints aren't met.
+type GetBackupConfigurePlanRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBackupConfigurePlanRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBackupConfigurePlanRequestMultiError) AllErrors() []error { return m }
+
+// GetBackupConfigurePlanRequestValidationError is the validation error
+// returned by GetBackupConfigurePlanRequest.Validate if the designated
+// constraints aren't met.
+type GetBackupConfigurePlanRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBackupConfigurePlanRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBackupConfigurePlanRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBackupConfigurePlanRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBackupConfigurePlanRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBackupConfigurePlanRequestValidationError) ErrorName() string {
+	return "GetBackupConfigurePlanRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBackupConfigurePlanRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBackupConfigurePlanRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBackupConfigurePlanRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBackupConfigurePlanRequestValidationError{}
+
+// Validate checks the field values on BackupConfigureChange with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BackupConfigureChange) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupConfigureChange with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BackupConfigureChangeMultiError, or nil if none found.
+func (m *BackupConfigureChange) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupConfigureChange) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Path
+
+	// no validation rules for OldValue
+
+	// no validation rules for NewValue
+
+	// no validation rules for SecretState
+
+	if len(errors) > 0 {
+		return BackupConfigureChangeMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupConfigureChangeMultiError is an error wrapping multiple validation
+// errors returned by BackupConfigureChange.ValidateAll() if the designated
+// constraints aren't met.
+type BackupConfigureChangeMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupConfigureChangeMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupConfigureChangeMultiError) AllErrors() []error { return m }
+
+// BackupConfigureChangeValidationError is the validation error returned by
+// BackupConfigureChange.Validate if the designated constraints aren't met.
+type BackupConfigureChangeValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupConfigureChangeValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupConfigureChangeValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupConfigureChangeValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupConfigureChangeValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupConfigureChangeValidationError) ErrorName() string {
+	return "BackupConfigureChangeValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BackupConfigureChangeValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupConfigureChange.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupConfigureChangeValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupConfigureChangeValidationError{}
+
+// Validate checks the field values on GetBackupConfigurePlanResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBackupConfigurePlanResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBackupConfigurePlanResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// GetBackupConfigurePlanResponseMultiError, or nil if none found.
+func (m *GetBackupConfigurePlanResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBackupConfigurePlanResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	// no validation rules for ClusterId
+
+	// no validation rules for ConfiguredBefore
+
+	for idx, item := range m.GetChanges() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetBackupConfigurePlanResponseValidationError{
+						field:  fmt.Sprintf("Changes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetBackupConfigurePlanResponseValidationError{
+						field:  fmt.Sprintf("Changes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetBackupConfigurePlanResponseValidationError{
+					field:  fmt.Sprintf("Changes[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for PbmVersion
+
+	// no validation rules for Stale
+
+	if len(errors) > 0 {
+		return GetBackupConfigurePlanResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBackupConfigurePlanResponseMultiError is an error wrapping multiple
+// validation errors returned by GetBackupConfigurePlanResponse.ValidateAll()
+// if the designated constraints aren't met.
+type GetBackupConfigurePlanResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBackupConfigurePlanResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBackupConfigurePlanResponseMultiError) AllErrors() []error { return m }
+
+// GetBackupConfigurePlanResponseValidationError is the validation error
+// returned by GetBackupConfigurePlanResponse.Validate if the designated
+// constraints aren't met.
+type GetBackupConfigurePlanResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBackupConfigurePlanResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBackupConfigurePlanResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBackupConfigurePlanResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBackupConfigurePlanResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBackupConfigurePlanResponseValidationError) ErrorName() string {
+	return "GetBackupConfigurePlanResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBackupConfigurePlanResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBackupConfigurePlanResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBackupConfigurePlanResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBackupConfigurePlanResponseValidationError{}
 
 // Validate checks the field values on OmProject with the rules defined in the
 // proto definition for this message. If any rules are violated, the first

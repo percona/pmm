@@ -78,3 +78,26 @@ func TestUninstallPbm(t *testing.T) {
 	_, err := omClient.Default.OMService.UninstallPbm(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
+
+func TestConfigurePbm(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.ConfigurePbmParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Body:      struct{}{},
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.ConfigurePbm(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetBackupConfigurePlan(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetBackupConfigurePlanParams{
+		OperationID: "00000000-0000-0000-0000-000000000000",
+		Context:     pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetBackupConfigurePlan(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}

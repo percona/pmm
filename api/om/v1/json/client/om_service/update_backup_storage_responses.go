@@ -592,6 +592,9 @@ swagger:model UpdateBackupStorageOKBody
 type UpdateBackupStorageOKBody struct {
 	// backup.storage and backup.storage.credentials as they now resolve for the scope, as GetAdminSettings returns them.
 	Settings []*UpdateBackupStorageOKBodySettingsItems0 `json:"settings"`
+
+	// The configure operation a cluster's change became, which writes and applies it once confirmed.
+	OperationID *string `json:"operation_id,omitempty"`
 }
 
 // Validate validates this update backup storage OK body

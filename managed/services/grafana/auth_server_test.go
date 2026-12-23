@@ -94,7 +94,7 @@ func TestOmServiceAuthDefaultDeny(t *testing.T) {
 	// TriggerTopologyCollection only recomputes from data PMM already holds, so it stays viewer.
 	deliberateViewer := map[string]struct{}{"TriggerTopologyCollection": {}}
 	// Reads that return admin-only values; the Get/List skip below would otherwise leave them unchecked.
-	adminReads := map[string]struct{}{"GetAdminSettings": {}}
+	adminReads := map[string]struct{}{"GetAdminSettings": {}, "GetBackupConfigurePlan": {}}
 	for name := range adminReads {
 		m := service.Methods().ByName(protoreflect.Name(name))
 		require.NotNil(t, m, "admin read %s is missing from OmService", name)
@@ -297,6 +297,9 @@ func TestResolveRule(t *testing.T) {
 		// Installing and uninstalling the backup agent run root steps on the cluster's hosts, so both are admin.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:installPbm", admin},
 		{http.MethodPost, "/v1/om/clusters/cluster-1:uninstallPbm", admin},
+		// Configuring the backup agent writes the storage onto the cluster, and its plan shows the storage, so both are admin.
+		{http.MethodPost, "/v1/om/clusters/cluster-1:configurePbm", admin},
+		{http.MethodGet, "/v1/om/backupConfigurePlans/op-1", admin},
 		// The backup summaries are a read and stay viewer.
 		{http.MethodGet, "/v1/om/clusters/pbmSummaries", viewer},
 		// Collection only recomputes from data PMM already holds, so it stays viewer.
@@ -316,6 +319,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/TriggerUninstall", admin},
 		{http.MethodPost, "/om.v1.OmService/InstallPbm", admin},
 		{http.MethodPost, "/om.v1.OmService/UninstallPbm", admin},
+		{http.MethodPost, "/om.v1.OmService/ConfigurePbm", admin},
+		{http.MethodPost, "/om.v1.OmService/GetBackupConfigurePlan", admin},
 
 		// The import review report is viewer-readable; the createUser command it carries is a separate
 		// admin-only reveal, so a viewer never reads the automation password.

@@ -144,6 +144,131 @@
         }
       }
     },
+    "/v1/om/backupConfigurePlans/{operation_id}": {
+      "get": {
+        "description": "Returns, to admins only, each backup agent configuration key a configure operation changes and whether its settings changed since.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get a backup configuration change",
+        "operationId": "GetBackupConfigurePlan",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The configure operation.",
+            "name": "operation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetBackupConfigurePlanResponse is the change a configure operation applies, computed when it is read.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The configure operation.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "cluster_id": {
+                  "description": "The cluster the operation configures.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "configured_before": {
+                  "description": "Whether PMM applied backup settings to this cluster before.",
+                  "type": "boolean",
+                  "x-order": 2
+                },
+                "changes": {
+                  "description": "Each configuration key whose value changes, and each storage key.",
+                  "type": "array",
+                  "items": {
+                    "description": "BackupConfigureChange is one backup agent configuration key a configure operation changes.",
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "description": "The configuration key, dotted, such as storage.s3.bucket.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "old_value": {
+                        "description": "The value PMM applied before, as JSON text; empty when it was not set.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "new_value": {
+                        "description": "The value the change applies, as JSON text; empty when the change removes the key.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "secret_state": {
+                        "description": "How a storage key changes, never its value.",
+                        "type": "string",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 3
+                },
+                "impact": {
+                  "description": "What applying the change does, one sentence each.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 4
+                },
+                "pbm_version": {
+                  "description": "The backup agent release the configuration is built for.",
+                  "type": "string",
+                  "x-order": 5
+                },
+                "stale": {
+                  "description": "Whether the backup settings changed after the change was proposed, so confirming it is refused.",
+                  "type": "boolean",
+                  "x-order": 6
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/clusters/pbmSummaries": {
       "get": {
         "description": "Returns each managed cluster's public Percona Backup for MongoDB state and members' backup-agent host facts, never the admin-only storage location.",
@@ -399,9 +524,118 @@
                         "description": "The cluster's backup owner, empty when none is recorded.",
                         "type": "string",
                         "x-order": 14
+                      },
+                      "configure": {
+                        "description": "PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.",
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "description": "How far the cluster's backup settings are applied.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "operation_id": {
+                            "description": "The configure operation the state comes from, empty when none does.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "applied_at": {
+                            "description": "When PMM last applied the backup settings, unset until it has.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-nullable": true,
+                            "x-order": 2
+                          },
+                          "reason": {
+                            "description": "Why the state is what it is, as a code; empty when there is nothing to say.",
+                            "type": "string",
+                            "x-order": 3
+                          },
+                          "detail": {
+                            "description": "The reason as text, naming the members or hosts it concerns, empty when PMM has no text for it.",
+                            "type": "string",
+                            "x-order": 4
+                          }
+                        },
+                        "x-order": 15
                       }
                     }
                   },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}:configurePbm": {
+      "post": {
+        "description": "Records a checking operation that, once confirmed, applies the cluster's backup settings to its backup agents, or returns the open one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Configure Percona Backup for MongoDB",
+        "operationId": "ConfigurePbm",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed replica-set cluster whose backup agents take its backup settings.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "ConfigurePbmRequest asks to apply a managed cluster's backup settings to the Percona Backup for MongoDB PMM installed.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ConfigurePbmResponse acknowledges a checking configure operation.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The configure operation's id; poll GetOperation and confirm it once it awaits confirmation.",
+                  "type": "string",
                   "x-order": 0
                 }
               }
@@ -7230,7 +7464,7 @@
     },
     "/v1/om/settings/backupStorage": {
       "put": {
-        "description": "Sets, replaces or removes a scope's backup storage and its typed keys in one change; the keys are write-only and never returned.",
+        "description": "Changes a scope's backup storage; a cluster's change waits for confirmation.",
         "tags": [
           "OmService"
         ],
@@ -7428,6 +7662,12 @@
                     }
                   },
                   "x-order": 0
+                },
+                "operation_id": {
+                  "description": "The configure operation a cluster's change became, which writes and applies it once confirmed.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
                 }
               }
             }

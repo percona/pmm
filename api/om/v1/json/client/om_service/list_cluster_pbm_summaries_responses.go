@@ -568,6 +568,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// The cluster's backup owner, empty when none is recorded.
 	BackupOwner string `json:"backup_owner,omitempty"`
 
+	// configure
+	Configure *ListClusterPbmSummariesOKBodySummariesItems0Configure `json:"configure,omitempty"`
+
 	// last backup
 	LastBackup *ListClusterPbmSummariesOKBodySummariesItems0LastBackup `json:"last_backup,omitempty"`
 
@@ -595,6 +598,10 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) Validate(formats strfmt.R
 	}
 
 	if err := o.validateMembers(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateConfigure(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -700,6 +707,29 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) validateMembers(formats s
 	return nil
 }
 
+func (o *ListClusterPbmSummariesOKBodySummariesItems0) validateConfigure(formats strfmt.Registry) error {
+	if swag.IsZero(o.Configure) { // not required
+		return nil
+	}
+
+	if o.Configure != nil {
+		if err := o.Configure.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("configure")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("configure")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (o *ListClusterPbmSummariesOKBodySummariesItems0) validateLastBackup(formats strfmt.Registry) error {
 	if swag.IsZero(o.LastBackup) { // not required
 		return nil
@@ -781,6 +811,10 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) ContextValidate(ctx conte
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateConfigure(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.contextValidateLastBackup(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -845,6 +879,30 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) contextValidateMembers(ct
 
 				return err
 			}
+		}
+	}
+
+	return nil
+}
+
+func (o *ListClusterPbmSummariesOKBodySummariesItems0) contextValidateConfigure(ctx context.Context, formats strfmt.Registry) error {
+	if o.Configure != nil {
+
+		if swag.IsZero(o.Configure) { // not required
+			return nil
+		}
+
+		if err := o.Configure.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("configure")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("configure")
+			}
+
+			return err
 		}
 	}
 
@@ -983,6 +1041,77 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0AgentsItems0) MarshalBinary
 // UnmarshalBinary interface implementation
 func (o *ListClusterPbmSummariesOKBodySummariesItems0AgentsItems0) UnmarshalBinary(b []byte) error {
 	var res ListClusterPbmSummariesOKBodySummariesItems0AgentsItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ListClusterPbmSummariesOKBodySummariesItems0Configure PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
+swagger:model ListClusterPbmSummariesOKBodySummariesItems0Configure
+*/
+type ListClusterPbmSummariesOKBodySummariesItems0Configure struct {
+	// How far the cluster's backup settings are applied.
+	State string `json:"state,omitempty"`
+
+	// The configure operation the state comes from, empty when none does.
+	OperationID string `json:"operation_id,omitempty"`
+
+	// When PMM last applied the backup settings, unset until it has.
+	// Format: date-time
+	AppliedAt *strfmt.DateTime `json:"applied_at,omitempty"`
+
+	// Why the state is what it is, as a code; empty when there is nothing to say.
+	Reason string `json:"reason,omitempty"`
+
+	// The reason as text, naming the members or hosts it concerns, empty when PMM has no text for it.
+	Detail string `json:"detail,omitempty"`
+}
+
+// Validate validates this list cluster pbm summaries OK body summaries items0 configure
+func (o *ListClusterPbmSummariesOKBodySummariesItems0Configure) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateAppliedAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *ListClusterPbmSummariesOKBodySummariesItems0Configure) validateAppliedAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.AppliedAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("configure"+"."+"applied_at", "body", "date-time", o.AppliedAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ContextValidate validates this list cluster pbm summaries OK body summaries items0 configure based on context it is used
+func (o *ListClusterPbmSummariesOKBodySummariesItems0Configure) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ListClusterPbmSummariesOKBodySummariesItems0Configure) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ListClusterPbmSummariesOKBodySummariesItems0Configure) UnmarshalBinary(b []byte) error {
+	var res ListClusterPbmSummariesOKBodySummariesItems0Configure
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
