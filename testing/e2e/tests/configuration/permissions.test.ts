@@ -577,12 +577,25 @@ pmmTest.describe(() => {
 });
 
 pmmTest(
-  'PMM-T1991 - verify viewer is not able to access rule templates page @fb-alerting @grafana-pr',
-  async ({ alertingPage, grafanaHelper, page }) => {
+  'PMM-T1991 - verify viewer can only view rule templates @fb-alerting @grafana-pr',
+  async ({ alertTemplatesPage, createAlertRulePage, grafanaHelper }) => {
     await grafanaHelper.authorize(users.viewer, password);
-    await page.goto(alertingPage.urls.templates);
-    await expect(alertingPage.elements.unauthorized).toContainText(noAccess, {
-      timeout: Timeouts.TEN_SECONDS,
+
+    await pmmTest.step(
+      'The templates page lists templates without add, create rule or edit actions',
+      async () => {
+        await alertTemplatesPage.open();
+        await expect(alertTemplatesPage.buttons.addTemplate).toBeHidden();
+        await alertTemplatesPage.openMenu('MySQL down');
+        await expect(alertTemplatesPage.buttons.createRule).toBeHidden();
+        await expect(alertTemplatesPage.buttons.duplicate).toBeHidden();
+        await expect(alertTemplatesPage.buttons.edit).toBeHidden();
+        await expect(alertTemplatesPage.buttons.delete).toBeHidden();
+      },
+    );
+
+    await pmmTest.step('The create rule form is refused', async () => {
+      await createAlertRulePage.verifyNoAccess();
     });
   },
 );

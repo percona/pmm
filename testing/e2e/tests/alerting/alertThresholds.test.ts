@@ -43,17 +43,21 @@ pmmTest.afterEach(async ({ api, grafanaHelper }) => {
 
 pmmTest(
   'PMM-T2364 - Verify a node threshold override makes the alert fire only for that node, and clearing it restores the default @fb-alerting',
-  async ({ alertingPage, alertStatusPage, alertThresholdsPage, api, nodesPage, page }) => {
+  async ({ alertStatusPage, alertTemplatesPage, alertThresholdsPage, api, nodesPage, page }) => {
     // CPU load never exceeds 100%, so the client nodes, which report the runner's CPU, can't fire on the default.
     const ruleName = 'dt-cpu-100';
 
     await pmmTest.step('Only CPU load and QAN slow queries are Dynamic templates', async () => {
-      await alertingPage.openTemplates();
-      await expect(alertingPage.builders.dynamicBadge('Node high CPU load')).toBeVisible({
-        timeout: Timeouts.THIRTY_SECONDS,
-      });
-      await expect(alertingPage.builders.dynamicBadge(qanTemplate.summary)).toBeVisible();
-      await expect(alertingPage.elements.dynamicBadges).toHaveCount(2);
+      await alertTemplatesPage.open();
+      await expect(alertTemplatesPage.builders.dynamicBadge('Node high CPU load')).toBeVisible();
+      await expect(alertTemplatesPage.builders.dynamicBadge(qanTemplate.summary)).toBeVisible();
+      await expect(alertTemplatesPage.elements.dynamicBadges).toHaveCount(2);
+    });
+
+    await pmmTest.step('Dynamic only lists just those two templates', async () => {
+      await alertTemplatesPage.inputs.dynamicOnly.check();
+      await expect(alertTemplatesPage.elements.rows).toHaveCount(2);
+      await alertTemplatesPage.inputs.dynamicOnly.uncheck();
     });
 
     await pmmTest.step('Create a rule from the template with the default of 100', async () => {
@@ -130,33 +134,29 @@ pmmTest(
 
 pmmTest(
   'PMM-T2365 - Verify valid overridable templates are accepted and shown as Dynamic @fb-alerting',
-  async ({ alertingPage, page }) => {
-    await alertingPage.openTemplates();
+  async ({ alertTemplatesPage }) => {
+    await alertTemplatesPage.open();
 
     await pmmTest.step('A valid overridable template is added and shown as Dynamic', async () => {
-      await alertingPage.addDynamicTemplate(
-        overridableTemplate('test_node_memory_multi'),
-        'test_node_memory_multi',
-      );
+      await alertTemplatesPage.addTemplate(overridableTemplate('test_node_memory_multi'));
+      await expect(alertTemplatesPage.builders.dynamicBadge('test_node_memory_multi')).toBeVisible();
     });
 
-    await pmmTest.step('View shows the template text with the overridable parameter', async () => {
-      await alertingPage.verifyTemplateText('test_node_memory_multi', /overridable: true/);
+    await pmmTest.step('Raw data shows the template text with the overridable parameter', async () => {
+      await alertTemplatesPage.verifyYaml('test_node_memory_multi', /overridable: true/);
     });
 
     await pmmTest.step('A compound condition is accepted', async () => {
-      await alertingPage.addDynamicTemplate(
+      await alertTemplatesPage.addTemplate(
         overridableTemplate('test_dt_ok2', { expression: '($A < [[ .threshold ]]) || $A == 0' }),
-        'test_dt_ok2',
       );
+      await expect(alertTemplatesPage.builders.dynamicBadge('test_dt_ok2')).toBeVisible();
     });
 
     await pmmTest.step('Both templates are kept after a reload', async () => {
-      await page.reload();
-      await expect(alertingPage.builders.templateRow('test_node_memory_multi')).toBeVisible({
-        timeout: Timeouts.THIRTY_SECONDS,
-      });
-      await expect(alertingPage.builders.templateRow('test_dt_ok2')).toBeVisible();
+      await alertTemplatesPage.open();
+      await expect(alertTemplatesPage.builders.row('test_node_memory_multi')).toBeVisible();
+      await expect(alertTemplatesPage.builders.row('test_dt_ok2')).toBeVisible();
     });
   },
 );
@@ -164,14 +164,12 @@ pmmTest(
 for (const { message, name, options, shape } of rejectedTemplates) {
   pmmTest(
     `PMM-T2365 - Verify an overridable template with ${shape} is refused @fb-alerting`,
-    async ({ alertingPage, page }) => {
-      await alertingPage.openTemplates();
-      await alertingPage.verifyTemplateRefused(overridableTemplate(name, options), message);
-      await page.reload();
-      await expect(alertingPage.builders.templateRow('Node high CPU load')).toBeVisible({
-        timeout: Timeouts.THIRTY_SECONDS,
-      });
-      await expect(alertingPage.builders.templateRow(name)).toHaveCount(0);
+    async ({ alertTemplatesPage }) => {
+      await alertTemplatesPage.open();
+      await alertTemplatesPage.verifyRefused(overridableTemplate(name, options), message);
+      // The page lists templates from the server, so reopening it shows whether the refused one was stored.
+      await alertTemplatesPage.open();
+      await expect(alertTemplatesPage.builders.row(name)).toHaveCount(0);
     },
   );
 }

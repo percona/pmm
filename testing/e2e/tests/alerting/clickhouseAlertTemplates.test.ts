@@ -43,19 +43,17 @@ pmmTest.afterEach(async ({ api }) => {
 
 pmmTest(
   'PMM-T2815 - Verify the QAN slow queries built-in template is listed as Dynamic and its create form shows the ClickHouse query steps @fb-alerting',
-  async ({ alertingPage, api }) => {
+  async ({ alertTemplatesPage, api, createAlertRulePage }) => {
     await pmmTest.step('The template is a Dynamic built-in template', async () => {
-      await alertingPage.openTemplates();
-      await expect(alertingPage.builders.dynamicBadge(qanTemplate.summary)).toBeVisible({
-        timeout: Timeouts.THIRTY_SECONDS,
-      });
-      await expect(alertingPage.builders.templateRow(qanTemplate.summary)).toContainText('Built-in');
+      await alertTemplatesPage.open();
+      await expect(alertTemplatesPage.builders.dynamicBadge(qanTemplate.summary)).toBeVisible();
+      await expect(alertTemplatesPage.builders.row(qanTemplate.summary)).toContainText('Built-in');
     });
 
     await pmmTest.step(
-      'View shows a ClickHouse query, a max reduce and the threshold condition',
+      'Raw data shows a ClickHouse query, a max reduce and the threshold condition',
       async () => {
-        await alertingPage.verifyTemplateText(qanTemplate.summary, [
+        await alertTemplatesPage.verifyYaml(qanTemplate.summary, [
           /datasource: clickhouse/,
           /type: reduce/,
           /reducer: max/,
@@ -91,21 +89,26 @@ pmmTest(
     );
 
     await pmmTest.step('The create form shows query A on ClickHouse and the reduce step', async () => {
-      await alertingPage.builders.createRuleFromTemplate(qanTemplate.summary).click();
-      await alertingPage.openAdvancedDetails();
-      await expect(alertingPage.builders.templateQueryDatasource('A')).toHaveText('ClickHouse');
-      await expect(alertingPage.builders.templateQuery('A')).toContainText('FROM pmm.metrics');
-      await expect(alertingPage.builders.templateExpression('B')).toContainText('reduce(max): $A');
-      await expect(alertingPage.builders.templateExpression('C')).toContainText('$B > [[ .threshold ]]');
-      await expect(alertingPage.elements.templateConditionValue).toHaveText('C');
-      await expect(alertingPage.messages.qanFiltersHint).toBeVisible();
+      await alertTemplatesPage.openCreateRule(qanTemplate.summary);
+      await expect(createAlertRulePage.inputs.template).toHaveValue(qanTemplate.summary, {
+        timeout: Timeouts.THIRTY_SECONDS,
+      });
+      await createAlertRulePage.openAdvancedDetails();
+      await expect(createAlertRulePage.builders.templateQueryDatasource('A')).toHaveText('ClickHouse');
+      await expect(createAlertRulePage.builders.templateQuery('A')).toContainText('FROM pmm.metrics');
+      await expect(createAlertRulePage.builders.templateExpression('B')).toContainText('reduce(max): $A');
+      await expect(createAlertRulePage.builders.templateExpression('C')).toContainText(
+        '$B > [[ .threshold ]]',
+      );
+      await expect(createAlertRulePage.elements.templateCondition).toContainText('C');
+      await expect(createAlertRulePage.elements.qanFiltersHint).toBeVisible();
     });
 
     await pmmTest.step('A MetricsQL template shows a Metrics badge and no Query Analytics hint', async () => {
-      await alertingPage.chooseOption(alertingPage.inputs.templateSelect, 'Node high CPU load');
-      await expect(alertingPage.builders.templateQueryDatasource('A')).toHaveText('Metrics');
-      await expect(alertingPage.builders.templateExpression('B')).toHaveCount(0);
-      await expect(alertingPage.messages.qanFiltersHint).toHaveCount(0);
+      await createAlertRulePage.chooseTemplate('Node high CPU load');
+      await expect(createAlertRulePage.builders.templateQueryDatasource('A')).toHaveText('Metrics');
+      await expect(createAlertRulePage.builders.templateExpression('B')).toHaveCount(0);
+      await expect(createAlertRulePage.elements.qanFiltersHint).toHaveCount(0);
     });
   },
 );
@@ -349,28 +352,28 @@ pmmTest(
 
 pmmTest(
   'PMM-T2818 - Verify a rule with an invalid filter label or regular expression is refused @fb-alerting',
-  async ({ alertingPage, api, page }) => {
+  async ({ api, createAlertRulePage, page }) => {
     const invalidLabel = "Invalid filter: filter label 'service name' is not a valid label name.";
     const invalidRegexp = "Invalid filter: filter regexp for label 'service_name' is invalid:";
 
     await pmmTest.step('The create form refuses a label with a space', async () => {
-      await page.goto(alertingPage.urls.alertRuleFromTemplate);
-      await alertingPage.chooseOption(alertingPage.inputs.templateSelect, qanTemplate.summary);
-      await alertingPage.inputs.ruleName.fill('qan-invalid-filter');
-      await alertingPage.inputs.threshold.fill('5');
-      await alertingPage.addFilter('service name', 'MATCH', 'x');
-      await alertingPage.completeRuleFromTemplate('Warning');
-      await alertingPage.buttons.saveRuleAndExit.click();
-      await expect(alertingPage.builders.alertMessage(invalidLabel)).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(alertingPage.urls.alertRuleFromTemplate));
+      await createAlertRulePage.open();
+      await createAlertRulePage.chooseTemplate(qanTemplate.summary);
+      await createAlertRulePage.inputs.ruleName.fill('qan-invalid-filter');
+      await createAlertRulePage.inputs.threshold.fill('5');
+      await createAlertRulePage.addFilter('service name', 'MATCH', 'x');
+      await createAlertRulePage.completeRule('Warning');
+      await createAlertRulePage.buttons.submit.click();
+      await expect(createAlertRulePage.builders.toast(invalidLabel)).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(createAlertRulePage.url));
     });
 
     await pmmTest.step('The create form refuses an invalid regular expression', async () => {
-      await alertingPage.builders.filterLabel(0).fill('service_name');
-      await alertingPage.builders.filterRegex(0).fill('(');
-      await alertingPage.buttons.saveRuleAndExit.click();
-      await expect(alertingPage.builders.alertMessage(invalidRegexp)).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(alertingPage.urls.alertRuleFromTemplate));
+      await createAlertRulePage.builders.filterLabel(0).fill('service_name');
+      await createAlertRulePage.builders.filterRegexp(0).fill('(');
+      await createAlertRulePage.buttons.submit.click();
+      await expect(createAlertRulePage.builders.toast(invalidRegexp)).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(createAlertRulePage.url));
     });
 
     await pmmTest.step('A MetricsQL template refuses the same filters', async () => {
@@ -482,18 +485,15 @@ pmmTest(
 
 pmmTest(
   'PMM-T2820 - Verify a user template with a ClickHouse query can be added and its rules fire @fb-alerting',
-  async ({ alertingPage, api }) => {
+  async ({ alertTemplatesPage, api }) => {
     const mysql = await api.inventoryApi.getQanService(QanAgentType.mysqlSlowlog);
     const postgresql = await api.inventoryApi.getQanService(QanAgentType.postgresqlPgStatements);
 
     await pmmTest.step('Add the template', async () => {
-      await alertingPage.openTemplates();
-      await alertingPage.createTemplate(userTemplate.yaml);
-      await expect(alertingPage.messages.popUp).toContainText('Alert rule template successfully added');
-      await expect(alertingPage.builders.templateRow(userTemplate.summary)).toContainText(
-        'User Created (UI)',
-      );
-      await expect(alertingPage.builders.dynamicBadge(userTemplate.summary)).toHaveCount(0);
+      await alertTemplatesPage.open();
+      await alertTemplatesPage.addTemplate(userTemplate.yaml);
+      await expect(alertTemplatesPage.builders.row(userTemplate.summary)).toContainText('Custom');
+      await expect(alertTemplatesPage.builders.dynamicBadge(userTemplate.summary)).toHaveCount(0);
     });
 
     await pmmTest.step(
@@ -544,23 +544,20 @@ pmmTest(
 
 pmmTest(
   'PMM-T2821 - Verify user templates that misuse a ClickHouse query are refused with a clear message @fb-alerting',
-  async ({ alertingPage, page }) => {
-    await alertingPage.openTemplates();
+  async ({ alertTemplatesPage }) => {
+    await alertTemplatesPage.open();
 
     for (const [index, { change, edit, message }] of rejectedClickHouseTemplates.entries()) {
       await pmmTest.step(`A template with ${change} is refused`, async () => {
-        await alertingPage.verifyTemplateRefused(refusedTemplate(index, edit), message);
+        await alertTemplatesPage.verifyRefused(refusedTemplate(index, edit), message);
       });
     }
 
-    await pmmTest.step('None of the refused templates is listed', async () => {
-      await page.reload();
-      await expect(alertingPage.builders.templateRow(qanTemplate.summary)).toBeVisible({
-        timeout: Timeouts.THIRTY_SECONDS,
-      });
+    await pmmTest.step('After a reload, none of the refused templates is listed', async () => {
+      await alertTemplatesPage.open();
 
       for (const index of rejectedClickHouseTemplates.keys()) {
-        await expect(alertingPage.builders.templateRow(rejectedName(index))).toHaveCount(0);
+        await expect(alertTemplatesPage.builders.row(rejectedName(index))).toHaveCount(0);
       }
     });
   },
@@ -568,14 +565,15 @@ pmmTest(
 
 pmmTest(
   'PMM-T2822 - Verify an edit that breaks a ClickHouse user template is refused and the template is kept @fb-alerting',
-  async ({ alertingPage, api }) => {
+  async ({ alertTemplatesPage, api }) => {
     await api.alertingApi.uploadTemplate(userTemplate.yaml);
-    await alertingPage.openTemplates();
-    await alertingPage.builders.editTemplate(userTemplate.summary).click();
-    await expect(alertingPage.inputs.template).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
-    await alertingPage.inputs.template.fill(unsupportedReducer.edit(userTemplate.yaml));
-    await alertingPage.buttons.saveTemplate.click();
-    await expect(alertingPage.messages.popUp).toContainText('Failed to parse rule template');
+    await alertTemplatesPage.open();
+    await alertTemplatesPage.openEdit(userTemplate.summary);
+    await alertTemplatesPage.inputs.yaml.fill(unsupportedReducer.edit(userTemplate.yaml));
+    await expect(alertTemplatesPage.elements.dryRunError).toContainText('Failed to parse rule template', {
+      timeout: Timeouts.THIRTY_SECONDS,
+    });
+    await expect(alertTemplatesPage.buttons.submitTemplate).toBeDisabled();
 
     const template = await api.alertingApi.getTemplate(userTemplate.name);
 

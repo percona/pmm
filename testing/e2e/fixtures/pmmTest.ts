@@ -65,7 +65,9 @@ import { getServerVersion, serverVersionBelow } from '@helpers/version.helper';
 import { minPmmVersion, minPmmVersionAnnotation } from '@helpers/versionGates';
 import { quarantineFor } from '@helpers/quarantine';
 import AlertStatusPage from '@pages/alerts/alertStatus.page';
+import AlertTemplatesPage from '@pages/alerts/alertTemplates.page';
 import AlertThresholdsPage from '@pages/alerts/alertThresholds.page';
+import CreateAlertRulePage from '@pages/alerts/createAlertRule.page';
 import AdvisorsCatalogPage from '@pages/advisors/advisorsCatalog.page';
 import AdvisorInsightsPage from '@pages/advisors/advisorInsights.page';
 import AdvisorRunsPage from '@pages/advisors/advisorRuns.page';
@@ -82,6 +84,7 @@ const pmmTest = base.extend<{
   settingsPage: SettingsPage;
   addInstancePage: AddInstancePage;
   alertStatusPage: AlertStatusPage;
+  alertTemplatesPage: AlertTemplatesPage;
   alertThresholdsPage: AlertThresholdsPage;
   agentsPage: AgentsPage;
   argoCdHelper: ArgoCdHelper;
@@ -90,6 +93,7 @@ const pmmTest = base.extend<{
   changePasswordPage: ChangePasswordPage;
   clickHouseHelper: ClickHouseHelper;
   cliHelper: CliHelper;
+  createAlertRulePage: CreateAlertRulePage;
   dockerHelper: DockerHelper;
   credentials: Credentials;
   loginPage: LoginPage;
@@ -154,6 +158,7 @@ const pmmTest = base.extend<{
   agentsPage: async ({ page }, use) => await use(new AgentsPage(page)),
   alertingPage: async ({ page }, use) => await use(new AlertingPage(page)),
   alertStatusPage: async ({ page }, use) => await use(new AlertStatusPage(page)),
+  alertTemplatesPage: async ({ page }, use) => await use(new AlertTemplatesPage(page)),
   alertThresholdsPage: async ({ page }, use) => await use(new AlertThresholdsPage(page)),
   api: async ({ request }, use) => await use(new Api(request)),
   argoCdHelper: async ({}, use) => await use(new ArgoCdHelper()),
@@ -192,6 +197,7 @@ const pmmTest = base.extend<{
     );
     await use(context);
   },
+  createAlertRulePage: async ({ page }, use) => await use(new CreateAlertRulePage(page)),
   credentials: async ({}, use) => {
     const credentials = new Credentials();
 

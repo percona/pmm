@@ -31,7 +31,7 @@ pmmTest(
 
 pmmTest(
   'PMM-T481 + PMM-T620 + PMM-T776 - Verify IA tab bar, Verify after reloading the page user is on the same IA tab, Verify that user is able to see valid HTML Title on alerts page @fb-alerting',
-  async ({ alertingPage, api, leftNavigation, page }) => {
+  async ({ alertingPage, alertTemplatesPage, api, leftNavigation, page }) => {
     await api.settingsApi.updateSettings({ enable_alerting: true });
     await page.goto(alertingPage.url);
     await expect(page).toHaveTitle('Status - Alerting - Percona Monitoring and Management', {
@@ -42,9 +42,9 @@ pmmTest(
       await leftNavigation
         .menuItemLocator('alerts.perconaAlertTemplates')
         .click({ timeout: Timeouts.THIRTY_SECONDS });
-      await expect(alertingPage.buttons.addTemplate).toBeVisible({ timeout: Timeouts.TEN_SECONDS });
-      await expect(page).toHaveURL(new RegExp(alertingPage.urls.templates));
-      await expect(page).toHaveTitle('Alert rule templates - Alerting - Percona Monitoring and Management');
+      await expect(alertTemplatesPage.buttons.addTemplate).toBeVisible({ timeout: Timeouts.TEN_SECONDS });
+      await expect(page).toHaveURL(new RegExp(alertTemplatesPage.url));
+      await expect(page).toHaveTitle('Alert templates - Percona Monitoring and Management');
     });
 
     await pmmTest.step('Open the Alert rules tab', async () => {

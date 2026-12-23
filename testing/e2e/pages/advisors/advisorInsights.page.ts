@@ -26,7 +26,7 @@ export default class AdvisorInsightsPage extends BasePage {
     readMoreIndicator: (insightId: string) =>
       this.builders.row(insightId).getByTestId('insight-read-more-indicator'),
     rerunStarted: (summary: string, serviceName: string) =>
-      this.alertWithText(`Check "${summary}" started on ${serviceName}, run ID copied to clipboard`),
+      this.alertWithText(`Check "${summary}" started on ${serviceName}`),
     row: (insightId: string) => this.page.getByTestId(`insight-row-${insightId}`),
     rowsWithCell: (text: string) =>
       this.elements.rows.filter({ has: this.page.getByRole('cell', { exact: true, name: text }) }),
