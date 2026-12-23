@@ -36,16 +36,20 @@ const (
 	maxLiveCallsPerReplica = 8
 	// Live-inspection calls one service may have in flight on a replica.
 	maxLiveCallsPerService = 1
-	// How long a live-inspection call waits for its service's slot before it answers rate_limited.
+	// How long a live-inspection call waits for its lookup's metric-call slot, and then for its service's slot, before it
+	// answers rate_limited.
 	liveServiceWait = 10 * time.Second
 	// Metric and QAN calls one caller may have in flight.
 	maxMetricCallsPerCaller = 4
 	// Metric and QAN calls one pmm-managed replica may have in flight.
 	maxMetricCallsPerReplica = 8
 
-	// Live-inspection calls per minute one caller may start, and how many it may start at once.
+	// Live-inspection calls per minute one caller may start: what bounds the calls of an agent in a loop.
 	liveCallsPerMinute = 10
-	liveCallsBurst     = 4
+	// Live-inspection calls one caller may start at once: the plan and the tables of each query of a default
+	// pmm_top_queries page. They reach a database one at a time (maxLiveCallsPerService), so a larger burst lengthens the
+	// work that a question queues on it and never what runs there at once.
+	liveCallsBurst = 2 * defaultLimit
 	// Metric calls per minute one caller may start, and how many it may start at once.
 	metricCallsPerMinute = 60
 	metricCallsBurst     = 10
@@ -293,6 +297,19 @@ func (s *Service) startLiveOn(ctx context.Context, serviceID string) (func(), er
 	}
 	if hit != limitNone {
 		return nil, s.liveByService.refusal(hit)
+	}
+	return release, nil
+}
+
+// startLiveLookup takes the metric-call slot of a live-inspection tool's lookup. AI clients send several of these calls at
+// once, more than a caller's slots, so it waits up to liveServiceWait for one, where the metric tools are refused at once.
+func (s *Service) startLiveLookup(ctx context.Context, a callerAuth) (func(), error) {
+	release, hit, err := s.metrics.acquireWait(ctx, a.key, s.liveServiceWait)
+	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return nil, err
+	}
+	if hit != limitNone {
+		return nil, s.metrics.refusal(hit)
 	}
 	return release, nil
 }

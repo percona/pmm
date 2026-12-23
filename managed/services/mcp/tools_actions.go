@@ -386,7 +386,11 @@ func (s *Service) schema(ctx context.Context, req *mcp.CallToolRequest, in schem
 	if err != nil {
 		return schemaResult{}, err
 	}
-	releaseLookup, err := s.startMetricCall(auth)
+	err = s.takeToken(s.metricRate, auth)
+	if err != nil {
+		return schemaResult{}, err
+	}
+	releaseLookup, err := s.startLiveLookup(ctx, auth)
 	if err != nil {
 		return schemaResult{}, err
 	}

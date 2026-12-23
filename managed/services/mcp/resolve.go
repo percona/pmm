@@ -119,7 +119,7 @@ func (s *Service) resolveLive(
 	if err != nil {
 		return nil, nil, err
 	}
-	release, err := s.startMetrics(auth)
+	release, err := s.startLiveLookup(ctx, auth)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -229,18 +229,48 @@ func TestRateLimitedRetryAfter(t *testing.T) {
 		fake, _ := newActionStub(t, 0)
 		s := newQANService(t, fake, true)
 		session := connect(t, s)
-		args := map[string]any{"service_id": "svc-1", "database": "shop", "tables": []string{"customers"}}
+		args := map[string]any{"queryid": "QID-AAA"}
 
 		for range liveCallsBurst {
-			text, isError := callText(t, session, "pmm_get_schema", args)
+			text, isError := callText(t, session, "pmm_get_explain", args)
 			require.False(t, isError, text)
 		}
-		n, text := retryAfter(t, callTool(t, session, "pmm_get_schema", args))
+		n, text := retryAfter(t, callTool(t, session, "pmm_get_explain", args))
 		assert.Equal(t, 6, n)
 		assert.Contains(t, text, "too many calls for these credentials; retry in 6 s")
 
-		text, isError := callText(t, connectWithHeaders(t, s, other), "pmm_get_schema", args)
+		text, isError := callText(t, connectWithHeaders(t, s, other), "pmm_get_explain", args)
 		assert.False(t, isError, text)
+	})
+
+	// A question about the slowest queries reads the plan and the tables of each row of a pmm_top_queries page.
+	t.Run("LiveBroadQuestion", func(t *testing.T) {
+		t.Parallel()
+
+		fake, _ := newActionStub(t, 0)
+		s := newQANService(t, fake, true)
+		now := testNow
+		s.now = func() time.Time { return now }
+		session := connect(t, s)
+		explainArgs := map[string]any{"queryid": "QID-AAA"}
+		schemaArgs := map[string]any{"service_id": "svc-1", "database": "shop", "tables": []string{"customers"}}
+
+		for range defaultLimit {
+			text, isError := callText(t, session, "pmm_get_explain", explainArgs)
+			require.False(t, isError, text)
+			text, isError = callText(t, session, "pmm_get_schema", schemaArgs)
+			require.False(t, isError, text)
+		}
+		n, _ := retryAfter(t, callTool(t, session, "pmm_get_explain", explainArgs))
+		assert.Equal(t, 6, n)
+
+		// A caller that goes on gets no more than the rate.
+		now = now.Add(time.Minute)
+		for range liveCallsPerMinute {
+			text, isError := callText(t, session, "pmm_get_schema", schemaArgs)
+			require.False(t, isError, text)
+		}
+		retryAfter(t, callTool(t, session, "pmm_get_explain", explainArgs))
 	})
 
 	t.Run("Metric", func(t *testing.T) {
@@ -495,6 +525,7 @@ func TestLiveLookupSharesMetricCaps(t *testing.T) {
 
 		fake := newFakePMM(t, qanRoutes())
 		s := newQANService(t, fake, true)
+		s.liveServiceWait = 50 * time.Millisecond
 		session := connect(t, s)
 		for range maxMetricCallsPerCaller {
 			rel, hit := s.metrics.acquire(key)
@@ -506,6 +537,50 @@ func TestLiveLookupSharesMetricCaps(t *testing.T) {
 			assert.True(t, isError, tool)
 			assert.Contains(t, text, "at most 4 metric calls can be in flight for these credentials", tool)
 		}
+		assert.Zero(t, fake.requestCount())
+	})
+
+	// AI clients send several of these calls in one message, more than the caller's metric-call slots.
+	t.Run("WaitsForASlot", func(t *testing.T) {
+		t.Parallel()
+
+		for tool, args := range map[string]map[string]any{
+			"pmm_get_explain": {"queryid": "QID-AAA"},
+			"pmm_get_schema":  {"service_id": "svc-1", "database": "shop", "tables": []string{"customers"}},
+		} {
+			fake, _ := newActionStub(t, 0)
+			s := newQANService(t, fake, true)
+			session := connect(t, s)
+			rels := make([]func(), 0, maxMetricCallsPerCaller)
+			for range maxMetricCallsPerCaller {
+				rel, hit := s.metrics.acquire(key)
+				require.Equal(t, limitNone, hit)
+				rels = append(rels, rel)
+			}
+			time.AfterFunc(100*time.Millisecond, rels[0])
+			text, isError := callText(t, session, tool, args)
+			assert.False(t, isError, "%s: %s", tool, text)
+			for _, rel := range rels {
+				rel()
+			}
+			assertLimitersEmpty(t, s)
+		}
+	})
+
+	t.Run("DeadlineWhileWaiting", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newFakePMM(t, qanRoutes())
+		s := newQANService(t, fake, true)
+		s.actionTimeout = 50 * time.Millisecond
+		for range maxMetricCallsPerCaller {
+			rel, hit := s.metrics.acquire(key)
+			require.Equal(t, limitNone, hit)
+			t.Cleanup(rel)
+		}
+		text, isError := callText(t, connect(t, s), "pmm_get_explain", map[string]any{"queryid": "QID-AAA"})
+		assert.True(t, isError)
+		assertToolError(t, text, codeRateLimited, "at most 4 metric calls")
 		assert.Zero(t, fake.requestCount())
 	})
 
