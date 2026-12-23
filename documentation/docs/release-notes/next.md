@@ -25,6 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 ## 📈 Improvements
 
+- [PMM-15878](https://perconadev.atlassian.net/browse/PMM-15878), [PMM-15879](https://perconadev.atlassian.net/browse/PMM-15879): You can now find out which MongoDB clusters need attention, and why, in one place. On the redesigned **MongoDB > Operations > Fleet** page, [list the unhealthy clusters](../use/mongodb-operations.md#find-out-which-clusters-need-attention), then click a cluster to [check its members, alerts and recent events](../use/mongodb-operations.md#view-cluster-details).
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 
 ## ✅ Fixed issues

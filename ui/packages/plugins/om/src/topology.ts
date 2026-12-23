@@ -36,6 +36,7 @@ import type {
   OmTopologyResponse,
   OmVersionSet,
 } from './types';
+import { memberHost } from './cluster-events/members';
 import { UNMEASURED } from './constants';
 
 /** Worst first: the order a reader looking for trouble wants services in. */
@@ -65,10 +66,9 @@ export function downFirst<T extends Pick<OmService, 'status'>>(
 
 /** Worst first, as {@link SERVICE_STATUS_RANK} is. */
 const CLUSTER_HEALTH_RANK: Record<OmClusterHealth, number> = {
-  down: 0,
-  degraded: 1,
-  unknown: 2,
-  healthy: 3,
+  critical: 0,
+  unknown: 1,
+  healthy: 2,
 };
 
 /** Rank of a cluster's health for sorting, worst first. */
@@ -79,9 +79,9 @@ export function clusterHealthRank(health: OmClusterHealth): number {
 /**
  * Name a cluster's state from how many of its members are up and down.
  *
- * Down needs every member down; one up member still serves, which is what a DBA
- * means by degraded. Healthy needs every member up, so a member whose status was not
- * reported holds the cluster at unknown rather than letting it read as fine.
+ * Any member down makes it critical: a cluster is either fine or it is not. Healthy
+ * needs every member up, so a member whose status was not reported holds the cluster
+ * at unknown rather than letting it read as fine.
  */
 export function clusterHealth(
   total: number,
@@ -91,11 +91,8 @@ export function clusterHealth(
   if (total === 0) {
     return 'unknown';
   }
-  if (down === total) {
-    return 'down';
-  }
   if (down > 0) {
-    return 'degraded';
+    return 'critical';
   }
   return up === total ? 'healthy' : 'unknown';
 }
@@ -158,15 +155,20 @@ export function compareVersions(a: string, b: string): number {
 const sortedVersions = (versions: Iterable<string>) =>
   [...versions].sort(compareVersions);
 
+export const isRouter = (service: Pick<OmService, 'process_role'>) =>
+  service.process_role === 'PROCESS_ROLE_MONGOS';
+
+/** An arbiter reads `ARBITER` only while up, so its role is checked too. */
+export const isArbiter = (service: Pick<OmService, 'process_role' | 'state'>) =>
+  service.process_role === 'PROCESS_ROLE_ARBITER' ||
+  service.state === 'ARBITER';
+
 /**
  * A member that holds data: a router holds none, and an arbiter only votes, so
- * neither can drift a replica set's data off its version. An arbiter reads
- * `ARBITER` only while up, so its role is checked too.
+ * neither can drift a replica set's data off its version.
  */
 const isDataBearing = (service: OmService) =>
-  service.process_role !== 'PROCESS_ROLE_MONGOS' &&
-  service.process_role !== 'PROCESS_ROLE_ARBITER' &&
-  service.state !== 'ARBITER';
+  !isRouter(service) && !isArbiter(service);
 
 /**
  * Each replica set's versions among its data-bearing members, the same rule as
@@ -216,7 +218,7 @@ function rollUpCluster(
   const byState: Record<string, number> = {};
   const versions = new Set<string>();
   let maxLag: number | null = null;
-  let minWindow: number | null = null;
+  let minWindow: { seconds: number; host: string } | null = null;
   let maxCpu: number | null = null;
   let minConnectionsFree: number | null = null;
   let lastSeen: { at: string; time: number } | null = null;
@@ -240,11 +242,14 @@ function rollUpCluster(
           ? service.replication_lag_seconds
           : Math.max(maxLag, service.replication_lag_seconds);
     }
-    if (service.oplog_window_seconds != null) {
-      minWindow =
-        minWindow == null
-          ? service.oplog_window_seconds
-          : Math.min(minWindow, service.oplog_window_seconds);
+    if (
+      service.oplog_window_seconds != null &&
+      (minWindow == null || service.oplog_window_seconds < minWindow.seconds)
+    ) {
+      minWindow = {
+        seconds: service.oplog_window_seconds,
+        host: memberHost(service),
+      };
     }
     const cpu = measured(service.cpu_usage_percent);
     if (cpu != null) {
@@ -293,7 +298,8 @@ function rollUpCluster(
     max_cpu_percent: maxCpu,
     min_connections_free_percent: minConnectionsFree,
     max_replication_lag_seconds: maxLag,
-    min_oplog_window_seconds: minWindow,
+    min_oplog_window_seconds: minWindow?.seconds ?? null,
+    min_oplog_window_host: minWindow?.host ?? null,
   };
 }
 

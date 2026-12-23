@@ -21,11 +21,8 @@ export { FleetPage } from './FleetPage';
 export { NodesPage } from './NodesPage';
 export { AutomationsPage } from './AutomationsPage';
 export { SettingsPage } from './SettingsPage';
-export {
-  StatusBadge,
-  RunStatusBadge,
-  ClusterHealthBadge,
-} from './components/HealthBadge';
+export { StatusBadge, RunStatusBadge } from './components/HealthBadge';
+export { ClusterHealthBadge } from './fleet-clusters-tab/components/cluster-health-badge';
 export { Duration, Percent } from './components/Metric';
 export { RunEntities } from './components/RunEntities';
 export { ProbeValue } from './components/ProbeValue';
@@ -33,6 +30,11 @@ export { ConfigForm } from './components/ConfigForm';
 export { SnapshotBar } from './components/SnapshotBar';
 export { SyncButton } from './components/SyncButton';
 export { OmHeader } from './components/OmHeader';
+export {
+  OmBreadcrumbBar,
+  OmBreadcrumbProvider,
+  type OmCrumb,
+} from './components/OmBreadcrumbs';
 export { Unavailable } from './components/Unavailable';
 export { OmApiError, isRunActive, request } from './api';
 export {
