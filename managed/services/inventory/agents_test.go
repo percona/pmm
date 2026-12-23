@@ -1602,8 +1602,7 @@ func TestChangeRTAMongoDBAgent(t *testing.T) {
 	})
 }
 
-// addPMMAgentAndRTAService adds a pmm-agent and a service of the given type, and returns their IDs. An empty
-// pmmAgentVersion leaves the pmm-agent without a reported version.
+// addPMMAgentAndRTAService adds a pmm-agent, without a reported version when pmmAgentVersion is empty, and a service, and returns their IDs.
 func addPMMAgentAndRTAService(
 	ctx context.Context, t *testing.T, ss *ServicesService, as *AgentsService, pmmAgentVersion string, serviceType models.ServiceType,
 ) (string, string) {
@@ -1790,6 +1789,154 @@ func TestAddSecondRTAAgent(t *testing.T) {
 		refused := slices.DeleteFunc(errs, func(err error) bool { return err == nil })
 		require.Len(t, refused, 1)
 		tests.AssertGRPCError(t, alreadyExists(serviceID, agents[0].AgentID), refused[0])
+	})
+}
+
+func TestEnableRTAAgent(t *testing.T) {
+	enableMySQL := func(ctx context.Context, as *AgentsService, agentID string) error {
+		_, err := as.ChangeRTAMySQLAgent(ctx, agentID, &inventoryv1.ChangeRTAMySQLAgentParams{
+			Enable:   new(true),
+			LogLevel: new(inventoryv1.LogLevel_LOG_LEVEL_DEBUG),
+		})
+
+		return err
+	}
+	enableMongoDB := func(ctx context.Context, as *AgentsService, agentID string) error {
+		_, err := as.ChangeRTAMongoDBAgent(ctx, agentID, &inventoryv1.ChangeRTAMongoDBAgentParams{
+			Enable:   new(true),
+			LogLevel: new(inventoryv1.LogLevel_LOG_LEVEL_DEBUG),
+		})
+
+		return err
+	}
+	enableMySQLdExporter := func(ctx context.Context, as *AgentsService, agentID string) error {
+		_, err := as.ChangeMySQLdExporter(ctx, agentID, &inventoryv1.ChangeMySQLdExporterParams{
+			Enable:   new(true),
+			LogLevel: new(inventoryv1.LogLevel_LOG_LEVEL_DEBUG),
+		})
+
+		return err
+	}
+
+	// Inserts the agents without the checks of models.CreateAgent, which refuses a second RTA agent for a service.
+	insertAgents := func(t *testing.T, as *AgentsService, pmmAgentID, serviceID string, agentType models.AgentType, disabled, otherDisabled bool) {
+		t.Helper()
+
+		for _, agent := range []*models.Agent{{AgentID: "agent", Disabled: disabled}, {AgentID: "other", Disabled: otherDisabled}} {
+			agent.AgentType = agentType
+			agent.PMMAgentID = &pmmAgentID
+			agent.ServiceID = &serviceID
+			require.NoError(t, as.db.Insert(agent))
+		}
+	}
+
+	refused := func(serviceID string) *status.Status {
+		return status.Newf(codes.FailedPrecondition,
+			"Service %s already has enabled Real-Time Analytics agent other. Disable or remove it before enabling agent agent.", serviceID)
+	}
+
+	for _, tc := range []struct {
+		name          string
+		serviceType   models.ServiceType
+		agentType     models.AgentType
+		enable        func(ctx context.Context, as *AgentsService, agentID string) error
+		disabled      bool
+		otherDisabled bool
+		wantRefused   bool
+	}{
+		{
+			name:        "MySQL, another one is enabled",
+			serviceType: models.MySQLServiceType, agentType: models.RTAMySQLAgentType, enable: enableMySQL,
+			disabled: true, wantRefused: true,
+		},
+		{
+			name:        "MySQL, no other is enabled",
+			serviceType: models.MySQLServiceType, agentType: models.RTAMySQLAgentType, enable: enableMySQL,
+			disabled: true, otherDisabled: true,
+		},
+		{
+			name:        "MySQL, both are enabled already",
+			serviceType: models.MySQLServiceType, agentType: models.RTAMySQLAgentType, enable: enableMySQL,
+		},
+		{
+			name:        "MongoDB, another one is enabled",
+			serviceType: models.MongoDBServiceType, agentType: models.RTAMongoDBAgentType, enable: enableMongoDB,
+			disabled: true, wantRefused: true,
+		},
+		{
+			name:        "MongoDB, no other is enabled",
+			serviceType: models.MongoDBServiceType, agentType: models.RTAMongoDBAgentType, enable: enableMongoDB,
+			disabled: true, otherDisabled: true,
+		},
+		{
+			name:        "MongoDB, both are enabled already",
+			serviceType: models.MongoDBServiceType, agentType: models.RTAMongoDBAgentType, enable: enableMongoDB,
+		},
+		{
+			name:        "two agents of another type",
+			serviceType: models.MySQLServiceType, agentType: models.MySQLdExporterType, enable: enableMySQLdExporter,
+			disabled: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ss, as, _, teardown, ctx, _ := setup(t)
+			t.Cleanup(func() { teardown(t) })
+
+			pmmAgentID, serviceID := addPMMAgentAndRTAService(ctx, t, ss, as, "3.12.0", tc.serviceType)
+			insertAgents(t, as, pmmAgentID, serviceID, tc.agentType, tc.disabled, tc.otherDisabled)
+
+			err := tc.enable(ctx, as, "agent")
+
+			agent, findErr := models.FindAgentByID(as.db.Querier, "agent")
+			require.NoError(t, findErr)
+
+			if tc.wantRefused {
+				tests.AssertGRPCError(t, refused(serviceID), err)
+				assert.True(t, agent.Disabled)
+				assert.Nil(t, agent.LogLevel)
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.False(t, agent.Disabled)
+			assert.Equal(t, new("debug"), agent.LogLevel)
+		})
+	}
+
+	t.Run("waits for a session that starts", func(t *testing.T) {
+		ss, as, _, teardown, ctx, _ := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		pmmAgentID, serviceID := addPMMAgentAndRTAService(ctx, t, ss, as, "3.12.0", models.MySQLServiceType)
+		insertAgents(t, as, pmmAgentID, serviceID, models.RTAMySQLAgentType, true, true)
+
+		var (
+			wg        sync.WaitGroup
+			enableErr error
+		)
+		err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+			err := models.LockRTASessions(tx.Querier, serviceID)
+			if err != nil {
+				return err
+			}
+
+			wg.Go(func() { enableErr = enableMySQL(ctx, as, "agent") })
+			// Long enough for a change that takes no lock to read the agents before this transaction commits.
+			time.Sleep(300 * time.Millisecond)
+
+			other, err := models.FindAgentByID(tx.Querier, "other")
+			if err != nil {
+				return err
+			}
+			other.Disabled = false
+
+			return tx.Update(other)
+		})
+		require.NoError(t, err)
+		wg.Wait()
+
+		tests.AssertGRPCError(t, refused(serviceID), enableErr)
 	})
 }
 

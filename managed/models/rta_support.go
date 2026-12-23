@@ -107,3 +107,20 @@ func checkNoRTAAgent(q *reform.Querier, service *Service, agentType AgentType) e
 	return status.Errorf(codes.AlreadyExists, "Service %s (id %s) already has Real-Time Analytics agent %s. Change or enable it instead of adding another.",
 		service.ServiceName, service.ServiceID, agents[0].AgentID)
 }
+
+// CheckNoEnabledRTAAgent refuses to enable the RTA agent while its Service has another enabled one; call it under LockRTASessions.
+func CheckNoEnabledRTAAgent(q *reform.Querier, agent *Agent) error {
+	agents, err := FindAgents(q, AgentFilters{ServiceID: *agent.ServiceID, AgentType: &agent.AgentType, Disabled: new(false)})
+	if err != nil {
+		return err
+	}
+
+	for _, other := range agents {
+		if other.AgentID != agent.AgentID {
+			return status.Errorf(codes.FailedPrecondition, "Service %s already has enabled Real-Time Analytics agent %s. Disable or remove it before enabling agent %s.",
+				*agent.ServiceID, other.AgentID, agent.AgentID)
+		}
+	}
+
+	return nil
+}
