@@ -47,13 +47,14 @@ pmmTest(
     // CPU load never exceeds 100%, so the client nodes, which report the runner's CPU, can't fire on the default.
     const ruleName = 'dt-cpu-100';
 
-    await pmmTest.step('Only CPU load and QAN slow queries are Dynamic templates', async () => {
+    await pmmTest.step('Only CPU load, QAN slow queries and PostgreSQL connections are Dynamic', async () => {
       await alertingPage.openTemplates();
       await expect(alertingPage.builders.dynamicBadge('Node high CPU load')).toBeVisible({
         timeout: Timeouts.THIRTY_SECONDS,
       });
       await expect(alertingPage.builders.dynamicBadge(qanTemplate.summary)).toBeVisible();
-      await expect(alertingPage.elements.dynamicBadges).toHaveCount(2);
+      await expect(alertingPage.builders.dynamicBadge('PostgreSQL connections in use')).toBeVisible();
+      await expect(alertingPage.elements.dynamicBadges).toHaveCount(3);
     });
 
     await pmmTest.step('Create a rule from the template with the default of 100', async () => {
