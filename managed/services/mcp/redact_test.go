@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -269,34 +270,92 @@ func TestMaskCapturedPlans(t *testing.T) {
 		}
 	})
 
+	t.Run("MariaDB", func(t *testing.T) {
+		t.Parallel()
+
+		files, err := filepath.Glob("testdata/explain/mariadb/*.json")
+		require.NoError(t, err)
+		require.Len(t, files, 17)
+		for _, file := range files {
+			name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(file), "mariadb-11.4-"), ".json")
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
+				statement, err := os.ReadFile(filepath.Join("testdata", "explain", name+".sql"))
+				require.NoError(t, err)
+				plan, err := os.ReadFile(file)
+				require.NoError(t, err)
+
+				got := redactPlan(engineMySQL, formatJSON, string(plan), true)
+				require.NotEqual(t, planWithheld, got)
+				for _, literal := range sqlLiterals(strings.TrimSpace(string(statement))) {
+					assert.NotContains(t, got, literal)
+				}
+				assert.Contains(t, got, `"access_type": "`, "the plan keeps its shape")
+			})
+		}
+	})
+
 	t.Run("MongoDB", func(t *testing.T) {
 		t.Parallel()
 
 		files, err := filepath.Glob("testdata/explain/mongodb/psmdb-*.json")
 		require.NoError(t, err)
-		require.Len(t, files, 2)
-		for _, file := range files {
-			t.Run(filepath.Base(file), func(t *testing.T) {
+		require.Len(t, files, 6)
+		sharded, err := filepath.Glob("testdata/explain/mongodb/sharded/psmdb-*.json")
+		require.NoError(t, err)
+		require.Len(t, sharded, 2)
+		for _, file := range append(files, sharded...) {
+			t.Run(strings.TrimPrefix(file, "testdata/explain/mongodb/"), func(t *testing.T) {
 				t.Parallel()
 
 				// psmdb-<version>-<case>.json explains <case>.example.json.
 				parts := strings.SplitN(strings.TrimSuffix(filepath.Base(file), ".json"), "-", 3)
-				example, err := os.ReadFile(filepath.Join("testdata", "explain", "mongodb", parts[2]+".example.json"))
+				example, err := os.ReadFile(filepath.Join(filepath.Dir(file), parts[2]+".example.json"))
 				require.NoError(t, err)
 				plan, err := os.ReadFile(file)
 				require.NoError(t, err)
 
 				got := redactPlan(engineMongoDB, formatJSON, string(plan), true)
 				require.NotEqual(t, planWithheld, got)
-				literals := mongoFilterLiterals(t, example)
+				literals := mongoExampleLiterals(t, example)
 				require.NotEmpty(t, literals)
 				for _, literal := range literals {
 					assert.NotContains(t, got, literal)
 				}
-				assert.Contains(t, got, `"stage":"FETCH"`, "the plan keeps its shape")
+				shapes := mongoPlanShapes[strings.TrimPrefix(file, "testdata/explain/mongodb/")]
+				require.NotEmpty(t, shapes)
+				for _, want := range shapes {
+					assert.Contains(t, got, want, "the plan keeps its shape")
+				}
 			})
 		}
 	})
+}
+
+// mongoPlanShapes are the parts of each captured MongoDB plan that masking keeps.
+var mongoPlanShapes = map[string][]string{
+	"psmdb-8.0-find-range.json":  {`"stage":"FETCH"`},
+	"psmdb-8.0-text-prefix.json": {`"stage":"FETCH"`},
+	"psmdb-8.0-find-sort.json": {
+		`"stage":"SORT"`, `"sortPattern":{"severity":{"$numberInt":"-1"}}`, `"limitAmount":{"$numberInt":"?"}`, `"namespace":"shop.logs"`,
+	},
+	"psmdb-8.0-lookup.json": {
+		`"stage":"EQ_LOOKUP"`, `"strategy":"IndexedLoopJoin"`, `"foreignCollection":"shop.hosts"`, `"indexName":"_id_"`, `"localField":"host"`,
+		`"foreignField":"_id"`, `"totalDocsExamined":{"$numberInt":"`,
+	},
+	"psmdb-8.0-lookup-sort.json": {
+		`{"$lookup":{"from":"hosts","as":"owner","localField":"host","foreignField":"_id"`, `"sortKey":{"owner.team":{"$numberInt":"-1"},"severity":{"$numberInt":"1"}}`,
+		`"indexesUsed":["_id_"]`, `"totalDocsExamined":{"$numberLong":"`,
+	},
+	"psmdb-8.0-facet-union.json": {
+		`"sortKey":{"severity":{"$numberInt":"-1"}},"limit":{"$numberLong":"?"}`, `"coll":"hosts"`, `"namespace":"shop.hosts"`, `"stage":"COLLSCAN"`,
+	},
+	"sharded/psmdb-8.0-find-sort.json": {
+		`"stage":"SHARD_MERGE_SORT"`, `"shardName":"sh1","connectionString":"sh1/sh1:27017"`, `"shardName":"sh2"`, `"stage":"SORT"`,
+		`"sortPattern":{"severity":{"$numberInt":"-1"}}`,
+	},
+	"sharded/psmdb-8.0-group-sort.json": {`"mergeType":"`, `"sortKey":{"n":{"$numberInt":"-1"}},"limit":{"$numberLong":"?"}`, `"stage":"COLLSCAN"`},
 }
 
 // sqlLiterals returns the literals of a MySQL statement worth searching a masked text for: each string, its words of 5
@@ -329,14 +388,16 @@ func sqlLiterals(statement string) []string {
 	return out
 }
 
-// mongoFilterLiterals returns the values of a MongoDB query example's filter, with the words of each string and the
-// numbers of 4 or more characters.
-func mongoFilterLiterals(t *testing.T, example []byte) []string {
+// mongoExampleLiterals returns the values of a MongoDB query example: in its filter each string and its words, in its
+// pipeline each string that names no collection or field, and in both the numbers of 4 or more characters.
+func mongoExampleLiterals(t *testing.T, example []byte) []string {
 	t.Helper()
 
 	var doc struct {
 		Command struct {
-			Filter any `json:"filter"`
+			Filter   any `json:"filter"`
+			Pipeline any `json:"pipeline"`
+			Limit    any `json:"limit"`
 		} `json:"command"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(example))
@@ -344,17 +405,23 @@ func mongoFilterLiterals(t *testing.T, example []byte) []string {
 	require.NoError(t, dec.Decode(&doc))
 	var out []string
 	var walk func(v any)
+	names := []string{"from", "as", "localField", "foreignField", "coll"}
 	walk = func(v any) {
 		switch v := v.(type) {
 		case map[string]any:
-			for _, value := range v {
-				walk(value)
+			for key, value := range v {
+				if !slices.Contains(names, key) {
+					walk(value)
+				}
 			}
 		case []any:
 			for _, value := range v {
 				walk(value)
 			}
 		case string:
+			if strings.HasPrefix(v, "$") {
+				return
+			}
 			out = append(out, v)
 			out = append(out, strings.Fields(v)...)
 		case json.Number:
@@ -364,6 +431,8 @@ func mongoFilterLiterals(t *testing.T, example []byte) []string {
 		}
 	}
 	walk(doc.Command.Filter)
+	walk(doc.Command.Pipeline)
+	walk(doc.Command.Limit)
 	return out
 }
 

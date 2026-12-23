@@ -4,6 +4,8 @@
 # Build the binary with Go anywhere: go build -o capture ./managed/services/mcp/testdata/explain/mongodb/capture
 # Needs Docker, so run it on a throwaway VM, never on the shared runner host.
 # Writes psmdb-<version>-<case>.json into the current directory.
+# The plans in sharded/ come from the same binary, run by hand through a mongos of two shards, with setup.js loaded and
+# shop.logs sharded by {host: "hashed"}.
 set -euo pipefail
 
 if [ $# -ne 3 ]; then

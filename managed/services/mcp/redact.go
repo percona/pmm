@@ -65,26 +65,59 @@ var mongoLiteralKeys = []string{
 var mongoOpaqueOperators = []string{"$literal", "$const", "$comment", "$documents"}
 
 // mongoPlanKeys are the MongoDB explain keys whose values are plan structure
-// or statistics, never a query value: stage, index and collection names, plan
-// hashes, server version, and the execution counters. They are kept only on
-// the plan's own structure (mongoPlanContainers), as is an index's keyPattern.
-// Every other string and number is masked, including the slot-based engine's
-// "slots" and "stages" text and the bounds of a find's min and max.
+// or statistics, never a query value: stage, index, collection, shard and
+// joined field names, the join strategy, plan hashes, server version, the
+// execution counters, and the slot numbers of the slot-based engine. They are
+// kept only on the plan's own structure (see mongoPlanRest). Every other string
+// and number is masked, including a limit or skip, the slot-based engine's
+// expressions, and the bounds of a find's min and max.
 var mongoPlanKeys = []string{
-	"stage", "indexName", "namespace", "direction", "queryFramework", "explainVersion",
-	"planCacheKey", "planCacheShapeHash", "queryHash", "queryShapeHash",
+	"stage", "indexName", "indexesUsed", "namespace", "direction", "scanDirection", "type", "queryFramework", "explainVersion",
+	"strategy", "foreignCollection", "localField", "foreignField", "asField", "mergeType", "shardName", "connectionString",
+	"planCacheKey", "planCacheShapeHash", "queryHash", "queryShapeHash", "optimizationTimeMillis",
 	"host", "port", "version", "gitVersion",
-	"nReturned", "executionTimeMillis", "executionTimeMillisEstimate", "totalKeysExamined", "totalDocsExamined",
+	"nReturned", "executionTimeMillis", "executionTimeMillisEstimate", "totalKeysExamined", "totalDocsExamined", "totalChildMillis",
 	"keysExamined", "docsExamined", "works", "advanced", "needTime", "needYield", "saveState", "restoreState",
-	"isEOF", "seeks", "dupsTested", "dupsDropped", "indexVersion", "ok",
+	"isEOF", "seeks", "dupsTested", "dupsDropped", "chunkSkips", "alreadyHasObj", "indexVersion", "ok",
+	"nCounted", "nSkipped", "nMatched", "nWouldModify", "nWouldUpsert", "nWouldDelete",
+	"memLimit", "totalDataSizeSorted", "totalDataSizeSortedBytesEstimate", "totalOutputDataSizeBytes", "maxTotalMemoryUsageBytes",
+	"spills", "spilledRecords", "spilledBytes", "spilledBytesApprox", "spilledDataStorageSize", "numBytesSpilledEstimate",
+	"planNodeId", "opens", "closes", "numReads", "numTested", "innerOpens", "innerCloses",
+	"thenBranchOpens", "thenBranchCloses", "elseBranchOpens", "elseBranchCloses",
+	"collectionScans", "collectionSeeks", "indexScans", "indexSeeks",
+	"objSlot", "rootSlot", "projectSlots", "recordSlot", "recordIdSlot", "seekRecordIdSlot", "snapshotIdSlot",
+	"indexIdentSlot", "indexKeySlot", "indexKeyPatternSlot", "scanFieldSlots", "groupBySlots", "inputSlot", "inputSlots",
+	"outSlot", "outIndexSlot", "outputSlots", "thenSlots", "elseSlots", "outerProjects", "outerCorrelated",
+	"fieldBehavior", "projectFields", "scanFieldNames",
 }
 
 // mongoPlanContainers are the MongoDB explain keys whose objects are the plan's
 // own structure. Any other object, such as a compound text index's indexPrefix
-// with the query's values under their field names, is masked whole.
+// with the query's values under their field names, is masked whole, except for
+// mongoPlanSubtrees, the sort directions and mongoStageNames.
 var mongoPlanContainers = []string{
 	"queryPlanner", "winningPlan", "rejectedPlans", "queryPlan", "slotBasedPlan", "inputStage", "inputStages",
+	"outerStage", "innerStage", "thenStage", "elseStage",
 	"executionStats", "executionStages", "allPlansExecution", "serverInfo", "shards", "stages", "$cursor",
+	"splitPipeline", "shardsPart", "mergerPart",
+}
+
+// mongoPlanSubtrees are the MongoDB explain keys whose objects hold no query
+// value at all: an index's definition, and the settings of the server.
+var mongoPlanSubtrees = []string{"keyPattern", "indexKeyPattern", "serverParameters"}
+
+// mongoSorts are the paths of the sort specifications in a MongoDB plan: field
+// names mapped to a direction, 1 or -1, or to {$meta: "textScore"}.
+var mongoSorts = [][]string{
+	{"sortPattern"}, {"$sort", "sortKey"}, {"$sort"}, {"$mergeCursors", "sort"}, {"$_internalSetWindowFields", "sortBy"}, {"$setWindowFields", "sortBy"},
+}
+
+// mongoStageNames are the keys of an aggregation stage in a MongoDB plan whose
+// values are names of collections and fields.
+var mongoStageNames = map[string][]string{
+	"$lookup":      {"from", "as", "localField", "foreignField"},
+	"$graphLookup": {"from", "as", "connectFromField", "connectToField"},
+	"$unionWith":   {"coll"},
 }
 
 // pgEstimates matches the trailing "(cost=" and "(actual " groups of a
@@ -523,31 +556,27 @@ func maskMySQLWarnings(warnings any) any {
 }
 
 // maskMongoPlan masks every value beneath the keys that hold query values, and
-// every string and number that is not a mongoPlanKeys value or a keyPattern on
-// the plan's own structure, keeping stage names, index names, statistics and
-// the field names of the filter. Booleans
+// every string and number that mongoPlanValue doesn't know as plan structure,
+// keeping stage names, index names, sort directions, the join strategy,
+// statistics and the field names of the filter. Booleans
 // and nulls carry no data and are kept. A command's comment, the comment of
 // the command that an explain wraps included, and the value of a
 // mongoOpaqueOperators key are masked whole.
 func maskMongoPlan(plan string) string {
 	out, err := rewriteJSON([]byte(plan), mongoOpaque, func(path []string, v any) any {
-		if len(path) == 0 || slices.ContainsFunc(path, mongoLiteralKey) {
+		rest := mongoPlanRest(path)
+		// An extended-JSON number ({"$numberInt": "1"}) belongs to its parent key.
+		if len(rest) > 1 && strings.HasPrefix(rest[len(rest)-1], "$number") {
+			rest = rest[:len(rest)-1]
+		}
+		if len(rest) > 0 && mongoPlanValue(rest, v) {
+			return v
+		}
+		if len(rest) == 0 || slices.ContainsFunc(rest, mongoLiteralKey) {
 			return "?"
 		}
 		switch v.(type) {
 		case bool, nil:
-			return v
-		}
-		// An extended-JSON number ({"$numberInt": "1"}) belongs to its parent key.
-		keys := path
-		if strings.HasPrefix(path[len(path)-1], "$number") && len(path) > 1 {
-			keys = path[:len(path)-1]
-		}
-		key, parents := keys[len(keys)-1], keys[:len(keys)-1]
-		if i := slices.Index(path, "keyPattern"); i >= 0 && onMongoPlan(path[:i]) {
-			return v
-		}
-		if slices.Contains(mongoPlanKeys, key) && onMongoPlan(parents) {
 			return v
 		}
 		return "?"
@@ -558,9 +587,54 @@ func maskMongoPlan(plan string) string {
 	return string(out)
 }
 
-// onMongoPlan reports whether keys lead through the plan's own structure only.
-func onMongoPlan(keys []string) bool {
-	return !slices.ContainsFunc(keys, func(k string) bool { return !slices.Contains(mongoPlanContainers, k) })
+// mongoPlanValue reports whether v is plan structure or a statistic; rest is its path below the plan's own structure.
+func mongoPlanValue(rest []string, v any) bool {
+	if len(rest) == 1 && slices.Contains(mongoPlanKeys, rest[0]) || slices.Contains(mongoPlanSubtrees, rest[0]) {
+		return true
+	}
+	if len(rest) == 2 && slices.Contains(mongoStageNames[rest[0]], rest[1]) {
+		return true
+	}
+	for _, sort := range mongoSorts {
+		if len(rest) <= len(sort) || !slices.Equal(rest[:len(sort)], sort) {
+			continue
+		}
+		field := rest[len(sort):]
+		if len(field) == 2 && field[1] == "$meta" {
+			return true
+		}
+		// The limit that a sort absorbs stands beside its fields.
+		return len(field) == 1 && field[0] != "limit" && isSortDirection(v)
+	}
+	return false
+}
+
+// isSortDirection reports whether v is 1 or -1, as JSON or as the text of an extended-JSON number.
+func isSortDirection(v any) bool {
+	var text string
+	switch v := v.(type) {
+	case json.Number:
+		text = v.String()
+	case string:
+		text = v
+	}
+	return slices.Contains([]string{"1", "-1", "1.0", "-1.0"}, text)
+}
+
+// mongoPlanRest returns path without the keys at its start that lead through the plan's own structure: containers,
+// the shard names of a sharded aggregate, the pipelines of a $facet, and the pipeline that a $unionWith explains.
+func mongoPlanRest(path []string) []string {
+	for i := 0; i < len(path); i++ {
+		switch {
+		case path[i] == "shards" && i == 0 && len(path) > 2, path[i] == "$facet" && len(path) > i+2:
+			i++
+		case path[i] == "$unionWith" && i+2 < len(path) && path[i+1] == "pipeline":
+			i++
+		case !slices.Contains(mongoPlanContainers, path[i]):
+			return path[i:]
+		}
+	}
+	return nil
 }
 
 // mongoOpaque reports whether path ends at a value whose keys are data too: a command's comment, which an application
