@@ -35,6 +35,8 @@ import { useEffect, useRef } from 'react';
 import { request } from './api';
 import { useTriggerOmTopologyRun } from './topologyHooks';
 import type {
+  OmBackupConfigurePlan,
+  OmConfigurePbmResponse,
   OmGetOperationResponse,
   OmImportReport,
   OmInstallPbmRequest,
@@ -62,6 +64,9 @@ const OPERATION_POLL_MS = 3000;
 
 /** Idle cadence for the operation list (ms): slow enough to notice a trigger from elsewhere. */
 const OPERATION_IDLE_MS = 30000;
+
+/** Cadence for an open dialog's operation awaiting approval (ms): it waits on people, for up to its window. */
+const OPERATION_AWAITING_MS = 10000;
 
 /**
  * Statuses in which an operation holds its cluster: another operation cannot start, so a
@@ -163,13 +168,13 @@ export function useOmOperations() {
 }
 
 /**
- * One operation and its dispatched steps, from `GET /v1/om/operations/{id}`.
- *
- * Polls while the operation progresses and stops once it settles or awaits the operator -
- * an `awaiting_confirmation` operation does not change until a confirm or cancel moves it,
- * and the confirm invalidates this query itself.
+ * One operation and its dispatched steps from `GET /v1/om/operations/{id}`, polled while it progresses, and while
+ * it awaits approval only with `pollAwaiting`, which a dialog needs to see a confirm or cancel sent elsewhere.
  */
-export function useOmOperation(operationId: string | null) {
+export function useOmOperation(
+  operationId: string | null,
+  { pollAwaiting = false }: { pollAwaiting?: boolean } = {}
+) {
   return useQuery<OmGetOperationResponse>({
     queryKey: [...OPERATIONS_KEY, operationId],
     enabled: Boolean(operationId),
@@ -179,7 +184,12 @@ export function useOmOperation(operationId: string | null) {
       ),
     refetchInterval: (query) => {
       const op = query.state.data?.operation;
-      return op && isOperationProgressing(op) ? OPERATION_POLL_MS : false;
+      if (op && isOperationProgressing(op)) {
+        return OPERATION_POLL_MS;
+      }
+      return pollAwaiting && op?.status === 'awaiting_confirmation'
+        ? OPERATION_AWAITING_MS
+        : false;
     },
     refetchIntervalInBackground: true,
   });
@@ -420,6 +430,43 @@ export function useTriggerUninstallPbm() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
     },
+  });
+}
+
+/** Start applying a managed cluster's backup settings to its backup agent, from `POST /v1/om/clusters/{id}:configurePbm`; returns the open configure if there is one. */
+export function useTriggerConfigurePbm() {
+  const queryClient = useQueryClient();
+  return useMutation<OmConfigurePbmResponse, Error, string>({
+    mutationFn: (clusterId) =>
+      request<OmConfigurePbmResponse>(
+        `/clusters/${encodeURIComponent(clusterId)}:configurePbm`,
+        { method: 'POST', body: '{}' }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/** The change a configure applies, from `GET /v1/om/backupConfigurePlans/{id}`, admin-only and computed on each read, keyed by the operation's version. */
+export function useBackupConfigurePlan(
+  operationId: string | null,
+  enabled: boolean,
+  operationVersion?: number
+) {
+  return useQuery<OmBackupConfigurePlan>({
+    queryKey: [
+      ...OPERATIONS_KEY,
+      operationId,
+      'configure-plan',
+      operationVersion,
+    ],
+    enabled: enabled && Boolean(operationId),
+    queryFn: () =>
+      request<OmBackupConfigurePlan>(
+        `/backupConfigurePlans/${encodeURIComponent(operationId ?? '')}`
+      ),
+    placeholderData: keepPreviousData,
   });
 }
 

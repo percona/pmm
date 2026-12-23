@@ -26,6 +26,7 @@ import { isOperationTerminal } from './operationHooks';
 import type {
   OmListClusterPbmSummariesResponse,
   OmOperation,
+  OmPbmConfigureState,
   OmPbmMemberHost,
   OmPbmSummary,
 } from './types';
@@ -89,6 +90,26 @@ export function useRefreshPbmAfterOperation(
     queryClient.invalidateQueries({ queryKey: PBM_KEY });
   }, [settled, queryClient]);
 }
+
+/** Why a cluster's configure state is what it is, in the server's words, or empty; never a bare reason code. */
+export const pbmConfigureReason = (
+  configure: OmPbmConfigureState | null | undefined
+): string => configure?.detail || '';
+
+const OPEN_CONFIGURE_STATES = new Set([
+  'checking',
+  'awaiting_approval',
+  'applying',
+  'failed',
+]);
+
+/** The configure operation still open on a cluster, or null when none is. */
+export const openConfigureOf = (
+  configure: OmPbmConfigureState | null | undefined
+): string | null =>
+  configure && OPEN_CONFIGURE_STATES.has(configure.state)
+    ? configure.operation_id || null
+    : null;
 
 /** The members whose connection file keeps the agent's password unencrypted, so the UI can warn about them. */
 export function unencryptedPbmMembers(

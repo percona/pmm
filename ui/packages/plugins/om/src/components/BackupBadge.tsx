@@ -16,21 +16,29 @@
  */
 
 import { Chip, Stack, Tooltip } from '@mui/material';
-import { PBM_STATE_COLOR, PBM_STATE_LABEL } from '../constants';
+import {
+  PBM_STATE_COLOR,
+  PBM_STATE_LABEL,
+  pbmConfigureChip,
+} from '../constants';
+import { pbmConfigureReason } from '../pbmHooks';
 import type { OmPbmState, OmPbmSummary } from '../types';
 
 const knownState = (state: OmPbmState): OmPbmState =>
   state in PBM_STATE_LABEL ? state : 'unknown';
 
 /**
- * A managed cluster's backup state as a chip, with a Stale marker when the last read has
- * aged out; a monitored cluster, which has no summary, shows nothing.
+ * A managed cluster's backup state as a chip, with how far its backup settings are applied and a
+ * Stale marker when the last read has aged out; a monitored cluster, which has no summary, shows nothing.
  */
 export const BackupBadge = ({ summary }: { summary?: OmPbmSummary }) => {
   if (!summary) {
     return null;
   }
   const state = knownState(summary.state);
+  const configure = summary.configure
+    ? pbmConfigureChip(summary.configure)
+    : undefined;
   const chip = (
     <Chip
       size="small"
@@ -47,6 +55,19 @@ export const BackupBadge = ({ summary }: { summary?: OmPbmSummary }) => {
       ) : (
         chip
       )}
+      {configure ? (
+        <Tooltip
+          title={pbmConfigureReason(summary.configure) || configure.title}
+        >
+          <Chip
+            size="small"
+            variant="outlined"
+            color={configure.color}
+            label={configure.label}
+            data-testid="om-pbm-configure"
+          />
+        </Tooltip>
+      ) : null}
       {summary.stale ? (
         <Chip
           size="small"

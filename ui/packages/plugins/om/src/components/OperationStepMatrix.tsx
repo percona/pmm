@@ -186,7 +186,10 @@ const StepCell = ({
   </TableCell>
 );
 
-/** An operation's steps with members' hosts as columns, a step run once for all of them shaded under every column. */
+/** The one column of a matrix whose every step runs once for all members. */
+const SHARED_COLUMNS: StepMatrixColumn[] = [{ memberId: '', host: 'Status' }];
+
+/** An operation's steps with members' hosts as columns, a step run once for all of them shaded under every column; with no per-member step, one Status column. */
 export const OperationStepMatrix = ({
   columns,
   rows,
@@ -201,16 +204,18 @@ export const OperationStepMatrix = ({
   /** The operation still progresses, so an unknown step is one in flight. */
   active: boolean;
 }) => {
-  if (columns.length === 0) {
+  const perMember = rows.some((row) => row.perMember);
+  if (perMember && columns.length === 0) {
     return null;
   }
+  const shown = perMember ? columns : SHARED_COLUMNS;
   return (
     <TableContainer>
       <Table size="small">
         <TableHead>
           <TableRow>
             <TableCell>Step</TableCell>
-            {columns.map((column) => (
+            {shown.map((column) => (
               <TableCell key={column.memberId} align="center">
                 {column.host}
               </TableCell>
@@ -226,10 +231,14 @@ export const OperationStepMatrix = ({
             return (
               <TableRow
                 key={row.step}
-                sx={row.perMember ? undefined : { bgcolor: 'action.hover' }}
+                sx={
+                  row.perMember || !perMember
+                    ? undefined
+                    : { bgcolor: 'action.hover' }
+                }
               >
                 <TableCell>{label}</TableCell>
-                {columns.map((column) => (
+                {shown.map((column) => (
                   <StepCell
                     key={column.memberId}
                     step={

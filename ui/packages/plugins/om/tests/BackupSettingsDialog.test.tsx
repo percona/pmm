@@ -16,6 +16,7 @@
  */
 
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -25,7 +26,13 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackupSettingsDialog } from '../src/components/BackupSettingsDialog';
-import type { OmSetting, OmSettingSource } from '../src/types';
+import { PBM_KEY } from '../src/pbmHooks';
+import { ADMIN_SETTINGS_KEY } from '../src/settingsHooks';
+import type {
+  OmPbmConfigureState,
+  OmSetting,
+  OmSettingSource,
+} from '../src/types';
 import { asAdminWhoCannotMutate, asReadOnlyReader } from './auth';
 
 const ACCESS_KEY = 'AKIAZZTESTACCESS01';
@@ -99,9 +106,31 @@ interface Call {
 
 let calls: Call[];
 let fixture: Fixture;
-let refusal: { status: number; message: string; path?: string } | null;
-// A request of that method waits for the promise, so a test can look at the dialog in between.
-let hold: { method: string; until: Promise<void> } | null;
+let refusal: {
+  status: number;
+  message: string;
+  path?: string;
+  code?: number;
+} | null;
+// A request of that method, and path when given, waits for the promise, so a test can look at the dialog in between.
+let hold: { method: string; path?: string; until: Promise<void> } | null;
+// Answers a request before the settings fake does, when it returns a response.
+let serve: ((call: Call) => Response | null) | null;
+// The configure state the cluster's backup summary carries, none when unset.
+let summaryConfigure: OmPbmConfigureState | undefined;
+// Who owns PBM on the cluster, as its backup summary says.
+let summaryOwner: string;
+
+const PBM_SUMMARY = {
+  cluster_id: 'c-alpha',
+  state: 'read',
+  reason: '',
+  storage_type: 's3',
+  backup_count: 0,
+  stale: false,
+  installed_by_operations: true,
+  backup_owner: 'operations',
+};
 
 const STORED_TYPE: Record<string, string> = {
   BACKUP_STORAGE_TYPE_S3: 's3',
@@ -113,10 +142,11 @@ const STORED_SOURCE: Record<string, string> = {
   BACKUP_CREDENTIAL_SOURCE_PMM: 'pmm',
 };
 
-const holdRequests = (method: string) => {
+const holdRequests = (method: string, path?: string) => {
   let release = () => {};
   const held = {
     method,
+    path,
     until: new Promise<void>((resolve) => {
       release = resolve;
     }),
@@ -134,17 +164,32 @@ const fakeFetch = vi.fn(async (url: string, init?: RequestInit) => {
   const method = init?.method ?? 'GET';
   const body = init?.body ? JSON.parse(init.body as string) : undefined;
   calls.push({ method, url, body });
-  if (hold?.method === method) {
+  if (hold?.method === method && (!hold.path || url.endsWith(hold.path))) {
     await hold.until;
+  }
+  const served = serve?.({ method, url, body });
+  if (served) {
+    return served;
+  }
+  if (url.endsWith('/clusters/pbmSummaries')) {
+    const summary = {
+      ...PBM_SUMMARY,
+      backup_owner: summaryOwner,
+      ...(summaryConfigure && { configure: summaryConfigure }),
+    };
+    return new Response(JSON.stringify({ summaries: [summary] }), {
+      status: 200,
+    });
   }
   if (
     method === 'PUT' &&
     refusal &&
     (!refusal.path || url.endsWith(refusal.path))
   ) {
-    return new Response(JSON.stringify({ code: 3, message: refusal.message }), {
-      status: refusal.status,
-    });
+    return new Response(
+      JSON.stringify({ code: refusal.code ?? 3, message: refusal.message }),
+      { status: refusal.status }
+    );
   }
   if (method === 'PUT' && url.endsWith('/settings/backupStorage')) {
     if (body.inherit_storage) {
@@ -195,7 +240,12 @@ const fakeFetch = vi.fn(async (url: string, init?: RequestInit) => {
 
 let queryClient: QueryClient;
 
-const renderDialog = (backupOwner = 'operations') => {
+const renderDialog = (
+  backupOwner = 'operations',
+  configure?: OmPbmConfigureState
+) => {
+  summaryOwner = backupOwner;
+  summaryConfigure = configure;
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -204,7 +254,6 @@ const renderDialog = (backupOwner = 'operations') => {
       <BackupSettingsDialog
         clusterId="c-alpha"
         clusterName="alpha"
-        backupOwner={backupOwner}
         onClose={() => {}}
       />
     </QueryClientProvider>
@@ -227,6 +276,8 @@ beforeEach(() => {
   fixture = {};
   refusal = null;
   hold = null;
+  serve = null;
+  summaryConfigure = undefined;
   vi.stubGlobal('fetch', fakeFetch);
 });
 
@@ -256,7 +307,8 @@ describe('BackupSettingsDialog for a viewer or editor', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(document.body.textContent).not.toContain('inherited-bucket');
-    expect(calls.map((call) => call.url)).toEqual([
+    expect(calls.map((call) => call.url).sort()).toEqual([
+      '/v1/om/clusters/pbmSummaries',
       '/v1/om/settings?cluster_id=c-alpha',
     ]);
   });
@@ -294,8 +346,9 @@ describe('BackupSettingsDialog for an admin who cannot change settings', () => {
     expect(
       await screen.findByTestId('om-backup-storage-caption')
     ).toHaveTextContent('Set on this cluster');
-    expect(calls.map((call) => call.url)).toEqual([
+    expect(calls.map((call) => call.url).sort()).toEqual([
       '/v1/om/adminSettings?cluster_id=c-alpha',
+      '/v1/om/clusters/pbmSummaries',
     ]);
     expect(screen.getByLabelText('Bucket')).toHaveValue('own');
     expect(screen.getByLabelText('Bucket')).toBeDisabled();
@@ -313,12 +366,37 @@ describe('BackupSettingsDialog for an admin who cannot change settings', () => {
 });
 
 describe('BackupSettingsDialog for an admin', () => {
+  it('keeps reading until the backup summary says who owns PBM, so the storage never shows locked first', async () => {
+    const releaseSummaries = holdRequests('GET', '/clusters/pbmSummaries');
+    renderDialog();
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState([
+          ADMIN_SETTINGS_KEY,
+          { cluster_id: 'c-alpha' },
+        ])?.status
+      ).toBe('success')
+    );
+    expect(
+      screen.getByRole('progressbar', { name: 'Reading the backup settings' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Install PBM to choose its storage.')).toBeNull();
+
+    releaseSummaries();
+    expect(await screen.findByText('Storage: not set')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('progressbar', { name: 'Reading the backup settings' })
+    ).toBeNull();
+    expect(screen.getByLabelText('Bucket')).toBeEnabled();
+  });
+
   it('reads the admin settings only and offers each storage type its own fields', async () => {
     renderDialog();
 
     expect(await screen.findByText('Storage: not set')).toBeInTheDocument();
-    expect(calls.map((call) => call.url)).toEqual([
+    expect(calls.map((call) => call.url).sort()).toEqual([
       '/v1/om/adminSettings?cluster_id=c-alpha',
+      '/v1/om/clusters/pbmSummaries',
     ]);
     expect(screen.getByLabelText('Region')).toBeInTheDocument();
     expect(screen.getByLabelText('Bucket')).toBeInTheDocument();
@@ -362,6 +440,29 @@ describe('BackupSettingsDialog for an admin', () => {
     expect(screen.queryByLabelText('Access key ID')).toBeNull();
   });
 
+  it('says where keys on the hosts go, and only for an S3 storage', async () => {
+    renderDialog();
+    await screen.findByText('Storage: not set');
+
+    expect(screen.getByTestId('om-backup-host-keys')).toHaveTextContent(
+      "Keys on the hosts go in /etc/pbm-agent/storage.env on each data-bearing member, as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, in a regular file (not a link) owned by root with mode 0600, in a directory (not a link) owned by root that only root can write. PMM's pbm-agent setup loads this file and never writes or removes it. Restart pbm-agent on each member after changing the file."
+    );
+    await chooseType('S3-compatible');
+    expect(screen.getByTestId('om-backup-host-keys')).toBeInTheDocument();
+    await chooseType('Filesystem');
+    expect(screen.queryByTestId('om-backup-host-keys')).toBeNull();
+  });
+
+  it('says a filesystem path is one shared directory that must exist, be writable by pbm-agent and readable across members, and is checked', async () => {
+    renderDialog();
+    await screen.findByText('Storage: not set');
+
+    await chooseType('Filesystem');
+    expect(screen.getByLabelText('Path')).toHaveAccessibleDescription(
+      'One directory shared by every data-bearing member at this same path, such as an NFS mount. It must already exist on each member, and pbm-agent must run there as a user that can write it, with the same numeric uid and gid on every member so each can read and write what the others create (or let the storage server map all users to one). PMM checks this before it applies the settings, and never creates the directory.'
+    );
+  });
+
   describe('with typed keys closed and a pmm storage stored while they were open', () => {
     beforeEach(() => {
       fixture = {
@@ -394,6 +495,7 @@ describe('BackupSettingsDialog for an admin', () => {
       ).toBeInTheDocument();
       expect(screen.queryByLabelText('Access key ID')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Replace keys' })).toBeNull();
+      expect(screen.queryByTestId('om-backup-host-keys')).toBeNull();
 
       type('Bucket', 'moved');
       expect(screen.queryByLabelText('Access key ID')).toBeNull();
@@ -921,6 +1023,37 @@ describe('BackupSettingsDialog for an admin', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows in full why PMM cannot check a filesystem storage on every member, keeping what the admin entered', async () => {
+    const message =
+      'PMM did not install PBM on node03:27017, so it cannot check that a backup agent there sees the shared directory a filesystem storage needs; if that server has left the replica set, remove its service from PMM, otherwise uninstall PBM from this cluster through PMM, remove any pbm-agent there that PMM did not install, and install PBM again; then try again';
+    refusal = {
+      status: 400,
+      code: 9,
+      message,
+      path: '/settings/backupStorage',
+    };
+    renderDialog();
+    await screen.findByText('Storage: not set');
+
+    await chooseType('Filesystem');
+    type('Path', '/mnt/pbm');
+    fireEvent.click(saveButton());
+
+    const alert = (await screen.findByText(message)).closest(
+      '[role="alert"]'
+    ) as HTMLElement;
+    expect(alert).toHaveTextContent(`Could not save the storage: ${message}`);
+    expect(
+      screen.getByRole('combobox', { name: 'Storage type' })
+    ).toHaveTextContent('Filesystem');
+    expect(screen.getByLabelText('Path')).toHaveValue('/mnt/pbm');
+    expect(saveButton()).toBeEnabled();
+    expect(screen.queryByText('Saved.')).toBeNull();
+    expect(puts().map((call) => call.url)).toEqual([
+      '/v1/om/settings/backupStorage',
+    ]);
+  });
+
   it('shows a refusal naming a field the form hides above the form, and drops it once the admin edits', async () => {
     refusal = {
       status: 400,
@@ -985,5 +1118,501 @@ describe('BackupSettingsDialog for an admin', () => {
     expect(
       screen.getByRole('switch', { name: 'Back up this cluster' })
     ).toBeEnabled();
+  });
+
+  it('follows the backup summary when PBM is installed or uninstalled while the dialog is open', async () => {
+    fixture = {
+      storage: { value: S3_STORAGE, source: 'OM_SETTING_SOURCE_GLOBAL' },
+    };
+    renderDialog('');
+    expect(
+      await screen.findByText('Install PBM to choose its storage.')
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Bucket')).toBeDisabled();
+
+    summaryOwner = 'operations';
+    await act(() => queryClient.invalidateQueries({ queryKey: PBM_KEY }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Override for this cluster' })
+      ).toBeInTheDocument()
+    );
+    expect(screen.queryByText('Install PBM to choose its storage.')).toBeNull();
+
+    summaryOwner = '';
+    await act(() => queryClient.invalidateQueries({ queryKey: PBM_KEY }));
+    expect(
+      await screen.findByText('Install PBM to choose its storage.')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Override for this cluster' })
+    ).toBeNull();
+  });
+});
+
+const OPEN_CONFIGURE = '0b7c1f6e-3d2a-4c5b-9e8f-1a2b3c4d5e6f';
+
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), { status });
+
+const configureOp = (
+  status: string,
+  overrides: Record<string, unknown> = {}
+) => ({
+  id: 'op-cfg',
+  kind: 'pbm.configure',
+  kind_version: 1,
+  cluster_id: 'c-alpha',
+  status,
+  version: 3,
+  params_revision: 1,
+  trigger: 'user',
+  created_at: '2026-12-23T10:00:00Z',
+  residual_hosts: [],
+  ...overrides,
+});
+
+const runStep = (step: string, status: string) => ({
+  id: `${step}-rs`,
+  target_kind: 'replica_set',
+  target_id: 'rs-1',
+  phase: 'run',
+  step,
+  attempt: 1,
+  status,
+  epoch: 1,
+});
+
+const CONFIGURE_PLAN = {
+  operation_id: 'op-cfg',
+  cluster_id: 'c-alpha',
+  configured_before: true,
+  changes: [
+    {
+      path: 'storage.s3.bucket',
+      old_value: '"own"',
+      new_value: '"moved"',
+      secret_state: '',
+    },
+  ],
+  impact: [
+    'PBM stores the new configuration and then checks the storage from every backup agent.',
+  ],
+  pbm_version: '2.17.0',
+  stale: false,
+};
+
+/** A configure the server opens on a cluster save, at the stage the test moves it to. */
+const serveConfigure = () => {
+  const state = { stage: 'awaiting_confirmation' };
+  serve = ({ method, url }) => {
+    if (method === 'PUT' && url.endsWith('/settings/backupStorage')) {
+      return json({
+        settings: settingsFor(fixture, { admin: true }),
+        operation_id: 'op-cfg',
+      });
+    }
+    if (method === 'POST' && url.endsWith('/clusters/c-alpha:configurePbm')) {
+      return json({ operation_id: 'op-cfg' });
+    }
+    if (method === 'GET' && url.endsWith('/backupConfigurePlans/op-cfg')) {
+      return json(CONFIGURE_PLAN);
+    }
+    if (method === 'POST' && url.endsWith('/operations/op-cfg:confirm')) {
+      state.stage = 'running';
+      return json({ operation: configureOp('running', { version: 4 }) });
+    }
+    if (method === 'POST' && url.endsWith('/operations/op-cfg:cancel')) {
+      state.stage = 'cancelled';
+      return json({ operation: configureOp('cancelled', { version: 4 }) });
+    }
+    if (method === 'GET' && url.endsWith('/operations/op-cfg')) {
+      switch (state.stage) {
+        case 'running':
+          return json({
+            operation: configureOp('running', { version: 4 }),
+            steps: [
+              runStep('pbm_verify', 'succeeded'),
+              runStep('pbm_config_apply', 'running'),
+            ],
+          });
+        case 'succeeded':
+          return json({
+            operation: configureOp('succeeded', { version: 6 }),
+            steps: [
+              runStep('pbm_verify', 'succeeded'),
+              runStep('pbm_config_apply', 'succeeded'),
+              runStep('refresh_backup_state', 'succeeded'),
+            ],
+          });
+        default:
+          return json({ operation: configureOp(state.stage), steps: [] });
+      }
+    }
+    return null;
+  };
+  return state;
+};
+
+const OWN_S3 = {
+  value: {
+    type: 's3',
+    s3: { region: 'us-east-1', bucket: 'own' },
+    credential_source: 'host',
+  },
+  source: 'OM_SETTING_SOURCE_CLUSTER' as const,
+};
+
+describe('BackupSettingsDialog for an admin, with a configure', () => {
+  it('opens the change for approval when a cluster save becomes a configure, then follows it to success', async () => {
+    fixture = { storage: OWN_S3 };
+    const configure = serveConfigure();
+    renderDialog();
+    await screen.findByTestId('om-backup-storage-caption');
+
+    type('Bucket', 'moved');
+    fireEvent.click(saveButton());
+
+    expect(
+      await screen.findByText('Configure PBM on alpha')
+    ).toBeInTheDocument();
+    const diff = await screen.findByTestId('om-pbm-configure-diff');
+    expect(within(diff).getByText('Bucket')).toBeInTheDocument();
+    expect(within(diff).getByText('own')).toBeInTheDocument();
+    expect(within(diff).getByText('moved')).toBeInTheDocument();
+    expect(screen.queryByText('Saved.')).toBeNull();
+    expect(puts()[0].body).toEqual({
+      cluster_id: 'c-alpha',
+      storage: {
+        type: 'BACKUP_STORAGE_TYPE_S3',
+        s3: { region: 'us-east-1', bucket: 'moved' },
+        credential_source: 'BACKUP_CREDENTIAL_SOURCE_HOST',
+      },
+    });
+
+    const approve = screen.getByRole('button', { name: 'Approve and apply' });
+    await waitFor(() => expect(approve).toBeEnabled());
+    fireEvent.click(approve);
+
+    expect(await screen.findByText('1 of 3 steps done.')).toBeInTheDocument();
+    expect(
+      calls.find((call) => call.url.endsWith('/operations/op-cfg:confirm'))
+        ?.body
+    ).toEqual({ version: 3 });
+    expect(
+      screen.getByLabelText('Applying the configuration: Running')
+    ).toBeInTheDocument();
+
+    configure.stage = 'succeeded';
+    await act(() => queryClient.invalidateQueries());
+    expect(
+      await screen.findByText('PBM on alpha now uses this storage.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('3 of 3 steps done.')).toBeInTheDocument();
+  });
+
+  it('opens the change for approval when a cluster storage reverts to the inherited one', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure();
+    renderDialog();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Revert to inherited' })
+    );
+
+    expect(
+      await screen.findByTestId('om-pbm-configure-diff')
+    ).toBeInTheDocument();
+    expect(puts()[0].body).toEqual({
+      cluster_id: 'c-alpha',
+      inherit_storage: true,
+    });
+  });
+
+  it('cancels the change and goes back to the settings as they stand', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure();
+    renderDialog();
+    await screen.findByTestId('om-backup-storage-caption');
+    type('Bucket', 'moved');
+    fireEvent.click(saveButton());
+    await screen.findByTestId('om-pbm-configure-diff');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }));
+
+    expect(
+      await screen.findByText('Backup settings for alpha')
+    ).toBeInTheDocument();
+    expect(
+      calls.find((call) => call.url.endsWith('/operations/op-cfg:cancel'))?.body
+    ).toEqual({ version: 3 });
+    expect(await screen.findByLabelText('Bucket')).toHaveValue('own');
+  });
+
+  it("shows the server's refusal, re-reads which configure holds the cluster, and opens it", async () => {
+    fixture = { storage: OWN_S3 };
+    serve = ({ method, url }) => {
+      if (method === 'PUT') {
+        summaryConfigure = { state: 'failed', operation_id: OPEN_CONFIGURE };
+        return json(
+          {
+            code: 9,
+            message: `cluster c-alpha is busy with pbm.configure operation ${OPEN_CONFIGURE}`,
+          },
+          400
+        );
+      }
+      if (method === 'GET' && url.endsWith(`/operations/${OPEN_CONFIGURE}`)) {
+        return json({
+          operation: configureOp('failed', {
+            id: OPEN_CONFIGURE,
+            error_code: 'failed',
+            error_detail:
+              'the backup settings changed after this was approved; abandon this operation, then configure PBM again',
+          }),
+          steps: [runStep('pbm_config_apply', 'failed')],
+        });
+      }
+      return null;
+    };
+    renderDialog();
+    await screen.findByTestId('om-backup-storage-caption');
+    expect(screen.queryByTestId('om-pbm-configure-notice')).toBeNull();
+
+    type('Bucket', 'moved');
+    fireEvent.click(saveButton());
+
+    expect(
+      await screen.findByText(
+        `cluster c-alpha is busy with pbm.configure operation ${OPEN_CONFIGURE}`
+      )
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('om-pbm-configure-notice')
+    ).toHaveTextContent(
+      "Configuring PBM with this cluster's backup settings did not finish. Resume it, or abandon it before saving another change."
+    );
+    expect(
+      calls.filter((call) => call.url.endsWith('/clusters/pbmSummaries'))
+    ).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Show the operation' }));
+
+    expect(await screen.findByTestId('om-pbm-failure-cause')).toHaveTextContent(
+      'Cause: the backup settings changed after this was approved; abandon this operation, then configure PBM again'
+    );
+    expect(screen.getByRole('button', { name: 'Abandon' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Resume' })
+    ).toBeInTheDocument();
+  });
+
+  it('tells to abandon a configure whose storage PMM cannot check, not to resume it', async () => {
+    const detail =
+      'no step of this configure reaches node03, so PMM cannot check that a backup agent there sees the shared storage directory; abandon this operation, then stop the backup agent there or remove that member from the replica set, and configure PBM again';
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'failed',
+      operation_id: OPEN_CONFIGURE,
+      reason: 'storage_members_unchecked',
+      detail,
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveTextContent(
+      `Configuring PBM with this cluster's backup settings did not finish. Abandon it, then configure PBM again.${detail}`
+    );
+    expect(notice).not.toHaveTextContent(/Resume/);
+  });
+
+  it('offers no operation on a refusal while no configure is open', async () => {
+    fixture = { storage: OWN_S3 };
+    refusal = {
+      status: 400,
+      message: 'cluster c-alpha is busy with operation op-backup',
+    };
+    renderDialog('operations', { state: 'pending_apply', operation_id: '' });
+    await screen.findByTestId('om-backup-storage-caption');
+
+    type('Bucket', 'moved');
+    fireEvent.click(saveButton());
+
+    expect(
+      await screen.findByText(
+        'cluster c-alpha is busy with operation op-backup'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Show the operation' })
+    ).toBeNull();
+  });
+
+  it('applies settings PBM does not have yet', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure();
+    renderDialog('operations', { state: 'pending_apply', operation_id: '' });
+
+    expect(
+      await screen.findByTestId('om-pbm-configure-notice')
+    ).toHaveTextContent(
+      'PBM on this cluster does not have these settings yet.'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(
+      await screen.findByTestId('om-pbm-configure-diff')
+    ).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.url.endsWith(':configurePbm'))
+    ).toHaveLength(1);
+  });
+
+  it('reopens a configure still checking from its notice', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure().stage = 'checking';
+    renderDialog('operations', { state: 'checking', operation_id: 'op-cfg' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show' }));
+
+    expect(
+      await screen.findByText('Checking the members…')
+    ).toBeInTheDocument();
+    expect(calls.some((call) => call.url.endsWith(':configurePbm'))).toBe(
+      false
+    );
+  });
+
+  it('names the members the check has not read', async () => {
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'checking',
+      operation_id: 'op-cfg',
+      reason: 'members_unread',
+      detail:
+        'PMM has not read the members on node02 yet; check that their pmm-agents are connected',
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveClass('MuiAlert-standardWarning');
+    expect(screen.getByTestId('om-pbm-configure-reason')).toHaveTextContent(
+      'PMM has not read the members on node02 yet; check that their pmm-agents are connected'
+    );
+    expect(within(notice).getByRole('button', { name: 'Show' })).toBeEnabled();
+  });
+
+  it('says applied settings are not yet read on some members, as no failure', async () => {
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'applied',
+      operation_id: 'op-cfg',
+      reason: 'members_unread',
+      detail:
+        'PBM was configured, but PMM could not read the members on node02; the next scan checks them',
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveClass('MuiAlert-standardInfo');
+    expect(notice).toHaveTextContent(
+      'PBM on this cluster has these settings, but PMM has not read them on every member yet.'
+    );
+    expect(screen.getByTestId('om-pbm-configure-reason')).toHaveTextContent(
+      'PBM was configured, but PMM could not read the members on node02; the next scan checks them'
+    );
+    expect(within(notice).queryByRole('button')).toBeNull();
+  });
+
+  it('says nothing of settings applied and read on every member', async () => {
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', { state: 'applied', operation_id: 'op-cfg' });
+
+    await screen.findByTestId('om-backup-storage-caption');
+    expect(screen.queryByTestId('om-pbm-configure-notice')).toBeNull();
+  });
+
+  it('says a configure failed with no server text in its own words, never the bare code', async () => {
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'failed',
+      operation_id: 'op-cfg',
+      reason: 'agent_sudo_limited',
+      detail: '',
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveTextContent(
+      "Configuring PBM with this cluster's backup settings did not finish."
+    );
+    expect(screen.queryByTestId('om-pbm-configure-reason')).toBeNull();
+    expect(notice).not.toHaveTextContent('agent_sudo_limited');
+  });
+
+  it('says why the settings cannot be applied, and offers no Apply', async () => {
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'cannot_apply',
+      operation_id: '',
+      reason: 'not_renderable',
+      detail:
+        'the storage path of cluster c-alpha cannot be built: {replset} holds characters a path cannot carry',
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveTextContent(
+      "PMM cannot apply this cluster's backup settings to PBM."
+    );
+    expect(screen.getByTestId('om-pbm-configure-reason')).toHaveTextContent(
+      '{replset} holds characters a path cannot carry'
+    );
+    expect(within(notice).queryByRole('button')).toBeNull();
+  });
+
+  it('reopens a change awaiting approval from its notice', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure();
+    renderDialog('operations', {
+      state: 'awaiting_approval',
+      operation_id: 'op-cfg',
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+
+    expect(
+      await screen.findByTestId('om-pbm-configure-diff')
+    ).toBeInTheDocument();
+    expect(calls.some((call) => call.url.endsWith(':configurePbm'))).toBe(
+      false
+    );
+  });
+});
+
+describe('BackupSettingsDialog for a viewer or editor, with a configure', () => {
+  beforeEach(asReadOnlyReader);
+
+  it('says a change awaits approval, with nothing to approve it or configure with', async () => {
+    serveConfigure();
+    renderDialog('operations', {
+      state: 'awaiting_approval',
+      operation_id: 'op-cfg',
+    });
+
+    expect(
+      await screen.findByTestId('om-pbm-configure-notice')
+    ).toHaveTextContent(
+      "A change to this cluster's backup settings awaits an admin's approval."
+    );
+    for (const name of ['Review', 'Approve and apply', 'Apply', 'Save']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(
+      calls.some((call) => call.url.includes('backupConfigurePlans'))
+    ).toBe(false);
+  });
+
+  it('shows the step grid of a configure that is applying', async () => {
+    serveConfigure().stage = 'running';
+    renderDialog('operations', { state: 'applying', operation_id: 'op-cfg' });
+
+    expect(await screen.findByText('1 of 3 steps done.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
   });
 });

@@ -23,6 +23,9 @@ import type {
   OmClusterType,
   OmHostDatabaseState,
   OmOperationStatus,
+  OmPbmConfigureReason,
+  OmPbmConfigureState,
+  OmPbmConfigureStateName,
   OmPbmState,
   OmProcessRole,
   OmScanErrorCode,
@@ -137,6 +140,187 @@ export const PBM_STATE_COLOR: Record<OmPbmState, ChipProps['color']> = {
   not_installed: 'default',
   unknown: 'default',
 };
+
+interface PbmConfigureChip {
+  label: string;
+  color: ChipProps['color'];
+  title: string;
+}
+
+/** The chip an open or unapplied configure state adds beside the backup state; a failed one's comes from its reason. */
+const PBM_CONFIGURE_CHIP: Partial<
+  Record<OmPbmConfigureStateName, PbmConfigureChip>
+> = {
+  checking: {
+    label: 'Checking',
+    color: 'default',
+    title: 'PMM is checking the members before the change can be approved.',
+  },
+  awaiting_approval: {
+    label: 'Awaiting approval',
+    color: 'default',
+    title: "A change to the backup settings awaits an admin's approval.",
+  },
+  applying: {
+    label: 'Applying',
+    color: 'info',
+    title: 'PBM is taking the backup settings.',
+  },
+  pending_apply: {
+    label: 'Pending apply',
+    color: 'warning',
+    title: 'PBM on this cluster does not have these settings yet.',
+  },
+  cannot_apply: {
+    label: 'Cannot apply',
+    color: 'error',
+    title: "PMM cannot build PBM's configuration from the backup settings.",
+  },
+};
+
+/** What a failed configure's reason says failed; a reason not named here is `other`. */
+type PbmConfigureFailure =
+  | 'check'
+  | 'apply'
+  | 'storage'
+  | 'unverified'
+  | 'differs'
+  | 'unchecked'
+  | 'other';
+
+const PBM_CONFIGURE_FAILURE: Partial<
+  Record<OmPbmConfigureReason, PbmConfigureFailure>
+> = {
+  agent_cannot_elevate: 'check',
+  agent_sudo_limited: 'check',
+  agent_no_new_privileges: 'check',
+  pbm_agent_missing: 'check',
+  pbm_version_mismatch: 'check',
+  pbm_key_file_too_open: 'check',
+  agents_not_ready: 'check',
+  agent_stale: 'check',
+  agent_unconnected: 'check',
+  agent_version: 'check',
+  agents_missing: 'check',
+  agents_unread: 'check',
+  // The checks of a filesystem storage's shared directory, which run before the apply.
+  agent_not_running: 'check',
+  agent_context_unsupported: 'check',
+  storage_dir_missing: 'check',
+  storage_dir_not_writable: 'check',
+  storage_marker_exists: 'check',
+  storage_not_shared: 'check',
+  storage_not_readable: 'check',
+  storage_owner_mismatch: 'check',
+  storage_check_timed_out: 'check',
+  storage_check_failed: 'check',
+  storage_check_mixed: 'check',
+  storage_agent_unmatched: 'check',
+  // A shared directory PMM cannot check on every member: the fix is to abandon the configure and start another.
+  storage_members_unchecked: 'unchecked',
+  storage_directory_not_sealed: 'unchecked',
+  pbm_busy: 'apply',
+  config_refused: 'apply',
+  masked_value: 'apply',
+  settings_changed: 'apply',
+  typed_keys_closed: 'apply',
+  storage_unreachable: 'storage',
+  resync_refused: 'unverified',
+  resync_unknown: 'unverified',
+  resync_not_finished: 'unverified',
+  state_not_refreshed: 'unverified',
+  config_not_applied: 'differs',
+};
+
+const PBM_CONFIGURE_FAILED_CHIP: Record<PbmConfigureFailure, PbmConfigureChip> =
+  {
+    check: {
+      label: 'Check failed',
+      color: 'error',
+      title:
+        'A check before the apply failed: fix it, then resume or abandon it from the Backup actions.',
+    },
+    apply: {
+      label: 'Apply failed',
+      color: 'error',
+      title:
+        'PBM did not take the backup settings: resume or abandon it from the Backup actions.',
+    },
+    storage: {
+      label: 'Storage error',
+      color: 'error',
+      title:
+        'PBM took the backup settings, but the storage is unreachable or not initialized.',
+    },
+    unverified: {
+      label: 'Not verified',
+      color: 'warning',
+      title:
+        'PBM took the backup settings, but PMM could not verify that PBM uses them.',
+    },
+    differs: {
+      label: 'Config differs',
+      color: 'error',
+      title:
+        "PBM's configuration on the cluster does not match what PMM applied.",
+    },
+    unchecked: {
+      label: 'Cannot check storage',
+      color: 'error',
+      title:
+        'PMM cannot check the shared storage directory for this configure: abandon it from the Backup actions, then configure PBM again.',
+    },
+    other: {
+      label: 'Configure failed',
+      color: 'error',
+      title:
+        'Configuring PBM did not finish: resume or abandon it from the Backup actions.',
+    },
+  };
+
+/** The reason a checking or applied configure names members PMM has not read. */
+export const PBM_REASON_MEMBERS_UNREAD = 'members_unread';
+
+/** The chip a configure state adds, by its reason when it failed; for applied, only while some members are unread; none for none or a state the UI does not know. */
+export const pbmConfigureChip = (
+  configure: OmPbmConfigureState
+): PbmConfigureChip | undefined => {
+  const { state, reason = '' } = configure;
+  if (state === 'applied') {
+    return reason === PBM_REASON_MEMBERS_UNREAD
+      ? {
+          label: 'Not yet read',
+          color: 'info',
+          title:
+            'PBM has the backup settings, but PMM has not read them on every member yet.',
+        }
+      : undefined;
+  }
+  if (state === 'failed') {
+    return PBM_CONFIGURE_FAILED_CHIP[
+      ownValue(PBM_CONFIGURE_FAILURE, reason) ?? 'other'
+    ];
+  }
+  const chip = ownValue(PBM_CONFIGURE_CHIP, state);
+  return chip && state === 'checking' && reason === PBM_REASON_MEMBERS_UNREAD
+    ? { ...chip, color: 'warning' }
+    : chip;
+};
+
+/** Whether a failed configure's reason rules out resuming it, so the only way on is to abandon it and configure again. */
+export const pbmConfigureAbandonOnly = (reason = ''): boolean =>
+  ownValue(PBM_CONFIGURE_FAILURE, reason) === 'unchecked';
+
+/** A record's own value for a key the server sends, undefined for any other key. */
+export function ownValue<V>(
+  record: Partial<Record<string, V>>,
+  key: string
+): V | undefined {
+  // Not Object.hasOwn: the PMM app compiles this plugin against lib ES2020.
+  return Object.prototype.hasOwnProperty.call(record, key)
+    ? record[key]
+    : undefined;
+}
 
 /** Worst first: the order the Backup filter offers and the Backup column sorts by. */
 export const PBM_STATE_ORDER: OmPbmState[] = [
@@ -492,13 +676,15 @@ export const UNINSTALL_STEP_LABEL: Record<string, string> = {
   uninstall_forget: 'Forgetting the service in the inventory',
 };
 
-/** What each backup-agent install or uninstall step does, keyed by the step's name on the wire. */
+/** What each backup-agent install, uninstall or configure step does, keyed by the step's name on the wire. */
 export const PBM_STEP_LABEL: Record<string, string> = {
   create_pbm_user: 'Creating the om_pbm user',
   pbm_install: 'Installing and starting pbm-agent',
   pbm_verify: 'Checking every agent reports',
+  pbm_fs_check: 'Checking that members share the storage directory',
   pbm_uninstall: 'Stopping and removing pbm-agent',
   drop_pbm_user: 'Dropping the om_pbm user',
+  pbm_config_apply: 'Applying the configuration',
   refresh_backup_state: 'Refreshing the backup state',
 };
 

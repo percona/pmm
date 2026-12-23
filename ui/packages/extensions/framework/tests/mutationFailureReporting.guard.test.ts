@@ -111,6 +111,8 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
     'in-dialog OmError rendering the trigger, confirm, cancel, resume and abandon mutation errors',
   'plugins/om/src/components/BackupSettingsDialog.tsx':
     'in-dialog OmError rendering the settings and storage mutation errors',
+  'plugins/om/src/components/ConfigurePbmDialog.tsx':
+    'in-dialog OmError rendering the trigger, confirm, cancel, resume and abandon mutation errors',
   'plugins/om/src/ProjectsPage.tsx':
     'inline OmError rendering the create, rename and delete mutation errors',
 };

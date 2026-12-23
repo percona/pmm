@@ -40,7 +40,51 @@ export const PBM_STEP_ROWS: Record<string, StepMatrixRow[]> = {
     { step: 'drop_pbm_user', perMember: false },
     { step: 'refresh_backup_state', perMember: false },
   ],
+  'pbm.configure': [
+    { step: 'pbm_verify', perMember: false },
+    { step: 'pbm_fs_check', perMember: false },
+    { step: 'pbm_config_apply', perMember: false },
+    { step: 'refresh_backup_state', perMember: false },
+  ],
 };
+
+/** Steps only some plans run, a filesystem configure's shared-directory check: the operation says which once it runs one. */
+const PBM_PLAN_STEPS = ['pbm_fs_check'];
+
+/** A backup-agent operation's rows, each step only some plans run once the operation has one. */
+export function pbmStepRows(
+  kind: string,
+  steps: OmOperationStep[]
+): StepMatrixRow[] {
+  return (PBM_STEP_ROWS[kind] ?? []).filter(
+    (row) =>
+      !PBM_PLAN_STEPS.includes(row.step) ||
+      steps.some((step) => step.step === row.step)
+  );
+}
+
+/** Step statuses after which a step no longer runs. */
+const SETTLED_STEP = ['succeeded', 'failed'];
+
+/** The steps to show: while the operation runs, a failure in a row after the one running is from before a resume, which runs that step again. */
+function pbmShownSteps(
+  rows: StepMatrixRow[],
+  steps: OmOperationStep[],
+  active: boolean
+): OmOperationStep[] {
+  const current = rows.findIndex((row) =>
+    steps.some(
+      (step) => step.step === row.step && !SETTLED_STEP.includes(step.status)
+    )
+  );
+  if (!active || current < 0) {
+    return steps;
+  }
+  const later = rows.slice(current + 1).map((row) => row.step);
+  return steps.filter(
+    (step) => step.status !== 'failed' || !later.includes(step.step)
+  );
+}
 
 /**
  * The members a backup-agent operation steps on: every data-bearing member until a step after the
@@ -69,19 +113,21 @@ export function pbmStepColumns(
 export const PbmProgress = ({
   clusterId,
   operation,
-  steps,
+  steps: allSteps,
 }: {
   clusterId: string;
   operation: OmOperation;
   steps: OmOperationStep[];
 }) => {
   const summaries = useClusterPbmSummaries();
-  const rows = PBM_STEP_ROWS[operation.kind] ?? [];
-  const members = pbmByClusterId(summaries.data).get(clusterId)?.members ?? [];
-  const columns = pbmStepColumns(members, rows, steps);
+  const rows = pbmStepRows(operation.kind, allSteps);
   const active = isOperationProgressing(operation);
+  const steps = pbmShownSteps(rows, allSteps, active);
+  const members = pbmByClusterId(summaries.data).get(clusterId)?.members ?? [];
+  const perMember = rows.some((row) => row.perMember);
+  const columns = perMember ? pbmStepColumns(members, rows, steps) : [];
 
-  if (columns.length === 0) {
+  if (rows.length === 0 || (perMember && columns.length === 0)) {
     return active ? <LinearProgress /> : null;
   }
   const { done, total } = stepMatrixProgress(columns, rows, steps);

@@ -26,6 +26,7 @@ import {
   useOmSettings,
   useUpdateBackupStorage,
 } from '../src/settingsHooks';
+import { PBM_KEY } from '../src/pbmHooks';
 
 const fetchMock = vi.fn(
   async (_input: RequestInfo | URL, _init?: RequestInit) =>
@@ -94,6 +95,33 @@ describe('settings reads', () => {
 });
 
 describe('useUpdateBackupStorage', () => {
+  it('returns the configure a cluster change became and re-reads the backup summaries', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ settings: [], operation_id: 'op-cfg' }), {
+        status: 200,
+      })
+    );
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useUpdateBackupStorage(), { wrapper });
+    const write = await act(() =>
+      result.current.mutateAsync({ cluster_id: 'c-1', inherit_storage: true })
+    );
+
+    expect(write).toEqual({ settings: [], operationId: 'op-cfg' });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: PBM_KEY });
+  });
+
+  it('returns no configure for a write that opened none', async () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useUpdateBackupStorage(), { wrapper });
+    const write = await act(() =>
+      result.current.mutateAsync({ inherit_storage: true })
+    );
+
+    expect(write).toEqual({ settings: [], operationId: null });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: PBM_KEY });
+  });
+
   it('drops the request, keys included, from the cache once reset', async () => {
     const { result } = renderHook(() => useUpdateBackupStorage(), { wrapper });
     await act(() =>
