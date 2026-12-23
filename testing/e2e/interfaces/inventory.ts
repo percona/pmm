@@ -45,6 +45,7 @@ export enum ServiceType {
 }
 
 export enum AgentStatus {
+  done = 'AGENT_STATUS_DONE',
   running = 'AGENT_STATUS_RUNNING',
 }
 
