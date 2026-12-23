@@ -5,6 +5,8 @@ import { readZipFile } from '@helpers/zip-helper';
 
 const PGSQL_USER = 'postgres';
 const PGSQL_PASSWORD = 'pass+this';
+// Clients before PMM-15836 dump HTTP from go-openapi's Runtime, later ones from apitransport's redacting debugTransport.
+const TRACE_HTTP_DUMP_FRAME = /\(\*(?:Runtime\)\.(?:Submit|dumpResponse|dumpRequest)|debugTransport\)\.RoundTrip)\(\)/;
 const ipPort = async () => ((await cli.exec('docker ps')).stdout.includes('pdpgsql_pmm_') ? '127.0.0.1:5432' : '127.0.0.1:5447');
 
 test.describe('PMM Client "Generic" CLI tests', { tag: '@generic' }, () => {
@@ -235,7 +237,7 @@ test.describe('PMM Client "Generic" CLI tests', { tag: '@generic' }, () => {
     const output = await cli.exec('sudo pmm-admin summary --trace');
     await output.assertSuccess();
     await output.stderr.contains('&commands.summaryResult{Filename:');
-    expect(output.stderr.text).toMatch(/\(\*Runtime\)\.(Submit|dumpResponse|dumpRequest)\(\)/);
+    expect(output.stderr.text).toMatch(TRACE_HTTP_DUMP_FRAME);
     await output.outContains('.zip created.');
   });
 
@@ -311,7 +313,7 @@ test.describe('PMM Client "Generic" CLI tests', { tag: '@generic' }, () => {
     const output = await cli.exec('sudo pmm-admin summary --skip-server --trace');
     await output.assertSuccess();
     await output.stderr.contains('&commands.summaryResult{Filename:');
-    expect(output.stderr.text).toMatch(/\(\*Runtime\)\.(Submit|dumpResponse|dumpRequest)\(\)/);
+    expect(output.stderr.text).toMatch(TRACE_HTTP_DUMP_FRAME);
     await output.outContains('.zip created.');
   });
 
@@ -360,10 +362,8 @@ test.describe('PMM Client "Generic" CLI tests', { tag: '@generic' }, () => {
     test.skip(true, 'skipping because -pprof flag takes a lot of time');
     const output = await cli.exec('sudo pmm-admin summary --pprof --trace');
     await output.assertSuccess();
-    await output.stderr.containsMany([
-      '&commands.summaryResult{Filename:',
-      '(*Runtime).dumpResponse()',
-    ]);
+    await output.stderr.contains('&commands.summaryResult{Filename:');
+    expect(output.stderr.text).toMatch(TRACE_HTTP_DUMP_FRAME);
     await output.outContains('.zip created.');
     const zipName = output.getStdOutLines().find((item) => item.includes('.zip created.'))!
       .split(' ').at(0) ?? '';
