@@ -1926,6 +1926,7 @@ func TestLiveInspectionRateLimited(t *testing.T) {
 
 		fake, _ := newActionStub(t, 0)
 		s := newQANService(t, fake, true)
+		s.liveServiceWait = 50 * time.Millisecond
 		session := connect(t, s)
 		rel1 := take(t, s, key)
 		rel2 := take(t, s, key)
@@ -2049,6 +2050,76 @@ func TestLiveInspectionRateLimited(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			require.FailNow(t, "the call did not run once the service's slot was free")
 		}
+	})
+
+	// An AI client sends its calls on several services together, more than a caller's slots.
+	t.Run("SeveralServicesAtOnce", func(t *testing.T) {
+		t.Parallel()
+
+		const services = 6
+		entries := make([]string, services)
+		for i := range entries {
+			entries[i] = fmt.Sprintf(`{"metric":{"service_id":"svc-%d","service_name":"db%d","service_type":"mysql"},"value":[1789387200,"1789387140"]}`, i, i)
+		}
+		fake, stub := newActionStub(t, 0)
+		stub.pending = 1
+		fake.routes[serviceListKey] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[` + strings.Join(entries, ",") + `]}}`)}
+		s := newQANService(t, fake, true)
+		req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{Header: http.Header{"Authorization": {testToken}}}}
+
+		errs := make([]error, services)
+		var wg sync.WaitGroup
+		for i := range services {
+			wg.Go(func() {
+				_, errs[i] = s.schema(t.Context(), req, schemaInput{ServiceID: fmt.Sprintf("svc-%d", i), Database: "shop", Tables: []string{fmt.Sprintf("t%d", i)}})
+			})
+		}
+		wg.Wait()
+		for i, err := range errs {
+			require.NoError(t, err, "svc-%d", i)
+		}
+		assert.Len(t, stub.starts, services)
+		assert.Equal(t, maxLiveCallsPerCaller, stub.maxInFlight, "the caller's cap still holds")
+		assertLimitersEmpty(t, s)
+	})
+
+	t.Run("WaitForCallerHoldsNoServiceSlot", func(t *testing.T) {
+		t.Parallel()
+
+		fake, _ := newActionStub(t, 0)
+		s := newQANService(t, fake, true)
+		rel1 := take(t, s, key)
+		rel2 := take(t, s, key)
+		call := func(token string) error {
+			req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{Header: http.Header{"Authorization": {token}}}}
+			_, err := s.schema(t.Context(), req, schemaInput{ServiceID: "svc-1", Database: "shop", Tables: []string{"customers"}})
+			return err
+		}
+
+		done := make(chan error, 1)
+		go func() { done <- call(testToken) }()
+		require.Eventually(t, func() bool { return listQueries(fake) > 0 }, 5*time.Second, 10*time.Millisecond)
+		assert.Never(t, func() bool {
+			s.liveByService.mu.Lock()
+			defer s.liveByService.mu.Unlock()
+			return s.liveByService.total > 0
+		}, 200*time.Millisecond, 10*time.Millisecond, "a call that waits for its caller's slot leaves the service to others")
+		require.NoError(t, call("Bearer other_token"))
+		select {
+		case err := <-done:
+			require.FailNow(t, "the call did not wait", "%v", err)
+		default:
+		}
+
+		rel1()
+		select {
+		case err := <-done:
+			require.NoError(t, err)
+		case <-time.After(5 * time.Second):
+			require.FailNow(t, "the call did not run once a caller slot was free")
+		}
+		rel2()
+		assertLimitersEmpty(t, s)
 	})
 
 	t.Run("RefusedCallTakesNoToken", func(t *testing.T) {

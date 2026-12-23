@@ -36,8 +36,8 @@ const (
 	maxLiveCallsPerReplica = 8
 	// Live-inspection calls one service may have in flight on a replica.
 	maxLiveCallsPerService = 1
-	// How long a live-inspection call waits for its lookup's metric-call slot, and then for its service's slot, before it
-	// answers rate_limited.
+	// How long a live-inspection call waits for its lookup's metric-call slot, and then for its service's and its caller's
+	// slot, before it answers rate_limited.
 	liveServiceWait = 10 * time.Second
 	// Metric and QAN calls one caller may have in flight.
 	maxMetricCallsPerCaller = 4
@@ -47,8 +47,8 @@ const (
 	// Live-inspection calls per minute one caller may start: what bounds the calls of an agent in a loop.
 	liveCallsPerMinute = 10
 	// Live-inspection calls one caller may start at once: the plan and the tables of each query of a default
-	// pmm_top_queries page. They reach a database one at a time (maxLiveCallsPerService), so a larger burst lengthens the
-	// work that a question queues on it and never what runs there at once.
+	// pmm_top_queries page. A database still runs one at a time (maxLiveCallsPerService), so a larger burst never adds to
+	// what runs there at once, and calls on a slow one can still be refused after liveServiceWait.
 	liveCallsBurst = 2 * defaultLimit
 	// Metric calls per minute one caller may start, and how many it may start at once.
 	metricCallsPerMinute = 60
@@ -128,12 +128,27 @@ func (l *limiter) acquireWait(ctx context.Context, key string, wait time.Duratio
 }
 
 func (l *limiter) acquireLocked(key string) (func(), limitHit) {
-	if l.byKey[key] >= l.perCaller {
-		return nil, limitPerCaller
+	hit := l.hitLocked(key)
+	if hit != limitNone {
+		return nil, hit
 	}
-	if l.total >= l.perTotal {
-		return nil, limitPerReplica
+	return l.takeLocked(key), limitNone
+}
+
+// hitLocked returns the cap that refuses key a slot, the per-caller cap first, or limitNone.
+func (l *limiter) hitLocked(key string) limitHit {
+	switch {
+	case l.byKey[key] >= l.perCaller:
+		return limitPerCaller
+	case l.total >= l.perTotal:
+		return limitPerReplica
+	default:
+		return limitNone
 	}
+}
+
+// takeLocked takes a slot that hitLocked allows and returns its release.
+func (l *limiter) takeLocked(key string) func() {
 	l.byKey[key]++
 	l.total++
 
@@ -151,7 +166,7 @@ func (l *limiter) acquireLocked(key string) (func(), limitHit) {
 			close(l.released)
 			l.released = make(chan struct{})
 		})
-	}, limitNone
+	}
 }
 
 // rateLimiter is a token bucket per key that drops a bucket once it has refilled to its burst,
@@ -255,50 +270,89 @@ func hashKey(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// startLive starts a live-inspection call on a service: it waits up to liveServiceWait for the service's slot, then
-// takes a caller and a replica slot and a token without waiting. When one refuses, it releases the others and answers
-// rate_limited.
+// startLive starts a live-inspection call on a service: it takes the service's slot and a caller and a replica slot,
+// waiting up to liveServiceWait for the first two, and then a token without waiting. When one refuses, it keeps none of
+// them and answers rate_limited.
 func (s *Service) startLive(ctx context.Context, a callerAuth, serviceID string) (func(), error) {
-	releaseService, err := s.startLiveOn(ctx, serviceID)
+	release, err := s.waitForLiveSlots(ctx, a, serviceID)
 	if err != nil {
 		return nil, err
-	}
-	release, hit := s.live.acquire(a.key)
-	if hit != limitNone {
-		releaseService()
-		return nil, s.live.refusal(hit)
 	}
 	err = s.takeToken(s.liveRate, a)
 	if err != nil {
 		release()
-		releaseService()
 		return nil, err
 	}
+	return release, nil
+}
+
+// waitForLiveSlots takes the live-inspection slots of a service and of the caller together. AI clients send calls on one
+// and on several services at once, so it waits up to liveServiceWait while either is taken, holding neither: a call that
+// waits keeps no other caller off the service. The per-replica cap refuses at once, and a deadline that passes meanwhile
+// answers rate_limited too.
+func (s *Service) waitForLiveSlots(ctx context.Context, a callerAuth, serviceID string) (func(), error) {
+	timer := time.NewTimer(s.liveServiceWait)
+	defer timer.Stop()
+	for {
+		release, busy, hit := s.tryLiveSlots(a.key, serviceID)
+		if hit == limitNone {
+			return release, nil
+		}
+		if hit == limitPerReplica {
+			return nil, busy.limiter.refusal(hit)
+		}
+
+		onService := busy.limiter == s.liveByService
+		select {
+		case <-busy.released:
+		case <-timer.C:
+			if onService {
+				return nil, newToolError(codeRateLimited,
+					"a live-inspection call on this service is still in flight after %s; retry when it finishes", s.liveServiceWait)
+			}
+			return nil, busy.limiter.refusal(hit)
+		case <-ctx.Done():
+			switch {
+			case !errors.Is(ctx.Err(), context.DeadlineExceeded):
+				return nil, ctx.Err()
+			case onService:
+				return nil, newToolError(codeRateLimited,
+					"a live-inspection call on this service is still in flight, and this call ran out of time waiting for it; retry when it finishes")
+			default:
+				return nil, busy.limiter.refusal(hit)
+			}
+		}
+	}
+}
+
+// busyLimiter is the limiter that refused a call, and its released channel at that moment.
+type busyLimiter struct {
+	limiter  *limiter
+	released chan struct{}
+}
+
+// tryLiveSlots takes the slots of the service and of the caller, or neither of them and returns the limiter that refused
+// one, the service's first.
+func (s *Service) tryLiveSlots(callerKey, serviceID string) (func(), busyLimiter, limitHit) {
+	// Whoever holds both locks takes them in this order.
+	s.live.mu.Lock()
+	defer s.live.mu.Unlock()
+	s.liveByService.mu.Lock()
+	defer s.liveByService.mu.Unlock()
+
+	hit := s.liveByService.hitLocked(serviceID)
+	if hit != limitNone {
+		return nil, busyLimiter{s.liveByService, s.liveByService.released}, hit
+	}
+	hit = s.live.hitLocked(callerKey)
+	if hit != limitNone {
+		return nil, busyLimiter{s.live, s.live.released}, hit
+	}
+	releaseService, release := s.liveByService.takeLocked(serviceID), s.live.takeLocked(callerKey)
 	return func() {
 		release()
 		releaseService()
-	}, nil
-}
-
-// startLiveOn takes the live-inspection slot of a service, waiting up to liveServiceWait for it, or answers rate_limited;
-// a call whose deadline passes while it waits answers rate_limited too.
-func (s *Service) startLiveOn(ctx context.Context, serviceID string) (func(), error) {
-	release, hit, err := s.liveByService.acquireWait(ctx, serviceID, s.liveServiceWait)
-	if errors.Is(err, context.DeadlineExceeded) {
-		return nil, newToolError(codeRateLimited,
-			"a live-inspection call on this service is still in flight, and this call ran out of time waiting for it; retry when it finishes")
-	}
-	if err != nil {
-		return nil, err
-	}
-	if hit == limitPerCaller {
-		return nil, newToolError(codeRateLimited,
-			"a live-inspection call on this service is still in flight after %s; retry when it finishes", s.liveServiceWait)
-	}
-	if hit != limitNone {
-		return nil, s.liveByService.refusal(hit)
-	}
-	return release, nil
+	}, busyLimiter{}, limitNone
 }
 
 // startLiveLookup takes the metric-call slot of a live-inspection tool's lookup. AI clients send several of these calls at
