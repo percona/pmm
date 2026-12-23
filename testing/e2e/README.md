@@ -50,6 +50,42 @@ chart's backups on, which [`k8s/install_pmm_ha.sh`](../k8s/install_pmm_ha.sh) `-
 sets up; without them it fails on the missing backup-tools Deployment. It is kept out of
 `@pmm-ha` because a restore takes the cluster down for about ten minutes.
 
+`@operations` tests run against a PMM with Operations for MongoDB on, and skip when it is off. They read the stack
+from PMM: nodes, clusters, members and MongoDB versions from its inventory, each member's state and the address its
+replica set knows it by from the `mongodb_members_self` metric, and the rest from the Operations topology, waiting up
+to two minutes for it to show every MongoDB service. Node labels mark the nodes the
+tests may change, and a node gets them when it registers, for example with
+`pmm-agent setup --custom-labels=operations_e2e_target=install`:
+
+| Label                           | Node                                                             |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `operations_e2e_target=install` | An empty client host the install tests may install MongoDB onto. |
+| `operations_e2e_fault=<fault>`  | A host broken in the one way its fault names, as below.          |
+
+The install, node and role tests skip without an empty install target, the fault tests without fault nodes, and the
+fault tests need every fault in [`operationsFaults`](./testdata/operationsFaults.ts):
+
+| Fault            | How the node is broken                                            |
+| ---------------- | ----------------------------------------------------------------- |
+| `no-pypi`        | pip cannot reach a package index.                                 |
+| `no-python`      | `/usr/bin/python3` is missing.                                    |
+| `crash`          | The scan's payload dies with a traceback.                         |
+| `silent`         | The scan's payload exits 0 and prints nothing.                    |
+| `hang`           | The scan's payload never returns.                                 |
+| `mongod-present` | A `mongod` binary is on the `PATH`, with no server behind it.     |
+| `low-disk`       | Less than 5 GiB free under `/var/lib/mongo`.                      |
+| `no-repo`        | `repo.percona.com` resolves to an address that refuses it.        |
+| `port-busy`      | Something already listens on port 27017.                          |
+| `db-auth`        | A MongoDB node whose saved MongoDB password is wrong.             |
+| `db-down`        | A MongoDB node whose `mongod` stops answering after it registers. |
+
+The install tests start MongoDB installs on the install fault nodes and on one empty install target; the fault
+installs fail and the other is aborted, each rolling back, and `afterEach` aborts any install a failed test left
+running. The role tests create a Viewer and an Editor user, sign in as each, and delete them again. The Settings test
+changes one scan setting and resets it, the switch test turns Operations off and on again in PMM's settings, and the
+node removal test removes one empty target's entry until a scan brings it back; each `afterEach` puts its change back
+through the API.
+
 PMM-T1482 (`@ia`) needs the `webhookd` container on the `pmm-qa` network beside PMM Server.
 It sits behind the `webhookd` compose profile, so a plain `docker compose up -d` skips it;
 start it by name from `e2e/`: `docker compose up -d --no-deps webhookd`.
@@ -193,6 +229,7 @@ For test, page-object, fixture, and helper conventions, see [CONTRIBUTING.md](./
 - `@nightly`
 - `@nomad`
 - `@not-ui-pipeline`
+- `@operations`
 - `@os-dashboards`
 - `@pbm-alerting`
 - `@pbm-external`
