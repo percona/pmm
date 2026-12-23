@@ -15,12 +15,17 @@
 package parser
 
 import (
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
@@ -172,6 +177,205 @@ func TestParseCurrentOp(t *testing.T) {
 			require.True(t, reflect.DeepEqual(tt.wantQData, gotQData), "got: %v, want: %v", gotQData, tt.wantQData)
 		})
 	}
+}
+
+func TestParseCurrentOpLongCommand(t *testing.T) {
+	t.Parallel()
+
+	const (
+		limit  = 64 * 1024
+		marker = "... [truncated by PMM]"
+	)
+
+	// currentOp returns an operation as MongoDB reports it while it waits for a lock.
+	currentOp := func(t *testing.T, op string, fields ...bson.E) bson.Raw {
+		t.Helper()
+
+		raw, err := bson.Marshal(append(bson.D{
+			{Key: "op", Value: op},
+			{Key: "ns", Value: "test.t"},
+			{Key: "opid", Value: int32(42)},
+			{Key: "locks", Value: bson.D{{Key: "Global", Value: "r"}}},
+			{Key: "waitingForLock", Value: true},
+		}, fields...))
+		require.NoError(t, err)
+
+		return raw
+	}
+	find := func(filter any) bson.E {
+		return bson.E{Key: "command", Value: bson.D{{Key: "find", Value: "t"}, {Key: "filter", Value: filter}, {Key: "limit", Value: int32(1)}}}
+	}
+	// rawJSON parses the raw JSON and checks the fields that must never be shortened.
+	rawJSON := func(t *testing.T, q *rtav1.QueryData) map[string]any {
+		t.Helper()
+		require.NotNil(t, q)
+
+		var m map[string]any
+		require.NoError(t, json.Unmarshal([]byte(q.QueryRawJson), &m))
+		assert.Equal(t, map[string]any{"Global": "r"}, m["locks"])
+		assert.Equal(t, true, m["waitingForLock"])
+		assert.InDelta(t, 42, m["opid"], 0)
+
+		return m
+	}
+	assertCut := func(t *testing.T, value any, prefix string) {
+		t.Helper()
+
+		text, ok := value.(string)
+		require.True(t, ok, "expected text, got %T", value)
+		assert.True(t, utf8.ValidString(text))
+		assert.True(t, strings.HasPrefix(text, prefix), "unexpected start: %.100s", text)
+		assert.True(t, strings.HasSuffix(text, marker), "no marker at the end")
+		assert.LessOrEqual(t, len(text), limit+len(marker))
+		assert.Greater(t, len(text), limit-utf8.UTFMax)
+	}
+
+	manyValues := make(bson.A, 50000)
+	for i := range manyValues {
+		manyValues[i] = int32(i)
+	}
+
+	t.Run("long value", func(t *testing.T) {
+		t.Parallel()
+
+		q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "pad", Value: strings.Repeat("x", 350*1024)}})))
+		assertCut(t, rawJSON(t, q)["command"], `{"filter":{"pad":"xxx`)
+		assertCut(t, q.QueryText, `db.t.find({`)
+	})
+
+	t.Run("many short values", func(t *testing.T) {
+		t.Parallel()
+
+		q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "a", Value: bson.D{{Key: "$in", Value: manyValues}}}})))
+		assertCut(t, rawJSON(t, q)["command"], `{"filter":{"a":{"$in":[0,1,2,`)
+		assertCut(t, q.QueryText, `db.t.find({`)
+	})
+
+	t.Run("unchanged when only the indentation is over the limit", func(t *testing.T) {
+		t.Parallel()
+
+		q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "a", Value: bson.D{{Key: "$in", Value: manyValues[:5000]}}}})))
+		require.Greater(t, len(q.QueryRawJson), limit)
+
+		command, ok := rawJSON(t, q)["command"].(map[string]any)
+		require.True(t, ok, "the command must stay an object")
+		assert.InDelta(t, 1, command["limit"], 0)
+		assert.NotContains(t, q.QueryRawJson, marker)
+	})
+
+	t.Run("HTML characters", func(t *testing.T) {
+		t.Parallel()
+
+		q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "pad", Value: strings.Repeat("<a&b>", 70*1024)}})))
+		assertCut(t, rawJSON(t, q)["command"], `{"filter":{"pad":"<a&b><a&b>`)
+	})
+
+	t.Run("small document with long JSON", func(t *testing.T) {
+		t.Parallel()
+
+		for name, value := range map[string]any{
+			"control characters": strings.Repeat("\x01", 12000),
+			// The scope is written as {"Key":"","Value":null} for each 2 bytes, the most JSON for the size of the BSON.
+			"JavaScript with scope": primitive.CodeWithScope{Scope: make(bson.D, 3800)},
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
+				raw := currentOp(t, "query", find(bson.D{{Key: "pad", Value: value}}))
+				require.Less(t, len(raw), limit/4)
+				assertCut(t, rawJSON(t, ParseCurrentOp(raw))["command"], `{"filter":{"pad":`)
+			})
+		}
+	})
+
+	t.Run("getmore", func(t *testing.T) {
+		t.Parallel()
+
+		q := ParseCurrentOp(currentOp(t, "getmore",
+			bson.E{Key: "command", Value: bson.D{{Key: "getMore", Value: int64(7)}, {Key: "collection", Value: "t"}}},
+			bson.E{Key: "cursor", Value: bson.D{
+				{Key: "cursorId", Value: int64(7)},
+				{Key: "nDocsReturned", Value: int64(101)},
+				{Key: "originatingCommand", Value: bson.D{{Key: "filter", Value: bson.D{{Key: "pad", Value: strings.Repeat("x", 350*1024)}}}}},
+			}}))
+		m := rawJSON(t, q)
+		cursor, ok := m["cursor"].(map[string]any)
+		require.True(t, ok, "the cursor must stay an object")
+		assertCut(t, cursor["originatingCommand"], `{"filter":{"pad":"xxx`)
+		assert.InDelta(t, 7, cursor["cursorId"], 0)
+		assert.InDelta(t, 101, cursor["nDocsReturned"], 0)
+		assert.Equal(t, map[string]any{"getMore": 7.0, "collection": "t"}, m["command"])
+		assert.NotContains(t, q.QueryText, marker)
+	})
+
+	t.Run("multi-byte character at the cut", func(t *testing.T) {
+		t.Parallel()
+
+		// One more byte in front moves the cut from between two characters to the middle of one, or back.
+		for _, prefix := range []string{"", "a"} {
+			q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "pad", Value: prefix + strings.Repeat("é", 100*1024)}})))
+			assertCut(t, rawJSON(t, q)["command"], `{"filter":{"pad":"`+prefix+`é`)
+			assertCut(t, q.QueryText, `db.t.find({`)
+		}
+	})
+
+	// The syntax highlighter of PMM UI hangs on a long string without a closing quote.
+	t.Run("query text cut inside a string closes it", func(t *testing.T) {
+		t.Parallel()
+
+		for name, value := range map[string]string{
+			"plain":                   strings.Repeat("x", 100*1024),
+			"multi-byte characters":   strings.Repeat("é", 100*1024),
+			"backslashes and quotes":  strings.Repeat(`\"`, 100*1024),
+			"brackets and apostrophe": strings.Repeat("]}'", 100*1024),
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
+				// The JSON of a backslash and a quote takes 4 bytes, so 4 prefixes put the cut at each of them.
+				for i := range 4 {
+					want := strings.Repeat("a", i) + value
+					q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "pad", Value: want}})))
+					assertCut(t, q.QueryText, `db.t.find({`)
+
+					var got string
+
+					text := strings.TrimSuffix(strings.TrimPrefix(q.QueryText, "db.t.find({\n    \"pad\": "), marker)
+					require.NoError(t, json.Unmarshal([]byte(text), &got), "not a complete string: ...%s", text[len(text)-10:])
+					assert.True(t, strings.HasPrefix(want, got))
+				}
+			})
+		}
+	})
+
+	t.Run("query text cut outside of a string gets no quote", func(t *testing.T) {
+		t.Parallel()
+
+		q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "a", Value: bson.D{{Key: "$in", Value: manyValues}}}})))
+		assertCut(t, q.QueryText, `db.t.find({`)
+		assert.Equal(t, 4, strings.Count(q.QueryText, `"`), "only the quotes of the 2 keys")
+	})
+
+	t.Run("quote in the collection name", func(t *testing.T) {
+		t.Parallel()
+
+		q := ParseCurrentOp(currentOp(t, "query", bson.E{Key: "command", Value: bson.D{
+			{Key: "find", Value: `a"b`}, {Key: "filter", Value: bson.D{{Key: "pad", Value: strings.Repeat("x", 100*1024)}}},
+		}}))
+		assertCut(t, q.QueryText, `db.a"b.find({`)
+		assert.True(t, strings.HasSuffix(q.QueryText, `x"`+marker))
+	})
+
+	t.Run("below the limit", func(t *testing.T) {
+		t.Parallel()
+
+		value := strings.Repeat("x", 60*1024)
+		q := ParseCurrentOp(currentOp(t, "query", find(bson.D{{Key: "pad", Value: value}})))
+		assert.Equal(t, "db.t.find({\n    \"pad\": \""+value+"\"\n}, {}, {\"limit\":1}).limit(1)", q.QueryText)
+		assert.Equal(t, "{\n    \"command\": {\n        \"filter\": {\n            \"pad\": \""+value+"\"\n        },\n"+
+			"        \"find\": \"t\",\n        \"limit\": 1\n    },\n    \"locks\": {\n        \"Global\": \"r\"\n    },\n"+
+			"    \"ns\": \"test.t\",\n    \"op\": \"query\",\n    \"opid\": 42,\n    \"waitingForLock\": true\n}", q.QueryRawJson)
+	})
 }
 
 func Benchmark_ParseCurrentOp_Aggregate(b *testing.B) {
