@@ -948,6 +948,31 @@ func TestListMetricsTool(t *testing.T) {
 		assert.Equal(t, serviceUncheckedNote, structured[listMetricsResult](t, res).Hint)
 	})
 
+	t.Run("NothingMatches", func(t *testing.T) {
+		t.Parallel()
+
+		const selector = `mysql_up{service_name="demo-node"}`
+		empty := fixture{body: []byte(`{"status":"success","data":[]}`)}
+		fake := newFakePMM(t, listRoutes(map[string]fixture{vmLabels: empty, vmSeries: empty, vmValues: empty}))
+		session := connect(t, newQANService(t, fake, false))
+		for _, args := range []map[string]any{
+			{"kind": "labels", "match": []string{selector}},
+			{"kind": "values", "label": "service_name", "match": []string{selector}},
+			{"kind": "series", "match": []string{selector}},
+		} {
+			res := callTool(t, session, "pmm_list_metrics", args)
+			require.False(t, res.IsError, textOf(t, res))
+			assert.Equal(t, noMatchHint, structured[listMetricsResult](t, res).Hint, "%v", args)
+			assert.True(t, strings.HasSuffix(textOf(t, res), "Total: 0\n\n"+noMatchHint), textOf(t, res))
+		}
+		assert.Contains(t, noMatchHint, "pmm_inventory")
+
+		// Without a match, nothing names a service.
+		res := callTool(t, session, "pmm_list_metrics", map[string]any{"kind": "values", "label": "service_name"})
+		require.False(t, res.IsError, textOf(t, res))
+		assert.Empty(t, structured[listMetricsResult](t, res).Hint)
+	})
+
 	t.Run("NoSearchNoMatch", func(t *testing.T) {
 		t.Parallel()
 

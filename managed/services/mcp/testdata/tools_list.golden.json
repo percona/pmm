@@ -1016,7 +1016,7 @@
           ]
         },
         "hint": {
-          "description": "How to narrow the search when entries were left out, or that the service was not checked.",
+          "description": "How to narrow the search when entries were left out, or what to check when nothing was found.",
           "type": "string"
         },
         "kind": {

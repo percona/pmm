@@ -263,6 +263,10 @@ func (s *Service) metricsQuery(ctx context.Context, req *mcp.CallToolRequest, in
 const noSeriesHint = "The query returned no series. That doesn't tell whether the service, node or metric it names exists: " +
 	"check services and nodes with pmm_inventory, and metric names with pmm_list_metrics."
 
+// noMatchHint is noSeriesHint for a match of pmm_list_metrics.
+const noMatchHint = "Nothing matches. That doesn't tell whether the service, node or metric in match exists: " +
+	"check services and nodes with pmm_inventory, and metric names with pmm_list_metrics of kind names."
+
 func withNoSeriesHint(r metricsResult) metricsResult {
 	if r.TotalSeries == 0 {
 		r.Hint = noSeriesHint
@@ -565,7 +569,7 @@ type listMetricsResult struct {
 	Values []string            `json:"values,omitempty" jsonschema:"Untrusted. kind values: the values on this page."`
 	Series []map[string]string `json:"series,omitempty" jsonschema:"Untrusted. kind series: the label sets on this page, __name__ included."`
 	Page   page                `json:"page" jsonschema:"Paging: total entries VictoriaMetrics returned, this page's offset and size, and whether more follow."`
-	Hint   string              `json:"hint,omitempty" jsonschema:"How to narrow the search when entries were left out, or that the service was not checked."`
+	Hint   string              `json:"hint,omitempty" jsonschema:"How to narrow the search when entries were left out, or what to check when nothing was found."`
 }
 
 var _ renderer = listMetricsResult{}
@@ -815,6 +819,9 @@ func (s *Service) listMetrics(ctx context.Context, req *mcp.CallToolRequest, in 
 		res.Series, res.Page = paginate(series, in.Offset, plan.limit, defaultListLimit)
 	}
 
+	if total == 0 && len(in.Match) > 0 {
+		res.Hint = noMatchHint
+	}
 	if total == 0 && in.ServiceID+in.ServiceName != "" {
 		var ids, names []string
 		if in.ServiceID != "" {
