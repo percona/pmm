@@ -856,7 +856,7 @@ describe('AdvisorInsights', () => {
     );
     expect(
       await screen.findByText(
-        Messages.success.rerunStarted('MySQL version check', 'mysql-prod')
+        Messages.success.rerunStarted('MySQL version check', 'mysql-prod', true)
       )
     ).toBeInTheDocument();
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('run-123');

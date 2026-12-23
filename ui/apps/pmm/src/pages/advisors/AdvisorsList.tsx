@@ -15,13 +15,13 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
-import MenuItem from '@mui/material/MenuItem';
 import { paperClasses } from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Table } from '@percona/peak-ui';
+import { FilterSelect, type FilterOption } from 'components/filter-select';
 import { Page } from 'components/page';
 import { useUser } from 'contexts/user';
 import {
@@ -35,6 +35,7 @@ import {
   type MRT_PaginationState,
   type MRT_Updater,
 } from 'material-react-table';
+import { useCopyToClipboard } from '@pmm-extensions/framework';
 import { closeSnackbar, enqueueSnackbar } from 'notistack';
 import { FC, useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -55,50 +56,9 @@ interface CheckFilters {
 
 const DEFAULT_PAGE_SIZE = 50;
 
-interface FilterOption {
-  label: string;
-  value: string;
-}
-
-interface FilterSelectProps {
-  id: string;
-  label: string;
-  options: FilterOption[];
-  value: string;
-  onChange: (value: string) => void;
-}
-
-const FilterSelect: FC<FilterSelectProps> = ({
-  id,
-  label,
-  options,
-  value,
-  onChange,
-}) => (
-  <TextField
-    select
-    size="small"
-    // deterministic id: React's useId default breaks jsdom selector matching
-    id={`${id}-filter-select`}
-    label={label}
-    value={value || Messages.filters.all}
-    onChange={(e) =>
-      onChange(e.target.value === Messages.filters.all ? '' : e.target.value)
-    }
-    sx={{ minWidth: 160 }}
-    data-testid={`${id}-filter`}
-  >
-    <MenuItem value={Messages.filters.all}>{Messages.filters.all}</MenuItem>
-    {options.map((option) => (
-      <MenuItem key={option.value} value={option.value}>
-        {option.label}
-      </MenuItem>
-    ))}
-  </TextField>
-);
-
 const AdvisorsList: FC = () => {
   const navigate = useNavigate();
+  const { copy } = useCopyToClipboard();
   const { user } = useUser();
   // a check's queries run with the monitoring user's privileges, so only admins author and test checks
   const canAuthor = !!user?.isPMMAdmin;
@@ -277,14 +237,14 @@ const AdvisorsList: FC = () => {
     : [];
 
   const runChecks = useCallback(
-    (names: string[], message: string) =>
+    (names: string[], getMessage: (runIdCopied: boolean) => string) =>
       // no serviceIds: this page always runs a check against every service
       startChecks(
         { names },
         {
-          onSuccess: (runId) => {
-            void navigator.clipboard.writeText(runId);
-            enqueueSnackbar(message, {
+          onSuccess: async (runId) => {
+            const copied = await copy(runId);
+            enqueueSnackbar(getMessage(copied), {
               variant: 'success',
               action: (key) => (
                 <Button
@@ -303,7 +263,7 @@ const AdvisorsList: FC = () => {
           },
         }
       ),
-    [startChecks, navigate]
+    [startChecks, navigate, copy]
   );
 
   const handleToggleCheck = useCallback(
@@ -375,6 +335,7 @@ const AdvisorsList: FC = () => {
             data-testid="advisors-search"
           />
           <FilterSelect
+            allLabel={Messages.filters.all}
             id="category"
             label={Messages.filters.category}
             options={categoryOptions}
@@ -382,6 +343,7 @@ const AdvisorsList: FC = () => {
             onChange={(value) => updateFilter('category', value)}
           />
           <FilterSelect
+            allLabel={Messages.filters.all}
             id="technology"
             label={Messages.filters.technology}
             options={technologyOptions}
@@ -389,6 +351,7 @@ const AdvisorsList: FC = () => {
             onChange={(value) => updateFilter('technology', value)}
           />
           <FilterSelect
+            allLabel={Messages.filters.all}
             id="status"
             label={Messages.filters.status}
             options={statusOptions}
@@ -529,9 +492,11 @@ const AdvisorsList: FC = () => {
                     disabled={!row.original.enabled || isStarting}
                     aria-label={Messages.run}
                     onClick={() =>
-                      runChecks(
-                        [row.original.checkName],
-                        Messages.success.checkStarted(row.original.summary)
+                      runChecks([row.original.checkName], (copied) =>
+                        Messages.success.checkStarted(
+                          row.original.summary,
+                          copied
+                        )
                       )
                     }
                     data-testid={`check-${row.original.checkName}-run`}

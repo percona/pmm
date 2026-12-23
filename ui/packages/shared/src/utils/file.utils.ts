@@ -42,3 +42,20 @@ export function downloadBlob(data: Blob, filename: string): void {
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 }
+
+export const downloadTextFile = (
+  filename: string,
+  content: string,
+  mimeType: string
+): void => {
+  const blob = new Blob([content], { type: mimeType });
+  return downloadBlob(blob, filename);
+};
+
+export const readFileAsText = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });

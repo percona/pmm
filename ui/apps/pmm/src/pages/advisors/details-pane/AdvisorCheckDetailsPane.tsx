@@ -15,7 +15,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { CopyToClipboardButton } from '@percona/peak-ui';
-import { enqueueSnackbar } from 'notistack';
+import { useCopyWithToast } from 'hooks/utils/useCopyWithToast';
 import {
   DRAWER_CLOSED_WIDTH,
   DRAWER_WIDTH,
@@ -24,7 +24,7 @@ import { useNavigation } from 'contexts/navigation/navigation.hooks';
 import { useAdvisorCheck } from 'hooks/api/useAdvisors';
 import { AdvisorCheckRow } from 'types/advisors.types';
 import { ADVISOR_TECHNOLOGY } from 'lib/constants';
-import { ScriptEditorInput } from '../check-form/ScriptEditorInput';
+import { ScriptEditorInput } from 'components/script-editor';
 import { CheckTestControls } from '../check-test/CheckTestControls';
 import { CheckTestResults } from '../check-test/CheckTestResults';
 import { useCheckTest } from '../check-test/useCheckTest';
@@ -86,6 +86,7 @@ export const AdvisorCheckDetailsPane: FC<AdvisorCheckDetailsPaneProps> = ({
   canTest = false,
 }) => {
   const [maximized, setMaximized] = useState(true);
+  const copyWithToast = useCopyWithToast();
   const { navOpen } = useNavigation();
   const open = !!check;
   // the pane never covers the main navigation
@@ -131,12 +132,11 @@ export const AdvisorCheckDetailsPane: FC<AdvisorCheckDetailsPaneProps> = ({
 
   const m = Messages.details;
 
-  const handleCopyCode = () => {
+  const handleCopyCode = async () => {
     if (!script) {
       return;
     }
-    void navigator.clipboard.writeText(script);
-    enqueueSnackbar(m.codeCopied, { variant: 'success' });
+    await copyWithToast(script, m.codeCopied);
   };
 
   return (
@@ -280,7 +280,7 @@ export const AdvisorCheckDetailsPane: FC<AdvisorCheckDetailsPaneProps> = ({
                 <Button
                   size="small"
                   startIcon={<ContentCopyOutlinedIcon fontSize="small" />}
-                  onClick={handleCopyCode}
+                  onClick={() => void handleCopyCode()}
                   disabled={!script}
                   data-testid="check-code-copy"
                 >

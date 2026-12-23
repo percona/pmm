@@ -1,14 +1,4 @@
-import type { SvgIconProps } from '@mui/material/SvgIcon';
-import {
-  HaproxyIcon,
-  PerconaMoIcon,
-  PerconaMyIcon,
-  PerconaPoIcon,
-  PerconaVaIcon,
-  ProxyIcon,
-} from '@percona/peak-ui';
 import type { UseTableUrlStateOptions } from 'hooks/utils/useTableUrlState';
-import type { FC } from 'react';
 import { ManagedServiceType, ServiceStatus } from 'types/services.types';
 import { type InventoryEntity, MonitoringStatus } from './Inventory.types';
 
@@ -32,17 +22,6 @@ export const getUrlStateOptions = (
 
 // Persists the services' cluster view, under the key Grafana used
 export const CLUSTERS_SWITCH_KEY = 'pmm-organize-by-clusters';
-
-export const SERVICE_TYPE_ICONS: Partial<
-  Record<ManagedServiceType, FC<SvgIconProps>>
-> = {
-  [ManagedServiceType.mysql]: PerconaMyIcon,
-  [ManagedServiceType.mongodb]: PerconaMoIcon,
-  [ManagedServiceType.postgresql]: PerconaPoIcon,
-  [ManagedServiceType.valkey]: PerconaVaIcon,
-  [ManagedServiceType.proxysql]: ProxyIcon,
-  [ManagedServiceType.haproxy]: HaproxyIcon,
-};
 
 // External services have no dashboard of their own
 export const SERVICE_DASHBOARDS: Partial<Record<ManagedServiceType, string>> = {

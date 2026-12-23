@@ -174,6 +174,37 @@ describe('DetailsPane', () => {
     );
   });
 
+  it('shows actions before the arrows and runs them on click', () => {
+    const onCopy = vi.fn();
+    renderPane({
+      navigation: navigation(),
+      actions: [
+        {
+          label: 'Copy link',
+          icon: <span />,
+          onClick: onCopy,
+          buttonProps: { 'data-testid': 'copy' },
+        },
+        { label: 'Share', icon: <span />, onClick: vi.fn(), disabled: true },
+      ],
+    });
+
+    const buttons = screen
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'));
+    expect(buttons).toEqual([
+      'Copy link',
+      'Share',
+      'Previous',
+      'Next',
+      'Close details',
+    ]);
+    expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('copy'));
+    expect(onCopy).toHaveBeenCalledTimes(1);
+  });
+
   it('returns focus to where it was before the pane opened when it closes', () => {
     const theme = createTheme(getThemeOptions('base')('light'));
     const view = (open: boolean) => (

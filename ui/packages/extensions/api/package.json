@@ -15,6 +15,7 @@
     "codegen": "tsx scripts/codegen.ts"
   },
   "dependencies": {
+    "@pmm/shared": "workspace:*",
     "axios": "^1.15.2",
     "openapi-fetch": "^0.17.0"
   },

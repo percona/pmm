@@ -1,7 +1,14 @@
 import { NavItem } from 'types/navigation.types';
-import { findActiveNavItem } from './navigation.utils';
-import { NAV_INVENTORY } from 'contexts/navigation/navigation.constants';
-import { PMM_INVENTORY_SERVICES_PATH } from 'lib/constants';
+import { findActiveNavItem, isActive } from './navigation.utils';
+import {
+  NAV_ALERTS_TEMPLATES,
+  NAV_INVENTORY,
+} from 'contexts/navigation/navigation.constants';
+import {
+  PMM_ALERTING_NEW_TEMPLATE_PATH,
+  PMM_ALERTING_TEMPLATES_PATH,
+  PMM_INVENTORY_SERVICES_PATH,
+} from 'lib/constants';
 
 describe('findActiveNavItem', () => {
   it("returns root if first child doesn't match", () => {
@@ -92,5 +99,12 @@ describe('findActiveNavItem', () => {
     );
 
     expect(activeItem?.id).toBe('inventory-services');
+  });
+
+  it.each([
+    PMM_ALERTING_NEW_TEMPLATE_PATH,
+    `${PMM_ALERTING_TEMPLATES_PATH}/my_template/edit`,
+  ])('keeps Templates active on %s', (path) => {
+    expect(isActive(NAV_ALERTS_TEMPLATES, path)).toBe(true);
   });
 });

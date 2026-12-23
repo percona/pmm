@@ -16,7 +16,7 @@
  */
 
 import { useCallback } from 'react';
-import { downloadBlob } from '../utils/downloadBlob';
+import { downloadBlob } from '@pmm/shared/utils';
 
 export type DownloadLog = (filename: string, text: string) => void;
 

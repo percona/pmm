@@ -241,6 +241,31 @@ func TestModifyTemplatesAPI(t *testing.T) {
 			pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, fmt.Sprintf("Template with name \"%s\" already exists.", name))
 		})
 
+		t.Run("dry run", func(t *testing.T) {
+			t.Parallel()
+
+			name := pmmapitests.TestString(t, "test-template-add-dry-run")
+			resp, err := client.CreateTemplate(&alerting.CreateTemplateParams{
+				Body: alerting.CreateTemplateBody{
+					Yaml:   fmt.Sprintf(string(templateData), name, uuid.New().String(), "s", "%"),
+					DryRun: true,
+				},
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			require.Len(t, resp.Payload.Templates, 1)
+			assert.Equal(t, name, resp.Payload.Templates[0].Name)
+
+			list, err := client.ListTemplates(&alerting.ListTemplatesParams{
+				Reload:  new(true),
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			for _, template := range list.Payload.Templates {
+				assert.NotEqual(t, name, template.Name)
+			}
+		})
+
 		t.Run("invalid yaml", func(t *testing.T) {
 			t.Parallel()
 
@@ -306,6 +331,43 @@ func TestModifyTemplatesAPI(t *testing.T) {
 			assertTemplate(t, alertTemplates[0], resp.Payload.Templates)
 		})
 
+		t.Run("dry run", func(t *testing.T) {
+			t.Parallel()
+
+			name := pmmapitests.TestString(t, "test-template-change-dry-run")
+			expr := pmmapitests.TestString(t, "test-template-change-dry-run")
+			alertTemplates, yml := formatTemplateYaml(t, fmt.Sprintf(string(templateData), name, expr, "s", "%"))
+			_, err := client.CreateTemplate(&alerting.CreateTemplateParams{
+				Body:    alerting.CreateTemplateBody{Yaml: yml},
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				deleteTemplate(t, client, name)
+			})
+
+			newExpr := pmmapitests.TestString(t, "test-template-change-dry-run-new-expr")
+			resp, err := client.UpdateTemplate(&alerting.UpdateTemplateParams{
+				Name: name,
+				Body: alerting.UpdateTemplateBody{
+					Yaml:   fmt.Sprintf(string(templateData), name, newExpr, "s", "%"),
+					DryRun: true,
+				},
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			require.NotNil(t, resp.Payload.Template)
+			assert.Equal(t, name, resp.Payload.Template.Name)
+			assert.Contains(t, resp.Payload.Template.Expr, newExpr)
+
+			list, err := client.ListTemplates(&alerting.ListTemplatesParams{
+				Reload:  new(true),
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			assertTemplate(t, alertTemplates[0], list.Payload.Templates)
+		})
+
 		t.Run("unknown template", func(t *testing.T) {
 			t.Parallel()
 
@@ -342,7 +404,7 @@ func TestModifyTemplatesAPI(t *testing.T) {
 				},
 				Context: pmmapitests.Context,
 			})
-			pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "Failed to parse rule template.")
+			pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "Failed to parse rule template: ")
 		})
 
 		t.Run("invalid template", func(t *testing.T) {
@@ -367,7 +429,7 @@ func TestModifyTemplatesAPI(t *testing.T) {
 				},
 				Context: pmmapitests.Context,
 			})
-			pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "Failed to parse rule template.")
+			pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "Failed to parse rule template: ")
 		})
 	})
 

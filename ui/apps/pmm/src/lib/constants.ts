@@ -1,3 +1,13 @@
+import type { FC } from 'react';
+import type { SvgIconProps } from '@mui/material/SvgIcon';
+import {
+  HaproxyIcon,
+  PerconaMoIcon,
+  PerconaMyIcon,
+  PerconaPoIcon,
+  PerconaVaIcon,
+  ProxyIcon,
+} from '@percona/peak-ui';
 import { GRAFANA_SUB_PATH } from '@pmm/shared';
 import {
   AdvisorCheckResultStatus,
@@ -27,8 +37,12 @@ export const PMM_DUMP_NEW_PATH = `${PMM_DUMP_PATH}/new`;
 // Served by nginx from /srv/dump, outside the /v1 API
 export const PMM_DUMP_ARCHIVE_PATH = '/dump';
 export const PMM_NEW_NAV_UPDATES_PATH = `${PMM_NEW_NAV_PATH}/updates`;
+export const PMM_ALERTING_TEMPLATES_PATH = `${PMM_NEW_NAV_PATH}/alerting/alert-rule-templates`;
+export const PMM_ALERTING_NEW_TEMPLATE_PATH = `${PMM_ALERTING_TEMPLATES_PATH}/new`;
+export const PMM_ALERTING_NEW_FROM_TEMPLATE_PATH = `${PMM_NEW_NAV_PATH}/alerting/new-from-template`;
 export const PMM_SUPPORT_URL = 'https://per.co.na/pmm_documentation';
 export const PMM_DOCS_UPDATES_URL = 'https://per.co.na/pmm-upgrade';
+export const PMM_DOCS_ALERT_TEMPLATES_URL = 'https://per.co.na/alert_templates';
 export const PMM_DOCS_UPDATE_CLIENT_URL = 'https://per.co.na/pmm-upgrade-agent';
 export const PMM_DOCS_INVENTORY_SERVICES_URL =
   'https://per.co.na/pmm/inventory_services';
@@ -141,3 +155,15 @@ export const DOCS_URLS = {
 };
 
 export const TIME_FORMAT = 'yyyy-MM-dd HH:mm:ss';
+
+// One icon per database technology, shared by Inventory and the alert templates.
+export const SERVICE_TYPE_ICONS: Partial<
+  Record<ManagedServiceType, FC<SvgIconProps>>
+> = {
+  [ManagedServiceType.mysql]: PerconaMyIcon,
+  [ManagedServiceType.mongodb]: PerconaMoIcon,
+  [ManagedServiceType.postgresql]: PerconaPoIcon,
+  [ManagedServiceType.valkey]: PerconaVaIcon,
+  [ManagedServiceType.proxysql]: ProxyIcon,
+  [ManagedServiceType.haproxy]: HaproxyIcon,
+};

@@ -17,6 +17,7 @@
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
+import { useCopyToClipboard } from '@pmm-extensions/framework';
 import { enqueueSnackbar } from 'notistack';
 import {
   Box,
@@ -390,25 +391,24 @@ const AbortButton = ({ run }: { run: OmGetBootstrapRunResponse }) => {
 
 /** The run id, secondary to the replica set it installs, and copyable for a ticket. */
 const RunId = ({ runId }: { runId: string }) => {
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, failed } = useCopyToClipboard();
+  let label = 'Copy run ID';
+  if (copied) {
+    label = 'Copied';
+  } else if (failed) {
+    label = 'Copy failed';
+  }
   return (
     <Stack direction="row" spacing={0.5} alignItems="center">
       <Typography variant="caption" color="text.secondary">
         Run {runId}
       </Typography>
-      <Tooltip title={copied ? 'Copied' : 'Copy run ID'}>
+      <Tooltip title={label}>
         <IconButton
           size="small"
           aria-label="Copy run ID"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(runId);
-              setCopied(true);
-            } catch {
-              setCopied(false);
-            }
-          }}
-          onMouseLeave={() => setCopied(false)}
+          color={failed ? 'error' : undefined}
+          onClick={() => void copy(runId)}
         >
           <ContentCopyIcon sx={{ fontSize: 14 }} />
         </IconButton>

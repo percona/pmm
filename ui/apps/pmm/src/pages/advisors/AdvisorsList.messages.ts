@@ -67,9 +67,14 @@ export const Messages = {
     confirm: 'Delete',
   },
   success: {
-    checksStarted: 'Advisor checks started, run ID copied to clipboard',
-    checkStarted: (summary: string) =>
-      `Check "${summary}" started, run ID copied to clipboard`,
+    checksStarted: (runIdCopied: boolean) =>
+      runIdCopied
+        ? 'Advisor checks started, run ID copied to clipboard'
+        : 'Advisor checks started',
+    checkStarted: (summary: string, runIdCopied: boolean) =>
+      runIdCopied
+        ? `Check "${summary}" started, run ID copied to clipboard`
+        : `Check "${summary}" started`,
     checkEnabled: (summary: string) => `Check "${summary}" enabled`,
     checkDisabled: (summary: string) => `Check "${summary}" disabled`,
     checkDeleted: (summary: string) => `Check "${summary}" deleted`,

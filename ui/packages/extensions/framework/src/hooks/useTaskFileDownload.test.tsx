@@ -21,7 +21,7 @@ import { ApiError, apiClient } from '@pmm-extensions/api';
 import { QueryWrapper } from '../../tests/queryWrapper';
 import { useTaskFileDownload } from './useTaskFileDownload';
 
-vi.mock('../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
+vi.mock('@pmm/shared/utils', () => ({ downloadBlob: vi.fn() }));
 
 describe('useTaskFileDownload', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -61,7 +61,7 @@ describe('useTaskFileDownload', () => {
   });
 
   it('downloads the file on success', async () => {
-    const { downloadBlob } = await import('../utils/downloadBlob');
+    const { downloadBlob } = await import('@pmm/shared/utils');
     const blob = new Blob(['hello'], { type: 'text/plain' });
     vi.spyOn(apiClient, 'get').mockResolvedValue({ data: blob });
 
@@ -79,7 +79,7 @@ describe('useTaskFileDownload', () => {
   });
 
   it('suggests a tarball name for a directory', async () => {
-    const { downloadBlob } = await import('../utils/downloadBlob');
+    const { downloadBlob } = await import('@pmm/shared/utils');
     const blob = new Blob(['tar'], { type: 'application/gzip' });
     vi.spyOn(apiClient, 'get').mockResolvedValue({ data: blob });
 

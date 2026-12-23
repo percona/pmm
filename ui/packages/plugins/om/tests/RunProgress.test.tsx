@@ -119,6 +119,10 @@ describe('RunProgress', () => {
       value: { writeText },
       configurable: true,
     });
+    Object.defineProperty(globalThis, 'isSecureContext', {
+      value: true,
+      configurable: true,
+    });
     renderWithClient(<RunProgress run={run()} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Copy run ID' }));

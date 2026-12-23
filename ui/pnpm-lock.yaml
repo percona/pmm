@@ -158,6 +158,9 @@ importers:
       vite-plugin-svgr:
         specifier: ^5.2.0
         version: 5.2.0(rollup@4.62.4)(typescript@6.0.3)(vite@8.2.0(@types/node@22.20.5)(esbuild@0.25.12)(terser@5.49.0)(tsx@4.23.12)(yaml@2.9.0))
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -346,6 +349,9 @@ importers:
 
   packages/extensions/api:
     dependencies:
+      '@pmm/shared':
+        specifier: workspace:*
+        version: link:../../shared
       axios:
         specifier: ^1.15.2
         version: 1.19.0
@@ -401,6 +407,9 @@ importers:
       '@pmm-extensions/shared':
         specifier: workspace:*
         version: link:../shared
+      '@pmm/shared':
+        specifier: workspace:*
+        version: link:../../shared
       '@types/react-syntax-highlighter':
         specifier: ^15.5.13
         version: 15.5.13
@@ -5362,6 +5371,7 @@ packages:
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}

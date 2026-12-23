@@ -3,6 +3,7 @@ templates:
   - name: pmm_mysql_replication_sql_running
     version: 1
     summary: MySQL replication running SQL
+    category: mysql
     expr: |-
       # One series per channel: 1 = the SQL thread of this channel is not running, 0 = running.
       # Only on replicas that have connected to a source; Group Replication channels are excluded.
