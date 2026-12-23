@@ -27,6 +27,7 @@ import type {
   InventoryAgent,
   InventoryStatus,
 } from 'types/aiControlPlane.types';
+import type { AgentHarness, NewAgent } from 'types/aiGovernance.types';
 import { AddAgentDialog } from '../components/AddAgentDialog';
 import { RemoveAgentDialog } from '../components/RemoveAgentDialog';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
@@ -46,7 +47,6 @@ import {
 } from '../shared/format';
 import { useUrlText } from '../shared/useUrlText';
 import { Messages } from './agents.messages';
-import { ClaimDialog } from './ClaimDialog';
 
 const STATUSES: InventoryStatus[] = ['active', 'blocked', 'idle'];
 
@@ -69,6 +69,23 @@ const matches = (a: InventoryAgent, q: string) =>
     .join(' ')
     .toLowerCase()
     .includes(q.toLowerCase());
+
+/** Claiming an observed agent adds it under the same name, so PMM governs the agent it already sees. */
+const claimAsAgent = (a: InventoryAgent): Partial<NewAgent> => {
+  const harness: AgentHarness =
+    a.framework === 'Claude Code'
+      ? 'claude-code'
+      : /openai/i.test(a.framework)
+        ? 'openai-sdk'
+        : 'other';
+  return {
+    name: a.name,
+    harness,
+    description: a.description,
+    team: a.team,
+    model: harness === 'claude-code' ? 'anthropic/*' : undefined,
+  };
+};
 
 /** Every AI agent PMM sees, as the AI agents tab of Inventory. */
 export const AgentsList: FC = () => {
@@ -500,7 +517,11 @@ export const AgentsList: FC = () => {
       </Stack>
       {adding && <AddAgentDialog open onClose={() => setAdding(false)} />}
       {claiming && (
-        <ClaimDialog agent={claiming} onClose={() => setClaiming(null)} />
+        <AddAgentDialog
+          open
+          onClose={() => setClaiming(null)}
+          initial={claimAsAgent(claiming)}
+        />
       )}
       {removing && (
         <RemoveAgentDialog name={removing} onClose={() => setRemoving(null)} />

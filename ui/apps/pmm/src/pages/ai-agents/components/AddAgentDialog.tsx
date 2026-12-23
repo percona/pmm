@@ -106,10 +106,10 @@ export const AddAgentDialog: FC<{
   const [form, setForm] = useState<NewAgent>({
     name: initial?.name ?? '',
     harness: initial?.harness ?? 'claude-code',
-    description: '',
-    model: '',
-    team: '',
-    repo: '',
+    description: initial?.description ?? '',
+    model: initial?.model ?? '',
+    team: initial?.team ?? '',
+    repo: initial?.repo ?? '',
     maxBudget: DEFAULT_BUDGET,
   });
   const { data: options } = useHarnessOptions();
@@ -117,6 +117,10 @@ export const AddAgentDialog: FC<{
   const settings = useControlPlaneSettings();
   const noGateway = settings.data?.gateway.source === 'none';
   const nameOk = NAME.test(form.name);
+  const model =
+    form.model && options?.models.includes(form.model)
+      ? form.model
+      : options?.models[0];
   const set = (patch: Partial<NewAgent>) =>
     setForm((f) => ({ ...f, ...patch }));
   const close = () => {
@@ -189,7 +193,7 @@ export const AddAgentDialog: FC<{
               <TextField
                 select
                 label={Messages.add.model}
-                value={form.model || options?.models[0] || ''}
+                value={model ?? ''}
                 onChange={(e) => set({ model: e.target.value })}
                 sx={{ flex: 1 }}
               >
@@ -239,7 +243,7 @@ export const AddAgentDialog: FC<{
               onClick={() =>
                 mutate({
                   ...form,
-                  model: form.model || options?.models[0],
+                  model,
                 })
               }
               data-testid="ai-add-agent-submit"

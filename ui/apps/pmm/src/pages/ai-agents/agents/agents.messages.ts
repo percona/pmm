@@ -46,7 +46,6 @@ export const Messages = {
   sevenDays: 'Last 7 days',
   claim: 'Claim',
   remove: 'Remove',
-  claimFor: (name: string) => `Claim ${name}`,
   empty: {
     title: 'No AI agents yet',
     description:
@@ -59,16 +58,6 @@ export const Messages = {
       ? 'An agent platform vouched for 1 agent identity that waits for review.'
       : `Agent platforms vouched for ${n} agent identities that wait for review.`,
   reviewIdentities: 'Review',
-  claimDialog: {
-    help: 'Record who owns this agent. It changes nothing about what PMM can control.',
-    owner: 'Owner',
-    ownerHelp: 'A person or a mailbox, for example team-data@example.com',
-    team: 'Team',
-    description: 'What it does',
-    save: 'Save',
-    cancel: 'Cancel',
-    done: (name: string) => `${name} is claimed`,
-  },
   kind: Shared.kind,
   status: Shared.status,
 };

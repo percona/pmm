@@ -678,30 +678,68 @@ describe('Agents', () => {
     expect(search).toHaveValue('cursor');
   });
 
-  it('claims an observed agent, and offers no claim for a governed one', async () => {
+  it('claims an observed agent by adding it under its name, filled in from what PMM saw', async () => {
+    cp.listInventory.mockResolvedValue([
+      ...INVENTORY,
+      inventoryAgent({
+        name: 'pmm-factory',
+        kind: 'observed',
+        framework: 'Claude Code',
+        team: 'pmm',
+        description: 'Software factory',
+      }),
+    ]);
+    api.getHarnessOptions.mockResolvedValue({
+      harnesses: [{ id: 'claude-code', name: 'Claude Code' }],
+      models: ['mac-agent', 'anthropic/*'],
+    });
     renderAt('/inventory/ai-agents');
 
-    fireEvent.click(await screen.findByTestId('ai-agent-claim-cursor'));
+    fireEvent.click(await screen.findByTestId('ai-agent-claim-pmm-factory'));
     expect(
       screen.queryByTestId('ai-agent-claim-sql-analyst')
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByTestId('ai-agent-remove-cursor')
+      screen.queryByTestId('ai-agent-remove-pmm-factory')
     ).not.toBeInTheDocument();
-    fireEvent.change(screen.getByTestId('ai-claim-owner'), {
-      target: { value: 'dev@example.com' },
-    });
-    fireEvent.change(screen.getByTestId('ai-claim-team'), {
-      target: { value: 'Platform' },
-    });
-    fireEvent.click(screen.getByTestId('ai-claim-submit'));
+    const name = await screen.findByTestId('ai-add-agent-name');
+    expect(name).toHaveValue('pmm-factory');
+    expect(name).toBeDisabled();
+    expect(await screen.findByText('anthropic/*')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('ai-add-agent-submit'));
 
     await waitFor(() =>
-      expect(cp.claimAgent).toHaveBeenCalledWith('cursor', {
-        owner: 'dev@example.com',
-        team: 'Platform',
-        description: '',
-      })
+      expect(api.addAgent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'pmm-factory',
+          harness: 'claude-code',
+          model: 'anthropic/*',
+          team: 'pmm',
+          description: 'Software factory',
+        })
+      )
+    );
+  });
+
+  it('claims an agent of another framework with the first model the gateway offers', async () => {
+    api.getHarnessOptions.mockResolvedValue({
+      harnesses: [{ id: 'other', name: 'Other' }],
+      models: ['mac-agent'],
+    });
+    renderAt('/inventory/ai-agents');
+
+    fireEvent.click(await screen.findByTestId('ai-agent-claim-cursor'));
+    expect(await screen.findByText('mac-agent')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('ai-add-agent-submit'));
+
+    await waitFor(() =>
+      expect(api.addAgent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'cursor',
+          harness: 'other',
+          model: 'mac-agent',
+        })
+      )
     );
   });
 
