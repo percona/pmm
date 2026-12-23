@@ -75,6 +75,7 @@ const apiEndpoints = {
   management: {
     agents: '/v1/management/agents',
     annotations: '/v1/management/annotations',
+    discoverRds: '/v1/management/services:discoverRDS',
     nodes: '/v1/management/nodes',
     services: '/v1/management/services',
   },

@@ -1,5 +1,7 @@
+import ServerApi from '@api/server.api';
 import pmmTest from '@fixtures/pmmTest';
 import { Timeouts } from '@helpers/timeouts';
+import { getServerVersion, serverVersionBelow } from '@helpers/version.helper';
 import { ServiceType } from '@interfaces/inventory';
 import { expect } from '@playwright/test';
 import { auroraInstanceId, auroraMysql } from '@testdata/remoteInstances';
@@ -61,16 +63,24 @@ pmmTest(
 
 pmmTest(
   `PMM-T1295 - Verify MySQL Amazon Aurora Details @instances | ${auroraServiceName}`,
-  async ({ dashboard, urlHelper }) => {
-    await dashboard.verifyNoDataPanelsAtMost(
-      urlHelper.buildUrlWithParameters(dashboard.mysql.mysqlAmazonAuroraDetails.url, {
+  async ({ dashboard, page, request, urlHelper }) => {
+    const auroraDetails = dashboard.mysql.mysqlAmazonAuroraDetails;
+    const { minPmmVersion, panels } = auroraDetails.extendedMetrics;
+    const version = await getServerVersion(new ServerApi(request));
+
+    await page.goto(
+      urlHelper.buildUrlWithParameters(auroraDetails.url, {
         from: 'now-5m',
         serviceName: auroraServiceName,
         to: 'now',
       }),
-      0,
     );
-    await dashboard.verifyMetricsPresent(dashboard.mysql.mysqlAmazonAuroraDetails.metrics);
+    await dashboard.verifyAllPanelsHaveData(auroraDetails.noDataMetrics, Timeouts.FIVE_MINUTES);
+    await dashboard.verifyMetricsPresent(
+      serverVersionBelow(version, minPmmVersion)
+        ? auroraDetails.metrics
+        : [...auroraDetails.metrics, ...panels],
+    );
   },
 );
 
