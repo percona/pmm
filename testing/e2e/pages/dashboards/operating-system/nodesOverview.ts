@@ -4,6 +4,11 @@ import { GrafanaPanel } from '@interfaces/grafanaPanel';
 export default class NodesOverviewDashboard implements DashboardInterface {
   url = 'graph/d/node-instance-overview/nodes-overview';
   acceptableNoDataCount = 3;
+  diskIo = {
+    bandwidth: { polystat: 'Disk Bandwidth', stat: 'Top Disk Bandwidth', top5: 'Top 5 Disk Bandwidth' },
+    latency: { polystat: 'Disk Latency', stat: 'Top Disk Latency', top5: 'Top 5 Disk Latency' },
+    operations: { stat: 'Top Disk Operations' },
+  };
   metrics: GrafanaPanel[] = [
     { name: 'Nodes', type: 'unknown' },
     { name: 'Min Node Uptime', type: 'unknown' },

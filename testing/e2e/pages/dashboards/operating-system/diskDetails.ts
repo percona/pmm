@@ -14,6 +14,18 @@ export default class DiskDetailsDashboard implements DashboardInterface {
     { name: 'Avg Disks Operations Merge Ratio', type: 'unknown' },
     { name: 'Disk IO Size', type: 'unknown' },
   ];
+  multiDisk = {
+    ioSize: { name: 'Disk IO Size', read: 'Read size', write: 'Write size' },
+    latency: { name: 'Disk Latency', read: 'Read', write: 'Write' },
+    mergeRatio: { name: 'Avg Disks Operations Merge Ratio', read: 'Read Ratio', write: 'Write Ratio' },
+    operations: { name: 'Disk Operations', read: 'Read', write: 'Write' },
+    queueDepth: (device: string) => ({
+      name: `${device} - Average Queue Depth`,
+      series: `Operations: ${device}`,
+    }),
+    queueDepthValue: /^\d+(\.\d+)?$/,
+    utilization: { name: 'Disk IO Utilization', series: 'Util' },
+  };
   name = 'Disk Details';
   noDataMetrics: string[] = [];
 }
