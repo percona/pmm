@@ -5,12 +5,11 @@ volumes:
 
 services:
   pmm-server:
-    # gw_priority: Nomad clients and pmm-framework containers reach pmm-server only on pmm-qa.
+    # Nomad advertises the address pmm-server resolves for itself, a random one with two networks,
+    # and the nodes share only pmm-qa with it.
     hostname: pmm-server
-    networks:
-      pmm-qa:
-        priority: 100
-        gw_priority: 100
+    networks: !override
+      - pmm-qa
     ports:
       - "4647:4647"
     environment:
@@ -21,6 +20,11 @@ services:
       - PMM_ENABLE_OM
     volumes:
       - pmm-extensions:/srv/extensions
+
+  # pmm-server sends its mail here.
+  mailpit:
+    networks:
+      - pmm-qa
 
   # PMM Server routes /extensions/ to this container name.
   pmm-extensions:
