@@ -429,6 +429,7 @@ export const BOOTSTRAP_STEP_NAME_LABEL: Record<string, string> = {
   remove_config: 'Removing the configuration',
   remove_keyfile: 'Removing the keyFile',
   purge_package: 'Removing packages',
+  restore_repository: 'Restoring the repositories',
   remove_data: 'Removing data directories',
 };
 
