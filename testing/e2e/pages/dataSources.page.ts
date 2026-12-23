@@ -1,5 +1,6 @@
 import BasePage from '@pages/base.page';
 import { Timeouts } from '@helpers/timeouts';
+import { escapeRegExp } from '@helpers/regex.helper';
 
 /** Grafana's "Add data source" list and the settings form a picked plugin opens. */
 export default class DataSourcesPage extends BasePage {
@@ -12,7 +13,7 @@ export default class DataSourcesPage extends BasePage {
     exploreDataSourceCard: (dataSourceName: string) =>
       this.grafanaIframe()
         .getByTestId('data-source-card')
-        .filter({ hasText: new RegExp(`^${dataSourceName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) }),
+        .filter({ hasText: new RegExp(`^${escapeRegExp(dataSourceName)}(\\s|$)`) }),
     exploreDataSourceName: (dataSourceName: string) =>
       this.grafanaIframe().getByText(dataSourceName, { exact: true }).first(),
     pluginCard: (pluginName: string) =>
