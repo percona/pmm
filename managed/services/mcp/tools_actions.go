@@ -543,7 +543,6 @@ func (s *Service) planTablesOf(ctx context.Context, auth callerAuth, resolved *r
 		return nil, nil, newToolError(codeNoQuerySource,
 			"the EXPLAIN plan is larger than 4 MiB, the most PMM parses of a plan; pass service_id, database and tables to name the tables")
 	}
-	// Only the plan is read: the explained statement can be the stored example, literals included.
 	envelope, err := decodeExplainEnvelope(output)
 	if err != nil {
 		return nil, nil, newToolError(codePMMUnavailable, "cannot read the EXPLAIN output: %s", err)
@@ -557,9 +556,15 @@ func (s *Service) planTablesOf(ctx context.Context, auth callerAuth, resolved *r
 		tables, unresolved := resolveTables(entries, aliases, resolved.Database)
 		return tables, unresolved, nil
 	}
-	// MariaDB sends no note with the rewritten statement, and with ANSI_QUOTES MySQL quotes its names like strings, so
-	// the names come from the explained statement.
-	aliases = statementTables(envelope.ExplainedQuery)
+	// MariaDB sends no note with the rewritten statement, so the names come from the stored example. pmm-agent's copy of
+	// the statement stands in for one that is missing or cut: it is on one line, so a -- comment hides the rest of it, and
+	// it is empty for an INSERT ... SELECT.
+	if !strings.HasSuffix(resolved.Example, "...") {
+		aliases = statementTables(resolved.Example)
+	}
+	if len(aliases) == 0 {
+		aliases = statementTables(envelope.ExplainedQuery)
+	}
 	tables, unresolved := resolveTables(entries, aliases, resolved.Database)
 	return addStatementTables(tables, aliases, resolved.Database), unresolved, nil
 }

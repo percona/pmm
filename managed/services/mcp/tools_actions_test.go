@@ -839,6 +839,15 @@ func explainOutput(t *testing.T, plan []byte, query string) string {
 	}))
 }
 
+// mysqlExample is a qan/query:getExample answer with one example of svc-1.
+func mysqlExample(t *testing.T, statement string) fixture {
+	t.Helper()
+
+	return fixture{body: mustJSON(t, map[string]any{"query_examples": []map[string]any{
+		{"example": statement, "service_id": "svc-1", "service_type": "mysql", "schema": "shop"},
+	}})}
+}
+
 // secretRegion is the literal that secretExplain's statement and its plan's Note 1003 hold.
 const secretRegion = "region-secret-42"
 
@@ -1129,6 +1138,7 @@ func TestSchemaTool(t *testing.T) {
 
 		statement := strings.TrimSpace(string(readFixture(t, "explain/derived-table.sql")))
 		fake, stub := newActionStub(t, 0)
+		fake.routes["POST /v1/qan/query:getExample"] = mysqlExample(t, statement)
 		stub.explain = explainOutput(t, readFixture(t, "explain/mariadb/mariadb-11.4-derived-table.json"), statement)
 		session := connect(t, newQANService(t, fake, false))
 
@@ -1147,7 +1157,7 @@ func TestSchemaTool(t *testing.T) {
 		plan := strings.ReplaceAll(string(readFixture(t, "explain/mysql-8.0-join-aliases.json")), "`", `\"`)
 		require.Contains(t, plan, `from \"shop\".\"orders\" \"o\" join`)
 		fake, stub := newActionStub(t, 0)
-		stub.explain = explainOutput(t, []byte(plan), strings.TrimSpace(string(readFixture(t, "explain/join-aliases.sql"))))
+		stub.explain = explainOutput(t, []byte(plan), "SELECT 1")
 		session := connect(t, newQANService(t, fake, false))
 
 		got := structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{"queryid": "QID-AAA"}))
@@ -1156,11 +1166,50 @@ func TestSchemaTool(t *testing.T) {
 		assert.Empty(t, got.Unresolved)
 	})
 
+	// Without Note 1003 the tables come from the stored example: pmm-agent's copy of the statement is on one line, and
+	// empty for an INSERT ... SELECT.
+	t.Run("MariaDBStatement", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct {
+			name, example, explained string
+			want                     []string
+		}{
+			{"LineComment", "SELECT o.id -- newest\nFROM orders o", "SELECT o.id -- newest FROM orders o", []string{"orders"}},
+			{"InsertSelect", "INSERT INTO archive SELECT id FROM orders o", "", []string{"orders", "archive"}},
+			{"ReplaceSelect", "REPLACE INTO archive SELECT id FROM orders o", "", []string{"orders", "archive"}},
+			{"NoExample", "", "SELECT o.id FROM orders o", []string{"orders"}},
+			{
+				"CutExample", "SELECT o.id FROM orders o WHERE o.note = 'a ...",
+				"SELECT o.id FROM orders o WHERE o.note = 'a b' AND EXISTS (SELECT 1 FROM customers)",
+				[]string{"orders", "customers"},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				fake, stub := newActionStub(t, 0)
+				fake.routes["POST /v1/qan/query:getExample"] = mysqlExample(t, tc.example)
+				stub.explain = explainOutput(t, []byte(`{"query_block":{"select_id":1,"nested_loop":[{"table":{"table_name":"o"}}]},"warnings":null}`), tc.explained)
+				session := connect(t, newQANService(t, fake, false))
+
+				got := structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{"queryid": "QID-AAA"}))
+				names := make([]string, 0, len(got.Tables))
+				for _, table := range got.Tables {
+					names = append(names, table.Name)
+				}
+				assert.Equal(t, tc.want, names)
+				assert.Empty(t, got.Unresolved)
+			})
+		}
+	})
+
 	// The plan of a query on a view shows the tables behind it, under the names the view gives them.
 	t.Run("MariaDBView", func(t *testing.T) {
 		t.Parallel()
 
 		fake, stub := newActionStub(t, 0)
+		fake.routes["POST /v1/qan/query:getExample"] = mysqlExample(t, "SELECT id FROM v_orders WHERE id = 1")
 		stub.explain = explainOutput(t, []byte(`{"query_block":{"select_id":1,"nested_loop":[{"table":{"table_name":"o"}},{"table":{"table_name":"c"}}]},"warnings":null}`),
 			"SELECT id FROM v_orders WHERE id = 1")
 		session := connect(t, newQANService(t, fake, true))
@@ -1271,6 +1320,7 @@ func TestSchemaTool(t *testing.T) {
 		t.Parallel()
 
 		fake, stub := newActionStub(t, 0)
+		fake.routes["POST /v1/qan/query:getExample"] = mysqlExample(t, "SELECT 1")
 		stub.explain = explainOutput(t, []byte(`{"query_block": {"select_id": 1, "message": "No tables used"}}`), "SELECT 1")
 		session := connect(t, newQANService(t, fake, true))
 
@@ -1288,6 +1338,7 @@ func TestSchemaTool(t *testing.T) {
 		fake, stub := newActionStub(t, 0)
 		plan := `{"query_block": {"select_id": 1, "table": {"table_name": "d", "access_type": "ALL",
 			"materialized_from_subquery": {"query_block": {"select_id": 2, "message": "No tables used"}}}}}`
+		fake.routes["POST /v1/qan/query:getExample"] = mysqlExample(t, "SELECT 1")
 		stub.explain = explainOutput(t, []byte(plan), "SELECT 1")
 		session := connect(t, newQANService(t, fake, true))
 
