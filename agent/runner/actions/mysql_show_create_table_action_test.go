@@ -123,6 +123,29 @@ CREATE TABLE "city" (
 		assert.Equal(t, expected, string(b))
 	})
 
+	// The definition of a view comes in four columns, that of a table in two.
+	t.Run("View", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := sqlDB.ExecContext(t.Context(), "CREATE OR REPLACE VIEW pmm_agent_test_view AS SELECT Name FROM city WHERE Population > 1000000")
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, err := sqlDB.ExecContext(context.Background(), "DROP VIEW pmm_agent_test_view")
+			assert.NoError(t, err)
+		})
+
+		a := NewMySQLShowCreateTableAction("", 0, &agentv1.StartActionRequest_MySQLShowCreateTableParams{
+			Dsn:   dsn,
+			Table: "pmm_agent_test_view",
+		})
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+
+		b, err := a.Run(ctx)
+		require.NoError(t, err)
+		assert.Regexp(t, `^CREATE .* VIEW "pmm_agent_test_view" AS select .*"city"\."Name" AS "Name" from "city" where .*"Population" > 1000000`, string(b))
+	})
+
 	t.Run("Error", func(t *testing.T) {
 		t.Parallel()
 		params := &agentv1.StartActionRequest_MySQLShowCreateTableParams{
