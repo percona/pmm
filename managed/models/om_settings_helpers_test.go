@@ -603,3 +603,169 @@ func TestFindOmSettingSecretRefusesOtherRows(t *testing.T) {
 		}
 	})
 }
+
+func TestOmPendingSettingSecret(t *testing.T) {
+	db := omTestDB(t)
+	reg := settingsRegistry(t)
+	require.NoError(t, reg.Register(models.OmSettingDef{
+		Key: "checked_token", Scopes: []models.OmSettingScope{models.OmSettingCluster}, Secret: true,
+		Validate: func(v json.RawMessage) error {
+			if string(v) == `"bad"` {
+				return errors.New("checked_token must not be bad")
+			}
+			return nil
+		},
+	}))
+	apply := func(target models.OmSettingTarget, change models.OmSettingsChange) error {
+		return db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return models.ApplyOmSettingsChange(tx, reg, target, json.RawMessage(`{"operation_id":"op"}`), "operator", change)
+		})
+	}
+	pending := func(t *testing.T, clusterID, operationID, key, payload string) string {
+		t.Helper()
+		id, err := models.StoreOmPendingSettingSecret(db.Querier, reg, clusterID, operationID, key, secretValue{payload: payload})
+		require.NoError(t, err)
+		return id
+	}
+
+	t.Run("a pending value is invisible until its operation promotes it, keeping its id", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		target := models.ClusterSettingTarget(clusterID)
+		opID := newOperation(t, db.Querier, &clusterID)
+		require.NoError(t, apply(target, models.OmSettingsChange{Secrets: map[string]models.OmSecretValue{"api_token": secretValue{payload: `"old"`}}}))
+		oldID, err := models.OmScopeSecretID(db.Querier, target, "api_token")
+		require.NoError(t, err)
+
+		id := pending(t, clusterID, opID, "api_token", `"proposed"`)
+		row, err := models.FindOmSecretByID(db.Querier, id)
+		require.NoError(t, err)
+		assert.Equal(t, models.OmSecretPending, row.Generation)
+		assert.Equal(t, opID, *row.OperationID)
+		assert.Equal(t, clusterID, *row.ClusterID)
+		assert.Nil(t, row.ProjectID)
+		_, err = models.FindOmSettingSecret(db.Querier, target, "api_token", id)
+		require.EqualError(t, err, "secret "+id+" is not the api_token setting of this scope")
+		current, err := models.OmScopeSecretID(db.Querier, target, "api_token")
+		require.NoError(t, err)
+		assert.Equal(t, oldID, current, "the scope still holds its current value")
+
+		before := countOps(t, db.Querier)
+		require.NoError(t, apply(target, models.OmSettingsChange{
+			Promoted: map[string]models.OmPendingSettingSecret{"api_token": {ID: id, OperationID: opID}},
+		}))
+		assert.Equal(t, before+1, countOps(t, db.Querier))
+		current, err = models.OmScopeSecretID(db.Querier, target, "api_token")
+		require.NoError(t, err)
+		assert.Equal(t, id, current)
+		row, err = models.FindOmSettingSecret(db.Querier, target, "api_token", id)
+		require.NoError(t, err)
+		assert.Equal(t, models.OmSecretCurrent, row.Generation)
+		assert.Nil(t, row.OperationID)
+		assert.NotNil(t, row.RotatedAt)
+		assert.JSONEq(t, `"proposed"`, row.Payload.Reveal())
+		_, err = models.FindOmSecretByID(db.Querier, oldID)
+		require.ErrorIs(t, err, models.ErrNotFound, "the superseded value is deleted")
+		var params []byte
+		require.NoError(t, db.QueryRow("SELECT params FROM om_operations WHERE kind = 'settings_change' ORDER BY created_at DESC, id LIMIT 1").Scan(&params))
+		assert.JSONEq(t, `{"verb":"update","keys":["api_token"],"scope":"cluster","cluster_id":"`+clusterID+`"}`, string(params))
+	})
+
+	t.Run("promotion refuses every row but the operation's own pending value", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		target := models.ClusterSettingTarget(clusterID)
+		opID := newOperation(t, db.Querier, &clusterID)
+		otherOp := newOperation(t, db.Querier, &clusterID)
+		otherCluster := newCluster(t, db.Querier)
+		otherClusterOp := newOperation(t, db.Querier, &otherCluster)
+		require.NoError(t, apply(target, models.OmSettingsChange{Secrets: map[string]models.OmSecretValue{"api_token": secretValue{payload: `"old"`}}}))
+		currentID, err := models.OmScopeSecretID(db.Querier, target, "api_token")
+		require.NoError(t, err)
+		retired := &models.OmSecret{
+			Purpose: "setting", Discriminator: new("api_token"), ClusterID: &clusterID, OperationID: &opID,
+			Generation: models.OmSecretRetired, Payload: models.OmSecretPayload(`"r"`),
+		}
+		require.NoError(t, models.CreateOmSecret(db.Querier, retired))
+
+		for name, tc := range map[string]struct{ id, op string }{
+			"a retired value the operation holds": {id: retired.ID, op: opID},
+			"another operation's value":           {id: pending(t, clusterID, otherOp, "api_token", `"p1"`), op: opID},
+			"another key's value":                 {id: pending(t, clusterID, opID, "checked_token", `"p2"`), op: opID},
+			"another cluster's value":             {id: pending(t, otherCluster, otherClusterOp, "api_token", `"p3"`), op: otherClusterOp},
+			"the current value":                   {id: currentID, op: opID},
+			"no row":                              {id: uuid.NewString(), op: opID},
+			"an id that is no uuid":               {id: "not-a-uuid", op: opID},
+		} {
+			before := countOps(t, db.Querier)
+			err := apply(target, models.OmSettingsChange{
+				Promoted: map[string]models.OmPendingSettingSecret{"api_token": {ID: tc.id, OperationID: tc.op}},
+			})
+			require.EqualError(t, err, "pending secret "+tc.id+" is not the api_token proposal of operation "+tc.op, name)
+			assert.Equal(t, before, countOps(t, db.Querier), name)
+			current, err := models.OmScopeSecretID(db.Querier, target, "api_token")
+			require.NoError(t, err)
+			assert.Equal(t, currentID, current, "a refused promotion rolls back: %s", name)
+		}
+	})
+
+	t.Run("a promotion the change cannot hold is refused", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		opID := newOperation(t, db.Querier, &clusterID)
+		id := pending(t, clusterID, opID, "api_token", `"p"`)
+		promoted := map[string]models.OmPendingSettingSecret{"api_token": {ID: id, OperationID: opID}}
+		require.EqualError(t, apply(models.GlobalSettingTarget(), models.OmSettingsChange{Promoted: promoted}),
+			"invalid argument: setting api_token is promoted at a cluster scope only")
+		require.EqualError(t, apply(models.ClusterSettingTarget(clusterID), models.OmSettingsChange{
+			Promoted: promoted, Secrets: map[string]models.OmSecretValue{"api_token": secretValue{payload: `"s"`}},
+		}), "invalid argument: setting api_token is both sent and promoted")
+		require.EqualError(t, apply(models.ClusterSettingTarget(clusterID), models.OmSettingsChange{
+			Promoted: promoted, Removals: []string{"api_token"},
+		}), "invalid argument: setting api_token is both set and removed")
+		require.EqualError(t, apply(models.ClusterSettingTarget(clusterID), models.OmSettingsChange{
+			Promoted: map[string]models.OmPendingSettingSecret{"retention_days": {ID: id, OperationID: opID}},
+		}), "invalid argument: setting retention_days is not secret")
+	})
+
+	t.Run("a pending value is checked like a sent one and bound to its operation's cluster", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		opID := newOperation(t, db.Querier, &clusterID)
+		_, err := models.StoreOmPendingSettingSecret(db.Querier, reg, clusterID, opID, "retention_days", secretValue{payload: `1`})
+		require.EqualError(t, err, "invalid argument: setting retention_days is not secret")
+		_, err = models.StoreOmPendingSettingSecret(db.Querier, reg, clusterID, opID, "checked_token", secretValue{payload: `"bad"`})
+		require.EqualError(t, err, "settings: value for 'checked_token' is invalid: checked_token must not be bad")
+		_, err = models.StoreOmPendingSettingSecret(db.Querier, reg, clusterID, opID, "api_token", secretValue{err: errors.New("sealed")})
+		require.EqualError(t, err, "failed to read the value of setting api_token: sealed")
+
+		otherCluster := newCluster(t, db.Querier)
+		err = db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			_, storeErr := models.StoreOmPendingSettingSecret(tx.Querier, reg, otherCluster, opID, "api_token", secretValue{payload: `"p"`})
+			return storeErr
+		})
+		require.EqualError(t, err, "failed to insert OM secret: pq: operation "+opID+" belongs to cluster "+clusterID+
+			", not "+otherCluster+" (23503)", "the row's cluster must be its operation's")
+	})
+
+	t.Run("an operation's pending values are deleted with nothing else", func(t *testing.T) {
+		clusterID := newCluster(t, db.Querier)
+		target := models.ClusterSettingTarget(clusterID)
+		opID := newOperation(t, db.Querier, &clusterID)
+		otherOp := newOperation(t, db.Querier, &clusterID)
+		require.NoError(t, apply(target, models.OmSettingsChange{Secrets: map[string]models.OmSecretValue{"api_token": secretValue{payload: `"c"`}}}))
+		mine := pending(t, clusterID, opID, "api_token", `"p"`)
+		theirs := pending(t, clusterID, otherOp, "api_token", `"q"`)
+
+		require.NoError(t, models.DeleteOmPendingSettingSecrets(db.Querier, opID))
+		_, err := models.FindOmSecretByID(db.Querier, mine)
+		require.ErrorIs(t, err, models.ErrNotFound)
+		_, err = models.FindOmSecretByID(db.Querier, theirs)
+		require.NoError(t, err)
+		current, err := models.OmScopeSecretID(db.Querier, target, "api_token")
+		require.NoError(t, err)
+		assert.NotEmpty(t, current)
+
+		removed, err := models.DropOmSettingOverride(db.Querier, target, "api_token")
+		require.NoError(t, err)
+		assert.True(t, removed)
+		_, err = models.FindOmSecretByID(db.Querier, theirs)
+		require.NoError(t, err, "dropping a scope's setting leaves the pending values operations hold")
+	})
+}
