@@ -184,3 +184,15 @@ export function pluralize(
 ): string {
   return count === 1 ? singular : plural;
 }
+
+/** Joins reasons PMM sends as clauses into sentences, each capitalized and ended with a period. */
+export function reasonSentences(reasons: string[]): string {
+  return reasons
+    .map((reason) => reason.trim())
+    .filter(Boolean)
+    .map(
+      (reason) =>
+        `${reason[0].toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? '' : '.'}`
+    )
+    .join(' ');
+}
