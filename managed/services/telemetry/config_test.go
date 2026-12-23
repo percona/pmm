@@ -18,6 +18,7 @@ package telemetry
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +35,7 @@ import (
 	"gopkg.in/reform.v1/dialects/postgresql"
 	"gopkg.in/yaml.v3"
 
+	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/envvars"
 	"github.com/percona/pmm/managed/utils/interceptors"
@@ -479,4 +481,335 @@ func TestDefaultConfigReportsAPIUsage(t *testing.T) {
 		}
 	}
 	assert.ElementsMatch(t, []string{"external", "internal"}, origins)
+}
+
+var nodeTypes = []string{
+	string(models.GenericNodeType),
+	string(models.ContainerNodeType),
+	string(models.RemoteNodeType),
+	string(models.RemoteRDSNodeType),
+	string(models.RemoteAzureDatabaseNodeType),
+}
+
+func loadDefaultEntry(t *testing.T, id string) Config {
+	t.Helper()
+
+	logger, _ := test.NewNullLogger()
+	cfg := ServiceConfig{l: logger.WithField("test", t.Name())}
+
+	telemetry, err := cfg.loadMetricsConfig("")
+	require.NoError(t, err)
+
+	idx := slices.IndexFunc(telemetry, func(c Config) bool { return c.ID == id })
+	require.NotEqual(t, -1, idx, "%s datapoint is missing", id)
+	return telemetry[idx]
+}
+
+func TestDefaultConfigReportsNodeTypeForVersionKeys(t *testing.T) {
+	for _, tc := range []struct {
+		id          string
+		versionKey  string
+		nodeTypeKey string
+		query       string
+	}{
+		{"MySQLVersion", "mysql_version", "mysql_node_type", `mysql_version_info{service_type="mysql"}`},
+		{"PostgresDBVersion", "postgresql_version", "postgresql_node_type", `pg_static{service_name!="pmm-server-postgresql", service_type="postgresql"}`},
+		{"MongoDBVersion", "mongodb_version", "mongodb_node_type", `mongodb_version_info{service_type="mongodb"}`},
+		{"ProxysqlVersion", "proxysql_version", "proxysql_node_type", `proxysql_info`},
+		{"HAProxyVersion", "haproxy_version", "haproxy_node_type", `haproxy_process_build_info`},
+		{"ValkeyRedisDBVersion", "redis_version", "valkey_redis_node_type", `redis_instance_info`},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			entry := loadDefaultEntry(t, tc.id)
+
+			assert.Equal(t, tc.query, entry.Query)
+			assert.True(t, slices.ContainsFunc(entry.Data, func(d ConfigData) bool { return d.MetricName == tc.versionKey }))
+			assert.Contains(t, entry.Data, ConfigData{MetricName: tc.nodeTypeKey, Label: "node_type", AllowedValues: nodeTypes})
+			assert.Contains(t, entry.Summary, "registered node type")
+		})
+	}
+}
+
+func TestNodeTypeListMatchesInventory(t *testing.T) {
+	var expected []string
+	for value, name := range inventoryv1.NodeType_name {
+		if inventoryv1.NodeType(value) == inventoryv1.NodeType_NODE_TYPE_UNSPECIFIED {
+			continue
+		}
+		expected = append(expected, strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(name, "NODE_TYPE_"), "_NODE")))
+	}
+	assert.ElementsMatch(t, expected, nodeTypes)
+}
+
+func TestVersionItemsCarryNodeType(t *testing.T) {
+	entry := loadDefaultEntry(t, "MySQLVersion")
+
+	metrics := fetchFromFakeVM(t, entry, []model.Metric{
+		{"service_type": "mysql", "version": "8.0.36-28", "node_type": "remote_rds"},
+		{"service_type": "mysql", "version": "8.4.3", "node_type": "team-a"},
+		{"service_type": "mysql", "version": "8.4.4"},
+	})
+
+	values := valuesByKey(metrics)
+	assert.ElementsMatch(t, []string{"8.0.36-28", "8.4.3", "8.4.4"}, values["mysql_version"])
+	assert.ElementsMatch(t, []string{"remote_rds", "other", "none"}, values["mysql_node_type"])
+}
+
+var externalSignatures = []struct{ metric, technology string }{
+	{"mysql_up", "mysql"},
+	{"pg_up", "postgresql"},
+	{"mongodb_up", "mongodb"},
+	{"redis_up", "valkey_redis"},
+	{"proxysql_up", "proxysql"},
+	{"haproxy_process_build_info", "haproxy"},
+	{"ClickHouseMetrics_Query", "clickhouse"},
+	{"kafka_brokers", "kafka"},
+	{"elasticsearch_exporter_build_info", "elasticsearch"},
+	{"opensearch_cluster_status", "opensearch"},
+	{"cassandra_stats", "cassandra"},
+	{"mssql_up", "sqlserver"},
+	{"oracledb_up", "oracle"},
+	{"memcached_up", "memcached"},
+	{"pgbouncer_up", "pgbouncer"},
+	{"node_exporter_build_info", "node"},
+	{"blackbox_exporter_build_info", "blackbox"},
+	{"jmx_exporter_build_info", "jvm"},
+}
+
+func unparen(expr parser.Expr) parser.Expr {
+	for {
+		paren, ok := expr.(*parser.ParenExpr)
+		if !ok {
+			return expr
+		}
+		expr = paren.Expr
+	}
+}
+
+func selectorMatchers(selector *parser.VectorSelector) []string {
+	matchers := make([]string, 0, len(selector.LabelMatchers))
+	for _, m := range selector.LabelMatchers {
+		if m.Name != model.MetricNameLabel {
+			matchers = append(matchers, m.String())
+		}
+	}
+	return matchers
+}
+
+func orOperands(t *testing.T, expr parser.Expr) []parser.Expr {
+	t.Helper()
+
+	expr = unparen(expr)
+	or, ok := expr.(*parser.BinaryExpr)
+	if !ok || or.Op != parser.ItemType(parser.LOR) {
+		return []parser.Expr{expr}
+	}
+	require.NotNil(t, or.VectorMatching)
+	assert.True(t, or.VectorMatching.On, "or must match on service_id: %s", or)
+	assert.Equal(t, []string{"service_id"}, or.VectorMatching.MatchingLabels)
+	return append(orOperands(t, or.LHS), orOperands(t, or.RHS)...)
+}
+
+// assertLiveValues checks that expr is `group by (service_id, <label>) (up{service_type="external"} == 1)`.
+func assertLiveValues(t *testing.T, expr parser.Expr, label string) {
+	t.Helper()
+
+	group, ok := unparen(expr).(*parser.AggregateExpr)
+	require.True(t, ok, "live %s values must be a group: %s", label, expr)
+	assert.Equal(t, parser.ItemType(parser.GROUP), group.Op)
+	assert.False(t, group.Without)
+	assert.Equal(t, []string{"service_id", label}, group.Grouping)
+
+	up, ok := unparen(group.Expr).(*parser.BinaryExpr)
+	require.True(t, ok, "live %s values must filter up: %s", label, group.Expr)
+	assert.Equal(t, parser.ItemType(parser.EQLC), up.Op)
+	assert.False(t, up.ReturnBool)
+	selector, ok := unparen(up.LHS).(*parser.VectorSelector)
+	require.True(t, ok, "comparison must take a plain selector: %s", up)
+	assert.Equal(t, "up", selector.Name)
+	assert.Equal(t, []string{`service_type="external"`}, selectorMatchers(selector))
+	assert.Equal(t, "1", unparen(up.RHS).String())
+}
+
+// conflictValues checks that expr is `count by (service_id) (<values>) > 1` and returns <values>.
+func conflictValues(t *testing.T, expr parser.Expr) parser.Expr {
+	t.Helper()
+
+	conflicts, ok := unparen(expr).(*parser.BinaryExpr)
+	require.True(t, ok, "conflicts must be a comparison: %s", expr)
+	assert.Equal(t, parser.ItemType(parser.GTR), conflicts.Op)
+	assert.False(t, conflicts.ReturnBool)
+	assert.Equal(t, "1", unparen(conflicts.RHS).String())
+
+	count, ok := unparen(conflicts.LHS).(*parser.AggregateExpr)
+	require.True(t, ok, "conflicts must count per service: %s", conflicts.LHS)
+	assert.Equal(t, parser.ItemType(parser.COUNT), count.Op)
+	assert.False(t, count.Without)
+	assert.Equal(t, []string{"service_id"}, count.Grouping)
+	return count.Expr
+}
+
+func TestDefaultConfigReportsExternalServices(t *testing.T) {
+	entry := loadDefaultEntry(t, "ExternalServices")
+
+	technologies := make([]string, 0, len(externalSignatures))
+	for _, s := range externalSignatures {
+		technologies = append(technologies, s.technology)
+	}
+
+	assert.Equal(t, string(dsVM), entry.Source)
+	assert.Equal(t, &ConfigTransform{Type: JSONTransform, Metric: "external_services"}, entry.Transform)
+	require.Equal(t, []ConfigData{
+		{MetricName: "1", Label: "node_type", AllowedValues: nodeTypes},
+		{MetricName: "2", Label: "technology", AllowedValues: technologies},
+	}, entry.Data)
+
+	expr, err := parser.NewParser(parser.Options{}).ParseExpr(entry.Query)
+	require.NoError(t, err)
+
+	top, ok := unparen(expr).(*parser.AggregateExpr)
+	require.True(t, ok, "query must aggregate: %s", entry.Query)
+	assert.Equal(t, parser.ItemType(parser.GROUP), top.Op)
+	assert.False(t, top.Without)
+	assert.Equal(t, []string{"service_id", "node_type", "technology"}, top.Grouping)
+
+	join, ok := unparen(top.Expr).(*parser.BinaryExpr)
+	require.True(t, ok, "group must take a binary expression: %s", top.Expr)
+	assert.Equal(t, parser.ItemType(parser.MUL), join.Op)
+	require.NotNil(t, join.VectorMatching)
+	assert.True(t, join.VectorMatching.On)
+	assert.Equal(t, []string{"service_id"}, join.VectorMatching.MatchingLabels)
+	assert.Equal(t, parser.CardManyToOne, join.VectorMatching.Card)
+	assert.Equal(t, []string{"node_type"}, join.VectorMatching.Include)
+
+	nodeTypeOperands := orOperands(t, join.RHS)
+	require.Len(t, nodeTypeOperands, 2, "node type must come from one agreeing value or from other: %s", join.RHS)
+
+	single, ok := nodeTypeOperands[0].(*parser.BinaryExpr)
+	require.True(t, ok, "single node type must be an unless expression: %s", nodeTypeOperands[0])
+	assert.Equal(t, parser.ItemType(parser.LUNLESS), single.Op)
+	require.NotNil(t, single.VectorMatching)
+	assert.True(t, single.VectorMatching.On)
+	assert.Equal(t, []string{"service_id"}, single.VectorMatching.MatchingLabels)
+	assertLiveValues(t, single.LHS, "node_type")
+	assertLiveValues(t, conflictValues(t, single.RHS), "node_type")
+
+	conflict, ok := nodeTypeOperands[1].(*parser.Call)
+	require.True(t, ok, "conflicting node types must be relabelled: %s", nodeTypeOperands[1])
+	require.Equal(t, "label_replace", conflict.Func.Name)
+	require.Len(t, conflict.Args, 5)
+	assertLiveValues(t, conflictValues(t, conflict.Args[0]), "node_type")
+	conflictArgs := make([]string, 0, len(conflict.Args)-1)
+	for _, arg := range conflict.Args[1:] {
+		literal, ok := unparen(arg).(*parser.StringLiteral)
+		require.True(t, ok, "label_replace must take string literals: %s", conflict)
+		conflictArgs = append(conflictArgs, literal.Val)
+	}
+	assert.Equal(t, []string{"node_type", "other", "", ""}, conflictArgs)
+
+	type branch struct {
+		grouping  []string
+		metric    string
+		matchers  []string
+		args      []string
+		live      bool
+		conflicts bool
+	}
+
+	external := []string{`service_type="external"`}
+	want := make([]branch, 0, len(externalSignatures)+2)
+	for _, s := range externalSignatures {
+		want = append(want, branch{
+			grouping: []string{"service_id"},
+			metric:   s.metric,
+			matchers: external,
+			args:     []string{"technology", s.technology, "", ""},
+		})
+	}
+	want = append(want,
+		branch{
+			grouping:  []string{"service_id", "external_group"},
+			metric:    "up",
+			matchers:  []string{`service_type="external"`, `external_group=~"` + strings.Join(entry.Data[1].AllowedValues, "|") + `"`},
+			args:      []string{"technology", "$1", "external_group", "(.*)"},
+			live:      true,
+			conflicts: true,
+		},
+		branch{
+			grouping: []string{"service_id"},
+			metric:   "up",
+			matchers: external,
+			args:     []string{"technology", "other", "", ""},
+		},
+	)
+
+	operands := orOperands(t, join.LHS)
+	got := make([]branch, 0, len(operands))
+	for _, operand := range operands {
+		call, ok := operand.(*parser.Call)
+		require.True(t, ok, "or operand must call label_replace: %s", operand)
+		require.Equal(t, "label_replace", call.Func.Name)
+		require.Len(t, call.Args, 5)
+
+		// A branch whose label can take several values per service drops the services whose live series disagree on it,
+		// so they fall through to the next branch.
+		values := unparen(call.Args[0])
+		unless, conflicts := values.(*parser.BinaryExpr)
+		if conflicts {
+			assert.Equal(t, parser.ItemType(parser.LUNLESS), unless.Op)
+			require.NotNil(t, unless.VectorMatching)
+			assert.True(t, unless.VectorMatching.On)
+			assert.Equal(t, []string{"service_id"}, unless.VectorMatching.MatchingLabels)
+			values = unparen(unless.LHS)
+			assertLiveValues(t, conflictValues(t, unless.RHS), "external_group")
+		}
+
+		group, ok := values.(*parser.AggregateExpr)
+		require.True(t, ok, "label_replace must take an aggregation: %s", operand)
+		assert.Equal(t, parser.ItemType(parser.GROUP), group.Op)
+		assert.False(t, group.Without)
+
+		// A branch that reads its label from up uses only the series whose last scrape succeeded.
+		selected := unparen(group.Expr)
+		comparison, live := selected.(*parser.BinaryExpr)
+		if live {
+			assert.Equal(t, parser.ItemType(parser.EQLC), comparison.Op)
+			assert.False(t, comparison.ReturnBool)
+			assert.Equal(t, "1", unparen(comparison.RHS).String())
+			selected = unparen(comparison.LHS)
+		}
+
+		selector, ok := selected.(*parser.VectorSelector)
+		require.True(t, ok, "group must take a plain selector: %s", operand)
+
+		args := make([]string, 0, len(call.Args)-1)
+		for _, arg := range call.Args[1:] {
+			literal, ok := unparen(arg).(*parser.StringLiteral)
+			require.True(t, ok, "label_replace must take string literals: %s", operand)
+			args = append(args, literal.Val)
+		}
+
+		got = append(got, branch{
+			grouping:  group.Grouping,
+			metric:    selector.Name,
+			matchers:  selectorMatchers(selector),
+			args:      args,
+			live:      live,
+			conflicts: conflicts,
+		})
+	}
+	assert.Equal(t, want, got)
+}
+
+func TestExternalServicesJSON(t *testing.T) {
+	entry := loadDefaultEntry(t, "ExternalServices")
+
+	metrics, err := transformToJSON(&entry, fetchFromFakeVM(t, entry, []model.Metric{
+		{"node_type": "remote", "technology": "kafka"},
+		{"technology": "other"},
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, []*telemetryv1.GenericReport_Metric{
+		{Key: "external_services", Value: `{"v":[{"1":"remote","2":"kafka"},{"1":"none","2":"other"}]}`},
+	}, metrics)
 }
