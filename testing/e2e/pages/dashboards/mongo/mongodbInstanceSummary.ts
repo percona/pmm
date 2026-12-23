@@ -36,4 +36,5 @@ export default class MongodbInstanceSummary implements DashboardInterface {
   ];
   noDataMetrics: string[] = [];
   serviceSummaryReport = { instancesHeading: '# Instances' };
+  title = 'MongoDB Instance Summary';
 }

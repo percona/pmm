@@ -23,4 +23,5 @@ export default class PXCGaleraNodeSummary implements DashboardInterface {
     { name: 'Galera Network Usage Hourly', type: 'timeSeries' },
   ];
   noDataMetrics: string[] = ['Galera Network Usage Hourly'];
+  title = 'PXC/Galera Node Summary';
 }

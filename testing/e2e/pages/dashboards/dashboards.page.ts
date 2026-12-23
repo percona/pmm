@@ -48,6 +48,8 @@ export default class Dashboards extends BasePage {
       this.grafanaIframe().locator(
         `//button[@data-testid="data-testid dashboard-row-title-${rowName}" and starts-with(@aria-label, "Collapse row")]`,
       ),
+    dashboardBreadcrumb: (dashboardTitle: string) =>
+      this.grafanaIframe().getByTestId(`data-testid ${dashboardTitle} breadcrumb`),
     dashboardTitle: (dashboardName: string) => this.grafanaIframe().getByText(dashboardName),
     expandRowByName: (rowName: string) =>
       this.grafanaIframe().locator(
@@ -197,8 +199,15 @@ export default class Dashboards extends BasePage {
     summaryPanelText: this.grafanaIframe().locator(
       '//pre[@data-testid="pt-summary-fingerprint" and contains(text(), "Summary Report")]',
     ),
+    templateVariableLabels: this.grafanaIframe()
+      .getByTestId('data-testid template variable')
+      .getByTestId(/^data-testid Dashboard template variables submenu Label /),
     timePickerOpenButton: this.grafanaIframe().getByTestId('data-testid TimePicker Open Button'),
     tooltip: this.grafanaIframe().getByTestId('data-testid tooltip'),
+    // The row of the hovered series: its colour icon, name and value.
+    tooltipSeriesRow: this.grafanaIframe()
+      .getByTestId('data-testid viz-tooltip-wrapper')
+      .locator('div:has(> div > [data-testid="series-icon"])'),
     variableOptions: this.grafanaIframe().getByTestId('data-testid Select option'),
   };
   inputs = {};
@@ -389,6 +398,32 @@ export default class Dashboards extends BasePage {
     if (green > red) return 'green';
 
     return green >= 100 ? 'orange' : 'red';
+  };
+
+  // A state timeline draws its row names on the canvas, so each row's name is read from its tooltip.
+  // It is hovered at the right edge, where a service added a minute ago already has a state.
+  getStateTimelineRows = async (panelName: string): Promise<string[]> => {
+    const plot = this.builders.panelPlotByName(panelName);
+
+    await plot.scrollIntoViewIfNeeded();
+
+    const box = await plot.boundingBox();
+
+    if (!box) throw new Error(`${panelName} has no plot to hover`);
+
+    const rows = new Set<string>();
+
+    for (let y = 2; y < box.height; y += 8) {
+      await this.page.mouse.move(box.x + box.width - 2, box.y + y);
+
+      if (await this.elements.tooltipSeriesRow.isVisible()) {
+        rows.add((await this.elements.tooltipSeriesRow.innerText()).split('\n')[0].trim());
+      }
+    }
+
+    await this.page.mouse.move(0, 0);
+
+    return [...rows].sort();
   };
 
   getTableRowsAfterRefresh = async (panelName: string): Promise<Record<string, string>[]> => {
@@ -648,6 +683,18 @@ export default class Dashboards extends BasePage {
     }
 
     expect.soft(missingMetrics, `Metrics without data are: ${missingMetrics}`).toHaveLength(0);
+  };
+
+  verifyEnvironmentFilterPosition = async (dashboardTitle: string, nextFilter: DropdownName) => {
+    await expect(this.builders.dashboardBreadcrumb(dashboardTitle)).toBeVisible({
+      timeout: Timeouts.THIRTY_SECONDS,
+    });
+
+    for (const [index, label] of ['Interval', 'Environment', nextFilter].entries()) {
+      await expect(this.elements.templateVariableLabels.nth(index)).toHaveText(label, {
+        timeout: Timeouts.THIRTY_SECONDS,
+      });
+    }
   };
 
   /** The leader serves the UI and reaches only the pmm-agents connected to it; any other shows a refusal naming both. */

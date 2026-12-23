@@ -42,4 +42,5 @@ export default class ProxysqlInstanceSummary implements DashboardInterface {
     'Commands Latency - CREATE_TEMPORARY',
     'Commands Latency - SELECT_FOR_UPDATE',
   ];
+  title = 'ProxySQL Instance Summary';
 }

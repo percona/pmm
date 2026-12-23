@@ -3,6 +3,7 @@ import DashboardInterface from '@interfaces/dashboard';
 
 export default class MySQLInstancesCompare implements DashboardInterface {
   url = 'graph/d/mysql-instance-compare/mysql-instances-compare';
+  title = 'MySQL Instances Compare';
 
   metrics = (serviceName: string): GrafanaPanel[] => [
     { name: `${serviceName} - Service Info`, type: 'table' },

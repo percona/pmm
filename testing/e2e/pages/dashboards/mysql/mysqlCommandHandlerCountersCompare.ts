@@ -4,6 +4,7 @@ import DashboardInterface from '@interfaces/dashboard';
 export default class MysqlCommandHandlerCountersCompare implements DashboardInterface {
   url = 'graph/d/mysql-commandhandler-compare/mysql-command-handler-counters-compare';
   noDataMetrics: string[] = [];
+  title = 'MySQL Command/Handler Counters Compare';
 
   metrics = (serviceName: string): GrafanaPanel[] => [
     { name: serviceName, type: 'unknown' },
