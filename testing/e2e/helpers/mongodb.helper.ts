@@ -158,6 +158,25 @@ export default class MongoDBHelper {
     );
   };
 
+  // Empty when pbm status fails, so it can be polled.
+  getPbmAgents = (
+    container: string,
+  ): Record<string, { agent: string; errors?: string[]; ok: boolean; role: string }> => {
+    const { code, stdout } = new CliHelper().execSilent(
+      `docker exec ${container} pbm status -s cluster -o json`,
+    );
+
+    if (code !== 0) return {};
+
+    const { cluster } = JSON.parse(stdout) as {
+      cluster: { nodes: { agent: string; errors?: string[]; host: string; ok: boolean; role: string }[] }[];
+    };
+
+    return Object.fromEntries(
+      cluster.flatMap(({ nodes }) => nodes).map(({ host, ...agent }) => [host, agent]),
+    );
+  };
+
   getReplicaSetMemberStates = async () =>
     ((await this.client.db('admin').command({ replSetGetStatus: 1 })).members as { stateStr: string }[]).map(
       ({ stateStr }) => stateStr,
@@ -251,6 +270,18 @@ export default class MongoDBHelper {
       })
       .toBeUndefined();
   };
+
+  // A PMM Client package install removes the PBM repository, and the OS repositories take minutes to load.
+  setPbmVersion = (container: string, version: string) =>
+    new CliHelper()
+      .execute(
+        `docker exec ${container} sh -c 'if rpm -q percona-backup-mongodb-${version}; then systemctl start pbm-agent;` +
+          ' else percona-release enable pbm release' +
+          ` && dnf install -y --disablerepo="*" --enablerepo="pbm-release-*" percona-backup-mongodb-${version}-1.el9` +
+          " && systemctl restart pbm-agent; fi'",
+        Timeouts.FIVE_MINUTES,
+      )
+      .assertSuccess();
 
   /**
    * Simulates a long-running query by splitting delay across many documents.

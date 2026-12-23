@@ -33,4 +33,26 @@ export default class MongodbBackupDetails implements DashboardInterface {
     { name: 'Backup Duration', type: 'unknown' },
   ];
   noDataMetrics = ['Failing Backup Agents'];
+  pbmAgentVersions = {
+    agentsPanel: 'PBM agents',
+    byVersionPanel: 'PBM agents by version',
+    columns: [
+      'Version',
+      'Status',
+      'Environment',
+      'Cluster',
+      'Replica set',
+      'Host',
+      'PMM service',
+      'PMM node',
+    ],
+    emptyPanels: { 'Not the newest': '0', 'PBM agents': 'No PBM agents', 'PBM agents by version': 'No data' },
+    notNewestColor: 'rgb(255, 152, 48)',
+    notNewestPanel: 'Not the newest',
+    rowName: 'PBM agent versions',
+    rowTitles: ['Overview', 'Status', 'Details', 'PBM agent versions'],
+    status: { newest: 'Newest', notNewest: 'Not the newest', unknown: 'Unknown' },
+    unknownBackground: /rgba\(128, 128, 128, 0\.25\)/,
+    versions: { current: '2.9.1', newer: '2.10.0', older: '2.8.0' },
+  };
 }

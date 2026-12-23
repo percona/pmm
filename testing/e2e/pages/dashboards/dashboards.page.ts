@@ -134,6 +134,7 @@ export default class Dashboards extends BasePage {
         .getByTestId('data-testid template variable')
         .filter({ hasText: dropDownName })
         .locator('[class*="multi-value-container"], [class*="singleValue"]'),
+    statValue: (panelName: string) => this.builders.panelContentByExactName(panelName).getByText(/^\d+$/),
     tableCell: (panelName: string, rowIndex: number, columnIndex: number) =>
       this.builders
         .tableRows(panelName)
@@ -141,16 +142,27 @@ export default class Dashboards extends BasePage {
         .locator(`[role="gridcell"][aria-colindex="${columnIndex + 1}"]`),
     tableCellByText: (panelName: string, text: string) =>
       this.builders.panelContentByExactName(panelName).getByRole('gridcell', { exact: true, name: text }),
+    tableCellFilterActions: (panelName: string, rowIndex: number, columnIndex: number) =>
+      this.builders
+        .tableCell(panelName, rowIndex, columnIndex)
+        .getByRole('button', { name: /^Filter (for|out) value$/ }),
     tableCellFilterForValue: (panelName: string, rowIndex: number, columnIndex: number) =>
       this.builders
         .tableCell(panelName, rowIndex, columnIndex)
         .getByRole('button', { name: 'Filter for value' }),
     tableCellLink: (panelName: string, rowIndex: number, columnIndex: number) =>
       this.builders.tableCell(panelName, rowIndex, columnIndex).getByRole('link'),
+    tableColumnFilter: (panelName: string, columnName: string) =>
+      this.builders
+        .panelContentByExactName(panelName)
+        .getByRole('button', { exact: true, name: `Filter ${columnName}` }),
     tableColumnHeaders: (panelName: string) =>
       this.builders.panelContentByExactName(panelName).getByRole('columnheader'),
+    tableFilterValue: (value: string) => this.elements.tableFilterPopup.getByText(value, { exact: true }),
     tableLink: (panelName: string, linkText: string) =>
       this.builders.panelContentByExactName(panelName).getByRole('link', { exact: true, name: linkText }),
+    tablePageButton: (panelName: string, buttonName: string) =>
+      this.builders.panelContentByExactName(panelName).getByRole('button', { exact: true, name: buttonName }),
     tableRow: (panelName: string, rowText: string) =>
       this.builders.tableRows(panelName).filter({ hasText: rowText }),
     tableRowCell: (panelName: string, rowText: string, columnIndex: number) =>
@@ -169,6 +181,12 @@ export default class Dashboards extends BasePage {
   buttons = {
     imageRendererDownloadImage: this.grafanaIframe().getByRole('button', { name: 'Download image' }),
     imageRendererGenerateImage: this.grafanaIframe().getByRole('button', { name: 'Generate image' }),
+    tableFilterClear: this.grafanaIframe()
+      .getByTestId('data-testid tablenf filter container')
+      .getByRole('button', { name: 'Clear filter' }),
+    tableFilterOk: this.grafanaIframe()
+      .getByTestId('data-testid tablenf filter container')
+      .getByRole('button', { name: 'Ok' }),
   };
   elements = {
     annotationMarkers: this.grafanaIframe().getByTestId('data-testid annotation-marker'),
@@ -197,6 +215,7 @@ export default class Dashboards extends BasePage {
     summaryPanelText: this.grafanaIframe().locator(
       '//pre[@data-testid="pt-summary-fingerprint" and contains(text(), "Summary Report")]',
     ),
+    tableFilterPopup: this.grafanaIframe().getByTestId('data-testid tablenf filter container'),
     timePickerOpenButton: this.grafanaIframe().getByTestId('data-testid TimePicker Open Button'),
     tooltip: this.grafanaIframe().getByTestId('data-testid tooltip'),
     variableOptions: this.grafanaIframe().getByTestId('data-testid Select option'),
@@ -207,6 +226,12 @@ export default class Dashboards extends BasePage {
   };
 
   readonly panels = () => Panels(this.page);
+
+  clearTableColumnFilter = async (panelName: string, columnName: string) => {
+    await this.builders.tableColumnFilter(panelName, columnName).click();
+    await this.buttons.tableFilterClear.click();
+    await expect(this.elements.tableFilterPopup).toBeHidden();
+  };
 
   collapseAllRows = async () => {
     await this.waitForDashboardToLoad();
@@ -297,6 +322,78 @@ export default class Dashboards extends BasePage {
       this.builders.expandRowByName(rowName),
       `Expanding of row: ${rowName} was not successful`,
     );
+  };
+
+  filterTableColumn = async (panelName: string, columnName: string, value: string) => {
+    await this.builders.tableColumnFilter(panelName, columnName).click();
+    await this.builders.tableFilterValue(value).click();
+    await this.buttons.tableFilterOk.click();
+    await expect(this.elements.tableFilterPopup).toBeHidden();
+  };
+
+  getAllTableRowsAfterRefresh = async (panelName: string): Promise<Record<string, string>[]> => {
+    await this.builders.panelByExactName(panelName).scrollIntoViewIfNeeded();
+
+    const rows = await this.getTableRowsAfterRefresh(panelName);
+    const firstRow = this.builders.tableRows(panelName).first();
+    const nextPageButton = this.builders.tablePageButton(panelName, 'next page');
+
+    if (rows.length === 0 || (await nextPageButton.count()) === 0) return rows;
+
+    const firstPageRow = (await firstRow.textContent()) ?? '';
+    const firstPageCount = rows.length;
+
+    while (await nextPageButton.isEnabled()) {
+      const previousPageRow = (await firstRow.textContent()) ?? '';
+
+      await nextPageButton.click();
+      await expect(firstRow).not.toHaveText(previousPageRow);
+      rows.push(...(await this.getTableRows(panelName)));
+    }
+
+    if (rows.length > firstPageCount) {
+      await this.builders.tablePageButton(panelName, '1').click();
+      await expect(firstRow).toHaveText(firstPageRow);
+    }
+
+    return rows;
+  };
+
+  // Bars are drawn on a canvas, so each is read from its tooltip just right of the value axis, where every bar starts.
+  getBarChartBarsAfterRefresh = async (panelName: string): Promise<Record<string, string>[]> => {
+    await this.refreshPanels();
+    await this.builders.panelByExactName(panelName).scrollIntoViewIfNeeded();
+
+    const plot = this.builders.panelPlotByName(panelName);
+    const box = (await plot.count()) > 0 ? await plot.boundingBox() : null;
+    const bars: Record<string, string>[] = [];
+
+    if (!box) return bars;
+
+    for (let y = 1; y < box.height; y += 10) {
+      await this.page.mouse.move(0, 0);
+      await this.elements.graphTooltip.waitFor({ state: 'hidden' });
+      await plot.hover({ position: { x: 4, y } });
+
+      const lines = (
+        await this.elements.graphTooltip.innerText({ timeout: Timeouts.HALF_SECOND }).catch(() => '')
+      )
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      if (lines.length === 0) continue;
+
+      const bar = Object.fromEntries(
+        lines.flatMap((line, index) => (index % 2 === 0 ? [[line, lines[index + 1] ?? '']] : [])),
+      );
+
+      if (JSON.stringify(bar) !== JSON.stringify(bars.at(-1))) bars.push(bar);
+    }
+
+    await this.page.mouse.move(0, 0);
+
+    return bars;
   };
 
   getFeatureCompatibilityVersion = async () =>
@@ -391,18 +488,7 @@ export default class Dashboards extends BasePage {
     return green >= 100 ? 'orange' : 'red';
   };
 
-  getTableRowsAfterRefresh = async (panelName: string): Promise<Record<string, string>[]> => {
-    // The previous rows stay rendered until the loading bar shows, so wait for the refresh's own query.
-    const queried = this.page.waitForResponse(
-      (response) =>
-        response.url().includes(apiEndpoints.grafana.dsQuery) && response.request().method() === 'POST',
-      { timeout: Timeouts.THIRTY_SECONDS },
-    );
-
-    await this.elements.refreshButton.click();
-    await queried;
-    await expect(this.elements.loadingBar).toHaveCount(0, { timeout: Timeouts.THIRTY_SECONDS });
-
+  getTableRows = async (panelName: string): Promise<Record<string, string>[]> => {
     const headers = await this.builders
       .panelContentByExactName(panelName)
       .getByRole('columnheader')
@@ -418,6 +504,12 @@ export default class Dashboards extends BasePage {
         );
       }),
     );
+  };
+
+  getTableRowsAfterRefresh = async (panelName: string): Promise<Record<string, string>[]> => {
+    await this.refreshPanels();
+
+    return this.getTableRows(panelName);
   };
 
   hoverAnnotationMarker = async (annotationTitle: string, timeout: Timeouts = Timeouts.TWO_MINUTES) => {
@@ -606,6 +698,19 @@ export default class Dashboards extends BasePage {
     });
   };
 
+  // The previous values stay rendered until the loading bar shows, so wait for the refresh's own query.
+  refreshPanels = async () => {
+    const queried = this.page.waitForResponse(
+      (response) =>
+        response.url().includes(apiEndpoints.grafana.dsQuery) && response.request().method() === 'POST',
+      { timeout: Timeouts.THIRTY_SECONDS },
+    );
+
+    await this.elements.refreshButton.click();
+    await queried;
+    await expect(this.elements.loadingBar).toHaveCount(0, { timeout: Timeouts.THIRTY_SECONDS });
+  };
+
   renderImageForPanel = async (panelName: string) => {
     await this.openPanelShareLink(panelName);
 
@@ -650,7 +755,23 @@ export default class Dashboards extends BasePage {
     expect.soft(missingMetrics, `Metrics without data are: ${missingMetrics}`).toHaveLength(0);
   };
 
+  verifyAllTableRowsAfterRefresh = async (panelName: string, expected: unknown, timeout: Timeouts) => {
+    await expect(async () => {
+      expect(await this.getAllTableRowsAfterRefresh(panelName)).toEqual(expected);
+    }).toPass({ intervals: [Timeouts.TEN_SECONDS], timeout });
+  };
+
   /** The leader serves the UI and reaches only the pmm-agents connected to it; any other shows a refusal naming both. */
+  verifyBarChartBarsAfterRefresh = async (
+    panelName: string,
+    expected: Record<string, string>[],
+    timeout: Timeouts,
+  ) => {
+    await expect(async () => {
+      expect(await this.getBarChartBarsAfterRefresh(panelName)).toEqual(expected);
+    }).toPass({ intervals: [Timeouts.TEN_SECONDS], timeout });
+  };
+
   verifyHaSystemSummaries = async (leader: string, connections: HaPmmAgentConnection[]) => {
     const { systemSummaryReport, url } = this.os.nodeSummary;
 
