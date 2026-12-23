@@ -206,6 +206,8 @@ Queries from a PostgreSQL service carry `postgresql_payload`, read from `pg_stat
 
 RTA lists at most 1000 PostgreSQL sessions per collection, longest-running first, and at most 5000 `blocked_by` entries. Past that limit, a blocked session lists only its roots, or only the first one, so it still shows as blocked. A session in a lock cycle has no root, so it can end up with `BLOCKED_STATUS_UNSPECIFIED`. A parallel query's session also shows the lock waits of its parallel workers.
 
+PMM Client sends at most 80 MiB of queries per service at each collection, whatever the database. Past that limit, it keeps the longest-running queries that fit.
+
 ### Response schema
 
 | Field | Type | Description |
@@ -214,8 +216,8 @@ RTA lists at most 1000 PostgreSQL sessions per collection, longest-running first
 | `queries[].service_id` | string | PMM service identifier |
 | `queries[].service_name` | string | PMM service name |
 | `queries[].query_id` | string | Unique identifier for the query |
-| `queries[].query_text` | string | The text of the query |
-| `queries[].query_raw_json` | string | Raw JSON representation of the query |
+| `queries[].query_text` | string | The text of the query. For MongoDB, a text longer than 64 KiB is cut to at most 64 KiB, followed by `... [truncated by PMM]` |
+| `queries[].query_raw_json` | string | Raw JSON representation of the query. For MongoDB, a `command` that takes more than 64 KiB as compact JSON is returned as a string: the beginning of that JSON, which ends with `... [truncated by PMM]`. For a `getMore` operation, this applies to `cursor.originatingCommand`, and `cursor` stays an object |
 | `queries[].query_execution_duration` | string | Current query execution time |
 | `queries[].query_collect_time` | string (date-time) | When the query data was collected |
 | `queries[].client_address` | string | Client address: host:port for MongoDB, the client host for MySQL |

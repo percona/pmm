@@ -178,9 +178,11 @@ Operations waiting for locks often point to write contention, or to a long-runni
 
 ### View raw data
 
-View the raw data when you need a value that the **Details** tab doesn't show, or want to confirm exactly what MongoDB reported. The raw data is the complete `currentOp` document for the operation, including the full command structure, driver version and platform details. These can help you find problems caused by outdated drivers or specific client configurations.
+View the raw data when you need a value that the **Details** tab doesn't show, or want to confirm exactly what MongoDB reported. The raw data is the `currentOp` document for the operation, including the command structure, driver version and platform details. It's complete unless the command is very long. These details can help you find problems caused by outdated drivers or specific client configurations.
 
 To view it, click the operation's row and open the **Raw data** tab.
+
+If the command takes more than 64 KiB as JSON without line breaks and indentation, the raw data shows only its beginning, as text that ends with `... [truncated by PMM]`. The rest of the command is missing, which can include the collection name, `limit`, `projection` and `sort`. For a `getMore` operation, this applies to `cursor.originatingCommand`, the command that opened the cursor. The other fields, such as `waitingForLock` and `locks`, are always complete.
 
 ## Stop a problematic operation
 
@@ -301,7 +303,15 @@ Not every operation has every field. For example, a `hello` command, which works
 
 ### The query text looks different from what I sent
 
-MongoDB's `currentOp()` doesn't return the original query text, so RTA reconstructs it from the command structure. To see exactly what MongoDB returned, check the **Raw data** tab.
+MongoDB's `currentOp()` doesn't return the original query text, so RTA reconstructs it from the command structure. To see what MongoDB returned, check the **Raw data** tab.
+
+If the query text ends with `... [truncated by PMM]`, it was longer than 64 KiB and RTA shows only its beginning. What follows a long filter, such as the projection, `.sort()` and `.limit()`, is missing. You can't copy and run a truncated query.
+
+### Some operations are missing on a very busy server
+
+PMM Client sends at most 80 MiB of operations per service at each collection. If the running operations need more, it keeps the longest-running ones that fit and leaves out the others, so the operations most likely to cause your problem stay in the table. This takes about 100 or more operations with large commands at the same time.
+
+To check whether this happened, look for `Real-Time Analytics data of service` in the [pmm-agent log](../commands/pmm-agent.md#logging) on the host that monitors the service. The warning shows how many operations were left out. PMM Client logs it once, then again only if the limit is exceeded after a collection that fits.
 
 ## Related topics
 

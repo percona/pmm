@@ -15,7 +15,9 @@
 package channel
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +27,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/prototext"
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
@@ -37,6 +40,10 @@ const (
 	// Should be less than 1 minute to prevent gRPC stream from being closed
 	// by underlying layers due to inactivity.
 	pingInterval = 30 * time.Second
+
+	// Largest message to send. pmm-managed refuses messages above 100 MiB and ends the stream, which stops
+	// the RTA agents of every service. QAN has the same limit, see maxQANCollectRequestSize.
+	maxRTACollectRequestSize = 80 * 1024 * 1024
 
 	rtaPrometheusNamespace = "pmm_agent"
 	rtaPrometheusSubsystem = "rta_channel"
@@ -52,8 +59,11 @@ type RTAChannel struct {
 	// sent messages counter (for prometheus)
 	mSend prometheus.Counter
 
-	// protects access to `s` stream
+	// protects access to `s` stream and `oversized`
 	sendM sync.Mutex
+
+	// IDs of the services whose last collection was too large, to warn only once
+	oversized map[string]struct{}
 
 	closeOnce sync.Once
 	closeWait chan struct{}
@@ -67,6 +77,7 @@ func NewRTAChannel(stream rtav1.CollectorService_CollectClient) *RTAChannel {
 	s := &RTAChannel{
 		s:         stream,
 		l:         logrus.WithField("component", "rta_channel"), // only for debug logging
+		oversized: make(map[string]struct{}),
 		closeWait: make(chan struct{}),
 		mSend: prometheus.NewCounter(prometheus.CounterOpts{
 			Namespace: rtaPrometheusNamespace,
@@ -150,6 +161,8 @@ func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
 	default:
 	}
 
+	c.limitSize(msg)
+
 	// Check log level before calling formatting function.
 	// Do not waste resources in case debug level is not enabled.
 	if c.l.Logger.IsLevelEnabled(logrus.DebugLevel) {
@@ -172,6 +185,54 @@ func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
 	}
 
 	c.mSend.Inc()
+}
+
+// limitSize drops the shortest-running queries of msg that do not fit into maxRTACollectRequestSize.
+// Splitting msg would not help: pmm-managed replaces the queries of a service with those of each new message.
+//
+// The caller must hold sendM.
+func (c *RTAChannel) limitSize(msg *rtav1.CollectRequest) {
+	if len(msg.Queries) == 0 {
+		return // a health ping
+	}
+
+	// All queries of a message belong to the same service.
+	serviceID := msg.Queries[0].ServiceId
+
+	size := proto.Size(msg)
+	if size <= maxRTACollectRequestSize {
+		delete(c.oversized, serviceID)
+		return
+	}
+
+	// The slice belongs to the collector, so sort a copy.
+	queries := slices.Clone(msg.Queries)
+	slices.SortStableFunc(queries, func(a, b *rtav1.QueryData) int {
+		return cmp.Compare(b.QueryExecutionDuration.AsDuration(), a.QueryExecutionDuration.AsDuration())
+	})
+
+	var keptSize int
+
+	kept := make([]*rtav1.QueryData, 0, len(queries))
+	for _, q := range queries {
+		// The field number of `queries` takes one byte.
+		querySize := 1 + protowire.SizeBytes(proto.Size(q))
+		if keptSize+querySize > maxRTACollectRequestSize {
+			continue
+		}
+
+		keptSize += querySize
+		kept = append(kept, q)
+	}
+
+	if _, ok := c.oversized[serviceID]; !ok {
+		c.oversized[serviceID] = struct{}{}
+		c.l.Warnf("Real-Time Analytics data of service '%s' is too large (%d bytes, limit %d bytes): dropped %d of %d operations, "+
+			"shortest-running first. This is logged once until the data fits again.",
+			msg.Queries[0].ServiceName, size, maxRTACollectRequestSize, len(queries)-len(kept), len(queries))
+	}
+
+	msg.Queries = kept
 }
 
 // toValidUTF8 replaces invalid UTF-8 in the string fields of msg, which would fail marshaling and close the stream

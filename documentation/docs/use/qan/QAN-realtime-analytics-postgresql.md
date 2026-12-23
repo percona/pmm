@@ -280,6 +280,7 @@ RTA for PostgreSQL has these limits:
 - **You can't manage PostgreSQL RTA with `pmm-admin`.** Start and stop sessions from the **Real-time** tab or the [Real-time Analytics API](https://percona-pmm.readme.io/reference/real-time-analytics).
 - **The collect interval is fixed at 2 seconds.**
 - **At most 1000 sessions are listed**, the longest-running ones first. PMM Client logs a warning when more sessions are active.
+- **At most 80 MiB of sessions per service are sent at each collection**, the longest-running ones first. PMM Client logs a warning when it starts to leave some out, and again only after everything has fit in between.
 - **A finished query can stay in the view for up to about 30 seconds on an idle server.** PMM Client sends no update while nothing runs, so the last snapshot stays until the data expires.
 
 ## Troubleshooting
