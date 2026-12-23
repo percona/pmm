@@ -35,7 +35,28 @@ To avoid losing data or a long outage, follow these steps before you upgrade:
 
 6. Keep all custom settings in your `values.yaml` file. Every upgrade resets settings applied with `kubectl patch`, without a warning.
 
-7. If you upgrade from PMM 3.11.0 or earlier, stop the PMM Server pods right before you run `helm upgrade`. Pods that still run the earlier version can't read the [re-encrypted credentials](../admin/security/data_encryption.md#upgrade-from-pmm-3110-or-earlier). PMM is unavailable until the first upgraded pod is ready:
+7. If you upgrade to the `percona/pmm-ha` chart 1.10.1 or later, check that the chart accepts your values. Do this before you stop any pods. Use the chart version and PMM version that you plan to [upgrade to](#upgrade-pmm-ha-cluster):
+
+    ```sh
+    helm repo update percona
+    helm upgrade pmm-ha percona/pmm-ha \
+      --namespace <namespace> \
+      --version <chart-version> \
+      --reset-then-reuse-values \
+      --set image.tag=<version> \
+      --dry-run=server > /dev/null
+    ```
+
+    This command doesn't change your cluster. If you manage settings in a values file, use `-f values.yaml` instead of `--reset-then-reuse-values`.
+
+    If Helm reports an error, fix your values and run the command again:
+
+    - For `haproxy.enabled` or `tls.enabled`, add `--set haproxy.enabled=true` or `--set tls.enabled=true`. If you created `haproxy-tls-secret` yourself, add `--set tls.manualSecret=true` too.
+    - For `tls.pemSecretName`, set the same secret name in `haproxy.mountedSecrets`, as the error message shows.
+
+    Use the same settings when you run the upgrade.
+
+8. If you upgrade from PMM 3.11.0 or earlier, stop the PMM Server pods right before you run `helm upgrade`. Pods that still run the earlier version can't read the [re-encrypted credentials](../admin/security/data_encryption.md#upgrade-from-pmm-3110-or-earlier). PMM is unavailable until the first upgraded pod is ready:
 
     ```sh
     kubectl scale statefulset/pmm-ha -n <namespace> --replicas=0
