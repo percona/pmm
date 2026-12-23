@@ -749,7 +749,7 @@ func (m *matrixRun) explain(t *testing.T) {
 		assert.Equal(t, service, out.ServiceName)
 		assert.Equal(t, m.f.ids[service], out.QueryRef.ServiceID)
 		if e.engine == "mysql" {
-			assert.Contains(t, res.text, "EXPLAIN (json, mysql "+service+")")
+			assert.Regexp(t, `EXPLAIN \(json, mysql `+regexp.QuoteMeta(service)+`(, schema shop)?\):`, res.text)
 		} else {
 			assert.Contains(t, res.text, "Stored plan (pg_stat_monitor")
 		}
