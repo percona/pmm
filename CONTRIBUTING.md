@@ -60,7 +60,7 @@ This project is built from several repositories:
 * [Percona-Lab/jenkins-pipelines](https://github.com/Percona-Lab/jenkins-pipelines)
 
 ### QA, Testing and Documentation
-* [percona/pmm-qa](https://github.com/percona/pmm-qa)
+* [testing](https://github.com/percona/pmm/tree/main/testing)
 * [percona/documentation](https://github.com/percona/pmm/tree/main/documentation)
 
 ## API Reference Documentation
@@ -184,8 +184,8 @@ API tests are part of the PMM repository and can be found in [api-tests director
 
 ### End-to-end (E2E) tests
 
-End-to-end tests are located in [pmm-qa repository](https://github.com/percona/pmm-qa). They include UI tests and CLI tests.
-Please refer to [readme](https://github.com/percona/pmm-qa#readme) for details on how to run these.
+End-to-end tests are part of the PMM repository and can be found in the [testing directory](https://github.com/percona/pmm/tree/main/testing). They include UI tests and CLI tests.
+Please refer to [readme](https://github.com/percona/pmm/tree/main/testing#readme) for details on how to run these.
 
 ## Submitting a Pull Request
 

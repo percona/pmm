@@ -1,0 +1,216 @@
+name: "QA E2E tests Matrix"
+
+concurrency:
+  group: qa-e2e-tests-${{ github.event_name }}-${{ github.event.inputs.pmm_qa_branch || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pmm_qa_branch:
+        description: 'pmm branch to take the tests from'
+        default: 'main'
+        required: false
+        type: string
+      pmm_server_image:
+        description: 'PMM Server docker image'
+        default: 'perconalab/pmm-server:3-dev-latest'
+        required: true
+        type: string
+      pmm_client_image:
+        description: 'pmm-client docker image'
+        default: 'perconalab/pmm-client:3-dev-latest'
+        required: false
+        type: string
+      pmm_client_version:
+        description: 'PMM Client version (latest-tarball|pmm3-rc|x.xx.x|https...)'
+        default: 'latest-tarball'
+        required: false
+        type: string
+      sha:
+        description: "SHA (leave default if running manually)"
+        default: 'null'
+        required: false
+        type: string
+      arch:
+        description: "package for enabling repo"
+        required: true
+        default: "amd64"
+        type: choice
+        options:
+          - amd64
+          - arm64
+  workflow_call:
+    inputs:
+      pmm_qa_branch:
+        required: false
+        type: string
+      pmm_server_image:
+        required: true
+        type: string
+      pmm_client_image:
+        required: false
+        type: string
+      pmm_client_version:
+        required: false
+        type: string
+      sha:
+        required: false
+        type: string
+      arch:
+        type: string
+        required: false
+        default: amd64
+
+jobs:
+  ssl_mysql:
+    name: MySQL SSL tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || github.event.inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      sha: ${{ inputs.sha || github.event.inputs.sha ||  'null' }}
+      arch: ${{ inputs.arch || github.event.inputs.arch || 'amd64' }}
+      setup_services: '--database ssl_mysql'
+      pmm_test_flag: '@ssl-mysql'
+
+  ssl_mongo:
+    name: MongoDB SSL tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || github.event.inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      sha: ${{ inputs.sha || github.event.inputs.sha ||  'null' }}
+      arch: ${{ inputs.arch || github.event.inputs.arch || 'amd64' }}
+      setup_services: '--database ssl_psmdb'
+      pmm_test_flag: '@ssl-mongo'
+
+  ssl_postgres:
+    name: PDPGSQL SSL tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || github.event.inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      sha: ${{ inputs.sha || github.event.inputs.sha ||  'null' }}
+      setup_services: '--database ssl_pdpgsql=16'
+      pmm_test_flag: '@ssl-postgres'
+      arch: ${{ inputs.arch || github.event.inputs.arch || 'amd64' }}
+
+  disconnect:
+    name: Disconnect from PMM Server
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || github.event.inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      sha: ${{ inputs.sha || github.event.inputs.sha ||  'null' }}
+      arch: ${{ inputs.arch || github.event.inputs.arch || 'amd64' }}
+      setup_services: '--help'
+      pmm_test_flag: '@disconnect'
+
+  ps_pxc_haproxy_integration:
+    name: PS, PXC and Haproxy integration tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      arch: ${{ inputs.arch }}
+      setup_services: '--database haproxy --database ps --database pxc'
+      pmm_test_flag: '@pmm-ps-pxc-haproxy-integration'
+
+  psmdb_integration:
+    name: PSMDB integration tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      arch: ${{ inputs.arch }}
+      setup_services: '--database psmdb,SETUP_TYPE=psa'
+      pmm_test_flag: '@pmm-psmdb-integration'
+
+  new-navigation:
+    name: New Navigation UI tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      arch: ${{ inputs.arch }}
+      setup_services: '--database ps=8.4 --database psmdb --database valkey'
+      pmm_test_flag: '@new-navigation|@menu'
+
+#  valkey_integration:
+#    name: Valkey integration tests
+#    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+#    with:
+#      pmm_server_version: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+#      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+##      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+#      arch: ${{ inputs.arch }}
+#      setup_services: '--database valkey'
+#      pmm_test_flag: '@pmm-valkey-integration'
+
+  inventory:
+    name: Inventory|Image renderer tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      arch: ${{ inputs.arch }}
+      setup_services: '--database pdpgsql --database ps --database psmdb --database valkey --database pxc --database haproxy'
+      pmm_test_flag: '@inventory|@image-renderer'
+
+  access-control:
+    name: Access control tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      arch: ${{ inputs.arch }}
+      setup_services: '--database ps=8.4 --database psmdb --database pdpgsql'
+      pmm_test_flag: '@lbac'
+
+  settings_playwright:
+    name: Settings UI tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      arch: ${{ inputs.arch }}
+      setup_services: '-h'
+      pmm_test_flag: '@settings'
+
+  dashboards:
+    name: Dashboards tests
+    uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
+    with:
+      pmm_server_version: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      sha: ${{ inputs.sha || github.event.inputs.sha || 'null' }}
+      arch: ${{ inputs.arch || github.event.inputs.arch || 'amd64' }}
+      setup_services: '--database pxc --database psmdb,SETUP_TYPE=psa --database valkey'
+      pmm_test_flag: '@os-dashboards'
+
+  fb_tests:
+    name: FB E2E tests
+    uses: ./.github/workflows/qa-fb-e2e-suite.yml
+    secrets: inherit
+    with:
+      pmm_server_image: ${{ inputs.pmm_server_image || github.event.inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || github.event.inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_qa_branch: ${{ (inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main') }}
+      sha: ${{ inputs.sha ||  'null' }}
+      arch: ${{ inputs.arch }}
