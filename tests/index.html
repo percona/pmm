@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PMM Tests</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+  * { box-sizing: border-box; }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  main.wrap { padding: 32px 16px 64px; }
+  h1 { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 40px 0 12px; }
+  .lede { color: var(--ink-2); margin: 6px 0 0; }
+  .muted { color: var(--ink-3); }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12.5px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .kpi .label { color: var(--ink-2); font-size: 13px; }
+  .kpi .value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .kpi .sub { color: var(--ink-3); font-size: 12.5px; }
+  .kpi.fail .value { color: var(--fail); } .kpi.warn .value { color: var(--warn); }
+  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 24px; }
+  .tools input, .tools select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; height: 32px; padding: 0 10px; }
+  .tools input { flex: 1 1 260px; min-width: 0; }
+  .chip { font: inherit; cursor: pointer; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); background: var(--surface); font-size: 13px; }
+  .chip:hover { border-color: var(--line-strong); color: var(--ink); }
+  .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+  .table { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 130px 244px 48px 16px; gap: 12px; align-items: center; padding: 10px 14px;
+    border-top: 1px solid var(--line); cursor: pointer; }
+  .row:first-child { border-top: 0; }
+  .row.head { cursor: default; background: var(--sunken); color: var(--ink-3); font-size: 12px; font-weight: 600; }
+  .row:not(.head):hover { background: var(--sunken); }
+  .row .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .file { color: var(--ink-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .rate { text-align: right; }
+  @media (max-width: 760px) { .row { grid-template-columns: minmax(0, 1fr) 120px; } .row > .c-id, .row > .c-area, .row > .c-rate, .row > .c-go { display: none; } }
+  .strip { display: flex; gap: 2px; }
+  .strip a, .strip span { width: 8px; height: 18px; border-radius: 2px; background: var(--idle-bg); flex: none; }
+  .s-passed { background: var(--pass) !important; } .s-failed { background: var(--fail) !important; }
+  .s-flaky { background: var(--warn) !important; } .s-skipped { background: var(--line-strong) !important; }
+  .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 12px; background: var(--sunken); color: var(--ink-2); margin: 0 4px 2px 0; }
+  .tag.q { background: var(--warn-bg); color: var(--warn); }
+  .tag.x { background: var(--fail-bg); color: var(--fail); }
+  .detail { padding: 4px 14px 16px 136px; border-top: 1px dashed var(--line); background: var(--sunken); }
+  @media (max-width: 760px) { .detail { padding-left: 14px; } }
+  .detail dl { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 12px; margin: 12px 0; }
+  .detail dt { color: var(--ink-3); } .detail dd { margin: 0; overflow-wrap: anywhere; }
+  .hist { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .hist td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .hist .err { color: var(--fail); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; }
+  .btn { font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+    border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; }
+  .btn:hover { border-color: var(--line-strong); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .state { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; color: var(--ink-2); margin-top: 24px; }
+  .state h3 { margin: 0 0 4px; color: var(--ink); font-size: 16px; }
+  .qlist .row { grid-template-columns: 120px minmax(0, 1fr) 120px 110px; cursor: default; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); max-width: 520px; width: calc(100% - 32px); padding: 20px; }
+  dialog::backdrop { background: rgba(15, 18, 24, .45); }
+  dialog label { display: block; margin: 12px 0 4px; color: var(--ink-2); font-size: 13px; }
+  dialog input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; height: 32px; padding: 0 10px; width: 100%; }
+  dialog pre { background: var(--sunken); border-radius: 8px; padding: 10px; overflow-x: auto; font-size: 12px; }
+  dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .groups { margin-top: 12px; display: grid; gap: 8px; }
+  .grp { margin-left: calc(var(--depth) * 20px); }
+  .gbody { display: grid; gap: 8px; margin-top: 8px; }
+  .gbody > .table { margin-top: 0; }
+  .ghead { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .ghead:hover { border-color: var(--line-strong); }
+  .ghead:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ghead .chev { color: var(--ink-3); width: 12px; }
+  .ghead .gname { font-weight: 600; }
+  .ghead .gcount { color: var(--ink-3); font-size: 13px; }
+  .ghead .tag { margin: 0; }
+  .gbar { margin-left: auto; display: flex; width: 120px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--idle-bg); }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>PMM Reports</a>
+  <nav class="tabs" aria-label="Reports"><a href="../nightly/">Nightly</a><a href="./" aria-current="page">Tests</a><a href="../performance/">Performance</a><a href="../migration/">Migration</a><span class="sep" aria-hidden="true"></span><a href="../releases/">Releases</a></nav>
+</div></header>
+<main class="wrap" id="app" aria-live="polite"><p class="muted">Loading tests…</p></main>
+<dialog id="qdlg" aria-labelledby="qtitle">
+  <form method="dialog" id="qform">
+    <h3 id="qtitle" style="margin:0">Quarantine a test</h3>
+    <p class="muted" id="qwhich" style="margin:4px 0 0"></p>
+    <label for="quntil">Skip until (the test runs again the day after)</label>
+    <input type="date" id="quntil" required>
+    <label for="qreason">Reason: a ticket or one sentence</label>
+    <input type="text" id="qreason" required placeholder="PMM-12345 flaky on arm64">
+    <label for="qby">Your GitHub login</label>
+    <input type="text" id="qby" placeholder="optional">
+    <p class="muted" style="font-size:13px">Add this entry to <span class="mono">e2e_tests/quarantine.json</span> on main. The button copies it and opens the file in GitHub's editor, which proposes the change as a pull request. The skip starts only after a pmm-qa code owner approves and merges it.</p>
+    <pre id="qentry"></pre>
+    <div class="actions">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" id="qgo" value="go">Copy entry and open the file</button>
+    </div>
+  </form>
+</dialog>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = u => /^https:\/\//.test(u || '') ? u : null;
+const QUARANTINE_RAW = 'https://raw.githubusercontent.com/percona/pmm-qa/main/e2e_tests/quarantine.json';
+const QUARANTINE_EDIT = 'https://github.com/percona/pmm-qa/edit/main/e2e_tests/quarantine.json';
+const JIRA = 'https://perconadev.atlassian.net/browse/';
+const today = new Date().toISOString().slice(0, 10);
+const app = document.getElementById('app');
+let data = { runs: [], urls: [], tests: [] };
+let quarantine = [];
+let quarantineError = null;
+const GROUPINGS = [['folder', 'Folder'], ['suite', 'Job'], ['tag', 'Tag'], ['area', 'Area']];
+const state = { q: '', suite: '', area: '', view: 'all', open: null, group: 'folder', expanded: new Set(), touched: false };
+try { const g = localStorage.getItem('tests.group'); if (GROUPINGS.some(([v]) => v === g)) state.group = g; } catch { /* default grouping */ }
+
+// One test can sit in several groups when grouped by tag.
+function keysOf(t) {
+  if (state.group === 'folder') {
+    return [t.file.replace(/^tests\//, '').split('/')];
+  }
+  if (state.group === 'suite') return [[t.suite || '(no job)']];
+  if (state.group === 'tag') return (t.tags || []).length ? t.tags.map(x => [x]) : [['(no tag)']];
+  return [[areaOf(t) || '(no area)']];
+}
+
+function buildTree(rows) {
+  const root = { key: '', children: new Map(), items: [] };
+  rows.forEach(r => keysOf(r.t).forEach(path => {
+    let node = root;
+    path.forEach((label, k) => {
+      const key = path.slice(0, k + 1).join('/');
+      if (!node.children.has(label)) node.children.set(label, { key, label, children: new Map(), items: [] });
+      node = node.children.get(label);
+    });
+    node.items.push(r);
+  }));
+  return root;
+}
+
+function flatten(node) { return [...node.items, ...[...node.children.values()].flatMap(flatten)]; }
+
+function testRow({ t, s }) {
+  const qe = quarantineOf(t);
+  return `<div class="row" role="listitem" tabindex="0" data-id="${esc(t.id)}" aria-expanded="${state.open === t.id}">
+    <span class="c-id mono">${esc(t.id.startsWith('PMM-T') ? t.id : t.id.slice(0, 12))}</span>
+    <div style="min-width:0"><div class="title">${s.failing ? '<span class="tag x">failing</span>' : ''}${activeQ(qe) ? '<span class="tag q">quarantined</span>' : ''}${esc(t.title)}</div><div class="file">${esc(t.file)} · ${esc(t.suite)}</div></div>
+    <span class="c-area">${esc(areaOf(t)) || '<span class="muted">-</span>'}<br><span class="muted">${storyOf(t) ? jiraLink(storyOf(t)) : 'no story'}</span></span>
+    ${strip(s)}
+    <span class="c-rate rate">${s.rate === null ? '-' : s.rate + '%'}</span>
+    <span class="c-go muted">${state.open === t.id ? '▾' : '▸'}</span>
+  </div>${state.open === t.id ? detail(t, s) : ''}`;
+}
+
+function isOpen(node, all) {
+  if (state.expanded.has(node.key)) return true;
+  if (state.touched) return false;
+  return !!state.q.trim() || all.some(r => r.s.failing);
+}
+
+function renderNode(node, depth) {
+  const kids = [...node.children.values()].sort((a, b) => a.label.localeCompare(b.label));
+  const items = node.items.slice().sort((a, b) =>
+    (b.s.failing - a.s.failing) || (b.s.flaky - a.s.flaky) || a.t.title.localeCompare(b.t.title, undefined, { numeric: true }));
+  const inner = kids.map(k => renderNode(k, depth + 1)).join('') + (items.length ? `<div class="table" role="list">
+      <div class="row head"><span class="c-id">ID</span><span>Test</span><span class="c-area">Area · story</span><span>Last runs</span><span class="c-rate rate">Pass</span><span class="c-go"></span></div>
+      ${items.map(testRow).join('')}</div>` : '');
+  if (depth === 0) return inner || '<div class="state">No test matches these filters.</div>';
+  const all = flatten(node);
+  const n = { fail: all.filter(r => r.s.failing).length, flaky: all.filter(r => r.s.flaky).length, q: all.filter(r => activeQ(quarantineOf(r.t))).length };
+  const ok = all.length - n.fail - n.flaky;
+  const open = isOpen(node, all);
+  const bar = [['passed', ok], ['flaky', n.flaky], ['failed', n.fail]].filter(([, v]) => v > 0)
+    .map(([c, v]) => `<span class="s-${c}" style="flex:${v}"></span>`).join('');
+  return `<section class="grp" style="--depth:${depth - 1}">
+    <button class="ghead" data-key="${esc(node.key)}" aria-expanded="${open}">
+      <span class="chev" aria-hidden="true">${open ? '▾' : '▸'}</span>
+      <span class="gname">${esc(node.label)}</span>
+      <span class="gcount">${all.length} test${all.length === 1 ? '' : 's'}</span>
+      ${n.fail ? `<span class="tag x">${n.fail} failing</span>` : ''}${n.flaky ? `<span class="tag q">${n.flaky} flaky</span>` : ''}${n.q ? `<span class="tag q">${n.q} quarantined</span>` : ''}
+      <span class="gbar" aria-hidden="true">${bar}</span>
+    </button>
+    ${open ? `<div class="gbody">${inner}</div>` : ''}
+  </section>`;
+}
+
+const fmtDate = d => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const jiraLink = k => /^[A-Z]+-\d+$/.test(k || '') ? `<a href="${JIRA}${k}" target="_blank" rel="noopener">${esc(k)}</a>` : esc(k);
+const areaOf = t => t.annotations.area || (t.tags || [])[0] || '';
+const storyOf = t => t.annotations.story || t.annotations.jira || t.annotations.issue || '';
+const bareTitle = t => t.name || t.title.split(' › ').pop();
+// The same keys the quarantine fixture matches: id annotation, PMM-T keys, title, and `<file> › <title>`.
+const keysFor = t => [t.annotations.id, ...(bareTitle(t).match(/PMM-T\d+/g) || []), bareTitle(t), `${t.file} › ${bareTitle(t)}`].filter(Boolean);
+const quarantineOf = t => {
+  const mine = quarantine.filter(e => keysFor(t).includes(e.test));
+  return mine.find(e => e.until >= today) || mine[0];
+};
+const activeQ = e => e && e.until >= today;
+const lastRun = () => data.runs.length - 1;
+
+function summarize(t) {
+  const h = t.h.map(([i, status, dur, u, lane, err]) => ({ i, status, dur, url: data.urls[u], lane, err }));
+  const latest = h.filter(r => r.i === lastRun());
+  const ran = h.filter(r => r.status !== 'skipped');
+  const passed = ran.filter(r => r.status === 'passed').length;
+  return {
+    h,
+    failing: latest.some(r => r.status === 'failed'),
+    flaky: ran.some(r => r.status === 'flaky') || (ran.some(r => r.status === 'failed') && ran.some(r => r.status === 'passed')),
+    skipped: latest.length > 0 && latest.every(r => r.status === 'skipped'),
+    rate: ran.length ? Math.round(100 * passed / ran.length) : null,
+    perRun: data.runs.map((_, i) => {
+      const rs = h.filter(r => r.i === i);
+      if (!rs.length) return null;
+      const order = ['failed', 'flaky', 'passed', 'skipped'];
+      return rs.slice().sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))[0];
+    }),
+  };
+}
+
+function matches(t, s) {
+  const q = state.q.trim().toLowerCase();
+  if (q && ![t.id, t.title, t.file, storyOf(t), areaOf(t), ...Object.values(t.annotations)].join(' ').toLowerCase().includes(q)) return false;
+  if (state.suite && t.suite !== state.suite) return false;
+  if (state.area && areaOf(t) !== state.area) return false;
+  if (state.view === 'failing') return s.failing;
+  if (state.view === 'flaky') return s.flaky;
+  if (state.view === 'skipped') return s.skipped;
+  if (state.view === 'quarantined') return activeQ(quarantineOf(t));
+  if (state.view === 'untraced') return !storyOf(t);
+  return true;
+}
+
+function strip(s) {
+  return `<div class="strip">${s.perRun.slice(-24).map((r, k) => {
+    const run = data.runs[s.perRun.length - Math.min(24, s.perRun.length) + k];
+    if (!r) return `<span title="${esc(run.image_tag)} · ${esc(fmtDate(run.date))} · not run"></span>`;
+    const tip = `${run.image_tag} · ${fmtDate(run.date)} · ${r.status}`;
+    const u = safeUrl(r.url);
+    return u ? `<a class="s-${esc(r.status)}" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}" onclick="event.stopPropagation()"></a>`
+             : `<span class="s-${esc(r.status)}" title="${esc(tip)}"></span>`;
+  }).join('')}</div>`;
+}
+
+function detail(t, s) {
+  const qe = quarantineOf(t);
+  const ann = Object.entries(t.annotations).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === 'story' || k === 'jira' ? jiraLink(v) : esc(v)}</dd>`).join('');
+  const rows = s.h.slice().reverse().map(r => {
+    const run = data.runs[r.i];
+    const u = safeUrl(r.url);
+    return `<tr><td>${esc(fmtDate(run.date))}</td><td>${esc(run.image_tag)}</td><td><span class="tag ${r.status === 'failed' ? 'x' : r.status === 'flaky' ? 'q' : ''}">${esc(r.status)}</span></td>
+      <td>${r.dur}s</td><td>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.lane || 'run')}</a>` : esc(r.lane)}</td></tr>
+      ${r.err ? `<tr><td></td><td colspan="4" class="err">${esc(r.err)}</td></tr>` : ''}`;
+  }).join('');
+  return `<div class="detail">
+    <dl><dt>ID</dt><dd class="mono">${esc(t.id)}</dd><dt>File</dt><dd class="mono">${esc(t.file)}</dd><dt>Suite</dt><dd>${esc(t.suite)}</dd>
+    <dt>Tags</dt><dd>${(t.tags || []).map(x => `<span class="tag">${esc(x)}</span>`).join('') || '<span class="muted">none</span>'}</dd>${ann}
+    ${storyOf(t) ? '' : '<dt>Story</dt><dd class="muted">No story annotation yet</dd>'}
+    ${qe ? `<dt>Quarantine</dt><dd>${activeQ(qe) ? `Skipped until ${esc(qe.until)}` : `Ended ${esc(qe.until)}, the test runs again`}: ${esc(qe.reason)}${qe.by ? ` (${esc(qe.by)})` : ''}</dd>` : ''}</dl>
+    <p>${activeQ(qe) ? '' : `<button class="btn" data-quarantine="${esc(t.id)}">Quarantine…</button>`}</p>
+    <table class="hist"><tbody>${rows}</tbody></table>
+  </div>`;
+}
+
+function render() {
+  if (!data.tests.length) {
+    app.innerHTML = `<h1>Tests</h1><div class="state"><h3>No test results yet</h3>
+      The nightly orchestrator adds per-test results here from the GitHub suites' <span class="mono">test-results-*</span> artifacts.</div>`;
+    return;
+  }
+  const all = data.tests.map(t => ({ t, s: summarize(t) }));
+  const latest = data.runs[lastRun()];
+  const count = f => all.filter(f).length;
+  const nQ = quarantine.filter(activeQ).length;
+  const traced = count(x => storyOf(x.t));
+  const suites = [...new Set(data.tests.map(t => t.suite))].sort();
+  const areas = [...new Set(data.tests.map(areaOf).filter(Boolean))].sort();
+  const rows = all.filter(x => matches(x.t, x.s)).sort((a, b) =>
+    (b.s.failing - a.s.failing) || (b.s.flaky - a.s.flaky) || a.t.id.localeCompare(b.t.id, undefined, { numeric: true }));
+  const views = [['all', 'All'], ['failing', 'Failing'], ['flaky', 'Flaky'], ['skipped', 'Skipped'], ['quarantined', 'Quarantined'], ['untraced', 'No story']];
+  app.innerHTML = `<h1>Tests</h1>
+    <p class="lede">Every automated test seen in the last ${data.runs.length} nightly runs, with its history and traceability. Latest run: ${esc(latest.image_tag)}, ${esc(fmtDate(latest.date))}.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="label">Tests</div><div class="value">${all.length}</div><div class="sub">${suites.length} suites</div></div>
+      <div class="kpi fail"><div class="label">Failing now</div><div class="value">${count(x => x.s.failing)}</div><div class="sub">in the latest run</div></div>
+      <div class="kpi warn"><div class="label">Flaky</div><div class="value">${count(x => x.s.flaky)}</div><div class="sub">passed and failed in the window</div></div>
+      <div class="kpi"><div class="label">Quarantined</div><div class="value">${nQ}</div><div class="sub">${quarantine.length - nQ} ended</div></div>
+      <div class="kpi"><div class="label">Linked to a story</div><div class="value">${all.length ? Math.round(100 * traced / all.length) : 0}%</div><div class="sub">${traced} of ${all.length}</div></div>
+    </div>
+    ${quarantineError ? `<div class="state"><h3>Quarantine list did not load</h3>${esc(quarantineError)}</div>` : ''}
+    <div class="tools">
+      <input type="search" id="q" placeholder="Search ID, title, file, story, area" value="${esc(state.q)}" aria-label="Search tests">
+      <select id="suite" aria-label="Suite"><option value="">All suites</option>${suites.map(x => `<option ${x === state.suite ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <select id="area" aria-label="Area"><option value="">All areas</option>${areas.map(x => `<option ${x === state.area ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    </div>
+    <div class="tools" role="group" aria-label="Show">${views.map(([v, l]) => `<button class="chip" data-view="${v}" aria-pressed="${state.view === v}">${l}</button>`).join('')}
+      <span class="muted">${rows.length} shown</span></div>
+    <div class="tools" role="group" aria-label="Group by"><span class="muted">Group by</span>
+      ${GROUPINGS.map(([v, l]) => `<button class="chip" data-group="${v}" aria-pressed="${state.group === v}">${l}</button>`).join('')}
+      <span class="spacer"></span>
+      <button class="btn" id="expand">Expand all</button><button class="btn" id="collapse">Collapse all</button></div>
+    <div class="groups">${renderNode(buildTree(rows), 0)}</div>
+    <h2>Quarantine list</h2>
+    ${quarantine.length ? `<div class="table qlist"><div class="row head"><span>Test</span><span>Reason</span><span>Until</span><span>Status</span></div>
+      ${quarantine.slice().sort((a, b) => a.until.localeCompare(b.until)).map(e => `<div class="row"><span class="mono">${esc(e.test)}</span>
+        <span>${esc(e.reason)}${e.by ? ` <span class="muted">· ${esc(e.by)}</span>` : ''}</span><span>${esc(e.until)}</span>
+        <span>${activeQ(e) ? '<span class="tag q">skipped</span>' : '<span class="tag">ended, runs again</span>'}</span></div>`).join('')}</div>
+      <p class="muted">Remove an ended entry from <a href="${QUARANTINE_EDIT}" target="_blank" rel="noopener">e2e_tests/quarantine.json</a> once the test is stable.</p>`
+      : '<p class="muted">No test is quarantined. Open a test and choose Quarantine to skip it until a date.</p>'}`;
+  bind();
+}
+
+function bind() {
+  const q = document.getElementById('q');
+  q.addEventListener('input', () => { state.q = q.value; render(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+  document.getElementById('suite').addEventListener('change', e => { state.suite = e.target.value; render(); });
+  document.getElementById('area').addEventListener('change', e => { state.area = e.target.value; render(); });
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+  document.querySelectorAll('[data-group]').forEach(b => b.addEventListener('click', () => {
+    state.group = b.dataset.group; state.expanded.clear(); state.touched = false;
+    try { localStorage.setItem('tests.group', state.group); } catch { /* not kept */ }
+    render();
+  }));
+  document.querySelectorAll('.ghead').forEach(b => b.addEventListener('click', () => {
+    const open = b.getAttribute('aria-expanded') === 'true';
+    if (!state.touched) document.querySelectorAll('.ghead[aria-expanded="true"]').forEach(h => state.expanded.add(h.dataset.key));
+    state.touched = true;
+    open ? state.expanded.delete(b.dataset.key) : state.expanded.add(b.dataset.key);
+    render();
+  }));
+  document.getElementById('expand').addEventListener('click', () => {
+    state.touched = true;
+    data.tests.forEach(t => keysOf(t).forEach(p => p.forEach((_, k) => state.expanded.add(p.slice(0, k + 1).join('/')))));
+    render();
+  });
+  document.getElementById('collapse').addEventListener('click', () => { state.touched = true; state.expanded.clear(); render(); });
+  document.querySelectorAll('.row[data-id]').forEach(r => {
+    const toggle = () => { state.open = state.open === r.dataset.id ? null : r.dataset.id; render(); };
+    r.addEventListener('click', toggle);
+    r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  });
+  document.querySelectorAll('[data-quarantine]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openQuarantine(b.dataset.quarantine); }));
+}
+
+const dlg = document.getElementById('qdlg');
+let qTest = null;
+function entryText() {
+  const e = { test: qTest, until: document.getElementById('quntil').value, reason: document.getElementById('qreason').value.trim() };
+  const by = document.getElementById('qby').value.trim();
+  if (by) e.by = by;
+  return JSON.stringify(e, null, 2);
+}
+function openQuarantine(id) {
+  qTest = id;
+  const t = data.tests.find(x => x.id === id);
+  document.getElementById('qwhich').textContent = `${id} · ${t ? t.title : ''}`;
+  document.getElementById('quntil').value = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+  document.getElementById('quntil').min = today;
+  document.getElementById('qreason').value = '';
+  document.getElementById('qentry').textContent = entryText();
+  dlg.showModal();
+}
+document.getElementById('qform').addEventListener('input', () => { document.getElementById('qentry').textContent = entryText(); });
+document.getElementById('qgo').addEventListener('click', async e => {
+  if (!document.getElementById('qform').reportValidity()) { e.preventDefault(); return; }
+  try { await navigator.clipboard.writeText(entryText() + ','); } catch { /* the entry stays visible to copy by hand */ }
+  window.open(QUARANTINE_EDIT, '_blank', 'noopener');
+});
+
+Promise.all([
+  fetch('../nightly/data/tests.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`tests.json: HTTP ${r.status}`))),
+  fetch(QUARANTINE_RAW, { cache: 'no-store' }).then(r => r.status === 404 ? [] : r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+    .catch(e => { quarantineError = `${QUARANTINE_RAW} (${e.message})`; return []; }),
+]).then(([d, q]) => { data = d; quarantine = Array.isArray(q) ? q : []; render(); })
+  .catch(e => {
+    if (/HTTP 404/.test(e.message)) { render(); return; }
+    app.innerHTML = `<h1>Tests</h1><div class="state"><h3>Could not load the tests</h3><span class="mono">${esc(e.message)}</span></div>`;
+  });
+</script>
+</body>
+</html>

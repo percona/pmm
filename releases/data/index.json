@@ -1,0 +1,341 @@
+[
+  {
+    "version": "3.12.0",
+    "thread": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1796806064341619",
+    "updated": "2026-12-17T13:35:56Z",
+    "run": "https://claude.ai/code/session_01N2LqFD8VPRBa438HDGH2aP",
+    "trigger": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797514467790629?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+    "steps": [
+      {
+        "n": "1",
+        "phase": "Start",
+        "name": "Scope, blockers and dates decided",
+        "owner": "Release coordinator",
+        "state": "done",
+        "at": "2026-12-09T08:45:02Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1796805737059559",
+        "note": ""
+      },
+      {
+        "n": "4",
+        "phase": "Start",
+        "name": "Fix version exists, with the thread link",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-09T08:47:44Z",
+        "link": "https://perconadev.atlassian.net/projects/PMM/versions/20199",
+        "note": ""
+      },
+      {
+        "n": "3",
+        "phase": "Start",
+        "name": "Web team ticket (blocks nothing)",
+        "owner": "Tech writer",
+        "state": "done",
+        "at": "2026-12-10T11:40:42Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1796902842054469?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": ""
+      },
+      {
+        "n": "6",
+        "phase": "Start",
+        "name": "Release thread",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-09T08:47:44Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1796806064341619",
+        "note": ""
+      },
+      {
+        "n": "8",
+        "phase": "Start",
+        "name": "Open tickets posted",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-09T08:48:01Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1796806081890239?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": ""
+      },
+      {
+        "n": "12",
+        "phase": "Before RC",
+        "name": "Last PRs merged or moved",
+        "owner": "owners",
+        "state": "done",
+        "at": "2026-12-17T13:35:56Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797514467790629?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": ""
+      },
+      {
+        "n": "13",
+        "phase": "Before RC",
+        "name": "CVE fixes merged",
+        "owner": "Engineering lead",
+        "state": "done",
+        "at": "2026-12-14T12:16:10Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797245946497339",
+        "note": ""
+      },
+      {
+        "n": "14",
+        "phase": "RC",
+        "name": "RC cut",
+        "owner": "Build",
+        "state": "done",
+        "at": "2026-12-14T15:23:24Z",
+        "link": "https://pmm.cd.percona.com/job/pmm3-release-candidate/109/",
+        "note": ""
+      },
+      {
+        "n": "18",
+        "phase": "RC",
+        "name": "Trivy scan of the RC images",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-14T15:23:23Z",
+        "link": "https://pmm.cd.percona.com/job/pmm3-image-scanning/225/",
+        "note": ""
+      },
+      {
+        "n": "17",
+        "phase": "RC",
+        "name": "RC tests and upgrades",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-14T18:08:44Z",
+        "link": "https://pmm.cd.percona.com/job/pmm3-nightly-orchestrator/138/",
+        "note": ""
+      },
+      {
+        "n": "25",
+        "phase": "RC",
+        "name": "Failures triaged",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-14T18:40:41Z",
+        "link": "https://percona.github.io/pmm-qa/nightly/#run=jenkins-138",
+        "note": ""
+      },
+      {
+        "n": "22",
+        "phase": "RC",
+        "name": "RC hotfixes on the release branch",
+        "owner": "owners",
+        "state": "done",
+        "at": "2026-12-14T12:18:23Z",
+        "link": "https://github.com/percona/pmm/commit/9b649298cb82516a74a728ee1825e8a3bef81cd8",
+        "note": ""
+      },
+      {
+        "n": "19",
+        "phase": "RC",
+        "name": "Release notes PR merged",
+        "owner": "Tech writer",
+        "state": "done",
+        "at": "2026-12-16T09:11:22Z",
+        "link": "https://github.com/percona/pmm/pull/6551",
+        "note": ""
+      },
+      {
+        "n": "27-QA",
+        "phase": "Sign-off",
+        "name": "Sign-off: QA",
+        "owner": "QA",
+        "state": "done",
+        "at": "2026-12-15T11:02:08Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797332528888259?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": "RC #109"
+      },
+      {
+        "n": "27-DEV",
+        "phase": "Sign-off",
+        "name": "Sign-off: DEV",
+        "owner": "DEV",
+        "state": "done",
+        "at": "2026-12-15T14:48:03Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797346083436629?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": "RC #109"
+      },
+      {
+        "n": "27-SEC",
+        "phase": "Sign-off",
+        "name": "Sign-off: SEC",
+        "owner": "SEC",
+        "state": "done",
+        "at": "2026-12-15T19:42:44Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797363764680009?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": "RC #109"
+      },
+      {
+        "n": "27-DOCS",
+        "phase": "Sign-off",
+        "name": "Sign-off: DOCS",
+        "owner": "DOCS",
+        "state": "done",
+        "at": "2026-12-16T09:13:42Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797412422336019?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": "RC #109"
+      },
+      {
+        "n": "27-RC",
+        "phase": "Sign-off",
+        "name": "Sign-off: RC",
+        "owner": "RC",
+        "state": "done",
+        "at": "2026-12-15T19:55:08Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797364508876469?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": "RC #109"
+      },
+      {
+        "n": "27-PM",
+        "phase": "Sign-off",
+        "name": "Sign-off: PM",
+        "owner": "PM",
+        "state": "done",
+        "at": "2026-12-15T17:42:07Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797356527055219?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": "RC #109"
+      },
+      {
+        "n": "29",
+        "phase": "Release",
+        "name": "pmm3-release",
+        "owner": "anyone",
+        "state": "done",
+        "at": "2026-12-16T09:35:44Z",
+        "link": "https://pmm.cd.percona.com/job/pmm3-release/33/",
+        "note": ""
+      },
+      {
+        "n": "28",
+        "phase": "Release",
+        "name": "Docs, release notes and GitHub release published",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-16T10:24:01Z",
+        "link": "https://github.com/percona/pmm/releases/tag/v3.12.0",
+        "note": ""
+      },
+      {
+        "n": "2",
+        "phase": "Release",
+        "name": "Short link per.co.na/pmm/3.12.0",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-16T10:24:01Z",
+        "link": "https://per.co.na/pmm/3.12.0",
+        "note": ""
+      },
+      {
+        "n": "31",
+        "phase": "Post-release",
+        "name": "Downloads, repos, GSSAPI, fresh install",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-16T10:44:03Z",
+        "link": "https://pmm.cd.percona.com/job/pmm3-post-release-testing/52/",
+        "note": ""
+      },
+      {
+        "n": "33",
+        "phase": "Post-release",
+        "name": "Production Version Service PR merged",
+        "owner": "Release coordinator",
+        "state": "done",
+        "at": "2026-12-16T12:46:58Z",
+        "link": "https://github.com/Percona-Lab/percona-version-service/pull/619",
+        "note": ""
+      },
+      {
+        "n": "35",
+        "phase": "Post-release",
+        "name": "Helm tags, merge PR, next Helm branch",
+        "owner": "Engineering lead",
+        "state": "done",
+        "at": "2026-12-16T19:12:53Z",
+        "link": "https://github.com/percona/percona-helm-charts/tree/pmm-3.12.1",
+        "note": ""
+      },
+      {
+        "n": "37",
+        "phase": "Post-release",
+        "name": "Submodules VERSION bump merged",
+        "owner": "QA lead",
+        "state": "done",
+        "at": "2026-12-16T11:11:35Z",
+        "link": "https://github.com/Percona-Lab/pmm-submodules/pull/4809",
+        "note": ""
+      },
+      {
+        "n": "43",
+        "phase": "Post-release",
+        "name": "Port PRs merged",
+        "owner": "Engineering lead",
+        "state": "done",
+        "at": "2026-12-16T12:16:36Z",
+        "link": "https://github.com/percona/pmm/pull/6584",
+        "note": ""
+      },
+      {
+        "n": "42",
+        "phase": "Post-release",
+        "name": "mongodb_exporter release",
+        "owner": "mongodb_exporter",
+        "state": "done",
+        "at": "2026-12-16T12:08:43Z",
+        "link": "https://github.com/percona/mongodb_exporter/releases/tag/v0.56.0",
+        "note": ""
+      },
+      {
+        "n": "32",
+        "phase": "Post-release",
+        "name": "Post-release tests passed",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-16T19:08:27Z",
+        "link": "https://pmm.cd.percona.com/job/pmm3-post-release-testing/52/",
+        "note": ""
+      },
+      {
+        "n": "44",
+        "phase": "Post-release",
+        "name": "AMI on the AWS Marketplace",
+        "owner": "Build",
+        "state": "done",
+        "at": "2026-12-16T14:50:24Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797432624183879?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": ""
+      },
+      {
+        "n": "36",
+        "phase": "Close",
+        "name": "Announcement email",
+        "owner": "Release coordinator",
+        "state": "done",
+        "at": "2026-12-17T07:38:38Z",
+        "link": "https://perconacorp.slack.com/archives/C07RY25R4EA/p1797493118909129?thread_ts=1796806064.341619&cid=C07RY25R4EA",
+        "note": ""
+      },
+      {
+        "n": "45",
+        "phase": "Close",
+        "name": "Fix version released",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-17T07:48:24Z",
+        "link": "https://perconadev.atlassian.net/projects/PMM/versions/20199/tab/release-report-all-issues",
+        "note": ""
+      },
+      {
+        "n": "46",
+        "phase": "Close",
+        "name": "Tickets moved to Done, resolutions kept",
+        "owner": "bot",
+        "state": "done",
+        "at": "2026-12-17T07:48:24Z",
+        "link": "https://perconadev.atlassian.net/projects/PMM/versions/20199/tab/release-report-all-issues",
+        "note": ""
+      }
+    ]
+  }
+]
