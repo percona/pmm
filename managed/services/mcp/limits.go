@@ -132,7 +132,17 @@ func (l *limiter) acquireLocked(key string) (func(), limitHit) {
 	if hit != limitNone {
 		return nil, hit
 	}
-	return l.takeLocked(key), limitNone
+	l.takeLocked(key)
+
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+
+			l.freeLocked(key)
+		})
+	}, limitNone
 }
 
 // hitLocked returns the cap that refuses key a slot, the per-caller cap first, or limitNone.
@@ -147,26 +157,21 @@ func (l *limiter) hitLocked(key string) limitHit {
 	}
 }
 
-// takeLocked takes a slot that hitLocked allows and returns its release.
-func (l *limiter) takeLocked(key string) func() {
+// takeLocked takes a slot that hitLocked allows; freeLocked frees it.
+func (l *limiter) takeLocked(key string) {
 	l.byKey[key]++
 	l.total++
+}
 
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			l.mu.Lock()
-			defer l.mu.Unlock()
-
-			l.total--
-			l.byKey[key]--
-			if l.byKey[key] <= 0 {
-				delete(l.byKey, key)
-			}
-			close(l.released)
-			l.released = make(chan struct{})
-		})
+// freeLocked frees a slot of key, once per takeLocked, and wakes the calls that wait for one.
+func (l *limiter) freeLocked(key string) {
+	l.total--
+	l.byKey[key]--
+	if l.byKey[key] <= 0 {
+		delete(l.byKey, key)
 	}
+	close(l.released)
+	l.released = make(chan struct{})
 }
 
 // rateLimiter is a token bucket per key that drops a bucket once it has refilled to its burst,
@@ -332,13 +337,11 @@ type busyLimiter struct {
 }
 
 // tryLiveSlots takes the slots of the service and of the caller, or neither of them and returns the limiter that refused
-// one, the service's first.
+// one, the service's first. The release frees both at once: a waiting call that saw only one of them free could count a
+// full replica and be refused.
 func (s *Service) tryLiveSlots(callerKey, serviceID string) (func(), busyLimiter, limitHit) {
-	// Whoever holds both locks takes them in this order.
-	s.live.mu.Lock()
-	defer s.live.mu.Unlock()
-	s.liveByService.mu.Lock()
-	defer s.liveByService.mu.Unlock()
+	unlock := s.lockLive()
+	defer unlock()
 
 	hit := s.liveByService.hitLocked(serviceID)
 	if hit != limitNone {
@@ -348,11 +351,29 @@ func (s *Service) tryLiveSlots(callerKey, serviceID string) (func(), busyLimiter
 	if hit != limitNone {
 		return nil, busyLimiter{s.live, s.live.released}, hit
 	}
-	releaseService, release := s.liveByService.takeLocked(serviceID), s.live.takeLocked(callerKey)
+	s.liveByService.takeLocked(serviceID)
+	s.live.takeLocked(callerKey)
+
+	var once sync.Once
 	return func() {
-		release()
-		releaseService()
+		once.Do(func() {
+			unlock := s.lockLive()
+			defer unlock()
+
+			s.live.freeLocked(callerKey)
+			s.liveByService.freeLocked(serviceID)
+		})
 	}, busyLimiter{}, limitNone
+}
+
+// lockLive locks both live-inspection limiters, always in the same order, and returns the unlock.
+func (s *Service) lockLive() func() {
+	s.live.mu.Lock()
+	s.liveByService.mu.Lock()
+	return func() {
+		s.liveByService.mu.Unlock()
+		s.live.mu.Unlock()
+	}
 }
 
 // startLiveLookup takes the metric-call slot of a live-inspection tool's lookup. AI clients send several of these calls at

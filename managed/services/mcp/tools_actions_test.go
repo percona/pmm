@@ -2177,6 +2177,65 @@ func TestLiveInspectionRateLimited(t *testing.T) {
 		require.ErrorIs(t, err, context.Canceled)
 	})
 
+	t.Run("DeadlineWhileWaitingForCaller", func(t *testing.T) {
+		t.Parallel()
+
+		fake, _ := newActionStub(t, 0)
+		s := newQANService(t, fake, true)
+		rel1 := take(t, s, key)
+		rel2 := take(t, s, key)
+		req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{Header: http.Header{"Authorization": {testToken}}}}
+
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+		_, err := s.schema(ctx, req, schemaInput{ServiceID: "svc-1", Database: "shop", Tables: []string{"customers"}})
+		te := mapError(err)
+		assert.Equal(t, codeRateLimited, te.code, te.message)
+		assert.Contains(t, te.message, "at most 2 live-inspection calls can be in flight for these credentials")
+
+		ctx, cancel = context.WithCancel(t.Context())
+		time.AfterFunc(100*time.Millisecond, cancel)
+		_, err = s.schema(ctx, req, schemaInput{ServiceID: "svc-1", Database: "shop", Tables: []string{"customers"}})
+		require.ErrorIs(t, err, context.Canceled)
+
+		assert.Empty(t, fake.requestsTo("/v1/actions:startServiceAction"))
+		rel1()
+		rel2()
+		assertLimitersEmpty(t, s)
+	})
+
+	// A waiting call that saw only one of the two slots free would count a full replica and be refused.
+	t.Run("ReleaseFreesBothSlotsTogether", func(t *testing.T) {
+		t.Parallel()
+
+		s := newQANService(t, newFakePMM(t, nil), true)
+		release, _, hit := s.tryLiveSlots(key, "svc-1")
+		require.Equal(t, limitNone, hit)
+
+		s.liveByService.mu.Lock()
+		done := make(chan struct{})
+		go func() {
+			release()
+			release()
+			close(done)
+		}()
+		assert.Never(t, func() bool {
+			if !s.live.mu.TryLock() {
+				return false
+			}
+			defer s.live.mu.Unlock()
+			return s.live.total == 0
+		}, 200*time.Millisecond, 5*time.Millisecond, "the caller's slot is free while the service's is still taken")
+		s.liveByService.mu.Unlock()
+
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			require.FailNow(t, "the release did not finish")
+		}
+		assertLimitersEmpty(t, s)
+	})
+
 	t.Run("PerServiceWaitCancelled", func(t *testing.T) {
 		t.Parallel()
 

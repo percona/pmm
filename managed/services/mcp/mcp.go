@@ -93,7 +93,8 @@ type Service struct {
 	now           func() time.Time
 	live          *limiter
 	liveByService *limiter
-	// liveServiceWait is how long a live-inspection call waits for its service's slot.
+	// liveServiceWait is how long a live-inspection call waits for its lookup's metric-call slot, and then for its
+	// service's and its caller's slot.
 	liveServiceWait time.Duration
 	metrics         *limiter
 	liveRate        *rateLimiter
