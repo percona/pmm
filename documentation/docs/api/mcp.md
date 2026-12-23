@@ -477,12 +477,12 @@ MCP has no fleet size of its own. PMM's [hardware sizing](../install-pmm/plan-pm
 
 AI clients often send many calls together, more than the limits on calls in flight. Such a call waits instead of being refused at once:
 
-- **Metric and Query Analytics calls**, and the lookups of `pmm_get_explain` and `pmm_get_schema`, wait up to 10 seconds for a slot, both at the limit per caller and at the limit per replica.
+- **Metric and Query Analytics calls**, and the lookups of `pmm_get_explain` and `pmm_get_schema`, wait up to 10 seconds for a metric-call slot, both at the limit per caller and at the limit per replica.
 - **Live-inspection calls** then wait up to another 10 seconds while their service has a call in flight, or their caller has two. While such a call waits, it holds no live-inspection slot, so it keeps no other caller off the service. A live-inspection call over the limit per replica is refused at once.
 
 A call is `rate_limited`, without `retry_after`, if no slot is free by then. For `pmm_get_explain` and `pmm_get_schema`, that is also the case if `PMM_MCP_ACTION_TIMEOUT` ends first.
 
-The call rate is checked once a call has its slot, so a call refused for the calls in flight doesn't count towards the rate. A call over the rate doesn't wait for it: it is `rate_limited` and says in the message how many seconds to wait. `_meta["com.percona/error"]` carries the wait as `retry_after`, in whole seconds, at least 1.
+The call rate is checked once a call has its metric-call slot, so a call that gets no such slot doesn't count towards the rate. In the same way, the live-inspection call rate is checked once a call has its live-inspection slots. A call that has its slot but is over the rate is refused at once: it is `rate_limited` and says in the message how many seconds to wait. `_meta["com.percona/error"]` carries the wait as `retry_after`, in whole seconds, at least 1.
 
 ### QAN window
 
