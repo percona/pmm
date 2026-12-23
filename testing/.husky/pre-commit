@@ -1,0 +1,32 @@
+#!/bin/sh
+
+ROOT=$(git rev-parse --show-toplevel)/testing
+STAGED_FILES=$(cd "$ROOT" && git diff --cached --name-only --relative)
+[ -n "$STAGED_FILES" ] || exit 0
+
+if echo "$STAGED_FILES" | grep -Eqx "qa-integration/pmm_qa/pmm-framework/lib/config.sh|e2e/tests/.*\.ts|cli/tests/.*\.ts"; then
+    if python3 -c "" >/dev/null 2>&1; then
+        PYTHON=python3
+    elif python -c "" >/dev/null 2>&1; then
+        PYTHON=python
+    else
+        echo "Python 3 is required to update generated README sections" >&2
+        exit 1
+    fi
+
+    "$PYTHON" "$ROOT/scripts/generate_readme.py"
+fi
+
+if echo "$STAGED_FILES" | grep -qx "qa-integration/pmm_qa/pmm-framework/lib/config.sh"; then
+    git add "$ROOT/qa-integration/README.md"
+fi
+
+if echo "$STAGED_FILES" | grep -Eqx "e2e/tests/.*\.ts"; then
+    git add "$ROOT/e2e/README.md"
+fi
+
+if echo "$STAGED_FILES" | grep -Eqx "cli/tests/.*\.ts"; then
+    git add "$ROOT/cli/README.md"
+fi
+
+cd "$ROOT/e2e" && node node_modules/lint-staged/bin/lint-staged.js
