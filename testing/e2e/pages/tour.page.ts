@@ -48,8 +48,8 @@ export default class TourPage extends BasePage {
   readonly removedAlertingTip = 'Fired alerts';
   readonly titles = [
     'Percona Dashboards',
-    'Query Analytics (QAN) dashboard',
-    'Explore',
+    'Query analytics',
+    'Explore data',
     'Alerts & Percona Templates',
     'Advisors',
     'Management: Inventory & Backups',

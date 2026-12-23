@@ -119,7 +119,8 @@ export default class SettingsPage extends BasePage {
     advisorSeveritiesRequired: this.elements.advisorSettings.getByText(
       'Select at least one severity, or turn Advisor notifications off',
     ),
-    popUp: this.page.getByRole('status').or(this.page.getByRole('alert')),
+    // The sidebar's drag-and-drop keeps an empty role="status" live region mounted.
+    popUp: this.page.getByRole('alert'),
     settingsUpdated: this.alertWithText('Settings updated'),
   };
 
