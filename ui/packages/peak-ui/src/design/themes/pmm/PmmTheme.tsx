@@ -1,4 +1,9 @@
-import { PaletteMode, ThemeOptions, createTheme } from '@mui/material';
+import {
+  PaletteMode,
+  ThemeOptions,
+  createTheme,
+  getContrastRatio,
+} from '@mui/material';
 import { mergeThemeOptions } from '../../merge-theme-options';
 
 import { dialogClasses } from '@mui/material/Dialog';
@@ -8,11 +13,8 @@ import { listItemIconClasses } from '@mui/material/ListItemIcon';
 import { listItemButtonClasses } from '@mui/material/ListItemButton';
 import { outlinedInputClasses } from '@mui/material/OutlinedInput';
 import { tableCellClasses } from '@mui/material/TableCell';
-import baseThemeOptions, {
-  primitives,
-  semanticTokensLight,
-  semanticTokensDark,
-} from '../base';
+import baseThemeOptions, { primitives } from '../base';
+import { pmmColorTokens } from './pmm-color-tokens';
 
 // PMM Primary color tokens
 export const pmmPrimaryLight = {
@@ -38,9 +40,11 @@ export const pmmPrimaryDark = {
   outlinedBorder: 'rgba(182, 178, 255, 0.75)',
 };
 
-// PMM semantic color tokens
-const pmmTokensLight = { ...semanticTokensLight };
-const pmmTokensDark = { ...semanticTokensDark };
+const readableOn = (background: string) =>
+  getContrastRatio(primitives.pure.white, background) >=
+  getContrastRatio(primitives.pure.black, background)
+    ? primitives.pure.white
+    : primitives.pure.black;
 
 const fontBody =
   "'Inter', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
@@ -70,15 +74,35 @@ const FLOATING_SHADOW = {
 };
 
 const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
-  const tokens = mode === 'light' ? pmmTokensLight : pmmTokensDark;
+  const tokens = pmmColorTokens[mode];
   const primary = mode === 'light' ? pmmPrimaryLight : pmmPrimaryDark;
   const floatingShadow = FLOATING_SHADOW[mode];
 
   const newOptions: ThemeOptions = {
     palette: {
       mode,
-      surfaces: tokens.surfaces,
       primary,
+      background: { default: tokens.canvas, paper: tokens.surface },
+      surfaces: { low: tokens.canvas, high: tokens.surface },
+      text: {
+        primary: tokens.text,
+        secondary: tokens.textSecondary,
+        disabled: tokens.textDisabled,
+      },
+      divider: tokens.border,
+      dividers: {
+        divider: tokens.border,
+        dividerStrong: tokens.borderStrong,
+        dividerStronger: tokens.text,
+        contour: tokens.border,
+      },
+      action: {
+        active: tokens.text,
+        hover: tokens.hover,
+        selected: tokens.selected,
+      },
+      // The base red is below 4.5:1 as text on the charcoal surface.
+      ...(mode === 'dark' && { error: { main: primitives.tech.redis[400] } }),
     },
     // Line heights are ratios that land on whole pixels.
     typography: {
@@ -120,11 +144,19 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           body: {
             backgroundColor: theme.palette.background.default,
           },
+          'code:not(pre code)': {
+            color: tokens.textSecondary,
+            backgroundColor: tokens.hover,
+            borderColor: tokens.border,
+          },
         }),
       },
       MuiInputBase: {
         styleOverrides: {
           root: { fontSize: '0.875rem', lineHeight: '1.5' },
+          input: {
+            '&::placeholder': { color: tokens.textSecondary, opacity: 1 },
+          },
         },
       },
       MuiButton: {
@@ -145,7 +177,23 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
                     '&.Mui-disabled': { borderWidth: 1 },
                   }
                 : {};
+            const tone =
+              ownerState.color && ownerState.color !== 'inherit'
+                ? theme.palette[ownerState.color]
+                : theme.palette.primary;
+            // Each color hovers to its own dark shade, under a label that stays readable.
+            const fill =
+              variant === 'contained' && ownerState.color !== 'inherit'
+                ? {
+                    color: readableOn(tone.main),
+                    '&:hover': {
+                      backgroundColor: tone.dark,
+                      color: readableOn(tone.dark),
+                    },
+                  }
+                : {};
             return {
+              ...fill,
               borderRadius: radius.md,
               minHeight: { large: 40, medium: 36, small: 30 }[size],
               padding: `4px ${sidePadding[size]}px`,
@@ -155,7 +203,11 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
                 : { fontSize: 13 }),
               ...hairline,
               boxShadow: 'none',
-              '&:hover': { ...hairline['&:hover'], boxShadow: 'none' },
+              '&:hover': {
+                ...fill['&:hover'],
+                ...hairline['&:hover'],
+                boxShadow: 'none',
+              },
               // MUI raises contained buttons when pressed or focused; focus gets an outline instead.
               '&:active': { boxShadow: 'none' },
               '&.Mui-focusVisible': {
@@ -192,9 +244,13 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           root: ({ ownerState }) => ({
             borderRadius: radius.md,
             // Focus keeps its 2px outline so it stays easy to spot.
-            [`& .${outlinedInputClasses.notchedOutline}`]: { borderWidth: 1 },
+            [`& .${outlinedInputClasses.notchedOutline}`]: {
+              borderWidth: 1,
+              borderColor: tokens.controlBorder,
+            },
             [`&:hover .${outlinedInputClasses.notchedOutline}`]: {
               borderWidth: 1,
+              borderColor: tokens.textSecondary,
             },
             [`&.Mui-disabled .${outlinedInputClasses.notchedOutline}`]: {
               borderWidth: 1,
@@ -299,17 +355,15 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             },
           },
           // Nested under the head so it outranks material-react-table's own sx on header cells.
-          head: ({ theme }) => ({
+          head: {
             '.MuiTableHead-root &': {
               fontSize: '0.75rem',
               fontWeight: 500,
               paddingLeft: 12,
               paddingRight: 12,
-              // A tint over the paper, since PMM's dark pages paint both backgrounds alike.
-              backgroundColor: theme.palette.background.paper,
-              backgroundImage: `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
+              backgroundColor: tokens.surfaceSubtle,
             },
-          }),
+          },
         },
       },
       // Framed like a card.
@@ -326,6 +380,16 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
         styleOverrides: {
           root: {
             [`&:last-child > .${tableCellClasses.body}`]: { borderBottom: 0 },
+            // Nested under the body so it outranks the row tints the table sets through sx.
+            '.MuiTableBody-root &:hover > td': {
+              backgroundColor: tokens.hover,
+              '&::after': { backgroundColor: 'transparent' },
+            },
+            '.MuiTableBody-root &.Mui-selected > td, .MuiTableBody-root &.Mui-selected:hover > td':
+              {
+                backgroundColor: tokens.selected,
+                '&::after': { backgroundColor: 'transparent' },
+              },
           },
         },
       },
@@ -362,6 +426,45 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
               border: 0,
             },
           }),
+        },
+      },
+      // The base link blue is below 4.5:1 on the light canvas.
+      ...(mode === 'light' && {
+        MuiLink: {
+          styleOverrides: {
+            root: {
+              color: primitives.tech.kubernetes[700],
+              textDecorationColor: primitives.tech.kubernetes[700],
+            },
+          },
+        },
+      }),
+      MuiAccordion: {
+        styleOverrides: { root: { borderColor: tokens.border } },
+      },
+      // The base's lighter outlined tones are below 4.5:1 on light surfaces.
+      ...(mode === 'light' && {
+        MuiChip: {
+          styleOverrides: {
+            outlined: ({ theme, ownerState: { color } }) => {
+              if (!color || color === 'default') {
+                return {};
+              }
+              const tone =
+                color === 'warning'
+                  ? theme.palette.warning.dark
+                  : theme.palette[color].main;
+              return { color: tone, borderColor: tone };
+            },
+          },
+        },
+      }),
+      MuiToggleButton: {
+        styleOverrides: { root: { borderColor: tokens.controlBorder } },
+      },
+      MuiSwitch: {
+        styleOverrides: {
+          track: { backgroundColor: tokens.controlBorder, opacity: 1 },
         },
       },
       MuiAppBar: {

@@ -29,6 +29,7 @@ The datasets list shows each dataset's status, services and time window, and say
 - [PMM-16200](https://perconadev.atlassian.net/browse/PMM-16200): PMM's own pages, such as Inventory, Advisors and Settings, now use the Inter typeface and a more compact type scale, so text is easier to read and more information fits on screen. Grafana dashboards keep their current look.
 - [PMM-16201](https://perconadev.atlassian.net/browse/PMM-16201): Buttons, inputs, tabs, menus, dialogs and table rows on PMM's own pages are more compact, so more of each page fits on screen without scrolling.
 - [PMM-16202](https://perconadev.atlassian.net/browse/PMM-16202): PMM's own pages have a flatter look: buttons and tables have softer rounded corners and thin borders, and shadows appear only on menus and dialogs, so the data stands out more than the controls around it.
+- [PMM-16203](https://perconadev.atlassian.net/browse/PMM-16203): PMM's own pages use a new palette of warm neutral colors that matches Percona's other products. Dark mode has a charcoal background instead of blue-black, and text, links and input borders are easier to read in both modes. Grafana dashboards keep their current colors.
 
 ## ✅ Fixed issues
 

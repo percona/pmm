@@ -68,7 +68,7 @@ export function ScheduleCell({ task, isLoading = false }: ScheduleCellProps) {
         size="small"
         variant="outlined"
         data-testid="schedule-cell-unscheduled"
-        sx={{ color: 'text.disabled', borderColor: 'divider' }}
+        sx={{ color: 'text.secondary', borderColor: 'divider' }}
       />
     );
   }

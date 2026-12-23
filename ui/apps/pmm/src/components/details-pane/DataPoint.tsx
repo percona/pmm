@@ -59,7 +59,7 @@ const DataPoint: FC<Props> = ({ title, subtitle, tooltip, size, children }) => {
             variant="body2"
             fontFamily="Roboto Mono, monospace"
             fontWeight="400"
-            color="text.disabled"
+            color="text.secondary"
             ml={1}
           >
             {subtitle}

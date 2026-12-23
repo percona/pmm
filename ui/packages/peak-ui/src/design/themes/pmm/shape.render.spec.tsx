@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { type MRT_ColumnDef } from 'material-react-table';
 import Table from '../../../components/table/table';
 import pmmThemeOptions from './PmmTheme';
+import { pmmColorTokens } from './pmm-color-tokens';
 
 type Row = { name: string };
 
@@ -146,7 +147,7 @@ describe('pmm theme shapes', () => {
   });
 
   it('frames tables like cards, with a muted header and no line under the last row', () => {
-    const theme = renderInPmm(
+    renderInPmm(
       <TableContainer data-testid="frame">
         <MuiTable>
           <TableHead>
@@ -169,12 +170,9 @@ describe('pmm theme shapes', () => {
 
     expect(frame.borderTopWidth).toBe('1px');
     expect(frame.borderRadius).toBe('12px');
-    const header = getComputedStyle(screen.getByRole('columnheader'));
-    const tint = theme.palette.action.hover;
-    expect(header.backgroundColor).toBe(
-      colorOf(theme.palette.background.paper)
-    );
-    expect(header.backgroundImage).toBe(`linear-gradient(${tint}, ${tint})`);
+    expect(
+      getComputedStyle(screen.getByRole('columnheader')).backgroundColor
+    ).toBe(colorOf(pmmColorTokens.light.surfaceSubtle));
     expect(
       getComputedStyle(screen.getByText('mysql-1')).borderBottomWidth
     ).not.toBe('0px');
