@@ -4,9 +4,9 @@
             return;
         }
 
-        const search = document.querySelector(".md-search");
+        const container = document.querySelector("#docsearch");
 
-        if (!search || !search.parentNode) {
+        if (!container) {
             return;
         }
 
@@ -27,7 +27,7 @@
             }
         });
 
-        search.parentNode.insertBefore(button, search.nextSibling);
+        container.appendChild(button);
     }
 
     createAIButton();
