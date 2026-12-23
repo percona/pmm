@@ -153,6 +153,12 @@ You can start RTA from the PMM UI or from the command line:
 
     4. Run the command. The output includes the RTA agent ID. Save it, because you need it to stop RTA later.
 
+    A service can have only one RTA agent. Stopping a session from the UI disables its agent but keeps it, so the add command fails and names the existing agent. To start RTA again with that agent, start a session from the UI, or enable the agent:
+
+    ```bash
+    pmm-admin inventory change agent rta-mysql-agent <rta-agent-id> --enable
+    ```
+
 ## Find statements that need attention
 
 When something is slow or stuck, start with the live query table. It lists the statements running right now, with the longest-running ones at the top, so the most likely causes come first:
@@ -356,7 +362,7 @@ Each running session adds load to the monitored database and to PMM Server, so s
         pmm-admin inventory remove agent <rta-agent-id>
         ```
 
-    This stops RTA for that service but doesn't affect the MySQL exporter or stored QAN metrics.
+    This stops RTA for that service but doesn't affect the MySQL exporter or stored QAN metrics. To start RTA again after you removed the agent, [add it again](#start-an-rta-session).
 
 ## Known limitations
 
@@ -382,6 +388,17 @@ To fix it:
 4. Check the grants of the monitoring user: it needs `SELECT` to start a session and `PROCESS` to read lock information. If either is missing, grant it. For the full list, see [Check the service requirements](#check-the-service-requirements).
 5. Check your role: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions. If you're not an Admin, ask one to start the session.
 6. Start the session again.
+
+### A service appears twice in the sessions list
+
+If the sessions list shows a service twice, the service has two RTA agents, and both poll the database. Older versions of PMM Server accepted a second agent from the command line.
+
+To keep only one:
+{.power-number}
+
+1. In the sessions list, click **Stop** next to the service. Both sessions stop.
+2. Start the session again. PMM starts one of the agents, and the other one stays disabled.
+3. If the session now shows **Error**, PMM started the agent with the wrong credentials. Find the ID of the RTA agent that isn't disabled with `pmm-admin inventory list agents`, remove it with `pmm-admin inventory remove agent <rta-agent-id>`, and start the session again.
 
 ### No queries appear
 
