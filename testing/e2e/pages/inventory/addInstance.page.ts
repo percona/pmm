@@ -1,6 +1,6 @@
 import BasePage from '@pages/base.page';
 import { Timeouts } from '@helpers/timeouts';
-import { expect } from '@playwright/test';
+import { expect, Locator } from '@playwright/test';
 
 export type RemoteInstanceType = 'external' | 'haproxy' | 'mongodb' | 'mysql' | 'postgresql' | 'proxysql';
 
@@ -18,94 +18,76 @@ export interface RemoteInstanceFields {
 }
 
 export default class AddInstancePage extends BasePage {
-  url = 'graph/add-instance?orgId=1';
+  url = 'pmm-ui/add-instance';
   builders = {
-    discoveredInstance: (instanceId: string) =>
-      this.grafanaIframe()
-        .getByRole('row')
-        .filter({ has: this.page.getByRole('cell', { exact: true, name: instanceId }) })
-        .getByRole('button'),
-    instanceType: (instanceType: RemoteInstanceType) =>
-      this.grafanaIframe().getByTestId(`${instanceType}-instance`),
-    nodeOption: (nodeName: string) =>
-      this.grafanaIframe().getByRole('option', { exact: true, name: nodeName }),
+    discoveredInstance: (instanceId: string) => this.page.getByTestId(`start-monitoring-${instanceId}`),
+    instanceType: (instanceType: RemoteInstanceType) => this.page.getByTestId(`${instanceType}-instance`),
+    nodeOption: (nodeName: string) => this.page.getByRole('option', { exact: true, name: nodeName }),
     popUp: (message: string) =>
-      this.grafanaIframe()
-        .getByRole('status')
-        .or(this.grafanaIframe().getByRole('alert'))
-        .filter({ hasText: message }),
+      this.page.getByRole('status').or(this.page.getByRole('alert')).filter({ hasText: message }),
     radioLabel: (label: "Don't track" | 'Custom' | 'Default' | 'PG Stat Monitor' | 'PG Stat Statements') =>
-      this.grafanaIframe().getByText(label, { exact: true }),
+      this.page.getByText(label, { exact: true }),
   };
   buttons = {
-    addService: this.grafanaIframe().getByRole('button', { name: 'Add service' }),
-    azure: this.grafanaIframe().getByTestId('azure-instance'),
-    disableQueryExamples: this.grafanaIframe().getByTestId('disable_query_examples-field-label'),
-    discover: this.grafanaIframe().getByRole('button', { exact: true, name: 'Discover' }),
-    mongodbProfiler: this.grafanaIframe().getByTestId('qan_mongodb_profiler-field-label'),
-    mysql: this.grafanaIframe().getByTestId('mysql-instance'),
-    parseFromUrl: this.grafanaIframe().getByText('Parse from URL string', { exact: true }),
-    pgStatStatements: this.grafanaIframe().getByText('PG Stat Statements', { exact: true }),
-    rds: this.grafanaIframe().getByTestId('rds-instance'),
-    setManually: this.grafanaIframe().getByText('Set manually', { exact: true }),
-    skipConnectionCheck: this.grafanaIframe().getByTestId('skip_connection_check-field-label'),
-    skipTlsVerify: this.grafanaIframe().getByTestId('tls_skip_verify-field-label'),
-    useTls: this.grafanaIframe().getByTestId('tls-field-label'),
-  };
-  elements = {
-    disableCollectorsLabel: this.grafanaIframe().getByTestId(
-      /^(mysql_|postgresql_)?disable_collectors-field-label$/,
-    ),
-    nodes: this.grafanaIframe().getByTestId('nodes-selectbox'),
-    noDiscoveryResults: this.grafanaIframe().getByTestId('table-no-data'),
-    pgStatMonitor: this.grafanaIframe().getByRole('radio', { name: 'PG Stat Monitor' }),
-    rdsHeading: this.grafanaIframe().getByTestId('rds-instance').getByRole('heading'),
-    schemaState: this.grafanaIframe().getByTestId('schema-radio-state'),
-    trackingState: this.grafanaIframe().getByTestId('tracking-radio-state'),
-    unauthorized: this.grafanaIframe().getByTestId('unauthorized'),
+    accessKeyMode: this.page.getByTestId('radio-option-access_key'),
+    addService: this.page.getByTestId('add-service-submit'),
+    azure: this.page.getByTestId('azure-instance'),
+    disableQueryExamples: this.page.getByTestId('switch-input-disable-query-examples').getByRole('switch'),
+    discover: this.page.getByRole('button', { exact: true, name: 'Discover' }),
+    mongodbProfiler: this.page.getByTestId('switch-input-qan-mongodb-profiler').getByRole('switch'),
+    mysql: this.page.getByTestId('mysql-instance'),
+    parseFromUrl: this.page.getByTestId('radio-option-parsed'),
+    pgStatStatements: this.page.getByRole('radio', { exact: true, name: 'PG Stat Statements' }),
+    rds: this.page.getByTestId('rds-instance'),
+    setManually: this.page.getByTestId('radio-option-manually'),
+    skipConnectionCheck: this.page.getByTestId('switch-input-skip-connection-check'),
+    skipTlsVerify: this.page.getByTestId('switch-input-tls-skip-verify').getByRole('switch'),
+    useTls: this.page.getByTestId('switch-input-tls').getByRole('switch'),
   };
   inputs = {
-    accessKey: this.grafanaIframe().getByTestId('aws_access_key-text-input'),
-    autoDiscoveryLimit: this.grafanaIframe().getByTestId('autoDiscoveryLimit-number-input'),
-    availabilityZone: this.grafanaIframe().getByTestId('az-text-input'),
-    azureClientId: this.grafanaIframe().getByTestId('azure_client_id-text-input'),
-    azureClientSecret: this.grafanaIframe().getByTestId('azure_client_secret-password-input'),
-    azureSubscriptionId: this.grafanaIframe().getByTestId('azure_subscription_id-text-input'),
-    azureTenantId: this.grafanaIframe().getByTestId('azure_tenant_id-text-input'),
-    cluster: this.grafanaIframe().getByTestId('cluster-text-input'),
-    customLabels: this.grafanaIframe().getByTestId('custom_labels-textarea-input'),
-    database: this.grafanaIframe().getByTestId('database-text-input'),
-    disableCollectors: this.grafanaIframe().getByTestId(
-      /^(mysql_|postgresql_)?disable_collectors-text-input$/,
-    ),
-    environment: this.grafanaIframe().getByTestId('environment-text-input'),
-    host: this.grafanaIframe().getByTestId('address-text-input'),
-    maxQueryLength: this.grafanaIframe().getByTestId('maxQueryLength-text-input'),
-    metricsPath: this.grafanaIframe().getByTestId('metrics_path-text-input'),
-    password: this.grafanaIframe().getByTestId('password-password-input'),
-    port: this.grafanaIframe().getByTestId('port-text-input'),
-    region: this.grafanaIframe().getByTestId('region-text-input'),
-    replicationSet: this.grafanaIframe().getByTestId('replication_set-text-input'),
-    secretKey: this.grafanaIframe().getByTestId('aws_secret_key-password-input'),
-    serviceName: this.grafanaIframe().getByTestId('serviceName-text-input'),
-    tablestatsGroupTableLimit: this.grafanaIframe().getByTestId('tablestats_group_table_limit-number-input'),
-    tlsCa: this.grafanaIframe().getByTestId('tls_ca-textarea-input'),
-    tlsCert: this.grafanaIframe().getByTestId('tls_cert-textarea-input'),
-    tlsCertificateFilePassword: this.grafanaIframe().getByTestId(
-      'tls_certificate_file_password-password-input',
-    ),
-    tlsCertificateKey: this.grafanaIframe().getByTestId('tls_certificate_key-textarea-input'),
-    tlsKey: this.grafanaIframe().getByTestId('tls_key-textarea-input'),
-    url: this.grafanaIframe().getByTestId('url-text-input'),
-    username: this.grafanaIframe().getByTestId('username-text-input'),
+    accessKey: this.page.getByTestId('text-input-aws-access-key'),
+    autoDiscoveryLimit: this.page.getByTestId('text-input-auto-discovery-limit'),
+    availabilityZone: this.page.getByTestId('text-input-az'),
+    azureClientId: this.page.getByTestId('text-input-azure-client-id'),
+    azureClientSecret: this.page.getByTestId('text-input-azure-client-secret'),
+    azureSubscriptionId: this.page.getByTestId('text-input-azure-subscription-id'),
+    azureTenantId: this.page.getByTestId('text-input-azure-tenant-id'),
+    cluster: this.page.getByTestId('text-input-cluster'),
+    customLabels: this.page.getByTestId('text-input-custom-labels'),
+    database: this.page.getByTestId('text-input-database'),
+    disableCollectors: this.page.getByTestId('text-input-disable-collectors'),
+    environment: this.page.getByTestId('text-input-environment'),
+    host: this.page.getByTestId('text-input-address'),
+    maxQueryLength: this.page.getByTestId('text-input-max-query-length'),
+    metricsPath: this.page.getByTestId('text-input-metrics-path'),
+    password: this.page.getByTestId('text-input-password'),
+    port: this.page.getByTestId('text-input-port'),
+    region: this.page.getByTestId('text-input-region'),
+    replicationSet: this.page.getByTestId('text-input-replication-set'),
+    secretKey: this.page.getByTestId('text-input-aws-secret-key'),
+    serviceName: this.page.getByTestId('text-input-service-name'),
+    tablestatsGroupTableLimit: this.page.getByTestId('text-input-tablestats-group-table-limit'),
+    tlsCa: this.page.getByTestId('text-input-tls-ca'),
+    tlsCert: this.page.getByTestId('text-input-tls-cert'),
+    tlsCertificateFilePassword: this.page.getByTestId('text-input-tls-certificate-key-file-password'),
+    tlsCertificateKey: this.page.getByTestId('text-input-tls-certificate-key'),
+    tlsKey: this.page.getByTestId('text-input-tls-key'),
+    url: this.page.getByTestId('text-input-url'),
+    username: this.page.getByTestId('text-input-username'),
+  };
+  elements = {
+    disableCollectorsLabel: this.field(this.inputs.disableCollectors).locator('label'),
+    httpsScheme: this.page.getByTestId('radio-option-https'),
+    nodes: this.page.getByTestId('select-node-id-button'),
+    noDiscoveryResults: this.page.getByTestId('discovered-instances').getByText('No instances found'),
+    pgStatMonitor: this.page.getByRole('radio', { exact: true, name: 'PG Stat Monitor' }),
+    rdsHeading: this.page.getByTestId('rds-instance').getByRole('heading'),
+    unauthorized: this.page.getByTestId('unauthorized'),
   };
   messages = {
-    disableCollectorsError: this.grafanaIframe().getByTestId(
-      /^(mysql_|postgresql_)?disable_collectors-field-error-message$/,
-    ),
-    hostRequired: this.grafanaIframe().getByTestId('address-field-error-message'),
-    maxQueryLengthError: this.grafanaIframe().getByTestId('maxQueryLength-field-error-message'),
-    portRequired: this.grafanaIframe().getByTestId('port-field-error-message'),
+    disableCollectorsError: this.helperText(this.inputs.disableCollectors),
+    hostRequired: this.helperText(this.inputs.host).filter({ hasText: 'Required field' }),
+    maxQueryLengthError: this.helperText(this.inputs.maxQueryLength),
   };
 
   addRemoteTlsMongodb = async (
@@ -126,6 +108,7 @@ export default class AddInstancePage extends BasePage {
       this.inputs.tlsCertificateKey,
     ]);
     await this.buttons.useTls.check();
+    await this.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
     await this.inputs.tlsCa.fill(certificates.ca, { timeout: Timeouts.THIRTY_SECONDS });
     await this.inputs.tlsCertificateKey.fill(certificates.key);
     await this.configureRemoteInstance('mongodb');
@@ -163,10 +146,8 @@ export default class AddInstancePage extends BasePage {
   };
 
   configureRemoteInstance = async (instanceType: RemoteInstanceType) => {
-    await this.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
-
-    if (instanceType === 'mongodb') await this.buttons.mongodbProfiler.click();
-    if (instanceType === 'postgresql') await this.buttons.pgStatStatements.click();
+    if (instanceType === 'mongodb') await this.buttons.mongodbProfiler.check();
+    if (instanceType === 'postgresql') await this.buttons.pgStatStatements.check();
   };
 
   discoverAzure = async (credentials: {
@@ -185,6 +166,7 @@ export default class AddInstancePage extends BasePage {
 
   discoverRds = async (accessKey: string, secretKey: string) => {
     await this.buttons.rds.click({ timeout: Timeouts.THIRTY_SECONDS });
+    await this.buttons.accessKeyMode.check({ timeout: Timeouts.THIRTY_SECONDS });
     await this.inputs.accessKey.fill(accessKey, { timeout: Timeouts.THIRTY_SECONDS });
     await this.inputs.secretKey.fill(secretKey);
     await this.buttons.discover.click();
@@ -214,7 +196,10 @@ export default class AddInstancePage extends BasePage {
   ) => {
     await this.selectNode('pmm-server');
 
-    if (fields.tls) await this.buttons.useTls.check();
+    if (fields.tls) {
+      await this.buttons.useTls.check();
+      await this.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
+    }
 
     await this.fillDiscoveredInstanceFields(fields);
   };
@@ -246,6 +231,7 @@ export default class AddInstancePage extends BasePage {
 
   fillTlsCertificates = async (certificates: { ca: string; cert: string; key: string }) => {
     await this.buttons.useTls.check();
+    await this.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
     await this.inputs.tlsCa.fill(certificates.ca, { timeout: Timeouts.THIRTY_SECONDS });
     await this.inputs.tlsCert.fill(certificates.cert);
     await this.inputs.tlsKey.fill(certificates.key);
@@ -268,10 +254,9 @@ export default class AddInstancePage extends BasePage {
   };
 
   parseUrl = async (url: string) => {
-    await this.buttons.parseFromUrl.click({ timeout: Timeouts.THIRTY_SECONDS });
+    await this.buttons.parseFromUrl.check({ timeout: Timeouts.THIRTY_SECONDS });
     await this.inputs.url.fill(url, { timeout: Timeouts.THIRTY_SECONDS });
-    await this.buttons.parseFromUrl.click();
-    await this.buttons.setManually.click();
+    await this.buttons.setManually.check();
   };
 
   selectNode = async (nodeName: string) => {
@@ -285,7 +270,6 @@ export default class AddInstancePage extends BasePage {
   };
 
   verifyPgStatMonitorIsDefault = async () => {
-    await expect(this.elements.trackingState).toHaveAttribute('value', 'qan_postgresql_pgstatmonitor_agent');
     await expect(this.elements.pgStatMonitor).toBeChecked();
   };
 
@@ -313,4 +297,12 @@ export default class AddInstancePage extends BasePage {
       await expect(input).toBeHidden();
     }
   };
+
+  private field(input: Locator) {
+    return this.page.locator('.MuiFormControl-root', { has: input });
+  }
+
+  private helperText(input: Locator) {
+    return this.field(input).locator('.MuiFormHelperText-root');
+  }
 }
