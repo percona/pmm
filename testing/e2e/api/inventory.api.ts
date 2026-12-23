@@ -226,6 +226,12 @@ export default class InventoryApi {
     return exporter;
   };
 
+  getServiceNamesByEnvironment = async (environment: string): Promise<string[]> =>
+    (await this.getServices()).services
+      .filter((service) => service.environment === environment)
+      .map((service) => service.service_name)
+      .sort();
+
   getServiceNamesByRegex = async (regexString: string): Promise<string[]> =>
     (await this.getAllServiceDetailsByRegex(regexString)).map((service) => service.service_name).sort();
 

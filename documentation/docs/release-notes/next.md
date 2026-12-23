@@ -25,6 +25,7 @@ The datasets list shows each dataset's status, services and time window, and say
 
 ## 📈 Improvements
 
+- [PMM-12502](https://perconadev.atlassian.net/browse/PMM-12502): Added an **Environment** filter to the MySQL, PostgreSQL, MongoDB, PXC/Galera, ProxySQL and HAProxy dashboards that didn't have one, such as [MySQL InnoDB Details](../reference/dashboards/dashboard-mysql-innodb-details.md).
 - [PMM-13674](https://perconadev.atlassian.net/browse/PMM-13674): New Kubernetes dashboards replace the **Kubernetes (experimental)** folder. They show your Kubernetes clusters, the database clusters that run in them from any operator, Helm chart or StatefulSet (MySQL, MongoDB, PostgreSQL and Valkey), and every object that needs attention, under a new **Kubernetes** menu. PMM HA reports its own cluster automatically. To monitor a cluster from PMM Server in Docker or Podman, install the collector described in [Monitor Kubernetes](../reference/dashboards/kubernetes_monitor_operators.md). The **Kubernetes Cluster Overview** dashboard is replaced by **Kubernetes Cluster Summary**, and **Databases on Kubernetes - Summary** by **Database Clusters on Kubernetes**: update bookmarks to the old dashboards.
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 

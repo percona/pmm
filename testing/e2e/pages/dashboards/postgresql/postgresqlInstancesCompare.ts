@@ -11,4 +11,5 @@ export default class PostgresqlInstancesCompareDashboard implements DashboardInt
     { name: 'Transactions', type: 'unknown' },
   ];
   noDataMetrics: string[] = [];
+  title = 'PostgreSQL Instances Compare';
 }
