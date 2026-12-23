@@ -314,11 +314,12 @@ pmmTest(
   },
 );
 
-for (const panelName of ['Client Connections (All Host Groups)', 'PMM Upgrade'] as const) {
+for (const panelName of ['Client Connections (All Host Groups)', 'Monitored Nodes'] as const) {
   pmmTest(
     `PMM-T1070 + PMM-T449 - Verify link to instructions for enabling rendering images @nightly @dashboards | ${panelName}`,
     async ({ dashboard, page, urlHelper }) => {
-      const { url } = panelName === 'PMM Upgrade' ? dashboard.home : dashboard.mysql.proxysqlInstanceSummary;
+      const { url } =
+        panelName === 'Monitored Nodes' ? dashboard.home : dashboard.mysql.proxysqlInstanceSummary;
       const pluginLink = dashboard.elements.imageRendererPluginLink;
 
       await page.goto(urlHelper.buildUrlWithParameters(url, { from: 'now-5m', refresh: '5s', to: 'now' }));

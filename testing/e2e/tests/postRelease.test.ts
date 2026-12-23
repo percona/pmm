@@ -55,21 +55,20 @@ pmmTest(
 );
 
 pmmTest(
-  "PMM-T2201 - Verify What's new link and release notes @post-release",
-  async ({ grafanaHelper, updatesPage }) => {
+  'PMM-T2201 - Verify the update dialog release notes link @post-release',
+  async ({ grafanaHelper, page, updatesPage }) => {
     await grafanaHelper.authorize();
-    await updatesPage.openHomeForWhatsNew();
 
-    await pmmTest.step("Verify What's new link on home page", async () => {
-      await expect(updatesPage.buttons.whatsNew).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
-      await expect(updatesPage.buttons.whatsNew).toHaveAttribute(
-        'href',
-        new RegExp(`per\\.co\\.na/pmm/${expectedVersion.replaceAll('.', '\\.')}`),
-      );
+    const releaseNotesUrl = (await updatesPage.getUpdateInfo()).latest?.release_notes_url ?? '';
+
+    expect(releaseNotesUrl, 'The version service should report the release notes URL').not.toBe('');
+    await page.goto(updatesPage.homeUrl);
+    await expect(updatesPage.buttons.releaseNotes).toHaveAttribute('href', releaseNotesUrl, {
+      timeout: Timeouts.THIRTY_SECONDS,
     });
 
     await pmmTest.step('Open release notes and verify the released version', async () => {
-      const { newTab } = await updatesPage.clickReleaseNotes(updatesPage.buttons.whatsNew);
+      const { newTab } = await updatesPage.clickReleaseNotes(updatesPage.buttons.releaseNotes);
 
       await expect(newTab).toHaveURL(
         `https://docs.percona.com/percona-monitoring-and-management/3/release-notes/${expectedVersion}.html`,
