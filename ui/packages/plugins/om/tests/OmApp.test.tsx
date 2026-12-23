@@ -41,6 +41,21 @@ const openInstall = () =>
   );
 
 describe('OmApp', () => {
+  it('answers an unknown address with the not-found page', () => {
+    render(
+      <MemoryRouter initialEntries={[`${MOUNT}/no-such-page`]}>
+        <Routes>
+          <Route path={`${MOUNT}/*`} element={<OmApp />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('not-found-page')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /go to home page/i })
+    ).toHaveAttribute('href', '/graph/d/pmm-home');
+  });
+
   it('serves the install page to a reader who may act', () => {
     openInstall();
 
