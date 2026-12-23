@@ -141,6 +141,12 @@ export default class Dashboards extends BasePage {
         .getByTestId('data-testid template variable')
         .filter({ hasText: dropDownName })
         .locator('[class*="multi-value-container"], [class*="singleValue"]'),
+    // A stat panel with several series prints each title with its value in the next sibling, as plain divs.
+    statValue: (panelName: string, title: string) =>
+      this.builders
+        .panelContentByExactName(panelName)
+        .getByText(title, { exact: true })
+        .locator('xpath=following-sibling::div[1]'),
     tableCell: (panelName: string, rowIndex: number, columnIndex: number) =>
       this.builders
         .tableRows(panelName)

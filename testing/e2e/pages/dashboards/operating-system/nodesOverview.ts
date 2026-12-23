@@ -7,6 +7,7 @@ export default class NodesOverviewDashboard implements DashboardInterface {
   diskIo = {
     bandwidth: { polystat: 'Disk Bandwidth', stat: 'Top Disk Bandwidth', top5: 'Top 5 Disk Bandwidth' },
     latency: { polystat: 'Disk Latency', stat: 'Top Disk Latency', top5: 'Top 5 Disk Latency' },
+    load: { polystat: 'Disk I/O Load', stat: 'Top I/O Load' },
     operations: { stat: 'Top Disk Operations' },
   };
   metrics: GrafanaPanel[] = [

@@ -5,6 +5,11 @@ import BasePage from '@pages/base.page';
 
 export default class HomeDashboard extends BasePage implements DashboardInterface {
   url = 'graph/d/pmm-home/home-dashboard';
+  diskLatency = {
+    panels: ['Top 20 Read Latency', 'Top 20 Write Latency'],
+    // One series per node and device, "pmm-server sda", and none for LVM (dm-*) or software RAID (md*).
+    series: /^\S+ (?!dm-|md)\S+$/,
+  };
   noDataMetrics: string[] = [];
   builders = {};
   buttons = {};

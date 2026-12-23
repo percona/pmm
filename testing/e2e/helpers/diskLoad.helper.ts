@@ -12,13 +12,17 @@ export interface DiskLoadWindow {
 
 export interface CombinedIostat {
   bandwidth: number;
+  devices: string[];
   latency: number;
   maxUtilPercent: number;
+  queue: number;
   readLatency: number;
+  readLoad: number;
   readMergeRatio: number;
   readOps: number;
   readSize: number;
   writeLatency: number;
+  writeLoad: number;
   writeMergeRatio: number;
   writeOps: number;
   writeSize: number;
@@ -27,6 +31,9 @@ export interface CombinedIostat {
 // node_exporter's default --collector.diskstats.device-exclude: these never reach PMM.
 const ignoredByNodeExporter = /^(z?ram|loop|fd|(h|s|v|xv)d[a-z]|nvme\d+n\d+p)\d+$/;
 const stackedDevice = /^(dm-|md)/;
+const fioJobPrefix = 'pmm-io-';
+const lvmAndRaidName = 'pmm_disk_io';
+const raidDevice = `/dev/md/${lvmAndRaidName}`;
 const sum = (rows: IostatRow[], column: string) => rows.reduce((total, row) => total + row[column], 0);
 
 // What the dashboards add up: every device PMM collects, except LVM (dm-*) and software RAID (md*).
@@ -42,21 +49,28 @@ export const combinePhysicalDisks = (iostat: Record<string, IostatRow>): Combine
 
   return {
     bandwidth: (sum(rows, 'rkB/s') + sum(rows, 'wkB/s')) * 1_024,
+    devices,
     latency: (readTime + writeTime) / (readOps + writeOps),
     maxUtilPercent: Math.max(...rows.map((row) => row['%util'])),
+    queue: sum(rows, 'aqu-sz'),
     readLatency: readTime / readOps,
+    readLoad: readTime,
     readMergeRatio: 1 + sum(rows, 'rrqm/s') / readOps,
     readOps,
     readSize: (sum(rows, 'rkB/s') * 1_024) / readOps,
     writeLatency: writeTime / writeOps,
+    writeLoad: writeTime,
     writeMergeRatio: 1 + sum(rows, 'wrqm/s') / writeOps,
     writeOps,
     writeSize: (sum(rows, 'wkB/s') * 1_024) / writeOps,
   };
 };
 
+export const deviceBandwidth = (iostat: Record<string, IostatRow>, device: string) =>
+  iostat[device]['rkB/s'] + iostat[device]['wkB/s'];
+
 export default class DiskLoadHelper {
-  readonly workDirs = { twoDisks: '/var/tmp/pmm-io-two-disks' };
+  readonly workDirs = { lvmAndRaid: '/var/tmp/pmm-io-lvm-raid', twoDisks: '/var/tmp/pmm-io-two-disks' };
 
   constructor(private readonly cliHelper: CliHelper) {}
 
@@ -74,6 +88,31 @@ export default class DiskLoadHelper {
       .assertSuccess();
 
     return this.cliHelper.execSilent(`cat ${workDir}/nbd`).assertSuccess().stdout.trim();
+  };
+
+  // An LVM volume striped over two loop disks and a RAID 0 array over two more, backed by files in workDir.
+  createLvmAndRaid = (workDir: string) => {
+    this.makeWorkDir(workDir);
+
+    const loops = [1, 2, 3, 4].map((index) =>
+      this.cliHelper
+        .execute(
+          `truncate -s 512M ${workDir}/pv${index}.img && sudo losetup --find --show --direct-io=on ${workDir}/pv${index}.img`,
+        )
+        .assertSuccess()
+        .stdout.trim(),
+    );
+
+    this.cliHelper
+      .execute(
+        `sudo pvcreate -y ${loops[0]} ${loops[1]} && sudo vgcreate ${lvmAndRaidName} ${loops[0]} ${loops[1]} && sudo lvcreate -y -i2 -I64k -l 100%FREE -n lv ${lvmAndRaidName}`,
+      )
+      .assertSuccess();
+    this.cliHelper
+      .execute(`sudo mdadm --create ${raidDevice} --run --level=0 --raid-devices=2 ${loops[2]} ${loops[3]}`)
+      .assertSuccess();
+
+    return { lv: `/dev/${lvmAndRaidName}/lv`, md: raidDevice };
   };
 
   // Safe when nothing was attached.
@@ -94,9 +133,22 @@ export default class DiskLoadHelper {
   installTools = () =>
     this.cliHelper
       .execute(
-        'for tool in fio iostat qemu-nbd; do command -v $tool >/dev/null || missing=1; done; [ -z "$missing" ] || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq fio sysstat qemu-utils; }',
+        'for tool in fio iostat lvcreate mdadm qemu-nbd; do command -v $tool >/dev/null || missing=1; done; [ -z "$missing" ] || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq fio sysstat lvm2 mdadm qemu-utils; }',
       )
       .assertSuccess();
+
+  // Kernel names of a device and of the devices it is built on: dm-0 with loop0 and loop1 for /dev/vg/lv.
+  kernelNames = (devicePath: string) => {
+    const name = this.cliHelper
+      .execSilent(`basename "$(readlink -f ${devicePath})"`)
+      .assertSuccess()
+      .stdout.trim();
+
+    return {
+      members: this.cliHelper.execSilent(`ls /sys/block/${name}/slaves`).assertSuccess().getStdOutLines(),
+      name,
+    };
+  };
 
   // Returns running, done, or why the load failed. The bracket keeps pgrep from matching the shell that runs it.
   loadStatus = (workDir: string) =>
@@ -105,6 +157,11 @@ export default class DiskLoadHelper {
         `if pgrep -f '[b]ash ${workDir}/load.sh' >/dev/null; then echo running; elif [ -f ${workDir}/done ]; then echo done; elif [ -f ${workDir}/failed ]; then cat ${workDir}/failed; else echo "load.sh stopped: $(tail -3 ${workDir}/load.log)"; fi`,
       )
       .stdout.trim();
+
+  lvmAndRaidLoad = (lv: string, md: string) => ({
+    lv: `--filename=${lv} --direct=1 --rw=randrw --bs=16k --iodepth=8`,
+    md: `--filename=${md} --direct=1 --rw=randrw --bs=64k --iodepth=8`,
+  });
 
   makeWorkDir = (workDir: string) =>
     this.cliHelper.execute(`sudo mkdir -p ${workDir} && sudo chmod 777 ${workDir}`).assertSuccess();
@@ -132,6 +189,24 @@ export default class DiskLoadHelper {
     };
   };
 
+  // Safe when nothing was created: every step skips what is not there, and fails when it cannot remove what is
+  // or cannot tell whether it is there. vgs --select and losetup -j exit 0 with no output when nothing matches.
+  removeLvmAndRaid = (workDir: string) => {
+    const loopsOf = (img: string) => `loops=$(losetup -nO NAME -j "${img}") || exit 1`;
+
+    this.cliHelper.execute(`[ ! -e ${raidDevice} ] || sudo mdadm --stop ${raidDevice}`).assertSuccess();
+    this.cliHelper
+      .execute(
+        `vg=$(sudo vgs --noheadings -o vg_name --select vg_name=${lvmAndRaidName}) || exit 1; [ -z "$vg" ] || sudo vgremove -y ${lvmAndRaidName}`,
+      )
+      .assertSuccess();
+    this.cliHelper
+      .execute(
+        `sudo udevadm settle || exit 1; for img in ${workDir}/pv*.img; do [ -e "$img" ] || continue; ${loopsOf('$img')}; for loop in $loops; do sudo wipefs -aq "$loop" && sudo losetup -d "$loop" || exit 1; done; done; sudo udevadm settle || exit 1; for img in ${workDir}/pv*.img; do [ -e "$img" ] || continue; ${loopsOf('$img')}; [ -z "$loops" ] || { echo "$img is still attached to $loops"; exit 1; }; done`,
+      )
+      .assertSuccess();
+  };
+
   removeWorkDirs = (...workDirs: string[]) => {
     for (const workDir of workDirs) this.cliHelper.execute(`sudo rm -rf ${workDir}`).assertSuccess();
   };
@@ -150,7 +225,7 @@ export default class DiskLoadHelper {
       'date +%s > fio_start',
       ...Object.entries(fioJobs).map(
         ([name, args]) =>
-          `fio --name=pmm-io-${name} ${args} --ioengine=libaio --time_based --runtime=600 --output=fio-${name}.txt & pid_${name}=$!`,
+          `fio --name=${fioJobPrefix}${name} ${args} --ioengine=libaio --time_based --runtime=600 --output=fio-${name}.txt & pid_${name}=$!`,
       ),
       'while [ $(( $(date +%s) % 300 )) -ne 0 ]; do sleep 0.2; done',
       'iostat -dxyt 300 1 > iostat.txt || fail "iostat exited $?"',
@@ -178,6 +253,7 @@ export default class DiskLoadHelper {
       .assertSuccess();
   };
 
+  // Different read and write load on each disk, as PMM-T2944 and PMM-T2945 give it, over 2 GiB of each.
   // The prepare step writes both first, so disk B's backing file holds data instead of holes.
   twoDiskLoad = (fileA: string, fileB: string) => ({
     jobs: {

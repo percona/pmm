@@ -4,7 +4,7 @@ import { Timeouts } from '@helpers/timeouts';
 import CliHelper from '@helpers/cli.helper';
 import DockerHelper from '@helpers/docker.helper';
 import { ServiceType } from '@interfaces/inventory';
-import { combinePhysicalDisks, DiskLoadWindow } from '@helpers/diskLoad.helper';
+import { combinePhysicalDisks, deviceBandwidth, DiskLoadWindow } from '@helpers/diskLoad.helper';
 import { getServerVersion, serverVersionBelow } from '@helpers/version.helper';
 import { minPmmVersion } from '@helpers/versionGates';
 
@@ -835,6 +835,249 @@ pmmTest.describe('Disk I/O panels on a node with two disks', () => {
         iostat.readOps + iostat.writeOps,
         `${diskIo.operations.stat}: reads plus writes of both disks`,
       );
+    },
+  );
+
+  pmmTest(
+    'PMM-T2947 - Verify MongoDB and PostgreSQL summary disk panels on a host with two disks @pmm-psmdb-sharding-integration',
+    async ({ api, dashboard, page, urlHelper }) => {
+      const { replSetSummary, routerSummary } = dashboard.mongo;
+      const { diskLatency, url: postgresqlUrl } = dashboard.postgresql.postgresqlInstanceSummary;
+      const iostat = combinePhysicalDisks(load.iostat);
+      const replSetName = 'rs1';
+      const memberNodes = (await api.inventoryApi.getAllServiceDetailsByRegex(`^${replSetName}\\d+_`)).map(
+        (member) => member.node_name,
+      );
+      const mongos = await api.inventoryApi.getServiceDetailsByRegex('^mongos_');
+      const mongodbSummaries = [
+        {
+          name: 'MongoDB ReplSet Summary',
+          nodeNames: memberNodes,
+          summary: replSetSummary,
+          url: urlHelper.buildUrlWithParameters(replSetSummary.url, {
+            ...load.range,
+            cluster: mongos.cluster,
+            replSetName,
+          }),
+        },
+        {
+          name: 'MongoDB Router Summary',
+          nodeNames: [mongos.node_name, memberNodes[0]],
+          summary: routerSummary,
+          url: urlHelper.buildUrlWithParameters(routerSummary.url, {
+            ...load.range,
+            cluster: mongos.cluster,
+            nodeName: [mongos.node_name, memberNodes[0]],
+          }),
+        },
+      ];
+
+      expect(memberNodes, `${replSetName} members`).toHaveLength(3);
+
+      for (const { name, nodeNames, summary, url } of mongodbSummaries) {
+        const { iops, read, utilization, write } = summary.diskIo;
+        const gauges = dashboard.builders.panelContentByExactName(utilization);
+
+        await pmmTest.step(`Open ${name} at the end of the iostat window`, async () => {
+          await page.goto(url);
+          await dashboard.loadAllPanels();
+        });
+
+        await expect(gauges, `one ${utilization} gauge per node`).toHaveCount(nodeNames.length);
+
+        for (const gauge of await gauges.all()) {
+          await dashboard.verifyDiskUtilization(gauge, iostat.maxUtilPercent, `${name} ${utilization}`);
+        }
+
+        for (const nodeName of nodeNames) {
+          await dashboard.verifyReadingNear(
+            dashboard.builders.statValue(iops, read(nodeName)),
+            iostat.readOps,
+            `${name} ${iops} ${read(nodeName)}`,
+          );
+          await dashboard.verifyReadingNear(
+            dashboard.builders.statValue(iops, write(nodeName)),
+            iostat.writeOps,
+            `${name} ${iops} ${write(nodeName)}`,
+          );
+        }
+      }
+
+      await pmmTest.step('Open PostgreSQL Instance Summary at the end of the iostat window', async () => {
+        await page.goto(
+          urlHelper.buildUrlWithParameters(postgresqlUrl, {
+            ...load.range,
+            serviceName: 'pmm-server-postgresql',
+          }),
+        );
+        await dashboard.loadAllPanels();
+      });
+
+      await dashboard.verifyReadingNear(
+        dashboard.builders.legendValue(diskLatency.name, diskLatency.read, 'Max'),
+        iostat.readLatency,
+        `${diskLatency.name} ${diskLatency.read}`,
+      );
+      await dashboard.verifyReadingNear(
+        dashboard.builders.legendValue(diskLatency.name, diskLatency.write, 'Max'),
+        iostat.writeLatency,
+        `${diskLatency.name} ${diskLatency.write}`,
+      );
+    },
+  );
+});
+
+pmmTest.describe('Disk I/O panels on a node with LVM and software RAID', () => {
+  pmmTest.describe.configure({ mode: 'serial', retries: 0, timeout: Timeouts.THIRTY_MINUTES });
+
+  let disk: string;
+  let load: DiskLoadWindow;
+  let nodeName: string;
+  let stacked: { members: string[]; name: string }[];
+  let setupStarted = false;
+
+  pmmTest.beforeAll(async ({ api, diskLoadHelper }) => {
+    const { lvmAndRaid } = diskLoadHelper.workDirs;
+    const minVersion = minPmmVersion['PMM-T2946'];
+
+    pmmTest.setTimeout(Timeouts.THIRTY_MINUTES);
+    // eslint-disable-next-line playwright/no-skipped-test -- the versionGate fixture skips only after this hook's 10-minute load.
+    pmmTest.skip(
+      serverVersionBelow(await getServerVersion(api.serverApi), minVersion),
+      `Requires PMM Server ${minVersion}+`,
+    );
+    nodeName = await api.haApi.getPmmServerNodeName();
+    setupStarted = true;
+    diskLoadHelper.installTools();
+
+    const { lv, md } = diskLoadHelper.createLvmAndRaid(lvmAndRaid);
+
+    disk = diskLoadHelper.diskOf(lvmAndRaid);
+    stacked = [diskLoadHelper.kernelNames(lv), diskLoadHelper.kernelNames(md)];
+    diskLoadHelper.startAlignedLoad(lvmAndRaid, diskLoadHelper.lvmAndRaidLoad(lv, md));
+    await expect
+      .poll(() => diskLoadHelper.loadStatus(lvmAndRaid), {
+        intervals: [Timeouts.THIRTY_SECONDS],
+        message: 'fio and iostat on the LVM volume and the RAID array end',
+        timeout: Timeouts.TWENTY_MINUTES,
+      })
+      .not.toBe('running');
+    expect(
+      diskLoadHelper.loadStatus(lvmAndRaid),
+      'every fio job on the LVM volume and the RAID array exits 0',
+    ).toBe('done');
+    load = diskLoadHelper.readLoadWindow(lvmAndRaid);
+  });
+
+  pmmTest.afterAll(async ({ diskLoadHelper }) => {
+    if (!setupStarted) return;
+
+    diskLoadHelper.stopLoad();
+    diskLoadHelper.removeLvmAndRaid(diskLoadHelper.workDirs.lvmAndRaid);
+    diskLoadHelper.removeWorkDirs(diskLoadHelper.workDirs.lvmAndRaid);
+  });
+
+  pmmTest(
+    "PMM-T2946 - Verify node disk panels don't count LVM and software RAID I/O twice @os-dashboards",
+    async ({ dashboard, page, urlHelper }) => {
+      const { diskIo: overview } = dashboard.os.nodesOverview;
+      const { diskIo: summary } = dashboard.os.nodeSummary;
+      const iostat = combinePhysicalDisks(load.iostat);
+
+      await pmmTest.step(
+        'Verify iostat shows the LVM volume, the RAID array and the disks under them with similar I/O',
+        async () => {
+          for (const { members, name } of stacked) {
+            const memberBandwidth = members.reduce(
+              (total, member) => total + deviceBandwidth(load.iostat, member),
+              0,
+            );
+
+            expect(deviceBandwidth(load.iostat, name), `${name} bandwidth`).toBeGreaterThan(0);
+            expect(
+              Math.abs(memberBandwidth - deviceBandwidth(load.iostat, name)) /
+                deviceBandwidth(load.iostat, name),
+              `${name} vs ${members.join(' + ')} bandwidth`,
+            ).toBeLessThanOrEqual(0.05);
+          }
+
+          expect(iostat.devices, 'physical disks PMM collects').toContain(disk);
+        },
+      );
+
+      await pmmTest.step('Open Nodes Overview at the end of the iostat window', async () => {
+        await page.goto(
+          urlHelper.buildUrlWithParameters(dashboard.os.nodesOverview.url, { ...load.range, nodeName }),
+        );
+        await dashboard.loadAllPanels();
+      });
+
+      await dashboard.verifyReadingNear(
+        dashboard.builders.panelContentByExactName(overview.bandwidth.stat),
+        iostat.bandwidth,
+        `${overview.bandwidth.stat} of the physical disks`,
+      );
+      await dashboard.verifyReadingNear(
+        dashboard.builders.panelContentByExactName(overview.operations.stat),
+        iostat.readOps + iostat.writeOps,
+        `${overview.operations.stat} of the physical disks`,
+      );
+      await dashboard.verifyReadingNear(
+        dashboard.builders.panelContentByExactName(overview.load.stat),
+        iostat.queue,
+        `${overview.load.stat} of the physical disks`,
+      );
+      await dashboard.verifyReadingNear(
+        dashboard.builders.polystatValue(overview.load.polystat, nodeName),
+        iostat.queue,
+        `${overview.load.polystat} of the physical disks`,
+      );
+
+      await pmmTest.step('Open Node Summary at the end of the iostat window', async () => {
+        await page.goto(
+          urlHelper.buildUrlWithParameters(dashboard.os.nodeSummary.url, { ...load.range, nodeName }),
+        );
+        await dashboard.loadAllPanels();
+      });
+
+      for (const [series, expected] of [
+        [summary.load.read, iostat.readLoad],
+        [summary.load.write, iostat.writeLoad],
+        [summary.load.total, iostat.queue],
+      ] as const) {
+        await dashboard.verifyReadingNear(
+          dashboard.builders.legendValue(summary.load.name, series, 'Mean'),
+          expected,
+          `${summary.load.name} ${series} of the physical disks`,
+        );
+      }
+
+      for (const [series, expected] of [
+        [summary.latency.read, iostat.readLatency],
+        [summary.latency.write, iostat.writeLatency],
+      ] as const) {
+        await dashboard.verifyReadingNear(
+          dashboard.builders.legendValue(summary.latency.name, series, 'Mean'),
+          expected,
+          `${summary.latency.name} ${series} of the physical disks`,
+        );
+      }
+
+      await pmmTest.step('Open Home at the end of the iostat window', async () => {
+        await page.goto(urlHelper.buildUrlWithParameters(dashboard.home.url, { ...load.range, nodeName }));
+        await dashboard.loadAllPanels();
+      });
+
+      for (const panelName of dashboard.home.diskLatency.panels) {
+        await expect(dashboard.builders.legendSeries(panelName, `${nodeName} ${disk}`)).toBeVisible();
+
+        for (const series of await dashboard.builders.legendEntries(panelName).allInnerTexts()) {
+          expect(
+            series.trim(),
+            `${panelName} series is labelled with node and device, not dm-* or md*`,
+          ).toMatch(dashboard.home.diskLatency.series);
+        }
+      }
     },
   );
 });

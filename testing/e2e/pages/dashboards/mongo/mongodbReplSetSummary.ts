@@ -3,6 +3,12 @@ import { GrafanaPanel } from '@interfaces/grafanaPanel';
 
 export default class MongodbReplSetSummary implements DashboardInterface {
   url = 'graph/d/mongodb-replicaset-summary/mongodb-replset-summary';
+  diskIo = {
+    iops: 'Disk IOPS',
+    read: (nodeName: string) => `${nodeName} Read`,
+    utilization: 'Disk IO Utilization',
+    write: (nodeName: string) => `${nodeName} Write`,
+  };
   name = 'MongoDB ReplSet Summary';
   noDataMetrics: string[] = [];
   serviceRowPattern = /^Overview - /;

@@ -4,9 +4,10 @@ interface BuildUrlParameters {
   database?: string;
   schema?: string;
   environment?: string;
-  nodeName?: string;
+  nodeName?: string | string[];
   serviceName?: string | string[];
   replicationSet?: string;
+  replSetName?: string;
   refresh?: string;
   from?: string;
   to?: string;
@@ -41,6 +42,9 @@ export default class UrlHelper {
           break;
         case 'replicationSet':
           queryParams['var-replication_set'] = parameters[key];
+          break;
+        case 'replSetName':
+          queryParams['var-rs_nm'] = parameters[key];
           break;
         case 'refresh':
           queryParams['refresh'] = parameters[key];
