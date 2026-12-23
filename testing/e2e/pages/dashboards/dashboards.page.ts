@@ -972,6 +972,48 @@ export default class Dashboards extends BasePage {
       .toEqual([...expectedTitles].sort());
   };
 
+  // The dashboard opens on the first service; each later one is picked in Service Name, with no refresh.
+  verifyServiceSummaryFollowsSelection = async (
+    url: string,
+    services: { report: (RegExp | string)[]; service: GetService }[],
+  ) => {
+    const [first, ...picked] = services;
+
+    await pmmTest.step(
+      `Open the dashboard for ${first.service.service_name} and expand Service Summary`,
+      async () => {
+        expect(
+          await this.openServiceSummary(
+            new UrlHelper().buildUrlWithParameters(url, { serviceName: first.service.service_name }),
+            first.service.service_id,
+          ),
+          `${apiEndpoints.actions.startServiceAction} status`,
+        ).toEqual(200);
+        await expect(this.builders.selectedVariableValues('Service Name')).toHaveText(
+          first.service.service_name,
+        );
+
+        for (const line of first.report) {
+          await expect(this.elements.summaryFingerprint).toContainText(line, {
+            timeout: Timeouts.TWO_MINUTES,
+          });
+        }
+      },
+    );
+
+    for (const { report, service } of picked) {
+      await pmmTest.step(`Select ${service.service_name} in Service Name`, async () => {
+        await this.selectVariableValue('Service Name', service.service_name);
+
+        for (const line of report) {
+          await expect(this.elements.summaryFingerprint).toContainText(line, {
+            timeout: Timeouts.TWO_MINUTES,
+          });
+        }
+      });
+    }
+  };
+
   verifySlowQueriesPanel = async (timeFrame: string) => {
     await this.waitForDashboardToLoad();
     await this.elements.refreshButton.click();

@@ -2,6 +2,7 @@ import { expect, Page, Locator } from '@playwright/test';
 import { Timeouts } from '@helpers/timeouts';
 import SnackbarComponent from '@components/snackbar.component';
 import apiEndpoints from '@helpers/apiEndpoints';
+import { escapeRegExp } from '@helpers/regex.helper';
 
 export type DropdownName =
   | 'Service Name'
@@ -125,7 +126,7 @@ export default abstract class BasePage {
 
     const valueToSelect = dropDownValue
       ? options.filter({
-          hasText: new RegExp(`^${dropDownValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+          hasText: new RegExp(`^${escapeRegExp(dropDownValue)}$`, 'i'),
         })
       : options.filter({
           hasText: /^(?!All$).+/i,

@@ -1,6 +1,7 @@
 import DashboardInterface from '@interfaces/dashboard';
 import { GrafanaPanel } from '@interfaces/grafanaPanel';
 import { GetService } from '@interfaces/inventory';
+import { ptSummaryHostname } from '@helpers/regex.helper';
 
 export default class NodeSummaryDashboard implements DashboardInterface {
   url = 'graph/d/node-instance-summary/node-summary';
@@ -65,6 +66,7 @@ export default class NodeSummaryDashboard implements DashboardInterface {
     >,
     panelName: 'Service Types',
   };
+  systemSummaryHostname = ptSummaryHostname;
   systemSummaryReport = {
     heading: '# Percona Toolkit System Summary Report',
     hostname: (nodeName: string) => new RegExp(`Hostname \\| ${nodeName}\\b`),
@@ -94,7 +96,4 @@ export default class NodeSummaryDashboard implements DashboardInterface {
       .map(([Type, amount]) => ({ Amount: String(amount), Type }))
       .sort((a, b) => a.Type.localeCompare(b.Type));
   };
-
-  systemSummaryHostname = (hostname: string) =>
-    new RegExp(`^\\s*Hostname \\| ${hostname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm');
 }
