@@ -26,6 +26,7 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
+- [PMM-15911](https://perconadev.atlassian.net/browse/PMM-15911): PMM Server now connects to PMM Extensions with a token of its own. PMM Extensions accepts it only on the requests that PMM Server makes for Operations for MongoDB. Before you upgrade, check [Breaking changes](#breaking-changes).
 
 ## ✅ Fixed issues
 
@@ -34,6 +35,19 @@ The datasets list shows each dataset's status, services and time window, and say
 - [PMM-15929](https://perconadev.atlassian.net/browse/PMM-15929): Fixed an issue where [**Query Analytics > Real-Time**](../use/qan/QAN-realtime-analytics.md) stayed paused after you closed a query's details, if you had moved to another query with the arrow keys while they were open. Closing the details now resumes auto-refresh if it was running when you opened them. Pressing Escape with no details open no longer resumes a stream you paused.
 
 ## 🔶 Known issues
+
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+Check these changes before you upgrade.
+
+=== "Before you upgrade"
+
+    Do these first, so that Operations for MongoDB works after the upgrade:
+
+    - **PMM Extensions:** upgrade PMM Server and PMM Extensions together. If you upgrade only one of them, installs don't progress.
+    - **PMM Extensions token:** this applies if you set `PMM_EXTENSIONS_TOKEN` on `pmm-server`, as in the [manual connection of PMM 3.10.0](3.10.0.md#operations-for-mongodb-needs-a-manual-connection-to-pmm-extensions-pmm-15772). When you upgrade, rename `EXTENSIONS_INTERNAL_TOKEN` to `EXTENSIONS_PMM_SERVER_TOKEN` on `pmm-extensions`. Then recreate the `pmm-extensions` container. Rename the variable rather than copy it. PMM Extensions doesn't start when the two variables hold the same value. Until you rename it, installs don't progress. If Operations for MongoDB is off, you can't turn it on. The error says that PMM Extensions refused PMM's request.
+
+    If you turn off Operations for MongoDB before you do these, PMM Extensions keeps scanning your hosts. After you do them, PMM Server stops the scans by itself.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 

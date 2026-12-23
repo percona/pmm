@@ -218,7 +218,7 @@ func extensionsStatusError(resp *http.Response, token string, callers bool) erro
 		return status.Error(codes.InvalidArgument, detail)
 	case http.StatusServiceUnavailable:
 		return status.Error(codes.Unavailable, detail)
-	// A caller's own 401 or 403 passes through; a rejected shared token is PMM's own fault,
+	// A caller's own 401 or 403 passes through; a rejection of PMM's own token is PMM's fault,
 	// so it must not tell the browser to sign in again.
 	case http.StatusUnauthorized:
 		if callers {
@@ -227,7 +227,7 @@ func extensionsStatusError(resp *http.Response, token string, callers bool) erro
 		if token == "" {
 			return status.Errorf(codes.Internal, "PMM has no token for PMM Extensions, set PMM_EXTENSIONS_TOKEN (%s: %s)", resp.Status, detail)
 		}
-		return status.Errorf(codes.Internal, "PMM's token does not match EXTENSIONS_INTERNAL_TOKEN on PMM Extensions (%s: %s)", resp.Status, detail)
+		return status.Errorf(codes.Internal, "PMM's token does not match EXTENSIONS_PMM_SERVER_TOKEN on PMM Extensions (%s: %s)", resp.Status, detail)
 	case http.StatusForbidden:
 		if callers {
 			return status.Error(codes.PermissionDenied, detail)
