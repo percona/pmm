@@ -536,7 +536,7 @@ func TestTopQueriesGroupBy(t *testing.T) {
 	args := map[string]any{"service_name": serviceName, "period_from": "now-12h", "group_by": "username", "columns": []string{"rows_examined"}, "limit": 1}
 	text, isError := callText(t, session, "pmm_top_queries", args)
 	require.False(t, isError, text)
-	assert.Regexp(t, `^Rows 1-1 of \d+ \(group_by=username, order_by=load\):`, text)
+	assert.Regexp(t, `^Rows 1-1 of \d+ \(group_by=username, order_by=load, highest first\):`, text)
 	assert.Contains(t, text, "rows_examined_avg=")
 	assert.NotContains(t, text, "\n   ", "no fingerprint line unless group_by=queryid")
 

@@ -78,7 +78,7 @@ type topQueriesInput struct {
 	GroupBy     string              `json:"group_by,omitempty" jsonschema:"Row dimension, default queryid; the tool description lists the others"`
 	Labels      map[string][]string `json:"labels,omitempty" jsonschema:"Filters: a label or dimension name mapped to the values to keep, such as username: [app]"`
 	Columns     []string            `json:"columns,omitempty" jsonschema:"Up to 10 more QAN metrics per row; pmm_catalog (kind qan_columns) lists the names"`
-	OrderBy     string              `json:"order_by,omitempty" jsonschema:"load (default), total_query_time, avg_query_time, count or [+]column from pmm_catalog (+ asc)"`
+	OrderBy     string              `json:"order_by,omitempty" jsonschema:"load (default), total_query_time, avg_query_time, count or a column from pmm_catalog, all highest first. Put + before a column only to see the lowest first"` //nolint:lll
 	Offset      int                 `json:"offset,omitempty" jsonschema:"Rows to skip, for paging (default 0)"`
 	Limit       int                 `json:"limit,omitempty" jsonschema:"Number of rows, 1-100 (default 10)"`
 	Search      string              `json:"search,omitempty" jsonschema:"Rows whose queryid, fingerprint or group_by value has this literal text; 200 characters max"`
@@ -94,13 +94,14 @@ type queryDetailInput struct {
 
 // topQueriesResult is the result of pmm_top_queries.
 type topQueriesResult struct {
-	Rows    []queryRow `json:"rows" jsonschema:"Report rows on this page, in rank order."`
-	Page    page       `json:"page" jsonschema:"Paging of the report, which QAN pages; with raw SQL off, this tool pages a search's rows."`
-	GroupBy string     `json:"group_by" jsonschema:"Dimension the rows are grouped by."`
-	OrderBy string     `json:"order_by" jsonschema:"Ranking, as the request gave it."`
-	Window  window     `json:"window" jsonschema:"Time window of the report."`
-	PMMURL  string     `json:"pmm_url" jsonschema:"Link to this workload in PMM Query Analytics."`
-	Note    string     `json:"note,omitempty" jsonschema:"Set when a search read only the first rows of the report, or a service in the filter is unknown or unchecked."`
+	Rows      []queryRow `json:"rows" jsonschema:"Report rows on this page, in rank order."`
+	Page      page       `json:"page" jsonschema:"Paging of the report, which QAN pages; with raw SQL off, this tool pages a search's rows."`
+	GroupBy   string     `json:"group_by" jsonschema:"Dimension the rows are grouped by."`
+	OrderBy   string     `json:"order_by" jsonschema:"Ranking, as the request gave it."`
+	RankOrder string     `json:"rank_order" jsonschema:"Which values the rows start with: highest first, or lowest first when order_by has a +."`
+	Window    window     `json:"window" jsonschema:"Time window of the report."`
+	PMMURL    string     `json:"pmm_url" jsonschema:"Link to this workload in PMM Query Analytics."`
+	Note      string     `json:"note,omitempty" jsonschema:"Set when a search read only the first rows of the report, or a filtered service is unknown or unchecked."`
 }
 
 // queryRow is one row of a pmm_top_queries report.
@@ -139,8 +140,9 @@ func (r topQueriesResult) render() string {
 		for _, row := range r.Rows {
 			lines = append(lines, r.renderRow(row))
 		}
-		text = fmt.Sprintf("Rows %d-%d of %d (group_by=%s, order_by=%s):\n%s\n\n%s",
-			r.Page.Offset+1, r.Page.Offset+len(r.Rows), r.Page.Total, r.GroupBy, r.OrderBy, windowLine(r.Window), strings.Join(lines, "\n"))
+		text = fmt.Sprintf("Rows %d-%d of %d (group_by=%s, order_by=%s, %s):\n%s\n\n%s",
+			r.Page.Offset+1, r.Page.Offset+len(r.Rows), r.Page.Total, r.GroupBy, r.OrderBy, r.RankOrder,
+			windowLine(r.Window), strings.Join(lines, "\n"))
 		text += "\n\n" + workload
 		if m := r.Page.marker(); m != "" {
 			text += "\n" + m
@@ -181,8 +183,8 @@ func (s *Service) registerQANTools(server *mcp.Server) {
 		Description: "Rank queries, or another QAN dimension (group_by: service_name, database, schema, username, client_host, " +
 			"application_name, cmd_type), over a time window, from PMM Query Analytics (QAN). order_by load and total_query_time " +
 			"rank by total time, avg_query_time by the slowest calls, count by frequency, and a column by its value, all highest " +
-			"first (+column, such as +rows_sent, for lowest first): ranked by the total, or by the per-call average for time metrics, as " +
-			"QAN does, and printed as both. " +
+			"first: ranked by the total, or by the per-call average for time metrics, as QAN does, and printed as both. A + before the " +
+			"column ranks the lowest first instead; rank_order says which one the rows have. " +
 			"Rows carry load, calls and timing plus the requested columns; queryid rows (the default) also carry " +
 			"the fingerprint, and the queryid goes to pmm_query_detail or pmm_get_explain. Page with offset. The " +
 			"names that columns and order_by take are listed by pmm_catalog with kind qan_columns.",
@@ -293,13 +295,14 @@ func (s *Service) topQueries(ctx context.Context, req *mcp.CallToolRequest, in t
 	}
 
 	return topQueriesResult{
-		Rows:    rows,
-		Page:    page{Total: total, Offset: q.offset, Limit: int(q.body.Limit), Truncated: q.offset+len(rows) < total},
-		GroupBy: q.groupBy,
-		OrderBy: q.orderBy,
-		Window:  w,
-		PMMURL:  qanOverviewURL(s.publicBaseURL(ctx, req.Extra.Header), serviceName, from, to),
-		Note:    strings.TrimSpace(note + " " + serviceNote),
+		Rows:      rows,
+		Page:      page{Total: total, Offset: q.offset, Limit: int(q.body.Limit), Truncated: q.offset+len(rows) < total},
+		GroupBy:   q.groupBy,
+		OrderBy:   q.orderBy,
+		RankOrder: rankOrder(q.orderBy),
+		Window:    w,
+		PMMURL:    qanOverviewURL(s.publicBaseURL(ctx, req.Extra.Header), serviceName, from, to),
+		Note:      strings.TrimSpace(note + " " + serviceNote),
 	}, nil
 }
 
@@ -458,6 +461,14 @@ func orderByColumn(orderBy string) string {
 		return name
 	}
 	return strings.TrimPrefix(orderBy, "-")
+}
+
+// rankOrder says which end of the ranking an order_by that parseOrderBy takes lists first.
+func rankOrder(orderBy string) string {
+	if strings.HasPrefix(orderBy, "+") {
+		return "lowest first"
+	}
+	return "highest first"
 }
 
 // parseOrderBy maps order_by to qan-api2's order_by and main metric: one of the

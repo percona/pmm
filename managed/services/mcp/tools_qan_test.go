@@ -295,7 +295,7 @@ func TestTopQueriesTool(t *testing.T) {
 	text, isError := callText(t, session, "pmm_top_queries", map[string]any{"service_name": "shop-mysql", "period_from": "now-1h"})
 	assert.False(t, isError)
 	assert.Equal(t, strings.Join([]string{
-		"Rows 1-2 of 2 (group_by=queryid, order_by=load):",
+		"Rows 1-2 of 2 (group_by=queryid, order_by=load, highest first):",
 		"Window: 2026-09-14T11:00:00Z – 2026-09-14T12:00:00Z",
 		"",
 		"1. [QID-AAA] load=0.42 calls=1200 total=88.5s avg=0.073s",
@@ -406,10 +406,11 @@ func TestTopQueriesTool(t *testing.T) {
 					Load: 0.18, Calls: 197, QueryTimeTotal: 40, QueryTimeAvg: 40.0 / 197, QueryRef: ref("QID-BBB"),
 				},
 			},
-			Page:    page{Total: 2, Offset: 0, Limit: 10},
-			GroupBy: "queryid",
-			OrderBy: "load",
-			Window:  window{From: from, To: testNow},
+			Page:      page{Total: 2, Offset: 0, Limit: 10},
+			GroupBy:   "queryid",
+			OrderBy:   "load",
+			RankOrder: "highest first",
+			Window:    window{From: from, To: testNow},
 			PMMURL: "https://pmm.example.com/graph/d/pmm-qan/pmm-query-analytics?" +
 				"from=" + ms(from) + "&to=" + ms(testNow) + "&var-service_name=shop-mysql",
 		}, got)
@@ -495,7 +496,7 @@ func TestTopQueriesTool(t *testing.T) {
 
 		text := textOf(t, res)
 		assert.Contains(t, text, "11. [app] load=0.4 calls=700 total=120s avg=0.171s rows_examined_avg=100 rows_examined=70000 full_scan=12\n")
-		assert.True(t, strings.HasPrefix(text, "Rows 11-12 of 14 (group_by=username, order_by=-rows_examined):\n"), text)
+		assert.True(t, strings.HasPrefix(text, "Rows 11-12 of 14 (group_by=username, order_by=-rows_examined, highest first):\n"), text)
 		assert.True(t, strings.HasSuffix(text, "\nshowing 11–12 of 14; pass offset=12 for more"), text)
 	})
 }
@@ -1230,7 +1231,7 @@ func TestTopQueriesReportInputs(t *testing.T) {
 	})
 	require.False(t, isError, text)
 	assert.Equal(t, strings.Join([]string{
-		"Rows 11-12 of 14 (group_by=username, order_by=-rows_examined):",
+		"Rows 11-12 of 14 (group_by=username, order_by=-rows_examined, highest first):",
 		"Window: 2026-09-14T11:00:00Z – 2026-09-14T12:00:00Z",
 		"",
 		"11. [app] load=0.4 calls=700 total=120s avg=0.171s rows_examined_avg=100 rows_examined=70000 full_scan=12",
@@ -1274,7 +1275,7 @@ func TestTopQueriesReportInputs(t *testing.T) {
 		session := connect(t, newQANService(t, fake, true))
 		text, isError := callText(t, session, "pmm_top_queries", map[string]any{"order_by": "+rows_examined"})
 		require.False(t, isError, text)
-		assert.Contains(t, text, "order_by=+rows_examined):")
+		assert.Contains(t, text, "order_by=+rows_examined, lowest first):")
 		body := unmarshalBody[qan_service.GetReportBody](t, fake.requestsTo("/v1/qan/metrics:getReport")[0])
 		assert.Equal(t, "rows_examined", body.OrderBy)
 		assert.Equal(t, "rows_examined", body.MainMetric)
@@ -1282,6 +1283,23 @@ func TestTopQueriesReportInputs(t *testing.T) {
 
 		text, isError = callText(t, session, "pmm_top_queries", map[string]any{"order_by": "+-rows_examined"})
 		assert.True(t, isError, text)
+	})
+
+	t.Run("RankOrder", func(t *testing.T) {
+		t.Parallel()
+
+		empty := withRoutes(qanRoutes(), map[string]fixture{"POST /v1/qan/metrics:getReport": {body: []byte(`{"total_rows":0,"rows":[]}`)}})
+		for orderBy, want := range map[string]string{
+			"": "highest first", "count": "highest first", "rows_examined": "highest first", "-rows_examined": "highest first", "+rows_examined": "lowest first",
+		} {
+			for name, routes := range map[string]map[string]fixture{"rows": qanRoutes(), "no rows": empty} {
+				res := callTool(t, connect(t, newQANService(t, newFakePMM(t, routes), true)), "pmm_top_queries", map[string]any{"order_by": orderBy})
+				assert.Contains(t, string(mustJSON(t, res.StructuredContent)), `"rank_order":"`+want+`"`, "%s, %s", orderBy, name)
+				if name == "rows" {
+					assert.Contains(t, textOf(t, res), ", "+want+"):\n", orderBy)
+				}
+			}
+		}
 	})
 
 	t.Run("PastTheEnd", func(t *testing.T) {
