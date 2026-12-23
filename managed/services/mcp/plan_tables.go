@@ -267,7 +267,7 @@ type noteLevel struct {
 // name: the FROM entries of a SELECT or DELETE, the JOIN and STRAIGHT_JOIN entries, and the tables of an UPDATE, INSERT
 // or REPLACE. The parts of a statement can give one alias to several tables.
 func statementTables(statement string) map[string][]tableRef {
-	toks := tokenizeNote(statement)
+	toks := dropNonTables(tokenizeNote(statement))
 	out := map[string][]tableRef{}
 	// levels holds the state of the statement and of each open parenthesis.
 	levels := []noteLevel{{}}
@@ -328,6 +328,54 @@ func statementTables(statement string) map[string][]tableRef {
 		}
 	}
 	return out
+}
+
+// dropNonTables leaves out the names around the tables of a statement that name none: those of an index hint, and the
+// targets of a DELETE FROM ... USING, which are aliases of the tables after USING.
+func dropNonTables(toks []noteToken) []noteToken {
+	out := make([]noteToken, 0, len(toks))
+	for i := 0; i < len(toks); {
+		i = skipIndexHints(toks, i)
+		if i == len(toks) {
+			break
+		}
+		out = append(out, toks[i])
+		i++
+		if out[len(out)-1].isWord("from") {
+			i = skipDeleteTargets(toks, i)
+		}
+	}
+	return out
+}
+
+// skipIndexHints returns the index past the hints such as FORCE INDEX FOR ORDER BY (a, b) that start at toks[i], or i when
+// none does.
+func skipIndexHints(toks []noteToken, i int) int {
+	for i+1 < len(toks) && (toks[i].isWord("use") || toks[i].isWord("force") || toks[i].isWord("ignore")) &&
+		(toks[i+1].isWord("index") || toks[i+1].isWord("key")) {
+		for i < len(toks) && !toks[i].isPunct(")") {
+			i++
+		}
+		i = min(i+1, len(toks))
+	}
+	return i
+}
+
+// skipDeleteTargets returns the index past the a, b.* USING that starts at toks[i], after a FROM, or i when none does.
+func skipDeleteTargets(toks []noteToken, i int) int {
+	afterName := false
+	for j := i; j < len(toks); j++ {
+		if afterName && toks[j].isWord("using") {
+			return j + 1
+		}
+		// The * of b.* stands for a name.
+		isName := !toks[j].asName().punct || toks[j].isPunct("*")
+		if isName == afterName || !isName && !toks[j].isPunct(".") && !toks[j].isPunct(",") {
+			return i
+		}
+		afterName = isName
+	}
+	return i
 }
 
 // isInsert reports whether a word starts an INSERT or a REPLACE.
