@@ -1,0 +1,255 @@
+name: "QA runner-integration-cli-tests"
+on:
+  workflow_call:
+    inputs:
+      pmm_qa_branch:
+        description: "Branch for pmm-qa (CLI tests) to checkout"
+        required: false
+        type: string
+      pmm_server_image:
+        description: 'PMM Server docker image:'
+        default: 'perconalab/pmm-server:3-dev-latest'
+        required: false
+        type: string
+      pmm_client_image:
+        description: "pmm2-client docker image, default perconalab/pmm-client:3-dev-latest"
+        required: false
+        type: string
+      pmm_client_version:
+        description: 'PMM Client version (latest-tarball|pmm3-rc|x.xx.x|https...)'
+        default: 'latest-tarball'
+        required: false
+        type: string
+      services_list:
+        description: "pmm-framework flags to perform setup"
+        required: false
+        type: string
+      cli_tag:
+        description: "Playwright --grep tag expression to execute CLI tests"
+        required: true
+        type: string
+      test_name:
+        type: string
+        required: false
+      sha:
+        description: "SHA (leave empty if running manually, default - 'null')"
+        required: false
+        type: string
+
+jobs:
+  cli-tests:
+    name: ${{ inputs.test_name || inputs.cli_tag}}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
+    env:
+      SHA: ${{ github.event.inputs.sha || inputs.sha || github.event.pull_request.head.sha || github.event.pull_request.head.sha || github.sha || 'null' }}
+      PMM_QA_BRANCH: ${{ inputs.pmm_qa_branch || 'main' }}
+      PMM_CLIENT_VERSION: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+
+      ###  used in tests ###
+      PMM_SERVER_IMAGE: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+
+      # TODO: rename and update tests to use PMM_CLIENT_IMAGE instead
+      CLIENT_IMAGE: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+
+      # TODO: rename and update tests to use PMM_CLIENT_VERSION instead
+      CLIENT_VERSION: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+
+      # TODO: used in pmm-framework.sh as well. Remove setup dependency on this var.
+      # TODO: update tests to use PMM_SERVER_IMAGE instead
+      DOCKER_VERSION: ${{ inputs.pmm_server_image || 'perconalab/pmm-client:3-dev-latest' }}
+
+      # TODO: used in pmm-framework.sh as well. Remove setup dependency on this var.
+      # TODO: update tests to use PMM_SERVER_IMAGE instead
+      CLIENT_DOCKER_VERSION: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      WIZARD_ARGS: ${{ inputs.services_list || '--help' }}
+      TAGS_FOR_TESTS: ${{ inputs.cli_tag }}
+      TEST_NAME: ${{ inputs.test_name || 'none' }}
+
+    steps:
+      - name: Create status check
+        if: ${{ github.event_name != 'pull_request' && env.SHA != 'null' }}
+        uses: percona/gh-action-github-status-action@e64e8d5721624066d6a3351116715d5a0f6e1f01 # v2.0.0
+        continue-on-error: true
+        with:
+          authToken: ${{ secrets.GITHUB_TOKEN }}
+          context: "CLI tests ${{ env.TEST_NAME }}"
+          description: "Test execution ${{ job.status }}"
+          state: "pending"
+          repository: ${{ github.repository }}
+          target_url: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sha: ${{ env.SHA }}
+
+      - name: Detect GSSAPI execution
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        if: ${{ always() }}
+        id: gssapi_detected
+        with:
+          script: |
+            if (process.env.WIZARD_ARGS.includes('GSSAPI')) {
+                return 'true';
+            } else {
+                return 'false';
+            }
+          result-encoding: string
+
+      - name: 'Checkout pmm-qa: <${{ env.PMM_QA_BRANCH }}>'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PMM_QA_BRANCH }}
+          repository: percona/pmm
+          path: ./pmm
+
+      - name: Prepare the runner (resilient apt-get update, free host ports 80/443)
+        run: |
+          script=pmm/testing/scripts/ci/prepare-gh-runner.sh
+          # A branch cut before the tests moved here has no testing/.
+          [[ -f $script ]] || { echo "::error::this branch has no testing/: merge main into it, or pass main as pmm_qa_branch"; exit 1; }
+          bash "$script"
+
+      - name: Install playwright
+        working-directory: ./pmm/testing/cli
+        run: |
+          npm ci
+
+      - name: Pull PMM Server image <${{ env.PMM_SERVER_IMAGE }}>
+        working-directory: ./pmm/testing/cli
+        run: |
+          docker pull ${{ env.PMM_SERVER_IMAGE }}
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        if: ${{ always() }}
+        id: tags_processed
+        with:
+          script: |
+            return `${process.env.TAGS_FOR_TESTS.replaceAll('|', '-')}`
+          result-encoding: string
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        if: ${{ always() }}
+        id: test_name_processed
+        with:
+          script: |
+            return process.env.TEST_NAME.replace(/[\s":<>|*?\\/]/g, '-')
+          result-encoding: string
+
+      - name: Select test files
+        id: select_tests
+        working-directory: pmm/testing/cli
+        run: |
+          node select-tests.js "${{ env.TAGS_FOR_TESTS }}"
+          if [ -s test-files.txt ]; then
+            echo "has_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "No test file matches ${{ env.TAGS_FOR_TESTS }}. Setup and tests are skipped."
+          fi
+
+      - name: 'Setup <PMM Sever>: "${{ env.PMM_SERVER_IMAGE }}"'
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        run: |
+          docker create -v /srv --name pmm-server-data ${{ env.PMM_SERVER_IMAGE }}
+          docker run -d -p 127.0.0.1:80:8080 -p 127.0.0.1:443:8443 -p 9000:9000 \
+            -e PMM_ENABLE_INTERNAL_PG_QAN=1 \
+            -e PMM_ENABLE_TELEMETRY=0 \
+            -e PERCONA_TEST_PLATFORM_ADDRESS=https://check-dev.percona.com:443 \
+            -e PERCONA_TEST_PLATFORM_PUBLIC_KEY=RWTg+ZmCCjt7O8eWeAmTLAqW+1ozUbpRSKSwNTmO+exlS5KEIPYWuYdX \
+            --volumes-from pmm-server-data --name pmm-server --restart always ${{ env.PMM_SERVER_IMAGE }} 
+          # shellcheck disable=SC2016
+          # Deliberately unexpanded: the inner bash -c does the expanding, and
+          # curl's %{http_code} must reach curl literally.
+          timeout 240 bash -c 'while [[ "$(curl -k -s -o /dev/null -w ''%{http_code}'' https://127.0.0.1:443/v1/readyz)" != "200" ]]; do sleep 2; done' || false
+
+      - name: 'Setup PMM Client: <${{ env.PMM_CLIENT_VERSION }}>'
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: pmm/testing/qa-integration/pmm_qa
+        run: sudo bash -x pmm3-client-setup.sh --pmm_server_ip 127.0.0.1 --client_version ${{ env.PMM_CLIENT_VERSION }} --admin_password admin --use_metrics_mode no
+
+      - name: 'Run qa-integration setup: ${{ env.WIZARD_ARGS }}'
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: pmm/testing/qa-integration/pmm_qa
+        run: |
+          ./pmm-framework/pmm-framework --parallel --client-debug ${{ env.WIZARD_ARGS }}
+
+      - name: Collect pmm-framework setup logs
+        id: framework_logs
+        if: ${{ failure() || cancelled() }}
+        continue-on-error: true
+        env:
+          ARTIFACT_LABEL: ${{ env.TEST_NAME }}
+        run: |
+          script=pmm/testing/scripts/ci/collect-framework-logs.sh
+          # Older refs checked out by callers predate the script.
+          [[ -f $script ]] || { echo "$script is not on this ref"; exit 0; }
+          bash "$script" framework-logs ADMIN_PASSWORD
+
+      - name: Upload pmm-framework setup logs
+        if: ${{ (failure() || cancelled()) && steps.framework_logs.outcome == 'success' && steps.framework_logs.outputs.artifact_name != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        with:
+          name: ${{ steps.framework_logs.outputs.artifact_name }}
+          path: framework-logs
+
+      - name: 'Run CLI tests: ${{ inputs.cli_tag }}'
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: ./pmm/testing/cli
+        run: |
+          # shellcheck disable=SC2046
+          # test-files.txt is a newline-separated list of test files,
+          # so it has to split into separate arguments.
+          npx playwright test --quiet --grep "${{ inputs.cli_tag }}" $(cat test-files.txt)
+
+      - name: Keep test results for the Tests page
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' && always() }}
+        id: test_results
+        working-directory: pmm/testing/cli
+        run: |
+          script=../pages/nightly/ci/compact_results.js
+          [[ -f $script && -f output/results.json ]] || { echo "no results to keep"; exit 0; }
+          node "$script" output/results.json "cli ${{ inputs.cli_tag }}" > test-results.json
+          echo "name=test-results-$(date +%s%N)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test results
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' && always() && steps.test_results.outputs.name != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        with:
+          name: ${{ steps.test_results.outputs.name }}
+          path: pmm/testing/cli/test-results.json
+          retention-days: 30
+
+      - name: Download logs
+        if: ${{ failure() }}
+        working-directory: pmm/testing/cli
+        run: |
+          curl --insecure http://admin:admin@127.0.0.1/logs.zip --output server-logs.zip
+          sudo pmm-admin summary --filename=client-logs.zip
+          unzip server-logs.zip -d server-logs
+          unzip client-logs.zip -d client-logs
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ failure() }}
+        continue-on-error: true
+        with:
+          name: "artifacts_for_${{ steps.tags_processed.outputs.result }}-${{ steps.test_name_processed.outputs.result }}"
+          path: |
+            pmm/testing/cli/server-logs
+            pmm/testing/cli/client-logs
+
+      - name: Create status check
+        if: ${{ github.event_name != 'pull_request' && env.SHA != 'null' && always() }}
+        uses: percona/gh-action-github-status-action@e64e8d5721624066d6a3351116715d5a0f6e1f01 # v2.0.0
+        continue-on-error: true
+        with:
+          authToken: ${{ secrets.GITHUB_TOKEN }}
+          context: "CLI tests ${{ env.TEST_NAME }}"
+          description: "Test execution ${{ job.status }}"
+          state: ${{ job.status }}
+          repository: ${{ github.repository }}
+          target_url: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sha: ${{ env.SHA }}
+
+      # - name: Setup tmate session  on failure
+      #   if: ${{ failure() }}
+      #   uses: percona/gh-action-action-tmate@v2

@@ -1,5 +1,14 @@
 ---
 version: 2
+
+multi-ecosystem-groups:
+  qa-dependencies:
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+
 updates:
 # main branch
   - package-ecosystem: "gomod"
@@ -40,3 +49,50 @@ updates:
     target-branch: "main"
     schedule:
       interval: "daily"
+
+# QA tests: one pull request a month. The entries are split because `ignore` belongs to an entry.
+  - package-ecosystem: "npm"
+    directories:
+      - "/testing/e2e"
+    patterns:
+      - "*"
+    multi-ecosystem-group: "qa-dependencies"
+    groups:
+      security-updates:
+        applies-to: "security-updates"
+        patterns:
+          - "*"
+    ignore:
+      # TypeScript 7 has no JS compiler API, which typescript-eslint and ts-node load.
+      # Lift when typescript-eslint supports it.
+      - dependency-name: "typescript"
+        versions:
+          - ">=7.0.0"
+      # mongodb 8 needs Node 22.24; the runners have 22.23.
+      - dependency-name: "mongodb"
+        versions:
+          - ">=8.0.0"
+
+  - package-ecosystem: "npm"
+    directories:
+      - "/testing/cli"
+    patterns:
+      - "*"
+    multi-ecosystem-group: "qa-dependencies"
+    groups:
+      security-updates:
+        applies-to: "security-updates"
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "typescript"
+        versions:
+          - ">=7.0.0"
+      # cli lints through .eslintrc and eslint-config-airbnb-typescript@18, which need
+      # eslint 8 and @typescript-eslint 7. Lift both once it moves to eslint.config.mjs.
+      - dependency-name: "eslint"
+        versions:
+          - ">=9.0.0"
+      - dependency-name: "@typescript-eslint/*"
+        versions:
+          - ">=8.0.0"
