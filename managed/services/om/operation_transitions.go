@@ -79,14 +79,17 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 		if err != nil {
 			return err
 		}
+		// A resume drops the stale failure reason whatever the target: the operation runs again, so
+		// a later success does not keep it; a later failure re-sets it.
+		query := "UPDATE om_operations SET error_code = NULL WHERE id = $1"
 		if target == models.OmOperationChecking {
 			// An explicit resume re-scans the members and judges only on a reading collected after it,
-			// so an agent's elevation fixed since the failure is read afresh, not left over from before;
-			// clearing error_code drops the stale failure reason while the fresh scan is pending.
-			_, err = tx.Exec("UPDATE om_operations SET rescan_requested_at = now(), error_code = NULL WHERE id = $1", op.ID)
-			if err != nil {
-				return err
-			}
+			// so an agent's elevation fixed since the failure is read afresh, not left over from before.
+			query = "UPDATE om_operations SET rescan_requested_at = now(), error_code = NULL WHERE id = $1"
+		}
+		_, err = tx.Exec(query, op.ID)
+		if err != nil {
+			return err
 		}
 		if op.ClusterID != nil {
 			return clearOperationFailed(tx.Querier, *op.ClusterID)
