@@ -30,21 +30,21 @@
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@types/luxon": "^3.7.6",
     "adm-zip": "^0.6.1",
     "luxon": "^3.7.2",
-    "playwright": "^1.62.1",
-    "playwright-core": "^1.62.1",
-    "prettier": "^3.10.1",
+    "playwright": "^1.66.1",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
     "shelljs": "^0.10.0",
     "typescript": "~6.0.3",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.6.0",
-    "@types/node": "^26.6.11",
-    "@types/shelljs": "^0.10.0",
+    "@types/node": "^26.6.12",
+    "@types/shelljs": "^0.10.1",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "dotenv": "^18.0.10",
@@ -52,9 +52,9 @@
     "eslint-config-airbnb": "^19.0.4",
     "eslint-config-airbnb-base": "^15.0.0",
     "eslint-config-airbnb-typescript": "^18.0.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-playwright": "^2.12.2",
-    "glob": "^14.0.6"
+    "eslint-plugin-playwright": "^2.12.3",
+    "glob": "^15.0.10"
   }
 }
