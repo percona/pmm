@@ -108,14 +108,20 @@ func fmtNum(f float64) string {
 	return strconv.FormatFloat(f, 'f', -1, 64)
 }
 
-// fmtNum3 rounds to three decimals before rendering, like the QAN UI.
+// fmtNum3 rounds to three decimals before rendering, like the QAN UI, and a number under 0.01 to three significant
+// digits, so that the time of a fast query doesn't read as 0.
 func fmtNum3(f float64) string {
-	r := math.Round(f*1000) / 1000 //nolint:mnd
-	// math.Round(-0.4) is negative zero, which would render as "-0".
-	if r == 0 {
+	// Negative zero would render as "-0".
+	if f == 0 {
 		return "0"
 	}
-	return fmtNum(r)
+	if math.Abs(f) < 0.01 { //nolint:mnd
+		rounded, err := strconv.ParseFloat(strconv.FormatFloat(f, 'g', 3, 64), 64)
+		if err == nil {
+			return fmtNum(rounded)
+		}
+	}
+	return fmtNum(math.Round(f*1000) / 1000) //nolint:mnd
 }
 
 func fmtSeconds(f float64) string {

@@ -78,7 +78,7 @@ type topQueriesInput struct {
 	GroupBy     string              `json:"group_by,omitempty" jsonschema:"Row dimension, default queryid; the tool description lists the others"`
 	Labels      map[string][]string `json:"labels,omitempty" jsonschema:"Filters: a label or dimension name mapped to the values to keep, such as username: [app]"`
 	Columns     []string            `json:"columns,omitempty" jsonschema:"Up to 10 more QAN metrics per row; pmm_catalog (kind qan_columns) lists the names"`
-	OrderBy     string              `json:"order_by,omitempty" jsonschema:"load (default), total_query_time, avg_query_time, count or [-]column from pmm_catalog"`
+	OrderBy     string              `json:"order_by,omitempty" jsonschema:"load (default), total_query_time, avg_query_time, count or [+]column from pmm_catalog (+ asc)"`
 	Offset      int                 `json:"offset,omitempty" jsonschema:"Rows to skip, for paging (default 0)"`
 	Limit       int                 `json:"limit,omitempty" jsonschema:"Number of rows, 1-100 (default 10)"`
 	Search      string              `json:"search,omitempty" jsonschema:"Rows whose queryid, fingerprint or group_by value has this literal text; 200 characters max"`
@@ -160,7 +160,7 @@ func (r topQueriesResult) renderRow(row queryRow) string {
 		fmtNum3(row.Load), fmtNum(row.Calls), fmtSeconds(row.QueryTimeTotal), fmtSeconds(row.QueryTimeAvg))
 	for _, st := range row.stats {
 		c, _ := qanColumnByName(st.name)
-		ranked := st.name == strings.TrimPrefix(r.OrderBy, "-")
+		ranked := st.name == orderByColumn(r.OrderBy)
 		if c.avg || ranked {
 			fmt.Fprintf(&b, " %s_avg=%s", st.name, fmtNum3(st.avg))
 		}
@@ -180,8 +180,9 @@ func (s *Service) registerQANTools(server *mcp.Server) {
 		Title: "Top queries by load",
 		Description: "Rank queries, or another QAN dimension (group_by: service_name, database, schema, username, client_host, " +
 			"application_name, cmd_type), over a time window, from PMM Query Analytics (QAN). order_by load and total_query_time " +
-			"rank by total time, avg_query_time by the slowest calls, count by frequency, and a column by its value (- for " +
-			"descending): ranked by the total, or by the per-call average for time metrics, as QAN does, and printed as both. " +
+			"rank by total time, avg_query_time by the slowest calls, count by frequency, and a column by its value, all highest " +
+			"first (+column, such as +rows_sent, for lowest first): ranked by the total, or by the per-call average for time metrics, as " +
+			"QAN does, and printed as both. " +
 			"Rows carry load, calls and timing plus the requested columns; queryid rows (the default) also carry " +
 			"the fingerprint, and the queryid goes to pmm_query_detail or pmm_get_explain. Page with offset. The " +
 			"names that columns and order_by take are listed by pmm_catalog with kind qan_columns.",
@@ -450,18 +451,31 @@ func checkColumns(columns []string) ([]string, error) {
 	return out, nil
 }
 
+// orderByColumn is the column of an order_by of the form [+|-]<column>.
+func orderByColumn(orderBy string) string {
+	name, ascending := strings.CutPrefix(orderBy, "+")
+	if ascending {
+		return name
+	}
+	return strings.TrimPrefix(orderBy, "-")
+}
+
 // parseOrderBy maps order_by to qan-api2's order_by and main metric: one of the
-// four named rankings (descending), or [-]<column>, whose column is returned too.
+// four named rankings, or [+|-]<column>, whose column is returned too. Only + ranks
+// the lowest first; qan-api2 itself ranks a bare column that way.
 func parseOrderBy(orderBy string) (string, string, string, error) {
 	if o, ok := orderMetrics[orderBy]; ok {
 		return "-" + o.orderKey, o.mainMetric, "", nil
 	}
-	name := strings.TrimPrefix(orderBy, "-")
+	name := orderByColumn(orderBy)
 	if _, ok := qanColumnByName(name); !ok {
 		return "", "", "", newToolError(codeInvalidInput,
-			"order_by must be load, total_query_time, avg_query_time, count, or a column from pmm_catalog with an optional - prefix; got '%s'", echo(orderBy))
+			"order_by must be load, total_query_time, avg_query_time, count, or a column from pmm_catalog, with a + prefix for lowest first; got '%s'", echo(orderBy))
 	}
-	return orderBy, name, name, nil
+	if strings.HasPrefix(orderBy, "+") {
+		return name, name, name, nil
+	}
+	return "-" + name, name, name, nil
 }
 
 // reportLabels merges the labels input with the service_name and service_id
@@ -553,7 +567,7 @@ func (q *reportQuery) row(row qanReportRow, rank int, engine string, raw bool) q
 			r.Columns[name] = st.avg
 		}
 		// QAN ranks a time metric by its average and any other column by its sum, so give the other one too.
-		if name == strings.TrimPrefix(q.orderBy, "-") {
+		if name == orderByColumn(q.orderBy) {
 			if c.avg {
 				r.Columns[name+"_sum"] = st.sum
 			} else {

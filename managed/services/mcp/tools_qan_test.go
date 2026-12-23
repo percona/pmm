@@ -1124,6 +1124,8 @@ func TestRenderRowPrintsRankedValue(t *testing.T) {
 	}{
 		{"-shared_blk_read_time", []string{" shared_blk_read_time_avg=3 shared_blk_read_time=30", " docs_examined_avg=2000"}, []string{"docs_examined=20000"}},
 		{"-docs_examined", []string{" docs_examined_avg=2000 docs_examined=20000", " shared_blk_read_time=30"}, []string{"shared_blk_read_time_avg="}},
+		{"docs_examined", []string{" docs_examined_avg=2000 docs_examined=20000"}, []string{"shared_blk_read_time_avg="}},
+		{"+docs_examined", []string{" docs_examined_avg=2000 docs_examined=20000"}, []string{"shared_blk_read_time_avg="}},
 	} {
 		t.Run(tc.orderBy, func(t *testing.T) {
 			t.Parallel()
@@ -1141,6 +1143,14 @@ func TestRenderRowPrintsRankedValue(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRenderRowFastQuery pins that the time of a query faster than half a millisecond doesn't read as zero.
+func TestRenderRowFastQuery(t *testing.T) {
+	t.Parallel()
+
+	row := queryRow{Rank: 1, Calls: 1000, QueryTimeTotal: 0.21, QueryTimeAvg: 0.00021, Load: 0.0000583}
+	assert.Contains(t, topQueriesResult{GroupBy: groupByQuery, OrderBy: "load"}.renderRow(row), "load=0.0000583 calls=1000 total=0.21s avg=0.00021s")
 }
 
 // TestQANTextKeepsValuesInPlace pins that a fingerprint, an example or a dimension value with line breaks cannot add a
@@ -1253,8 +1263,25 @@ func TestTopQueriesReportInputs(t *testing.T) {
 		_, isError := callText(t, session, "pmm_top_queries", map[string]any{"order_by": "lock_time"})
 		require.False(t, isError)
 		body := unmarshalBody[qan_service.GetReportBody](t, fake.requestsTo("/v1/qan/metrics:getReport")[0])
-		assert.Equal(t, "lock_time", body.OrderBy, "no - means ascending")
+		assert.Equal(t, "-lock_time", body.OrderBy, "qan-api2 ranks the highest first with a -")
 		assert.Equal(t, []string{"load", "num_queries", "query_time", "lock_time"}, body.Columns)
+	})
+
+	t.Run("LowestFirst", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newFakePMM(t, qanRoutes())
+		session := connect(t, newQANService(t, fake, true))
+		text, isError := callText(t, session, "pmm_top_queries", map[string]any{"order_by": "+rows_examined"})
+		require.False(t, isError, text)
+		assert.Contains(t, text, "order_by=+rows_examined):")
+		body := unmarshalBody[qan_service.GetReportBody](t, fake.requestsTo("/v1/qan/metrics:getReport")[0])
+		assert.Equal(t, "rows_examined", body.OrderBy)
+		assert.Equal(t, "rows_examined", body.MainMetric)
+		assert.Equal(t, []string{"load", "num_queries", "query_time", "rows_examined"}, body.Columns)
+
+		text, isError = callText(t, session, "pmm_top_queries", map[string]any{"order_by": "+-rows_examined"})
+		assert.True(t, isError, text)
 	})
 
 	t.Run("PastTheEnd", func(t *testing.T) {
