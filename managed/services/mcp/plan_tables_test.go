@@ -460,6 +460,10 @@ func TestStatementTables(t *testing.T) {
 		}},
 		{"doubled quotes in a name", `SELECT 1 FROM "or""ders", "customers"`, map[string][]tableRef{`or"ders`: {{name: `or"ders`}}, "customers": {c}}},
 		{"backslash in double quotes", `SELECT 1 FROM "or\ders" JOIN customers`, map[string][]tableRef{"customers": {c}}},
+		{"names in backticks", "SELECT 1 FROM `shop`.`or``ders` `o` JOIN `customers`", map[string][]tableRef{
+			"o": {{database: "shop", name: "or`ders"}}, "customers": {c},
+		}},
+		{"unclosed backtick", "SELECT 1 FROM `orders WHERE a = 'x'", map[string][]tableRef{}},
 		{"other alphabets", "SELECT 1 FROM commandé c JOIN straße1 s JOIN 注文", map[string][]tableRef{
 			"c": {{name: "commandé"}}, "s": {{name: "straße1"}}, "注文": {{name: "注文"}},
 		}},
