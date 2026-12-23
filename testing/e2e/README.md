@@ -79,12 +79,17 @@ fault tests need every fault in [`operationsFaults`](./testdata/operationsFaults
 | `db-auth`        | A MongoDB node whose saved MongoDB password is wrong.             |
 | `db-down`        | A MongoDB node whose `mongod` stops answering after it registers. |
 
-The install tests start MongoDB installs on the install fault nodes and on one empty install target; the fault
-installs fail and the other is aborted, each rolling back, and `afterEach` aborts any install a failed test left
-running. The role tests create a Viewer and an Editor user, sign in as each, and delete them again. The Settings test
-changes one scan setting and resets it, the switch test turns Operations off and on again in PMM's settings, and the
-node removal test removes one empty target's entry until a scan brings it back; each `afterEach` puts its change back
-through the API.
+The install tests start MongoDB installs on the port-busy fault node and on empty install targets, one alone and three
+Rocky Linux ones together; the fault install fails and one install is aborted, each rolling back, and `afterEach`
+aborts any install a failed test left running. The successful installs clean up their targets with `docker exec` on
+the container PMM Extensions reports as each node's executor host, so that container must run on the runner's Docker
+host; they skip before installing when one does not. Operations has no uninstall yet, so a successful install test
+removes the replica set's services from PMM, removes the install from each target (its MongoDB packages and
+configuration, the mongod user and group and the default MongoDB directories), and rescans the targets until
+Operations finds them empty again; `afterEach` does the same when the test stops early. The role tests create a Viewer and an
+Editor user, sign in as each, and delete them again. The Settings test changes one scan setting and resets it, the
+switch test turns Operations off and on again in PMM's settings, and the node removal test removes one empty target's
+entry until a scan brings it back; each `afterEach` puts its change back through the API.
 
 PMM-T1482 (`@ia`) needs the `webhookd` container on the `pmm-qa` network beside PMM Server.
 It sits behind the `webhookd` compose profile, so a plain `docker compose up -d` skips it;
@@ -121,6 +126,9 @@ environment also turns it on, but any value there, `0` included, locks the setti
 switches Operations off fails, and with `0` every Operations test skips. Left unset, it stays unset in the
 container. The images are amd64 only. `PMM_EXTENSIONS_IMAGE` picks the PMM Extensions image (default
 `percona/pmm-extensions:3`); keep it on PMM Server's version, or the app pages warn about the mismatch.
+PMM Extensions forgets a removed service once two of its pulls of PMM's inventory miss it, and pulls by itself
+every 15 minutes. The install tests ask for a pull each time they check that a replica set they removed is gone,
+so the setup leaves that interval as it is.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose-extensions.yml up -d

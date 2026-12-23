@@ -274,6 +274,27 @@ export default class InventoryApi {
     }
   };
 
+  // PMM re-registers a finished Operations install's service for five minutes (PMM-15921), so remove until none is left.
+  removeServicesOfReplicationSet = async (replicationSet: string) => {
+    await expect(async () => {
+      const { services } = await this.getServices();
+      const registered = services.filter((service) => service.replication_set === replicationSet);
+
+      for (const service of registered) {
+        const response = await this.request.delete(
+          `${apiEndpoints.management.services}/${service.service_id}`,
+          {
+            headers: GrafanaHelper.getAuthHeader(),
+          },
+        );
+
+        expect(response.status(), await response.text()).toEqual(200);
+      }
+
+      expect(registered, `services of ${replicationSet} still registered`).toHaveLength(0);
+    }).toPass({ intervals: [Timeouts.THIRTY_SECONDS], timeout: Timeouts.TEN_MINUTES });
+  };
+
   requestAgentRemoval = (agentId: string, force: boolean): Promise<APIResponse> =>
     this.request.delete(`${apiEndpoints.inventory.agents}/${agentId}?force=${force}`, {
       headers: GrafanaHelper.getAuthHeader(),
