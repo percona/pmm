@@ -260,7 +260,7 @@ export const summarizeRules = (
   };
 };
 
-/** "5 Percona templates · 1 custom", leaving out a zero. */
+/** "5 from Percona templates · 1 custom", leaving out a zero. */
 export const ruleKinds = (fromTemplates: number, custom: number) =>
   [
     fromTemplates > 0 && alertsCard.fromTemplates(fromTemplates),

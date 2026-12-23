@@ -127,7 +127,7 @@ describe('clusterEvents', () => {
       [
         'stateChange',
         'rpt-4.eu:27017',
-        'Stopped reporting; last seen up',
+        'Member stopped reporting',
         'Monitoring',
       ],
       ['alert', 'rpt-3', 'Replication lag is high', 'Alerting'],

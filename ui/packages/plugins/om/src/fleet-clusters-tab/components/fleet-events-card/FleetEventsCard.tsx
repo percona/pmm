@@ -26,7 +26,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { isExtensionsUnavailable } from '../../../api';
 import { CATEGORY_COLOR } from '../../../cluster-events';
 import { OM_ROUTE_AUTOMATIONS } from '../../../constants';
-import { formatAge } from '../../../format';
+import { formatAge, formatCompactDuration } from '../../../format';
 import { WINDOWED_RUN_LIMIT } from '../../../inventory';
 import {
   useOmBootstrapRuns,
@@ -136,7 +136,9 @@ export const FleetEventsCard = ({ rows }: { rows: OmClusterRow[] }) => {
             <Typography variant="caption" color="text.secondary">
               {eventsCard.installsCutShort(
                 INSTALL_RUN_LIMIT,
-                formatAge(installsCutShortAt, now)
+                formatCompactDuration(
+                  (now - Date.parse(installsCutShortAt)) / 1000
+                )
               )}
             </Typography>
           )}
@@ -144,7 +146,9 @@ export const FleetEventsCard = ({ rows }: { rows: OmClusterRow[] }) => {
             <Typography variant="caption" color="text.secondary">
               {eventsCard.scansCutShort(
                 WINDOWED_RUN_LIMIT,
-                formatAge(scansCutShortAt, now)
+                formatCompactDuration(
+                  (now - Date.parse(scansCutShortAt)) / 1000
+                )
               )}
             </Typography>
           )}
