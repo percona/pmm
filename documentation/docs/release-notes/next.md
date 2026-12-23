@@ -26,12 +26,16 @@ The datasets list shows each dataset's status, services and time window, and say
 ## 📈 Improvements
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
+- [PMM-14247](https://perconadev.atlassian.net/browse/PMM-14247): PMM Server now has an [MCP endpoint](../api/mcp.md), as a Technical Preview. An AI client, such as Claude Code or Cursor, can use it to triage your databases: list services and alerts, find slow queries, read execution plans and table definitions, and query metrics. Its tools are read-only and run with your credentials, so your role applies, and [Access Roles](../admin/roles/access-control/intro.md) filter the Query Analytics and metrics data. The endpoint is off by default: [enable it](../api/mcp.md#enable-the-endpoint) with `PMM_ENABLE_MCP=true`. With access control on, connect with the credentials of a PMM user, because PMM refuses service-account tokens on the Query Analytics and metrics APIs.
 
 ## ✅ Fixed issues
 
 - [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
 - [PMM-15808](https://perconadev.atlassian.net/browse/PMM-15808): Fixed an issue where the **Backup history** panel on the [MongoDB Backup Details](../reference/dashboards/dashboard-mongodb-backup-details.md#backup-history) dashboard showed **Error transforming data** instead of **No data** when the selected cluster had no PBM backups. The panel now lists only finished backups, so a cluster whose first backup is still running also shows **No data**.
 - [PMM-15929](https://perconadev.atlassian.net/browse/PMM-15929): Fixed an issue where [**Query Analytics > Real-Time**](../use/qan/QAN-realtime-analytics.md) stayed paused after you closed a query's details, if you had moved to another query with the arrow keys while they were open. Closing the details now resumes auto-refresh if it was running when you opened them. Pressing Escape with no details open no longer resumes a stream you paused.
+- [PMM-14247](https://perconadev.atlassian.net/browse/PMM-14247): Fixed an issue where the MySQL `EXPLAIN` actions API ignored `database`, and ran the `EXPLAIN` in a schema that Query Analytics had recorded for the query. It now runs in the `database` that you pass.
+- [PMM-14247](https://perconadev.atlassian.net/browse/PMM-14247): Fixed an issue where the `SHOW CREATE TABLE` action of PMM Client failed for a MySQL or MariaDB view with `sql: expected 4 destination arguments in Scan, not 2`. It now returns the view's definition. The fix needs PMM Client 3.13.0 or later, and the PMM user needs the `SHOW VIEW` privilege.
+- [PMM-14247](https://perconadev.atlassian.net/browse/PMM-14247): Fixed an issue where [Query Analytics](../use/qan/index.md) matched any one of several custom label filters in a query's details, examples and sparklines, while the query list matched all of them.
 
 ## 🔶 Known issues
 

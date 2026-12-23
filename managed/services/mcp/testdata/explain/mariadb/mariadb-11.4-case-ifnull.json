@@ -1,0 +1,43 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01590376,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ALL",
+          "possible_keys": [
+            "idx_customer"
+          ],
+          "loops": 1,
+          "rows": 4,
+          "cost": 0.0115068,
+          "filtered": 100
+        }
+      },
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "eq_ref",
+          "possible_keys": [
+            "PRIMARY"
+          ],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": [
+            "id"
+          ],
+          "ref": [
+            "shop.o.customer_id"
+          ],
+          "loops": 4,
+          "rows": 1,
+          "cost": 0.00439696,
+          "filtered": 100
+        }
+      }
+    ]
+  },
+  "warnings": []
+}

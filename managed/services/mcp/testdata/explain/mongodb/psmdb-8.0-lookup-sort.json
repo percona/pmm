@@ -1,0 +1,371 @@
+{
+  "explainVersion": "1",
+  "stages": [
+    {
+      "$cursor": {
+        "queryPlanner": {
+          "namespace": "shop.logs",
+          "parsedQuery": {
+            "$and": [
+              {
+                "severity": {
+                  "$gte": {
+                    "$numberInt": "4417"
+                  }
+                }
+              },
+              {
+                "message": {
+                  "$not": {
+                    "$eq": "zqdiskfail7781"
+                  }
+                }
+              }
+            ]
+          },
+          "indexFilterSet": false,
+          "queryHash": "00722E67",
+          "planCacheShapeHash": "00722E67",
+          "planCacheKey": "21EF3FA5",
+          "optimizationTimeMillis": {
+            "$numberInt": "0"
+          },
+          "maxIndexedOrSolutionsReached": false,
+          "maxIndexedAndSolutionsReached": false,
+          "maxScansToExplodeReached": false,
+          "prunedSimilarIndexes": false,
+          "winningPlan": {
+            "isCached": false,
+            "stage": "PROJECTION_SIMPLE",
+            "transformBy": {
+              "_id": {
+                "$numberInt": "1"
+              },
+              "host": {
+                "$numberInt": "1"
+              },
+              "severity": {
+                "$numberInt": "1"
+              }
+            },
+            "inputStage": {
+              "stage": "COLLSCAN",
+              "filter": {
+                "$and": [
+                  {
+                    "severity": {
+                      "$gte": {
+                        "$numberInt": "4417"
+                      }
+                    }
+                  },
+                  {
+                    "message": {
+                      "$not": {
+                        "$eq": "zqdiskfail7781"
+                      }
+                    }
+                  }
+                ]
+              },
+              "direction": "forward"
+            }
+          },
+          "rejectedPlans": []
+        },
+        "executionStats": {
+          "executionSuccess": true,
+          "nReturned": {
+            "$numberInt": "111"
+          },
+          "executionTimeMillis": {
+            "$numberInt": "7"
+          },
+          "totalKeysExamined": {
+            "$numberInt": "0"
+          },
+          "totalDocsExamined": {
+            "$numberInt": "200"
+          },
+          "executionStages": {
+            "isCached": false,
+            "stage": "PROJECTION_SIMPLE",
+            "nReturned": {
+              "$numberInt": "111"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "0"
+            },
+            "works": {
+              "$numberInt": "201"
+            },
+            "advanced": {
+              "$numberInt": "111"
+            },
+            "needTime": {
+              "$numberInt": "89"
+            },
+            "needYield": {
+              "$numberInt": "0"
+            },
+            "saveState": {
+              "$numberInt": "3"
+            },
+            "restoreState": {
+              "$numberInt": "3"
+            },
+            "isEOF": {
+              "$numberInt": "1"
+            },
+            "transformBy": {
+              "_id": {
+                "$numberInt": "1"
+              },
+              "host": {
+                "$numberInt": "1"
+              },
+              "severity": {
+                "$numberInt": "1"
+              }
+            },
+            "inputStage": {
+              "stage": "COLLSCAN",
+              "filter": {
+                "$and": [
+                  {
+                    "severity": {
+                      "$gte": {
+                        "$numberInt": "4417"
+                      }
+                    }
+                  },
+                  {
+                    "message": {
+                      "$not": {
+                        "$eq": "zqdiskfail7781"
+                      }
+                    }
+                  }
+                ]
+              },
+              "nReturned": {
+                "$numberInt": "111"
+              },
+              "executionTimeMillisEstimate": {
+                "$numberInt": "0"
+              },
+              "works": {
+                "$numberInt": "201"
+              },
+              "advanced": {
+                "$numberInt": "111"
+              },
+              "needTime": {
+                "$numberInt": "89"
+              },
+              "needYield": {
+                "$numberInt": "0"
+              },
+              "saveState": {
+                "$numberInt": "3"
+              },
+              "restoreState": {
+                "$numberInt": "3"
+              },
+              "isEOF": {
+                "$numberInt": "1"
+              },
+              "direction": "forward",
+              "docsExamined": {
+                "$numberInt": "200"
+              }
+            }
+          },
+          "allPlansExecution": []
+        }
+      },
+      "nReturned": {
+        "$numberLong": "111"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberLong": "1"
+      }
+    },
+    {
+      "$lookup": {
+        "from": "hosts",
+        "as": "owner",
+        "localField": "host",
+        "foreignField": "_id",
+        "unwinding": {
+          "preserveNullAndEmptyArrays": false
+        }
+      },
+      "totalDocsExamined": {
+        "$numberLong": "111"
+      },
+      "totalKeysExamined": {
+        "$numberLong": "111"
+      },
+      "collectionScans": {
+        "$numberLong": "0"
+      },
+      "indexesUsed": [
+        "_id_"
+      ],
+      "nReturned": {
+        "$numberLong": "111"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberLong": "7"
+      }
+    },
+    {
+      "$sort": {
+        "sortKey": {
+          "owner.team": {
+            "$numberInt": "-1"
+          },
+          "severity": {
+            "$numberInt": "1"
+          }
+        },
+        "limit": {
+          "$numberLong": "7654"
+        }
+      },
+      "totalDataSizeSortedBytesEstimate": {
+        "$numberLong": "62493"
+      },
+      "usedDisk": false,
+      "spills": {
+        "$numberLong": "0"
+      },
+      "spilledDataStorageSize": {
+        "$numberLong": "0"
+      },
+      "nReturned": {
+        "$numberLong": "111"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberLong": "7"
+      }
+    },
+    {
+      "$project": {
+        "_id": true,
+        "tag": {
+          "$concat": [
+            "$host",
+            {
+              "$const": "zqtag-9917"
+            }
+          ]
+        }
+      },
+      "nReturned": {
+        "$numberLong": "111"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberLong": "7"
+      }
+    }
+  ],
+  "queryShapeHash": "134CC6762ECF15AA21DFF809892720A50F3ED7DA120328B6BA2FCA6E7AE2DDBC",
+  "serverInfo": {
+    "host": "78f91945ebee",
+    "port": {
+      "$numberInt": "27017"
+    },
+    "version": "8.0.40-17",
+    "gitVersion": "0baf6613f45a721ec814c754fca50582af50e9f4"
+  },
+  "serverParameters": {
+    "internalQueryFacetBufferSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryFacetMaxOutputDocSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalLookupStageIntermediateDocumentMaxSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalDocumentSourceGroupMaxMemoryBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryMaxBlockingSortMemoryUsageBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryProhibitBlockingMergeOnMongoS": {
+      "$numberInt": "0"
+    },
+    "internalQueryMaxAddToSetBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalDocumentSourceSetWindowFieldsMaxMemoryBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryFrameworkControl": "trySbeRestricted",
+    "internalQueryPlannerIgnoreIndexWithCollationForRegex": {
+      "$numberInt": "1"
+    }
+  },
+  "command": {
+    "aggregate": "logs",
+    "pipeline": [
+      {
+        "$match": {
+          "message": {
+            "$ne": "zqdiskfail7781"
+          },
+          "severity": {
+            "$gte": {
+              "$numberInt": "4417"
+            }
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "hosts",
+          "localField": "host",
+          "foreignField": "_id",
+          "as": "owner"
+        }
+      },
+      {
+        "$unwind": "$owner"
+      },
+      {
+        "$sort": {
+          "owner.team": {
+            "$numberInt": "-1"
+          },
+          "severity": {
+            "$numberInt": "1"
+          }
+        }
+      },
+      {
+        "$limit": {
+          "$numberInt": "7654"
+        }
+      },
+      {
+        "$project": {
+          "tag": {
+            "$concat": [
+              "$host",
+              "zqtag-9917"
+            ]
+          }
+        }
+      }
+    ],
+    "cursor": {},
+    "$db": "shop"
+  },
+  "ok": {
+    "$numberDouble": "1.0"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.00723266,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "index",
+          "key": "idx_customer",
+          "key_length": "4",
+          "used_key_parts": [
+            "customer_id"
+          ],
+          "loops": 1,
+          "rows": 4,
+          "cost": 0.00723266,
+          "filtered": 100,
+          "using_index": true
+        }
+      }
+    ],
+    "subqueries": [
+      {
+        "query_block": {
+          "select_id": 2,
+          "table": {
+            "message": "No matching min/max row"
+          }
+        }
+      }
+    ]
+  },
+  "warnings": []
+}

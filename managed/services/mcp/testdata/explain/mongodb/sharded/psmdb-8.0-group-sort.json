@@ -1,0 +1,907 @@
+{
+  "serverInfo": {
+    "host": "mongos",
+    "port": {
+      "$numberInt": "27017"
+    },
+    "version": "8.0.40-17",
+    "gitVersion": "0baf6613f45a721ec814c754fca50582af50e9f4"
+  },
+  "serverParameters": {
+    "internalQueryFacetBufferSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryFacetMaxOutputDocSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalLookupStageIntermediateDocumentMaxSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalDocumentSourceGroupMaxMemoryBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryMaxBlockingSortMemoryUsageBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryProhibitBlockingMergeOnMongoS": {
+      "$numberInt": "0"
+    },
+    "internalQueryMaxAddToSetBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalDocumentSourceSetWindowFieldsMaxMemoryBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryFrameworkControl": "trySbeRestricted",
+    "internalQueryPlannerIgnoreIndexWithCollationForRegex": {
+      "$numberInt": "1"
+    }
+  },
+  "mergeType": "mongos",
+  "splitPipeline": {
+    "shardsPart": [
+      {
+        "$match": {
+          "$and": [
+            {
+              "message": {
+                "$not": {
+                  "$eq": "zqdiskfail7781"
+                }
+              }
+            },
+            {
+              "severity": {
+                "$gte": {
+                  "$numberInt": "4417"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "$group": {
+          "_id": "$host",
+          "n": {
+            "$sum": {
+              "$const": {
+                "$numberInt": "1"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "mergerPart": [
+      {
+        "$mergeCursors": {
+          "lsid": {
+            "id": {
+              "$binary": {
+                "base64": "2/xN0kviSSKuFx9RW6485A==",
+                "subType": "04"
+              }
+            },
+            "uid": {
+              "$binary": {
+                "base64": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+                "subType": "00"
+              }
+            }
+          },
+          "compareWholeSortKey": false,
+          "tailableMode": "normal",
+          "nss": "shop.logs",
+          "allowPartialResults": false,
+          "recordRemoteOpWaitTime": false,
+          "requestQueryStatsFromRemotes": false
+        }
+      },
+      {
+        "$group": {
+          "_id": "$$ROOT._id",
+          "n": {
+            "$sum": "$$ROOT.n"
+          },
+          "$doingMerge": true
+        }
+      },
+      {
+        "$sort": {
+          "sortKey": {
+            "n": {
+              "$numberInt": "-1"
+            }
+          },
+          "limit": {
+            "$numberLong": "7654"
+          }
+        }
+      }
+    ]
+  },
+  "shards": {
+    "sh2": {
+      "host": "sh2:27017",
+      "explainVersion": "2",
+      "queryPlanner": {
+        "namespace": "shop.logs",
+        "parsedQuery": {
+          "$and": [
+            {
+              "severity": {
+                "$gte": {
+                  "$numberInt": "4417"
+                }
+              }
+            },
+            {
+              "message": {
+                "$not": {
+                  "$eq": "zqdiskfail7781"
+                }
+              }
+            }
+          ]
+        },
+        "indexFilterSet": false,
+        "queryHash": "0526EC2D",
+        "planCacheShapeHash": "0526EC2D",
+        "planCacheKey": "86CDE207",
+        "optimizationTimeMillis": {
+          "$numberInt": "0"
+        },
+        "optimizedPipeline": true,
+        "maxIndexedOrSolutionsReached": false,
+        "maxIndexedAndSolutionsReached": false,
+        "maxScansToExplodeReached": false,
+        "prunedSimilarIndexes": false,
+        "winningPlan": {
+          "isCached": false,
+          "queryPlan": {
+            "stage": "GROUP",
+            "planNodeId": {
+              "$numberInt": "4"
+            },
+            "inputStage": {
+              "stage": "SHARDING_FILTER",
+              "planNodeId": {
+                "$numberInt": "2"
+              },
+              "inputStage": {
+                "stage": "COLLSCAN",
+                "planNodeId": {
+                  "$numberInt": "1"
+                },
+                "filter": {
+                  "$and": [
+                    {
+                      "severity": {
+                        "$gte": {
+                          "$numberInt": "4417"
+                        }
+                      }
+                    },
+                    {
+                      "message": {
+                        "$not": {
+                          "$eq": "zqdiskfail7781"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "direction": "forward"
+              }
+            }
+          },
+          "slotBasedPlan": {
+            "slots": "$$RESULT=s11 env: { s1 = ShardFilterer (shardFilterer) }",
+            "stages": "[4] project [s11 = newBsonObj(\"_id\", s8, \"n\", s10)] \n[4] project [s10 = doubleDoublePartialSumFinalize(convertSimpleSumToDoubleDoubleSum((convert ( s9, int32) ?: s9)))] \n[4] group [s8] [s9 = count()] spillSlots[s7] mergingExprs[sum(s7)] \n[4] project [s8 = (s2 ?: null)] \n[2] filter {shardFilter(s1, makeBsonObj(MakeObjSpec([host = Add(0)], Open), Nothing, false, shardHash((s2 ?: null))))} \n[1] filter {(traverseF(s4, lambda(l3.0) { ((move(l3.0) >= 4417) ?: false) }, false) && !(traverseF(s3, lambda(l4.0) { ((move(l4.0) == \"zqdiskfail7781\") ?: false) }, false)))} \n[1] scan s5 s6 none none none none none none lowPriority [s2 = host, s3 = message, s4 = severity] @\"dae8309c-83f7-42f9-bcc5-da1416c23362\" true false "
+          }
+        },
+        "rejectedPlans": []
+      },
+      "executionStats": {
+        "executionSuccess": true,
+        "nReturned": {
+          "$numberInt": "4"
+        },
+        "executionTimeMillis": {
+          "$numberInt": "1"
+        },
+        "totalKeysExamined": {
+          "$numberInt": "0"
+        },
+        "totalDocsExamined": {
+          "$numberInt": "80"
+        },
+        "executionStages": {
+          "stage": "project",
+          "planNodeId": {
+            "$numberInt": "4"
+          },
+          "nReturned": {
+            "$numberInt": "4"
+          },
+          "executionTimeMillisEstimate": {
+            "$numberInt": "0"
+          },
+          "opens": {
+            "$numberInt": "1"
+          },
+          "closes": {
+            "$numberInt": "1"
+          },
+          "saveState": {
+            "$numberInt": "0"
+          },
+          "restoreState": {
+            "$numberInt": "0"
+          },
+          "isEOF": {
+            "$numberInt": "1"
+          },
+          "projections": {
+            "11": "newBsonObj(\"_id\", s8, \"n\", s10) "
+          },
+          "inputStage": {
+            "stage": "project",
+            "planNodeId": {
+              "$numberInt": "4"
+            },
+            "nReturned": {
+              "$numberInt": "4"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "0"
+            },
+            "opens": {
+              "$numberInt": "1"
+            },
+            "closes": {
+              "$numberInt": "1"
+            },
+            "saveState": {
+              "$numberInt": "0"
+            },
+            "restoreState": {
+              "$numberInt": "0"
+            },
+            "isEOF": {
+              "$numberInt": "1"
+            },
+            "projections": {
+              "10": "doubleDoublePartialSumFinalize(convertSimpleSumToDoubleDoubleSum((convert ( s9, int32) ?: s9))) "
+            },
+            "inputStage": {
+              "stage": "group",
+              "planNodeId": {
+                "$numberInt": "4"
+              },
+              "nReturned": {
+                "$numberInt": "4"
+              },
+              "executionTimeMillisEstimate": {
+                "$numberInt": "0"
+              },
+              "opens": {
+                "$numberInt": "1"
+              },
+              "closes": {
+                "$numberInt": "1"
+              },
+              "saveState": {
+                "$numberInt": "0"
+              },
+              "restoreState": {
+                "$numberInt": "0"
+              },
+              "isEOF": {
+                "$numberInt": "1"
+              },
+              "groupBySlots": [
+                {
+                  "$numberLong": "8"
+                }
+              ],
+              "expressions": {
+                "9": "count() ",
+                "initExprs": {
+                  "9": null
+                }
+              },
+              "mergingExprs": {
+                "7": "sum(s7) "
+              },
+              "usedDisk": false,
+              "spills": {
+                "$numberInt": "0"
+              },
+              "spilledBytes": {
+                "$numberInt": "0"
+              },
+              "spilledRecords": {
+                "$numberInt": "0"
+              },
+              "spilledDataStorageSize": {
+                "$numberInt": "0"
+              },
+              "inputStage": {
+                "stage": "project",
+                "planNodeId": {
+                  "$numberInt": "4"
+                },
+                "nReturned": {
+                  "$numberInt": "45"
+                },
+                "executionTimeMillisEstimate": {
+                  "$numberInt": "0"
+                },
+                "opens": {
+                  "$numberInt": "1"
+                },
+                "closes": {
+                  "$numberInt": "1"
+                },
+                "saveState": {
+                  "$numberInt": "0"
+                },
+                "restoreState": {
+                  "$numberInt": "0"
+                },
+                "isEOF": {
+                  "$numberInt": "1"
+                },
+                "projections": {
+                  "8": "(s2 ?: null) "
+                },
+                "inputStage": {
+                  "stage": "filter",
+                  "planNodeId": {
+                    "$numberInt": "2"
+                  },
+                  "nReturned": {
+                    "$numberInt": "45"
+                  },
+                  "executionTimeMillisEstimate": {
+                    "$numberInt": "0"
+                  },
+                  "opens": {
+                    "$numberInt": "1"
+                  },
+                  "closes": {
+                    "$numberInt": "1"
+                  },
+                  "saveState": {
+                    "$numberInt": "0"
+                  },
+                  "restoreState": {
+                    "$numberInt": "0"
+                  },
+                  "isEOF": {
+                    "$numberInt": "1"
+                  },
+                  "numTested": {
+                    "$numberInt": "45"
+                  },
+                  "filter": "shardFilter(s1, makeBsonObj(MakeObjSpec([host = Add(0)], Open), Nothing, false, shardHash((s2 ?: null)))) ",
+                  "inputStage": {
+                    "stage": "filter",
+                    "planNodeId": {
+                      "$numberInt": "1"
+                    },
+                    "nReturned": {
+                      "$numberInt": "45"
+                    },
+                    "executionTimeMillisEstimate": {
+                      "$numberInt": "0"
+                    },
+                    "opens": {
+                      "$numberInt": "1"
+                    },
+                    "closes": {
+                      "$numberInt": "1"
+                    },
+                    "saveState": {
+                      "$numberInt": "0"
+                    },
+                    "restoreState": {
+                      "$numberInt": "0"
+                    },
+                    "isEOF": {
+                      "$numberInt": "1"
+                    },
+                    "numTested": {
+                      "$numberInt": "80"
+                    },
+                    "filter": "(traverseF(s4, lambda(l3.0) { ((move(l3.0) >= 4417) ?: false) }, false) && !(traverseF(s3, lambda(l4.0) { ((move(l4.0) == \"zqdiskfail7781\") ?: false) }, false))) ",
+                    "inputStage": {
+                      "stage": "scan",
+                      "planNodeId": {
+                        "$numberInt": "1"
+                      },
+                      "nReturned": {
+                        "$numberInt": "80"
+                      },
+                      "executionTimeMillisEstimate": {
+                        "$numberInt": "0"
+                      },
+                      "opens": {
+                        "$numberInt": "1"
+                      },
+                      "closes": {
+                        "$numberInt": "1"
+                      },
+                      "saveState": {
+                        "$numberInt": "0"
+                      },
+                      "restoreState": {
+                        "$numberInt": "0"
+                      },
+                      "isEOF": {
+                        "$numberInt": "1"
+                      },
+                      "numReads": {
+                        "$numberInt": "80"
+                      },
+                      "recordSlot": {
+                        "$numberInt": "5"
+                      },
+                      "recordIdSlot": {
+                        "$numberInt": "6"
+                      },
+                      "scanFieldNames": [
+                        "host",
+                        "message",
+                        "severity"
+                      ],
+                      "scanFieldSlots": [
+                        {
+                          "$numberLong": "2"
+                        },
+                        {
+                          "$numberLong": "3"
+                        },
+                        {
+                          "$numberLong": "4"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "allPlansExecution": []
+      }
+    },
+    "sh1": {
+      "host": "sh1:27017",
+      "explainVersion": "2",
+      "queryPlanner": {
+        "namespace": "shop.logs",
+        "parsedQuery": {
+          "$and": [
+            {
+              "severity": {
+                "$gte": {
+                  "$numberInt": "4417"
+                }
+              }
+            },
+            {
+              "message": {
+                "$not": {
+                  "$eq": "zqdiskfail7781"
+                }
+              }
+            }
+          ]
+        },
+        "indexFilterSet": false,
+        "queryHash": "0526EC2D",
+        "planCacheShapeHash": "0526EC2D",
+        "planCacheKey": "86CDE207",
+        "optimizationTimeMillis": {
+          "$numberInt": "0"
+        },
+        "optimizedPipeline": true,
+        "maxIndexedOrSolutionsReached": false,
+        "maxIndexedAndSolutionsReached": false,
+        "maxScansToExplodeReached": false,
+        "prunedSimilarIndexes": false,
+        "winningPlan": {
+          "isCached": false,
+          "queryPlan": {
+            "stage": "GROUP",
+            "planNodeId": {
+              "$numberInt": "4"
+            },
+            "inputStage": {
+              "stage": "SHARDING_FILTER",
+              "planNodeId": {
+                "$numberInt": "2"
+              },
+              "inputStage": {
+                "stage": "COLLSCAN",
+                "planNodeId": {
+                  "$numberInt": "1"
+                },
+                "filter": {
+                  "$and": [
+                    {
+                      "severity": {
+                        "$gte": {
+                          "$numberInt": "4417"
+                        }
+                      }
+                    },
+                    {
+                      "message": {
+                        "$not": {
+                          "$eq": "zqdiskfail7781"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "direction": "forward"
+              }
+            }
+          },
+          "slotBasedPlan": {
+            "slots": "$$RESULT=s11 env: { s1 = ShardFilterer (shardFilterer) }",
+            "stages": "[4] project [s11 = newBsonObj(\"_id\", s8, \"n\", s10)] \n[4] project [s10 = doubleDoublePartialSumFinalize(convertSimpleSumToDoubleDoubleSum((convert ( s9, int32) ?: s9)))] \n[4] group [s8] [s9 = count()] spillSlots[s7] mergingExprs[sum(s7)] \n[4] project [s8 = (s2 ?: null)] \n[2] filter {shardFilter(s1, makeBsonObj(MakeObjSpec([host = Add(0)], Open), Nothing, false, shardHash((s2 ?: null))))} \n[1] filter {(traverseF(s4, lambda(l3.0) { ((move(l3.0) >= 4417) ?: false) }, false) && !(traverseF(s3, lambda(l4.0) { ((move(l4.0) == \"zqdiskfail7781\") ?: false) }, false)))} \n[1] scan s5 s6 none none none none none none lowPriority [s2 = host, s3 = message, s4 = severity] @\"dae8309c-83f7-42f9-bcc5-da1416c23362\" true false "
+          }
+        },
+        "rejectedPlans": []
+      },
+      "executionStats": {
+        "executionSuccess": true,
+        "nReturned": {
+          "$numberInt": "6"
+        },
+        "executionTimeMillis": {
+          "$numberInt": "1"
+        },
+        "totalKeysExamined": {
+          "$numberInt": "0"
+        },
+        "totalDocsExamined": {
+          "$numberInt": "200"
+        },
+        "executionStages": {
+          "stage": "project",
+          "planNodeId": {
+            "$numberInt": "4"
+          },
+          "nReturned": {
+            "$numberInt": "6"
+          },
+          "executionTimeMillisEstimate": {
+            "$numberInt": "0"
+          },
+          "opens": {
+            "$numberInt": "1"
+          },
+          "closes": {
+            "$numberInt": "1"
+          },
+          "saveState": {
+            "$numberInt": "0"
+          },
+          "restoreState": {
+            "$numberInt": "0"
+          },
+          "isEOF": {
+            "$numberInt": "1"
+          },
+          "projections": {
+            "11": "newBsonObj(\"_id\", s8, \"n\", s10) "
+          },
+          "inputStage": {
+            "stage": "project",
+            "planNodeId": {
+              "$numberInt": "4"
+            },
+            "nReturned": {
+              "$numberInt": "6"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "0"
+            },
+            "opens": {
+              "$numberInt": "1"
+            },
+            "closes": {
+              "$numberInt": "1"
+            },
+            "saveState": {
+              "$numberInt": "0"
+            },
+            "restoreState": {
+              "$numberInt": "0"
+            },
+            "isEOF": {
+              "$numberInt": "1"
+            },
+            "projections": {
+              "10": "doubleDoublePartialSumFinalize(convertSimpleSumToDoubleDoubleSum((convert ( s9, int32) ?: s9))) "
+            },
+            "inputStage": {
+              "stage": "group",
+              "planNodeId": {
+                "$numberInt": "4"
+              },
+              "nReturned": {
+                "$numberInt": "6"
+              },
+              "executionTimeMillisEstimate": {
+                "$numberInt": "0"
+              },
+              "opens": {
+                "$numberInt": "1"
+              },
+              "closes": {
+                "$numberInt": "1"
+              },
+              "saveState": {
+                "$numberInt": "0"
+              },
+              "restoreState": {
+                "$numberInt": "0"
+              },
+              "isEOF": {
+                "$numberInt": "1"
+              },
+              "groupBySlots": [
+                {
+                  "$numberLong": "8"
+                }
+              ],
+              "expressions": {
+                "9": "count() ",
+                "initExprs": {
+                  "9": null
+                }
+              },
+              "mergingExprs": {
+                "7": "sum(s7) "
+              },
+              "usedDisk": false,
+              "spills": {
+                "$numberInt": "0"
+              },
+              "spilledBytes": {
+                "$numberInt": "0"
+              },
+              "spilledRecords": {
+                "$numberInt": "0"
+              },
+              "spilledDataStorageSize": {
+                "$numberInt": "0"
+              },
+              "inputStage": {
+                "stage": "project",
+                "planNodeId": {
+                  "$numberInt": "4"
+                },
+                "nReturned": {
+                  "$numberInt": "66"
+                },
+                "executionTimeMillisEstimate": {
+                  "$numberInt": "0"
+                },
+                "opens": {
+                  "$numberInt": "1"
+                },
+                "closes": {
+                  "$numberInt": "1"
+                },
+                "saveState": {
+                  "$numberInt": "0"
+                },
+                "restoreState": {
+                  "$numberInt": "0"
+                },
+                "isEOF": {
+                  "$numberInt": "1"
+                },
+                "projections": {
+                  "8": "(s2 ?: null) "
+                },
+                "inputStage": {
+                  "stage": "filter",
+                  "planNodeId": {
+                    "$numberInt": "2"
+                  },
+                  "nReturned": {
+                    "$numberInt": "66"
+                  },
+                  "executionTimeMillisEstimate": {
+                    "$numberInt": "0"
+                  },
+                  "opens": {
+                    "$numberInt": "1"
+                  },
+                  "closes": {
+                    "$numberInt": "1"
+                  },
+                  "saveState": {
+                    "$numberInt": "0"
+                  },
+                  "restoreState": {
+                    "$numberInt": "0"
+                  },
+                  "isEOF": {
+                    "$numberInt": "1"
+                  },
+                  "numTested": {
+                    "$numberInt": "111"
+                  },
+                  "filter": "shardFilter(s1, makeBsonObj(MakeObjSpec([host = Add(0)], Open), Nothing, false, shardHash((s2 ?: null)))) ",
+                  "inputStage": {
+                    "stage": "filter",
+                    "planNodeId": {
+                      "$numberInt": "1"
+                    },
+                    "nReturned": {
+                      "$numberInt": "111"
+                    },
+                    "executionTimeMillisEstimate": {
+                      "$numberInt": "0"
+                    },
+                    "opens": {
+                      "$numberInt": "1"
+                    },
+                    "closes": {
+                      "$numberInt": "1"
+                    },
+                    "saveState": {
+                      "$numberInt": "0"
+                    },
+                    "restoreState": {
+                      "$numberInt": "0"
+                    },
+                    "isEOF": {
+                      "$numberInt": "1"
+                    },
+                    "numTested": {
+                      "$numberInt": "200"
+                    },
+                    "filter": "(traverseF(s4, lambda(l3.0) { ((move(l3.0) >= 4417) ?: false) }, false) && !(traverseF(s3, lambda(l4.0) { ((move(l4.0) == \"zqdiskfail7781\") ?: false) }, false))) ",
+                    "inputStage": {
+                      "stage": "scan",
+                      "planNodeId": {
+                        "$numberInt": "1"
+                      },
+                      "nReturned": {
+                        "$numberInt": "200"
+                      },
+                      "executionTimeMillisEstimate": {
+                        "$numberInt": "0"
+                      },
+                      "opens": {
+                        "$numberInt": "1"
+                      },
+                      "closes": {
+                        "$numberInt": "1"
+                      },
+                      "saveState": {
+                        "$numberInt": "0"
+                      },
+                      "restoreState": {
+                        "$numberInt": "0"
+                      },
+                      "isEOF": {
+                        "$numberInt": "1"
+                      },
+                      "numReads": {
+                        "$numberInt": "200"
+                      },
+                      "recordSlot": {
+                        "$numberInt": "5"
+                      },
+                      "recordIdSlot": {
+                        "$numberInt": "6"
+                      },
+                      "scanFieldNames": [
+                        "host",
+                        "message",
+                        "severity"
+                      ],
+                      "scanFieldSlots": [
+                        {
+                          "$numberLong": "2"
+                        },
+                        {
+                          "$numberLong": "3"
+                        },
+                        {
+                          "$numberLong": "4"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "allPlansExecution": []
+      }
+    }
+  },
+  "queryShapeHash": "AA0921CD0DE25B13C635F5ED6B801FBCE1E1D045A475E21557DFADA7A23000B2",
+  "command": {
+    "aggregate": "logs",
+    "pipeline": [
+      {
+        "$match": {
+          "message": {
+            "$ne": "zqdiskfail7781"
+          },
+          "severity": {
+            "$gte": {
+              "$numberInt": "4417"
+            }
+          }
+        }
+      },
+      {
+        "$group": {
+          "_id": "$host",
+          "n": {
+            "$sum": {
+              "$numberInt": "1"
+            }
+          }
+        }
+      },
+      {
+        "$sort": {
+          "n": {
+            "$numberInt": "-1"
+          }
+        }
+      },
+      {
+        "$limit": {
+          "$numberInt": "7654"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  "ok": {
+    "$numberDouble": "1.0"
+  },
+  "$clusterTime": {
+    "clusterTime": {
+      "$timestamp": {
+        "t": 1798030002,
+        "i": 1
+      }
+    },
+    "signature": {
+      "hash": {
+        "$binary": {
+          "base64": "AAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+          "subType": "00"
+        }
+      },
+      "keyId": {
+        "$numberLong": "0"
+      }
+    }
+  },
+  "operationTime": {
+    "$timestamp": {
+      "t": 1798029998,
+      "i": 47
+    }
+  }
+}
