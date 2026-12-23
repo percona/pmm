@@ -88,3 +88,22 @@ func LockRTASessions(q *reform.Querier, serviceID string) error {
 
 	return nil
 }
+
+// checkNoRTAAgent refuses a second RTA agent for the Service: it would poll the database twice.
+func checkNoRTAAgent(q *reform.Querier, service *Service, agentType AgentType) error {
+	err := LockRTASessions(q, service.ServiceID)
+	if err != nil {
+		return err
+	}
+
+	agents, err := FindAgents(q, AgentFilters{ServiceID: service.ServiceID, AgentType: &agentType})
+	if err != nil {
+		return err
+	}
+	if len(agents) == 0 {
+		return nil
+	}
+
+	return status.Errorf(codes.AlreadyExists, "Service %s (id %s) already has Real-Time Analytics agent %s. Change or enable it instead of adding another.",
+		service.ServiceName, service.ServiceID, agents[0].AgentID)
+}

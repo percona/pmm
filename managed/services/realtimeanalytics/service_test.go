@@ -408,6 +408,14 @@ func TestListSessions(t *testing.T) {
 	})
 }
 
+// insertRTAAgent inserts a MongoDB RTA agent without the checks of models.CreateAgent, which refuses a second one for a service.
+func insertRTAAgent(t *testing.T, db *reform.DB, agent *models.Agent) {
+	t.Helper()
+
+	agent.AgentType = models.RTAMongoDBAgentType
+	require.NoError(t, db.Insert(agent))
+}
+
 func TestStartSession(t *testing.T) {
 	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
@@ -932,12 +940,8 @@ func TestStopSession(t *testing.T) {
 			Port:        new(uint16(27017)),
 		})
 		require.NoError(t, err)
-		for range 2 {
-			_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
-				PMMAgentID: pmmAgent.AgentID,
-				ServiceID:  service.ServiceID,
-			})
-			require.NoError(t, err)
+		for _, agentID := range []string{"rta-1", "rta-2"} {
+			insertRTAAgent(t, db, &models.Agent{AgentID: agentID, PMMAgentID: &pmmAgent.AgentID, ServiceID: &service.ServiceID})
 		}
 
 		_, err = svc.StopSession(t.Context(), &rtav1.StopSessionRequest{ServiceId: service.ServiceID})

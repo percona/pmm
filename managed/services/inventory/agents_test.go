@@ -20,6 +20,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -1600,49 +1602,73 @@ func TestChangeRTAMongoDBAgent(t *testing.T) {
 	})
 }
 
-func TestAddRTAAgentPMMAgentVersion(t *testing.T) {
-	// An empty pmmAgentVersion leaves the pmm-agent without a reported version.
-	addPMMAgentAndService := func(
-		t *testing.T, ss *ServicesService, as *AgentsService, ctx context.Context, pmmAgentVersion string, serviceType models.ServiceType,
-	) (string, string) {
-		t.Helper()
+// addPMMAgentAndRTAService adds a pmm-agent and a service of the given type, and returns their IDs. An empty
+// pmmAgentVersion leaves the pmm-agent without a reported version.
+func addPMMAgentAndRTAService(
+	ctx context.Context, t *testing.T, ss *ServicesService, as *AgentsService, pmmAgentVersion string, serviceType models.ServiceType,
+) (string, string) {
+	t.Helper()
 
-		as.r.(*mockAgentsRegistry).On("IsConnected", mock.Anything).Return(true)
-		// A refused RTA agent never triggers a state update.
-		as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, mock.Anything).Maybe()
+	as.r.(*mockAgentsRegistry).On("IsConnected", mock.Anything).Return(true)
+	// A refused RTA agent never triggers a state update.
+	as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, mock.Anything).Maybe()
 
-		pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{
-			RunsOnNodeId: models.PMMServerNodeID,
-		})
+	pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{
+		RunsOnNodeId: models.PMMServerNodeID,
+	})
+	require.NoError(t, err)
+	pmmAgentID := pmmAgent.GetPmmAgent().AgentId
+
+	if pmmAgentVersion != "" {
+		row, err := models.FindAgentByID(as.db.Querier, pmmAgentID)
 		require.NoError(t, err)
-		pmmAgentID := pmmAgent.GetPmmAgent().AgentId
+		row.Version = new(pmmAgentVersion)
+		require.NoError(t, as.db.Update(row))
+	}
 
-		if pmmAgentVersion != "" {
-			row, err := models.FindAgentByID(as.db.Querier, pmmAgentID)
-			require.NoError(t, err)
-			row.Version = new(pmmAgentVersion)
-			require.NoError(t, as.db.Update(row))
-		}
-
-		params := &models.AddDBMSServiceParams{
-			ServiceName: "test-rta-version",
-			NodeID:      models.PMMServerNodeID,
-			Address:     new("127.0.0.1"),
-		}
-		if serviceType == models.MySQLServiceType {
-			ss.vc.(*mockVersionCache).On("RequestSoftwareVersionsUpdate").Once()
-			params.Port = new(uint16(3306))
-			ms, err := ss.AddMySQL(ctx, params)
-			require.NoError(t, err)
-			return pmmAgentID, ms.ServiceId
-		}
-
-		params.Port = new(uint16(27017))
-		ms, err := ss.AddMongoDB(ctx, params)
+	params := &models.AddDBMSServiceParams{
+		ServiceName: "test-rta",
+		NodeID:      models.PMMServerNodeID,
+		Address:     new("127.0.0.1"),
+	}
+	if serviceType == models.MySQLServiceType {
+		ss.vc.(*mockVersionCache).On("RequestSoftwareVersionsUpdate").Once()
+		params.Port = new(uint16(3306))
+		ms, err := ss.AddMySQL(ctx, params)
 		require.NoError(t, err)
 		return pmmAgentID, ms.ServiceId
 	}
 
+	params.Port = new(uint16(27017))
+	ms, err := ss.AddMongoDB(ctx, params)
+	require.NoError(t, err)
+	return pmmAgentID, ms.ServiceId
+}
+
+// addRTAAgent adds an RTA agent for a service of the given type and returns its ID.
+func addRTAAgent(ctx context.Context, as *AgentsService, pmmAgentID, serviceID string, serviceType models.ServiceType, skipConnectionCheck bool) (string, error) {
+	if serviceType == models.MySQLServiceType {
+		res, err := as.AddRTAMySQLAgent(ctx, &inventoryv1.AddRTAMySQLAgentParams{
+			PmmAgentId:          pmmAgentID,
+			ServiceId:           serviceID,
+			Username:            "username",
+			SkipConnectionCheck: skipConnectionCheck,
+		})
+
+		return res.GetRtaMysqlAgent().GetAgentId(), err
+	}
+
+	res, err := as.AddRTAMongoDBAgent(ctx, &inventoryv1.AddRTAMongoDBAgentParams{
+		PmmAgentId:          pmmAgentID,
+		ServiceId:           serviceID,
+		Username:            "username",
+		SkipConnectionCheck: skipConnectionCheck,
+	})
+
+	return res.GetRtaMongodbAgent().GetAgentId(), err
+}
+
+func TestAddRTAAgentPMMAgentVersion(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
 		serviceType     models.ServiceType
@@ -1663,32 +1689,16 @@ func TestAddRTAAgentPMMAgentVersion(t *testing.T) {
 			ss, as, _, teardown, ctx, _ := setup(t)
 			t.Cleanup(func() { teardown(t) })
 
-			pmmAgentID, serviceID := addPMMAgentAndService(t, ss, as, ctx, tc.pmmAgentVersion, tc.serviceType)
+			pmmAgentID, serviceID := addPMMAgentAndRTAService(ctx, t, ss, as, tc.pmmAgentVersion, tc.serviceType)
 
-			var err error
-			if tc.serviceType == models.MySQLServiceType {
-				_, err = as.AddRTAMySQLAgent(ctx, &inventoryv1.AddRTAMySQLAgentParams{
-					PmmAgentId:          pmmAgentID,
-					ServiceId:           serviceID,
-					Username:            "username",
-					SkipConnectionCheck: true,
-				})
-			} else {
-				_, err = as.AddRTAMongoDBAgent(ctx, &inventoryv1.AddRTAMongoDBAgentParams{
-					PmmAgentId:          pmmAgentID,
-					ServiceId:           serviceID,
-					Username:            "username",
-					SkipConnectionCheck: true,
-				})
-			}
-
+			_, err := addRTAAgent(ctx, as, pmmAgentID, serviceID, tc.serviceType, true)
 			if tc.wantErr == "" {
 				require.NoError(t, err)
 				return
 			}
 
 			tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, fmt.Sprintf(
-				"Service test-rta-version (id %s) has pmm-agent with version %s not supporting Real-Time Analytics; pmm-agent %s or later is required.",
+				"Service test-rta (id %s) has pmm-agent with version %s not supporting Real-Time Analytics; pmm-agent %s or later is required.",
 				serviceID, tc.pmmAgentVersion, tc.wantErr,
 			)), err)
 
@@ -1697,6 +1707,90 @@ func TestAddRTAAgentPMMAgentVersion(t *testing.T) {
 			assert.Empty(t, agents)
 		})
 	}
+}
+
+func TestAddSecondRTAAgent(t *testing.T) {
+	alreadyExists := func(serviceID, agentID string) *status.Status {
+		return status.Newf(codes.AlreadyExists,
+			"Service test-rta (id %s) already has Real-Time Analytics agent %s. Change or enable it instead of adding another.", serviceID, agentID)
+	}
+
+	for _, tc := range []struct {
+		name        string
+		serviceType models.ServiceType
+		agentType   models.AgentType
+		disabled    bool
+	}{
+		{name: "MySQL, first agent enabled", serviceType: models.MySQLServiceType, agentType: models.RTAMySQLAgentType},
+		{name: "MySQL, first agent disabled", serviceType: models.MySQLServiceType, agentType: models.RTAMySQLAgentType, disabled: true},
+		{name: "MongoDB, first agent enabled", serviceType: models.MongoDBServiceType, agentType: models.RTAMongoDBAgentType},
+		{name: "MongoDB, first agent disabled", serviceType: models.MongoDBServiceType, agentType: models.RTAMongoDBAgentType, disabled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ss, as, _, teardown, ctx, _ := setup(t)
+			t.Cleanup(func() { teardown(t) })
+
+			pmmAgentID, serviceID := addPMMAgentAndRTAService(ctx, t, ss, as, "3.12.0", tc.serviceType)
+			firstID, err := addRTAAgent(ctx, as, pmmAgentID, serviceID, tc.serviceType, true)
+			require.NoError(t, err)
+
+			if tc.disabled {
+				row, err := models.FindAgentByID(as.db.Querier, firstID)
+				require.NoError(t, err)
+				row.Disabled = true
+				require.NoError(t, as.db.Update(row))
+			}
+
+			_, err = addRTAAgent(ctx, as, pmmAgentID, serviceID, tc.serviceType, true)
+			tests.AssertGRPCError(t, alreadyExists(serviceID, firstID), err)
+
+			agents, err := models.FindAgents(as.db.Querier, models.AgentFilters{ServiceID: serviceID})
+			require.NoError(t, err)
+			require.Len(t, agents, 1)
+			assert.Equal(t, firstID, agents[0].AgentID)
+			assert.Equal(t, tc.disabled, agents[0].Disabled)
+
+			require.NoError(t, as.Remove(ctx, firstID, false))
+
+			secondID, err := addRTAAgent(ctx, as, pmmAgentID, serviceID, tc.serviceType, true)
+			require.NoError(t, err)
+			assert.NotEqual(t, firstID, secondID)
+		})
+	}
+
+	t.Run("two adds at the same time", func(t *testing.T) {
+		ss, as, _, teardown, ctx, _ := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		pmmAgentID, serviceID := addPMMAgentAndRTAService(ctx, t, ss, as, "3.12.0", models.MySQLServiceType)
+
+		// The slow check keeps the transaction of the first add open while the second add runs.
+		as.cc.(*mockConnectionChecker).On("CheckConnectionToService", ctx,
+			mock.AnythingOfType(reflect.TypeFor[*reform.TX]().Name()),
+			mock.AnythingOfType(reflect.TypeFor[*models.Service]().Name()),
+			mock.AnythingOfType(reflect.TypeFor[*models.Agent]().Name())).After(300 * time.Millisecond).Return(nil).Once()
+		as.sib.(*mockServiceInfoBroker).On("GetInfoFromService", ctx,
+			mock.AnythingOfType(reflect.TypeFor[*reform.TX]().Name()),
+			mock.AnythingOfType(reflect.TypeFor[*models.Service]().Name()),
+			mock.AnythingOfType(reflect.TypeFor[*models.Agent]().Name())).Return(nil).Once()
+
+		var wg sync.WaitGroup
+		errs := make([]error, 2)
+		for i := range errs {
+			wg.Go(func() {
+				_, errs[i] = addRTAAgent(ctx, as, pmmAgentID, serviceID, models.MySQLServiceType, false)
+			})
+		}
+		wg.Wait()
+
+		agents, err := models.FindAgents(as.db.Querier, models.AgentFilters{ServiceID: serviceID})
+		require.NoError(t, err)
+		require.Len(t, agents, 1)
+
+		refused := slices.DeleteFunc(errs, func(err error) bool { return err == nil })
+		require.Len(t, refused, 1)
+		tests.AssertGRPCError(t, alreadyExists(serviceID, agents[0].AgentID), refused[0])
+	})
 }
 
 func TestChangeMongoDBExporterEnvironmentVariableNames(t *testing.T) {

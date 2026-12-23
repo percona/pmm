@@ -251,6 +251,52 @@ func TestRTAMySQLAgent(t *testing.T) {
 		assert.False(t, agent.Disabled)
 	})
 
+	t.Run("SecondAgentRefused", func(t *testing.T) {
+		t.Parallel()
+
+		genericNodeID := pmmapitests.AddGenericNode(t, pmmapitests.TestString(t, "Test Generic Node for second RTA MySQL Agent")).NodeID
+		t.Cleanup(func() {
+			pmmapitests.RemoveNodes(t, genericNodeID)
+		})
+
+		serviceName := pmmapitests.TestString(t, "MySQL Service for second RTA Agent")
+		serviceID := pmmapitests.AddService(t, services.AddServiceBody{
+			Mysql: &services.AddServiceParamsBodyMysql{
+				NodeID:      genericNodeID,
+				Address:     pmmapitests.TestString(t, "localhost"),
+				Port:        3306,
+				ServiceName: serviceName,
+			},
+		}).Mysql.ServiceID
+		t.Cleanup(func() {
+			pmmapitests.RemoveServices(t, serviceID)
+		})
+
+		pmmAgentID := pmmapitests.AddPMMAgent(t, genericNodeID).AgentID
+		t.Cleanup(func() {
+			pmmapitests.RemoveAgents(t, pmmAgentID)
+		})
+
+		body := agents.AddAgentBody{
+			RtaMysqlAgent: &agents.AddAgentParamsBodyRtaMysqlAgent{
+				ServiceID:           serviceID,
+				Username:            "username",
+				Password:            "password",
+				PMMAgentID:          pmmAgentID,
+				SkipConnectionCheck: true,
+			},
+		}
+		agentID := pmmapitests.AddAgent(t, body).RtaMysqlAgent.AgentID
+
+		res, err := client.Default.AgentsService.AddAgent(&agents.AddAgentParams{
+			Body:    body,
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists,
+			"Service %s (id %s) already has Real-Time Analytics agent %s. Change or enable it instead of adding another.", serviceName, serviceID, agentID)
+		assert.Nil(t, res)
+	})
+
 	t.Run("AddServiceIDEmpty", func(t *testing.T) {
 		t.Parallel()
 
