@@ -259,7 +259,7 @@ func isExternalExporterConnectionCheckSupported(q *reform.Querier, pmmAgentID st
 	}
 	pmmAgentVersion, err := version.Parse(*pmmAgent.Version)
 	if err != nil {
-		return false, fmt.Errorf("failed to parse PMM agent version %q: %w", *pmmAgent.Version, err)
+		return false, fmt.Errorf("failed to parse PMM agent version '%s': %w", *pmmAgent.Version, err)
 	}
 
 	if pmmAgentVersion.Less(checkExternalExporterConnectionPMMVersion) {

@@ -146,7 +146,7 @@ func TestSettings(t *testing.T) {
 			_, err := models.UpdateSettings(sqlDB, s)
 			_, ok := errors.AsType[*models.InvalidArgumentError](err)
 			assert.True(t, ok)
-			require.EqualError(t, err, `invalid argument: aws_partitions: partition "foo" is invalid`)
+			require.EqualError(t, err, `invalid argument: aws_partitions: partition 'foo' is invalid`)
 
 			s = &models.ChangeSettingsParams{
 				AWSPartitions: []string{"foo", "foo", "foo", "foo", "foo", "foo", "foo", "foo", "foo", "foo", "foo"},

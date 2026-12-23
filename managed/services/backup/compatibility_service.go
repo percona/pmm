@@ -261,7 +261,7 @@ func (s *CompatibilityService) artifactCompatibility(artifactModel *models.Artif
 		default:
 			return nil
 		}
-		return fmt.Errorf("backup artifact db version %q does not match the target db version %q: %w", artifactModel.DBVersion, targetDBVersion, err)
+		return fmt.Errorf("backup artifact db version '%s' does not match the target db version '%s': %w", artifactModel.DBVersion, targetDBVersion, err)
 	}
 
 	return nil

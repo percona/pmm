@@ -59,11 +59,11 @@ func IsAgentSupported(agentModel *Agent, functionalityPrefix string, pmmMinVersi
 		return errors.New("nil agent")
 	}
 	if agentModel.Version == nil {
-		return fmt.Errorf("pmm agent %q has no version info", agentModel.AgentID)
+		return fmt.Errorf("pmm agent '%s' has no version info", agentModel.AgentID)
 	}
 	pmmAgentVersion, err := version.NewVersion(*agentModel.Version)
 	if err != nil {
-		return fmt.Errorf("failed to parse PMM agent version %q: %w", *agentModel.Version, err)
+		return fmt.Errorf("failed to parse PMM agent version '%s': %w", *agentModel.Version, err)
 	}
 
 	if pmmAgentVersion.LessThan(pmmMinVersion) {

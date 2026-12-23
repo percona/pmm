@@ -358,15 +358,15 @@ func mySQLBackupSoftwareInstalledAndCompatible(svm map[models.SoftwareName]strin
 	} {
 		if svm[name] == "" {
 			if name == models.XtrabackupSoftwareName || name == models.XbcloudSoftwareName {
-				return fmt.Errorf("software %q is not installed: %w", name, ErrXtrabackupNotInstalled)
+				return fmt.Errorf("software '%s' is not installed: %w", name, ErrXtrabackupNotInstalled)
 			}
 
-			return fmt.Errorf("software %q is not installed: %w", name, ErrIncompatibleService)
+			return fmt.Errorf("software '%s' is not installed: %w", name, ErrIncompatibleService)
 		}
 	}
 
 	if svm[models.XtrabackupSoftwareName] != svm[models.XbcloudSoftwareName] {
-		return fmt.Errorf("xtrabackup version %q != xbcloud version %q: %w",
+		return fmt.Errorf("xtrabackup version '%s' != xbcloud version '%s': %w",
 			svm[models.XtrabackupSoftwareName], svm[models.XbcloudSoftwareName], ErrInvalidXtrabackup)
 	}
 
