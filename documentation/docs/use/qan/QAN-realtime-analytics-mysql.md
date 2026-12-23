@@ -363,7 +363,7 @@ Each running session adds load to the monitored database and to PMM Server, so s
 RTA reads what MySQL exposes while a statement runs, which has these limits:
 
 - **Rows examined and Rows sent lag behind while a statement is running.** MySQL updates these counters as the statement progresses or only when it ends, so a running statement can report `0` rows examined even after reading millions of rows.
-- **At most 80 MiB of statements per service are sent at each collection**, the longest-running ones first. PMM Client logs a warning when it leaves some out.
+- **At most 80 MiB of statements per service are sent at each collection**, the longest-running ones first. PMM Client logs a warning when it starts to leave some out, and again only after everything has fit in between.
 - **A finished statement can stay in the view for up to about 30 seconds on an idle server.** PMM Client sends no update while nothing is running, so the last snapshot stays visible until the data expires.
 
 ## Troubleshooting

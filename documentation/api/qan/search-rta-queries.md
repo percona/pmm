@@ -216,7 +216,7 @@ PMM Client sends at most 80 MiB of queries per service at each collection, whate
 | `queries[].service_id` | string | PMM service identifier |
 | `queries[].service_name` | string | PMM service name |
 | `queries[].query_id` | string | Unique identifier for the query |
-| `queries[].query_text` | string | The text of the query. For MongoDB, at most 64 KiB; a longer text is cut and ends with `... [truncated by PMM]` |
+| `queries[].query_text` | string | The text of the query. For MongoDB, a text longer than 64 KiB is cut to at most 64 KiB, followed by `... [truncated by PMM]` |
 | `queries[].query_raw_json` | string | Raw JSON representation of the query. For MongoDB, a `command` that takes more than 64 KiB as compact JSON is returned as a string: the beginning of that JSON, which ends with `... [truncated by PMM]`. For a `getMore` operation, this applies to `cursor.originatingCommand`, and `cursor` stays an object |
 | `queries[].query_execution_duration` | string | Current query execution time |
 | `queries[].query_collect_time` | string (date-time) | When the query data was collected |
