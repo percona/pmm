@@ -1256,7 +1256,10 @@ func TestSchemaTool(t *testing.T) {
 			res := callTool(t, session, "pmm_get_schema", args)
 			text := textOf(t, res)
 			assert.True(t, res.IsError, "%v", args)
-			assert.Equal(t, "error: invalid_input\nSHOW CREATE TABLE is not available for engine 'mongodb'", text, "%v", args)
+			assert.Equal(t, "error: invalid_input\nSHOW CREATE TABLE is not available for engine 'mongodb'. "+mongoSchemaRemediation, text, "%v", args)
+			for _, next := range []string{"pmm_get_explain", "pmm_query_metrics", "mongodb_indexstats_accesses_ops", "getIndexes()"} {
+				assert.Contains(t, text, next, "%v", args)
+			}
 		}
 		assert.Empty(t, stub.starts)
 	})

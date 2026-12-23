@@ -518,10 +518,14 @@ func (s *Service) planTablesOf(ctx context.Context, auth callerAuth, resolved *r
 
 // checkSchemaEngine refuses the engines that have no table definition actions.
 func checkSchemaEngine(engine string) error {
-	if engine != engineMySQL && engine != enginePostgreSQL {
+	switch engine {
+	case engineMySQL, enginePostgreSQL:
+		return nil
+	case engineMongoDB:
+		return newToolError(codeInvalidInput, "SHOW CREATE TABLE is not available for engine '%s'. %s", engine, mongoSchemaRemediation)
+	default:
 		return newToolError(codeInvalidInput, "SHOW CREATE TABLE is not available for engine '%s'", engine)
 	}
-	return nil
 }
 
 // tableRef names one table.
@@ -837,6 +841,11 @@ const (
 	rowWithoutPlaceholdersMessage = "QAN stored no example of this query in the window, and the stored row that PMM's EXPLAIN " +
 		"reads for it records no placeholders, so placeholders don't fit it; calling again usually reads the same row. Enable " +
 		"query examples for this service in PMM, or explain an example that pmm_query_detail shows for another window in a database client"
+	// Where MongoDB's index information is, since PMM has no action that reads a collection's indexes.
+	mongoSchemaRemediation = "For MongoDB indexes: pmm_get_explain shows the index that a query uses (indexName and keyPattern; COLLSCAN means none). " +
+		"pmm_query_metrics with mongodb_indexstats_accesses_ops{service_name=\"...\",database=\"...\",collection=\"...\"} lists a collection's " +
+		"indexes by key_name, with how often each was used; no series can mean that the exporter's indexstats collector is off " +
+		"(pmm-admin add mongodb --enable-all-collectors turns it on). For the full definitions, run db.collection.getIndexes() in mongosh"
 	mongoExplainRemediation = "pmm-agent explains MongoDB queries, updates, removes and getMores, and the find, findAndModify, " +
 		"update, aggregate, count, distinct, mapReduce, group and getMore commands; it refuses inserts, drops and other commands. " +
 		"Pick another query from pmm_top_queries"
