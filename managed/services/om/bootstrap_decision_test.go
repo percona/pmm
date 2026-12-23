@@ -318,12 +318,13 @@ func TestRunRollbackDone(t *testing.T) {
 }
 
 func TestNextRollbackAction(t *testing.T) {
+	rollback := func() []extensionsBootstrapStep {
+		return []extensionsBootstrapStep{step("stop_service", bootstrapStepPending, 0), step("remove_config", bootstrapStepPending, 0)}
+	}
+
 	t.Run("dispatches the first pending rollback step", func(t *testing.T) {
-		host := extensionsBootstrapHost{RollbackSteps: []extensionsBootstrapStep{
-			step("stop_service", bootstrapStepPending, 0),
-			step("remove_config", bootstrapStepPending, 0),
-		}}
-		action := nextRollbackAction(host)
+		host := extensionsBootstrapHost{RollbackSteps: rollback()}
+		action := nextRollbackAction(extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{host}}, host)
 		require.NotNil(t, action)
 		assert.Equal(t, "stop_service", action.name)
 	})
@@ -332,7 +333,51 @@ func TestNextRollbackAction(t *testing.T) {
 		host := extensionsBootstrapHost{RollbackSteps: []extensionsBootstrapStep{
 			step("stop_service", bootstrapStepFailed, bootstrapMaxAttempts),
 		}}
-		assert.Nil(t, nextRollbackAction(host))
+		assert.Nil(t, nextRollbackAction(extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{host}}, host))
+	})
+
+	t.Run("waits while a forward step still runs on the host", func(t *testing.T) {
+		host := extensionsBootstrapHost{
+			Host:          "node00",
+			Steps:         []extensionsBootstrapStep{step("pre_check", bootstrapStepSucceeded, 1), step("install_package", bootstrapStepRunning, 1)},
+			RollbackSteps: rollback(),
+		}
+		assert.Nil(t, nextRollbackAction(extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{host}}, host))
+	})
+
+	t.Run("waits while a finalize step still runs on the host", func(t *testing.T) {
+		host := extensionsBootstrapHost{
+			Host:          "node00",
+			Steps:         []extensionsBootstrapStep{step("verify", bootstrapStepSucceeded, 1)},
+			FinalizeSteps: []extensionsBootstrapStep{step("enable_auth", bootstrapStepRunning, 1)},
+			RollbackSteps: rollback(),
+		}
+		assert.Nil(t, nextRollbackAction(extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{host}}, host))
+	})
+
+	t.Run("starts once the forward step's task has ended, even in failure", func(t *testing.T) {
+		host := extensionsBootstrapHost{
+			Host:          "node00",
+			Steps:         []extensionsBootstrapStep{step("install_package", bootstrapStepFailed, 1)},
+			RollbackSteps: rollback(),
+		}
+		action := nextRollbackAction(extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{host}}, host)
+		require.NotNil(t, action)
+		assert.Equal(t, "stop_service", action.name)
+	})
+
+	t.Run("holds only the first host while a run-level step runs, since that is where it runs", func(t *testing.T) {
+		seed := extensionsBootstrapHost{Host: "node00", Steps: []extensionsBootstrapStep{step("verify", bootstrapStepSucceeded, 1)}, RollbackSteps: rollback()}
+		member := extensionsBootstrapHost{Host: "node01", Steps: []extensionsBootstrapStep{step("verify", bootstrapStepSucceeded, 1)}, RollbackSteps: rollback()}
+		run := extensionsBootstrapRun{
+			Hosts:    []extensionsBootstrapHost{seed, member},
+			RunSteps: []extensionsBootstrapStep{step("rs_initiate", bootstrapStepRunning, 1)},
+		}
+
+		assert.Nil(t, nextRollbackAction(run, seed))
+		action := nextRollbackAction(run, member)
+		require.NotNil(t, action)
+		assert.Equal(t, "stop_service", action.name)
 	})
 }
 

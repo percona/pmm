@@ -73,9 +73,12 @@ func nextFinalizeAction(host extensionsBootstrapHost) *stepAction {
 	return nil
 }
 
-// nextRollbackAction returns nil for a rollback step that exhausted its retries: that needs an operator,
-// so the stepper reports it instead of retrying forever.
-func nextRollbackAction(host extensionsBootstrapHost) *stepAction {
+// nextRollbackAction waits while a forward step still runs on the host, and returns nil for a rollback step
+// that exhausted its retries: that needs an operator, so the stepper reports it instead of retrying forever.
+func nextRollbackAction(run extensionsBootstrapRun, host extensionsBootstrapHost) *stepAction {
+	if forwardStepRunning(run, host) {
+		return nil
+	}
 	for _, step := range host.RollbackSteps {
 		switch step.Status {
 		case bootstrapStepRunning:
@@ -90,6 +93,18 @@ func nextRollbackAction(host extensionsBootstrapHost) *stepAction {
 		}
 	}
 	return nil
+}
+
+func stepRunning(step extensionsBootstrapStep) bool {
+	return step.Status == bootstrapStepRunning
+}
+
+// forwardStepRunning reports whether a forward or finalize step runs on host; run-level steps run on the first host.
+func forwardStepRunning(run extensionsBootstrapRun, host extensionsBootstrapHost) bool {
+	if slices.ContainsFunc(host.Steps, stepRunning) || slices.ContainsFunc(host.FinalizeSteps, stepRunning) {
+		return true
+	}
+	return len(run.Hosts) > 0 && run.Hosts[0].Host == host.Host && slices.ContainsFunc(run.RunSteps, stepRunning)
 }
 
 // nextRunStepAction waits for every host to succeed: run-level steps such as rs.initiate need every member up.
