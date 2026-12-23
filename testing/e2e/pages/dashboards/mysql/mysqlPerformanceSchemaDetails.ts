@@ -54,4 +54,5 @@ export default class MysqlPerformanceSchemaDetails implements DashboardInterface
     'Performance Schema Memory Free Rate (Bytes)',
   ];
   metricsWithData = this.metrics.filter((metric) => !this.noDataMetrics.includes(metric.name));
+  title = 'MySQL Performance Schema Details';
 }

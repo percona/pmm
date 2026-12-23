@@ -155,16 +155,30 @@ export default class MySQLHelper {
 }
 
 const cliHelper = new CliHelper();
-
 // MariaDB 11 images ship only the mariadb client.
+const rootSqlCommand = (container: string, password: string, sql: string) =>
+  `docker exec ${container} sh -c ${CliHelper.shellQuote(
+    `$(command -v mariadb || command -v mysql) -uroot -p${password} -e ${CliHelper.shellQuote(sql)}`,
+  )}`;
+
 export const execRootSql = (container: string, password: string, sql: string) =>
-  cliHelper
-    .execSilent(
-      `docker exec ${container} sh -c ${CliHelper.shellQuote(
-        `$(command -v mariadb || command -v mysql) -uroot -p${password} -e ${CliHelper.shellQuote(sql)}`,
-      )}`,
-    )
-    .assertSuccess();
+  cliHelper.execSilent(rootSqlCommand(container, password, sql)).assertSuccess();
+
+export const installQueryResponseTime = (container: string, password: string) =>
+  execRootSql(
+    container,
+    password,
+    "INSTALL SONAME 'query_response_time'; SET GLOBAL query_response_time_stats=ON;",
+  );
+
+// UNINSTALL SONAME still removes the rest when one plugin is gone: none installed, or an audit plugin a session held last time.
+export const uninstallQueryResponseTime = (container: string, password: string) => {
+  const removal = cliHelper.execSilent(
+    rootSqlCommand(container, password, "UNINSTALL SONAME 'query_response_time'"),
+  );
+
+  if (!/ERROR 1305 \(42000\).* does not exist/.test(removal.stderr)) removal.assertSuccess();
+};
 
 // The client stops first, so it opens no connection after the list of the ones to kill is read.
 export const killSchemaConnections = (container: string, password: string, schema: string) =>

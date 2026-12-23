@@ -49,4 +49,5 @@ export default class PostgresqlInstanceSummary implements DashboardInterface {
     databaseRow: (database: string) => new RegExp(`##### --- Databases --- ####[^#]*\\| ${database} +\\|`),
     portAndDataDirectoryHeading: '##### --- Database Port and Data_Directory --- ####',
   };
+  title = 'PostgreSQL Instance Summary';
 }

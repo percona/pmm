@@ -28,4 +28,5 @@ export default class MysqlInnoDBCompressionDetails implements DashboardInterface
   ];
   noDataMetrics: string[] = [];
   metricsWithData = this.metrics.filter((metric) => !this.noDataMetrics.includes(metric.name));
+  title = 'MySQL InnoDB Compression Details';
 }

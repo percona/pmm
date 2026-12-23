@@ -5,6 +5,7 @@ import MongodbClusterSyncDetails from './mongodbClusterSyncDetails';
 import MongodbInstanceSummary from './mongodbInstanceSummary';
 import MongodbInstancesCompare from './mongodbInstancesCompare';
 import MongodbInstancesOverview from './mongodbInstancesOverview';
+import MongodbMmapv1Details from '@pages/dashboards/mongo/mongodbMmapv1Details';
 import MongodbOplogDetails from './mongodbOplogDetails';
 import MongodbSearchDetails from './mongodbSearchDetails';
 import MongodbSearchHealth from './mongodbSearchHealth';
@@ -20,6 +21,7 @@ export const MongoDashboards = {
   instancesCompare: new MongodbInstancesCompare(),
   instancesOverview: new MongodbInstancesOverview(),
   instanceSummary: new MongodbInstanceSummary(),
+  mmapv1Details: new MongodbMmapv1Details(),
   oplogDetails: new MongodbOplogDetails(),
   replSetSummary: new MongodbReplSetSummary(),
   routerSummary: new MongodbRouterSummaryDashboard(),

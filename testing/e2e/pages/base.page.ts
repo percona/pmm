@@ -20,7 +20,8 @@ export type DropdownName =
   | 'Target Cluster'
   | 'ClusterSync Cluster'
   | 'ClusterSync Instance'
-  | 'Search Service';
+  | 'Search Service'
+  | 'HAProxy Instance';
 
 export interface NestedLocators {
   [key: string]: NestedLocator | boolean | undefined;
