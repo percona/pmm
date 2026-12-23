@@ -31,6 +31,29 @@ const FIGMA_LINES: Record<string, number[]> = {
   helperText: [15],
 };
 
+// PMM's tighter scale: headings keep one size at every width.
+const PMM_LINES: Record<string, number[]> = {
+  ...FIGMA_LINES,
+  h1: [38, 38],
+  h2: [34, 34],
+  h3: [30, 30],
+  h4: [30, 30],
+  h5: [23, 23],
+  h6: [21, 21],
+  sectionHeading: [21],
+  subHead1: [22],
+  body1: [21],
+  body2: [20],
+  caption: [17],
+  button: [18],
+  inputText: [21],
+};
+
+const EXPECTED_LINES: Record<
+  (typeof THEMES)[number],
+  Record<string, number[]>
+> = { base: FIGMA_LINES, pmm: PMM_LINES, sep: FIGMA_LINES };
+
 type Style = Record<string, unknown>;
 
 interface Line {
@@ -117,8 +140,8 @@ describe.each(THEMES)('%s theme typography', (themeName) => {
       ).toEqual([]);
     });
 
-    it.each(Object.entries(FIGMA_LINES))(
-      'gives %s the Figma line heights',
+    it.each(Object.entries(EXPECTED_LINES[themeName]))(
+      'gives %s its line heights',
       (variant, expected) => {
         const style = theme.typography[variant as keyof Theme['typography']];
         expect(isStyle(style)).toBe(true);

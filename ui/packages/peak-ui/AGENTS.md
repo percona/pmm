@@ -45,7 +45,7 @@ export const Root = () => (
 
 ## App-side setup Peak UI leaves to you
 
-- **Fonts.** The theme names Poppins (weights 400, 500, 600, 700) and Roboto Mono (weight 450, so use the variable font) but does not load them. Load them once at your app entry with your own font packages (e.g. `@fontsource/poppins` and `@fontsource-variable/roboto-mono`) or a Google Fonts `<link>`. Do not import Peak UI's own `@fontsource/*` dependencies; they are transitive and not part of its contract.
+- **Fonts.** The theme names Poppins (weights 400, 500, 600, 700) and Roboto Mono (weight 450, so use the variable font) but does not load them; `pmmThemeOptions` also sets body text in Inter (use the variable font). Load them once at your app entry with your own font packages (e.g. `@fontsource/poppins`, `@fontsource-variable/roboto-mono` and `@fontsource-variable/inter`) or a Google Fonts `<link>`. Do not import Peak UI's own `@fontsource/*` dependencies; they are transitive and not part of its contract.
 - **Date/time inputs** need MUI X's `LocalizationProvider` with a date adapter (e.g. `AdapterDateFnsV3`) above them.
 - **Snackbars.** notistack is a peer dependency. Register `NotistackMuiSnackbar` as the notistack `Components` renderer so toasts use MUI `Alert`.
 
