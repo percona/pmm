@@ -100,7 +100,7 @@ type topQueriesResult struct {
 	OrderBy string     `json:"order_by" jsonschema:"Ranking, as the request gave it."`
 	Window  window     `json:"window" jsonschema:"Time window of the report."`
 	PMMURL  string     `json:"pmm_url" jsonschema:"Link to this workload in PMM Query Analytics."`
-	Note    string     `json:"note,omitempty" jsonschema:"Set when a search read only the first rows of the report."`
+	Note    string     `json:"note,omitempty" jsonschema:"Set when a search read only the first rows of the report, or a service in the filter is unknown or unchecked."`
 }
 
 // queryRow is one row of a pmm_top_queries report.
@@ -243,6 +243,10 @@ func (s *Service) topQueries(ctx context.Context, req *mcp.CallToolRequest, in t
 		return topQueriesResult{}, err
 	}
 	w := window{From: from, To: to}
+	serviceNote, err := s.checkReportServices(ctx, auth, w, q.labels, report.TotalRows == 0)
+	if err != nil {
+		return topQueriesResult{}, err
+	}
 	var engine string
 	var engines map[string]string
 	if !raw && q.groupBy == groupByQuery && slices.ContainsFunc(report.Rows, func(r qanReportRow) bool { return quotingMatters(r.Fingerprint) }) {
@@ -294,8 +298,18 @@ func (s *Service) topQueries(ctx context.Context, req *mcp.CallToolRequest, in t
 		OrderBy: q.orderBy,
 		Window:  w,
 		PMMURL:  qanOverviewURL(s.publicBaseURL(ctx, req.Extra.Header), serviceName, from, to),
-		Note:    note,
+		Note:    strings.TrimSpace(note + " " + serviceNote),
 	}, nil
+}
+
+// checkReportServices is checkServiceFilter for a report filtered by labels, which QAN answers without the services it
+// doesn't know. A report with rows for its one service needs no check.
+func (s *Service) checkReportServices(ctx context.Context, auth callerAuth, w window, labels map[string][]string, empty bool) (string, error) {
+	ids, names := labels["service_id"], labels[groupByServiceName]
+	if len(ids)+len(names) == 0 || !empty && len(ids) < 2 && len(names) < 2 {
+		return "", nil
+	}
+	return s.checkServiceFilter(ctx, auth, w, ids, names, empty)
 }
 
 // searchSpace matches the runs of whitespace that qan-api2 reads as one space in a search and a fingerprint.

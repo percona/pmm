@@ -112,7 +112,7 @@ type metricsResult struct {
 	TotalSeries  int               `json:"total_series" jsonschema:"Series the query returned, shown or not."`
 	Truncated    bool              `json:"truncated" jsonschema:"True when some series are left out."`
 	Summarized   bool              `json:"summarized" jsonschema:"True when the series carry no raw points."`
-	Hint         string            `json:"hint,omitempty" jsonschema:"How to narrow the query, when series are left out."`
+	Hint         string            `json:"hint,omitempty" jsonschema:"How to narrow the query when series are left out, or what to check when it returned none."`
 	Note         string            `json:"note,omitempty" jsonschema:"Values returned as null, and a step the server raised so that the answer fits."`
 }
 

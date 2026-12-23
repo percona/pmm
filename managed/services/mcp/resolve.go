@@ -33,6 +33,11 @@ const (
 	// The not_found text for a service that is not in the caller's service list.
 	notInServiceList = "not in your service list (services that sent metrics in the window searched)"
 
+	// The hint of errNotInList for a service given by name or id.
+	serviceNamesHint = "; use pmm_inventory to list service names and ids"
+	// The note of a result filtered by service when the caller's service list can't be read.
+	serviceUncheckedNote = "Your service list could not be read, so PMM did not check that the services in the filter exist: use pmm_inventory to list them."
+
 	// The number of candidate services one getReport asks for.
 	resolveReportLimit = 100
 	// The number of candidates an ambiguity message names.
@@ -261,7 +266,11 @@ func (s *Service) callerServices(ctx context.Context, auth callerAuth, serviceID
 			len(only) > 0 && !slices.Contains(only, svc.ServiceID)
 	})
 	if len(asked) == 0 {
-		return nil, nil, errNotInList(w, s.now(), "")
+		hint := ""
+		if serviceID != "" {
+			hint = serviceNamesHint
+		}
+		return nil, nil, errNotInList(w, s.now(), hint)
 	}
 	ids := make([]string, 0, len(asked))
 	for _, svc := range asked {
@@ -284,9 +293,42 @@ func (s *Service) findService(ctx context.Context, auth callerAuth, w window, id
 		found = slices.DeleteFunc(services, func(svc serviceInfo) bool { return svc.ServiceID != id })
 	}
 	if len(found) == 0 {
-		return serviceInfo{}, errNotInList(w, s.now(), "; use pmm_inventory to list service ids")
+		return serviceInfo{}, errNotInList(w, s.now(), serviceNamesHint)
 	}
 	return slices.MaxFunc(found, func(a, b serviceInfo) int { return a.LastSeen.Compare(b.LastSeen) }), nil
+}
+
+// checkServiceFilter tells an unknown service from one without data, for a result filtered by service ids or names. When
+// the result is empty and no value of one of the filters is in the caller's service list of the window, it answers the
+// not_found of every service outside the list: the same for a hidden service as for one that doesn't exist. When only some
+// values are missing, or when the list can't be read, it returns a note for the result.
+func (s *Service) checkServiceFilter(ctx context.Context, auth callerAuth, w window, ids, names []string, empty bool) (string, error) {
+	services, err := s.listServices(ctx, auth, w)
+	if err != nil {
+		s.l.Debugf("Cannot list services, a service filter is not checked: %s.", err)
+		return serviceUncheckedNote, nil
+	}
+	known := func(value string, of func(serviceInfo) string) bool {
+		return slices.ContainsFunc(services, func(svc serviceInfo) bool { return of(svc) == value })
+	}
+	unknownIDs := slices.DeleteFunc(slices.Clone(ids), func(v string) bool {
+		return known(v, func(svc serviceInfo) string { return svc.ServiceID })
+	})
+	unknownNames := slices.DeleteFunc(slices.Clone(names), func(v string) bool {
+		return known(v, func(svc serviceInfo) string { return svc.ServiceName })
+	})
+
+	noneKnown := len(ids) > 0 && len(unknownIDs) == len(ids) || len(names) > 0 && len(unknownNames) == len(names)
+	switch {
+	case empty && noneKnown:
+		return "", errNotInList(w, s.now(), serviceNamesHint)
+	case len(unknownIDs)+len(unknownNames) > 0:
+		span, _ := listSpan(w, s.now())
+		return fmt.Sprintf("Some services in the filter are not in your service list (services that sent metrics in %s), "+
+			"so the report can lack them: use pmm_inventory to list service names and ids.", windowText(span)), nil
+	default:
+		return "", nil
+	}
 }
 
 // queryCandidates returns the services of asked, whose ids are ids, that the query was seen on, and the report's total row count.

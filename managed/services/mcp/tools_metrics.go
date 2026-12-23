@@ -249,13 +249,25 @@ func (s *Service) metricsQuery(ctx context.Context, req *mcp.CallToolRequest, in
 		for i, sample := range samples {
 			series[i] = metricSeries{Labels: sample.Labels, Points: []point{{T: plan.end, V: sample.Value}}}
 		}
-		return shapeSeries(in.Query, series, plan.limit, nil, "", ""), nil
+		return withNoSeriesHint(shapeSeries(in.Query, series, plan.limit, nil, "", "")), nil
 	}
 	series, err := s.api.QueryRange(ctx, auth, uid, promRequest{Query: in.Query, Start: plan.start, End: plan.end, Step: plan.step})
 	if err != nil {
 		return metricsResult{}, narrowIfTooLarge(err, narrow)
 	}
-	return shapeSeries(in.Query, series, plan.limit, &window{From: plan.start, To: plan.end}, formatStep(plan.step), raise.note(plan.step)), nil
+	return withNoSeriesHint(
+		shapeSeries(in.Query, series, plan.limit, &window{From: plan.start, To: plan.end}, formatStep(plan.step), raise.note(plan.step))), nil
+}
+
+// noSeriesHint is the hint of a query that returned nothing: an unknown service or metric looks the same as one without data.
+const noSeriesHint = "The query returned no series. That doesn't tell whether the service, node or metric it names exists: " +
+	"check services and nodes with pmm_inventory, and metric names with pmm_list_metrics."
+
+func withNoSeriesHint(r metricsResult) metricsResult {
+	if r.TotalSeries == 0 {
+		r.Hint = noSeriesHint
+	}
+	return r
 }
 
 // stepRaise is how the step of a query rises from the one planMetrics chose: to ruleStep, which the rules that reasons
@@ -553,7 +565,7 @@ type listMetricsResult struct {
 	Values []string            `json:"values,omitempty" jsonschema:"Untrusted. kind values: the values on this page."`
 	Series []map[string]string `json:"series,omitempty" jsonschema:"Untrusted. kind series: the label sets on this page, __name__ included."`
 	Page   page                `json:"page" jsonschema:"Paging: total entries VictoriaMetrics returned, this page's offset and size, and whether more follow."`
-	Hint   string              `json:"hint,omitempty" jsonschema:"How to narrow the search, when VictoriaMetrics returned its maximum or series were left out for size."`
+	Hint   string              `json:"hint,omitempty" jsonschema:"How to narrow the search when entries were left out, or that the service was not checked."`
 }
 
 var _ renderer = listMetricsResult{}
@@ -801,6 +813,19 @@ func (s *Service) listMetrics(ctx context.Context, req *mcp.CallToolRequest, in 
 			series[i] = k.labels
 		}
 		res.Series, res.Page = paginate(series, in.Offset, plan.limit, defaultListLimit)
+	}
+
+	if total == 0 && in.ServiceID+in.ServiceName != "" {
+		var ids, names []string
+		if in.ServiceID != "" {
+			ids = []string{in.ServiceID}
+		} else {
+			names = []string{in.ServiceName}
+		}
+		res.Hint, err = s.checkServiceFilter(ctx, auth, window{From: plan.start, To: plan.end}, ids, names, true)
+		if err != nil {
+			return listMetricsResult{}, err
+		}
 	}
 
 	res = fitList(res)

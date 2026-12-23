@@ -366,6 +366,23 @@ func TestTopQueriesTool(t *testing.T) {
 		}, "\n"), text)
 	})
 
+	t.Run("EmptyForAKnownService", func(t *testing.T) {
+		t.Parallel()
+
+		for _, args := range []map[string]any{
+			{"service_name": "shop-mysql"},
+			{"service_id": "svc-1"},
+			{"service_name": "shop-mysql", "search": "no such text"},
+			// Each value is known, so the report is empty because no query matches both.
+			{"service_name": "shop-mysql", "service_id": "svc-2"},
+		} {
+			fake := newFakePMM(t, withRoutes(qanRoutes(), map[string]fixture{"POST /v1/qan/metrics:getReport": {file: "empty.json"}}))
+			res := callTool(t, connect(t, newQANService(t, fake, false)), "pmm_top_queries", args)
+			assert.Contains(t, textOf(t, res), "No queries found for that service / time window.", "%v", args)
+			assert.Empty(t, structured[topQueriesResult](t, res).Note, "%v", args)
+		}
+	})
+
 	t.Run("Structured", func(t *testing.T) {
 		t.Parallel()
 
@@ -420,10 +437,10 @@ func TestTopQueriesTool(t *testing.T) {
 			{map[string]any{}, "", 0, nil},
 			{map[string]any{"service_id": "svc-9"}, "svc-9", 0, nil},
 			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-2"}}}, "svc-2", 0, nil},
-			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-1", "svc-2"}}}, "", 0, map[string][]string{"service_id": {"svc-1", "svc-2"}}},
+			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-1", "svc-2"}}}, "", 1, map[string][]string{"service_id": {"svc-1", "svc-2"}}},
 			{map[string]any{"service_name": "shop-mysql"}, "svc-1", 1, nil},
 			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-postgres"}}}, "svc-2", 1, nil},
-			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-mysql", "shop-postgres"}}}, "", 0, map[string][]string{"service_name": {"shop-mysql", "shop-postgres"}}},
+			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-mysql", "shop-postgres"}}}, "", 1, map[string][]string{"service_name": {"shop-mysql", "shop-postgres"}}},
 			{map[string]any{"service_name": "not-in-the-list"}, "", 1, map[string][]string{"service_name": {"not-in-the-list"}}},
 		} {
 			fake := newFakePMM(t, qanRoutes())
@@ -616,7 +633,7 @@ func TestQueryDetailTool(t *testing.T) {
 
 		res := callTool(t, session, "pmm_query_detail", map[string]any{"queryid": "QID-AAA", "service_id": "svc-foreign"})
 		assert.True(t, res.IsError)
-		assert.Equal(t, "error: not_found\n"+errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, "").message, textOf(t, res))
+		assert.Equal(t, "error: not_found\n"+errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, serviceNamesHint).message, textOf(t, res))
 		assert.Empty(t, fake.requestsTo("/v1/qan:getMetrics"))
 		assert.Empty(t, fake.requestsTo("/v1/qan/query:getExample"))
 	})
@@ -1839,4 +1856,100 @@ func TestRankedColumnCarriesBothStatistics(t *testing.T) {
 		q := &reportQuery{groupBy: "username", orderBy: orderBy, columns: []string{"shared_blk_read_time", "rows_examined"}}
 		assert.Equal(t, want, q.row(row, 1, "", false).Columns, orderBy)
 	}
+}
+
+// TestTopQueriesUnknownService pins that a filter for a service outside the caller's list, such as a node name given for a
+// service name, answers not_found and points to pmm_inventory, instead of an empty report that reads as an idle service.
+func TestTopQueriesUnknownService(t *testing.T) {
+	t.Parallel()
+
+	hour := window{From: testNow.Add(-time.Hour), To: testNow}
+	// emptyRoutes are the routes of a QAN report without rows, with the service list's answer when one is given.
+	emptyRoutes := func(list ...fixture) map[string]fixture {
+		routes := withRoutes(qanRoutes(), map[string]fixture{"POST " + reportPath: {file: "empty.json"}})
+		for _, fx := range list {
+			routes[serviceListKey] = fx
+		}
+		return routes
+	}
+
+	t.Run("NotFound", func(t *testing.T) {
+		t.Parallel()
+
+		want := "error: not_found\n" + errNotInList(hour, testNow, serviceNamesHint).message
+		for _, args := range []map[string]any{
+			{"service_name": "demo-node"},
+			{"service_id": "svc-none"},
+			{"labels": map[string]any{"service_name": []string{"none-1", "none-2"}}},
+			{"service_name": "shop-mysql", "service_id": "svc-none"},
+			{"service_name": "demo-node", "group_by": "username"},
+			{"service_name": "demo-node", "search": "customers", "offset": 10},
+		} {
+			fake := newFakePMM(t, emptyRoutes())
+			s := newQANService(t, fake, false)
+			res := callTool(t, connect(t, s), "pmm_top_queries", args)
+			assert.True(t, res.IsError, "%v", args)
+			assert.Equal(t, want, textOf(t, res), "%v", args)
+			assert.Equal(t, 1, listQueries(fake), "%v", args)
+			assertLimitersEmpty(t, s)
+		}
+	})
+
+	t.Run("HiddenServiceReadsAsUnknown", func(t *testing.T) {
+		t.Parallel()
+
+		// An Access Role hides shop-postgres from the caller: PMM filters it out of the report and of the up series.
+		answer := func(name string) string {
+			fake := newFakePMM(t, emptyRoutes(fixture{body: oneServiceList(t, "svc-1", "shop-mysql", engineMySQL)}))
+			text, isError := callText(t, connect(t, newQANService(t, fake, true)), "pmm_top_queries", map[string]any{"service_name": name})
+			assert.True(t, isError)
+			assert.NotContains(t, text, name)
+			assert.NotContains(t, text, "shop-mysql")
+			return text
+		}
+		assert.Equal(t, answer("no-such-service"), answer("shop-postgres"))
+	})
+
+	t.Run("LongWindow", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newFakePMM(t, emptyRoutes())
+		text, isError := callText(t, connect(t, newQANService(t, fake, true)), "pmm_top_queries",
+			map[string]any{"service_name": "demo-node", "period_from": "now-30d"})
+		assert.True(t, isError)
+		assert.Contains(t, text, "the last 7 days of the call's window"+serviceNamesHint, "a service that stopped earlier is not in the list either")
+	})
+
+	t.Run("QueriesOfAServiceOutsideTheList", func(t *testing.T) {
+		t.Parallel()
+
+		// A service that stopped before the list's look-back still has queries in a long window.
+		fake := newFakePMM(t, qanRoutes())
+		res := callTool(t, connect(t, newQANService(t, fake, true)), "pmm_top_queries", map[string]any{"service_name": "stopped", "period_from": "now-30d"})
+		require.False(t, res.IsError, textOf(t, res))
+		assert.Len(t, structured[topQueriesResult](t, res).Rows, 2)
+	})
+
+	t.Run("SomeOfSeveral", func(t *testing.T) {
+		t.Parallel()
+
+		note := "Some services in the filter are not in your service list (services that sent metrics in " + windowText(hour) +
+			"), so the report can lack them: use pmm_inventory to list service names and ids."
+		args := map[string]any{"labels": map[string]any{"service_name": []string{"shop-mysql", "demo-node"}}}
+		for _, routes := range []map[string]fixture{qanRoutes(), emptyRoutes()} {
+			res := callTool(t, connect(t, newQANService(t, newFakePMM(t, routes), true)), "pmm_top_queries", args)
+			require.False(t, res.IsError, textOf(t, res))
+			assert.Equal(t, note, structured[topQueriesResult](t, res).Note)
+			assert.True(t, strings.HasSuffix(textOf(t, res), "\n"+note), textOf(t, res))
+		}
+	})
+
+	t.Run("ServiceListFails", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newFakePMM(t, emptyRoutes(fixture{file: "error_500.json", status: http.StatusInternalServerError}))
+		res := callTool(t, connect(t, newQANService(t, fake, true)), "pmm_top_queries", map[string]any{"service_name": "demo-node"})
+		require.False(t, res.IsError, textOf(t, res))
+		assert.Equal(t, serviceUncheckedNote, structured[topQueriesResult](t, res).Note)
+	})
 }

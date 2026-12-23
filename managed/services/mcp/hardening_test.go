@@ -265,7 +265,7 @@ func TestConfigAcceptsServiceID(t *testing.T) {
 
 		text, isError := callText(t, session, "pmm_get_config", map[string]any{"service_id": "svc-does-not-exist"})
 		assert.True(t, isError)
-		assert.Equal(t, "error: not_found\n"+errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, "; use pmm_inventory to list service ids").message, text)
+		assert.Equal(t, "error: not_found\n"+errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, serviceNamesHint).message, text)
 		assert.NotContains(t, text, "svc-does-not-exist")
 	})
 
@@ -405,7 +405,7 @@ func TestServiceListFailsClosed(t *testing.T) {
 
 		secret := maps.Clone(ref)
 		secret["service_id"] = "svc-secret"
-		want := "error: not_found\n" + errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, "").message
+		want := "error: not_found\n" + errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, serviceNamesHint).message
 		for _, tool := range []string{"pmm_get_explain", "pmm_get_schema"} {
 			fake := newFakePMM(t, gatedRoutes(nil))
 			session := connect(t, newQANService(t, fake, true))
@@ -423,7 +423,7 @@ func TestServiceListFailsClosed(t *testing.T) {
 func TestConfigByServiceName(t *testing.T) {
 	t.Parallel()
 
-	hint := "; use pmm_inventory to list service ids"
+	hint := serviceNamesHint
 
 	t.Run("TakesTheNewestOfTwoWithOneName", func(t *testing.T) {
 		t.Parallel()

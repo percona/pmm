@@ -101,7 +101,7 @@
           ]
         },
         "note": {
-          "description": "What the list covers.",
+          "description": "What the list covers, and the filters to check when they left nothing.",
           "type": "string"
         },
         "page": {
@@ -1016,7 +1016,7 @@
           ]
         },
         "hint": {
-          "description": "How to narrow the search, when VictoriaMetrics returned its maximum or series were left out for size.",
+          "description": "How to narrow the search when entries were left out, or that the service was not checked.",
           "type": "string"
         },
         "kind": {
@@ -1401,7 +1401,7 @@
       "additionalProperties": false,
       "properties": {
         "hint": {
-          "description": "How to narrow the query, when series are left out.",
+          "description": "How to narrow the query when series are left out, or what to check when it returned none.",
           "type": "string"
         },
         "note": {
@@ -1822,7 +1822,7 @@
           "type": "string"
         },
         "note": {
-          "description": "Set when a search read only the first rows of the report.",
+          "description": "Set when a search read only the first rows of the report, or a service in the filter is unknown or unchecked.",
           "type": "string"
         },
         "order_by": {

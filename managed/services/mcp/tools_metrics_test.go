@@ -256,6 +256,22 @@ func TestQueryMetricsTool(t *testing.T) {
 		assert.Contains(t, text, "280 series are left out")
 	})
 
+	t.Run("NoSeries", func(t *testing.T) {
+		t.Parallel()
+
+		for _, args := range []map[string]any{
+			{"query": `mysql_up{service_name="demo-node"}`},
+			{"query": `mysql_up{service_name="demo-node"}`, "period_from": "now-1h"},
+		} {
+			fake := newFakePMM(t, metricsRoutes(map[string]fixture{vmQuery: {body: vectorBody(0)}, vmQueryRange: {body: matrixBody(0, 0, "db")}}))
+			res := callTool(t, connect(t, newQANService(t, fake, false)), "pmm_query_metrics", args)
+			require.False(t, res.IsError, textOf(t, res))
+			assert.Equal(t, noSeriesHint, structured[metricsResult](t, res).Hint)
+			assert.Contains(t, textOf(t, res), "Series: 0 of 0\n\n"+noSeriesHint)
+			assert.Contains(t, noSeriesHint, "pmm_inventory")
+		}
+	})
+
 	t.Run("Limit", func(t *testing.T) {
 		t.Parallel()
 
@@ -899,6 +915,37 @@ func TestListMetricsTool(t *testing.T) {
 		reqs = fake.requestsTo(vmAPI + "label/__name__/values")
 		require.Len(t, reqs, 1)
 		assert.Equal(t, []string{`{service_id="/service_id/a\"b"}`}, queryOf(t, reqs[0])["match[]"])
+	})
+
+	t.Run("UnknownService", func(t *testing.T) {
+		t.Parallel()
+
+		names := "GET " + vmAPI + "label/__name__/values"
+		list := fixture{body: oneServiceList(t, "svc-1", "shop-mysql", engineMySQL)}
+		for _, args := range []map[string]any{{"service_name": "demo-node"}, {"service_id": "svc-none", "search": "innodb"}} {
+			fake := newFakePMM(t, metricsRoutes(map[string]fixture{names: {body: []byte(`{"status":"success","data":[]}`)}, serviceListKey: list}))
+			text, isError := callText(t, connect(t, newQANService(t, fake, false)), "pmm_list_metrics", args)
+			assert.True(t, isError, text)
+			assert.Equal(t, "error: not_found\n"+errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, serviceNamesHint).message, text)
+		}
+
+		fake := newFakePMM(t, metricsRoutes(map[string]fixture{names: {body: []byte(`{"status":"success","data":[]}`)}, serviceListKey: list}))
+		session := connect(t, newQANService(t, fake, false))
+		res := callTool(t, session, "pmm_list_metrics", map[string]any{"service_name": "shop-mysql", "search": "none"})
+		require.False(t, res.IsError, textOf(t, res))
+		assert.Empty(t, structured[listMetricsResult](t, res).Hint)
+
+		res = callTool(t, session, "pmm_list_metrics", map[string]any{"search": "none"})
+		require.False(t, res.IsError, textOf(t, res))
+		assert.Equal(t, 1, listQueries(fake), "only a service filter reads the service list")
+
+		fake = newFakePMM(t, metricsRoutes(map[string]fixture{
+			names:          {body: []byte(`{"status":"success","data":[]}`)},
+			serviceListKey: {file: "error_500.json", status: http.StatusInternalServerError},
+		}))
+		res = callTool(t, connect(t, newQANService(t, fake, false)), "pmm_list_metrics", map[string]any{"service_name": "demo-node"})
+		require.False(t, res.IsError, textOf(t, res))
+		assert.Equal(t, serviceUncheckedNote, structured[listMetricsResult](t, res).Hint)
 	})
 
 	t.Run("NoSearchNoMatch", func(t *testing.T) {

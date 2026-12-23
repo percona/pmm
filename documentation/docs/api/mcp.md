@@ -141,7 +141,9 @@ The server resolves the query to one service in your service list for the query'
 
 - The query was not seen in the window, on any of your services or on the `service_id` you gave: `not_found`, and the message names the window. When the window is longer than 7 days, the message also says that only services that sent metrics in its last 7 days were searched; for a service that stopped earlier, end the window while it still sent them. `pmm_query_detail` answers the same way. Pass a window that covers when the query ran: `period_from` and `period_to`, or a `query_ref` whose period covers it.
 - The query was seen on several of your services: `invalid_input`, and the message lists those services by `service_id`. QAN counts queries by service name, so two of your services with the same name are both listed. Pass `service_id` to choose one. If you passed a `query_ref`, set the `service_id` inside the `query_ref` instead.
-- The `service_id` is not in your service list: `not_found` with the text `not in your service list (services that sent metrics in the window searched)`, then the window searched. The message doesn't repeat the ID.
+- The `service_id` is not in your service list: `not_found` with the text `not in your service list (services that sent metrics in the window searched)`, then the window searched and a pointer to `pmm_inventory`. The message doesn't repeat the ID.
+
+`pmm_top_queries` and `pmm_list_metrics` give the same `not_found` when they find nothing and the service that you filter by is not in your service list, for example because you passed a node name as `service_name`. The answer is the same for a service that doesn't exist and for one that an Access Role hides from you. An empty result without an error means that the service is known and has no data that matches. When a `pmm_top_queries` filter names several services and only some are in the list, the result carries a `note` that says so, without naming them. If the service list can't be read, the result says that the services were not checked, in `note` or, for `pmm_list_metrics`, in `hint`.
 
 ### QAN columns
 
@@ -285,7 +287,7 @@ All arguments are optional:
 | `limit` | At most this many alerts per page: default 50, maximum 200 |
 | `offset` | Skips this many alerts, for the next page |
 
-An alert that lacks a label never matches a filter on that label. A `service_id`, `service_name`, `node_name` or `severity` label set to `[no value]`, which Grafana writes when a rule's template reads a label that the series doesn't have, counts as missing. Firing alerts come first, then recovering ones, then pending ones. Within each state, the most severe alerts come first (`emergency`, `alert`, `critical`, `error`, `warning`, other severities, then none), the newest first within a severity.
+An alert that lacks a label never matches a filter on that label. A `service_id`, `service_name`, `node_name` or `severity` label set to `[no value]`, which Grafana writes when a rule's template reads a label that the series doesn't have, counts as missing. `pmm_alerts` doesn't check that a service or node exists. When the filters leave nothing, `note` names them and points to `pmm_inventory`, so check the values before you read an empty list as "no alerts". Firing alerts come first, then recovering ones, then pending ones. Within each state, the most severe alerts come first (`emergency`, `alert`, `critical`, `error`, `warning`, other severities, then none), the newest first within a severity.
 
 ### What the list holds
 
@@ -323,7 +325,7 @@ Use the tools in this order:
 3. `pmm_list_metrics` finds metrics that the catalogue doesn't list, and the label values to filter by.
 4. `pmm_query_metrics` runs a MetricsQL query. Aggregate first, for example `sum by (service_name) (rate(mysql_global_status_questions[5m]))` or `topk(10, …)`, and filter by `service_name` or `service_id`. Use an instant query (`time`, default now) for the current value and a range query (`period_from`, `period_to`) for a trend.
 
-`pmm_query_metrics` takes `query`, `time` or `period_from`, `period_to` and `step`, and `limit`. Without `period_from` and `period_to`, the query is instant. A range query needs at least one of them: `period_to` defaults to now and `period_from` to an hour before `period_to`, so `period_from=now-1h` reads the last hour. `step` is a whole number of seconds, written as `30s`, `5m` or `1h`. Without `step`, the server chooses the smallest one that keeps the range within 2,000 points. A `step` that you give must keep the range within 2,000 points too: a smaller one is refused with `invalid_input`, and the message names the smallest step that fits. Each query runs with a timeout of 25 seconds.
+`pmm_query_metrics` takes `query`, `time` or `period_from`, `period_to` and `step`, and `limit`. Without `period_from` and `period_to`, the query is instant. A range query needs at least one of them: `period_to` defaults to now and `period_from` to an hour before `period_to`, so `period_from=now-1h` reads the last hour. `step` is a whole number of seconds, written as `30s`, `5m` or `1h`. Without `step`, the server chooses the smallest one that keeps the range within 2,000 points. A `step` that you give must keep the range within 2,000 points too: a smaller one is refused with `invalid_input`, and the message names the smallest step that fits. Each query runs with a timeout of 25 seconds. A query that returns no series carries a `hint` to check the service, node and metric names, because an unknown name looks the same as one without data.
 
 ### Metrics catalogue
 
@@ -422,9 +424,9 @@ The limits are per caller, identified by a hash of the credential, and per PMM S
 
 A token is one caller, whether it's sent as Bearer or as Basic credentials. Other Basic credentials count per user name, and a session cookie per session. A request that carries both Basic credentials and a `pmm_session` cookie counts as one caller that all such requests share. Grafana falls back from the Basic credentials to the session, so neither value alone identifies the caller. Send one or the other.
 
-`/mcp` answers HTTP 400 to a JSON-RPC batch, so send one request per call.
-
 The live-inspection limits protect the monitored databases. A caller can start 20 calls at once, enough for the plan and the tables of each of the 10 queries that `pmm_top_queries` lists by default. After that, it gets one more call every 6 seconds. Calls on the same service still run one at a time, so starting many at once doesn't add parallel work on a database.
+
+`/mcp` answers HTTP 400 to a JSON-RPC batch, so send one request per call.
 
 A call of `pmm_query_metrics`, `pmm_list_metrics` or `pmm_service_health` counts once, however many queries it runs. In addition, every request that MCP sends to VictoriaMetrics takes one of the replica's slots. The replica has half of VictoriaMetrics' limit on concurrent queries, at least 1, so dashboards and alert evaluation keep the other half. VictoriaMetrics' own default for that limit is twice the number of CPUs, at most 16. The environment variable `VM_search_maxConcurrentRequests` sets the limit instead (see [VictoriaMetrics environment variables](../reference/third-party/victoria.md#environment-variables)), and MCP takes half of the value it sets. A request waits for a slot until the deadline of its call.
 

@@ -561,7 +561,7 @@ func TestListFollowsTheWindow(t *testing.T) {
 
 	const (
 		fourHourKey = vmQuery + " ?tlast_over_time(up[14400s]"
-		hint        = "; use pmm_inventory to list service ids"
+		hint        = serviceNamesHint
 	)
 	newFake := func(t *testing.T) *fakePMM {
 		t.Helper()
@@ -677,7 +677,7 @@ func TestListFollowsTheWindow(t *testing.T) {
 
 		text, isError := callText(t, session, "pmm_query_detail", map[string]any{"queryid": "QID-AAA", "service_id": "svc-secret", "period_from": "now-30d"})
 		assert.True(t, isError)
-		assert.True(t, strings.HasSuffix(text, "; searched 2026-09-07T12:00:00Z – 2026-09-14T12:00:00Z, the last 7 days of the call's window"), text)
+		assert.True(t, strings.HasSuffix(text, "; searched 2026-09-07T12:00:00Z – 2026-09-14T12:00:00Z, the last 7 days of the call's window"+serviceNamesHint), text)
 		assert.NotContains(t, text, "svc-secret")
 		listTimes(t, fake, "up[604800s]")
 		list := queriesWith(fake, "tlast_over_time(up[")
@@ -693,7 +693,7 @@ func TestListFollowsTheWindow(t *testing.T) {
 		to := testNow.Add(day).Format(time.RFC3339)
 		text, isError := callText(t, session, "pmm_query_detail", map[string]any{"queryid": "QID-AAA", "service_id": "svc-secret", "period_from": "now-20d", "period_to": to})
 		assert.True(t, isError)
-		assert.True(t, strings.HasSuffix(text, "; searched 2026-09-07T12:00:00Z – 2026-09-14T12:00:00Z, the last 7 days of the call's window up to now"), text)
+		assert.True(t, strings.HasSuffix(text, "; searched 2026-09-07T12:00:00Z – 2026-09-14T12:00:00Z, the last 7 days of the call's window up to now"+serviceNamesHint), text)
 		listTimes(t, fake, "up[604800s]")
 		list := queriesWith(fake, "tlast_over_time(up[")
 		assert.Equal(t, "1789387200", queryOf(t, list[0]).Get("time"))

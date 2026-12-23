@@ -392,7 +392,7 @@ func TestServiceHealthTool(t *testing.T) {
 		fake := newFakePMM(t, healthRoutes(nil))
 		_, text, isError := callAs[healthResult](t, newQANService(t, fake, false), "pmm_service_health", map[string]any{"service_id": "svc-other-secret"})
 		require.True(t, isError)
-		assert.Equal(t, "error: not_found\n"+errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, "; use pmm_inventory to list service ids").message, text)
+		assert.Equal(t, "error: not_found\n"+errNotInList(window{From: testNow.Add(-time.Hour), To: testNow}, testNow, serviceNamesHint).message, text)
 		assert.NotContains(t, text, "svc-other-secret")
 		assert.Empty(t, fake.requestsTo(vmAPI+"query_range"))
 	})

@@ -391,7 +391,11 @@ func TestResolveQuery(t *testing.T) {
 					assert.NotContains(t, te.message, text)
 				}
 				if slices.Contains(tt.wantText, notInHour) {
-					assert.Equal(t, notInHour, te.message)
+					want := notInHour
+					if tt.ref.ServiceID != "" {
+						want += serviceNamesHint
+					}
+					assert.Equal(t, want, te.message)
 				}
 				return
 			}

@@ -125,7 +125,7 @@ type alertRow struct {
 type alertsResult struct {
 	Alerts []alertRow `json:"alerts" jsonschema:"Firing, recovering and pending alerts on this page."`
 	Page   page       `json:"page" jsonschema:"Paging of the full list."`
-	Note   string     `json:"note" jsonschema:"What the list covers."`
+	Note   string     `json:"note" jsonschema:"What the list covers, and the filters to check when they left nothing."`
 
 	// filters names the call's filters, which the text of an empty list names.
 	filters []string
@@ -155,10 +155,10 @@ func otherLabels(labels map[string]string) string {
 }
 
 func (r alertsResult) render() string {
-	lines := []string{r.Note}
 	if r.Page.Total == 0 {
-		return strings.Join(append(lines, noAlerts(r.filters)), "\n")
+		return alertsNote + "\n" + noAlerts(r.filters)
 	}
+	lines := []string{r.Note}
 	if len(r.Alerts) == 0 {
 		return strings.Join(append(lines, r.Page.pastEnd("alert list")), "\n")
 	}
@@ -204,17 +204,21 @@ func (r alertsResult) render() string {
 }
 
 // noAlerts is the text of an empty list, which names the filters that left nothing, so that a mistyped value is not
-// read as a server without alerts.
+// read as a server without alerts. The call reads no service list, so it can't tell an unknown service from a quiet one.
 func noAlerts(filters []string) string {
+	var inventory string
+	if slices.ContainsFunc(filters, func(f string) bool { return f != "severity" }) {
+		inventory = " (pmm_inventory lists services and nodes)"
+	}
 	switch len(filters) {
 	case 0:
 		return "No firing, recovering or pending alerts found."
 	case 1:
-		return "No firing, recovering or pending alerts match the " + filters[0] + " filter: check its value, or call pmm_alerts without it."
+		return "No firing, recovering or pending alerts match the " + filters[0] + " filter: check its value" + inventory + ", or call pmm_alerts without it."
 	default:
 		last := len(filters) - 1
 		return "No firing, recovering or pending alerts match the " + strings.Join(filters[:last], ", ") + " and " + filters[last] +
-			" filters: check their values, or call pmm_alerts without them."
+			" filters: check their values" + inventory + ", or call pmm_alerts without them."
 	}
 }
 
@@ -286,7 +290,12 @@ func (s *Service) alerts(ctx context.Context, req *mcp.CallToolRequest, in alert
 			PMMURL:        alertRuleURL(base, a.RuleUID),
 		})
 	}
-	return alertsResult{Alerts: rows, Page: pg, Note: alertsNote, filters: in.filterNames()}, nil
+	r := alertsResult{Alerts: rows, Page: pg, Note: alertsNote, filters: in.filterNames()}
+	if pg.Total == 0 && len(r.filters) > 0 {
+		// A client can show its model the structured content alone.
+		r.Note += " " + noAlerts(r.filters)
+	}
+	return r, nil
 }
 
 // joinSilences marks the alerts whose Alertmanager alert, the one with their non-empty labels plus rule UID, is silenced,

@@ -115,7 +115,7 @@ func TestAlerts(t *testing.T) {
 		assert.Empty(t, out.Alerts)
 		assert.Zero(t, out.Page.Total)
 		assert.Equal(t, alertsNote+"\nNo firing, recovering or pending alerts match the service_name filter: "+
-			"check its value, or call pmm_alerts without it.", res.text)
+			"check its value (pmm_inventory lists services and nodes), or call pmm_alerts without it.", res.text)
 	})
 
 	t.Run("LimitOverMaximum", func(t *testing.T) {
