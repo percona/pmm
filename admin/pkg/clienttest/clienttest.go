@@ -13,11 +13,16 @@
 // limitations under the License.
 
 // Package clienttest provides helpers for tests which reconfigure the generated PMM Server API
-// clients.
+// clients, or check what calling them writes to the log.
 package clienttest
 
 import (
+	"io"
+	"strings"
 	"testing"
+
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 
 	inventoryClient "github.com/percona/pmm/api/inventory/v1/json/client"
 	managementClient "github.com/percona/pmm/api/management/v1/json/client"
@@ -44,4 +49,33 @@ func RestoreDefaults(t *testing.T) {
 		managementClient.Default.SetTransport(management)
 		serverClient.Default.SetTransport(server)
 	})
+}
+
+// CaptureDebugLog switches the global logger to debug level until the test is done, and returns a
+// function reporting the messages logged through it since.
+func CaptureDebugLog(t *testing.T) func() string {
+	t.Helper()
+
+	l := logrus.StandardLogger()
+	level, out := l.GetLevel(), l.Out
+	hooks := l.ReplaceHooks(make(logrus.LevelHooks))
+	hook := logrustest.NewLocal(l)
+	l.SetLevel(logrus.DebugLevel)
+	l.SetOutput(io.Discard)
+
+	t.Cleanup(func() {
+		l.SetLevel(level)
+		l.SetOutput(out)
+		l.ReplaceHooks(hooks)
+	})
+
+	return func() string {
+		var b strings.Builder
+		for _, entry := range hook.AllEntries() {
+			b.WriteString(entry.Message)
+			b.WriteByte('\n')
+		}
+
+		return b.String()
+	}
 }
