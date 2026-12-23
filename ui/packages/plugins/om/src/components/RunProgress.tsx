@@ -105,12 +105,12 @@ const StepStatusIcon = ({ step }: { step: OmBootstrapStep }) => {
         ) : step.status === 'skipped' ? (
           <RemoveCircleOutlineIcon
             fontSize="small"
-            sx={{ color: 'text.disabled' }}
+            sx={{ color: 'text.secondary' }}
           />
         ) : (
           <RadioButtonUncheckedIcon
             fontSize="small"
-            sx={{ color: 'text.disabled' }}
+            sx={{ color: 'text.secondary' }}
           />
         )}
       </Box>

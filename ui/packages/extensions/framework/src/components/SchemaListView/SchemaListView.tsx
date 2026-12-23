@@ -20,7 +20,6 @@ import { createPortal } from 'react-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import type { Theme } from '@mui/material/styles';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -295,19 +294,6 @@ function formatCellValue(
       );
   }
 }
-
-/**
- * Opaque table surface. The Percona theme's `background.paper` doesn't always
- * resolve to an opaque colour, leaving the table looking transparent against
- * tinted page backgrounds, so pick the mode's own opaque surface instead of
- * pinning `common.white` (which renders a white table in dark mode).
- */
-const opaqueTableSurface = (theme: Theme) => ({
-  bgcolor:
-    theme.palette.mode === 'dark'
-      ? theme.palette.background.default
-      : theme.palette.common.white,
-});
 
 /**
  * The table's own toolbar controls, rendered wherever the caller asks for them.
@@ -587,10 +573,10 @@ function SchemaListViewCore({
         className: EXTENSIONS_TABLE_CLASS,
         elevation: 0,
         variant: 'outlined',
-        sx: opaqueTableSurface,
+        sx: { bgcolor: 'background.paper' },
       }}
       muiTableContainerProps={{
-        sx: opaqueTableSurface,
+        sx: { bgcolor: 'background.paper' },
       }}
       muiTableHeadCellProps={{
         sx: {

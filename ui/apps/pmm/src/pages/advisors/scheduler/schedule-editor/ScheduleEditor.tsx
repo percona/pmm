@@ -775,13 +775,13 @@ export const ScheduleEditor: FC<ScheduleEditorProps> = ({
                   </TableCell>
                   <TableCell
                     align="right"
-                    sx={row.services ? undefined : { color: 'text.disabled' }}
+                    sx={row.services ? undefined : { color: 'text.secondary' }}
                   >
                     {row.checks}
                   </TableCell>
                   <TableCell
                     align="right"
-                    sx={row.checks ? undefined : { color: 'text.disabled' }}
+                    sx={row.checks ? undefined : { color: 'text.secondary' }}
                   >
                     {row.services}
                   </TableCell>

@@ -42,7 +42,10 @@ export interface LastRunStatusProps {
   onOpenRun?: () => void;
 }
 
-const mutedChipSx = { color: 'text.disabled', borderColor: 'divider' } as const;
+const mutedChipSx = {
+  color: 'text.secondary',
+  borderColor: 'divider',
+} as const;
 
 /**
  * Shared last-run outcome renderer for the schedule surfaces (list-view cell,

@@ -90,7 +90,7 @@ export const LastRun: FC<LastRunProps> = ({ run, now, onOpenRun }) => {
     <TwoLine
       primary={
         <>
-          <StatusDot color={RUN_STATUS_COLOR[run.status] ?? 'text.disabled'} />
+          <StatusDot color={RUN_STATUS_COLOR[run.status] ?? 'text.secondary'} />
           <Tooltip title={Messages.last.openRun} arrow>
             <Link
               component="button"

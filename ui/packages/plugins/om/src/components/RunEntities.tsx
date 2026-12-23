@@ -177,7 +177,7 @@ export const RunEntities = ({ run }: { run: OmInventoryRun }) => {
                     database is the case this receipt exists to be able to show. */}
                 {entity.services.length === 0 ? (
                   <Tooltip title="No MongoDB service PMM knows about on this node.">
-                    <Box component="span" sx={{ color: 'text.disabled' }}>
+                    <Box component="span" sx={{ color: 'text.secondary' }}>
                       none
                     </Box>
                   </Tooltip>

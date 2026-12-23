@@ -19,7 +19,7 @@ export const Footer: FC = () => {
           {Messages.version(versionInfo.installed.version)}
         </Typography>
         {checkStatus && (
-          <Typography variant="body2" color="text.disabled">
+          <Typography variant="body2" color="text.secondary">
             {checkStatus}
           </Typography>
         )}

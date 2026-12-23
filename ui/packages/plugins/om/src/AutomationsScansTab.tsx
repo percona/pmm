@@ -106,7 +106,7 @@ const FailingNodes = ({ nodes }: { nodes: OmInventoryRunFailingNode[] }) => {
   const omBase = useOmBase();
   if (nodes.length === 0) {
     return (
-      <Box component="span" sx={{ color: 'text.disabled' }}>
+      <Box component="span" sx={{ color: 'text.secondary' }}>
         none
       </Box>
     );
@@ -212,7 +212,7 @@ const RUN_COLUMNS: MRT_ColumnDef<OmRunGroup>[] = [
     Cell: ({ row: { original } }) =>
       original.runs[0].scope.length === 0 ? (
         <Tooltip title="Every node">
-          <Box component="span" sx={{ color: 'text.disabled' }}>
+          <Box component="span" sx={{ color: 'text.secondary' }}>
             all
           </Box>
         </Tooltip>
