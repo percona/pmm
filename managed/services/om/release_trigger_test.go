@@ -96,6 +96,12 @@ func TestTriggerReleaseRefusesANonManagedCluster(t *testing.T) {
 		require.Error(t, err)
 		assert.Equal(t, codes.NotFound, status.Code(err))
 	})
+
+	t.Run("non-uuid id", func(t *testing.T) {
+		_, err := svc.TriggerRelease(t.Context(), &omv1.TriggerReleaseRequest{ClusterId: "not-a-uuid"})
+		require.Error(t, err)
+		assert.Equal(t, codes.NotFound, status.Code(err))
+	})
 }
 
 func TestTriggerReleaseIsIdempotent(t *testing.T) {

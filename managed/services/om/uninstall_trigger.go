@@ -168,6 +168,10 @@ func (s *Service) resealLivePackages(ctx context.Context, params uninstallParams
 // findUninstallableCluster loads a cluster and refuses one uninstall does not apply to: it removes only a
 // PMM-installed replica set that is still a live managed cluster, never an imported or sharded one.
 func findUninstallableCluster(tx *reform.TX, clusterID string) (*models.OmCluster, error) {
+	// A value the uuid column cannot parse fails the query with a raw input error.
+	if len(clusterID) != 36 || uuid.Validate(clusterID) != nil {
+		return nil, status.Errorf(codes.NotFound, "managed cluster %s was not found", clusterID)
+	}
 	row, err := tx.FindByPrimaryKeyFrom(models.OmClusterTable, clusterID)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
