@@ -194,25 +194,12 @@ func tokenizeNote(s string) []noteToken {
 		case strings.HasPrefix(s[i:], "/*"), strings.HasPrefix(s[i:], "*/"), strings.HasPrefix(s[i:], "--"):
 			i += 2
 		case c == '`':
-			var b strings.Builder
-			i++
-			for i < len(s) {
-				if marks[i] != 0 {
-					return nil
-				}
-				if s[i] == '`' {
-					if i+1 < len(s) && s[i+1] == '`' {
-						b.WriteByte('`')
-						i += 2
-						continue
-					}
-					break
-				}
-				b.WriteByte(s[i])
-				i++
+			name, next, ok := backtickName(s, marks, i)
+			if !ok {
+				return nil
 			}
-			i++
-			out = append(out, noteToken{text: b.String(), quoted: true})
+			out = append(out, noteToken{text: name, quoted: true})
+			i = next
 		case isNameByte(c):
 			end := i
 			for end < len(s) && isNameByte(s[end]) && marks[end] != commentMark && marks[end] != stringMark {
@@ -231,6 +218,28 @@ func tokenizeNote(s string) []noteToken {
 		}
 	}
 	return out
+}
+
+// backtickName returns the name quoted in backticks from s[i] and the index after it, or false when a string or a comment
+// starts inside it.
+func backtickName(s string, marks []byte, i int) (string, int, bool) {
+	var b strings.Builder
+	for i++; i < len(s); i++ {
+		if marks[i] != 0 {
+			return "", 0, false
+		}
+		if s[i] != '`' {
+			b.WriteByte(s[i])
+			continue
+		}
+		if i+1 < len(s) && s[i+1] == '`' {
+			b.WriteByte('`')
+			i++
+			continue
+		}
+		break
+	}
+	return b.String(), i + 1, true
 }
 
 // isNameByte reports whether c can be part of an unquoted MySQL name, which can hold letters of any alphabet.
