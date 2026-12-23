@@ -1,0 +1,137 @@
+x-networks: &networks
+  - pmm-qa
+  - pmm-ui-tests1
+  - qa-integration
+  - pmm-ui-tests2
+  - pmm-ui-tests3
+
+x-volumes: &volumes
+  - ./conf/pbm:/etc/pbm
+  - ${MONGOD_RS_CONFIG_DIR:-./conf/mongod-rs}:/etc/mongod
+  - /sys/fs/cgroup:/sys/fs/cgroup:rw
+  - /tmp/backup_data:/tmp/backup_data:rw
+  - keytabs:/keytabs
+
+x-rs-node: &rs-node
+  depends_on:
+    kerberos:
+      condition: service_healthy
+  image: replica_member/local
+  profiles: ["classic", "extra"]
+  networks: *networks
+  volumes: *volumes
+  privileged: true
+  cgroup: host
+  environment:
+    PBM_MONGODB_URI: mongodb://${PBM_USER:-pbm}:${PBM_PASS:-pbmpass}@127.0.0.1:27017
+    PMM_AGENT_SERVER_ADDRESS: ${PMM_SERVER_CONTAINER_ADDRESS:-pmm-server:8443}
+    PMM_AGENT_SERVER_USERNAME: admin
+    PMM_AGENT_SERVER_PASSWORD: ${ADMIN_PASSWORD:-password}
+    PMM_AGENT_SERVER_INSECURE_TLS: 1
+  entrypoint: bash -c "chown -R mongod:mongod /keytabs && exec /usr/sbin/init"
+
+services:
+  rs101:
+    <<: *rs-node
+    ports:
+      - "27027:27017"
+    volumes:
+      - ./conf/pbm:/etc/pbm
+      - ${MONGOD_RS_CONFIG_DIR:-./conf/mongod-rs}:/etc/mongod
+      - ./conf/datagen:/etc/datagen:ro
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /tmp/backup_data:/tmp/backup_data:rw
+      - keytabs:/keytabs
+    container_name: rs101
+    hostname: rs101
+
+  rs102:
+    <<: *rs-node
+    container_name: rs102
+    hostname: rs102
+
+  rs103:
+    <<: *rs-node
+    container_name: rs103
+    hostname: rs103
+
+  rs201:
+    <<: *rs-node
+    profiles: ["extra"]
+    ports:
+      - "27037:27017"
+    container_name: rs201
+    hostname: rs201
+
+  rs202:
+    <<: *rs-node
+    profiles: ["extra"]
+    container_name: rs202
+    hostname: rs202
+
+  rs203:
+    <<: *rs-node
+    profiles: ["extra"]
+    container_name: rs203
+    hostname: rs203
+
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    profiles: ["minio"]
+    container_name: minio
+    ports:
+      - "9001:9000"
+    networks: *networks
+    volumes:
+      - /tmp/minio/backups:/backups
+    environment:
+      - "MINIO_ACCESS_KEY=minio1234"
+      - "MINIO_SECRET_KEY=minio1234"
+    command: server /backups
+
+  createbucket:
+    container_name: createbucket
+    image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    profiles: ["minio"]
+    networks: *networks
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c " sleep 5; /usr/bin/mc alias set myminio http://minio:9000 minio1234 minio1234; /usr/bin/mc mb myminio/bcp; exit 0; "
+
+  kerberos:
+    image: kerberos/local
+    build:
+      context: ../pmm_qa/pmm-framework/images/kerberos
+    container_name: kerberos
+    hostname: kerberos
+    networks: *networks
+    environment:
+      - "KRB5_TRACE=/dev/stderr"
+    volumes:
+      - keytabs:/keytabs
+    healthcheck:
+      test: ["CMD", "kadmin.local", "-q", "listprincs"]
+      interval: 2s
+      timeout: 1s
+      retries: 5
+
+networks:
+  qa-integration:
+    external: true
+  pmm-ui-tests1:
+    external: true
+    name: pmm-ui-tests_pmm-network
+  pmm-ui-tests2:
+    external: true
+    name: pmm2-upgrade-tests_pmm-network
+  pmm-ui-tests3:
+    external: true
+    name: pmm2-ui-tests_pmm-network
+  pmm-qa:
+    name: pmm-qa
+    external: true
+
+volumes:
+  keytabs:
+    driver: local

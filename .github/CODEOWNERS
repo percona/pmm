@@ -6,3 +6,5 @@
 /api/                                   @percona/pmm-review-be
 **/go.mod                               @percona/pmm-review-be
 /.github/                               @percona/pmm-review-be
+/testing/                               @yurkovychv @peterSirotnak @Nailya
+/.github/workflows/qa-*                 @yurkovychv @peterSirotnak @Nailya
