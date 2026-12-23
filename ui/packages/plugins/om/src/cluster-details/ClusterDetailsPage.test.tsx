@@ -811,7 +811,9 @@ describe('ClusterDetailsPage', () => {
       renderPage('rs-id');
 
       expect(
-        screen.getByRole('link', { name: 'Analyze slow queries in QAN' })
+        screen.getByRole('link', {
+          name: 'Analyze slow queries in Query Analytics (QAN)',
+        })
       ).toHaveAttribute(
         'href',
         '/graph/d/pmm-qan/pmm-query-analytics?from=now-1h&to=now&var-service_name=rpt-1&var-service_name=rpt-3&var-service_name=rpt-2'
@@ -832,7 +834,7 @@ describe('ClusterDetailsPage', () => {
       );
       expect(
         within(screen.getByTestId('om-workload')).getByTestId('om-error')
-      ).toHaveTextContent('Could not read the workload: workload failed');
+      ).toHaveTextContent("Couldn't load the workload: workload failed");
     });
   });
 
@@ -842,6 +844,9 @@ describe('ClusterDetailsPage', () => {
 
       const chips = screen.getByTestId('om-cluster-chips');
       expect(chips).toHaveTextContent('FCV 6.0');
+      expect(
+        within(chips).getByTitle('Feature compatibility version (FCV)')
+      ).toBeInTheDocument();
       expect(chips).toHaveTextContent('eu-central-1');
     });
 
@@ -855,10 +860,10 @@ describe('ClusterDetailsPage', () => {
         within(tile('Min oplog window')).getByTestId('om-glance-status-error')
       ).toBeInTheDocument();
       expect(tile('Last successful backup')).toHaveTextContent(
-        'No PBM backup foundPITR continuous'
+        'No Percona Backup for MongoDB (PBM) backup foundPoint-in-time recovery (PITR) on'
       );
       expect(tile('Lowest free disk')).toHaveTextContent(
-        '61 GiBrpt-3.eu:27017full in ~26 days at the last 6 h’s rate'
+        '61 GiBrpt-3.eu:27017full in about 26 days, based on disk use in the last 6 hours'
       );
       expect(tile('Write latency (avg)')).toHaveTextContent(
         '31 mslast 5 min7-day average 18 ms'
@@ -952,7 +957,7 @@ describe('ClusterDetailsPage', () => {
         )
       ).toHaveLength(6);
       expect(screen.queryByText('Failover candidate')).toBeNull();
-      expect(tile('Lowest oplog headroom')).toBeInTheDocument();
+      expect(tile('Min oplog window')).toBeInTheDocument();
       expect(tile('Last successful backup')).toHaveTextContent(
         'logical backup'
       );
@@ -970,8 +975,8 @@ describe('ClusterDetailsPage', () => {
       const commitLag = tile('Majority commit lag');
       expect(commitLag).toHaveTextContent('120 ms');
       expect(commitLag).toHaveTextContent('rs-b');
-      expect(commitLag).toHaveTextContent('others ≤ 4 ms');
-      expect(commitLag).toHaveTextContent('flow control off');
+      expect(commitLag).toHaveTextContent('other shards up to 4 ms');
+      expect(commitLag).toHaveTextContent("flow control isn't slowing writes");
 
       const routers = tile('Router connections');
       expect(routers).toHaveTextContent('40');
@@ -1026,7 +1031,9 @@ describe('ClusterDetailsPage', () => {
         within(tile('Write latency (avg)')).queryByText('31 ms')
       ).toBeNull();
       expect(memberRows()[0].querySelector('.MuiSkeleton-root')).not.toBeNull();
-      expect(screen.queryByText('No PBM backup found')).toBeNull();
+      expect(
+        screen.queryByText('No Percona Backup for MongoDB (PBM) backup found')
+      ).toBeNull();
     });
 
     it('warns when the readings cannot be read, and keeps the rest of the page', () => {
@@ -1044,7 +1051,9 @@ describe('ClusterDetailsPage', () => {
         within(memberRows()[0]).getAllByLabelText(/^Metrics unavailable/).length
       ).toBeGreaterThan(0);
       expect(memberRows()).toHaveLength(3);
-      expect(screen.queryByText('No PBM backup found')).toBeNull();
+      expect(
+        screen.queryByText('No Percona Backup for MongoDB (PBM) backup found')
+      ).toBeNull();
     });
 
     it('keeps the details of readings that loaded when another read fails', () => {
@@ -1055,10 +1064,10 @@ describe('ClusterDetailsPage', () => {
       renderPage('rs-id');
 
       expect(tile('Lowest free disk')).toHaveTextContent(
-        '61 GiBrpt-3.eu:27017full in ~26 days at the last 6 h’s rate'
+        '61 GiBrpt-3.eu:27017full in about 26 days, based on disk use in the last 6 hours'
       );
       expect(tile('Last successful backup')).toHaveTextContent(
-        'No PBM backup foundPITR continuous'
+        'No Percona Backup for MongoDB (PBM) backup foundPoint-in-time recovery (PITR) on'
       );
     });
   });
@@ -1170,7 +1179,7 @@ describe('ClusterDetailsPage', () => {
 
       const recommendations = section('Recommendations');
       expect(recommendations).toHaveTextContent(
-        'Advisor results need the Editor role.'
+        'To see advisor results, ask a PMM admin to change your role to Editor.'
       );
       expect(recommendations).not.toHaveTextContent(
         'Every advisor check passes'
@@ -1255,7 +1264,7 @@ describe('ClusterDetailsPage', () => {
       expect(shard).toHaveTextContent('1.5 GiB');
       expect(
         within(shard).getByTestId('om-member-group-critical')
-      ).toHaveTextContent('1 critical');
+      ).toHaveTextContent('1 down');
       expect(
         within(shard).getByRole('link', { name: 'Open the rs-a replica set' })
       ).toHaveAttribute('href', '/operations/clusters/sharded-id/shards/rs-a');
@@ -1314,9 +1323,9 @@ describe('ClusterDetailsPage', () => {
       expect(within(rows[0]).getByTestId('om-shard-hot')).toBeInTheDocument();
       expect(within(rows[1]).queryByTestId('om-shard-hot')).toBeNull();
       expect(balance.getByTestId('om-shard-insight')).toHaveTextContent(
-        'rs-a serves 90% of writes with 25% of the data: check its shard key ranges for hot keys.'
+        'rs-a serves 90% of writes with only 25% of the data. Check its shard key for values that get most of the traffic.'
       );
-      expect(balance.getByText('17 ok · 1 failed')).toBeInTheDocument();
+      expect(balance.getByText('17 completed · 1 failed')).toBeInTheDocument();
       expect(tile('Balancer').textContent).toBe('BalancerEnabled');
     });
 
@@ -1328,7 +1337,7 @@ describe('ClusterDetailsPage', () => {
       });
       renderPage('sharded-id');
 
-      const migrations = within(tile('Migrations (24 h)'));
+      const migrations = within(tile('Chunk migrations in 24 hours'));
       expect(migrations.getByText('None')).toBeInTheDocument();
       expect(
         migrations.getByText('No chunks moved between shards')
@@ -1352,7 +1361,7 @@ describe('ClusterDetailsPage', () => {
 
       const balance = sectionOf('om-shard-balance');
       expect(balance.getByTestId('om-error')).toHaveTextContent(
-        'Could not read the shards’ metrics: down'
+        "Couldn't load the shards' metrics: down"
       );
       expect(balance.queryByTestId('om-shard-insight')).toBeNull();
     });

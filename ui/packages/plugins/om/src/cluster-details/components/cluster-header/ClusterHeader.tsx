@@ -173,7 +173,10 @@ export const ClusterHeader = ({
             <HeaderChip label={<ClusterVersionCell cluster={cluster} />} />
           )}
           {metrics?.fcv !== undefined && (
-            <HeaderChip label={Messages.header.fcv(metrics.fcv.toFixed(1))} />
+            <HeaderChip
+              label={Messages.header.fcv(metrics.fcv.toFixed(1))}
+              title={Messages.header.fcvTitle}
+            />
           )}
           <HeaderChip
             label={environmentLabel(cluster)}

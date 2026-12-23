@@ -45,6 +45,7 @@ export const Messages = {
   },
   header: {
     fcv: (version: string) => `FCV ${version}`,
+    fcvTitle: 'Feature compatibility version (FCV)',
     region: 'Region',
     members: (count: number) => `${count} ${pluralize(count, 'member')}`,
     shards: (count: number) => `${count} ${pluralize(count, 'shard')}`,
@@ -96,7 +97,7 @@ export const Messages = {
     groupCount: (count: number) => `${count} ${pluralize(count, 'member')}`,
     routerCount: (count: number) => `${count} ${pluralize(count, 'router')}`,
     groupsPerPage: 'Groups per page',
-    critical: (count: number) => `${count} critical`,
+    critical: (count: number) => `${count} down`,
     openReplicaSet: (name: string) => `Open the ${name} replica set`,
     actions: (host: string) => `Actions for ${host}`,
     openDashboards: 'Open in PMM dashboards',
@@ -107,14 +108,14 @@ export const Messages = {
     minOplog: 'Min oplog window',
     oplogTarget: (target: string) => `target ≥ ${target}`,
     backup: 'Last successful backup',
-    noBackup: 'No PBM backup found',
-    pitrOn: 'PITR continuous',
-    pitrOff: 'PITR off',
+    noBackup: 'No Percona Backup for MongoDB (PBM) backup found',
+    pitrOn: 'Point-in-time recovery (PITR) on',
+    pitrOff: 'Point-in-time recovery (PITR) off',
     freeDisk: 'Lowest free disk',
     daysLeft: (days: number) =>
       days < 1
-        ? 'full within a day at the last 6 h’s rate'
-        : `full in ~${days} ${pluralize(days, 'day')} at the last 6 h’s rate`,
+        ? 'full within a day, based on disk use in the last 6 hours'
+        : `full in about ${days} ${pluralize(days, 'day')}, based on disk use in the last 6 hours`,
     writeLatency: 'Write latency (avg)',
     lastMinutes: 'last 5 min',
     noWrites: 'No writes',
@@ -128,15 +129,15 @@ export const Messages = {
     majority: (count: number) => `majority needs ${count}`,
     tolerates: (count: number) =>
       `tolerates ${count} ${pluralize(count, 'failure')}`,
-    lowestOplog: 'Lowest oplog headroom',
+    lowestOplog: 'Min oplog window',
     latency: 'Highest latency (avg)',
     read: 'Read',
     write: 'Write',
     noLatency: 'No reads or writes',
     majorityLag: 'Majority commit lag',
-    othersBelow: (lag: string) => `others ≤ ${lag}`,
-    flowControlOn: 'flow control throttling',
-    flowControlOff: 'flow control off',
+    othersBelow: (lag: string) => `other shards up to ${lag}`,
+    flowControlOn: 'flow control is slowing writes',
+    flowControlOff: "flow control isn't slowing writes",
     connectionPool: 'Router connections',
     peak: (count: string, when: string) => `24 h peak ${count}, ${when}`,
     now: 'now',
@@ -155,7 +156,8 @@ export const Messages = {
     noRecommendations: 'Every advisor check passes.',
     checksNotRun: (count: number) =>
       `No check failed, but ${count} ${pluralize(count, 'check')} could not run.`,
-    recommendationsForbidden: 'Advisor results need the Editor role.',
+    recommendationsForbidden:
+      'To see advisor results, ask a PMM admin to change your role to Editor.',
     allRecommendations: 'All advisors',
     readMore: 'Read more',
     findings: 'Host findings',
@@ -217,8 +219,8 @@ export const Messages = {
     slowOps: 'Slow ops > 100 ms',
     writeConflicts: 'Write conflicts',
     perSecond: (rate: string) => `${rate} /s`,
-    qan: 'Analyze slow queries in QAN',
-    error: 'Could not read the workload',
+    qan: 'Analyze slow queries in Query Analytics (QAN)',
+    error: "Couldn't load the workload",
   },
   shardBalance: {
     title: 'Shard balance',
@@ -233,7 +235,7 @@ export const Messages = {
     tooltips: {
       size: 'Data and indexes on the primary, system databases excluded',
       writes:
-        'Client write commands per second; one command can write many documents',
+        'Insert, update and delete commands per second. One command can change many documents.',
       reads: 'Find, aggregate, count and distinct commands per second',
     },
     hot: (load: string) =>
@@ -244,14 +246,14 @@ export const Messages = {
       load: string,
       dataShare: string
     ) =>
-      `${shard} serves ${loadShare} of ${load} with ${dataShare} of the data: check its shard key ranges for hot keys.`,
+      `${shard} serves ${loadShare} of ${load} with only ${dataShare} of the data. Check its shard key for values that get most of the traffic.`,
     loads: { writes: 'writes', reads: 'reads' },
     share: (value: string, share: string) => `${value} (${share})`,
-    migrations: 'Migrations (24 h)',
+    migrations: 'Chunk migrations in 24 hours',
     noMigrations: 'None',
     noMigrationsDetail: 'No chunks moved between shards',
     migrationsDetail: (ok: number, failed: number) =>
-      `${ok} ok · ${failed} failed`,
+      `${ok} completed · ${failed} failed`,
     balancer: 'Balancer',
     enabled: 'Enabled',
     disabled: 'Disabled',
@@ -259,10 +261,10 @@ export const Messages = {
   },
   shardedWorkload: {
     title: 'Workload',
-    caption: 'all shards via mongos',
+    caption: 'all shards',
     range: 'Period',
     ranges: {
-      '1h': 'Last 1 hour',
+      '1h': 'Last hour',
       '6h': 'Last 6 hours',
       '24h': 'Last 24 hours',
     },
@@ -277,10 +279,10 @@ export const Messages = {
     loadShare: (share: string) => `${share} of cluster load`,
     noQueries: 'No queries in the last hour',
     qan: 'Analyze in Query Analytics (QAN)',
-    error: 'Could not read the workload',
-    topQueryError: 'Could not read the top query',
+    error: "Couldn't load the workload",
+    topQueryError: "Couldn't load the top query",
   },
-  shardedMetricsError: 'Could not read the shards’ metrics',
+  shardedMetricsError: "Couldn't load the shards' metrics",
   metricsError: 'Could not read the cluster’s metrics',
   metricsErrorDetail:
     'Readings from VictoriaMetrics are missing below. The cluster and its members come from the Fleet snapshot and are unaffected.',
