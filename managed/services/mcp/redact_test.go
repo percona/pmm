@@ -661,6 +661,12 @@ func TestMaskMongoPlan(t *testing.T) {
 	assert.Contains(t, got, `"keyPattern":{"host":1,"_fts":"text"},"keysExamined":3`)
 	assert.Contains(t, got, `"stage":"TEXT_MATCH"`)
 
+	// A count reports the skip it was given as nSkipped.
+	got = maskMongoPlan(`{"executionStats":{"executionStages":{"stage":"COUNT","nCounted":12,"nSkipped":4417,` +
+		`"inputStage":{"stage":"COUNT_SCAN","keysExamined":4430}}}}`)
+	assert.Contains(t, got, `"stage":"COUNT","nCounted":12,"nSkipped":"?"`)
+	assert.Contains(t, got, `"keysExamined":4430`)
+
 	assert.Equal(t, planWithheld, maskMongoPlan("not json"))
 }
 

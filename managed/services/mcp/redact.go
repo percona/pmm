@@ -69,8 +69,9 @@ var mongoOpaqueOperators = []string{"$literal", "$const", "$comment", "$document
 // joined field names, the join strategy, plan hashes, server version, the
 // execution counters, and the slot numbers of the slot-based engine. They are
 // kept only on the plan's own structure (see mongoPlanRest). Every other string
-// and number is masked, including a limit or skip, the slot-based engine's
-// expressions, and the bounds of a find's min and max.
+// and number is masked, including a limit or skip, the nSkipped of a count,
+// which is its skip, the slot-based engine's expressions, and the bounds of a
+// find's min and max.
 var mongoPlanKeys = []string{
 	"stage", "indexName", "indexesUsed", "namespace", "direction", "scanDirection", "type", "queryFramework", "explainVersion",
 	"strategy", "foreignCollection", "localField", "foreignField", "asField", "mergeType", "shardName", "connectionString",
@@ -79,7 +80,7 @@ var mongoPlanKeys = []string{
 	"nReturned", "executionTimeMillis", "executionTimeMillisEstimate", "totalKeysExamined", "totalDocsExamined", "totalChildMillis",
 	"keysExamined", "docsExamined", "works", "advanced", "needTime", "needYield", "saveState", "restoreState",
 	"isEOF", "seeks", "dupsTested", "dupsDropped", "chunkSkips", "alreadyHasObj", "indexVersion", "ok",
-	"nCounted", "nSkipped", "nMatched", "nWouldModify", "nWouldUpsert", "nWouldDelete",
+	"nCounted", "nMatched", "nWouldModify", "nWouldUpsert", "nWouldDelete",
 	"memLimit", "totalDataSizeSorted", "totalDataSizeSortedBytesEstimate", "totalOutputDataSizeBytes", "maxTotalMemoryUsageBytes",
 	"spills", "spilledRecords", "spilledBytes", "spilledBytesApprox", "spilledDataStorageSize", "numBytesSpilledEstimate",
 	"planNodeId", "opens", "closes", "numReads", "numTested", "innerOpens", "innerCloses",
