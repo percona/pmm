@@ -166,7 +166,10 @@ jobs:
 
       - name: Pin pmm to a commit
         id: qa
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          # A branch cut before the tests moved here has no testing/.
+          [[ -d testing ]] || { echo "::error::this branch has no testing/: merge main into it, or use main"; exit 1; }
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Pin pmm-server to a digest
         id: server

@@ -64,6 +64,11 @@ jobs:
           repository: percona/pmm
           path: ./pmm
 
+      - name: Check that the branch has the tests
+        run: |
+          # A branch cut before the tests moved here has no testing/.
+          [[ -d pmm/testing ]] || { echo "::error::this branch has no testing/: merge main into it, or pass main as pmm_qa_branch"; exit 1; }
+
       - name: Set up bats globally
         run: |
           git clone https://github.com/bats-core/bats-core.git /opt/bats

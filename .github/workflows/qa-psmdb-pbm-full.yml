@@ -67,8 +67,8 @@ jobs:
       - name: Prepare the runner (resilient apt-get update, free host ports 80/443)
         run: |
           script=testing/scripts/ci/prepare-gh-runner.sh
-          # Older refs checked out by callers predate the script.
-          [[ -f $script ]] || { echo "$script is not on this ref"; exit 0; }
+          # A branch cut before the tests moved here has no testing/.
+          [[ -f $script ]] || { echo "::error::this branch has no testing/: merge main into it, or pass main as pmm_qa_branch"; exit 1; }
           bash "$script"
 
       - name: Start PMM Server
