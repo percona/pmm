@@ -17,6 +17,7 @@ package om
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -90,6 +91,8 @@ func TestStartGateStaleInputReturnsCheckingAndInvalidates(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
+	_, err := db.Exec("UPDATE om_operations SET report_digest = 'reviewed' WHERE id = $1", op.ID)
+	require.NoError(t, err)
 
 	stale := func(*reform.TX) (bool, error) { return true, nil }
 	outcome, err := startGate(t.Context(), db, op, models.OmOperationChecking, 1, nil, clusterExclusiveKind(), nil, stale)
@@ -100,6 +103,12 @@ func TestStartGateStaleInputReturnsCheckingAndInvalidates(t *testing.T) {
 	assert.Equal(t, string(models.OmOperationChecking), status)
 	assert.Equal(t, int32(2), paramsRevision)
 	assert.Equal(t, 0, locks)
+	var digest *string
+	var rescanRequestedAt *time.Time
+	require.NoError(t, db.QueryRow("SELECT report_digest, rescan_requested_at FROM om_operations WHERE id = $1", op.ID).
+		Scan(&digest, &rescanRequestedAt))
+	assert.Nil(t, digest, "the rules judge the facts afresh instead of rescanning for the reviewed ones")
+	assert.NotNil(t, rescanRequestedAt, "the operation is judged on a reading collected after the return")
 }
 
 func TestStartGateBlockedByAttention(t *testing.T) {
@@ -115,6 +124,9 @@ func TestStartGateBlockedByAttention(t *testing.T) {
 	status, _, _, locks := opRow(t, db, op.ID)
 	assert.Equal(t, string(models.OmOperationChecking), status)
 	assert.Equal(t, 0, locks)
+	var rescanRequestedAt *time.Time
+	require.NoError(t, db.QueryRow("SELECT rescan_requested_at FROM om_operations WHERE id = $1", op.ID).Scan(&rescanRequestedAt))
+	assert.NotNil(t, rescanRequestedAt, "the operation is judged on a reading collected after the return")
 }
 
 func TestStartGateFromQueuedWithSubjects(t *testing.T) {

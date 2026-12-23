@@ -29,6 +29,10 @@ import (
 // OperationHook runs inside a driver transaction and must be idempotent.
 type OperationHook func(tx *reform.TX, op *models.OmOperation) error
 
+// ReopenHook names the steps a resume runs again; the driver adds a planned next attempt for each one whose
+// newest attempt succeeded and keeps that attempt's record.
+type ReopenHook func(q *reform.Querier, op *models.OmOperation) ([]StepKey, error)
+
 // OperationAftermath runs a kind's post-commit side effects, which touch pmm-agent and the inventory
 // app and so cannot run inside the finalize transaction. Best-effort: it returns no error.
 type OperationAftermath func(ctx context.Context, op *models.OmOperation, fx OperationEffects)
@@ -79,6 +83,7 @@ type OperationKind struct {
 	AuthMethods             []string
 	OnVerifyPending         OperationHook
 	OnEnterRunning          OperationHook
+	ReopenOnResume          ReopenHook
 	OnSucceeded             OperationHook
 	OnTerminal              OperationHook
 	AfterSucceeded          OperationAftermath

@@ -141,16 +141,17 @@ func openingCAS(tx *reform.TX, operationID string, from models.OmOperationStatus
 	return opened > 0, nil
 }
 
-// returnToChecking releases the locks and moves the operation back to checking; invalidate bumps the
-// plan revision so a later retry of the reviewed confirm cannot re-apply a stale plan.
+// returnToChecking releases the locks and moves the operation back to checking to be judged on a reading collected
+// after the return; invalidate also bumps the plan revision and drops the reviewed digest.
 func returnToChecking(tx *reform.TX, operationID string, invalidate bool) error {
 	err := releaseLocks(tx.Querier, operationID)
 	if err != nil {
 		return err
 	}
-	query := "UPDATE om_operations SET status = 'checking' WHERE id = $1"
+	query := "UPDATE om_operations SET status = 'checking', rescan_requested_at = now() WHERE id = $1"
 	if invalidate {
-		query = "UPDATE om_operations SET status = 'checking', params_revision = params_revision + 1 WHERE id = $1"
+		query = "UPDATE om_operations SET status = 'checking', rescan_requested_at = now(), " +
+			"params_revision = params_revision + 1, report_digest = NULL WHERE id = $1"
 	}
 	_, err = tx.Exec(query, operationID)
 	if err != nil {

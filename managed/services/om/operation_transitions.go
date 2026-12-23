@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -48,8 +49,8 @@ func clearOperationFailed(q *reform.Querier, clusterID string) error {
 	return nil
 }
 
-// resumeOperation moves a resumable failed operation back to running (keeping its locks) and clears
-// the operation_failed it raised; a different kind_version is refused and the row stays failed.
+// resumeOperation moves a resumable failed operation back to running when it holds its locks or to checking when it
+// holds none, reopens the steps its kind names and clears the operation_failed it raised.
 func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation, seenVersion int32, kind OperationKind) (bool, error) {
 	resumed := false
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -91,6 +92,14 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 		if err != nil {
 			return err
 		}
+		err = restampInFlightSteps(tx.Querier, op.ID)
+		if err != nil {
+			return err
+		}
+		err = reopenSteps(tx, op, kind)
+		if err != nil {
+			return err
+		}
 		if op.ClusterID != nil {
 			return clearOperationFailed(tx.Querier, *op.ClusterID)
 		}
@@ -128,4 +137,58 @@ func abandonOperation(ctx context.Context, db *reform.DB, op *models.OmOperation
 		return nil
 	})
 	return abandoned, err
+}
+
+// restampInFlightSteps gives an operation's in-flight steps the current leader epoch, on a resume and on each
+// dispatch, so a step re-sent later is not refused as stale once the run's epoch rose in PMM Extensions.
+func restampInFlightSteps(q *reform.Querier, operationID string) error {
+	_, err := q.Exec("UPDATE om_operation_steps s SET epoch = l.epoch FROM om_leader_lease l "+
+		"WHERE l.singleton AND s.operation_id = $1 AND s.status IN ($2, $3, $4) AND s.epoch < l.epoch",
+		operationID, models.OmStepDispatching, models.OmStepRunning, models.OmStepUnknown)
+	if err != nil {
+		return fmt.Errorf("failed to stamp the in-flight steps with the leader epoch: %w", err)
+	}
+	return nil
+}
+
+// reopenSteps inserts a planned next attempt, under the current leader epoch, for each step the kind reopens on a
+// resume whose newest attempt succeeded, so the driver runs it again.
+func reopenSteps(tx *reform.TX, op *models.OmOperation, kind OperationKind) error {
+	if kind.ReopenOnResume == nil {
+		return nil
+	}
+	keys, err := kind.ReopenOnResume(tx.Querier, op)
+	if err != nil {
+		return err
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	_, steps, err := getOperation(tx.Querier, op.ID)
+	if err != nil {
+		return err
+	}
+	var epoch int64
+	err = tx.QueryRow("SELECT epoch FROM om_leader_lease WHERE singleton").Scan(&epoch)
+	if err != nil {
+		return fmt.Errorf("failed to read leader lease: %w", err)
+	}
+	latest := latestSteps(steps)
+	for _, key := range keys {
+		step := latest[key]
+		if step == nil || step.Status != models.OmStepSucceeded {
+			continue
+		}
+		plan := StepPlan{Phase: key.Phase, Step: key.Step, TargetKind: key.TargetKind, TargetID: key.TargetID}
+		attempt := step.Attempt + 1
+		err = tx.Insert(&models.OmOperationStep{
+			ID: uuid.New().String(), OperationID: op.ID, TargetKind: key.TargetKind, TargetID: key.TargetID,
+			Phase: key.Phase, Step: key.Step, Attempt: attempt, IdempotencyKey: plan.idempotencyKey(op.ID, attempt),
+			Epoch: epoch, Status: models.OmStepPlanned,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to reopen step %s: %w", key.Step, err)
+		}
+	}
+	return nil
 }

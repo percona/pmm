@@ -41,7 +41,9 @@ reg.Register(om.OperationKind{
     Deadline:                30 * time.Minute,        // bounds queued and running waits
     Attention:               installAttention,        // which attention reasons it is exempt from
     AuthMethods:             []string{...},           // the RPCs that start/confirm it (both-map, below)
+    OnVerifyPending:         nil,                     // in-transaction hook on entering verify_pending
     OnEnterRunning:          installOnEnterRunning,   // in-transaction entry hook
+    ReopenOnResume:          nil,                     // func(q, op) ([]StepKey, error): succeeded steps a resume runs again
     OnSucceeded:             installOnSucceeded,      // in-transaction success hook
     OnTerminal:              installOnTerminal,       // in-transaction non-success-terminal hook
 })
@@ -85,6 +87,17 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
   or an over-age fact issues a scan request through `ScanRequester` and returns the
   operation to `checking` (`CheckRescanRequested`); E0-T4 fulfils the request, a fake
   records it in tests. This ticket writes no scan row.
+- The running server paces these requests: one per report every 30 s at most. When the run
+  recorded under the report's key has ended, in any status, and the driver still asks, it asks
+  again at once under a key of its own, `<report key>/<unix seconds>`, since om_inventory never
+  runs a key's scan again: a member that comes back is read, and facts that aged out after a
+  successful scan are read afresh.
+- Any return to `checking` stamps `rescan_requested_at`, so the operation is judged on a
+  reading collected after it. A stale confirm also drops the reviewed digest, so the rules
+  judge the new facts: a change they accept awaits confirmation again under a fresh digest,
+  and one they block fails the operation.
+- A blocking rule fails the operation with its `Reason` as `error_code` and its `Path`, when
+  set, as `error_fields.path`.
 
 The first real check set, install readiness, is E0-S1.
 
@@ -174,8 +187,11 @@ every bump invalidates a confirm the operator raised.
 
 ## Hooks
 
-Three in-transaction hooks (`OperationHook`, `operation_kind.go`) let a kind act without
-patching the driver. Each **must be idempotent** (recovery re-runs transactions):
+Four in-transaction hooks (`OperationHook`, `operation_kind.go`) and `ReopenOnResume` let a
+kind act without patching the driver. Each **must be idempotent** (recovery re-runs
+transactions):
+
+- **`OnVerifyPending`** runs in the transaction that moves the operation to `verify_pending`.
 
 - **`OnEnterRunning`** runs inside the enter-running (start-gate) transaction, after the
   locks are taken, before any step. A create-kind writes its cluster/replica-set/member
@@ -186,6 +202,12 @@ patching the driver. Each **must be idempotent** (recovery re-runs transactions)
   uninstall also while PMM's backup-agent items are live on a managed cluster. Release,
   uninstall and `pbm.uninstall` restart their deadline here, since a confirm can come long
   after the trigger stamped it.
+- **`ReopenOnResume`** runs in the transaction that resumes a failed operation and names
+  steps to run again. For each one whose newest attempt succeeded, the driver adds
+  `attempt + 1` as `planned` under the current leader epoch and dispatches it under the fence
+  like any step; the succeeded attempt keeps its record. A planned attempt stamped by an
+  earlier leader is left `planned` and the next attempt goes out instead. A `planned` attempt
+  holds no cancel back.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
   administrator-secret expiry cancel), `rolled_back`, `abandoned`, and a **non-resumable**
@@ -207,8 +229,9 @@ A feature author must uphold these; no constraint will catch a violation:
 
 ## Steps and result mapping
 
-`Steps` returns the catalogue as `[]StepPlan{{Phase, Step, TargetKind, TargetID}}`. The
-driver dispatches the next not-yet-succeeded step under the fence, runs it through the
+`Steps` returns the catalogue as `[]StepPlan{{Phase, Step, TargetKind, TargetID}}`. A step
+is done when its newest attempt succeeded. The driver dispatches the next step that is not
+done under the fence, runs it through the
 `StepExecutor`, and maps the typed result (`operation_step.go`) onto the step status:
 
 | `StepResultKind` | step status | meaning |
@@ -219,7 +242,8 @@ driver dispatches the next not-yet-succeeded step under the fence, runs it throu
 | `StepResultTimedOut` / `StepResultUnknown` | `unknown` | inconclusive; re-probed, resolved to `succeeded` or `failed` |
 
 There is no `blocked` step status. A new `attempt + 1` is opened **only** after a committed
-`failed` whose proof shows no effect. Recovery of a committed-`dispatching` step **re-sends
+`failed` whose proof shows no effect, or as `planned` when a resume reopens a succeeded step
+(`ReopenOnResume`). Recovery of a committed-`dispatching` step **re-sends
 the same idempotency key** and reuses that attempt's pending secret; it never opens
 `attempt + 1`.
 
@@ -231,6 +255,15 @@ the same idempotency key** and reuses that attempt's pending secret; it never op
   holds the lease row `FOR SHARE`. A deposed leader is fenced. The guarantee is
   **at-least-once with one logical effect** (reconciled by the idempotency key, the proof
   probe, and Extensions' lower-epoch refusal), not a single asserted invocation.
+- **A step's epoch** is the epoch of the leader that dispatched it, with one exception: a
+  resume, and every dispatch, stamp the operation's in-flight steps with the current leader
+  epoch in the same transaction. Those dispatches raise the run's epoch in Extensions, so a
+  step re-sent under its old epoch would be refused on every tick; stamping at dispatch, under
+  the lease held `FOR SHARE`, covers a leader change during a resume or between a resume and
+  its first dispatch. The epoch only rises, and only while the step is in flight;
+  a driver holding an older epoch than a step's does not re-probe it. This touches every kind
+  that re-sends a step under its stored epoch: `uninstall`, `pbm.install`, `pbm.uninstall` and
+  `pbm.configure`.
 
 Leadership itself is the existing HA leader check (the `Runner`'s `WithLeader` gate); the
 lease row is only the fencing epoch the winner advances.

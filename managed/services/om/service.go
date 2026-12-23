@@ -266,7 +266,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
-		checks, executors, requester, s,
+		checks, executors, newCheckScans(requester), s,
 	).WithLeader(s.ha, "").WithVerifier(newImportVerifier(s.db, s.actions))
 	s.uninstallFactReader = newFactReader(client)
 	s.pbmFactReader = newFactReader(client)

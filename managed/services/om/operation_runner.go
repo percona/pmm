@@ -157,7 +157,7 @@ func (r *Runner) failExpired(ctx context.Context, epoch int64) {
 func (r *Runner) failOneExpired(ctx context.Context, op *models.OmOperation, epoch int64) error {
 	switch op.Status {
 	case models.OmOperationChecking:
-		_, err := failChecking(ctx, r.db, op, reasonOperationTimedOut)
+		_, err := failChecking(ctx, r.db, op, reasonOperationTimedOut, "")
 		return err
 	case models.OmOperationRunning:
 		return r.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {

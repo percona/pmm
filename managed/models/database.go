@@ -1986,6 +1986,22 @@ END $$`,
   'checking', 'verify_pending', 'awaiting_confirmation', 'queued', 'running', 'cancelling',
   'succeeded', 'failed', 'cancelled', 'rolled_back', 'abandoned', 'external'))`,
 	},
+	{
+		// Operations for MongoDB: a resume stamps its in-flight steps with the current leader epoch, so a step's
+		// epoch may rise while the step is in flight; it never falls and the other identity columns never change.
+		`CREATE OR REPLACE FUNCTION om_operation_steps_identity_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.operation_id <> OLD.operation_id OR NEW.target_kind <> OLD.target_kind OR NEW.target_id <> OLD.target_id
+     OR NEW.phase <> OLD.phase OR NEW.step <> OLD.step OR NEW.attempt <> OLD.attempt
+     OR NEW.idempotency_key <> OLD.idempotency_key THEN
+    RAISE EXCEPTION 'om_operation_steps identity columns are immutable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.epoch <> OLD.epoch AND (NEW.epoch < OLD.epoch OR OLD.status NOT IN ('dispatching', 'running', 'unknown')) THEN
+    RAISE EXCEPTION 'om_operation_steps epoch rises only while the step is in flight' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

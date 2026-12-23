@@ -37,8 +37,8 @@ const (
 	StepResultUnknown    StepResultKind = "unknown"
 )
 
-// legalStepTransitions is the step state machine; dispatching or running goes to unknown on a
-// vanished task, and the proof probe resolves unknown.
+// legalStepTransitions is the step state machine; a step a resume reopens starts planned, dispatching or running goes
+// to unknown on a vanished task, and the proof probe resolves unknown.
 var legalStepTransitions = map[models.OmStepStatus]map[models.OmStepStatus]bool{
 	models.OmStepPlanned:     set(models.OmStepDispatching),
 	models.OmStepDispatching: set(models.OmStepRunning, models.OmStepSucceeded, models.OmStepFailed, models.OmStepUnknown),

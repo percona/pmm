@@ -60,10 +60,11 @@ func scanMember(t *testing.T, db *reform.DB, clusterID, serviceID string) string
 	return member.ID
 }
 
-// The requester fulfils both the driver's rescan seam and the scheduler's per-cluster seam.
+// The requester fulfils both the paced check scans and the scheduler's per-cluster seam.
 var (
-	_ ScanRequester        = (*inventoryScanRequester)(nil)
+	_ checkScanRequester   = (*inventoryScanRequester)(nil)
 	_ clusterScanRequester = (*inventoryScanRequester)(nil)
+	_ ScanRequester        = (*checkScans)(nil)
 )
 
 func scanRequesterFor(t *testing.T, db *reform.DB, handler http.HandlerFunc) *inventoryScanRequester {
@@ -99,7 +100,7 @@ func TestRequestScanPostsOperationRequest(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	err := requester.RequestScan(op.ID, scanProfileImportCheck, op.ID+":3")
+	_, err := requester.requestCheckScan(op.ID, scanProfileImportCheck, op.ID+":3")
 	require.NoError(t, err)
 	assert.Equal(t, http.MethodPost, gotMethod)
 	assert.Equal(t, "/api/apps/om_inventory/scans", gotPath)
@@ -131,7 +132,7 @@ func TestRequestScanPostsInstallNodeSubjects(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	err = requester.RequestScan(op.ID, scanProfileInstallCheck, op.ID+":1")
+	_, err = requester.requestCheckScan(op.ID, scanProfileInstallCheck, op.ID+":1")
 	require.NoError(t, err)
 	assert.Equal(t, scanProfileInstallCheck, gotBody.Profile)
 	assert.Equal(t, op.ID, gotBody.OperationID)
@@ -202,7 +203,7 @@ func TestRequestScanSurfacesAnExtensionsFailure(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	})
 
-	err := requester.RequestScan(op.ID, scanProfileManaged, op.ID+":1")
+	_, err := requester.requestCheckScan(op.ID, scanProfileManaged, op.ID+":1")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "managed")
 }
@@ -215,6 +216,20 @@ func scanRunAnswer(t *testing.T, w http.ResponseWriter, code int, runID, state s
 	w.WriteHeader(code)
 	_, err := w.Write([]byte(`{"run_id": "` + runID + `", "status": "` + state + `", "started_at": "2026-12-22T10:00:01.123456Z", "scope": null}`))
 	assert.NoError(t, err)
+}
+
+func TestRequestCheckScanReturnsTheRun(t *testing.T) {
+	db := lockTestDB(t)
+	op := insertClusterlessOperation(t, db)
+	runID := uuid.New().String()
+	requester := scanRequesterFor(t, db, func(w http.ResponseWriter, _ *http.Request) {
+		scanRunAnswer(t, w, http.StatusAccepted, runID, "partial")
+	})
+
+	run, err := requester.requestCheckScan(op.ID, scanProfileImportCheck, op.ID+":3")
+	require.NoError(t, err)
+	assert.Equal(t, runID, run.RunID)
+	assert.Equal(t, scanRunPartial, run.Status)
 }
 
 func TestStartClusterScanReturnsTheRun(t *testing.T) {

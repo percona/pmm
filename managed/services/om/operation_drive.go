@@ -76,7 +76,7 @@ func driveChecking(
 	}
 	block := runBlockingRules(checkSet, CheckContext{ClusterID: clusterScope(op), Facts: facts, SubjectFacts: subjectFacts})
 	if block.Blocked {
-		return failChecking(ctx, db, op, block.Reason)
+		return failChecking(ctx, db, op, block.Reason, block.Path)
 	}
 	if kind.RequiresVerify != nil && kind.RequiresVerify(op) {
 		if op.Status == models.OmOperationChecking {
@@ -144,8 +144,8 @@ func clusterScope(op *models.OmOperation) string {
 	return *op.ClusterID
 }
 
-// awaitingFreshReport reports whether a declared fact is still absent or was collected before an explicit
-// resume, so the driver waits for the scan it requested rather than judging a reading from before the fix.
+// awaitingFreshReport reports whether a declared fact is still absent or was collected before the operation's rescan
+// request, so the driver waits for the scan it requested rather than judging an earlier reading.
 func awaitingFreshReport(checkSet CheckSet, facts map[string]any, ages map[string]time.Duration, sinceResume time.Duration) bool {
 	for _, declared := range checkSet.Facts {
 		_, present := facts[declared.Name]
@@ -159,7 +159,7 @@ func awaitingFreshReport(checkSet CheckSet, facts map[string]any, ages map[strin
 	return false
 }
 
-// clearRescanRequestedAt drops the resume's rescan request once a reading collected after it has arrived,
+// clearRescanRequestedAt drops the operation's rescan request once a reading collected after it has arrived,
 // so later checking ticks judge the refreshed facts under their normal max age.
 func clearRescanRequestedAt(ctx context.Context, db *reform.DB, operationID string) error {
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -172,8 +172,8 @@ func clearRescanRequestedAt(ctx context.Context, db *reform.DB, operationID stri
 	return nil
 }
 
-// requestRescan issues a scan request for a stale or over-age report and leaves the operation
-// checking; the fake records it in tests and E0-T4 fulfils it.
+// requestRescan issues a scan request for a stale or over-age report and leaves the operation checking; the report's
+// key names the operation version, and checkScans paces the requests made under it.
 func requestRescan(op *models.OmOperation, scanRequester ScanRequester) (StartOutcome, error) {
 	key := op.ID + ":" + strconv.Itoa(int(op.Version))
 	err := scanRequester.RequestScan(op.ID, op.Kind+"_check", key)
@@ -181,6 +181,69 @@ func requestRescan(op *models.OmOperation, scanRequester ScanRequester) (StartOu
 		return "", fmt.Errorf("failed to request rescan: %w", err)
 	}
 	return CheckRescanRequested, nil
+}
+
+// checkScanFloor is the least time between two scan requests for one report or refresh step, so fast-ending scans
+// do not push other runs out of om_inventory's bounded run history.
+const checkScanFloor = 30 * time.Second
+
+// checkScanForget is how long a report's last scan request is kept once the driver stops asking for it.
+const checkScanForget = 10 * time.Minute
+
+// checkScanRequester requests an operation's check scan and returns the run om_inventory recorded under the key.
+type checkScanRequester interface {
+	requestCheckScan(operationID, profile, idempotencyKey string) (*scanRun, error)
+}
+
+// checkScans paces the driver's check scans to one request per report every checkScanFloor at most; a key's run never
+// reruns, so when the run under the report's key has ended and the driver still asks, it asks under a new key.
+type checkScans struct {
+	scans checkScanRequester
+	now   func() time.Time
+	last  map[string]checkScan
+}
+
+// checkScan is the request made last for a report: its key and when.
+type checkScan struct {
+	key string
+	at  time.Time
+}
+
+// newCheckScans paces the check scans requested through scans; the runner's single loop calls it.
+func newCheckScans(scans checkScanRequester) *checkScans {
+	return &checkScans{scans: scans, now: time.Now, last: make(map[string]checkScan)}
+}
+
+// RequestScan requests the report's scan unless a request for it went out less than checkScanFloor ago, and asks
+// again at once under <report key>/<unix seconds> when the run recorded under the key has ended.
+func (c *checkScans) RequestScan(operationID, profile, reportKey string) error {
+	now := c.now()
+	last, known := c.last[reportKey]
+	if known && now.Sub(last.at) < checkScanFloor {
+		return nil
+	}
+	key := reportKey
+	if known {
+		key = last.key
+	}
+	run, err := c.scans.requestCheckScan(operationID, profile, key)
+	if err != nil {
+		return err
+	}
+	if run.Status != scanRunRunning {
+		key = fmt.Sprintf("%s/%d", reportKey, now.Unix())
+		_, err = c.scans.requestCheckScan(operationID, profile, key)
+		if err != nil {
+			return err
+		}
+	}
+	for forgotten, request := range c.last {
+		if now.Sub(request.at) > checkScanForget {
+			delete(c.last, forgotten)
+		}
+	}
+	c.last[reportKey] = checkScan{key: key, at: now}
+	return nil
 }
 
 // runVerify runs a kind's verification gate, erroring when a kind requires one but none is configured.
@@ -233,13 +296,15 @@ func enterVerifyPending(ctx context.Context, db *reform.DB, op *models.OmOperati
 	return CheckVerifyPending, nil
 }
 
-// failChecking moves a checking or verify_pending operation to failed with a stable error code naming the block.
-func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, reason string) (StartOutcome, error) {
+// failChecking moves a checking or verify_pending operation to failed with a stable error code naming the block, and
+// the subject the block names, when it names one, as the error's path.
+func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, reason, path string) (StartOutcome, error) {
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		_, err := tx.Exec(
-			"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1, finished_at = now() "+
+			"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1, finished_at = now(), "+
+				"error_fields = jsonb_strip_nulls(jsonb_build_object('path', NULLIF($5::text, ''))) "+
 				"WHERE id = $2 AND status = $3 AND version = $4",
-			reason, op.ID, string(op.Status), op.Version)
+			reason, op.ID, string(op.Status), op.Version, path)
 		return err
 	})
 	if err != nil {

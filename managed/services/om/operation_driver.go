@@ -42,9 +42,60 @@ func advanceStatus(q *reform.Querier, operationID string, from, to models.OmOper
 	return moved > 0, nil
 }
 
-// fencedDispatch records a dispatching step under the leader-epoch and version fence (C11): it holds
-// the lease FOR SHARE and advances only while the epoch and version are current, else writes nothing.
+// fencedDispatch records a dispatching step under the leader-epoch and version fence (C11), holding the lease FOR
+// SHARE, and stamps the operation's in-flight steps with that epoch; it writes nothing when the fence fails.
 func fencedDispatch(tx *reform.TX, operationID string, seenVersion int32, cachedEpoch int64, step *models.OmOperationStep) (bool, error) {
+	fenced, err := advanceFence(tx, operationID, seenVersion, cachedEpoch)
+	if err != nil {
+		return false, err
+	}
+	if !fenced {
+		return false, nil
+	}
+	err = restampInFlightSteps(tx.Querier, operationID)
+	if err != nil {
+		return false, err
+	}
+	step.Epoch = cachedEpoch
+	err = tx.Insert(step)
+	if err != nil {
+		return false, fmt.Errorf("failed to record dispatching step: %w", err)
+	}
+	return true, nil
+}
+
+// fencedDispatchPlanned moves a reopened step's planned attempt, stamped with the current epoch, to dispatching
+// under the same fence and restamp as fencedDispatch.
+func fencedDispatchPlanned(tx *reform.TX, operationID string, seenVersion int32, cachedEpoch int64, stepID string) (bool, error) {
+	fenced, err := advanceFence(tx, operationID, seenVersion, cachedEpoch)
+	if err != nil {
+		return false, err
+	}
+	if !fenced {
+		return false, nil
+	}
+	err = restampInFlightSteps(tx.Querier, operationID)
+	if err != nil {
+		return false, err
+	}
+	res, err := tx.Exec("UPDATE om_operation_steps SET status = $1 WHERE id = $2 AND status = $3 AND epoch = $4",
+		string(models.OmStepDispatching), stepID, string(models.OmStepPlanned), cachedEpoch)
+	if err != nil {
+		return false, fmt.Errorf("failed to dispatch planned step: %w", err)
+	}
+	moved, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if moved == 0 {
+		return false, fmt.Errorf("planned step %s is no longer planned under epoch %d", stepID, cachedEpoch)
+	}
+	return true, nil
+}
+
+// advanceFence bumps the running operation's version while the leader epoch and the seen version are current,
+// holding the lease FOR SHARE so no takeover commits in between.
+func advanceFence(tx *reform.TX, operationID string, seenVersion int32, cachedEpoch int64) (bool, error) {
 	var epoch int64
 	err := tx.QueryRow("SELECT epoch FROM om_leader_lease WHERE singleton FOR SHARE").Scan(&epoch)
 	if err != nil {
@@ -61,13 +112,5 @@ func fencedDispatch(tx *reform.TX, operationID string, seenVersion int32, cached
 	if err != nil {
 		return false, err
 	}
-	if fenced == 0 {
-		return false, nil
-	}
-	step.Epoch = cachedEpoch
-	err = tx.Insert(step)
-	if err != nil {
-		return false, fmt.Errorf("failed to record dispatching step: %w", err)
-	}
-	return true, nil
+	return fenced > 0, nil
 }
