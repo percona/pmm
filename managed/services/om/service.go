@@ -83,6 +83,9 @@ type Service struct {
 
 	restored sync.Once
 
+	// unknownRuns holds when each stored secret's run began answering 404; only the stepper goroutine touches it.
+	unknownRuns map[string]time.Time
+
 	// running serialises collection.
 	running sync.Mutex
 
