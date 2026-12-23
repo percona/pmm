@@ -68,6 +68,10 @@ updates:
       - dependency-name: "typescript"
         versions:
           - ">=7.0.0"
+      # mongodb 8 needs Node 22.24; the runners have 22.23.
+      - dependency-name: "mongodb"
+        versions:
+          - ">=8.0.0"
 
   - package-ecosystem: "npm"
     directories:

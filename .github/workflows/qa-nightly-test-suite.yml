@@ -64,6 +64,10 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   resolve:
     name: Resolve build under test

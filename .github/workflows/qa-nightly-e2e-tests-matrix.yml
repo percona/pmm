@@ -65,6 +65,10 @@ on:
         default: 'docker'
         type: string
 
+permissions:
+  contents: read
+  actions: read # the barriers read the jobs of this run
+
 jobs:
   shard:
     name: ${{ matrix.test_shard && format('Nightly {0}', matrix.test_shard) || 'QAN' }}

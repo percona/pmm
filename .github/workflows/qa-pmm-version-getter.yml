@@ -32,6 +32,9 @@ on:
         value: ${{ jobs.push_versions.outputs.pt_os_matrix }}
 
 
+permissions:
+  contents: read
+
 jobs:
   push_versions:
     name: Get versions

@@ -68,7 +68,7 @@ never the account-wide `pmm-qa-ephemeral`.
 
 Once the perf pipeline is wired into CI, each run publishes its report to the
 `gh-pages` branch under `performance/`, which GitHub Pages serves at
-https://percona.github.io/pmm-qa/performance/ as a trend dashboard (per-scale indicator,
+https://percona.github.io/pmm/performance/ as a trend dashboard (per-scale indicator,
 deviation chart, runs table with shared PMM snapshot links). Nothing in this repo calls
 the script yet. The report schema lives in that branch's `README.md`.
 

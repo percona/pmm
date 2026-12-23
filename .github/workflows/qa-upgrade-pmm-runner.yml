@@ -82,6 +82,9 @@ on:
         default: 'main'
         type: string
 
+permissions:
+  contents: read
+
 env:
   ADMIN_PASSWORD: 'PMM3testuser!'
   PMM_URL: 'http://admin:PMM3testuser!@127.0.0.1'
@@ -135,14 +138,18 @@ jobs:
 
           echo "CLIENT_INSTALL_VERSION=$TARBALL_URL" >> "$GITHUB_ENV"
 
-          # Pre-upgrade tests come from the release being upgraded. Up to 3.12 they are in the
-          # archived percona/pmm-qa, from 3.13 on in this repository's own release branch.
+          # Pre-upgrade tests come from the release being upgraded: from its branch in percona/pmm-qa,
+          # where releases cut before the tests moved here have one, else from its branch here.
           if [ "$FROM_VERSION" == "pmm3-rc" ]; then
             repo=percona/pmm branch=$PMM_QA_BRANCH dir=testing/e2e
-          elif [ "$(printf '%s\n' 3.13.0 "$FROM_VERSION" | sort -V | head -n1)" == 3.13.0 ]; then
-            repo=percona/pmm branch=pmm-$FROM_VERSION dir=testing/e2e
           else
-            repo=percona/pmm-qa branch=pmm-$FROM_VERSION dir=e2e_tests
+            branch=pmm-$FROM_VERSION rc=0
+            git ls-remote --exit-code --heads https://github.com/percona/pmm-qa "refs/heads/$branch" || rc=$?
+            case $rc in
+              0) repo=percona/pmm-qa dir=e2e_tests ;;
+              2) repo=percona/pmm dir=testing/e2e ;; # no such branch
+              *) echo "ERROR: could not list the branches of percona/pmm-qa"; exit 1 ;;
+            esac
           fi
           {
             echo "PRE_UPGRADE_REPO=$repo"

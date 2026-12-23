@@ -31,6 +31,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: ${{ matrix.setup.name }} with PSMDB ${{ matrix.psmdb }}

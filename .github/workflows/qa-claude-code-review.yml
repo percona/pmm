@@ -3,8 +3,7 @@ name: "QA Claude Code Review"
 on:
   pull_request:
     # No `synchronize`: a review on every push spams the PR and spends a full
-    # Opus run per commit. Re-review on demand instead -- draft then ready for
-    # review, or `@claude review this with /pmm-qa:qa-code-review`.
+    # Opus run per commit. Draft then ready for review re-runs it.
     types: [opened, ready_for_review, reopened]
     paths:
       - testing/**
@@ -51,8 +50,11 @@ jobs:
           path: .pmm-ai
           persist-credentials: false
 
+      # Advisory: Merge Gatekeeper blocks on every red check, so a failed review must not be one.
       - name: Run Claude Code Review
         id: claude-review
+        continue-on-error: true
+        timeout-minutes: 25
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

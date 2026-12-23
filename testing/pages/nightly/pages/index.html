@@ -274,18 +274,18 @@ const investigateUrl = (r, group, failed) => 'https://claude.ai/code?' + new URL
     failed.map(j => `- ${j.name} (${j.result}): ${j.url || r.run_url}`).join('\n') + `\n\n` +
     `1. Claim the group now, before anything else. Get your GitHub login from the GitHub MCP get_me, then in percona/pmm run:\n` +
     `   testing/pages/nightly/ci/claim.sh ${r.run_id} "${group}" <login>\n` +
-    `2. Read what is already known: https://percona.github.io/pmm-qa/nightly/reports/${r.run_id}.json (its investigations and claims for "${group}").\n` +
+    `2. Read what is already known: https://percona.github.io/pmm/nightly/reports/${r.run_id}.json (its investigations and claims for "${group}").\n` +
     `3. Launch one subagent with the Agent tool. Its prompt: "Read plugins/pmm-qa/agents/investigator.md in percona/pmm-ai (main) ` +
     `and act as that role, following it exactly." followed by the failed jobs above, the build URL, and any existing findings from step 2. ` +
     `Ask it to finish with one line per root cause: the groups it explains, verdict (test bug | setup bug | product bug, or unstable only when none of those fits), ` +
     `a one-sentence summary, and the green re-run, fix PR or Jira URL.\n` +
     `4. For each root cause it returns, run in percona/pmm:\n` +
     `   testing/pages/nightly/ci/finding.sh ${r.run_id} <login> "<verdict>" "<summary>" <link or -> "<group>" ["<other group>" ...]\n` +
-    `5. Reply with the findings you published and the report link: https://percona.github.io/pmm-qa/nightly/#run=${r.run_id}`
+    `5. Reply with the findings you published and the report link: https://percona.github.io/pmm/nightly/#run=${r.run_id}`
 }).toString().replace(/\+/g, '%20');
 const linkLabel = u => {
   const pr = /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(u || '');
-  if (pr) return (pr[1] === 'percona/pmm' ? '' : pr[1]) + `PR #${pr[2]}`;
+  if (pr) return (pr[1] === 'percona/pmm' ? '' : pr[1] + ' ') + `PR #${pr[2]}`;
   const jira = /\/browse\/([A-Z][A-Z0-9]+-\d+)/.exec(u || '');
   if (jira) return jira[1];
   return 'Link';

@@ -214,7 +214,9 @@ For test, page-object, fixture, and helper conventions, see [CONTRIBUTING.md](./
 - `@pmm-psmdb-integration`
 - `@pmm-psmdb-replica-integration`
 - `@pmm-psmdb-sharding-integration`
+- `@pmm-psmdb-slowop-integration`
 - `@pmm-pxc-integration`
+- `@pmm-server`
 - `@pmm-upgrade`
 - `@pmm-valkey-integration`
 - `@post-release`

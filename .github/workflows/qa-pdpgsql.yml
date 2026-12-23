@@ -39,6 +39,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   PMM_PDPGSQL_TEST:
     runs-on: ubuntu-22.04
