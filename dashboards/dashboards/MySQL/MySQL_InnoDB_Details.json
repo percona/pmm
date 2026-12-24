@@ -5217,6 +5217,460 @@
                     ],
                     "title": "InnoDB File Use",
                     "type": "stat"
+                },
+                {
+                    "description": "**Doublewrite Pages per Write**\n\nThe average number of pages InnoDB writes to the doublewrite buffer in each doublewrite write request (`Innodb_dblwr_pages_written` / `Innodb_dblwr_writes`). Higher means the doublewrite buffer batches flushed pages into fewer, larger sequential writes, so it adds bytes but few I/O operations. N/A when the doublewrite buffer is disabled.",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "fixedColor": "rgb(31, 120, 193)",
+                                "mode": "fixed"
+                            },
+                            "decimals": 1,
+                            "mappings": [
+                                {
+                                    "options": {
+                                        "match": "null",
+                                        "result": {
+                                            "text": "N/A"
+                                        }
+                                    },
+                                    "type": "special"
+                                }
+                            ],
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "none"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 3,
+                        "w": 3,
+                        "x": 15,
+                        "y": 38
+                    },
+                    "id": 389,
+                    "links": [],
+                    "maxDataPoints": 100,
+                    "options": {
+                        "colorMode": "none",
+                        "graphMode": "area",
+                        "justifyMode": "auto",
+                        "orientation": "horizontal",
+                        "reduceOptions": {
+                            "calcs": [
+                                "mean"
+                            ],
+                            "fields": "",
+                            "values": false
+                        },
+                        "text": {
+                            "valueSize": 20
+                        },
+                        "textMode": "auto"
+                    },
+                    "targets": [
+                        {
+                            "calculatedInterval": "10m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "avg by (service_name) (rate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[5m])) / avg by (service_name) (rate(mysql_global_status_innodb_dblwr_writes{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_dblwr_writes{service_name=~\"$service_name\"}[5m]))",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "",
+                            "metric": "",
+                            "refId": "A",
+                            "step": 300
+                        }
+                    ],
+                    "title": "Doublewrite Pages per Write",
+                    "type": "stat"
+                },
+                {
+                    "description": "**Doublewrite Bandwidth**\n\nBytes per second InnoDB writes to the doublewrite buffer (`Innodb_dblwr_pages_written` x `innodb_page_size`). With the doublewrite buffer enabled, every page flushed to a data file is first written here as well.",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "fixedColor": "rgb(31, 120, 193)",
+                                "mode": "fixed"
+                            },
+                            "decimals": 2,
+                            "mappings": [
+                                {
+                                    "options": {
+                                        "match": "null",
+                                        "result": {
+                                            "text": "N/A"
+                                        }
+                                    },
+                                    "type": "special"
+                                }
+                            ],
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "Bps"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 3,
+                        "w": 3,
+                        "x": 18,
+                        "y": 38
+                    },
+                    "id": 390,
+                    "links": [],
+                    "maxDataPoints": 100,
+                    "options": {
+                        "colorMode": "none",
+                        "graphMode": "area",
+                        "justifyMode": "auto",
+                        "orientation": "horizontal",
+                        "reduceOptions": {
+                            "calcs": [
+                                "mean"
+                            ],
+                            "fields": "",
+                            "values": false
+                        },
+                        "text": {
+                            "valueSize": 20
+                        },
+                        "textMode": "auto"
+                    },
+                    "targets": [
+                        {
+                            "calculatedInterval": "10m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "avg by (service_name) (rate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[5m])) * avg by (service_name) (mysql_global_variables_innodb_page_size{service_name=~\"$service_name\"})",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "",
+                            "metric": "",
+                            "refId": "A",
+                            "step": 300
+                        }
+                    ],
+                    "title": "Doublewrite Bandwidth",
+                    "type": "stat"
+                },
+                {
+                    "description": "**Doublewrite Write Requests**\n\nDoublewrite write operations per second (`Innodb_dblwr_writes`). This is the I/O operation cost of the doublewrite buffer: each request carries a batch of pages (see _Doublewrite Pages per Write_).",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "fixedColor": "rgb(31, 120, 193)",
+                                "mode": "fixed"
+                            },
+                            "decimals": 2,
+                            "mappings": [
+                                {
+                                    "options": {
+                                        "match": "null",
+                                        "result": {
+                                            "text": "N/A"
+                                        }
+                                    },
+                                    "type": "special"
+                                }
+                            ],
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "ops"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 3,
+                        "w": 3,
+                        "x": 21,
+                        "y": 38
+                    },
+                    "id": 393,
+                    "links": [],
+                    "maxDataPoints": 100,
+                    "options": {
+                        "colorMode": "none",
+                        "graphMode": "area",
+                        "justifyMode": "auto",
+                        "orientation": "horizontal",
+                        "reduceOptions": {
+                            "calcs": [
+                                "mean"
+                            ],
+                            "fields": "",
+                            "values": false
+                        },
+                        "text": {
+                            "valueSize": 20
+                        },
+                        "textMode": "auto"
+                    },
+                    "targets": [
+                        {
+                            "calculatedInterval": "10m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "avg by (service_name) (rate(mysql_global_status_innodb_dblwr_writes{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_dblwr_writes{service_name=~\"$service_name\"}[5m]))",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "",
+                            "metric": "",
+                            "refId": "A",
+                            "step": 300
+                        }
+                    ],
+                    "title": "Doublewrite Write Requests",
+                    "type": "stat"
+                },
+                {
+                    "description": "**InnoDB Doublewrite Activity**\n\n_Pages Written_ - Pages written to the doublewrite buffer (`Innodb_dblwr_pages_written`).\\\n_Write Requests_ - Doublewrite write operations (`Innodb_dblwr_writes`). Each request carries a batch of pages, so this is the I/O operation cost of the doublewrite buffer.\n\nThe doublewrite buffer protects against torn (partially written) pages on a crash. Both series are zero when `innodb_doublewrite` is OFF.",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "mode": "palette-classic"
+                            },
+                            "custom": {
+                                "axisBorderShow": false,
+                                "axisCenteredZero": false,
+                                "axisColorMode": "text",
+                                "axisLabel": "",
+                                "axisPlacement": "auto",
+                                "barAlignment": 0,
+                                "drawStyle": "line",
+                                "fillOpacity": 20,
+                                "gradientMode": "none",
+                                "hideFrom": {
+                                    "legend": false,
+                                    "tooltip": false,
+                                    "viz": false
+                                },
+                                "insertNulls": false,
+                                "lineInterpolation": "stepAfter",
+                                "lineWidth": 2,
+                                "pointSize": 5,
+                                "scaleDistribution": {
+                                    "type": "linear"
+                                },
+                                "showPoints": "never",
+                                "spanNulls": false,
+                                "stacking": {
+                                    "group": "A",
+                                    "mode": "none"
+                                },
+                                "thresholdsStyle": {
+                                    "mode": "off"
+                                }
+                            },
+                            "decimals": 2,
+                            "links": [],
+                            "mappings": [],
+                            "min": 0,
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "ops"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 8,
+                        "w": 12,
+                        "x": 0,
+                        "y": 41
+                    },
+                    "id": 391,
+                    "links": [],
+                    "options": {
+                        "legend": {
+                            "calcs": [
+                                "mean",
+                                "max",
+                                "min"
+                            ],
+                            "displayMode": "table",
+                            "placement": "bottom",
+                            "showLegend": true,
+                            "sortBy": "Mean",
+                            "sortDesc": true
+                        },
+                        "tooltip": {
+                            "hideZeros": false,
+                            "mode": "multi",
+                            "sort": "desc"
+                        }
+                    },
+                    "targets": [
+                        {
+                            "calculatedInterval": "2m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "avg by (service_name) (rate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[5m]))",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "Pages Written",
+                            "metric": "",
+                            "refId": "A",
+                            "step": 300
+                        },
+                        {
+                            "calculatedInterval": "2m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "avg by (service_name) (rate(mysql_global_status_innodb_dblwr_writes{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_dblwr_writes{service_name=~\"$service_name\"}[5m]))",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "Write Requests",
+                            "metric": "",
+                            "refId": "B",
+                            "step": 300
+                        }
+                    ],
+                    "title": "InnoDB Doublewrite Activity",
+                    "type": "timeseries"
+                },
+                {
+                    "description": "**InnoDB Doublewrite Bandwidth**\n\n_Doublewrite Written_ - Bytes written to the doublewrite buffer.\\\n_Data Pages Written_ - Bytes of pages written to the data files (`Innodb_pages_written` x `innodb_page_size`).\n\nWith the doublewrite buffer enabled the two lines track each other: every flushed page is written twice, which roughly doubles page-write bandwidth. Compare with the operation counts in _InnoDB Doublewrite Activity_ to see whether storage is limited by bandwidth or by I/O operations.",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "mode": "palette-classic"
+                            },
+                            "custom": {
+                                "axisBorderShow": false,
+                                "axisCenteredZero": false,
+                                "axisColorMode": "text",
+                                "axisLabel": "",
+                                "axisPlacement": "auto",
+                                "barAlignment": 0,
+                                "drawStyle": "line",
+                                "fillOpacity": 20,
+                                "gradientMode": "none",
+                                "hideFrom": {
+                                    "legend": false,
+                                    "tooltip": false,
+                                    "viz": false
+                                },
+                                "insertNulls": false,
+                                "lineInterpolation": "stepAfter",
+                                "lineWidth": 2,
+                                "pointSize": 5,
+                                "scaleDistribution": {
+                                    "type": "linear"
+                                },
+                                "showPoints": "never",
+                                "spanNulls": false,
+                                "stacking": {
+                                    "group": "A",
+                                    "mode": "none"
+                                },
+                                "thresholdsStyle": {
+                                    "mode": "off"
+                                }
+                            },
+                            "decimals": 2,
+                            "links": [],
+                            "mappings": [],
+                            "min": 0,
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "Bps"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 8,
+                        "w": 12,
+                        "x": 12,
+                        "y": 41
+                    },
+                    "id": 392,
+                    "links": [],
+                    "options": {
+                        "legend": {
+                            "calcs": [
+                                "mean",
+                                "max",
+                                "min"
+                            ],
+                            "displayMode": "table",
+                            "placement": "bottom",
+                            "showLegend": true,
+                            "sortBy": "Mean",
+                            "sortDesc": true
+                        },
+                        "tooltip": {
+                            "hideZeros": false,
+                            "mode": "multi",
+                            "sort": "desc"
+                        }
+                    },
+                    "targets": [
+                        {
+                            "calculatedInterval": "2m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "avg by (service_name) (rate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_dblwr_pages_written{service_name=~\"$service_name\"}[5m])) * avg by (service_name) (mysql_global_variables_innodb_page_size{service_name=~\"$service_name\"})",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "Doublewrite Written",
+                            "metric": "",
+                            "refId": "A",
+                            "step": 300
+                        },
+                        {
+                            "calculatedInterval": "2m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "avg by (service_name) (rate(mysql_global_status_innodb_pages_written{service_name=~\"$service_name\"}[$interval]) or irate(mysql_global_status_innodb_pages_written{service_name=~\"$service_name\"}[5m])) * avg by (service_name) (mysql_global_variables_innodb_page_size{service_name=~\"$service_name\"})",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "Data Pages Written",
+                            "metric": "",
+                            "refId": "B",
+                            "step": 300
+                        }
+                    ],
+                    "title": "InnoDB Doublewrite Bandwidth",
+                    "type": "timeseries"
                 }
             ],
             "targets": [
@@ -6256,6 +6710,204 @@
                     "yaxis": {
                         "align": false
                     }
+                },
+                {
+                    "description": "**Write Bandwidth Mix by File Type**\n\nShare of the bytes this MySQL server writes, by file type, from `performance_schema.file_summary_by_event_name`: InnoDB data files, the doublewrite buffer, the redo log, the binary and relay logs, temporary files and others. The legend values are the bytes per second; the stack shows each type's share of the total, so you can see which kind of write drives the disk bandwidth. Requires `performance_schema` file instrumentation (enabled by default).",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "mode": "palette-classic"
+                            },
+                            "custom": {
+                                "axisBorderShow": false,
+                                "axisCenteredZero": false,
+                                "axisColorMode": "text",
+                                "axisLabel": "",
+                                "axisPlacement": "auto",
+                                "barAlignment": 0,
+                                "drawStyle": "line",
+                                "fillOpacity": 60,
+                                "gradientMode": "none",
+                                "hideFrom": {
+                                    "legend": false,
+                                    "tooltip": false,
+                                    "viz": false
+                                },
+                                "insertNulls": false,
+                                "lineInterpolation": "linear",
+                                "lineWidth": 1,
+                                "pointSize": 5,
+                                "scaleDistribution": {
+                                    "type": "linear"
+                                },
+                                "showPoints": "never",
+                                "spanNulls": false,
+                                "stacking": {
+                                    "group": "A",
+                                    "mode": "percent"
+                                },
+                                "thresholdsStyle": {
+                                    "mode": "off"
+                                }
+                            },
+                            "decimals": 1,
+                            "links": [],
+                            "mappings": [],
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "Bps"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 8,
+                        "w": 12,
+                        "x": 0,
+                        "y": 52
+                    },
+                    "id": 394,
+                    "links": [],
+                    "options": {
+                        "legend": {
+                            "calcs": [
+                                "mean",
+                                "max",
+                                "lastNotNull"
+                            ],
+                            "displayMode": "table",
+                            "placement": "bottom",
+                            "showLegend": true,
+                            "sortBy": "Mean",
+                            "sortDesc": true
+                        },
+                        "tooltip": {
+                            "hideZeros": false,
+                            "mode": "multi",
+                            "sort": "desc"
+                        }
+                    },
+                    "targets": [
+                        {
+                            "calculatedInterval": "2m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "label_replace((sum by (event_name, mode) (rate(mysql_perf_schema_file_events_bytes_total{service_name=~\"$service_name\", mode=~\"write\"}[$interval])) or sum by (event_name, mode) (irate(mysql_perf_schema_file_events_bytes_total{service_name=~\"$service_name\", mode=~\"write\"}[5m]))) > 0, \"file_type\", \"$1\", \"event_name\", \"wait/io/file/(.*)\")",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "{{file_type}}",
+                            "metric": "",
+                            "refId": "A",
+                            "step": 300
+                        }
+                    ],
+                    "title": "Write Bandwidth Mix by File Type",
+                    "type": "timeseries"
+                },
+                {
+                    "description": "**Write Operations Mix by File Type**\n\nShare of the write-side file operations, by file type and operation: _write_ is a write call, _misc_ covers syncs (fsync / fdatasync) and other metadata operations such as open and close. On storage limited by I/O operations rather than bandwidth this is the view that shows what drives the load; compare it with _Write Bandwidth Mix by File Type_ (for example the doublewrite buffer is a large share of bytes but a small share of operations, because it batches pages into large writes).",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "mode": "palette-classic"
+                            },
+                            "custom": {
+                                "axisBorderShow": false,
+                                "axisCenteredZero": false,
+                                "axisColorMode": "text",
+                                "axisLabel": "",
+                                "axisPlacement": "auto",
+                                "barAlignment": 0,
+                                "drawStyle": "line",
+                                "fillOpacity": 60,
+                                "gradientMode": "none",
+                                "hideFrom": {
+                                    "legend": false,
+                                    "tooltip": false,
+                                    "viz": false
+                                },
+                                "insertNulls": false,
+                                "lineInterpolation": "linear",
+                                "lineWidth": 1,
+                                "pointSize": 5,
+                                "scaleDistribution": {
+                                    "type": "linear"
+                                },
+                                "showPoints": "never",
+                                "spanNulls": false,
+                                "stacking": {
+                                    "group": "A",
+                                    "mode": "percent"
+                                },
+                                "thresholdsStyle": {
+                                    "mode": "off"
+                                }
+                            },
+                            "decimals": 1,
+                            "links": [],
+                            "mappings": [],
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "ops"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 8,
+                        "w": 12,
+                        "x": 12,
+                        "y": 52
+                    },
+                    "id": 395,
+                    "links": [],
+                    "options": {
+                        "legend": {
+                            "calcs": [
+                                "mean",
+                                "max",
+                                "lastNotNull"
+                            ],
+                            "displayMode": "table",
+                            "placement": "bottom",
+                            "showLegend": true,
+                            "sortBy": "Mean",
+                            "sortDesc": true
+                        },
+                        "tooltip": {
+                            "hideZeros": false,
+                            "mode": "multi",
+                            "sort": "desc"
+                        }
+                    },
+                    "targets": [
+                        {
+                            "calculatedInterval": "2m",
+                            "datasourceErrors": {},
+                            "errors": {},
+                            "expr": "label_replace((sum by (event_name, mode) (rate(mysql_perf_schema_file_events_total{service_name=~\"$service_name\", mode=~\"write|misc\"}[$interval])) or sum by (event_name, mode) (irate(mysql_perf_schema_file_events_total{service_name=~\"$service_name\", mode=~\"write|misc\"}[5m]))) > 0, \"file_type\", \"$1\", \"event_name\", \"wait/io/file/(.*)\")",
+                            "format": "time_series",
+                            "interval": "$interval",
+                            "intervalFactor": 1,
+                            "legendFormat": "{{file_type}} ({{mode}})",
+                            "metric": "",
+                            "refId": "A",
+                            "step": 300
+                        }
+                    ],
+                    "title": "Write Operations Mix by File Type",
+                    "type": "timeseries"
                 }
             ],
             "targets": [
