@@ -8,6 +8,7 @@ digraph packages {
 	"/agents/mongodb/mongolog" -> "/agents/mongodb/shared/report";
 	"/agents/mongodb/mongolog.test" -> "/agents/mongodb/mongolog";
 	"/agents/mongodb/mongolog/internal" -> "/agents/mongodb/shared/aggregator";
+	"/agents/mongodb/mongolog/internal" -> "/agents/mongodb/shared/report";
 	"/agents/mongodb/mongolog/internal" -> "/agents/mongodb/shared/sender";
 	"/agents/mongodb/mongolog/internal.test" -> "/agents/mongodb/mongolog/internal";
 	"/agents/mongodb/profiler" -> "/agents";

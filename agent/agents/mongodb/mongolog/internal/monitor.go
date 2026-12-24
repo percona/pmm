@@ -65,7 +65,7 @@ func (m *Monitor) Start(ctx context.Context, docsChan chan proto.SystemProfile, 
 	}
 
 	go func() {
-		readFile(ctx, m.reader, docsChan, doneChan, wg, m.logger)
+		readFile(ctx, m.reader, newConnectionUsers(maxConnectionUsers), docsChan, doneChan, wg, m.logger)
 		m.logger.Debugln("done reading the log file")
 
 		m.m.Lock()
@@ -102,13 +102,12 @@ type auth struct {
 }
 
 // readFile continuously read new lines from file, until it is canceled or considered as done.
-func readFile(ctx context.Context, reader *filereader.ContinuousFileReader, docsChan chan proto.SystemProfile,
-	doneChan <-chan struct{}, wg *sync.WaitGroup, logger *logrus.Entry,
+func readFile(ctx context.Context, reader *filereader.ContinuousFileReader, connections *connectionUsers,
+	docsChan chan proto.SystemProfile, doneChan <-chan struct{}, wg *sync.WaitGroup, logger *logrus.Entry,
 ) {
 	defer wg.Done()
 	logger.Debugln("reader started")
 
-	connections := make(map[string]string)
 	for {
 		select {
 		case <-ctx.Done():
@@ -138,21 +137,23 @@ func readFile(ctx context.Context, reader *filereader.ContinuousFileReader, docs
 
 			switch l.Msg {
 			case slowQuery:
-				sendQuery(l, logger, docsChan, connections)
+				if !sendQuery(ctx, l, logger, docsChan, doneChan, connections) {
+					return
+				}
 			case authQuery:
 				// There are two types of message:
 				// Connection accepted: logged on connection open, with IP and port in the "remote" field.
 				// Successfully authenticated: logged on successful login, with IP and port in the "client" field.
 				// We are adding connection to pool only after user is successfully authenticated.
 				if connection, ok := getConnection(l.Attr, logger); ok {
-					connections[connection.Client] = connection.User
+					connections.add(connection.Client, connection.User)
 				}
-				logger.Debugf("connections: %+v", connections)
+				logger.WithField("connections", connections.len()).Debug("tracked connections")
 			case disconnectQuery:
 				if connection, ok := getConnection(l.Attr, logger); ok {
-					delete(connections, connection.Remote)
+					connections.remove(connection.Remote)
 				}
-				logger.Debugf("connections: %+v", connections)
+				logger.WithField("connections", connections.len()).Debug("tracked connections")
 			}
 		}
 	}
@@ -169,17 +170,20 @@ func getConnection(attr json.RawMessage, logger *logrus.Entry) (auth, bool) {
 	return connection, true
 }
 
-func sendQuery(l row, logger *logrus.Entry, docsChan chan proto.SystemProfile, connections map[string]string) {
+// sendQuery sends the document of a slow query line, and returns false when ctx or doneChan stops the reader first.
+func sendQuery(ctx context.Context, l row, logger *logrus.Entry, docsChan chan proto.SystemProfile, doneChan <-chan struct{},
+	connections *connectionUsers,
+) bool {
 	var stats systemProfile
 	err := json.Unmarshal(l.Attr, &stats)
 	if err != nil {
 		logger.Debugln("not valid system.profile structure")
-		return
+		return true
 	}
 
 	if strings.Contains(stats.Ns, ".$cmd") {
 		logger.Debugln("skipping line with Ns .$cmd")
-		return
+		return true
 	}
 
 	if stats.Type != "" {
@@ -187,7 +191,7 @@ func sendQuery(l row, logger *logrus.Entry, docsChan chan proto.SystemProfile, c
 	}
 
 	doc := stats.SystemProfile
-	if user, ok := connections[stats.Remote]; ok {
+	if user, ok := connections.user(stats.Remote); ok {
 		doc.User = user
 	}
 	doc.Client = strings.Split(stats.Remote, ":")[0]
@@ -203,7 +207,16 @@ func sendQuery(l row, logger *logrus.Entry, docsChan chan proto.SystemProfile, c
 	}
 
 	doc.Command = command
-	docsChan <- doc
+	select {
+	case docsChan <- doc:
+		return true
+	case <-ctx.Done():
+		logger.Debugln("context done")
+		return false
+	case <-doneChan:
+		logger.Debugln("reader done")
+		return false
+	}
 }
 
 // Stop stops monitor.

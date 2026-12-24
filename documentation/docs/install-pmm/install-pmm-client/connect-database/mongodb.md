@@ -297,6 +297,8 @@ PMM offers two methods for collecting MongoDB queries. Choose based on your envi
             | `--profile 0` | Enables logging of slow operations (not full profiling) |
             | `--slowms 100` | Sets slow operation threshold (in milliseconds) |
 
+        Keep `systemLog.quiet` (`--quiet`) off. Percona Operator for MongoDB turns it on unless you set `systemLog.quiet: false` in the replica set's `configuration`. With `quiet`, MongoDB doesn't log closed connections, so Query Analytics can show no user for queries from connections that rarely run slow queries. When `quiet` is set, pmm-agent logs a warning at startup.
+
     2. Create a logrotate configuration file (e.g., `/etc/logrotate.d/mongodb`) to configure log rotation:
 
         ```txt

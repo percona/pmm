@@ -322,3 +322,113 @@ func readSourceWriteDestination(ctx context.Context, t *testing.T, errChan chan 
 
 	errChan <- nil
 }
+
+func TestReadFileBoundsConnections(t *testing.T) {
+	t.Parallel()
+
+	authLine := func(client, user string) string {
+		return fmt.Sprintf(`{"t":{"$date":"2026-12-16T10:00:00.000+00:00"},"s":"I","c":"ACCESS","id":5286306,"ctx":"conn1",`+
+			`"msg":"Successfully authenticated","attr":{"client":"%s","mechanism":"SCRAM-SHA-256","user":"%s","db":"admin"}}`, client, user)
+	}
+	queryLine := func(remote string) string {
+		return fmt.Sprintf(`{"t":{"$date":"2026-12-16T10:00:01.000+00:00"},"s":"I","c":"COMMAND","id":51803,"ctx":"conn1",`+
+			`"msg":"Slow query","attr":{"type":"command","ns":"test.coll","command":{"find":"coll","$db":"test"},"remote":"%s","durationMillis":1}}`, remote)
+	}
+	endedLine := func(remote string) string {
+		return fmt.Sprintf(`{"t":{"$date":"2026-12-16T10:00:02.000+00:00"},"s":"I","c":"NETWORK","id":22944,"ctx":"conn1",`+
+			`"msg":"Connection ended","attr":{"remote":"%s","connectionId":1,"connectionCount":1}}`, remote)
+	}
+
+	const (
+		limit  = 3
+		churn  = 10
+		pooled = "10.0.0.1:40000"
+		idle   = "10.0.0.2:40000"
+	)
+	lines := make([]string, 0, 2*churn+5)
+	lines = append(lines, authLine(idle, "carol"), authLine(pooled, "alice"))
+	expectedUsers := make([]string, 0, churn+2)
+	// Short-lived connections without a "Connection ended" line, as mongod logs them with systemLog.quiet.
+	for i := range churn {
+		lines = append(lines, authLine(fmt.Sprintf("10.0.0.3:%d", 40000+i), "bob"), queryLine(pooled))
+		expectedUsers = append(expectedUsers, "alice")
+	}
+	lines = append(lines, queryLine(idle), endedLine(pooled), queryLine(pooled))
+	expectedUsers = append(expectedUsers, "", "")
+
+	path := filepath.Join(t.TempDir(), "mongod.log")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	l := logrus.WithField("test", t.Name())
+	reader, err := filereader.NewContinuousFileReader(path, l)
+	require.NoError(t, err)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString(strings.Join(lines, "\n") + "\n")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+
+	connections := newConnectionUsers(limit)
+	docsChan := make(chan proto.SystemProfile, len(expectedUsers))
+	doneChan := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go readFile(t.Context(), reader, connections, docsChan, doneChan, &wg, l)
+	t.Cleanup(func() {
+		close(doneChan)
+		assert.NoError(t, reader.Close())
+		wg.Wait()
+	})
+
+	users := make([]string, 0, len(expectedUsers))
+	for range expectedUsers {
+		select {
+		case doc := <-docsChan:
+			users = append(users, doc.User)
+		case <-time.After(timeout):
+			require.FailNow(t, "timed out waiting for slow queries")
+		}
+	}
+	assert.Equal(t, expectedUsers, users)
+	assert.Equal(t, limit-1, connections.len())
+}
+
+func TestReadFileStopsWhileSending(t *testing.T) {
+	t.Parallel()
+
+	queryLine := `{"t":{"$date":"2026-12-16T10:00:01.000+00:00"},"s":"I","c":"COMMAND","id":51803,"ctx":"conn1",` +
+		`"msg":"Slow query","attr":{"type":"command","ns":"test.coll","command":{"find":"coll","$db":"test"},"remote":"10.0.0.1:40000","durationMillis":1}}`
+
+	path := filepath.Join(t.TempDir(), "mongod.log")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	l := logrus.WithField("test", t.Name())
+	reader, err := filereader.NewContinuousFileReader(path, l)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, reader.Close())
+	})
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString(queryLine + "\n" + queryLine + "\n")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+
+	// Nothing receives from the channel, so the second query waits for room in it.
+	docsChan := make(chan proto.SystemProfile, 1)
+	doneChan := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go readFile(t.Context(), reader, newConnectionUsers(maxConnectionUsers), docsChan, doneChan, &wg, l)
+	require.Eventually(t, func() bool { return len(docsChan) == 1 }, timeout, delay)
+
+	close(doneChan)
+	stopped := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(timeout):
+		require.FailNow(t, "readFile kept sending a query after doneChan was closed")
+	}
+}
