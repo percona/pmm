@@ -17,10 +17,14 @@ export default class MySQLHelper {
   private openConnections: Connection[] = [];
 
   constructor(config: MySqlConfig) {
+    const host = config.host || '127.0.0.1';
+
     this.config = {
+      // Only a local container's key: over a network, an unverified key can expose the password.
+      allowPublicKeyRetrieval: host === '127.0.0.1',
       connectTimeout: Timeouts.THIRTY_SECONDS,
       database: config.database,
-      host: config.host || '127.0.0.1',
+      host,
       password: config.password,
       port: config.port,
       user: config.username,
