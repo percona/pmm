@@ -571,6 +571,65 @@ func TestMongoDBExporter(t *testing.T) {
 		assert.Empty(t, getAgentRes.Payload.MongodbExporter.EnvironmentVariableNames)
 	})
 
+	t.Run("ClearDisabledCollectors", func(t *testing.T) {
+		t.Parallel()
+
+		genericNodeID := pmmapitests.AddGenericNode(t, pmmapitests.TestString(t, "")).NodeID
+		nodeID := pmmapitests.AddRemoteNode(t, pmmapitests.TestString(t, "Remote node for mongodb exporter")).NodeID
+		pmmAgentID := pmmapitests.AddPMMAgent(t, nodeID).AgentID
+
+		service := pmmapitests.AddService(t, services.AddServiceBody{
+			Mongodb: &services.AddServiceParamsBodyMongodb{
+				NodeID:      genericNodeID,
+				Address:     pmmapitests.TestString(t, "localhost"),
+				Port:        27017,
+				ServiceName: pmmapitests.TestString(t, "MongoDB Service for ClearDisabledCollectors test"),
+			},
+		})
+
+		mongoDBExporter := pmmapitests.AddAgent(t, agents.AddAgentBody{
+			MongodbExporter: &agents.AddAgentParamsBodyMongodbExporter{
+				ServiceID:           service.Mongodb.ServiceID,
+				Username:            "username",
+				Password:            "password",
+				PMMAgentID:          pmmAgentID,
+				DisableCollectors:   []string{"replicasetstatus"},
+				SkipConnectionCheck: true,
+			},
+		})
+		agentID := mongoDBExporter.MongodbExporter.AgentID
+		assert.Equal(t, []string{"replicasetstatus"}, mongoDBExporter.MongodbExporter.DisabledCollectors)
+
+		change := func(t *testing.T, body *agents.ChangeAgentParamsBodyMongodbExporter) []string {
+			t.Helper()
+
+			_, err := client.Default.AgentsService.ChangeAgent(&agents.ChangeAgentParams{
+				AgentID: agentID,
+				Body:    agents.ChangeAgentBody{MongodbExporter: body},
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+
+			getAgentRes, err := client.Default.AgentsService.GetAgent(&agents.GetAgentParams{
+				AgentID: agentID,
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			require.NotNil(t, getAgentRes.Payload.MongodbExporter)
+
+			return getAgentRes.Payload.MongodbExporter.DisabledCollectors
+		}
+
+		// an empty disable_collectors is the same as an unset one, so it cannot clear the list
+		disabled := change(t, &agents.ChangeAgentParamsBodyMongodbExporter{DisableCollectors: []string{}})
+		assert.Equal(t, []string{"replicasetstatus"}, disabled)
+
+		disabled = change(t, &agents.ChangeAgentParamsBodyMongodbExporter{
+			DisabledCollectors: &agents.ChangeAgentParamsBodyMongodbExporterDisabledCollectors{Values: []string{}},
+		})
+		assert.Empty(t, disabled)
+	})
+
 	t.Run("ChangeEnableAllCollectors", func(t *testing.T) {
 		t.Parallel()
 

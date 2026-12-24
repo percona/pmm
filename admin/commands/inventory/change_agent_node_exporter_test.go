@@ -151,6 +151,7 @@ func TestNodeExporterChangeAgent(t *testing.T) {
 				"expose_exporter": false,
 				"log_level": "LOG_LEVEL_DEBUG",
 				"disable_collectors": ["cpu", "memory", "filesystem"],
+				"disabled_collectors": {"values": ["cpu", "memory", "filesystem"]},
 				"custom_labels": {
 					"values": {
 						"env": "production",
@@ -285,14 +286,15 @@ Configuration changes applied:
 
 		expectedJSON := `{
 			"node_exporter": {
-				"disable_collectors": ["cpu", "meminfo"]
+				"disable_collectors": ["cpu", "meminfo"],
+				"disabled_collectors": {"values": ["cpu", "meminfo"]}
 			}
 		}`
 		assert.JSONEq(t, expectedJSON, capturedRequestBody)
 	})
 
-	// An empty value clears the stored list, which the server tells apart from "no change" by the
-	// empty slice, so trimming must not collapse it to null.
+	// An empty value clears the stored list, which the server tells apart from "no change" by the present
+	// but empty disabled_collectors, so trimming must not collapse it to null.
 	t.Run("KongParsingKeepsEmptyDisableCollectors", func(t *testing.T) {
 		agentID := "test-agent-clear"
 
@@ -314,7 +316,8 @@ Configuration changes applied:
 
 		expectedJSON := `{
 			"node_exporter": {
-				"disable_collectors": []
+				"disable_collectors": [],
+				"disabled_collectors": {"values": []}
 			}
 		}`
 		assert.JSONEq(t, expectedJSON, capturedRequestBody)
