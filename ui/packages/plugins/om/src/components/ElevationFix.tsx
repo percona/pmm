@@ -22,7 +22,11 @@ import {
 import CheckIcon from '@mui/icons-material/Check';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { useCopyToClipboard } from '@pmm-extensions/framework';
-import type { OmAgentElevation } from '../types';
+import type {
+  OmAgentElevation,
+  OmInventoryHost,
+  OmInventoryService,
+} from '../types';
 
 /** The measured elevations that cannot manage a mongod, so install and import block on them until fixed. */
 export const ELEVATION_CANNOT_MANAGE: OmAgentElevation[] = [
@@ -42,6 +46,25 @@ export const ELEVATION_ERROR_CODES = [
 export const needsElevationFix = (
   elevation?: OmAgentElevation | null
 ): boolean => elevation != null && ELEVATION_CANNOT_MANAGE.includes(elevation);
+
+/** Whether a cluster service only votes, so a host that runs only it carries no agent to fix. */
+const isArbiterService = (service: OmInventoryService): boolean =>
+  (service.role ?? '').toUpperCase() === 'ARBITER';
+
+/** The hosts of a cluster's data members whose pmm-agent cannot elevate, never the PMM Server node or an arbiter's. */
+export const clusterBlockedHosts = (
+  hosts: OmInventoryHost[] | undefined,
+  clusterId: string
+): OmInventoryHost[] =>
+  (hosts ?? []).filter(
+    (host) =>
+      !host.is_pmm_server_node &&
+      needsElevationFix(host.agent_elevation) &&
+      host.services.some(
+        (service) =>
+          service.om_cluster_id === clusterId && !isArbiterService(service)
+      )
+  );
 
 /** The one-line statement of an elevation block, for a chip tooltip or a wizard heading. */
 export const ELEVATION_REASON =

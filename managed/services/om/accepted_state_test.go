@@ -56,17 +56,15 @@ type fakeMetricsFactReader struct {
 	err   error
 }
 
+// ServiceMetricsFacts returns the facts of the services it holds, with err, so a caller must not read them past an error.
 func (f *fakeMetricsFactReader) ServiceMetricsFacts(_ context.Context, serviceIDs []string) (map[string]map[string]any, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
 	out := make(map[string]map[string]any, len(serviceIDs))
 	for _, id := range serviceIDs {
 		if facts, ok := f.facts[id]; ok {
 			out[id] = facts
 		}
 	}
-	return out, nil
+	return out, f.err
 }
 
 func TestBuildInstallAcceptedState(t *testing.T) {
@@ -241,6 +239,60 @@ func TestReconcileWritesAcceptedStateOnce(t *testing.T) {
 	var count int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM om_cluster_states WHERE cluster_id = $1", clusterID).Scan(&count))
 	assert.Equal(t, 1, count, "a cluster that already has an accepted state is not written again")
+}
+
+func TestReconcileRecordsPMMsBackupAgent(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := uuid.New().String()
+	opID := uuid.New().String()
+
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "node00"})
+	require.NoError(t, err)
+	port := uint16(27017)
+	address := "127.0.0.1"
+	service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+		ServiceName: "node00-mongod", NodeID: node.NodeID, Address: &address, Port: &port,
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Insert(&models.OmCluster{
+		ID: clusterID, Name: "rs0", Kind: models.OmClusterReplicaSet,
+		Origin: models.OmClusterInstalled, Status: models.OmClusterManaged, CreatedBy: opID,
+	}))
+	require.NoError(t, db.Insert(&models.OmOperation{
+		ID: opID, Kind: installKind, KindVersion: 1, ClusterID: &clusterID,
+		Status: models.OmOperationSucceeded, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+	}))
+	rs := &models.OmReplicaSet{ID: uuid.New().String(), ClusterID: clusterID, Name: "rs0", Role: models.OmReplicaSetRolePlain}
+	require.NoError(t, db.Insert(rs))
+	rsMemberID := int32(0)
+	member := &models.OmClusterMember{
+		ID: uuid.New().String(), ClusterID: clusterID, ReplicaSetRef: &rs.ID, Process: models.OmMemberMongod,
+		Host: "node00", RSMemberID: &rsMemberID, ServiceID: &service.ServiceID, State: models.OmMemberAccepted, AddedByOperation: opID,
+	}
+	require.NoError(t, db.Insert(member))
+	pbmOpID := uuid.New().String()
+	require.NoError(t, db.Insert(&models.OmOperation{
+		ID: pbmOpID, Kind: pbmInstallKind, KindVersion: 1, ClusterID: &clusterID,
+		Status: models.OmOperationSucceeded, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+	}))
+	require.NoError(t, db.Insert(&models.OmOwnedItem{
+		ID: uuid.New().String(), ClusterID: clusterID, MemberID: &member.ID, Kind: "package", NaturalKey: pbmPackageName,
+		Action: models.OmOwnedCreated, Purpose: pbmItemPurpose, State: models.OmOwnedPresent, OnRelease: models.OmOnReleaseKeep,
+		CreatedByOperation: pbmOpID,
+	}))
+
+	reader := &fakeFactReader{facts: map[string]map[string]any{member.ID: memberScanFacts()}}
+	metrics := &fakeMetricsFactReader{facts: map[string]map[string]any{service.ServiceID: memberMetricFacts()}}
+	scheduler := NewScanScheduler(db, logrus.WithField("test", t.Name()), &fakeClusterScanRequester{}).
+		WithReader(reader).WithMetricsReader(metrics)
+
+	scheduler.Tick(t.Context())
+
+	var document []byte
+	require.NoError(t, db.QueryRow("SELECT document FROM om_cluster_states WHERE cluster_id = $1 AND version = 1", clusterID).Scan(&document))
+	state, err := models.UnmarshalAcceptedState(document)
+	require.NoError(t, err)
+	assert.Equal(t, backupOwnerOperations, state.Backup.Owner, "a backup agent PMM installed before the first write is recorded")
 }
 
 func TestReconcileWaitsForFacts(t *testing.T) {

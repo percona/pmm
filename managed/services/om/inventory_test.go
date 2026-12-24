@@ -2289,11 +2289,12 @@ func TestInventoryErrorMapping(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
-		name  string
-		code  int
-		body  string
-		want  codes.Code
-		hides bool
+		name    string
+		code    int
+		body    string
+		want    codes.Code
+		hides   bool
+		message string
 	}{
 		{
 			name: "a missing host stays missing",
@@ -2306,6 +2307,21 @@ func TestInventoryErrorMapping(t *testing.T) {
 			code: http.StatusUnprocessableEntity,
 			body: `{"detail": [{"loc": ["SCHEDULE__every"], "msg": "must be positive"}]}`,
 			want: codes.InvalidArgument,
+		},
+		{
+			name: "a validation failure does not echo the values the request carried",
+			code: http.StatusUnprocessableEntity,
+			body: `{"detail": [{"type": "missing", "loc": ["body", "port"], "msg": "Field required", ` +
+				`"input": {"name": "rs0"}, "ctx": {"value": "rs0"}, "url": "https://x"}]}`,
+			want:    codes.InvalidArgument,
+			message: `[{"loc":["body","port"],"msg":"Field required","type":"missing"}]`,
+		},
+		{
+			name:    "a detail of another shape is not echoed",
+			code:    http.StatusBadRequest,
+			body:    `{"detail": {"field": "value"}}`,
+			want:    codes.InvalidArgument,
+			message: "400 Bad Request",
 		},
 		{
 			// Reflecting the app's 401 would tell the browser to re-authenticate against PMM, which fixes nothing.
@@ -2340,6 +2356,9 @@ func TestInventoryErrorMapping(t *testing.T) {
 			assert.Equal(t, tc.want, status.Code(err))
 			if tc.hides {
 				assert.Contains(t, status.Convert(err).Message(), "PMM's token does not match EXTENSIONS_INTERNAL_TOKEN")
+			}
+			if tc.message != "" {
+				assert.Equal(t, tc.message, status.Convert(err).Message())
 			}
 		})
 	}

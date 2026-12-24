@@ -135,7 +135,7 @@ func (e *importStepExecutor) dispatchMember(ctx context.Context, idempotencyKey 
 		IdempotencyKey:     dbopsIdempotencyKey(idempotencyKey, index, dispatch),
 		ReplicaSetName:     params.ReplicaSetName,
 		TargetHost:         member.Host,
-		Port:               uint32(e.memberPort(member)),
+		Port:               uint32(memberServicePort(e.db.Querier, e.l, member.ServiceID)),
 		AdminUsername:      adminUsername,
 		AdminPassword:      adminPassword,
 		AutomationUsername: automationUsername,
@@ -183,15 +183,15 @@ func (e *importStepExecutor) automationPassword() (string, error) {
 	return string(secret.Payload), nil
 }
 
-// memberPort returns the port the member's registered service listens on, or the default when the
-// service carries none or cannot be resolved.
-func (e *importStepExecutor) memberPort(member importMember) uint16 {
-	if member.ServiceID == nil {
+// memberServicePort returns the port a member's registered service listens on, or the default when the
+// member has no service, or its service carries no port or cannot be resolved.
+func memberServicePort(q *reform.Querier, l *logrus.Entry, serviceID *string) uint16 {
+	if serviceID == nil {
 		return importDefaultMongoDBPort
 	}
-	service, err := models.FindServiceByID(e.db.Querier, *member.ServiceID)
+	service, err := models.FindServiceByID(q, *serviceID)
 	if err != nil || service.Port == nil {
-		e.l.WithField("service_id", *member.ServiceID).Warn("failed to resolve the member service port; using the default")
+		l.WithField("service_id", *serviceID).Warn("failed to resolve the member service port; using the default")
 		return importDefaultMongoDBPort
 	}
 	return *service.Port
@@ -248,9 +248,15 @@ func importStepResult(kind StepResultKind, ref importRunRef) (StepResultKind, []
 	return kind, encoded, nil
 }
 
-// newRandomPassword returns a URL-safe random password for the automation user.
-func newRandomPassword() (string, error) {
-	buf := make([]byte, 24) //nolint:mnd
+// Random bytes behind each generated password, before URL-safe base64 encoding.
+const (
+	automationPasswordBytes = 24
+	pbmPasswordBytes        = 32
+)
+
+// newRandomPassword returns a URL-safe random password built from size random bytes.
+func newRandomPassword(size int) (string, error) {
+	buf := make([]byte, size)
 	_, err := rand.Read(buf)
 	if err != nil {
 		return "", fmt.Errorf("failed to read random bytes: %w", err)

@@ -30,9 +30,9 @@ import {
 } from '@mui/material';
 import { OmError } from './OmError';
 import {
+  clusterBlockedHosts,
   ElevationFix,
   ELEVATION_ERROR_CODES,
-  needsElevationFix,
 } from './ElevationFix';
 import {
   useAbandonOperation,
@@ -42,11 +42,6 @@ import {
   useTriggerElevationFix,
 } from '../operationHooks';
 import { useOmInventoryHosts } from '../inventoryHooks';
-import type { OmInventoryService } from '../types';
-
-/** Whether a cluster service only votes, so a host that runs only it carries no agent to fix. */
-const isArbiterService = (service: OmInventoryService): boolean =>
-  (service.role ?? '').toUpperCase() === 'ARBITER';
 
 /** The check-only dialog that verifies a managed cluster's member agents can become root, showing each blocked member's sudoers remediation and a Re-check. */
 export const FixElevationDialog = ({
@@ -102,17 +97,7 @@ export const FixElevationDialog = ({
   const elevationBlocked =
     failed && ELEVATION_ERROR_CODES.includes(operation?.error_code ?? '');
 
-  // The target hosts whose pmm-agent cannot elevate: a data member of this cluster (never the PMM
-  // Server node, nor an arbiter, which carries no agent to fix).
-  const blockedHosts = (hosts.data ?? []).filter(
-    (host) =>
-      !host.is_pmm_server_node &&
-      needsElevationFix(host.agent_elevation) &&
-      host.services.some(
-        (service) =>
-          service.om_cluster_id === clusterId && !isArbiterService(service)
-      )
-  );
+  const blockedHosts = clusterBlockedHosts(hosts.data, clusterId);
 
   // A re-check resumes the blocked check so it re-enters checking and re-measures elevation; one
   // progress state spans the resume and the slow scan it triggers.

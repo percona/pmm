@@ -37,6 +37,8 @@ import { useTriggerOmTopologyRun } from './topologyHooks';
 import type {
   OmGetOperationResponse,
   OmImportReport,
+  OmInstallPbmRequest,
+  OmInstallPbmResponse,
   OmOperation,
   OmOperationStatus,
   OmProject,
@@ -46,6 +48,7 @@ import type {
   OmTriggerImportResponse,
   OmTriggerReleaseResponse,
   OmTriggerUninstallResponse,
+  OmUninstallPbmResponse,
   OmUninstallReport,
 } from './types';
 
@@ -379,6 +382,39 @@ export function useTriggerElevationFix() {
     mutationFn: ({ cluster_id }) =>
       request<OmTriggerElevationFixResponse>(
         `/clusters/${encodeURIComponent(cluster_id)}:fixElevation`,
+        { method: 'POST', body: '{}' }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/** Start installing the backup agent on a managed cluster, from `POST /v1/om/clusters/{id}:installPbm`; idempotent per cluster. */
+export function useTriggerInstallPbm() {
+  const queryClient = useQueryClient();
+  return useMutation<OmInstallPbmResponse, Error, OmInstallPbmRequest>({
+    mutationFn: ({ cluster_id, pbm_version }) =>
+      request<OmInstallPbmResponse>(
+        `/clusters/${encodeURIComponent(cluster_id)}:installPbm`,
+        {
+          method: 'POST',
+          body: JSON.stringify(pbm_version ? { pbm_version } : {}),
+        }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/** Start removing the backup agent PMM installed, from `POST /v1/om/clusters/{id}:uninstallPbm`; idempotent per cluster. */
+export function useTriggerUninstallPbm() {
+  const queryClient = useQueryClient();
+  return useMutation<OmUninstallPbmResponse, Error, string>({
+    mutationFn: (clusterId) =>
+      request<OmUninstallPbmResponse>(
+        `/clusters/${encodeURIComponent(clusterId)}:uninstallPbm`,
         { method: 'POST', body: '{}' }
       ),
     onSuccess: () => {

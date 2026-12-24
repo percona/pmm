@@ -105,6 +105,10 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
     'in-dialog Alert rendering the abort mutation error, above the button that fired it',
   'plugins/om/src/components/UninstallDialog.tsx':
     'in-dialog OmError rendering the trigger and confirm mutation errors',
+  'plugins/om/src/components/InstallPbmDialog.tsx':
+    'in-dialog OmError rendering the trigger, resume and abandon mutation errors',
+  'plugins/om/src/components/UninstallPbmDialog.tsx':
+    'in-dialog OmError rendering the trigger, confirm, cancel, resume and abandon mutation errors',
   'plugins/om/src/ProjectsPage.tsx':
     'inline OmError rendering the create, rename and delete mutation errors',
 };

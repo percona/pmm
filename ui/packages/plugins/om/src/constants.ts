@@ -492,6 +492,16 @@ export const UNINSTALL_STEP_LABEL: Record<string, string> = {
   uninstall_forget: 'Forgetting the service in the inventory',
 };
 
+/** What each backup-agent install or uninstall step does, keyed by the step's name on the wire. */
+export const PBM_STEP_LABEL: Record<string, string> = {
+  create_pbm_user: 'Creating the om_pbm user',
+  pbm_install: 'Installing and starting pbm-agent',
+  pbm_verify: 'Checking every agent reports',
+  pbm_uninstall: 'Stopping and removing pbm-agent',
+  drop_pbm_user: 'Dropping the om_pbm user',
+  refresh_backup_state: 'Refreshing the backup state',
+};
+
 /** An uninstall step's position in {@link UNINSTALL_STEP_LABEL}; a step it does not know sorts last. */
 export function uninstallStepOrder(step: string): number {
   const index = Object.keys(UNINSTALL_STEP_LABEL).indexOf(step);

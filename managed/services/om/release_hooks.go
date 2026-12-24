@@ -16,16 +16,41 @@
 package om
 
 import (
+	"fmt"
+
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 )
 
-// releaseOnSucceeded finalises a release once its steps have dropped PMM's automation user: it settles the
-// cluster's own owned items and secrets, hands the cluster back to monitored, and clears its attention.
+// releaseOnEnterRunning refuses to start a release while backup-agent work is open on the cluster, then restarts
+// its deadline, however long the release awaited confirmation.
+func releaseOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
+	err := refuseClusterPbmWork(tx, releaseParamsOf(op).ClusterID)
+	if err != nil {
+		return err
+	}
+	return restartDeadline(tx, op.ID, releaseDeadline)
+}
+
+// refuseClusterPbmWork row-locks the cluster, which a backup-agent trigger also locks, then refuses open backup-agent work.
+func refuseClusterPbmWork(tx *reform.TX, clusterID string) error {
+	_, err := tx.Exec("SELECT 1 FROM om_clusters WHERE id = $1 FOR UPDATE", clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to lock cluster %s: %w", clusterID, err)
+	}
+	return refusePbmWork(tx, clusterID)
+}
+
+// releaseOnSucceeded finalises a release once its steps have dropped PMM's automation user: it settles the cluster's
+// own items and secrets, hands over its backup agent, returns the cluster to monitored, and clears its attention.
 func releaseOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	params := releaseParamsOf(op)
 	err := settleReleasedItems(tx, op, params.ClusterID)
+	if err != nil {
+		return err
+	}
+	err = handOverBackupAgent(tx, op, params.ClusterID)
 	if err != nil {
 		return err
 	}
@@ -49,6 +74,15 @@ func settleReleasedItems(tx *reform.TX, op *models.OmOperation, clusterID string
 			"WHERE cluster_id = $3 AND state <> $1 AND on_release IN ($4, $5)",
 		models.OmOwnedRemoved, op.ID, clusterID, models.OmOnReleaseRemove, models.OmOnReleaseRevert)
 	return err
+}
+
+// handOverBackupAgent records a backup agent PMM installed as the customer's, since release leaves it running.
+func handOverBackupAgent(tx *reform.TX, op *models.OmOperation, clusterID string) error {
+	present, err := pbmOwnedByOperations(tx.Querier, clusterID)
+	if err != nil || !present {
+		return err
+	}
+	return setBackupOwner(tx, clusterID, backupOwnerExternal, op.ID)
 }
 
 // deleteClusterOwnSecrets deletes PMM's own Operations secrets for the cluster (automation, keyfile, TLS,

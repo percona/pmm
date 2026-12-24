@@ -63,6 +63,8 @@ const (
 	OmService_TriggerImport_FullMethodName                 = "/om.v1.OmService/TriggerImport"
 	OmService_TriggerRelease_FullMethodName                = "/om.v1.OmService/TriggerRelease"
 	OmService_TriggerElevationFix_FullMethodName           = "/om.v1.OmService/TriggerElevationFix"
+	OmService_InstallPbm_FullMethodName                    = "/om.v1.OmService/InstallPbm"
+	OmService_UninstallPbm_FullMethodName                  = "/om.v1.OmService/UninstallPbm"
 )
 
 // OmServiceClient is the client API for OmService service.
@@ -195,6 +197,10 @@ type OmServiceClient interface {
 	TriggerRelease(ctx context.Context, in *TriggerReleaseRequest, opts ...grpc.CallOption) (*TriggerReleaseResponse, error)
 	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
 	TriggerElevationFix(ctx context.Context, in *TriggerElevationFixRequest, opts ...grpc.CallOption) (*TriggerElevationFixResponse, error)
+	// InstallPbm installs Percona Backup for MongoDB on a managed replica set's data-bearing members.
+	InstallPbm(ctx context.Context, in *InstallPbmRequest, opts ...grpc.CallOption) (*InstallPbmResponse, error)
+	// UninstallPbm removes the Percona Backup for MongoDB that PMM installed on a managed cluster.
+	UninstallPbm(ctx context.Context, in *UninstallPbmRequest, opts ...grpc.CallOption) (*UninstallPbmResponse, error)
 }
 
 type omServiceClient struct {
@@ -635,6 +641,26 @@ func (c *omServiceClient) TriggerElevationFix(ctx context.Context, in *TriggerEl
 	return out, nil
 }
 
+func (c *omServiceClient) InstallPbm(ctx context.Context, in *InstallPbmRequest, opts ...grpc.CallOption) (*InstallPbmResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InstallPbmResponse)
+	err := c.cc.Invoke(ctx, OmService_InstallPbm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) UninstallPbm(ctx context.Context, in *UninstallPbmRequest, opts ...grpc.CallOption) (*UninstallPbmResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UninstallPbmResponse)
+	err := c.cc.Invoke(ctx, OmService_UninstallPbm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OmServiceServer is the server API for OmService service.
 // All implementations must embed UnimplementedOmServiceServer
 // for forward compatibility.
@@ -765,6 +791,10 @@ type OmServiceServer interface {
 	TriggerRelease(context.Context, *TriggerReleaseRequest) (*TriggerReleaseResponse, error)
 	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
 	TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error)
+	// InstallPbm installs Percona Backup for MongoDB on a managed replica set's data-bearing members.
+	InstallPbm(context.Context, *InstallPbmRequest) (*InstallPbmResponse, error)
+	// UninstallPbm removes the Percona Backup for MongoDB that PMM installed on a managed cluster.
+	UninstallPbm(context.Context, *UninstallPbmRequest) (*UninstallPbmResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }
 
@@ -945,6 +975,14 @@ func (UnimplementedOmServiceServer) TriggerRelease(context.Context, *TriggerRele
 
 func (UnimplementedOmServiceServer) TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TriggerElevationFix not implemented")
+}
+
+func (UnimplementedOmServiceServer) InstallPbm(context.Context, *InstallPbmRequest) (*InstallPbmResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InstallPbm not implemented")
+}
+
+func (UnimplementedOmServiceServer) UninstallPbm(context.Context, *UninstallPbmRequest) (*UninstallPbmResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UninstallPbm not implemented")
 }
 func (UnimplementedOmServiceServer) mustEmbedUnimplementedOmServiceServer() {}
 func (UnimplementedOmServiceServer) testEmbeddedByValue()                   {}
@@ -1741,6 +1779,42 @@ func _OmService_TriggerElevationFix_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_InstallPbm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InstallPbmRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).InstallPbm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_InstallPbm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).InstallPbm(ctx, req.(*InstallPbmRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_UninstallPbm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UninstallPbmRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).UninstallPbm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_UninstallPbm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).UninstallPbm(ctx, req.(*UninstallPbmRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OmService_ServiceDesc is the grpc.ServiceDesc for OmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1919,6 +1993,14 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TriggerElevationFix",
 			Handler:    _OmService_TriggerElevationFix_Handler,
+		},
+		{
+			MethodName: "InstallPbm",
+			Handler:    _OmService_InstallPbm_Handler,
+		},
+		{
+			MethodName: "UninstallPbm",
+			Handler:    _OmService_UninstallPbm_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

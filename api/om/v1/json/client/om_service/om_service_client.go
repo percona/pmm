@@ -97,6 +97,8 @@ type ClientService interface {
 
 	GetUninstallReport(params *GetUninstallReportParams, opts ...ClientOption) (*GetUninstallReportOK, error)
 
+	InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*InstallPbmOK, error)
+
 	ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...ClientOption) (*ListBootstrapRunsOK, error)
 
 	ListClusterPbmSummaries(params *ListClusterPbmSummariesParams, opts ...ClientOption) (*ListClusterPbmSummariesOK, error)
@@ -130,6 +132,8 @@ type ClientService interface {
 	TriggerTopologyCollection(params *TriggerTopologyCollectionParams, opts ...ClientOption) (*TriggerTopologyCollectionOK, error)
 
 	TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error)
+
+	UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) (*UninstallPbmOK, error)
 
 	UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts ...ClientOption) (*UpdateInventoryConfigOK, error)
 
@@ -1153,6 +1157,50 @@ func (a *Client) GetUninstallReport(params *GetUninstallReportParams, opts ...Cl
 }
 
 /*
+InstallPbm installs percona backup for mongo DB
+
+Records a checking operation that installs and starts the backup agent on each data-bearing member, or returns the open one.
+*/
+func (a *Client) InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*InstallPbmOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewInstallPbmParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "InstallPbm",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:installPbm",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &InstallPbmReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*InstallPbmOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*InstallPbmDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListBootstrapRuns lists bootstrap runs po c
 
 Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.
@@ -1896,6 +1944,50 @@ func (a *Client) TriggerUninstall(params *TriggerUninstallParams, opts ...Client
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*TriggerUninstallDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+UninstallPbm uninstalls percona backup for mongo DB
+
+Records a checking operation that, once confirmed, removes the backup agent PMM installed and its user, or returns the open one.
+*/
+func (a *Client) UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) (*UninstallPbmOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUninstallPbmParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UninstallPbm",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:uninstallPbm",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UninstallPbmReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UninstallPbmOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UninstallPbmDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

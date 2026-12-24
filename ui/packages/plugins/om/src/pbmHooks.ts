@@ -15,11 +15,22 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { request } from './api';
-import type { OmListClusterPbmSummariesResponse, OmPbmSummary } from './types';
+import { isOperationTerminal } from './operationHooks';
+import type {
+  OmListClusterPbmSummariesResponse,
+  OmOperation,
+  OmPbmMemberHost,
+  OmPbmSummary,
+} from './types';
 
-const PBM_KEY = ['om:pbm-summaries'];
+export const PBM_KEY = ['om:pbm-summaries'];
 
 /** Aligned with the topology snapshot: the backup read moves no faster than a scan. */
 const PBM_POLL_MS = 30000;
@@ -58,4 +69,32 @@ export function pbmSummaryOf(
   byCluster: Map<string, OmPbmSummary>
 ): OmPbmSummary | undefined {
   return omClusterId ? byCluster.get(omClusterId) : undefined;
+}
+
+/** Re-read the backup summaries each time a backup-agent operation settles, keyed by its version so a resumed one that settles again re-reads them. */
+export function useRefreshPbmAfterOperation(
+  operation: OmOperation | undefined
+) {
+  const queryClient = useQueryClient();
+  const refreshedFor = useRef<string | null>(null);
+  const settled =
+    operation && isOperationTerminal(operation)
+      ? `${operation.id}:${operation.version}`
+      : null;
+  useEffect(() => {
+    if (!settled || refreshedFor.current === settled) {
+      return;
+    }
+    refreshedFor.current = settled;
+    queryClient.invalidateQueries({ queryKey: PBM_KEY });
+  }, [settled, queryClient]);
+}
+
+/** The members whose connection file keeps the agent's password unencrypted, so the UI can warn about them. */
+export function unencryptedPbmMembers(
+  summary: OmPbmSummary | undefined
+): OmPbmMemberHost[] {
+  return (summary?.members ?? []).filter(
+    (member) => member.connection_form && member.connection_form !== 'encrypted'
+  );
 }

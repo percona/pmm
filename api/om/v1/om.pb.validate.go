@@ -8030,6 +8030,455 @@ var _ interface {
 	ErrorName() string
 } = TriggerElevationFixResponseValidationError{}
 
+// Validate checks the field values on InstallPbmRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *InstallPbmRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on InstallPbmRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// InstallPbmRequestMultiError, or nil if none found.
+func (m *InstallPbmRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *InstallPbmRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := InstallPbmRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.PbmVersion != nil {
+		if !_InstallPbmRequest_PbmVersion_Pattern.MatchString(m.GetPbmVersion()) {
+			err := InstallPbmRequestValidationError{
+				field:  "PbmVersion",
+				reason: "value does not match regex pattern \"^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$\"",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if len(errors) > 0 {
+		return InstallPbmRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// InstallPbmRequestMultiError is an error wrapping multiple validation errors
+// returned by InstallPbmRequest.ValidateAll() if the designated constraints
+// aren't met.
+type InstallPbmRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m InstallPbmRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m InstallPbmRequestMultiError) AllErrors() []error { return m }
+
+// InstallPbmRequestValidationError is the validation error returned by
+// InstallPbmRequest.Validate if the designated constraints aren't met.
+type InstallPbmRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e InstallPbmRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e InstallPbmRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e InstallPbmRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e InstallPbmRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e InstallPbmRequestValidationError) ErrorName() string {
+	return "InstallPbmRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e InstallPbmRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sInstallPbmRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = InstallPbmRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = InstallPbmRequestValidationError{}
+
+var _InstallPbmRequest_PbmVersion_Pattern = regexp.MustCompile("^[0-9]+\\.[0-9]+\\.[0-9]+$")
+
+// Validate checks the field values on InstallPbmResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *InstallPbmResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on InstallPbmResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// InstallPbmResponseMultiError, or nil if none found.
+func (m *InstallPbmResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *InstallPbmResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return InstallPbmResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// InstallPbmResponseMultiError is an error wrapping multiple validation errors
+// returned by InstallPbmResponse.ValidateAll() if the designated constraints
+// aren't met.
+type InstallPbmResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m InstallPbmResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m InstallPbmResponseMultiError) AllErrors() []error { return m }
+
+// InstallPbmResponseValidationError is the validation error returned by
+// InstallPbmResponse.Validate if the designated constraints aren't met.
+type InstallPbmResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e InstallPbmResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e InstallPbmResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e InstallPbmResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e InstallPbmResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e InstallPbmResponseValidationError) ErrorName() string {
+	return "InstallPbmResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e InstallPbmResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sInstallPbmResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = InstallPbmResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = InstallPbmResponseValidationError{}
+
+// Validate checks the field values on UninstallPbmRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *UninstallPbmRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UninstallPbmRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UninstallPbmRequestMultiError, or nil if none found.
+func (m *UninstallPbmRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UninstallPbmRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := UninstallPbmRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return UninstallPbmRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// UninstallPbmRequestMultiError is an error wrapping multiple validation
+// errors returned by UninstallPbmRequest.ValidateAll() if the designated
+// constraints aren't met.
+type UninstallPbmRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UninstallPbmRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UninstallPbmRequestMultiError) AllErrors() []error { return m }
+
+// UninstallPbmRequestValidationError is the validation error returned by
+// UninstallPbmRequest.Validate if the designated constraints aren't met.
+type UninstallPbmRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UninstallPbmRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UninstallPbmRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UninstallPbmRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UninstallPbmRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UninstallPbmRequestValidationError) ErrorName() string {
+	return "UninstallPbmRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UninstallPbmRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUninstallPbmRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UninstallPbmRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UninstallPbmRequestValidationError{}
+
+// Validate checks the field values on UninstallPbmResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *UninstallPbmResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UninstallPbmResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UninstallPbmResponseMultiError, or nil if none found.
+func (m *UninstallPbmResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UninstallPbmResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return UninstallPbmResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// UninstallPbmResponseMultiError is an error wrapping multiple validation
+// errors returned by UninstallPbmResponse.ValidateAll() if the designated
+// constraints aren't met.
+type UninstallPbmResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UninstallPbmResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UninstallPbmResponseMultiError) AllErrors() []error { return m }
+
+// UninstallPbmResponseValidationError is the validation error returned by
+// UninstallPbmResponse.Validate if the designated constraints aren't met.
+type UninstallPbmResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UninstallPbmResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UninstallPbmResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UninstallPbmResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UninstallPbmResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UninstallPbmResponseValidationError) ErrorName() string {
+	return "UninstallPbmResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UninstallPbmResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUninstallPbmResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UninstallPbmResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UninstallPbmResponseValidationError{}
+
 // Validate checks the field values on ConfirmUninstallLivePlanRequest with the
 // rules defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -9761,6 +10210,10 @@ func (m *PbmSummary) validate(all bool) error {
 
 	}
 
+	// no validation rules for InstalledByOperations
+
+	// no validation rules for BackupOwner
+
 	if m.ReadAt != nil {
 		if all {
 			switch v := interface{}(m.GetReadAt()).(type) {
@@ -10373,6 +10826,10 @@ func (m *PbmMemberHost) validate(all bool) error {
 
 	if m.UriNamesDatabase != nil {
 		// no validation rules for UriNamesDatabase
+	}
+
+	if m.ConnectionForm != nil {
+		// no validation rules for ConnectionForm
 	}
 
 	if len(errors) > 0 {
@@ -15031,6 +15488,14 @@ func (m *Operation) validate(all bool) error {
 
 	if m.BootstrapRunId != nil {
 		// no validation rules for BootstrapRunId
+	}
+
+	if m.ErrorDetail != nil {
+		// no validation rules for ErrorDetail
+	}
+
+	if m.ErrorMemberHost != nil {
+		// no validation rules for ErrorMemberHost
 	}
 
 	if len(errors) > 0 {

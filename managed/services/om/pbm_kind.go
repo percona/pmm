@@ -1,0 +1,226 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// Kinds that install Percona Backup for MongoDB on a managed replica set and remove the one PMM installed.
+const (
+	pbmInstallKind   = "pbm.install"
+	pbmUninstallKind = "pbm.uninstall"
+)
+
+// defaultPBMVersion is the Percona Backup for MongoDB release an install sets up when the caller names none.
+const defaultPBMVersion = "2.17.0"
+
+// pbmDeadline bounds a backup-agent operation's checking and running; an uninstall's restarts when confirmed.
+const pbmDeadline = 30 * time.Minute
+
+// pbmFactMaxAge bounds how old a member's readiness fact may be before it reads as missing.
+const pbmFactMaxAge = 5 * time.Minute
+
+// Step phases and names; run steps target the replica set, member steps one data-bearing member.
+const (
+	pbmRunPhase       = "run"
+	pbmMemberPhase    = "member"
+	pbmCreateUserStep = "create_pbm_user"
+	pbmInstallStep    = "pbm_install"
+	pbmVerifyStep     = "pbm_verify"
+	pbmUninstallStep  = "pbm_uninstall"
+	pbmDropUserStep   = "drop_pbm_user"
+	pbmRefreshStep    = "refresh_backup_state"
+)
+
+// pbmReasonAgentPresent is the error code an install blocks with when a member runs a backup agent PMM did not install.
+const pbmReasonAgentPresent = "pbm_agent_present"
+
+// pbmMember is one data-bearing member with a service: a primary candidate for the user steps and, when
+// HostStep is set, a target of the member's host step.
+type pbmMember struct {
+	MemberID     string `json:"member_id"`
+	Host         string `json:"host"`
+	ServiceID    string `json:"service_id"`
+	NodeID       string `json:"node_id,omitempty"`
+	ExecutorHost string `json:"executor_host,omitempty"`
+	OS           string `json:"os,omitempty"`
+	HostStep     bool   `json:"host_step,omitempty"`
+	// PmmItems marks a member an earlier install left items on, so a backup agent there is PMM's to converge.
+	PmmItems bool `json:"pmm_items,omitempty"`
+}
+
+// pbmParams is a backup-agent operation's sealed plan; it names the secrets it uses by id only.
+type pbmParams struct {
+	ClusterID          string      `json:"cluster_id"`
+	ClusterName        string      `json:"cluster_name"`
+	ReplicaSetID       string      `json:"replica_set_id"`
+	ReplicaSetName     string      `json:"replica_set_name"`
+	PbmVersion         string      `json:"pbm_version,omitempty"`
+	AutomationUsername string      `json:"automation_username"`
+	AutomationSecretID string      `json:"automation_secret_id"`
+	PbmSecretID        string      `json:"pbm_secret_id,omitempty"`
+	Members            []pbmMember `json:"members"`
+}
+
+// pbmParamsOf reads a backup-agent operation's params, returning an empty value when they are unset or malformed.
+func pbmParamsOf(op *models.OmOperation) pbmParams {
+	params := pbmParams{}
+	if len(op.Params) > 0 {
+		_ = json.Unmarshal(op.Params, &params)
+	}
+	return params
+}
+
+// PbmInstallKind returns the kind that creates the backup agent's user, installs it on each data-bearing member,
+// checks every agent reports and refreshes the backup state, holding only the cluster's backup lock.
+func PbmInstallKind() OperationKind {
+	return OperationKind{
+		Kind:        pbmInstallKind,
+		Resumable:   true,
+		Deadline:    pbmDeadline,
+		Attention:   AttentionPolicy{ExemptAll: true},
+		AuthMethods: []string{"admin"},
+		LockSet:     pbmLockSet,
+		Steps:       pbmInstallSteps,
+		CheckSet:    func(op *models.OmOperation) CheckSet { return pbmInstallCheckSet(pbmParamsOf(op)) },
+		Subjects:    pbmSubjects,
+		OnSucceeded: pbmInstallOnSucceeded,
+		OnTerminal:  pbmInstallOnTerminal,
+	}
+}
+
+// PbmUninstallKind returns the kind that, once confirmed, removes the agent PMM installed, drops its user and
+// refreshes the backup state, holding only the cluster's backup lock.
+func PbmUninstallKind() OperationKind {
+	return OperationKind{
+		Kind:           pbmUninstallKind,
+		Resumable:      true,
+		Deadline:       pbmDeadline,
+		Attention:      AttentionPolicy{ExemptAll: true},
+		AuthMethods:    []string{"admin"},
+		ConfirmsFor:    func(models.OmOperationTrigger) bool { return true },
+		LockSet:        pbmLockSet,
+		Steps:          pbmUninstallSteps,
+		CheckSet:       func(op *models.OmOperation) CheckSet { return pbmUninstallCheckSet(pbmParamsOf(op)) },
+		Subjects:       pbmSubjects,
+		OnEnterRunning: pbmUninstallOnEnterRunning,
+		OnSucceeded:    pbmUninstallOnSucceeded,
+	}
+}
+
+// pbmLockSet takes the cluster's exclusive backup lock, which every backup-agent and backup operation shares.
+func pbmLockSet(op *models.OmOperation) []LockResource {
+	return []LockResource{{Kind: "pbm_op", ID: pbmParamsOf(op).ClusterID, Mode: models.OmLockExclusive}}
+}
+
+// pbmSubjects returns the members whose host step runs, the subjects the readiness scan reads.
+func pbmSubjects(op *models.OmOperation) []CheckSubject {
+	params := pbmParamsOf(op)
+	subjects := make([]CheckSubject, 0, len(params.Members))
+	for _, member := range params.Members {
+		if member.HostStep {
+			subjects = append(subjects, CheckSubject{Kind: subjectKindMember, Key: member.MemberID})
+		}
+	}
+	return subjects
+}
+
+// pbmInstallSteps creates the user on the replica set, installs the agent on each member, verifies it, then
+// refreshes the backup state.
+func pbmInstallSteps(op *models.OmOperation) []StepPlan {
+	params := pbmParamsOf(op)
+	plans := []StepPlan{pbmRunStep(params, pbmCreateUserStep)}
+	plans = append(plans, pbmMemberSteps(params, pbmInstallStep)...)
+	return append(plans, pbmRunStep(params, pbmVerifyStep), pbmRunStep(params, pbmRefreshStep))
+}
+
+// pbmUninstallSteps removes the agent from each member PMM installed it on, drops the user, then refreshes the
+// backup state.
+func pbmUninstallSteps(op *models.OmOperation) []StepPlan {
+	params := pbmParamsOf(op)
+	plans := pbmMemberSteps(params, pbmUninstallStep)
+	return append(plans, pbmRunStep(params, pbmDropUserStep), pbmRunStep(params, pbmRefreshStep))
+}
+
+// pbmRunStep returns the named step on the replica set.
+func pbmRunStep(params pbmParams, step string) StepPlan {
+	return StepPlan{Phase: pbmRunPhase, Step: step, TargetKind: models.OmStepTargetReplicaSet, TargetID: params.ReplicaSetID}
+}
+
+// pbmMemberSteps returns the named member step for each member whose host step runs, in plan order.
+func pbmMemberSteps(params pbmParams, step string) []StepPlan {
+	plans := make([]StepPlan, 0, len(params.Members))
+	for _, member := range params.Members {
+		if member.HostStep {
+			plans = append(plans, StepPlan{Phase: pbmMemberPhase, Step: step, TargetKind: models.OmStepTargetMember, TargetID: member.MemberID})
+		}
+	}
+	return plans
+}
+
+// pbmInstallCheckSet blocks an install when a target member's agent cannot become root or already runs a backup agent.
+func pbmInstallCheckSet(params pbmParams) CheckSet {
+	return CheckSet{
+		Facts: []CheckFact{
+			{Name: factAgentElevation, MaxAge: pbmFactMaxAge},
+			{Name: factPbmHostInstalled, MaxAge: pbmFactMaxAge},
+		},
+		Rules: []BlockingRule{pbmElevationRule(params), pbmAgentAbsentRule(params)},
+	}
+}
+
+// pbmUninstallCheckSet blocks an uninstall when a target member's agent cannot become root; a plan with no
+// member step checks nothing.
+func pbmUninstallCheckSet(params pbmParams) CheckSet {
+	if len(pbmMemberSteps(params, pbmUninstallStep)) == 0 {
+		return CheckSet{}
+	}
+	return CheckSet{
+		Facts: []CheckFact{{Name: factAgentElevation, MaxAge: pbmFactMaxAge}},
+		Rules: []BlockingRule{pbmElevationRule(params)},
+	}
+}
+
+// pbmElevationRule applies the shared elevation gate to the members whose host step runs as root.
+func pbmElevationRule(params pbmParams) BlockingRule {
+	subjects := make([]elevationSubject, 0, len(params.Members))
+	for _, member := range params.Members {
+		subjects = append(subjects, elevationSubject{Key: member.MemberID, Skip: !member.HostStep})
+	}
+	return func(ctx CheckContext) RuleResult {
+		return blockOnElevation(ctx, subjects)
+	}
+}
+
+// pbmAgentAbsentRule blocks when a target member reports a backup agent PMM did not leave, or has not reported.
+func pbmAgentAbsentRule(params pbmParams) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		for _, member := range params.Members {
+			if !member.HostStep {
+				continue
+			}
+			installed, ok := ctx.SubjectFacts[member.MemberID][factPbmHostInstalled].(bool)
+			if !ok || (installed && !member.PmmItems) {
+				return RuleResult{Blocked: true, Reason: pbmReasonAgentPresent, Path: member.MemberID}
+			}
+		}
+		return RuleResult{}
+	}
+}

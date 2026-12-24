@@ -1,0 +1,910 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+const backupAppModule = "om_backup"
+
+// backupRequestTimeout is short because a submit returns once the host step is queued and an observe reads its state.
+const backupRequestTimeout = 15 * time.Second
+
+// Host-step kinds om_backup runs on a member's host, as root.
+const (
+	pbmHostStepInstall   = "pbm_install_member"
+	pbmHostStepUninstall = "pbm_uninstall_member"
+	pbmHostStepAgents    = "pbm_agents"
+)
+
+// hostStepRefusalTargetUnavailable is the refusal reason om_backup gives when the member's pmm-agent is not connected.
+const hostStepRefusalTargetUnavailable = "target_unavailable"
+
+// memberStatePrimary is the member_state the exporter reports for a replica set's primary.
+const memberStatePrimary = "PRIMARY"
+
+// pbmVerifyMaxReads bounds how many agent reads the verify step takes while the agents come up.
+const pbmVerifyMaxReads = 15
+
+// pbmRefusalWindow is how long a step re-probes while om_backup refuses it for a pmm-agent that is not connected.
+const pbmRefusalWindow = 3 * time.Minute
+
+// pbmRefusalGap is the longest pause between two refusals of one window; a longer one is downtime and restarts it.
+const pbmRefusalGap = time.Minute
+
+// pbmAgentMaxHeartbeatAge is the oldest heartbeat, in seconds, that counts an agent as up.
+const pbmAgentMaxHeartbeatAge = 60
+
+// Reasons the verify step ends with, named by pmm-managed from the agents it read.
+const (
+	pbmReasonAgentsNotReady   = "agents_not_ready"
+	pbmReasonAgentStale       = "agent_stale"
+	pbmReasonAgentUnconnected = "agent_unconnected"
+	pbmReasonAgentVersion     = "agent_version"
+	pbmReasonAgentsMissing    = "agents_missing"
+)
+
+// Reasons pmm-managed names for a host step om_backup gave none for.
+const (
+	pbmReasonNoAgentConnected = "no_agent_connected"
+	pbmReasonStepLost         = "step_lost"
+)
+
+// pbmReasonTexts is pmm-managed's own text for each reason a backup-agent step ends with that names no field.
+var pbmReasonTexts = map[string]string{
+	"version_unavailable":            "the package repository has no package of the requested PBM release",
+	"downgrade":                      "a newer PBM release is installed on the member",
+	"agent_inactive":                 "pbm-agent did not become and stay active",
+	"no_connection":                  "the member holds no readable PBM connection string stored by PMM",
+	"no_tmpfs":                       "the member has no tmpfs at /run for the step's temporary files",
+	"no_mongosh":                     "mongosh is not installed on the member",
+	"agents_unread":                  "mongosh could not read the backup agents on the member",
+	"no_credentials":                 "systemd on the member did not load the connection string as a unit credential",
+	"no_outcome":                     "the step ended without reporting an outcome",
+	"invalid_result":                 "the step reported a result that is not in the expected form",
+	"privilege":                      "pmm-agent cannot run the step as root",
+	hostStepRefusalTargetUnavailable: "pmm-agent is not connected",
+	"not_primary":                    "no member was the primary when the step ran",
+	"unauthorized":                   "the automation user lacks the privilege to manage users",
+	pbmReasonAgentsNotReady:          "not every backup agent reported healthy",
+	pbmReasonNoAgentConnected:        "no member's pmm-agent is connected",
+	pbmReasonStepLost:                "the step's task record was lost",
+}
+
+// pbmReasonCode matches a reason code, a bare lowercase identifier that carries no host output.
+var pbmReasonCode = regexp.MustCompile(`^[a-z_]{1,40}$`)
+
+// pbmAgentNode matches the host:port an agent document names, the one value of a read a reason keeps.
+var pbmAgentNode = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]{1,253}):[0-9]{1,5}$`)
+
+// extensionsPbmHostStepParams is the per-member plan om_backup composes a backup-agent host step from.
+type extensionsPbmHostStepParams struct {
+	OS         string `json:"os"`
+	PbmVersion string `json:"pbm_version,omitempty"`
+	MongodPort uint16 `json:"mongod_port,omitempty"`
+}
+
+// extensionsPbmHostStepRequest submits one backup-agent host step; the secret is the agent user's password,
+// sent only to an install step, which om_backup never echoes or logs.
+type extensionsPbmHostStepRequest struct {
+	RunID            string                      `json:"run_id"`
+	Kind             string                      `json:"kind"`
+	CatalogueVersion int32                       `json:"catalogue_version"`
+	IdempotencyKey   string                      `json:"idempotency_key"`
+	Epoch            int64                       `json:"epoch"`
+	NodeID           string                      `json:"node_id"`
+	Target           string                      `json:"target"`
+	Measured         string                      `json:"measured"`
+	StepKind         string                      `json:"step_kind"`
+	Params           extensionsPbmHostStepParams `json:"params"`
+	Secret           *string                     `json:"secret,omitempty"`
+}
+
+// extensionsPbmHostStepObservation is om_backup's reconciled outcome for a submitted host step.
+type extensionsPbmHostStepObservation struct {
+	Status        string             `json:"status"`
+	Reason        *string            `json:"reason"`
+	TaskHistoryID *int64             `json:"task_history_id"`
+	Result        *pbmHostStepResult `json:"result"`
+}
+
+// pbmHostStepResult is a finished step's non-secret result: the agents an agents read saw, or the connection
+// file form and path an install wrote.
+type pbmHostStepResult struct {
+	Agents     []pbmAgent `json:"agents,omitempty"`
+	Configured bool       `json:"configured,omitempty"`
+	Form       string     `json:"form,omitempty"`
+	Path       string     `json:"path,omitempty"`
+}
+
+// pbmAgent is one backup agent an agents read saw, from the heartbeat document the agent writes.
+type pbmAgent struct {
+	Node         string  `json:"node"`
+	ReplicaSet   string  `json:"replica_set"`
+	Version      string  `json:"version"`
+	HeartbeatAge float64 `json:"heartbeat_age_s"`
+	PbmsOK       bool    `json:"pbms_ok"`
+	NodesOK      bool    `json:"nodes_ok"`
+	StorageOK    bool    `json:"storage_ok"`
+}
+
+// backupClient calls PMM Extensions' om_backup app.
+type backupClient struct {
+	app extensionsApp
+}
+
+// dispatchHostStep submits one backup-agent host step, idempotent on the request's key.
+func (c *backupClient) dispatchHostStep(ctx context.Context, req extensionsPbmHostStepRequest) (*extensionsHostStepResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, backupRequestTimeout)
+	defer cancel()
+
+	resp := &extensionsHostStepResponse{}
+	err := c.app.call(ctx, inventoryCall{method: http.MethodPost, path: "host-steps", body: req}, resp)
+	if err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+// observeHostStep reads om_backup's reconciled outcome for a submitted host step.
+func (c *backupClient) observeHostStep(ctx context.Context, submissionID string) (*extensionsPbmHostStepObservation, error) {
+	ctx, cancel := context.WithTimeout(ctx, backupRequestTimeout)
+	defer cancel()
+
+	obs := &extensionsPbmHostStepObservation{}
+	err := c.app.call(ctx, inventoryCall{method: http.MethodGet, path: inventoryPath("host-steps", submissionID)}, obs)
+	if err != nil {
+		return nil, err
+	}
+	return obs, nil
+}
+
+// pbmStepRef is a step's stored result: the om_dbops run, om_backup submission or om_inventory scan a re-probe
+// reaches, what bounds the step, the refusals since its last accepted dispatch, and the reason it ended with.
+type pbmStepRef struct {
+	RunID           string     `json:"run_id,omitempty"`
+	SubmissionID    string     `json:"submission_id,omitempty"`
+	MemberIndex     int        `json:"member_index,omitempty"`
+	Tried           int        `json:"tried,omitempty"`
+	Dispatch        int        `json:"dispatch,omitempty"`
+	Reads           int        `json:"reads,omitempty"`
+	Refused         int        `json:"refused,omitempty"`
+	RefusedAt       *time.Time `json:"refused_at,omitempty"`
+	LastRefusal     *time.Time `json:"last_refusal,omitempty"`
+	Reason          string     `json:"reason,omitempty"`
+	Agent           string     `json:"agent,omitempty"`
+	Reported        int        `json:"reported,omitempty"`
+	Expected        int        `json:"expected,omitempty"`
+	ScanStartedAt   *time.Time `json:"scan_started_at,omitempty"`
+	ScanRequestedAt *time.Time `json:"scan_requested_at,omitempty"`
+	RequestedAt     *time.Time `json:"requested_at,omitempty"`
+}
+
+// pbmFailure returns pmm-managed's text for why a backup-agent operation failed, from the step that failed it or
+// the refresh step it timed out in, and the host of the member that step ran on; nil when there is no such text.
+func pbmFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) (*string, *string) {
+	if (op.Kind != pbmInstallKind && op.Kind != pbmUninstallKind) || op.Status != models.OmOperationFailed || op.ErrorCode == nil {
+		return nil, nil
+	}
+	if *op.ErrorCode == reasonOperationTimedOut {
+		return pbmTimeoutFailure(q, l, op), nil
+	}
+	if *op.ErrorCode != string(StepResultFailed) && *op.ErrorCode != string(StepResultBlocked) {
+		return nil, nil
+	}
+	var targetKind, targetID string
+	var result []byte
+	err := q.QueryRow(
+		"SELECT target_kind, target_id, result FROM om_operation_steps WHERE operation_id = $1 AND status = $2 "+
+			"ORDER BY finished_at DESC NULLS LAST LIMIT 1",
+		op.ID, models.OmStepFailed).Scan(&targetKind, &targetID, &result)
+	if err != nil {
+		return nil, nil
+	}
+	var ref pbmStepRef
+	err = json.Unmarshal(result, &ref)
+	if err != nil {
+		return nil, nil
+	}
+	params := pbmParamsOf(op)
+	detail := pbmReasonDetail(ref, op.Kind, params.PbmVersion)
+	if detail == "" {
+		return nil, nil
+	}
+	if targetKind != string(models.OmStepTargetMember) {
+		return &detail, nil
+	}
+	member, ok := pbmMemberByID(params, targetID)
+	if !ok {
+		return &detail, nil
+	}
+	return &detail, &member.Host
+}
+
+// pbmTimeoutFailure returns the refresh step's text for an operation that timed out while that step had not
+// succeeded, since every change before it is done; nil when it timed out in an earlier step or the step cannot be read.
+func pbmTimeoutFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) *string {
+	var stepStatus models.OmStepStatus
+	err := q.QueryRow(
+		"SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1",
+		op.ID, pbmRefreshStep).Scan(&stepStatus)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		l.WithField("operation_id", op.ID).WithError(err).Warn("failed to read the refresh step of a timed-out operation")
+		return nil
+	}
+	if stepStatus == models.OmStepSucceeded {
+		return nil
+	}
+	detail := pbmReasonDetail(pbmStepRef{Reason: pbmReasonStateNotRefreshed}, op.Kind, "")
+	return &detail
+}
+
+// pbmReasonDetail returns pmm-managed's text for a step's reason, naming only the fields the reason carries, or
+// empty when the step has none.
+func pbmReasonDetail(ref pbmStepRef, kind, version string) string {
+	agent := "a backup agent"
+	if ref.Agent != "" {
+		agent = "the backup agent on " + ref.Agent
+	}
+	switch ref.Reason {
+	case "":
+		return ""
+	case pbmReasonAgentStale:
+		return fmt.Sprintf("%s has not reported in the last %d s", agent, pbmAgentMaxHeartbeatAge)
+	case pbmReasonAgentUnconnected:
+		return agent + " reports a failed connection check"
+	case pbmReasonAgentVersion:
+		return agent + " does not run PBM " + version
+	case pbmReasonAgentsMissing:
+		return fmt.Sprintf("%d of %d backup agents reported", ref.Reported, ref.Expected)
+	case pbmReasonStateNotRefreshed:
+		if kind == pbmUninstallKind {
+			return "PBM was removed and its user dropped, but the backup state could not be refreshed"
+		}
+		return "PBM was installed and verified, but the backup state could not be refreshed"
+	}
+	text, ok := pbmReasonTexts[ref.Reason]
+	if ok {
+		return text
+	}
+	return "the step failed"
+}
+
+// reasonCode returns the reason PMM Extensions reported when it is a code, else empty.
+func reasonCode(reason *string) string {
+	if reason == nil || !pbmReasonCode.MatchString(*reason) {
+		return ""
+	}
+	return *reason
+}
+
+// pbmStepExecutor runs the backup-agent kinds' steps: the user steps through om_dbops, the host steps through om_backup.
+type pbmStepExecutor struct {
+	db      *reform.DB
+	dbops   serviceUserRunner
+	backup  pbmHostStepRunner
+	scans   backupStateScanner
+	reader  factObservationReader
+	metrics metricsFactReader
+	op      *models.OmOperation
+	l       *logrus.Entry
+}
+
+// Run dispatches the step on its first probe and reconciles the dispatch on each later one.
+func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey string) (StepResultKind, []byte, error) {
+	ctx = asService(ctx)
+	params := pbmParamsOf(e.op)
+	step, err := e.dispatchStep(idempotencyKey)
+	if err != nil {
+		return "", nil, err
+	}
+	ref := pbmStepRef{}
+	if len(step.Result) > 0 {
+		err = json.Unmarshal(step.Result, &ref)
+		if err != nil {
+			return "", nil, fmt.Errorf("%s %s: failed to read the step reference: %w", e.op.Kind, e.op.ID, err)
+		}
+	}
+	switch plan.Step {
+	case pbmCreateUserStep, pbmDropUserStep:
+		if len(step.Result) == 0 {
+			ref, err = e.startUserStep(ctx, plan.Step, step.ID, params)
+			if err != nil {
+				return "", nil, err
+			}
+		}
+		return e.runUserStep(ctx, plan.Step, idempotencyKey, params, ref)
+	case pbmInstallStep, pbmUninstallStep:
+		member, ok := pbmMemberByID(params, plan.TargetID)
+		if !ok {
+			return "", nil, fmt.Errorf("%s %s: no sealed plan for member %s", e.op.Kind, e.op.ID, plan.TargetID)
+		}
+		return e.runMemberStep(ctx, plan.Step, idempotencyKey, step.Epoch, params, member, ref)
+	case pbmVerifyStep:
+		return e.runVerifyStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case pbmRefreshStep:
+		return e.runRefreshStep(ctx, idempotencyKey, params, ref)
+	}
+	return "", nil, fmt.Errorf("%s %s: unknown step %s", e.op.Kind, e.op.ID, plan.Step)
+}
+
+// startUserStep picks the member a user step first dispatches to and records it on the step, with the create step's
+// planned items, so a lost dispatch is re-sent to the same member under the same key.
+func (e *pbmStepExecutor) startUserStep(ctx context.Context, stepName, stepID string, params pbmParams) (pbmStepRef, error) {
+	ref := pbmStepRef{MemberIndex: e.primaryIndex(ctx, params)}
+	encoded, err := json.Marshal(ref)
+	if err != nil {
+		return pbmStepRef{}, fmt.Errorf("failed to encode the step reference: %w", err)
+	}
+	err = e.inTransaction(ctx, func(tx *reform.TX) error {
+		if stepName == pbmCreateUserStep {
+			err := recordPbmItems(tx, e.op, params, models.OmOwnedPlanned, pbmUserItems(params))
+			if err != nil {
+				return err
+			}
+		}
+		return recordUserStepTarget(tx, stepID, encoded)
+	})
+	if err != nil {
+		return pbmStepRef{}, err
+	}
+	return ref, nil
+}
+
+// recordUserStepTarget stores a user step's first target as its result, once.
+func recordUserStepTarget(tx *reform.TX, stepID string, encoded []byte) error {
+	_, err := tx.Exec("UPDATE om_operation_steps SET result = $1 WHERE id = $2 AND result IS NULL", encoded, stepID)
+	if err != nil {
+		return fmt.Errorf("failed to record the user step's target: %w", err)
+	}
+	return nil
+}
+
+// runUserStep creates or drops the agent's user on the primary, advancing through the members until one is it.
+func (e *pbmStepExecutor) runUserStep(ctx context.Context, stepName, idempotencyKey string, params pbmParams, ref pbmStepRef) (StepResultKind, []byte, error) {
+	if ref.RunID == "" {
+		return e.dispatchUser(ctx, stepName, idempotencyKey, params, ref)
+	}
+	run, err := e.dbops.getRun(ctx, ref.RunID)
+	if err != nil {
+		return "", nil, withoutSecrets(err)
+	}
+	if run.Status == dbopsRunRunning {
+		return pbmStepResult(StepResultTimedOut, ref)
+	}
+	kind := ""
+	if run.ResultKind != nil {
+		kind = *run.ResultKind
+	}
+	switch kind {
+	case dbopsResultOK:
+		err = e.inTransaction(ctx, func(tx *reform.TX) error {
+			if stepName == pbmCreateUserStep {
+				return markPbmItemsPresent(tx, params, pbmUserItems(params))
+			}
+			// The drop is an uninstall's last change on the cluster, so the secret and the owner settle with it
+			// and an uninstall abandoned in a later step leaves the cluster ready for an install.
+			err := removePbmItems(tx, e.op, params.ClusterID, "", true)
+			if err != nil {
+				return err
+			}
+			err = deletePbmSecrets(tx, params.ClusterID)
+			if err != nil {
+				return err
+			}
+			return setBackupOwner(tx, params.ClusterID, "", e.op.ID)
+		})
+		if err != nil {
+			return "", nil, err
+		}
+		return pbmStepResult(StepResultOk, ref)
+	case dbopsResultBlocked:
+		return endUserStep(StepResultBlocked, run, ref)
+	case dbopsResultTimedOut:
+		if ref.Tried+1 >= len(params.Members) {
+			return endUserStep(StepResultFailed, run, ref)
+		}
+		next := pbmStepRef{MemberIndex: (ref.MemberIndex + 1) % len(params.Members), Tried: ref.Tried + 1}
+		return e.dispatchUser(ctx, stepName, idempotencyKey, params, next)
+	case dbopsResultUnknown:
+		next := pbmStepRef{MemberIndex: ref.MemberIndex, Tried: ref.Tried, Dispatch: ref.Dispatch + 1}
+		return e.dispatchUser(ctx, stepName, idempotencyKey, params, next)
+	default:
+		return endUserStep(StepResultFailed, run, ref)
+	}
+}
+
+// endUserStep ends a user step that did not succeed with the reason its run reported.
+func endUserStep(kind StepResultKind, run *extensionsDbopsRun, ref pbmStepRef) (StepResultKind, []byte, error) {
+	ref.Reason = reasonCode(run.ResultReason)
+	return pbmStepResult(kind, ref)
+}
+
+// primaryIndex returns the member the exporter metrics report as primary, else the first, so the user steps
+// start at the primary and walk the others only when the metrics are stale.
+func (e *pbmStepExecutor) primaryIndex(ctx context.Context, params pbmParams) int {
+	if e.metrics == nil {
+		return 0
+	}
+	serviceIDs := make([]string, 0, len(params.Members))
+	for _, member := range params.Members {
+		serviceIDs = append(serviceIDs, member.ServiceID)
+	}
+	facts, err := e.metrics.ServiceMetricsFacts(ctx, serviceIDs)
+	if err != nil {
+		e.l.WithField("operation_id", e.op.ID).WithError(err).Warn("failed to read the members' states; trying them in order")
+		return 0
+	}
+	for i, member := range params.Members {
+		state, _ := facts[member.ServiceID][fieldState].(string)
+		if state == memberStatePrimary {
+			return i
+		}
+	}
+	return 0
+}
+
+// dispatchUser triggers the user step against the member the reference indexes, authenticated as the automation user.
+func (e *pbmStepExecutor) dispatchUser(
+	ctx context.Context, stepName, idempotencyKey string, params pbmParams, ref pbmStepRef,
+) (StepResultKind, []byte, error) {
+	index, dispatch := ref.MemberIndex, ref.Dispatch
+	if index >= len(params.Members) {
+		return "", nil, fmt.Errorf("%s %s: no member to run %s on", e.op.Kind, e.op.ID, stepName)
+	}
+	automationPassword, err := e.automationPassword(params)
+	if err != nil {
+		return "", nil, err
+	}
+	member := params.Members[index]
+	key := dbopsIdempotencyKey(idempotencyKey, index, dispatch)
+	port := uint32(memberServicePort(e.db.Querier, e.l, &member.ServiceID))
+	var run *extensionsDbopsRun
+	if stepName == pbmCreateUserStep {
+		password, secretErr := e.pbmUserPassword(params)
+		if secretErr != nil {
+			return "", nil, secretErr
+		}
+		run, err = e.dbops.triggerServiceUserRun(ctx, extensionsServiceUserRunRequest{
+			IdempotencyKey: key, ReplicaSetName: params.ReplicaSetName, TargetHost: member.Host, Port: port,
+			AutomationUsername: params.AutomationUsername, AutomationPassword: automationPassword,
+			Username: pbmUsername, Password: password, Roles: pbmUserRoles, CustomRoles: []string{pbmCustomRole},
+		})
+		err = withoutSecrets(err, automationPassword, password)
+	} else {
+		run, err = e.dbops.triggerServiceUserDropRun(ctx, extensionsServiceUserDropRunRequest{
+			IdempotencyKey: key, ReplicaSetName: params.ReplicaSetName, TargetHost: member.Host, Port: port,
+			AutomationUsername: params.AutomationUsername, AutomationPassword: automationPassword,
+			Username: pbmUsername, CustomRoles: []string{pbmCustomRole},
+		})
+		err = withoutSecrets(err, automationPassword)
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	ref.RunID = run.ID
+	return pbmStepResult(StepResultTimedOut, ref)
+}
+
+// runMemberStep installs or removes the agent on one member's host, recording the items it puts there.
+func (e *pbmStepExecutor) runMemberStep(
+	ctx context.Context, stepName, idempotencyKey string, epoch int64, params pbmParams, member pbmMember, ref pbmStepRef,
+) (StepResultKind, []byte, error) {
+	install := stepName == pbmInstallStep
+	var secret string
+	var err error
+	if install {
+		secret, err = e.pbmUserPassword(params)
+	} else {
+		secret, err = e.scrubPassword(params)
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	if ref.SubmissionID != "" {
+		result, encoded, finished, err := e.observe(ctx, ref, secret)
+		if err != nil || result != StepResultOk {
+			return result, encoded, err
+		}
+		err = e.inTransaction(ctx, func(tx *reform.TX) error {
+			if !install {
+				return removePbmItems(tx, e.op, params.ClusterID, member.MemberID, false)
+			}
+			err := markPbmItemsPresent(tx, params, pbmMemberItems(member.MemberID))
+			if err != nil || finished == nil {
+				return err
+			}
+			return recordPbmConnectionFile(tx, e.op, params, member.MemberID, *finished)
+		})
+		if err != nil {
+			return "", nil, err
+		}
+		return result, encoded, nil
+	}
+	req := extensionsPbmHostStepRequest{
+		StepKind: pbmHostStepUninstall,
+		Params:   extensionsPbmHostStepParams{OS: member.OS},
+	}
+	if install && ref.Refused == 0 {
+		err = e.inTransaction(ctx, func(tx *reform.TX) error {
+			return recordPbmItems(tx, e.op, params, models.OmOwnedPlanned, pbmMemberItems(member.MemberID))
+		})
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	if install {
+		req.StepKind = pbmHostStepInstall
+		req.Params.PbmVersion = params.PbmVersion
+		req.Params.MongodPort = memberServicePort(e.db.Querier, e.l, &member.ServiceID)
+		req.Secret = &secret
+	}
+	return e.submit(ctx, req, idempotencyKey, epoch, member, ref, 1, secret)
+}
+
+// runVerifyStep reads the agents' heartbeats through one member at a time, a secondary first, and succeeds once
+// every installed agent is up at the installed version, reading again up to a cap while they come up.
+func (e *pbmStepExecutor) runVerifyStep(
+	ctx context.Context, idempotencyKey string, epoch int64, params pbmParams, ref pbmStepRef,
+) (StepResultKind, []byte, error) {
+	members := make([]pbmMember, 0, len(params.Members))
+	for _, member := range params.Members {
+		if member.HostStep {
+			members = append(members, member)
+		}
+	}
+	if len(members) == 0 {
+		return StepResultOk, nil, nil
+	}
+	secret, err := e.scrubPassword(params)
+	if err != nil {
+		return "", nil, err
+	}
+	if ref.SubmissionID != "" {
+		result, encoded, finished, err := e.observe(ctx, ref, secret)
+		if err != nil || result == StepResultTimedOut || result == StepResultBlocked {
+			return result, encoded, err
+		}
+		why := verifyNotReady(result, encoded, finished, params, len(members), e.oldestAgentDocument())
+		if why.Reason == "" {
+			return result, encoded, nil
+		}
+		if ref.Reads+1 >= pbmVerifyMaxReads {
+			why.SubmissionID, why.Dispatch, why.Reads = ref.SubmissionID, ref.Dispatch, ref.Reads
+			return pbmStepResult(StepResultFailed, why)
+		}
+		ref = pbmStepRef{Dispatch: ref.Dispatch + 1, Reads: ref.Reads + 1}
+	}
+	targets, err := e.verifyTargets(params, members)
+	if err != nil {
+		return "", nil, err
+	}
+	target := targets[ref.Dispatch%len(targets)]
+	req := extensionsPbmHostStepRequest{StepKind: pbmHostStepAgents, Params: extensionsPbmHostStepParams{OS: target.OS}}
+	return e.submit(ctx, req, fmt.Sprintf("%s/%d", idempotencyKey, ref.Dispatch), epoch, target, ref, len(targets), secret)
+}
+
+// oldestAgentDocument returns the heartbeat age, in seconds, past which an agent document predates the operation,
+// with the heartbeat limit as slack for the clocks.
+func (e *pbmStepExecutor) oldestAgentDocument() float64 {
+	if e.op.StartedAt == nil {
+		return math.MaxFloat64
+	}
+	return time.Since(*e.op.StartedAt).Seconds() + pbmAgentMaxHeartbeatAge
+}
+
+// verifyTargets orders the members agent reads rotate over with the primary the user step reached last, so a
+// read prefers a secondary.
+func (e *pbmStepExecutor) verifyTargets(params pbmParams, members []pbmMember) ([]pbmMember, error) {
+	var result []byte
+	err := e.db.QueryRow(
+		"SELECT result FROM om_operation_steps WHERE operation_id = $1 AND step = $2 AND status = $3 ORDER BY attempt DESC LIMIT 1",
+		e.op.ID, pbmCreateUserStep, models.OmStepSucceeded).Scan(&result)
+	if errors.Is(err, sql.ErrNoRows) {
+		return members, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: failed to read the user step: %w", e.op.Kind, e.op.ID, err)
+	}
+	if len(result) == 0 {
+		return members, nil
+	}
+	var userRef pbmStepRef
+	err = json.Unmarshal(result, &userRef)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: failed to read the user step's reference: %w", e.op.Kind, e.op.ID, err)
+	}
+	if userRef.MemberIndex >= len(params.Members) {
+		return members, nil
+	}
+	primary := params.Members[userRef.MemberIndex].MemberID
+	ordered := make([]pbmMember, 0, len(members))
+	for _, member := range members {
+		if member.MemberID != primary {
+			ordered = append(ordered, member)
+		}
+	}
+	for _, member := range members {
+		if member.MemberID == primary {
+			ordered = append(ordered, member)
+		}
+	}
+	return ordered, nil
+}
+
+// verifyNotReady returns why a finished agents read does not pass verify, with no reason when it does.
+func verifyNotReady(
+	result StepResultKind, encoded []byte, finished *pbmHostStepResult, params pbmParams, expected int, oldest float64,
+) pbmStepRef {
+	if result != StepResultOk {
+		var failed pbmStepRef
+		_ = json.Unmarshal(encoded, &failed)
+		if failed.Reason == "" {
+			return pbmStepRef{Reason: pbmReasonAgentsNotReady}
+		}
+		return pbmStepRef{Reason: failed.Reason}
+	}
+	var agents []pbmAgent
+	if finished != nil {
+		agents = finished.Agents
+	}
+	return agentsNotReady(agents, params.ReplicaSetName, expected, params.PbmVersion, oldest)
+}
+
+// agentsNotReady returns why the replica set's agents fall short of expected or are not all up at the version, or
+// no reason when they pass, reading only documents no older than oldest seconds.
+func agentsNotReady(agents []pbmAgent, replicaSet string, expected int, version string, oldest float64) pbmStepRef {
+	counted := 0
+	for _, agent := range agents {
+		// A document older than the operation is a former agent's: pbm.uninstall leaves one per agent.
+		if agent.ReplicaSet != replicaSet || agent.HeartbeatAge > oldest {
+			continue
+		}
+		counted++
+		reason := ""
+		switch {
+		case agent.HeartbeatAge > pbmAgentMaxHeartbeatAge:
+			reason = pbmReasonAgentStale
+		case !agent.PbmsOK || !agent.NodesOK:
+			reason = pbmReasonAgentUnconnected
+		case agent.Version != version:
+			reason = pbmReasonAgentVersion
+		}
+		if reason != "" {
+			return pbmStepRef{Reason: reason, Agent: agentNode(agent.Node)}
+		}
+	}
+	if counted < expected {
+		return pbmStepRef{Reason: pbmReasonAgentsMissing, Reported: counted, Expected: expected}
+	}
+	return pbmStepRef{}
+}
+
+// agentNode returns the host:port an agent document names when it has that form, else empty.
+func agentNode(node string) string {
+	if !pbmAgentNode.MatchString(node) {
+		return ""
+	}
+	return node
+}
+
+// submit sends a host step for the member with its measured elevation and keeps the submission as the step reference.
+func (e *pbmStepExecutor) submit(
+	ctx context.Context, req extensionsPbmHostStepRequest, idempotencyKey string, epoch int64, member pbmMember, ref pbmStepRef,
+	targets int, secret string,
+) (StepResultKind, []byte, error) {
+	measured, err := e.measuredElevation(ctx, member.MemberID)
+	if err != nil {
+		return "", nil, err
+	}
+	req.RunID = e.op.ID
+	req.Kind = e.op.Kind
+	req.CatalogueVersion = e.op.KindVersion
+	req.IdempotencyKey = idempotencyKey
+	req.Epoch = epoch
+	req.NodeID = member.NodeID
+	req.Target = member.ExecutorHost
+	req.Measured = measured
+	resp, err := e.backup.dispatchHostStep(ctx, req)
+	if err != nil {
+		return "", nil, withoutSecrets(err, secret)
+	}
+	if resp.Refusal != nil && resp.Refusal.Reason == hostStepRefusalTargetUnavailable {
+		return refusedTarget(ref, targets, req.StepKind == pbmHostStepAgents, time.Now().UTC())
+	}
+	if resp.Refusal != nil {
+		ref.Reason = reasonCode(&resp.Refusal.Reason)
+		return pbmStepResult(refusalResult(resp.Refusal.Kind), ref)
+	}
+	if resp.SubmissionID != nil {
+		ref.SubmissionID = *resp.SubmissionID
+	}
+	ref.Refused, ref.RefusedAt, ref.LastRefusal, ref.Reason = 0, nil, nil, ""
+	return pbmStepResult(StepResultTimedOut, ref)
+}
+
+// refusedTarget re-probes a step om_backup refused for a pmm-agent that is not connected, moving a read on to its
+// next target, and blocks it once each target refused and the refusals have lasted pbmRefusalWindow without a gap.
+func refusedTarget(ref pbmStepRef, targets int, anyMember bool, now time.Time) (StepResultKind, []byte, error) {
+	if ref.LastRefusal == nil || now.Sub(*ref.LastRefusal) > pbmRefusalGap {
+		ref.Refused, ref.RefusedAt = 0, &now
+	}
+	ref.Refused++
+	ref.LastRefusal = &now
+	ref.Reason = hostStepRefusalTargetUnavailable
+	if ref.Refused >= targets && now.Sub(*ref.RefusedAt) >= pbmRefusalWindow {
+		if anyMember {
+			ref.Reason = pbmReasonNoAgentConnected
+		}
+		return pbmStepResult(StepResultBlocked, ref)
+	}
+	if targets > 1 {
+		ref.Dispatch++
+	}
+	return pbmStepResult(StepResultTimedOut, ref)
+}
+
+// observe reads a submission's outcome and maps it: ok succeeds, blocked blocks, in-flight re-probes, and failed
+// or gone fails; it also returns the step's finished result, when om_backup sent one.
+func (e *pbmStepExecutor) observe(ctx context.Context, ref pbmStepRef, secret string) (StepResultKind, []byte, *pbmHostStepResult, error) {
+	obs, err := e.backup.observeHostStep(ctx, ref.SubmissionID)
+	if err != nil {
+		return "", nil, nil, withoutSecrets(err, secret)
+	}
+	ref.Reason = reasonCode(obs.Reason)
+	result := StepResultFailed
+	switch obs.Status {
+	case hostStepObserveOk:
+		result = StepResultOk
+	case hostStepObserveBlocked:
+		result = StepResultBlocked
+	case hostStepObserveInFlight:
+		result = StepResultTimedOut
+	case hostStepObserveGone:
+		if ref.Reason == "" {
+			ref.Reason = pbmReasonStepLost
+		}
+	}
+	kind, encoded, err := pbmStepResult(result, ref)
+	return kind, encoded, obs.Result, err
+}
+
+// pbmStepResult pairs a typed result with the dispatch reference stored on the step.
+func pbmStepResult(kind StepResultKind, ref pbmStepRef) (StepResultKind, []byte, error) {
+	encoded, err := json.Marshal(ref)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to encode the step reference: %w", err)
+	}
+	return kind, encoded, nil
+}
+
+// dispatchStep reads this dispatch's step row, which holds the leader epoch and the reference a prior probe stored.
+func (e *pbmStepExecutor) dispatchStep(idempotencyKey string) (*models.OmOperationStep, error) {
+	row, err := e.db.SelectOneFrom(models.OmOperationStepTable, "WHERE idempotency_key = $1", idempotencyKey)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: failed to read the dispatch step: %w", e.op.Kind, e.op.ID, err)
+	}
+	return row.(*models.OmOperationStep), nil //nolint:forcetypeassert
+}
+
+// automationPassword returns the automation user's password, which every user step authenticates with.
+func (e *pbmStepExecutor) automationPassword(params pbmParams) (string, error) {
+	return e.secretPayload(params.AutomationSecretID)
+}
+
+// pbmUserPassword returns the agent user's password, which the create-user step sets and the install step writes
+// into the connection file.
+func (e *pbmStepExecutor) pbmUserPassword(params pbmParams) (string, error) {
+	return e.secretPayload(params.PbmSecretID)
+}
+
+// scrubPassword returns the agent user's password to scrub from what a step returns, or empty once it is gone.
+func (e *pbmStepExecutor) scrubPassword(params pbmParams) (string, error) {
+	if params.PbmSecretID == "" {
+		return "", nil
+	}
+	password, err := e.secretPayload(params.PbmSecretID)
+	if errors.Is(err, models.ErrNotFound) {
+		return "", nil
+	}
+	return password, err
+}
+
+// secretPayload returns a cluster secret the plan names, decrypted on read.
+func (e *pbmStepExecutor) secretPayload(secretID string) (string, error) {
+	if secretID == "" {
+		return "", fmt.Errorf("%s %s: a secret the plan needs is not set", e.op.Kind, e.op.ID)
+	}
+	secret, err := models.FindOmSecretByID(e.db.Querier, secretID)
+	if err != nil {
+		return "", fmt.Errorf("%s %s: failed to read a secret the plan needs: %w", e.op.Kind, e.op.ID, err)
+	}
+	return string(secret.Payload), nil
+}
+
+// measuredElevation reads the member's current elevation from the operation's readiness scan, or none when no
+// fact is present, so om_backup's privilege gate refuses rather than assumes root.
+func (e *pbmStepExecutor) measuredElevation(ctx context.Context, memberID string) (string, error) {
+	facts, _, err := e.reader.Observation(ctx, subjectKindMember, memberID, e.op.Kind+"_check")
+	if err != nil {
+		return "", fmt.Errorf("%s %s: failed to read the elevation of member %s: %w", e.op.Kind, e.op.ID, memberID, err)
+	}
+	elevation, ok := facts[factAgentElevation].(string)
+	if !ok || elevation == "" {
+		return elevationNone, nil
+	}
+	return elevation, nil
+}
+
+// inTransaction runs fn in its own transaction, for the item writes around a dispatch.
+func (e *pbmStepExecutor) inTransaction(ctx context.Context, fn func(tx *reform.TX) error) error {
+	return e.db.InTransactionContext(ctx, nil, fn)
+}
+
+// pbmMemberByID finds a sealed member by its member id.
+func pbmMemberByID(params pbmParams, memberID string) (pbmMember, bool) {
+	for _, member := range params.Members {
+		if member.MemberID == memberID {
+			return member, true
+		}
+	}
+	return pbmMember{}, false
+}
+
+// connectionStringCredentials matches the user and password part of a MongoDB connection string.
+var connectionStringCredentials = regexp.MustCompile(`(?i)(mongodb(?:\+srv)?://)[^@/\s]*@`)
+
+// truncatedConnectionString matches a connection string the text ends in before its user part closes.
+var truncatedConnectionString = regexp.MustCompile(`(?i)(mongodb(?:\+srv)?://)[^@/\s]*$`)
+
+// scrubSecrets removes the given secrets and any connection-string credentials from text a host step returned.
+func scrubSecrets(text string, secrets ...string) string {
+	for _, secret := range secrets {
+		if secret != "" {
+			text = strings.ReplaceAll(text, secret, "[redacted]")
+		}
+	}
+	text = connectionStringCredentials.ReplaceAllString(text, "${1}[redacted]@")
+	return truncatedConnectionString.ReplaceAllString(text, "${1}[redacted]")
+}
+
+// withoutSecrets returns err with the secrets scrubbed from its message, keeping its gRPC code.
+func withoutSecrets(err error, secrets ...string) error {
+	if err == nil {
+		return nil
+	}
+	st := status.Convert(err)
+	return status.Error(st.Code(), scrubSecrets(st.Message(), secrets...))
+}

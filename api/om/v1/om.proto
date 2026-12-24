@@ -1109,6 +1109,32 @@ message TriggerElevationFixResponse {
   string operation_id = 1;
 }
 
+// InstallPbmRequest asks to install Percona Backup for MongoDB on one managed cluster.
+message InstallPbmRequest {
+  // The managed replica-set cluster to install Percona Backup for MongoDB on.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // The Percona Backup for MongoDB release to install, as "2.17.0"; unset installs the release PMM ships.
+  optional string pbm_version = 2 [(validate.rules).string.pattern = "^[0-9]+\\.[0-9]+\\.[0-9]+$"];
+}
+
+// InstallPbmResponse acknowledges a checking install operation.
+message InstallPbmResponse {
+  // The install operation's id; poll GetOperation for its progress.
+  string operation_id = 1;
+}
+
+// UninstallPbmRequest asks to remove the Percona Backup for MongoDB PMM installed on one managed cluster.
+message UninstallPbmRequest {
+  // The managed cluster to remove the Percona Backup for MongoDB that PMM installed from.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// UninstallPbmResponse acknowledges a checking uninstall operation.
+message UninstallPbmResponse {
+  // The uninstall operation's id; poll GetOperation and confirm it once it awaits confirmation.
+  string operation_id = 1;
+}
+
 // ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
 // the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
 message ConfirmUninstallLivePlanRequest {
@@ -1307,6 +1333,10 @@ message PbmSummary {
   bool stale = 12;
   // Each data-bearing member's backup-agent host facts, so a missing agent shows even when the read ran elsewhere.
   repeated PbmMemberHost members = 13;
+  // Whether PMM has backup-agent items on this cluster.
+  bool installed_by_operations = 14;
+  // The cluster's backup owner, empty when none is recorded.
+  string backup_owner = 15;
 }
 
 // PbmAgent is one backup agent the cluster read saw, by the member it runs on.
@@ -1373,6 +1403,8 @@ message PbmMemberHost {
   optional bool uri_names_database = 10;
   // Whether this member's host facts were seen in the latest scan.
   bool seen = 11;
+  // How the connection file PMM wrote protects the agent's password.
+  optional string connection_form = 12;
 }
 
 // ListClusterPbmSummariesRequest is the request for ListClusterPbmSummaries.
@@ -1745,6 +1777,10 @@ message Operation {
   // The om_bootstrap run an install operation created to carry out the install, once it
   // has one; unset while an install is still checking, and for kinds that run no bootstrap.
   optional string bootstrap_run_id = 20;
+  // Why a failed backup-agent operation failed, from the step it failed in.
+  optional string error_detail = 21;
+  // The host of the member the failed step ran on.
+  optional string error_member_host = 22;
 }
 
 // ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.
@@ -2368,6 +2404,30 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Fix a managed cluster's agent elevation"
       description: "Records a checking fix-elevation operation that verifies each target member's pmm-agent can become root and blocks with the elevation reason when one cannot."
+    };
+  }
+
+  // InstallPbm installs Percona Backup for MongoDB on a managed replica set's data-bearing members.
+  rpc InstallPbm(InstallPbmRequest) returns (InstallPbmResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:installPbm"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Install Percona Backup for MongoDB"
+      description: "Records a checking operation that installs and starts the backup agent on each data-bearing member, or returns the open one."
+    };
+  }
+
+  // UninstallPbm removes the Percona Backup for MongoDB that PMM installed on a managed cluster.
+  rpc UninstallPbm(UninstallPbmRequest) returns (UninstallPbmResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:uninstallPbm"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Uninstall Percona Backup for MongoDB"
+      description: "Records a checking operation that, once confirmed, removes the backup agent PMM installed and its user, or returns the open one."
     };
   }
 }

@@ -20,6 +20,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -40,7 +41,7 @@ func (s *Service) ListOperations(_ context.Context, req *omv1.ListOperationsRequ
 	}
 	out := make([]*omv1.Operation, len(ops))
 	for i := range ops {
-		out[i] = operationToProto(s.db.Querier, ops[i])
+		out[i] = operationToProto(s.db.Querier, s.l, ops[i])
 	}
 	return &omv1.ListOperationsResponse{Operations: out}, nil
 }
@@ -55,7 +56,7 @@ func (s *Service) GetOperation(_ context.Context, req *omv1.GetOperationRequest)
 	for i := range steps {
 		out[i] = operationStepToProto(steps[i])
 	}
-	return &omv1.GetOperationResponse{Operation: operationToProto(s.db.Querier, op), Steps: out}, nil
+	return &omv1.GetOperationResponse{Operation: operationToProto(s.db.Querier, s.l, op), Steps: out}, nil
 }
 
 // ConfirmOperation releases an operation awaiting confirmation to run, fencing on the reviewed version.
@@ -85,6 +86,9 @@ func (s *Service) ConfirmOperation(ctx context.Context, req *omv1.ConfirmOperati
 	}
 	outcome, err := startGate(ctx, s.db, op, models.OmOperationAwaitingConfirmation, req.GetVersion(), guard, kind, lockSubjects(kind.LockSet(op)), recheck)
 	if err != nil {
+		if _, ok := status.FromError(err); ok {
+			return nil, err
+		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if outcome != StartedRunning {
@@ -179,7 +183,7 @@ func (s *Service) reloadOperation(operationID string) (*omv1.Operation, error) {
 	if err != nil {
 		return nil, operationReadError(err)
 	}
-	return operationToProto(s.db.Querier, op), nil
+	return operationToProto(s.db.Querier, s.l, op), nil
 }
 
 // kindFor resolves an operation's registered kind, refusing one no feature has registered.
@@ -232,7 +236,8 @@ func confirmOutcomeError(outcome StartOutcome) error {
 }
 
 // operationToProto maps an operation row to its wire form; secret-bearing params and report are withheld.
-func operationToProto(q *reform.Querier, op *models.OmOperation) *omv1.Operation {
+func operationToProto(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) *omv1.Operation {
+	errorDetail, errorMemberHost := pbmFailure(q, l, op)
 	return &omv1.Operation{
 		Id:                op.ID,
 		Kind:              op.Kind,
@@ -254,6 +259,8 @@ func operationToProto(q *reform.Querier, op *models.OmOperation) *omv1.Operation
 		DeadlineAt:        optTimestamp(op.DeadlineAt),
 		ResidualHosts:     residualHostsToProto(op),
 		BootstrapRunId:    bootstrapRunIDToProto(q, op),
+		ErrorDetail:       errorDetail,
+		ErrorMemberHost:   errorMemberHost,
 	}
 }
 

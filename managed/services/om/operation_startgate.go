@@ -20,6 +20,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"gopkg.in/reform.v1"
 
@@ -165,6 +166,15 @@ func enterRunning(tx *reform.TX, operationID string) error {
 		operationID)
 	if err != nil {
 		return fmt.Errorf("failed to enter running: %w", err)
+	}
+	return nil
+}
+
+// restartDeadline gives an operation its whole deadline again, for a kind whose trigger stamped it before a confirm.
+func restartDeadline(tx *reform.TX, operationID string, deadline time.Duration) error {
+	_, err := tx.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2", deadlineFromNow(deadline), operationID)
+	if err != nil {
+		return fmt.Errorf("failed to restart the deadline of operation %s: %w", operationID, err)
 	}
 	return nil
 }

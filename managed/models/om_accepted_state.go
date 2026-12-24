@@ -107,7 +107,7 @@ type AcceptedMember struct {
 	LogPath        string            `json:"log_path,omitempty"`
 }
 
-// AcceptedBackup is the cluster-wide backup ownership (D13): "operations", or unset.
+// AcceptedBackup is the cluster-wide backup ownership (D13): "operations", "external" once a release hands it over, or unset.
 type AcceptedBackup struct {
 	Owner string `json:"owner,omitempty"`
 }

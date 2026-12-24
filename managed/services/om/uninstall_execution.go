@@ -102,21 +102,22 @@ type extensionsHostStepRequest struct {
 	Measured         string                   `json:"measured"`
 }
 
-// extensionsHostStepResponse is om_bootstrap's 202 reply, with exactly one field set: a submission to
-// observe, or a terminal refusal the privilege gate returned before submitting anything.
+// extensionsHostStepResponse is a host-step route's reply: a submission to observe, or a refusal before anything was
+// submitted.
 type extensionsHostStepResponse struct {
 	SubmissionID *string          `json:"submission_id"`
 	Refusal      *hostStepRefusal `json:"refusal"`
 }
 
-// hostStepRefusal is the terminal result the host-step route returns when its privilege gate refuses the
-// step before submitting it.
+// hostStepRefusal is the terminal result a host-step route returns when it refuses the step before submitting
+// it, with om_backup's reason for the refusal.
 type hostStepRefusal struct {
 	Kind   string `json:"kind"`
 	Detail string `json:"detail,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
-// Host-step observe statuses om_bootstrap reports for a submission; in-flight re-probes and gone is a
+// Host-step observe statuses a host-step route reports for a submission; in-flight re-probes and gone is a
 // submission the executor no longer knows about.
 const (
 	hostStepObserveOk       = "ok"
@@ -126,7 +127,7 @@ const (
 	hostStepObserveGone     = "gone"
 )
 
-// extensionsHostStepObservation is om_bootstrap's reconciled outcome for a submitted host step, read by
+// extensionsHostStepObservation is a host-step route's reconciled outcome for a submitted host step, read by
 // re-probing the submission the dispatch returned.
 type extensionsHostStepObservation struct {
 	Status        string  `json:"status"`

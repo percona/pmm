@@ -48,7 +48,8 @@ reg.Register(om.OperationKind{
 ```
 
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
-with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`.
+with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
+`pbm.install`, `pbm.uninstall`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -64,7 +65,9 @@ plugs its real implementations in without touching the loop; tests use fakes:
 | `ScanRequester.RequestScan(opID, profile, key)` | a scan request for a stale or over-age report | E0-T4 |
 
 A feature kind never calls these directly. It declares the facts (in its `CheckSet`) and
-the steps (in `Steps`); the provider the running server wires in produces the values.
+the steps (in `Steps`); the provider the running server wires in produces the values. A
+step whose effect is a fresh reading may still request a scan through a dependency of its
+own executor, as the backup-agent kinds' `refresh_backup_state` step does.
 
 ## Check sets and stale reports
 
@@ -84,6 +87,12 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
   records it in tests. This ticket writes no scan row.
 
 The first real check set, install readiness, is E0-S1.
+
+A kind may record its operation with `rescan_requested_at` set, as the backup-agent kinds
+(`pbm.install`, `pbm.uninstall`) do: the driver then judges the check only on a reading
+collected after that time, so a new operation never passes or fails on facts an earlier
+check read, and each fact's `MaxAge` at Confirm counts from that reading. A repeated
+trigger that returns the open operation leaves it as it stands, with no new request.
 
 ## The start gate
 
@@ -129,6 +138,7 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `import` | preallocated **member** rows (the sealed plan carries the cluster and member UUIDs) |
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
+| `pbm.install` / `pbm.uninstall` | the cluster's **`pbm_op`** resource only: they change the backup agent, not MongoDB |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
 `rolled_back`, `abandoned`, and on `failed` **when the kind does not resume**. A resumable
@@ -170,7 +180,12 @@ patching the driver. Each **must be idempotent** (recovery re-runs transactions)
 - **`OnEnterRunning`** runs inside the enter-running (start-gate) transaction, after the
   locks are taken, before any step. A create-kind writes its cluster/replica-set/member
   rows, the initial `pending` secrets and `planned` owned items here. The hook does **not**
-  acquire locks (the gate already did).
+  acquire locks (the gate already did). A hook that refuses the start returns a gRPC
+  `status` error: the transaction rolls back, and a confirm answers with that error.
+  Release and uninstall refuse here while backup-agent work is open on the cluster, and
+  uninstall also while PMM's backup-agent items are live on a managed cluster. Release,
+  uninstall and `pbm.uninstall` restart their deadline here, since a confirm can come long
+  after the trigger stamped it.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
   administrator-secret expiry cancel), `rolled_back`, `abandoned`, and a **non-resumable**
@@ -241,7 +256,11 @@ The secret value and any plain (unkeyed) hash of it appear in none of `params`, 
 `report_digest`, a step `result`, `error_code` / `error_fields`, `om_attention` detail or
 evidence, or any history API response. Convert a host/Extensions error to a stable code plus
 allowlisted structured fields at ingress, and apply the same at every sink, in logs and in
-telemetry. `GetOperation`'s report is **redacted for viewers** (admin sees detail).
+telemetry. `GetOperation`'s report is **redacted for viewers** (admin sees detail). An
+operation's `error_detail` is pmm-managed's own text for the code its failed step stored,
+or for the refresh step a backup-agent operation timed out in, naming at most a backup
+agent's host:port or agent counts, and no text from PMM Extensions reaches it; the
+member's host is its own field, `error_member_host`.
 
 ## Step guards (measured, from E0-SP1)
 

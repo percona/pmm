@@ -79,11 +79,6 @@ func (s *ScanScheduler) writeAcceptedState(ctx context.Context, clusterID, opera
 	if !ready {
 		return
 	}
-	document, err := models.MarshalAcceptedState(state)
-	if err != nil {
-		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to encode the accepted state")
-		return
-	}
 
 	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		var current *int32
@@ -93,6 +88,17 @@ func (s *ScanScheduler) writeAcceptedState(ctx context.Context, clusterID, opera
 		}
 		if current != nil {
 			return nil
+		}
+		owned, ownedErr := pbmInstallSucceeded(tx.Querier, clusterID)
+		if ownedErr != nil {
+			return ownedErr
+		}
+		if owned {
+			state.Backup.Owner = backupOwnerOperations
+		}
+		document, encodeErr := models.MarshalAcceptedState(state)
+		if encodeErr != nil {
+			return encodeErr
 		}
 		_, appendErr := models.AppendClusterState(tx, clusterID, models.AcceptedStateSchemaVersion, document, operationID)
 		return appendErr

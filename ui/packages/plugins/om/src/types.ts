@@ -941,6 +941,10 @@ export interface OmOperation {
    * one. Unset while an install is still checking, and for kinds that run no bootstrap run.
    */
   bootstrap_run_id?: string | null;
+  /** Why a failed backup-agent operation failed, from the step it failed in. */
+  error_detail?: string | null;
+  /** The host of the member the failed step ran on. */
+  error_member_host?: string | null;
 }
 
 /** One dispatch within an operation, from `GET /v1/om/operations/{id}`. */
@@ -1032,6 +1036,22 @@ export interface OmTriggerElevationFixRequest {
 
 /** A checking fix-elevation operation, from `POST /v1/om/clusters/{id}:fixElevation`. */
 export interface OmTriggerElevationFixResponse {
+  operation_id: string;
+}
+
+/** What an Install PBM action sends, to `POST /v1/om/clusters/{id}:installPbm`; no version installs the release PMM ships. */
+export interface OmInstallPbmRequest {
+  cluster_id: string;
+  pbm_version?: string;
+}
+
+/** A checking backup-agent install, from `POST /v1/om/clusters/{id}:installPbm`. */
+export interface OmInstallPbmResponse {
+  operation_id: string;
+}
+
+/** A checking backup-agent uninstall, from `POST /v1/om/clusters/{id}:uninstallPbm`. */
+export interface OmUninstallPbmResponse {
   operation_id: string;
 }
 
@@ -1175,7 +1195,15 @@ export interface OmPbmMemberHost {
   uri_names_database?: boolean | null;
   /** Whether the member's backup host facts have been read at all. */
   seen: boolean;
+  /** How the connection file PMM wrote protects the agent's password; unset where PMM wrote none. */
+  connection_form?: OmPbmConnectionForm | null;
 }
+
+/** `encrypted` with systemd-creds; the others keep the password in a file root, or root and mongod, can read. */
+export type OmPbmConnectionForm =
+  | 'encrypted'
+  | 'load_credential'
+  | 'group_file';
 
 export interface OmPbmSummary {
   /** The managed cluster's id (`om_clusters.id`), joining to OmClusterRow.om_cluster_id. */
@@ -1193,6 +1221,10 @@ export interface OmPbmSummary {
   /** Whether the read is older than three read intervals. */
   stale: boolean;
   members?: OmPbmMemberHost[] | null;
+  /** Whether PMM has backup-agent items on the cluster. */
+  installed_by_operations?: boolean;
+  /** The cluster's backup owner, empty when none is recorded. */
+  backup_owner?: string;
 }
 
 export interface OmListClusterPbmSummariesResponse {

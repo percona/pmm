@@ -35209,10 +35209,26 @@
                               "description": "Whether this member's host facts were seen in the latest scan.",
                               "type": "boolean",
                               "x-order": 10
+                            },
+                            "connection_form": {
+                              "description": "How the connection file PMM wrote protects the agent's password.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 11
                             }
                           }
                         },
                         "x-order": 12
+                      },
+                      "installed_by_operations": {
+                        "description": "Whether PMM has backup-agent items on this cluster.",
+                        "type": "boolean",
+                        "x-order": 13
+                      },
+                      "backup_owner": {
+                        "description": "The cluster's backup owner, empty when none is recorded.",
+                        "type": "string",
+                        "x-order": 14
                       }
                     }
                   },
@@ -35288,6 +35304,89 @@
               "properties": {
                 "operation_id": {
                   "description": "The fix-elevation operation's id; poll GetOperation for its progress.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}:installPbm": {
+      "post": {
+        "description": "Records a checking operation that installs and starts the backup agent on each data-bearing member, or returns the open one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Install Percona Backup for MongoDB",
+        "operationId": "InstallPbm",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed replica-set cluster to install Percona Backup for MongoDB on.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "InstallPbmRequest asks to install Percona Backup for MongoDB on one managed cluster.",
+              "type": "object",
+              "properties": {
+                "pbm_version": {
+                  "description": "The Percona Backup for MongoDB release to install, as \"2.17.0\"; unset installs the release PMM ships.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "InstallPbmResponse acknowledges a checking install operation.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The install operation's id; poll GetOperation for its progress.",
                   "type": "string",
                   "x-order": 0
                 }
@@ -35438,6 +35537,81 @@
               "properties": {
                 "operation_id": {
                   "description": "The uninstall operation's id. Poll GetOperation for its progress.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}:uninstallPbm": {
+      "post": {
+        "description": "Records a checking operation that, once confirmed, removes the backup agent PMM installed and its user, or returns the open one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Uninstall Percona Backup for MongoDB",
+        "operationId": "UninstallPbm",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster to remove the Percona Backup for MongoDB that PMM installed from.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "UninstallPbmRequest asks to remove the Percona Backup for MongoDB PMM installed on one managed cluster.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "UninstallPbmResponse acknowledges a checking uninstall operation.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The uninstall operation's id; poll GetOperation and confirm it once it awaits confirmation.",
                   "type": "string",
                   "x-order": 0
                 }
@@ -39195,6 +39369,18 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 19
+                      },
+                      "error_detail": {
+                        "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 20
+                      },
+                      "error_member_host": {
+                        "description": "The host of the member the failed step ran on.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 21
                       }
                     }
                   },
@@ -39402,6 +39588,18 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 19
+                    },
+                    "error_detail": {
+                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 20
+                    },
+                    "error_member_host": {
+                      "description": "The host of the member the failed step ran on.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 21
                     }
                   },
                   "x-order": 0
@@ -40087,6 +40285,18 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 19
+                    },
+                    "error_detail": {
+                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 20
+                    },
+                    "error_member_host": {
+                      "description": "The host of the member the failed step ran on.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 21
                     }
                   },
                   "x-order": 0
@@ -40310,6 +40520,18 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 19
+                    },
+                    "error_detail": {
+                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 20
+                    },
+                    "error_member_host": {
+                      "description": "The host of the member the failed step ran on.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 21
                     }
                   },
                   "x-order": 0
@@ -40539,6 +40761,18 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 19
+                    },
+                    "error_detail": {
+                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 20
+                    },
+                    "error_member_host": {
+                      "description": "The host of the member the failed step ran on.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 21
                     }
                   },
                   "x-order": 0
@@ -40762,6 +40996,18 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 19
+                    },
+                    "error_detail": {
+                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 20
+                    },
+                    "error_member_host": {
+                      "description": "The host of the member the failed step ran on.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 21
                     }
                   },
                   "x-order": 0
@@ -40985,6 +41231,18 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 19
+                    },
+                    "error_detail": {
+                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 20
+                    },
+                    "error_member_host": {
+                      "description": "The host of the member the failed step ran on.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 21
                     }
                   },
                   "x-order": 0

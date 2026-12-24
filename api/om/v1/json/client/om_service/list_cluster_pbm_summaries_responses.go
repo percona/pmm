@@ -562,6 +562,12 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// Each data-bearing member's backup-agent host facts, so a missing agent shows even when the read ran elsewhere.
 	Members []*ListClusterPbmSummariesOKBodySummariesItems0MembersItems0 `json:"members"`
 
+	// Whether PMM has backup-agent items on this cluster.
+	InstalledByOperations bool `json:"installed_by_operations,omitempty"`
+
+	// The cluster's backup owner, empty when none is recorded.
+	BackupOwner string `json:"backup_owner,omitempty"`
+
 	// last backup
 	LastBackup *ListClusterPbmSummariesOKBodySummariesItems0LastBackup `json:"last_backup,omitempty"`
 
@@ -1064,6 +1070,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0MembersItems0 struct {
 
 	// Whether this member's host facts were seen in the latest scan.
 	Seen bool `json:"seen,omitempty"`
+
+	// How the connection file PMM wrote protects the agent's password.
+	ConnectionForm *string `json:"connection_form,omitempty"`
 }
 
 // Validate validates this list cluster pbm summaries OK body summaries items0 members items0

@@ -54,6 +54,15 @@ vi.mock('../src/pbmHooks', async (importOriginal) => {
   };
 });
 
+const { operations } = vi.hoisted(() => ({
+  operations: { current: [] as unknown[] },
+}));
+
+vi.mock('../src/operationHooks', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useOmOperations: () => ({ data: operations.current }),
+}));
+
 vi.mock('../src/topologyHooks', () => ({ useOmTopology }));
 vi.mock('../src/inventoryHooks', () => ({
   useOmInventoryServices,
@@ -154,6 +163,7 @@ describe('FleetClustersTab', () => {
   beforeEach(() => {
     pbmSummaries.current = [];
     pbmFailed.current = false;
+    operations.current = [];
     useOmTopology.mockReturnValue({
       data: mixedEstate(),
       isPending: false,
@@ -233,6 +243,60 @@ describe('FleetClustersTab', () => {
       within(rowFor('alpha')).getByTestId('om-pbm-state')
     ).toHaveTextContent('Configured');
     expect(within(rowFor('bravo')).queryByTestId('om-pbm-state')).toBeNull();
+  });
+
+  it('offers a managed cluster its backup action, and warns where the password cannot be encrypted at rest', () => {
+    useOmTopology.mockReturnValue({
+      data: topology([
+        {
+          env_name: 'production',
+          clusters: [
+            cluster({
+              name: 'alpha',
+              managed: true,
+              om_cluster_id: 'c-alpha',
+              services: [service({ service_name: 'alpha-1' })],
+            }),
+          ],
+        },
+      ]),
+      isPending: false,
+      isError: false,
+    });
+    pbmSummaries.current = [
+      {
+        cluster_id: 'c-alpha',
+        state: 'not_configured',
+        reason: '',
+        storage_type: '',
+        backup_count: 0,
+        stale: false,
+        installed_by_operations: true,
+        backup_owner: 'operations',
+        members: [
+          {
+            member_id: 'm-1',
+            host: 'alpha-1',
+            installed: true,
+            uri_on_command_line: false,
+            seen: true,
+            connection_form: 'group_file',
+          },
+        ],
+      },
+    ];
+    renderPage();
+
+    const row = clusterRows().find((r) =>
+      r.textContent?.includes('alpha')
+    ) as HTMLElement;
+    expect(within(row).getByTestId('om-pbm-at-rest-icon')).toBeInTheDocument();
+    fireEvent.click(
+      within(row).getByRole('button', { name: /Backup actions for/ })
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Uninstall PBM' })
+    ).toBeInTheDocument();
   });
 
   it('shows a managed cluster a pending backup state, not "not managed", before its summary loads', () => {
