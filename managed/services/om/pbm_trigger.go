@@ -157,7 +157,8 @@ func (s *Service) openPbmTrigger(ctx context.Context, clusterID, kind string) (s
 	return existing, nil
 }
 
-// triggerPbm returns the open operation of the kind for the cluster, or seals a new plan and records it checking.
+// triggerPbm returns the open operation of the kind for the cluster, or seals a new plan and records it checking on a
+// scan requested as it begins.
 func (s *Service) triggerPbm(
 	ctx context.Context, clusterID, kind string, seal func(tx *reform.TX, params *pbmParams) error,
 ) (string, error) {
@@ -197,19 +198,22 @@ func (s *Service) triggerPbm(
 			return status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
 		}
 		operationID = uuid.New().String()
+		now := models.Now()
 		err = tx.Insert(&models.OmOperation{
-			ID:             operationID,
-			Kind:           kind,
-			KindVersion:    1,
-			ClusterID:      &clusterID,
-			Status:         models.OmOperationChecking,
-			DeadlineAt:     deadlineFromNow(pbmDeadline),
-			Version:        1,
-			ParamsRevision: 1,
-			Trigger:        models.OmTriggerUser,
-			Principal:      []byte(`{"actor":"operator"}`),
-			Params:         encoded,
-			ErrorFields:    []byte("{}"),
+			ID:                operationID,
+			Kind:              kind,
+			KindVersion:       1,
+			ClusterID:         &clusterID,
+			Status:            models.OmOperationChecking,
+			DeadlineAt:        deadlineFromNow(pbmDeadline),
+			Version:           1,
+			ParamsRevision:    1,
+			Trigger:           models.OmTriggerUser,
+			Principal:         []byte(`{"actor":"operator"}`),
+			Params:            encoded,
+			ErrorFields:       []byte("{}"),
+			CreatedAt:         now,
+			RescanRequestedAt: new(now),
 		})
 		if err != nil {
 			return status.Errorf(codes.Internal, "failed to record the backup-agent operation: %s", err)

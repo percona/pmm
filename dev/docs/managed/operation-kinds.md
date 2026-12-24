@@ -88,6 +88,12 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
 
 The first real check set, install readiness, is E0-S1.
 
+A kind may record its operation with `rescan_requested_at` set, as the backup-agent kinds
+(`pbm.install`, `pbm.uninstall`) do: the driver then judges the check only on a reading
+collected after that time, so a new operation never passes or fails on facts an earlier
+check read, and each fact's `MaxAge` at Confirm counts from that reading. A repeated
+trigger that returns the open operation leaves it as it stands, with no new request.
+
 ## The start gate
 
 Every edge into `running` (from `checking`, `queued`, `awaiting_confirmation`) goes

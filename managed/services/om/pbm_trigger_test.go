@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -481,6 +482,62 @@ func TestUninstallPbmRefusesItemsItCannotReach(t *testing.T) {
 
 	_, err = svc.UninstallPbm(callerContext(t), &omv1.UninstallPbmRequest{ClusterId: fixture.clusterID})
 	assertStatus(t, err, codes.FailedPrecondition, "member node-b has backup-agent items but no monitored service to remove them through")
+}
+
+func TestPbmTriggerBeginsOnAFreshScan(t *testing.T) {
+	t.Run("install", func(t *testing.T) {
+		db := lockTestDB(t)
+		fixture := newPbmCluster(t, db)
+		svc, _ := pbmTriggerService(t, db, pbmHostBody)
+
+		resp, err := svc.InstallPbm(callerContext(t), &omv1.InstallPbmRequest{ClusterId: fixture.clusterID})
+		require.NoError(t, err)
+		assertPbmCheckWaitsForFreshScan(t, db, resp.OperationId, PbmInstallKind())
+	})
+
+	t.Run("uninstall", func(t *testing.T) {
+		db := lockTestDB(t)
+		fixture := newPbmCluster(t, db)
+		svc, _ := pbmTriggerService(t, db, pbmHostBody)
+		insertPbmItem(t, db, fixture, "user", pbmUserKey, "", models.OmOwnedPresent)
+		insertPbmItem(t, db, fixture, "package", pbmPackageName, fixture.memberIDs[1], models.OmOwnedPresent)
+
+		resp, err := svc.UninstallPbm(callerContext(t), &omv1.UninstallPbmRequest{ClusterId: fixture.clusterID})
+		require.NoError(t, err)
+		assertPbmCheckWaitsForFreshScan(t, db, resp.OperationId, PbmUninstallKind())
+	})
+}
+
+// assertPbmCheckWaitsForFreshScan drives a triggered backup-agent check on a blocking reading taken before it began, then after.
+func assertPbmCheckWaitsForFreshScan(t *testing.T, db *reform.DB, operationID string, kind OperationKind) {
+	t.Helper()
+	op, _, err := getOperation(db.Querier, operationID)
+	require.NoError(t, err)
+	require.NotNil(t, op.RescanRequestedAt, "a backup-agent operation begins on a scan of its own")
+	assert.Equal(t, op.CreatedAt, *op.RescanRequestedAt)
+
+	facts := map[string]any{factAgentElevation: elevationNone, factPbmHostInstalled: false}
+	subjectFacts := make(map[string]map[string]any)
+	for _, member := range pbmParamsOf(op).Members {
+		subjectFacts[member.MemberID] = facts
+	}
+	checkSet := kind.CheckSet(op)
+	require.NotEmpty(t, checkSet.Facts)
+	earlier := map[string]time.Duration{factAgentElevation: time.Minute, factPbmHostInstalled: time.Minute}
+	fake := &fakeScanRequester{}
+	outcome, err := driveChecking(t.Context(), db, op, kind, checkSet, facts, earlier, subjectFacts, fake, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, CheckRescanRequested, outcome, "member facts an earlier check read are not judged")
+	assert.Len(t, fake.requests, 1)
+
+	fresh := map[string]time.Duration{factAgentElevation: 0, factPbmHostInstalled: 0}
+	outcome, err = driveChecking(t.Context(), db, op, kind, checkSet, facts, fresh, subjectFacts, fake, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, CheckFailed, outcome, "member facts read after the operation began are judged")
+	op, _, err = getOperation(db.Querier, operationID)
+	require.NoError(t, err)
+	require.NotNil(t, op.ErrorCode)
+	assert.Equal(t, elevationReasonCannotElevate, *op.ErrorCode)
 }
 
 func TestUninstallPbm(t *testing.T) {
