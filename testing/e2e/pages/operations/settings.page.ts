@@ -3,7 +3,7 @@ import BasePage from '@pages/base.page';
 export default class OperationsSettingsPage extends BasePage {
   readonly url = 'pmm-ui/operations/settings';
   readonly credentialFreeScanHelp =
-    "Read each mongod's replica set state and running version without credentials, so a MongoDB 8.1 or later server that requires a login doesn't report its version. Turn off to collect only OS, process and installed version details.";
+    "Read each mongod's replica set state and running version without credentials. A MongoDB 8.1 or later server that requires a login doesn't report its running version. Turn off to collect only OS, process and installed version details.";
   readonly scansKept = { label: 'Scans kept', unit: 'rows' };
   readonly fieldsByTab = {
     Advanced: [
