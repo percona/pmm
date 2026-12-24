@@ -89,6 +89,10 @@ func (s *Service) TriggerRelease(ctx context.Context, req *omv1.TriggerReleaseRe
 // findReleasableCluster loads a cluster and refuses one release does not apply to: it releases only a live
 // managed replica-set cluster, never a monitored, importing or sharded one.
 func findReleasableCluster(tx *reform.TX, clusterID string) (*models.OmCluster, error) {
+	// A value the uuid column cannot parse fails the query with a raw input error.
+	if len(clusterID) != 36 || uuid.Validate(clusterID) != nil {
+		return nil, status.Errorf(codes.NotFound, "managed cluster %s was not found", clusterID)
+	}
 	row, err := tx.FindByPrimaryKeyFrom(models.OmClusterTable, clusterID)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
