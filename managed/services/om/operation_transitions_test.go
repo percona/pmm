@@ -72,6 +72,8 @@ func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := failedOp(t, db.Querier, clusterID, 1)
+	_, err := db.Exec("UPDATE om_operations SET error_code = 'blocked' WHERE id = $1", op.ID)
+	require.NoError(t, err)
 	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
 	raiseAttention(t, db.Querier, clusterID, AttentionOperationFailed, "")
 
@@ -87,6 +89,10 @@ func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
 	var requestedAt *time.Time
 	require.NoError(t, db.QueryRow("SELECT rescan_requested_at FROM om_operations WHERE id = $1", op.ID).Scan(&requestedAt))
 	assert.Nil(t, requestedAt, "a resume that keeps its locks runs in place and requests no checking scan")
+
+	var errorCode *string
+	require.NoError(t, db.QueryRow("SELECT error_code FROM om_operations WHERE id = $1", op.ID).Scan(&errorCode))
+	assert.Nil(t, errorCode, "a resume in place clears the stale failure reason so a later success does not keep it")
 }
 
 func TestResumeRestampsDeadlineAfterTimeout(t *testing.T) {
