@@ -116,7 +116,7 @@ func (e *pbmStepExecutor) runApplyStep(
 	// Only the stored reference counts this send, so a refusal of it keeps what is known of the sends before.
 	sending := ref
 	sending.MayHaveReached = true
-	err = e.recordStepRef(stepID, sending)
+	err = e.recordStepRef(e.db.Querier, stepID, sending)
 	if err != nil {
 		return "", nil, err
 	}
@@ -156,12 +156,12 @@ func (e *pbmStepExecutor) forgetUnsent(stepID string, sending, before pbmStepRef
 
 // recordStepRef stores a step's reference on it before a dispatch is sent, so a dispatch whose outcome is lost is sent
 // again with what it carried and still names the member it may have reached.
-func (e *pbmStepExecutor) recordStepRef(stepID string, ref pbmStepRef) error {
+func (e *pbmStepExecutor) recordStepRef(q *reform.Querier, stepID string, ref pbmStepRef) error {
 	encoded, err := json.Marshal(ref)
 	if err != nil {
 		return fmt.Errorf("%s %s: failed to encode the step reference: %w", e.op.Kind, e.op.ID, err)
 	}
-	_, err = e.db.Exec("UPDATE om_operation_steps SET result = $1 WHERE id = $2", encoded, stepID)
+	_, err = q.Exec("UPDATE om_operation_steps SET result = $1 WHERE id = $2", encoded, stepID)
 	if err != nil {
 		return fmt.Errorf("%s %s: failed to record the step reference: %w", e.op.Kind, e.op.ID, err)
 	}
@@ -178,6 +178,11 @@ func (e *pbmStepExecutor) applyTargets(ctx context.Context, params pbmParams) ([
 	if sealed >= 0 && sealed < len(params.Members) {
 		return []int{sealed}, true, nil
 	}
+	return e.stepTargets(ctx, params), false, nil
+}
+
+// stepTargets returns the indexes of the stepped members, the primary last.
+func (e *pbmStepExecutor) stepTargets(ctx context.Context, params pbmParams) []int {
 	primary := e.primaryIndex(ctx, params)
 	targets := make([]int, 0, len(params.Members))
 	for i, member := range params.Members {
@@ -188,7 +193,7 @@ func (e *pbmStepExecutor) applyTargets(ctx context.Context, params pbmParams) ([
 	if primary < len(params.Members) && params.Members[primary].HostStep {
 		targets = append(targets, primary)
 	}
-	return targets, false, nil
+	return targets
 }
 
 // sealedApplyMember returns the member the apply must stay on, which an earlier dispatch of the step was accepted for or

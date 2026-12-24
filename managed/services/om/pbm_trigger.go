@@ -22,8 +22,10 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
@@ -193,35 +195,41 @@ func (s *Service) triggerPbm(
 		if err != nil {
 			return err
 		}
-		encoded, err := json.Marshal(params)
-		if err != nil {
-			return status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
-		}
-		operationID = uuid.New().String()
-		now := models.Now()
-		err = tx.Insert(&models.OmOperation{
-			ID:                operationID,
-			Kind:              kind,
-			KindVersion:       1,
-			ClusterID:         &clusterID,
-			Status:            models.OmOperationChecking,
-			DeadlineAt:        deadlineFromNow(pbmDeadline),
-			Version:           1,
-			ParamsRevision:    1,
-			Trigger:           models.OmTriggerUser,
-			Principal:         []byte(`{"actor":"operator"}`),
-			Params:            encoded,
-			ErrorFields:       []byte("{}"),
-			CreatedAt:         now,
-			RescanRequestedAt: new(now),
-		})
-		if err != nil {
-			return status.Errorf(codes.Internal, "failed to record the backup-agent operation: %s", err)
-		}
-		return nil
+		operationID, err = recordPbmOperation(tx, kind, params, pbmDeadline)
+		return err
 	})
 	if err != nil {
 		return "", err
+	}
+	return operationID, nil
+}
+
+// recordPbmOperation records a checking operation with the sealed plan, on a scan requested as it begins.
+func recordPbmOperation(tx *reform.TX, kind string, params pbmParams, deadline time.Duration) (string, error) {
+	encoded, err := json.Marshal(params)
+	if err != nil {
+		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
+	}
+	operationID := uuid.New().String()
+	now := models.Now()
+	err = tx.Insert(&models.OmOperation{
+		ID:                operationID,
+		Kind:              kind,
+		KindVersion:       1,
+		ClusterID:         &params.ClusterID,
+		Status:            models.OmOperationChecking,
+		DeadlineAt:        deadlineFromNow(deadline),
+		Version:           1,
+		ParamsRevision:    1,
+		Trigger:           models.OmTriggerUser,
+		Principal:         []byte(`{"actor":"operator"}`),
+		Params:            encoded,
+		ErrorFields:       []byte("{}"),
+		CreatedAt:         now,
+		RescanRequestedAt: new(now),
+	})
+	if err != nil {
+		return "", status.Errorf(codes.Internal, "failed to record the backup-agent operation: %s", err)
 	}
 	return operationID, nil
 }
@@ -392,12 +400,13 @@ func findPbmCluster(tx *reform.TX, clusterID string) (*models.OmCluster, error) 
 // refuses while a backup-agent operation of another kind is open.
 func openPbmOperation(tx *reform.TX, clusterID, kind string) (string, error) {
 	var id, openKind string
+	var openStatus models.OmOperationStatus
 	err := tx.QueryRow(
-		"SELECT id, kind FROM om_operations "+
-			"WHERE kind IN ($1, $2, $3) AND cluster_id = $4 "+
+		"SELECT id, kind, status FROM om_operations "+
+			"WHERE kind = ANY($1) AND cluster_id = $2 "+
 			"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') "+
 			"ORDER BY created_at DESC LIMIT 1",
-		pbmInstallKind, pbmUninstallKind, pbmConfigureKind, clusterID).Scan(&id, &openKind)
+		pq.Array(pbmKinds), clusterID).Scan(&id, &openKind, &openStatus)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
 			return "", nil
@@ -405,7 +414,7 @@ func openPbmOperation(tx *reform.TX, clusterID, kind string) (string, error) {
 		return "", status.Errorf(codes.Internal, "failed to check for an open backup-agent operation: %s", err)
 	}
 	if openKind != kind {
-		return "", status.Errorf(codes.FailedPrecondition, "cluster %s is busy with %s operation %s", clusterID, openKind, id)
+		return "", busyClusterError(clusterID, openKind+" operation", id, openStatus)
 	}
 	return id, nil
 }
@@ -413,17 +422,26 @@ func openPbmOperation(tx *reform.TX, clusterID, kind string) (string, error) {
 // refusePbmBusyCluster refuses while another operation holds the cluster's backup lock or the cluster exclusively.
 func refusePbmBusyCluster(tx *reform.TX, clusterID string) error {
 	var holder string
+	var holderStatus models.OmOperationStatus
 	err := tx.QueryRow(
-		"SELECT operation_id FROM om_locks WHERE resource_id = $1 "+
-			"AND (resource_kind = 'pbm_op' OR (resource_kind = 'cluster' AND mode = $2)) LIMIT 1",
-		clusterID, models.OmLockExclusive).Scan(&holder)
+		"SELECT o.id, o.status FROM om_locks l JOIN om_operations o ON o.id = l.operation_id WHERE l.resource_id = $1 "+
+			"AND (l.resource_kind = 'pbm_op' OR (l.resource_kind = 'cluster' AND l.mode = $2)) LIMIT 1",
+		clusterID, models.OmLockExclusive).Scan(&holder, &holderStatus)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
 			return nil
 		}
 		return status.Errorf(codes.Internal, "failed to check the cluster's locks: %s", err)
 	}
-	return status.Errorf(codes.FailedPrecondition, "cluster %s is busy with operation %s", clusterID, holder)
+	return busyClusterError(clusterID, "operation", holder, holderStatus)
+}
+
+// busyClusterError refuses while the operation is open on the cluster; a failed one stays so until an admin ends it.
+func busyClusterError(clusterID, operation, id string, opStatus models.OmOperationStatus) error {
+	if opStatus == models.OmOperationFailed {
+		return status.Errorf(codes.FailedPrecondition, "cluster %s: %s %s failed and is still open; end it first", clusterID, operation, id)
+	}
+	return status.Errorf(codes.FailedPrecondition, "cluster %s is busy with %s %s", clusterID, operation, id)
 }
 
 // currentPbmSecret returns the id of the replica set's current backup-agent user secret, or empty when there is none.

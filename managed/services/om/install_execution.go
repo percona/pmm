@@ -227,7 +227,8 @@ func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind Opera
 		return &importStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
 	case releaseKind:
 		return &releaseStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
-	case pbmInstallKind, pbmUninstallKind, pbmConfigureKind:
+	}
+	if slices.Contains(pbmKinds, kind.Kind) {
 		return &pbmStepExecutor{
 			db: p.db, settings: p.settings, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader,
 			metrics: p.metrics, random: rand.Reader, op: op, l: p.l,

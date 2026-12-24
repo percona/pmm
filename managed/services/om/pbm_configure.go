@@ -26,7 +26,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	goversion "github.com/hashicorp/go-version"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
@@ -277,7 +276,7 @@ func (s *Service) triggerPbmConfigure(
 			}
 			proposal, credentials = proposalOf(plan), plan.credentials
 		}
-		params, err := sealPbmConfigure(tx, cluster, targets)
+		params, err := sealPbmAgents(tx, cluster, targets, pbmNotInstalledError(clusterID))
 		if err != nil {
 			return err
 		}
@@ -314,25 +313,34 @@ func refusePbmConfigure(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID
 
 // refusePbmConfigureGate refuses a configure unless PMM owns the cluster's backup agent and backup is allowed.
 func refusePbmConfigureGate(q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string) error {
+	_, err := refuseBackupOff(q, reg, clusterID, pbmNotInstalledError(clusterID))
+	return err
+}
+
+// refuseBackupOff refuses with notOwned unless PMM owns the cluster's backup agent, and while backup is switched off;
+// it returns the cluster's settings.
+func refuseBackupOff(
+	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, notOwned error,
+) ([]models.OmEffectiveSetting, error) {
 	owner, err := acceptedBackupOwner(q, clusterID)
 	if err != nil {
-		return status.Error(codes.Internal, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if owner != backupOwnerOperations {
-		return pbmNotInstalledError(clusterID)
+		return nil, notOwned
 	}
 	settings, err := models.GetOmSettings(q, reg, models.ClusterSettingTarget(clusterID))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	allowed, err := settingBool(settings, backupAllowedKey)
 	if err != nil {
-		return status.Error(codes.Internal, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if !allowed {
-		return status.Error(codes.FailedPrecondition, "backup is switched off for this PMM")
+		return nil, status.Error(codes.FailedPrecondition, "backup is switched off for this PMM")
 	}
-	return nil
+	return settings, nil
 }
 
 // settingBool returns a registered boolean setting from a scope's effective settings.
@@ -357,15 +365,18 @@ func pbmNotInstalledError(clusterID string) error {
 		"the backup storage of cluster %s can change only once PMM has installed PBM on it", clusterID)
 }
 
-// sealPbmConfigure seals the members PMM installed the backup agent on, the target release and the replica set.
-func sealPbmConfigure(tx *reform.TX, cluster *models.OmCluster, targets map[string]pbmTarget) (pbmParams, error) {
+// sealPbmAgents seals the members PMM installed the backup agent on, the target release and the replica set, or returns
+// notInstalled when PMM installed none.
+func sealPbmAgents(
+	tx *reform.TX, cluster *models.OmCluster, targets map[string]pbmTarget, notInstalled error,
+) (pbmParams, error) {
 	params := pbmParams{ClusterID: cluster.ID, ClusterName: cluster.Name}
 	var err error
 	params.ReplicaSetID, params.ReplicaSetName, err = clusterLiveReplicaSet(tx, cluster.ID)
 	if err != nil {
 		return params, err
 	}
-	params.PbmVersion, err = pbmTargetVersion(tx.Querier, cluster.ID)
+	params.PbmVersion, err = pbmTargetVersion(tx.Querier, cluster.ID, notInstalled)
 	if err != nil {
 		return params, err
 	}
@@ -378,7 +389,7 @@ func sealPbmConfigure(tx *reform.TX, cluster *models.OmCluster, targets map[stri
 		return params, err
 	}
 	if len(pbmMemberSteps(params, pbmConfigApplyStep)) == 0 {
-		return params, pbmNotInstalledError(cluster.ID)
+		return params, notInstalled
 	}
 	params.PbmSecretID, err = currentPbmSecret(tx, cluster.ID, params.ReplicaSetID)
 	return params, err
@@ -400,30 +411,9 @@ func insertPbmConfigure(
 	credentials *backupStorageCredentials,
 ) (string, error) {
 	params.Configure = &pbmConfigureParams{Proposal: proposal}
-	encoded, err := json.Marshal(params)
+	operationID, err := recordPbmOperation(tx, pbmConfigureKind, params, pbmDeadline)
 	if err != nil {
-		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
-	}
-	operationID := uuid.New().String()
-	now := models.Now()
-	err = tx.Insert(&models.OmOperation{
-		ID:                operationID,
-		Kind:              pbmConfigureKind,
-		KindVersion:       1,
-		ClusterID:         &params.ClusterID,
-		Status:            models.OmOperationChecking,
-		DeadlineAt:        deadlineFromNow(pbmDeadline),
-		Version:           1,
-		ParamsRevision:    1,
-		Trigger:           models.OmTriggerUser,
-		Principal:         []byte(`{"actor":"operator"}`),
-		Params:            encoded,
-		ErrorFields:       []byte("{}"),
-		CreatedAt:         now,
-		RescanRequestedAt: new(now),
-	})
-	if err != nil {
-		return "", status.Errorf(codes.Internal, "failed to record the backup-agent operation: %s", err)
+		return "", err
 	}
 	if credentials != nil {
 		proposal.CredentialsSecretID, err = models.StoreOmPendingSettingSecret(
@@ -447,7 +437,7 @@ func insertPbmConfigure(
 		}
 		params.Configure.StorageDirectory = res.storage.Filesystem.Path
 	}
-	encoded, err = json.Marshal(params)
+	encoded, err := json.Marshal(params)
 	if err != nil {
 		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
 	}
@@ -524,15 +514,15 @@ func jsonEqual(a, b json.RawMessage) bool {
 	return string(encodeJSON(x)) == string(encodeJSON(y))
 }
 
-// pbmTargetVersion returns the PBM release the cluster's latest succeeded install installed.
-func pbmTargetVersion(q *reform.Querier, clusterID string) (string, error) {
+// pbmTargetVersion returns the PBM release the cluster's latest succeeded install installed, or notInstalled.
+func pbmTargetVersion(q *reform.Querier, clusterID string, notInstalled error) (string, error) {
 	var raw []byte
 	err := q.QueryRow(
 		"SELECT params FROM om_operations WHERE cluster_id = $1 AND kind = $2 AND status = $3 "+
 			"ORDER BY finished_at DESC NULLS LAST, created_at DESC LIMIT 1",
 		clusterID, pbmInstallKind, models.OmOperationSucceeded).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", pbmNotInstalledError(clusterID)
+		return "", notInstalled
 	}
 	if err != nil {
 		return "", status.Errorf(codes.Internal, "failed to read the backup agent's release: %s", err)
@@ -1181,7 +1171,7 @@ func pbmOpenConfigureState(opStatus models.OmOperationStatus) string {
 func pbmEffectiveVersion(
 	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, locations []backupLocation,
 ) (string, *pbmRefusalError, error) {
-	version, err := pbmTargetVersion(q, clusterID)
+	version, err := pbmTargetVersion(q, clusterID, pbmNotInstalledError(clusterID))
 	if status.Code(err) == codes.FailedPrecondition {
 		return "", nil, nil
 	}
