@@ -10,6 +10,8 @@ export interface SessionRow {
   // For a cluster row this is the technology shared by its services.
   serviceType?: ServiceType;
   startTime: string;
+  // A cluster row is running only when all its services are; otherwise it takes the most
+  // severe service status (Error, then Down, then Unspecified).
   status: RealtimeSessionStatus;
   // See RealtimeSession.statusMessage; a running cluster row gathers its services' warnings.
   statusMessage?: string;
