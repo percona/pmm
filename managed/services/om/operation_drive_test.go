@@ -22,6 +22,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -92,33 +93,66 @@ func TestDriveCheckingAwaitsConfirmation(t *testing.T) {
 }
 
 func TestDriveCheckingVerifyGate(t *testing.T) {
+	minted := false
 	gated := driveKind(true)
 	gated.RequiresVerify = func(*models.OmOperation) bool { return true }
+	gated.OnVerifyPending = func(*reform.TX, *models.OmOperation) error {
+		minted = true
+		return nil
+	}
 
-	t.Run("an unverified operation stays checking", func(t *testing.T) {
-		db := lockTestDB(t)
+	driveVerifyPending := func(t *testing.T, db *reform.DB, verifier VerifyProvider) (*models.OmOperation, StartOutcome) {
+		t.Helper()
 		op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
+		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, verifier)
+		require.NoError(t, err)
+		require.Equal(t, CheckVerifyPending, outcome)
+		op, _, err = getOperation(db.Querier, op.ID)
+		require.NoError(t, err)
+		return op, outcome
+	}
+
+	t.Run("checks passing enters verify_pending and mints the credential", func(t *testing.T) {
+		minted = false
+		db := lockTestDB(t)
+		op, _ := driveVerifyPending(t, db, fakeVerifier{ready: false})
+		assert.True(t, minted)
+		assert.Equal(t, models.OmOperationVerifyPending, op.Status)
+	})
+
+	t.Run("an unverified verify_pending operation stays verify_pending", func(t *testing.T) {
+		db := lockTestDB(t)
+		op, _ := driveVerifyPending(t, db, fakeVerifier{ready: false})
 		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, fakeVerifier{ready: false})
 		require.NoError(t, err)
 		assert.Equal(t, CheckVerifyPending, outcome)
 
 		var status string
 		require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
-		assert.Equal(t, string(models.OmOperationChecking), status)
+		assert.Equal(t, string(models.OmOperationVerifyPending), status)
 	})
 
-	t.Run("a verified operation awaits confirmation", func(t *testing.T) {
+	t.Run("a verified verify_pending operation awaits confirmation", func(t *testing.T) {
 		db := lockTestDB(t)
-		op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
+		op, _ := driveVerifyPending(t, db, fakeVerifier{ready: false})
 		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, fakeVerifier{ready: true})
 		require.NoError(t, err)
 		assert.Equal(t, AwaitingConfirmation, outcome)
+
+		var status string
+		require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
+		assert.Equal(t, string(models.OmOperationAwaitingConfirmation), status)
 	})
 
-	t.Run("a required gate with no verifier errors", func(t *testing.T) {
+	t.Run("a required gate with no verifier errors once verifying", func(t *testing.T) {
 		db := lockTestDB(t)
 		op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
-		_, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, nil)
+		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, nil)
+		require.NoError(t, err)
+		require.Equal(t, CheckVerifyPending, outcome)
+		op, _, err = getOperation(db.Querier, op.ID)
+		require.NoError(t, err)
+		_, err = driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, nil)
 		require.Error(t, err)
 	})
 }
@@ -194,4 +228,46 @@ func TestDriveCheckingRequestsRescanWhenOverAge(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, CheckRescanRequested, outcome)
 	assert.Len(t, fake.requests, 1)
+}
+
+func TestDriveCheckingWaitsForPostResumeScan(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	op := checkingOp(t, db.Querier, clusterID)
+	resumedAt := time.Now()
+	_, err := db.Exec("UPDATE om_operations SET rescan_requested_at = $1 WHERE id = $2", resumedAt, op.ID)
+	require.NoError(t, err)
+	op.RescanRequestedAt = &resumedAt
+
+	fake := &fakeScanRequester{}
+	ages := map[string]time.Duration{"ready": time.Hour}
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(true), passingCheckSet(), readyFacts(), ages, nil, fake, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, CheckRescanRequested, outcome, "a resume waits for a reading collected after it, not one left over from before")
+	assert.Len(t, fake.requests, 1)
+
+	var requestedAt *time.Time
+	require.NoError(t, db.QueryRow("SELECT rescan_requested_at FROM om_operations WHERE id = $1", op.ID).Scan(&requestedAt))
+	assert.NotNil(t, requestedAt, "the request stands until a post-resume reading arrives")
+}
+
+func TestDriveCheckingJudgesAfterPostResumeScan(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	op := checkingOp(t, db.Querier, clusterID)
+	resumedAt := time.Now().Add(-time.Hour)
+	_, err := db.Exec("UPDATE om_operations SET rescan_requested_at = $1 WHERE id = $2", resumedAt, op.ID)
+	require.NoError(t, err)
+	op.RescanRequestedAt = &resumedAt
+
+	fake := &fakeScanRequester{}
+	ages := map[string]time.Duration{"ready": time.Second}
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(true), passingCheckSet(), readyFacts(), ages, nil, fake, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, AwaitingConfirmation, outcome, "a reading collected after the resume is judged")
+	assert.Empty(t, fake.requests)
+
+	var requestedAt *time.Time
+	require.NoError(t, db.QueryRow("SELECT rescan_requested_at FROM om_operations WHERE id = $1", op.ID).Scan(&requestedAt))
+	assert.Nil(t, requestedAt, "the request is cleared once a post-resume reading arrives")
 }

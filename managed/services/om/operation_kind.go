@@ -77,6 +77,7 @@ type OperationKind struct {
 	Deadline                time.Duration
 	Attention               AttentionPolicy
 	AuthMethods             []string
+	OnVerifyPending         OperationHook
 	OnEnterRunning          OperationHook
 	OnSucceeded             OperationHook
 	OnTerminal              OperationHook

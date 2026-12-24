@@ -113,6 +113,8 @@ type ClientService interface {
 
 	ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error)
 
+	RevealImportCommand(params *RevealImportCommandParams, opts ...ClientOption) (*RevealImportCommandOK, error)
+
 	TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts ...ClientOption) (*TriggerHostBootstrapOK, error)
 
 	TriggerImport(params *TriggerImportParams, opts ...ClientOption) (*TriggerImportOK, error)
@@ -1494,6 +1496,50 @@ func (a *Client) ResumeOperation(params *ResumeOperationParams, opts ...ClientOp
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ResumeOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+RevealImportCommand reveals an import s create user command
+
+Returns a show-a-command import's createUser command with the automation user's generated password, to admins only while the operation is verify_pending.
+*/
+func (a *Client) RevealImportCommand(params *RevealImportCommandParams, opts ...ClientOption) (*RevealImportCommandOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewRevealImportCommandParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "RevealImportCommand",
+		Method:             "POST",
+		PathPattern:        "/v1/om/operations/{operation_id}:revealImportCommand",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &RevealImportCommandReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*RevealImportCommandOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*RevealImportCommandDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

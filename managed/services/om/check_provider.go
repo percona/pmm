@@ -79,8 +79,8 @@ func (p *factCheckProvider) CheckInputs(
 	return set, facts, ages, subjectFacts, nil
 }
 
-// aggregateFact folds one fact across the subjects (booleans by AND, numbers by the least, age by the
-// oldest), reporting not-ok when a subject lacks it or the types disagree so it reads as missing.
+// aggregateFact folds one fact across the subjects (booleans by AND, numbers and strings by their least, age
+// by the oldest), reporting not-ok when a subject lacks it or the types disagree so it reads as missing.
 func aggregateFact(name string, perSubject []map[string]any, ages []time.Duration) (any, time.Duration, bool) {
 	if len(perSubject) == 0 {
 		return nil, 0, false
@@ -88,6 +88,7 @@ func aggregateFact(name string, perSubject []map[string]any, ages []time.Duratio
 	var oldest time.Duration
 	allBool, andValue := true, true
 	allNumber, leastNumber, haveNumber := true, 0.0, false
+	allString, leastString, haveString := true, "", false
 	for i, facts := range perSubject {
 		value, present := facts[name]
 		if !present {
@@ -108,12 +109,22 @@ func aggregateFact(name string, perSubject []map[string]any, ages []time.Duratio
 		} else {
 			allNumber = false
 		}
+		if str, ok := value.(string); ok {
+			if !haveString || str < leastString {
+				leastString, haveString = str, true
+			}
+		} else {
+			allString = false
+		}
 	}
 	if allBool {
 		return andValue, oldest, true
 	}
 	if allNumber {
 		return leastNumber, oldest, true
+	}
+	if allString {
+		return leastString, oldest, true
 	}
 	return nil, 0, false
 }

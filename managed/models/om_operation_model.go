@@ -30,6 +30,7 @@ type OmOperationStatus string
 // Operation statuses; external is a non-driver lock hold a PMM backup writer uses, never the driver.
 const (
 	OmOperationChecking             = OmOperationStatus("checking")
+	OmOperationVerifyPending        = OmOperationStatus("verify_pending")
 	OmOperationAwaitingConfirmation = OmOperationStatus("awaiting_confirmation")
 	OmOperationQueued               = OmOperationStatus("queued")
 	OmOperationRunning              = OmOperationStatus("running")
@@ -82,6 +83,7 @@ type OmOperation struct {
 	FinishedAt         *time.Time         `reform:"finished_at"`
 	ConfirmPhrase      *string            `reform:"confirm_phrase"`
 	ResidualHosts      []byte             `reform:"residual_hosts"`
+	RescanRequestedAt  *time.Time         `reform:"rescan_requested_at"`
 }
 
 // BeforeInsert implements reform.BeforeInserter. It sets the defaults the migration drops
@@ -108,7 +110,7 @@ func (o *OmOperation) BeforeInsert() error {
 // AfterFind implements reform.AfterFinder.
 func (o *OmOperation) AfterFind() error {
 	o.CreatedAt = o.CreatedAt.UTC()
-	for _, t := range []**time.Time{&o.NotBefore, &o.DeadlineAt, &o.StartedAt, &o.FinishedAt} {
+	for _, t := range []**time.Time{&o.NotBefore, &o.DeadlineAt, &o.StartedAt, &o.FinishedAt, &o.RescanRequestedAt} {
 		if *t != nil {
 			u := (*t).UTC()
 			*t = &u
