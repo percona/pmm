@@ -25,6 +25,7 @@ export type GetAgents = Record<string, InventoryAgent[]>;
 export interface GetNode {
   address?: string;
   agents?: NodeAgent[];
+  custom_labels?: Record<string, string>;
   node_id: string;
   node_name: string;
   node_type: string;
