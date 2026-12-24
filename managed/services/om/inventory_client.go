@@ -19,6 +19,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -163,17 +164,36 @@ type inventoryCall struct {
 	body   any
 }
 
+// unsentError is the error of a request to PMM Extensions that never left PMM.
+type unsentError struct {
+	err error
+}
+
+func (e *unsentError) Error() string { return e.err.Error() }
+
+func (e *unsentError) Unwrap() error { return e.err }
+
+// GRPCStatus gives the error the status of its cause.
+func (e *unsentError) GRPCStatus() *status.Status { return status.Convert(e.err) }
+
+// neverConnected reports whether a request failed because no connection could be opened for it; one that ran out of time
+// is not counted.
+func neverConnected(err error) bool {
+	failed, ok := errors.AsType[*net.OpError](err)
+	return ok && failed.Op == "dial" && !failed.Timeout()
+}
+
 func (a extensionsApp) call(ctx context.Context, c inventoryCall, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, inventoryRequestTimeout)
 	defer cancel()
 
 	cred, err := a.client.credential(ctx)
 	if err != nil {
-		return err
+		return &unsentError{err: err}
 	}
 	req, err := a.request(ctx, cred.bearer, c.method, c.path, c.query, c.body)
 	if err != nil {
-		return status.Errorf(codes.Internal, "failed to build the request: %s", err)
+		return &unsentError{err: status.Errorf(codes.Internal, "failed to build the request: %s", err)}
 	}
 
 	resp, err := a.client.http.Do(req)
@@ -183,7 +203,11 @@ func (a extensionsApp) call(ctx context.Context, c inventoryCall, out any) error
 		for next := errors.Unwrap(cause); next != nil; next = errors.Unwrap(cause) {
 			cause = next
 		}
-		return status.Errorf(codes.Unavailable, "PMM Extensions is unreachable: %s", cause)
+		failure := status.Errorf(codes.Unavailable, "PMM Extensions is unreachable: %s", cause)
+		if neverConnected(err) {
+			return &unsentError{err: failure}
+		}
+		return failure
 	}
 	defer resp.Body.Close() //nolint:errcheck
 

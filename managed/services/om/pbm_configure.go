@@ -97,6 +97,7 @@ const (
 		"named .pmm-storage-check.* in it."
 	pbmImpactCheck    = "PBM stores the new configuration and then checks the storage from every backup agent."
 	pbmImpactLocation = "Backups in the previous storage stay there; PMM lists them again only when that storage is configured again."
+	pbmImpactPrefix   = "The storage path of this cluster was fixed at its first backup; the path template and a rename do not change it."
 	pbmImpactKeys     = "PBM keeps the storage keys in its configuration in the cluster's admin database."
 )
 
@@ -549,28 +550,60 @@ func pbmTargetVersion(q *reform.Querier, clusterID string) (string, error) {
 func pbmRenderProposed(
 	q *reform.Querier, reg *models.OmSettingsRegistry, params pbmParams, proposal *backupStorageProposal, lock scopeLock,
 ) (pbmRendered, backupStorageResolution, error) {
-	res, err := proposedBackupStorage(q, reg, params.ClusterID, proposal, lock)
-	if errors.Is(err, errBackupStorageChanged) {
-		return pbmRendered{}, res, &pbmRefusalError{reason: pbmReasonSettingsChanged, text: err.Error()}
-	}
+	rendered, res, prefix, err := pbmRender(q, reg, params, proposal, lock)
 	if err != nil {
 		return pbmRendered{}, res, err
 	}
+	if lock {
+		err = lockBackupLocations(q)
+		if err != nil {
+			return pbmRendered{}, res, err
+		}
+	}
+	locations, err := readBackupLocations(q)
+	if err != nil {
+		return pbmRendered{}, res, err
+	}
+	storage, _ := rendered.Document["storage"].(map[string]any)
+	err = refuseSharedLocation(params.ClusterID, storage, locations, prefix != "")
+	if err != nil {
+		return pbmRendered{}, res, err
+	}
+	return rendered, res, nil
+}
+
+// pbmRender is pbmRenderProposed without the check that no other cluster uses the storage path; it also returns the path
+// the first backup fixed.
+func pbmRender(
+	q *reform.Querier, reg *models.OmSettingsRegistry, params pbmParams, proposal *backupStorageProposal, lock scopeLock,
+) (pbmRendered, backupStorageResolution, string, error) {
+	res, err := proposedBackupStorage(q, reg, params.ClusterID, proposal, lock)
+	if errors.Is(err, errBackupStorageChanged) {
+		return pbmRendered{}, res, "", &pbmRefusalError{reason: pbmReasonSettingsChanged, text: err.Error()}
+	}
+	if err != nil {
+		return pbmRendered{}, res, "", err
+	}
 	if !res.complete {
-		return pbmRendered{}, res, &pbmRefusalError{reason: res.reason, text: fmt.Sprintf(
+		return pbmRendered{}, res, "", &pbmRefusalError{reason: res.reason, text: fmt.Sprintf(
 			"the backup storage of cluster %s is not complete: %s", params.ClusterID, incompleteStorage(res))}
 	}
 	vars, err := pbmPathVarsOf(q, params.ClusterID)
 	if err != nil {
-		return pbmRendered{}, res, err
+		return pbmRendered{}, res, "", err
+	}
+	prefix, err := fixedBackupPrefix(q, params.ClusterID)
+	if err != nil {
+		return pbmRendered{}, res, "", err
 	}
 	rendered, err := renderPbmConfig(pbmRenderInput{
 		Storage: res.storage, CredentialsSecretID: res.credentialsSecretID, Vars: vars, PbmVersion: params.PbmVersion,
+		FixedPrefix: prefix,
 	})
 	if err != nil {
-		return pbmRendered{}, res, &pbmRefusalError{reason: pbmReasonNotRenderable, text: err.Error()}
+		return pbmRendered{}, res, "", &pbmRefusalError{reason: pbmReasonNotRenderable, text: err.Error()}
 	}
-	return rendered, res, nil
+	return rendered, res, prefix, nil
 }
 
 // incompleteStorage names why a resolved storage cannot be applied, never with a value.
@@ -713,9 +746,12 @@ func pbmConfigureOnEnterRunning(tx *reform.TX, reg *models.OmSettingsRegistry, o
 	if err != nil {
 		return err
 	}
-	stale, err := pbmConfigureStale(tx.Querier, reg, params, params.Configure.Proposal, withScopeLock)
+	stale, refusal, err := pbmConfigureStale(tx.Querier, reg, params, params.Configure.Proposal, withScopeLock)
 	if err != nil {
 		return err
+	}
+	if refusal != nil && refusal.reason == pbmReasonLocationShared {
+		return refusal
 	}
 	if stale {
 		return status.Error(codes.FailedPrecondition,
@@ -725,22 +761,22 @@ func pbmConfigureOnEnterRunning(tx *reform.TX, reg *models.OmSettingsRegistry, o
 }
 
 // pbmConfigureStale reports whether the configuration the settings give differs from the sealed one or cannot be
-// rendered.
+// rendered, with the refusal in the second case.
 func pbmConfigureStale(
 	q *reform.Querier, reg *models.OmSettingsRegistry, params pbmParams, proposal *backupStorageProposal, lock scopeLock,
-) (bool, error) {
+) (bool, *pbmRefusalError, error) {
 	rendered, _, err := pbmRenderProposed(q, reg, params, proposal, lock)
-	if _, refused := errors.AsType[*pbmRefusalError](err); refused {
-		return true, nil
+	if refusal, refused := errors.AsType[*pbmRefusalError](err); refused {
+		return true, refusal, nil
 	}
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	version, err := rendered.version()
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	return version != params.Configure.Desired.Version, nil
+	return version != params.Configure.Desired.Version, nil, nil
 }
 
 // writeBackupStorageProposal writes a configure's proposal at the cluster scope as one settings change by the
@@ -847,15 +883,15 @@ func (s *Service) GetBackupConfigurePlan(
 		if err != nil {
 			return err
 		}
-		var applied *models.AcceptedBackupConfig
+		backup := models.AcceptedBackup{}
 		if state != nil {
-			applied = state.Backup.Config
+			backup = state.Backup
 		}
 		proposal := params.Configure.Proposal
 		if op.StartedAt != nil {
 			proposal = nil
 		}
-		stale, err := pbmConfigureStale(tx.Querier, s.settingsRegistry, params, proposal, withoutScopeLock)
+		stale, _, err := pbmConfigureStale(tx.Querier, s.settingsRegistry, params, proposal, withoutScopeLock)
 		if err != nil {
 			return err
 		}
@@ -863,9 +899,9 @@ func (s *Service) GetBackupConfigurePlan(
 		resp = &omv1.GetBackupConfigurePlanResponse{
 			OperationId:      op.ID,
 			ClusterId:        params.ClusterID,
-			ConfiguredBefore: applied != nil,
-			Changes:          pbmConfigChanges(applied, desired),
-			Impact:           pbmConfigureImpact(applied, desired),
+			ConfiguredBefore: backup.Config != nil,
+			Changes:          pbmConfigChanges(backup.Config, desired),
+			Impact:           pbmConfigureImpact(backup, desired),
 			PbmVersion:       params.PbmVersion,
 			Stale:            stale,
 		}
@@ -929,15 +965,18 @@ func pbmLeafJSON(document map[string]any, key string) string {
 	return string(encodeJSON(value))
 }
 
-// pbmConfigureImpact returns what applying a configuration does, one sentence each.
-func pbmConfigureImpact(applied *models.AcceptedBackupConfig, desired models.AcceptedBackupConfig) []string {
+// pbmConfigureImpact returns what applying a configuration over the cluster's accepted backup does, one sentence each.
+func pbmConfigureImpact(accepted models.AcceptedBackup, desired models.AcceptedBackupConfig) []string {
 	var impact []string
 	if pbmLeaf(desired.Document, "storage.type") == storageTypeFilesystem {
 		impact = append(impact, pbmImpactFsCheck)
 	}
 	impact = append(impact, pbmImpactCheck)
-	if applied != nil && pbmLocationChanges(*applied, desired) {
+	if accepted.Config != nil && pbmLocationChanges(*accepted.Config, desired) {
 		impact = append(impact, pbmImpactLocation)
+	}
+	if accepted.Prefix != nil {
+		impact = append(impact, pbmImpactPrefix)
 	}
 	if len(desired.SecretIDs) > 0 {
 		impact = append(impact, pbmImpactKeys)
@@ -956,10 +995,10 @@ func pbmLocationChanges(applied, desired models.AcceptedBackupConfig) bool {
 }
 
 // pbmConfigureState returns how far a cluster's backup settings are applied: from its open configure, else by
-// comparing what PMM applied with what the settings give and with the summary's member reads; it takes no locks.
+// what PMM applied, what the settings give, the summary's member reads and every cluster's locations; it takes no locks.
 func pbmConfigureState(
 	ctx context.Context, q *reform.Querier, l *logrus.Entry, reg *models.OmSettingsRegistry, reader factObservationReader,
-	clusterID string, reads pbmMemberReads,
+	clusterID string, reads pbmMemberReads, locations []backupLocation,
 ) (*omv1.PbmConfigureState, error) {
 	var operationID string
 	err := q.QueryRow(
@@ -998,7 +1037,7 @@ func pbmConfigureState(
 	if state == nil || state.Backup.Owner != backupOwnerOperations {
 		return out, nil
 	}
-	version, refusal, err := pbmEffectiveVersion(q, reg, clusterID)
+	version, refusal, err := pbmEffectiveVersion(q, reg, clusterID, locations)
 	if err != nil {
 		return nil, err
 	}
@@ -1139,7 +1178,9 @@ func pbmOpenConfigureState(opStatus models.OmOperationStatus) string {
 
 // pbmEffectiveVersion returns the version of the configuration the cluster's settings give, or why they give none
 // PMM can apply; it is empty with no refusal before PMM installed PBM.
-func pbmEffectiveVersion(q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string) (string, *pbmRefusalError, error) {
+func pbmEffectiveVersion(
+	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, locations []backupLocation,
+) (string, *pbmRefusalError, error) {
 	version, err := pbmTargetVersion(q, clusterID)
 	if status.Code(err) == codes.FailedPrecondition {
 		return "", nil, nil
@@ -1147,7 +1188,11 @@ func pbmEffectiveVersion(q *reform.Querier, reg *models.OmSettingsRegistry, clus
 	if err != nil {
 		return "", nil, err
 	}
-	rendered, _, err := pbmRenderProposed(q, reg, pbmParams{ClusterID: clusterID, PbmVersion: version}, nil, withoutScopeLock)
+	rendered, _, prefix, err := pbmRender(q, reg, pbmParams{ClusterID: clusterID, PbmVersion: version}, nil, withoutScopeLock)
+	if err == nil {
+		storage, _ := rendered.Document["storage"].(map[string]any)
+		err = refuseSharedLocation(clusterID, storage, locations, prefix != "")
+	}
 	refusal, refused := errors.AsType[*pbmRefusalError](err)
 	if refused && refusal.reason != pbmReasonSettingsChanged {
 		return "", refusal, nil

@@ -128,12 +128,14 @@ func (v pbmPathVars) value(name string) string {
 	}[name]
 }
 
-// pbmRenderInput is everything a PBM configuration is rendered from; the caller resolves it.
+// pbmRenderInput is everything a PBM configuration is rendered from, a fixed prefix in place of the path template; the
+// caller resolves it.
 type pbmRenderInput struct {
 	Storage             backupStorage
 	CredentialsSecretID string
 	Vars                pbmPathVars
 	PbmVersion          string
+	FixedPrefix         string
 }
 
 // pbmSecretRef names the om_secrets row and the typed key that fill one secret PBM key, never the key itself.
@@ -172,9 +174,12 @@ func renderPbmConfig(in pbmRenderInput) (pbmRendered, error) {
 	if err != nil {
 		return pbmRendered{}, fmt.Errorf("the backup storage is invalid: %w", err)
 	}
-	prefix, err := expandPathTemplate(cmp.Or(in.Storage.PathTemplate, defaultBackupPathTemplate), in.Vars)
-	if err != nil {
-		return pbmRendered{}, err
+	prefix := in.FixedPrefix
+	if prefix == "" {
+		prefix, err = expandPathTemplate(cmp.Or(in.Storage.PathTemplate, defaultBackupPathTemplate), in.Vars)
+		if err != nil {
+			return pbmRendered{}, err
+		}
 	}
 	storage := map[string]any{}
 	document := map[string]any{"storage": storage, "pitr": map[string]any{"enabled": false}}

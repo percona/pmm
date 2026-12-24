@@ -16,13 +16,18 @@
 package om
 
 import (
+	"context"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
@@ -91,6 +96,58 @@ func TestSEPClientTransportErrorIsNotDoublePrefixed(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, "PMM Extensions is unreachable: connection refused", status.Convert(err).Message())
+}
+
+func TestExtensionsCallTellsARequestThatNeverLeft(t *testing.T) {
+	t.Parallel()
+
+	call := func(ctx context.Context, t *testing.T, stub *extensionsStub) error {
+		t.Helper()
+		return stub.service(t).probe.app.setEnabled(ctx, true, false)
+	}
+	assertSent := func(t *testing.T, err error) {
+		t.Helper()
+		require.Error(t, err)
+		_, unsent := errors.AsType[*unsentError](err)
+		assert.False(t, unsent)
+	}
+
+	t.Run("a refused connection", func(t *testing.T) {
+		t.Parallel()
+		stub := newSEPStub(t, http.StatusOK, `{}`)
+		stub.server.Close()
+		err := call(asService(t.Context()), t, stub)
+		_, unsent := errors.AsType[*unsentError](withoutSecrets(err, "password"))
+		assert.True(t, unsent)
+		assert.Equal(t, codes.Unavailable, status.Code(err))
+		require.EqualError(t, err, "rpc error: code = Unavailable desc = PMM Extensions is unreachable: connection refused")
+	})
+
+	t.Run("a caller without a credential", func(t *testing.T) {
+		t.Parallel()
+		err := call(t.Context(), t, newSEPStub(t, http.StatusOK, `{}`))
+		_, unsent := errors.AsType[*unsentError](err)
+		assert.True(t, unsent)
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+	})
+
+	t.Run("not a connection closed without an answer", func(t *testing.T) {
+		t.Parallel()
+		stub := newSEPStub(t, http.StatusOK, `{}`)
+		stub.server.Config.Handler = http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+		assertSent(t, call(asService(t.Context()), t, stub))
+	})
+
+	t.Run("not an error status", func(t *testing.T) {
+		t.Parallel()
+		assertSent(t, call(asService(t.Context()), t, newSEPStub(t, http.StatusBadGateway, `{}`)))
+	})
+
+	t.Run("not a connection that ran out of time", func(t *testing.T) {
+		t.Parallel()
+		assert.False(t, neverConnected(&net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}))
+		assert.False(t, neverConnected(&net.OpError{Op: "read", Err: errConnectionReset}))
+	})
 }
 
 func TestReadEnabledRefusesAConfigWithoutABooleanSwitch(t *testing.T) {

@@ -925,7 +925,7 @@ func TestPbmConfigureState(t *testing.T) {
 	logger, hook := logrustest.NewNullLogger()
 	state := func() *omv1.PbmConfigureState {
 		t.Helper()
-		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads)
+		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads, nil)
 		require.NoError(t, err)
 		return out
 	}
@@ -1089,7 +1089,7 @@ func TestPbmConfigureState(t *testing.T) {
 	})
 	closed := models.NewOmSettingsRegistry()
 	require.NoError(t, registerBackupSettings(closed, false))
-	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads)
+	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads, nil)
 	require.NoError(t, err)
 	assert.Equal(t, pbmConfigureCannotApply, got.State)
 	assert.Equal(t, backupTypedKeysClosed, got.Reason)
@@ -1216,7 +1216,7 @@ func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
 	require.EqualError(t, err, "failed to read the names of cluster "+clusterID+": sql: database is closed")
 
 	_, err = pbmConfigureState(t.Context(), q, logrus.WithField("test", t.Name()), models.NewOmSettingsRegistry(), nil, clusterID,
-		pbmMemberReads{})
+		pbmMemberReads{}, nil)
 	require.EqualError(t, err, "failed to read the cluster's configure operation: sql: database is closed")
 
 	_, err = pbmConfigureReopenOnResume(q, &models.OmOperation{ID: clusterID, Kind: pbmConfigureKind})

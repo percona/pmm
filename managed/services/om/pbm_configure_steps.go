@@ -107,18 +107,51 @@ func (e *pbmStepExecutor) runApplyStep(
 		return pbmStepResult(StepResultFailed, ref)
 	}
 	ref.Reason = ""
-	err = e.recordStepRef(stepID, ref)
+	ref.SendLost = ref.SendLost || ref.MayHaveReached
+	member := params.Members[ref.MemberIndex]
+	measured, err := e.measuredElevation(ctx, member.MemberID)
 	if err != nil {
 		return "", nil, err
 	}
-	member := params.Members[ref.MemberIndex]
+	// Only the stored reference counts this send, so a refusal of it keeps what is known of the sends before.
+	sending := ref
+	sending.MayHaveReached = true
+	err = e.recordStepRef(stepID, sending)
+	if err != nil {
+		return "", nil, err
+	}
 	req := extensionsPbmHostStepRequest{
 		StepKind: pbmHostStepConfigApply,
+		Measured: measured,
 		Params:   extensionsPbmHostStepParams{OS: member.OS, ConfigVersion: params.Configure.Desired.Version},
 		Secret:   &document,
 	}
 	key := fmt.Sprintf("%s/%d", idempotencyKey, ref.Dispatch)
-	return e.submit(ctx, req, key, epoch, member, ref, len(ref.Targets), append(keys, document, scrub)...)
+	kind, encoded, err := e.submit(ctx, req, key, epoch, member, ref, len(ref.Targets), append(keys, document, scrub)...)
+	if err != nil {
+		return "", nil, e.forgetUnsent(stepID, sending, ref, err)
+	}
+	return kind, encoded, nil
+}
+
+// forgetUnsent returns the error of a send, after storing the reference from before it when the send never left PMM and
+// the step still holds what was stored for it, which it does not once another leader sent the step.
+func (e *pbmStepExecutor) forgetUnsent(stepID string, sending, before pbmStepRef, err error) error {
+	_, unsent := errors.AsType[*unsentError](err)
+	if !unsent {
+		return err
+	}
+	stored, encodeErr := json.Marshal(sending)
+	encoded, beforeErr := json.Marshal(before)
+	encodeErr = errors.Join(encodeErr, beforeErr)
+	if encodeErr != nil {
+		return errors.Join(err, fmt.Errorf("%s %s: failed to encode the step reference: %w", e.op.Kind, e.op.ID, encodeErr))
+	}
+	_, recordErr := e.db.Exec("UPDATE om_operation_steps SET result = $1 WHERE id = $2 AND result = $3", encoded, stepID, stored)
+	if recordErr != nil {
+		return errors.Join(err, fmt.Errorf("%s %s: failed to record the step reference: %w", e.op.Kind, e.op.ID, recordErr))
+	}
+	return err
 }
 
 // recordStepRef stores a step's reference on it before a dispatch is sent, so a dispatch whose outcome is lost is sent
@@ -164,7 +197,7 @@ func (e *pbmStepExecutor) sealedApplyMember() (int, error) {
 	var result []byte
 	err := e.db.QueryRow(
 		"SELECT result FROM om_operation_steps WHERE operation_id = $1 AND step = $2 AND (result->>'submission_id' <> '' "+
-			"OR (result->'targets' IS NOT NULL AND COALESCE(result->>'reason', '') = '')) ORDER BY attempt LIMIT 1",
+			"OR result->>'may_have_reached' = 'true') ORDER BY attempt LIMIT 1",
 		e.op.ID, pbmConfigApplyStep).Scan(&result)
 	if errors.Is(err, sql.ErrNoRows) {
 		return -1, nil
@@ -189,8 +222,8 @@ func (e *pbmStepExecutor) fillApplyDocument(ctx context.Context, params pbmParam
 		rendered, res, err := pbmRenderProposed(tx.Querier, e.settings, params, nil, withScopeLock)
 		if refusal, refused := errors.AsType[*pbmRefusalError](err); refused {
 			reason = pbmReasonSettingsChanged
-			if refusal.reason == backupTypedKeysClosed {
-				reason = backupTypedKeysClosed
+			if refusal.reason == backupTypedKeysClosed || refusal.reason == pbmReasonLocationShared {
+				reason = refusal.reason
 			}
 			return nil
 		}

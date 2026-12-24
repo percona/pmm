@@ -114,6 +114,7 @@ var pbmReasonTexts = map[string]string{
 	"resync_unknown":                 "PBM took the configuration, but whether it was asked to read the storage again is unknown; resume to apply it again",
 	pbmReasonSettingsChanged:         "the backup settings changed after this was approved; abandon this operation, then configure PBM again",
 	backupTypedKeysClosed:            "typed storage keys are not available yet",
+	pbmReasonLocationShared:          "the storage path overlaps a path of another cluster; choose a storage path no other cluster uses",
 	pbmReasonResyncNotFinished:       "PBM did not finish reading the storage within 10 minutes",
 	pbmReasonConfigNotApplied:        "PBM's configuration on the cluster does not match what PMM applied",
 	pbmReasonAgentMissing:            "a member has no running backup agent installed by PMM",
@@ -244,6 +245,10 @@ type pbmStepRef struct {
 	Targets         []int       `json:"targets,omitempty"`
 	Sealed          bool        `json:"sealed,omitempty"`
 	Check           *pbmFsCheck `json:"check,omitempty"`
+	// MayHaveReached says that PBM may have got the configuration an apply step sent through the member it names.
+	MayHaveReached bool `json:"may_have_reached,omitempty"`
+	// SendLost says that an answer to an earlier send of a step that changes PBM was lost, whatever came of later sends.
+	SendLost bool `json:"send_lost,omitempty"`
 }
 
 // pbmFailure returns pmm-managed's text for why a backup-agent operation failed, from the step that failed it or
@@ -972,6 +977,8 @@ func (e *pbmStepExecutor) submit(
 		return "", nil, withoutSecrets(err, secrets...)
 	}
 	if resp.Refusal != nil && resp.Refusal.Reason == hostStepRefusalTargetUnavailable {
+		// Another member may take the step; SendLost still tells of an earlier send.
+		ref.MayHaveReached = false
 		anyMember := req.StepKind == pbmHostStepAgents || (req.StepKind == pbmHostStepConfigApply && !ref.Sealed)
 		return refusedTarget(ref, targets, anyMember, time.Now().UTC())
 	}
@@ -982,17 +989,21 @@ func (e *pbmStepExecutor) submit(
 	if resp.SubmissionID != nil {
 		ref.SubmissionID = *resp.SubmissionID
 	}
+	ref.MayHaveReached = req.StepKind == pbmHostStepConfigApply
 	ref.Refused, ref.RefusedAt, ref.LastRefusal, ref.Reason = 0, nil, nil, ""
 	return pbmStepResult(StepResultTimedOut, ref)
 }
 
-// sendHostStep sends a host step to the member with its measured elevation.
+// sendHostStep sends a host step to the member with its measured elevation, read here unless the request has it.
 func (e *pbmStepExecutor) sendHostStep(
 	ctx context.Context, req extensionsPbmHostStepRequest, idempotencyKey string, epoch int64, member pbmMember,
 ) (*extensionsHostStepResponse, error) {
-	measured, err := e.measuredElevation(ctx, member.MemberID)
-	if err != nil {
-		return nil, err
+	if req.Measured == "" {
+		measured, err := e.measuredElevation(ctx, member.MemberID)
+		if err != nil {
+			return nil, err
+		}
+		req.Measured = measured
 	}
 	req.RunID = e.op.ID
 	req.Kind = e.op.Kind
@@ -1001,7 +1012,6 @@ func (e *pbmStepExecutor) sendHostStep(
 	req.Epoch = epoch
 	req.NodeID = member.NodeID
 	req.Target = member.ExecutorHost
-	req.Measured = measured
 	return e.backup.dispatchHostStep(ctx, req)
 }
 
@@ -1200,5 +1210,9 @@ func withoutSecrets(err error, secrets ...string) error {
 		return nil
 	}
 	st := status.Convert(err)
-	return status.Error(st.Code(), scrubSecrets(st.Message(), secrets...))
+	scrubbed := status.Error(st.Code(), scrubSecrets(st.Message(), secrets...))
+	if _, unsent := errors.AsType[*unsentError](err); unsent {
+		return &unsentError{err: scrubbed}
+	}
+	return scrubbed
 }
