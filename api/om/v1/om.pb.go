@@ -3985,7 +3985,8 @@ type TriggerHostBootstrapRequest struct {
 	BindIp string `protobuf:"bytes,9,opt,name=bind_ip,json=bindIp,proto3" json:"bind_ip,omitempty"`
 	// Per-host member settings, keyed by node_ids entries; a host left out gets the defaults.
 	MemberConfigs map[string]*BootstrapMemberConfig `protobuf:"bytes,10,rep,name=member_configs,json=memberConfigs,proto3" json:"member_configs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// MongoDB administrator to create with the root role; empty creates none.
+	// MongoDB administrator to create with the root role and keep; empty uses a
+	// temporary one that the install drops.
 	AdminUsername string `protobuf:"bytes,11,opt,name=admin_username,json=adminUsername,proto3" json:"admin_username,omitempty"`
 	// Administrator's password, 8 to 128 characters valid under SASLprep, only with admin_username; empty to generate one.
 	AdminPassword string `protobuf:"bytes,12,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
@@ -4563,7 +4564,7 @@ type GetBootstrapRunResponse struct {
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// Every host's progress, in the order the run was created with.
 	Hosts []*BootstrapHost `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
-	// The run-level steps, such as rs.initiate and creating PMM's monitoring user.
+	// The run-level steps, such as forming the replica set and creating its users.
 	RunSteps []*BootstrapStep `protobuf:"bytes,4,rep,name=run_steps,json=runSteps,proto3" json:"run_steps,omitempty"`
 	// Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while
 	// it is running or after it succeeded.

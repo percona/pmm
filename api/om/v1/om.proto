@@ -719,7 +719,8 @@ message TriggerHostBootstrapRequest {
   string bind_ip = 9 [(validate.rules).string.min_len = 1];
   // Per-host member settings, keyed by node_ids entries; a host left out gets the defaults.
   map<string, BootstrapMemberConfig> member_configs = 10;
-  // MongoDB administrator to create with the root role; empty creates none.
+  // MongoDB administrator to create with the root role and keep; empty uses a
+  // temporary one that the install drops.
   string admin_username = 11 [(validate.rules).string = {
     max_len: 64
     pattern: "^[A-Za-z0-9._@-]*$"
@@ -823,7 +824,7 @@ message GetBootstrapRunResponse {
   string status = 2;
   // Every host's progress, in the order the run was created with.
   repeated BootstrapHost hosts = 3;
-  // The run-level steps, such as rs.initiate and creating PMM's monitoring user.
+  // The run-level steps, such as forming the replica set and creating its users.
   repeated BootstrapStep run_steps = 4;
   // Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while
   // it is running or after it succeeded.

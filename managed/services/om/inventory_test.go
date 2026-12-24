@@ -1185,7 +1185,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -1428,7 +1428,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04",
 			  "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -1451,7 +1451,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
 			`{"node_id": "n2", "address": "10.0.0.2", "executor_host": "n2", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
 			`{"node_id": "n3", "address": "10.0.0.3", "executor_host": "n3", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -1724,7 +1724,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 			`{"node_id": "n1", "address": "10.0.0.1", "name": "db-01", "executor_host": "exec-n1",
 			  "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}},
 			  "services": [{"service_id": "deleted-from-pmm"}]}`,
-			`{"id": "run-abc", "status": "running", "replica_set_name": "rs-orders-prod", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "replica_set_name": "rs-orders-prod", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 
 		response, err := stub.readyService(t).TriggerHostBootstrap(callerContext(t),
@@ -1770,7 +1770,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		assert.Contains(t, status.Convert(err).Message(), "n1")
 	})
 
-	// rs.initiate() refuses a hidden member with priority above 0, so a direct API call must be refused too.
+	// MongoDB refuses a hidden member with priority above 0, so a direct API call must be refused too.
 	t.Run("rejects a hidden member that could still be elected", func(t *testing.T) {
 		t.Parallel()
 
@@ -1871,7 +1871,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "exec-n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
 			`{"node_id": "n2", "address": "10.0.0.2", "executor_host": "exec-n2", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
 			`{"node_id": "n3", "address": "10.0.0.3", "executor_host": "exec-n3", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "member_configs": {"exec-n2": {"priority": 0, "votes": false, "hidden": true, "delay_secs": 300}}, "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "member_configs": {"exec-n2": {"priority": 0, "votes": false, "hidden": true, "delay_secs": 300}}, "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -1908,11 +1908,11 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		t.Parallel()
 
 		// proto3 zero values are the opposite of MongoDB's defaults; sending them would leave
-		// no voting or electable member, which rs.initiate rejects minutes into a run.
+		// no voting or electable member, which MongoDB and PMM Extensions refuse.
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "exec-n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "member_configs": {"exec-n1": {"priority": 1, "votes": true, "hidden": false, "delay_secs": 0}}, "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "member_configs": {"exec-n1": {"priority": 1, "votes": true, "hidden": false, "delay_secs": 0}}, "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -1952,10 +1952,10 @@ func TestTriggerHostBootstrap(t *testing.T) {
 			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
 			  "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "bind_ip": "0.0.0.0",
 			  "member_configs": {"exec-n1": {"priority": 1, "votes": true, "hidden": false, "delay_secs": 0}},
-			  "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			  "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages",
 			  "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod",
-			  "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			  "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -1989,7 +1989,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
 			  "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "bind_ip": "0.0.0.0",
 			  "member_configs": {"exec-n1": {"priority": 1, "votes": true, "hidden": false, "delay_secs": 0, "bind_ip": null}},
-			  "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			  "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -2015,8 +2015,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "exec-n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
-			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
+			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -2039,6 +2039,37 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		}
 		assert.Contains(t, message, "older than this PMM")
 		// The run is not left running.
+		require.Len(t, stub.calls, 3)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
+	})
+
+	t.Run("refuses a side-car that plans rs_initiate instead of initiate_replica_set", func(t *testing.T) {
+		t.Parallel()
+
+		// An om_bootstrap older than this PMM plans rs_initiate and separate user steps instead.
+		oldSteps := `[{"name": "rs_initiate", "status": "pending"}, {"name": "create_pmm_monitoring_user", "status": "pending"}]`
+		stub := newSEPStubSeq(
+			t, http.StatusOK,
+			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "exec-n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": `+oldSteps+`}`,
+			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": `+oldSteps+`}`,
+		)
+		svc := stub.readyService(t)
+
+		_, err := svc.TriggerHostBootstrap(callerContext(t),
+			&omv1.TriggerHostBootstrapRequest{
+				NodeIds:        []string{"n1"},
+				ReplicaSetName: "rs-orders-prod",
+				MongodbVersion: "7.0.8",
+				// The older app does not echo create_admin_user either, so the message pins which check runs first.
+				AdminUsername: "dba",
+			})
+
+		require.Error(t, err)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Equal(t, "PMM Extensions planned the install without the step that initiates the replica set and "+
+			"creates its users; its om_bootstrap app is older than this PMM. The run has been cancelled",
+			status.Convert(err).Message())
 		require.Len(t, stub.calls, 3)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
 	})
@@ -2095,7 +2126,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "create_admin_user", "status": "pending"}]}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}], "create_admin_user": true}`,
 		)
 		svc := stub.bootstrapService(t)
 
@@ -2123,7 +2154,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "create_admin_user", "status": "pending"}]}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}], "create_admin_user": true}`,
 		)
 		svc := stub.bootstrapService(t)
 
@@ -2181,8 +2212,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "create_pmm_monitoring_user", "status": "pending"}]}`,
-			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
+			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.readyService(t)
 
@@ -2205,8 +2236,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "create_admin_user", "status": "pending"}]}`,
-			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}], "create_admin_user": true}`,
+			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.bootstrapService(t)
 		// A row already under the run's id makes the insert fail.
@@ -2232,8 +2263,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
-			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
+			`{"id": "run-abc", "status": "running", "cancel_requested": true, "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.bootstrapService(t)
 		// A row already under the run's id makes the insert fail.
@@ -2259,8 +2290,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.bootstrapService(t)
 		db := svc.db
@@ -2293,8 +2324,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "address": "10.0.0.1", "executor_host": "n1", "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "executor": {"reachable": true, "driver_healthy": true}}}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
-			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": []}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
+			`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu", "mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "data_path": "/var/lib/mongo", "log_path": "/var/log/mongodb/mongod.log", "port": 27017, "bind_ip": "0.0.0.0", "started_at": "2026-01-01T00:00:00Z", "hosts": [], "run_steps": [{"name": "initiate_replica_set", "status": "pending"}]}`,
 		)
 		svc := stub.bootstrapService(t)
 		db := svc.db
@@ -2614,6 +2645,7 @@ func TestTriggerHostBootstrapConcurrentName(t *testing.T) {
 			assert.NoError(t, json.NewDecoder(r.Body).Decode(&run))
 			mu.Lock()
 			run["id"], run["status"], run["hosts"] = "run-"+strconv.Itoa(len(runs)+1), "running", []any{}
+			run["run_steps"] = []any{map[string]any{"name": "initiate_replica_set", "status": "pending"}}
 			runs = append(runs, run)
 			mu.Unlock()
 			assert.NoError(t, json.NewEncoder(w).Encode(run))
@@ -2756,10 +2788,10 @@ func TestGetBootstrapRun(t *testing.T) {
 					"host": "n1",
 					"steps": [{"name": "pre_check", "status": "succeeded", "attempt_count": 1}],
 					"rollback_steps": [{"name": "stop_service", "status": "pending", "attempt_count": 0}],
-					"finalize_steps": [{"name": "enable_auth", "status": "pending", "attempt_count": 0}]
+					"finalize_steps": [{"name": "a_finalize_step", "status": "pending", "attempt_count": 0}]
 				}
 			],
-			"run_steps": [{"name": "rs_initiate", "status": "pending", "attempt_count": 0}]
+			"run_steps": [{"name": "initiate_replica_set", "status": "pending", "attempt_count": 0}]
 		}`)
 		svc := stub.service(t)
 
@@ -2780,12 +2812,12 @@ func TestGetBootstrapRun(t *testing.T) {
 		assert.Equal(t, "succeeded", response.GetHosts()[0].GetSteps()[0].GetStatus())
 		assert.Equal(t, "stop_service", response.GetHosts()[0].GetRollbackSteps()[0].GetName())
 		require.Len(t, response.GetHosts()[0].GetFinalizeSteps(), 2)
-		assert.Equal(t, "enable_auth", response.GetHosts()[0].GetFinalizeSteps()[0].GetName())
+		assert.Equal(t, "a_finalize_step", response.GetHosts()[0].GetFinalizeSteps()[0].GetName())
 		// confirm_monitoring is appended by PMM itself and stays pending until the run succeeds.
 		assert.Equal(t, "confirm_monitoring", response.GetHosts()[0].GetFinalizeSteps()[1].GetName())
 		assert.Equal(t, "pending", response.GetHosts()[0].GetFinalizeSteps()[1].GetStatus())
 		require.Len(t, response.GetRunSteps(), 1)
-		assert.Equal(t, "rs_initiate", response.GetRunSteps()[0].GetName())
+		assert.Equal(t, "initiate_replica_set", response.GetRunSteps()[0].GetName())
 	})
 
 	t.Run("a run nobody created answers NotFound, not 500", func(t *testing.T) {

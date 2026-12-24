@@ -221,7 +221,8 @@ type TriggerHostBootstrapBody struct {
 	// Per-host member settings, keyed by node_ids entries; a host left out gets the defaults.
 	MemberConfigs map[string]TriggerHostBootstrapParamsBodyMemberConfigsAnon `json:"member_configs,omitempty"`
 
-	// MongoDB administrator to create with the root role; empty creates none.
+	// MongoDB administrator to create with the root role and keep; empty uses a
+	// temporary one that the install drops.
 	AdminUsername string `json:"admin_username,omitempty"`
 
 	// Administrator's password, 8 to 128 characters valid under SASLprep, only with admin_username; empty to generate one.

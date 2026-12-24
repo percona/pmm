@@ -56,7 +56,7 @@ function host(
       step('stop_service', 'pending'),
       step('remove_data', 'pending'),
     ],
-    finalize_steps: [step('enable_auth', 'pending')],
+    finalize_steps: [step('a_finalize_step', 'pending')],
     ...overrides,
   };
 }
@@ -68,7 +68,7 @@ function run(
     run_id: 'run-abc',
     status: 'running',
     hosts: [],
-    run_steps: [step('rs_initiate', 'pending')],
+    run_steps: [step('initiate_replica_set', 'pending')],
     replica_set_name: 'rs0',
     mongodb_version: '7.0.8',
     started_at: STARTED,
@@ -85,6 +85,19 @@ const installing = (status: OmBootstrapStep['status']) => [
 describe('bootstrapStepLabel', () => {
   it('labels a step PMM Extensions is known to send', () => {
     expect(bootstrapStepLabel('install_package')).toBe('Installing packages');
+  });
+
+  it('labels the steps an install planned before initiate_replica_set', () => {
+    expect(bootstrapStepLabel('rs_initiate')).toBe(
+      'Initiating the replica set'
+    );
+    expect(bootstrapStepLabel('create_admin_user')).toBe(
+      'Creating the administrator user'
+    );
+    expect(bootstrapStepLabel('create_pmm_monitoring_user')).toBe(
+      'Creating the PMM monitoring user'
+    );
+    expect(bootstrapStepLabel('enable_auth')).toBe('Enabling authentication');
   });
 
   it('falls back to the raw key for a step it does not know', () => {
@@ -168,14 +181,14 @@ describe('runSummaryLine', () => {
     const line = runSummaryLine(
       run({
         hosts: [host('a', installing('succeeded'))],
-        run_steps: [step('rs_initiate', 'running')],
+        run_steps: [step('initiate_replica_set', 'running')],
       }),
       name,
       NOW
     );
 
     expect(line).toBe(
-      'Step 3 of 4: Initiating the replica set, running for 3m 12s'
+      'Step 3 of 4: Forming the replica set and creating users, running for 3m 12s'
     );
   });
 
@@ -357,11 +370,11 @@ describe('runSummaryLine', () => {
       run({
         status: 'succeeded',
         finished_at: '2026-01-01T00:01:00Z',
-        run_steps: [step('rs_initiate', 'succeeded')],
+        run_steps: [step('initiate_replica_set', 'succeeded')],
         hosts: [
           host('a', installing('succeeded'), {
             finalize_steps: [
-              step('enable_auth', 'succeeded'),
+              step('a_finalize_step', 'succeeded'),
               step('confirm_monitoring', 'running'),
             ],
           }),

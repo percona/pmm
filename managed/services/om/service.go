@@ -73,6 +73,10 @@ type Service struct {
 	agents       agentConnectionChecker
 	stateUpdater agentStateUpdater
 
+	// cancelFailing holds the running runs whose cancel has failed since it last succeeded; only the stepper
+	// goroutine touches it.
+	cancelFailing map[string]struct{}
+
 	// syncRequested debounces triggerInventorySync globally: one pull covers every run finishing in the same window.
 	syncRequested   time.Time
 	syncRequestedMu sync.Mutex

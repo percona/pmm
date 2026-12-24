@@ -74,7 +74,7 @@ describe('isBootstrapRunActive', () => {
           steps: [],
           rollback_steps: [],
           finalize_steps: [
-            step('enable_auth', 'succeeded'),
+            step('a_finalize_step', 'succeeded'),
             step('confirm_monitoring', 'running'),
           ],
         },
@@ -153,7 +153,7 @@ describe('bootstrapRunDisplayStatus', () => {
           steps: [],
           rollback_steps: [],
           finalize_steps: [
-            step('enable_auth', 'succeeded'),
+            step('a_finalize_step', 'succeeded'),
             step('confirm_monitoring', 'running'),
           ],
         },

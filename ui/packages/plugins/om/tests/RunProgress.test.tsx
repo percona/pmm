@@ -72,7 +72,7 @@ function host(overrides: Partial<OmBootstrapHost> = {}): OmBootstrapHost {
     host: 'n1',
     steps: [step('pre_check', 'succeeded')],
     rollback_steps: [step('stop_service', 'pending')],
-    finalize_steps: [step('enable_auth', 'pending')],
+    finalize_steps: [step('a_finalize_step', 'pending')],
     ...overrides,
   };
 }
@@ -153,7 +153,7 @@ describe('RunProgress', () => {
               ],
             }),
           ],
-          run_steps: [step('rs_initiate', 'pending')],
+          run_steps: [step('initiate_replica_set', 'pending')],
         })}
       />
     );
@@ -260,7 +260,7 @@ describe('RunProgress', () => {
                 step('pre_check', 'succeeded'),
                 step('tune_kernel', 'running'),
               ],
-              finalize_steps: [step('enable_auth', 'pending')],
+              finalize_steps: [step('confirm_monitoring', 'pending')],
             }),
           ],
         })}
@@ -272,7 +272,7 @@ describe('RunProgress', () => {
     expect(screen.queryByText('pre_check')).not.toBeInTheDocument();
     expect(screen.getByText('tune_kernel')).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/Enabling authentication: Pending/)
+      screen.getByLabelText(/Confirming PMM monitoring: Pending/)
     ).toBeInTheDocument();
   });
 
@@ -285,15 +285,19 @@ describe('RunProgress', () => {
       <RunProgress
         run={run({
           hosts: [host({ host: 'n1' }), host({ host: 'n2' })],
-          run_steps: [step('rs_initiate', 'succeeded')],
+          run_steps: [step('initiate_replica_set', 'succeeded')],
         })}
       />
     );
     await showDetails();
 
-    expect(screen.getAllByText('Initiating the replica set')).toHaveLength(1);
     expect(
-      screen.getAllByLabelText(/Initiating the replica set: Succeeded/)
+      screen.getAllByText('Forming the replica set and creating users')
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByLabelText(
+        /Forming the replica set and creating users: Succeeded/
+      )
     ).toHaveLength(2);
   });
 
@@ -314,7 +318,7 @@ describe('RunProgress', () => {
                 step('install_package', 'failed'),
               ],
               rollback_steps: [step('stop_service', 'running')],
-              finalize_steps: [step('enable_auth', 'pending')],
+              finalize_steps: [step('confirm_monitoring', 'pending')],
             }),
           ],
         })}
@@ -325,7 +329,7 @@ describe('RunProgress', () => {
     expect(
       screen.getByLabelText(/Installing packages: Failed/)
     ).toBeInTheDocument();
-    expect(screen.getByText('Enabling authentication')).toBeInTheDocument();
+    expect(screen.getByText('Confirming PMM monitoring')).toBeInTheDocument();
     expect(screen.getByText('Stopping mongod')).toBeInTheDocument();
     expect(screen.getByText('Rollback')).toBeInTheDocument();
     expect(screen.getByText('Every node was rolled back.')).toBeInTheDocument();

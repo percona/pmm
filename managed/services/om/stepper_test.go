@@ -24,9 +24,13 @@ import (
 	"time"
 
 	"github.com/AlekSi/pointer"
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -76,9 +80,65 @@ func TestStepBootstrapTick(t *testing.T) {
 	})
 }
 
-func TestAdminUserCredentials(t *testing.T) {
-	t.Run("supplies the administrator's credentials until the step has used them", func(t *testing.T) {
-		db := storeTestDB(t)
+// unregisteredRunsDB is a database in which PMM has registered no bootstrap run, read once.
+func unregisteredRunsDB(t *testing.T) *reform.DB {
+	t.Helper()
+
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, mock.ExpectationsWereMet())
+		_ = sqlDB.Close()
+	})
+	mock.ExpectQuery("WHERE registered_at IS NOT NULL").WillReturnRows(sqlmock.NewRows([]string{"run_id"}))
+	return reform.NewDB(sqlDB, postgresql.Dialect, nil)
+}
+
+func TestStepBootstrapRuns(t *testing.T) {
+	t.Parallel()
+
+	t.Run("forgets a failed cancel once its run is no longer running", func(t *testing.T) {
+		t.Parallel()
+
+		stub := newSEPStub(t, http.StatusOK, `[]`)
+		svc := (&Service{db: unregisteredRunsDB(t), l: logrus.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+		svc.cancelFailing = map[string]struct{}{"run-abc": {}}
+
+		svc.stepBootstrapRuns(asService(t.Context()))
+
+		assert.Empty(t, svc.cancelFailing)
+	})
+
+	t.Run("stays quiet about a running run whose cancel still fails", func(t *testing.T) {
+		t.Parallel()
+
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusOK, http.StatusInternalServerError, http.StatusOK},
+			[]string{
+				`[{"id": "run-abc", "status": "running"}]`,
+				`{"id": "run-abc", "status": "running", "run_steps": [{"name": "rs_initiate", "status": "pending"}]}`,
+				`{}`,
+				`[]`,
+			})
+		logger, hook := logrustest.NewNullLogger()
+		logger.SetLevel(logrus.DebugLevel)
+		svc := (&Service{db: unregisteredRunsDB(t), l: logrus.NewEntry(logger)}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+		svc.cancelFailing = map[string]struct{}{"run-abc": {}}
+
+		svc.stepBootstrapRuns(asService(t.Context()))
+
+		require.Len(t, stub.calls, 4)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
+		assert.Equal(t, map[string]struct{}{"run-abc": {}}, svc.cancelFailing)
+		assert.Empty(t, hook.AllEntries())
+	})
+}
+
+func TestInitiateReplicaSetCredentials(t *testing.T) {
+	storedSecret := func(t *testing.T, db *reform.DB) {
+		t.Helper()
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
 			RunID:           "run-abc",
 			MongoDBUsername: bootstrapMongoDBUsername,
@@ -87,17 +147,29 @@ func TestAdminUserCredentials(t *testing.T) {
 			AdminUsername:   "dba",
 			AdminPassword:   "chosen-secret",
 		}))
-		run := `{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
+	}
+	runWithStep := func(status string, attempts int) string {
+		return fmt.Sprintf(`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
 		  "mongodb_version": "7.0.8", "replica_set_name": "rs-test", "started_at": "2026-01-01T00:00:00Z", "hosts": [],
-		  "run_steps": [{"name": "create_admin_user", "status": "succeeded", "attempt_count": 1},
-		                {"name": "create_pmm_monitoring_user", "status": "running", "attempt_count": 1}]}`
-		stub := newSEPStub(t, http.StatusOK, run)
+		  "run_steps": [{"name": "initiate_replica_set", "status": %q, "attempt_count": %d}]}`, status, attempts)
+	}
+
+	t.Run("supplies both users' credentials until the step has used them", func(t *testing.T) {
+		db := storeTestDB(t)
+		storedSecret(t, db)
+		stub := newSEPStub(t, http.StatusOK, runWithStep(bootstrapStepSucceeded, 1))
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		params, err := svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		named := &extensionsBootstrapRun{ID: "run-abc", CreateAdminUser: true}
+		params, err := svc.paramsForStep(asService(t.Context()), named, initiateReplicaSetStep)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]string{"username": "dba", "password": "chosen-secret"}, params)
+		assert.Equal(t, map[string]string{
+			"admin_username":      "dba",
+			"admin_password":      "chosen-secret",
+			"monitoring_username": bootstrapMongoDBUsername,
+			"monitoring_password": "monitoring-secret",
+		}, params)
 
 		svc.stepBootstrapRun(asService(t.Context()), "run-abc")
 
@@ -105,8 +177,60 @@ func TestAdminUserCredentials(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, secret.AdminPassword)
 		assert.Equal(t, "monitoring-secret", secret.MongoDBPassword.Reveal(), "the exporter still needs its own password")
-		_, err = svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		_, err = svc.paramsForStep(asService(t.Context()), named, initiateReplicaSetStep)
 		require.ErrorIs(t, err, errAdminPasswordGone)
+	})
+
+	t.Run("sends the administrator's credentials again to a retry", func(t *testing.T) {
+		db := storeTestDB(t)
+		storedSecret(t, db)
+		stub := newSEPStub(t, http.StatusOK, runWithStep(bootstrapStepFailed, 1))
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.stepBootstrapRun(asService(t.Context()), "run-abc")
+
+		secret, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.Equal(t, "chosen-secret", secret.AdminPassword.Reveal())
+		require.Len(t, stub.calls, 2)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc/run-steps/initiate_replica_set:dispatch", stub.calls[1].path)
+		assert.Contains(t, stub.calls[1].body, `"admin_password":"chosen-secret"`)
+	})
+
+	t.Run("generates a temporary administrator for a run that names none", func(t *testing.T) {
+		db := storeTestDB(t)
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
+
+		run := &extensionsBootstrapRun{ID: "run-abc"}
+
+		keyFile, err := svc.paramsForStep(asService(t.Context()), run, "distribute_keyfile")
+		require.NoError(t, err)
+		require.NotEmpty(t, keyFile["key_file_content"])
+		params, err := svc.paramsForStep(asService(t.Context()), run, initiateReplicaSetStep)
+		require.NoError(t, err)
+
+		assert.Equal(t, bootstrapAdminUsername, params["admin_username"])
+		assert.Equal(t, bootstrapMongoDBUsername, params["monitoring_username"])
+		assert.NotEmpty(t, params["admin_password"])
+		assert.NotEqual(t, params["admin_password"], params["monitoring_password"])
+	})
+
+	t.Run("generates no administrator for a run that named one but has no stored secret", func(t *testing.T) {
+		db := storeTestDB(t)
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
+		run := &extensionsBootstrapRun{ID: "run-abc", CreateAdminUser: true}
+
+		keyFile, err := svc.paramsForStep(asService(t.Context()), run, "distribute_keyfile")
+		require.NoError(t, err)
+		require.NotEmpty(t, keyFile["key_file_content"])
+		_, err = svc.paramsForStep(asService(t.Context()), run, initiateReplicaSetStep)
+		require.ErrorIs(t, err, errAdminPasswordGone)
+
+		secret, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.Empty(t, secret.AdminUsername)
+		assert.Empty(t, secret.AdminPassword)
 	})
 
 	t.Run("cancels a run whose administrator password is not stored", func(t *testing.T) {
@@ -116,7 +240,7 @@ func TestAdminUserCredentials(t *testing.T) {
 		svc := (&Service{db: storeTestDB(t), l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		svc.dispatchRunStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, createAdminUserStep)
+		svc.dispatchRunStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, initiateReplicaSetStep)
 
 		require.Len(t, stub.calls, 1)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[0].path)
@@ -1033,4 +1157,107 @@ func TestAdvanceRunningRunRollbackFailure(t *testing.T) {
 
 		assert.Empty(t, stub.calls)
 	})
+}
+
+func TestAdvanceRunningRunPlan(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		runStep  string
+		code     int
+		wantPath string
+	}{
+		{
+			name:     "dispatches the next host step of a run that plans initiate_replica_set",
+			runStep:  initiateReplicaSetStep,
+			code:     http.StatusOK,
+			wantPath: "/api/apps/om_bootstrap/runs/run-abc/hosts/node00/steps/pre_check:dispatch",
+		},
+		{
+			name:     "cancels a run an older om_bootstrap planned instead of dispatching its steps",
+			runStep:  "rs_initiate",
+			code:     http.StatusOK,
+			wantPath: "/api/apps/om_bootstrap/runs/run-abc:cancel",
+		},
+		{
+			name:     "dispatches nothing for a run an older om_bootstrap planned when its cancel fails",
+			runStep:  "rs_initiate",
+			code:     http.StatusInternalServerError,
+			wantPath: "/api/apps/om_bootstrap/runs/run-abc:cancel",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			stub := newSEPStub(t, tc.code, `{}`)
+			svc := (&Service{l: logrus.WithField("test", t.Name())}).
+				WithBootstrapSource(stub.server.URL, "test-token")
+			run := &extensionsBootstrapRun{
+				ID:     "run-abc",
+				Status: bootstrapRunRunning,
+				Hosts: []extensionsBootstrapHost{
+					{Host: "node00", Steps: []extensionsBootstrapStep{{Name: "pre_check", Status: bootstrapStepPending}}},
+				},
+				RunSteps: []extensionsBootstrapStep{{Name: tc.runStep, Status: bootstrapStepPending}},
+			}
+
+			svc.advanceRunningRun(asService(t.Context()), run)
+
+			require.Len(t, stub.calls, 1)
+			assert.Equal(t, tc.wantPath, stub.calls[0].path)
+		})
+	}
+}
+
+func TestRunBootstrapStepper(t *testing.T) {
+	t.Parallel()
+
+	t.Run("forgets failed cancels when it starts, as on regaining leadership", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		svc := &Service{l: logrus.WithField("test", t.Name()), cancelFailing: map[string]struct{}{"run-abc": {}}}
+
+		svc.RunBootstrapStepper(ctx)
+
+		assert.Nil(t, svc.cancelFailing)
+	})
+}
+
+func TestAdvanceRunningRunCancelFailureLog(t *testing.T) {
+	t.Parallel()
+
+	logger, hook := logrustest.NewNullLogger()
+	logger.SetLevel(logrus.DebugLevel)
+	failed, ok := http.StatusInternalServerError, http.StatusOK
+	stub := newSEPStubSeqCodes(t, []int{failed, failed, ok, failed}, []string{`{}`})
+	svc := (&Service{l: logrus.NewEntry(logger)}).WithBootstrapSource(stub.server.URL, "test-token")
+	run := &extensionsBootstrapRun{
+		ID:       "run-abc",
+		Status:   bootstrapRunRunning,
+		RunSteps: []extensionsBootstrapStep{{Name: "rs_initiate", Status: bootstrapStepPending}},
+	}
+
+	lines := make([][]string, 0, 4)
+	for range 4 {
+		hook.Reset()
+		svc.advanceRunningRun(asService(t.Context()), run)
+		entries := hook.AllEntries()
+		tick := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			tick = append(tick, entry.Level.String()+" "+entry.Message)
+		}
+		lines = append(lines, tick)
+	}
+
+	failure := "warning bootstrap run run-abc: failed to cancel it, retrying on every tick: " +
+		"rpc error: code = Internal desc = the inventory app answered 500 Internal Server Error: 500 Internal Server Error"
+	cancelled := "warning bootstrap run run-abc: cancelled it: " + olderPlanReason
+	assert.Equal(t, [][]string{{failure}, {}, {cancelled}, {failure}}, lines)
+	require.Len(t, stub.calls, 4)
+	for _, call := range stub.calls {
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", call.path)
+	}
 }

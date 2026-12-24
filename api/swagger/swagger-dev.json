@@ -36104,7 +36104,7 @@
                         "x-order": 2
                       },
                       "run_steps": {
-                        "description": "The run-level steps, such as rs.initiate and creating PMM's monitoring user.",
+                        "description": "The run-level steps, such as forming the replica set and creating its users.",
                         "type": "array",
                         "items": {
                           "description": "BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the\nrun-level steps.",
@@ -36373,7 +36373,7 @@
                   "x-order": 2
                 },
                 "run_steps": {
-                  "description": "The run-level steps, such as rs.initiate and creating PMM's monitoring user.",
+                  "description": "The run-level steps, such as forming the replica set and creating its users.",
                   "type": "array",
                   "items": {
                     "description": "BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the\nrun-level steps.",
@@ -36642,7 +36642,7 @@
                       "x-order": 2
                     },
                     "run_steps": {
-                      "description": "The run-level steps, such as rs.initiate and creating PMM's monitoring user.",
+                      "description": "The run-level steps, such as forming the replica set and creating its users.",
                       "type": "array",
                       "items": {
                         "description": "BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the\nrun-level steps.",
@@ -38163,7 +38163,7 @@
                   "x-order": 9
                 },
                 "admin_username": {
-                  "description": "MongoDB administrator to create with the root role; empty creates none.",
+                  "description": "MongoDB administrator to create with the root role and keep; empty uses a\ntemporary one that the install drops.",
                   "type": "string",
                   "x-order": 10
                 },

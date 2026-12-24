@@ -538,7 +538,7 @@ type ListBootstrapRunsOKBodyRunsItems0 struct {
 	// Every host's progress, in the order the run was created with.
 	Hosts []*ListBootstrapRunsOKBodyRunsItems0HostsItems0 `json:"hosts"`
 
-	// The run-level steps, such as rs.initiate and creating PMM's monitoring user.
+	// The run-level steps, such as forming the replica set and creating its users.
 	RunSteps []*ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 `json:"run_steps"`
 
 	// Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while
