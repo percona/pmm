@@ -341604,6 +341604,16 @@
         "link": "https://github.com/percona/pmm/pull/6664",
         "by": "Investigator routine",
         "at": "2026-12-24T03:34:41Z"
+      },
+      {
+        "suites": [
+          "E2E Tests"
+        ],
+        "verdict": "test bug",
+        "summary": "RTA tests (amd64 and arm64): 9 MySQL tests cannot log in to the local database, because mysql2 3.27.0, which came with the move to testing/, refuses to fetch the server's RSA key without TLS; #6671 allows it for local containers and all 9 pass there.",
+        "link": "https://github.com/percona/pmm/pull/6671",
+        "by": "Investigator routine",
+        "at": "2026-12-24T03:35:13Z"
       }
     ],
     "claims": [
@@ -341612,13 +341622,6 @@
         "at": "2026-12-24T03:21:28Z",
         "suites": [
           "CLI Integration"
-        ]
-      },
-      {
-        "by": "Investigator routine",
-        "at": "2026-12-24T03:21:28Z",
-        "suites": [
-          "E2E Tests"
         ]
       },
       {
