@@ -1,0 +1,467 @@
+---
+name: "QA runner-e2e-tests-playwright"
+
+on:
+  workflow_dispatch:
+    inputs:
+      pmm_qa_branch:
+        description: 'Branch for the pmm-qa repository.'
+        type: string
+        default: 'main'
+        required: true
+      pmm_test_flag:
+        description: 'Flag to run only specific portion of the tests.'
+        type: string
+        required: false
+        default: '@pmm-ps-integration'
+      pmm_server_version:
+        description: 'Version of the pmm server used for testing'
+        type: string
+        default: 'perconalab/pmm-server:3-dev-latest'
+        required: true
+      pmm_client_version:
+        description: 'Version of the pmm client used for testing'
+        type: string
+        default: 'latest-tarball'
+        required: true
+      pmm_client_image:
+        description: 'pmm-client docker image used by the client containers'
+        type: string
+        required: false
+      setup_services:
+        description: 'Clients for pmm-server'
+        type: string
+        default: '--database ps=8.4,QUERY_SOURCE=slowlog'
+        required: true
+      workers:
+        description: 'Number of workers for Playwright tests'
+        type: number
+        default: 1
+        required: false
+      arch:
+        description: "package for enabling repo"
+        required: true
+        default: "amd64"
+        type: choice
+        options:
+          - amd64
+          - arm64
+      enable_nomad:
+        description: 'Start PMM Server with PMM_ENABLE_NOMAD=1 (for @nomad)'
+        type: boolean
+        default: false
+        required: false
+      enable_extensions:
+        description: 'Start PMM Extensions beside PMM Server (amd64 only)'
+        type: boolean
+        default: false
+        required: false
+      enable_mongodb_operations:
+        description: 'Turn on Operations for MongoDB through the settings API once PMM Extensions answers; implies enable_extensions'
+        type: boolean
+        default: false
+        required: false
+      pmm_extensions_image:
+        description: 'PMM Extensions image (default: the pmm-server release or RC tag, else percona/pmm-extensions:3)'
+        type: string
+        required: false
+
+  workflow_call:
+    inputs:
+      pmm_qa_branch:
+        type: string
+        required: true
+      pmm_test_flag:
+        type: string
+        required: false
+      pmm_server_version:
+        type: string
+        required: true
+      pmm_client_version:
+        type: string
+        required: true
+      pmm_client_image:
+        type: string
+        required: false
+      setup_services:
+        type: string
+        required: false
+      workers:
+        type: number
+        required: false
+      sha:
+        type: string
+        required: false
+      arch:
+        type: string
+        required: false
+        default: amd64
+      enable_nomad:
+        type: boolean
+        required: false
+        default: false
+      enable_extensions:
+        type: boolean
+        required: false
+        default: false
+      enable_mongodb_operations:
+        type: boolean
+        required: false
+        default: false
+      pmm_extensions_image:
+        type: string
+        required: false
+jobs:
+  tests:
+    name: "e2e tests: ${{ inputs.pmm_test_flag || '' }}"
+    runs-on: ${{ inputs.arch == 'amd64' && 'ubuntu-22.04' || 'ubuntu-22.04-arm' }}
+    timeout-minutes: 60
+    env:
+      SHA: ${{ inputs.sha || 'null' }}
+      PMM_BASE_URL: https://127.0.0.1
+      # PMM Server is published on 127.0.0.1 only, and localhost can resolve to ::1 first.
+      PMM_UI_URL: http://127.0.0.1/
+
+      PMM_TEST_FLAG: ${{ inputs.pmm_test_flag }}
+
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PMM_SERVER_VERSION: ${{ inputs.pmm_server_version }}
+      PMM_QA_BRANCH: ${{ inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main' }}
+      PMM_QA_GIT_BRANCH: ${{ inputs.pmm_qa_branch || github.event.inputs.pmm_qa_branch || 'main' }}
+      DOCKER_VERSION: ${{ inputs.pmm_server_version || github.event.inputs.pmm_server_version || 'perconalab/pmm-server:3-dev-latest' }}
+      CLIENT_DOCKER_VERSION: ${{ inputs.pmm_client_image || github.event.inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      PMM_CLIENT_VERSION: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      CLIENT_VERSION: ${{ inputs.pmm_client_version || github.event.inputs.pmm_client_version || 'latest-tarball' }}
+      WIZARD_ARGS: ${{ inputs.setup_services || github.event.inputs.setup_services || '' }}
+      ADMIN_PASSWORD: 'PMM3testuser!'
+      PMM_ENABLE_NOMAD: ${{ inputs.enable_nomad && '1' || '0' }}
+      ENABLE_EXTENSIONS: ${{ (inputs.enable_extensions || inputs.enable_mongodb_operations) && 'true' || 'false' }}
+      ENABLE_MONGODB_OPERATIONS: ${{ inputs.enable_mongodb_operations && 'true' || 'false' }}
+      PMM_EXTENSIONS_IMAGE: ${{ inputs.pmm_extensions_image || '' }}
+      WORKERS: ${{ inputs.workers || 1 }}
+
+    steps:
+      - name: PMM server version ${{ inputs.pmm_server_version }} and UI tests for flag "${{ inputs.pmm_test_flag }}" on pmm-qa branch ${{ inputs.pmm_qa_branch }}
+        if: ${{ github.event_name != 'pull_request' && env.SHA != 'null' }}
+        uses: percona/gh-action-github-status-action@e64e8d5721624066d6a3351116715d5a0f6e1f01 # v2.0.0
+        continue-on-error: true
+        with:
+          authToken: ${{ secrets.GITHUB_TOKEN }}
+          context: "${{ env.PMM_TEST_FLAG }} UI tests"
+          description: "Test execution ${{ job.status }}"
+          state: "pending"
+          repository: ${{ github.repository }}
+          target_url: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sha: ${{ env.SHA }}
+
+      - name: Checkout pmm-qa repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PMM_QA_BRANCH }}
+          repository: percona/pmm
+          path: ./pmm
+
+      - name: Prepare the runner (resilient apt-get update, free host ports 80/443)
+        run: |
+          script=pmm/testing/scripts/ci/prepare-gh-runner.sh
+          # A branch cut before the tests moved here has no testing/.
+          [[ -f $script ]] || { echo "::error::this branch has no testing/: merge main into it, or pass main as pmm_qa_branch"; exit 1; }
+          bash "$script"
+
+      - name: Cleanup disk space on a worker according to https://github.com/actions/runner-images/issues/2840#issuecomment-790492173
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+
+      - name: Install playwright
+        working-directory: ./pmm/testing/e2e/
+        run: |
+          npm ci
+          npx playwright install-deps
+          npx playwright install chromium
+
+      - name: 'Create report name'
+        if: always()
+        run: |
+          # TODO: add job id for matrix call
+          job_tag=$(echo "${{ env.PMM_TEST_FLAG }}" | sed -e "s/@//" -e "s/|/-/g")
+          report_name="$job_tag"
+          echo "$report_name"
+          echo "REPORT_NAME=$report_name" >> "$GITHUB_ENV"
+
+      - name: Select test files
+        id: select_tests
+        working-directory: pmm/testing/e2e
+        run: |
+          node select-tests.js "${{ env.PMM_TEST_FLAG }}"
+          if [ -s test-files.txt ]; then
+            echo "has_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "No test file matches ${{ env.PMM_TEST_FLAG }}. Setup and tests are skipped."
+          fi
+
+      - name: Setup PMM Server
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: ./pmm/testing/e2e
+        run: |
+          ls
+          docker network create pmm-qa
+          docker volume create pmm-volume
+          compose=(docker compose -f docker-compose.yml)
+          ready_timeout=120
+          if [[ $ENABLE_EXTENSIONS == true ]]; then
+            if [[ $(uname -m) != x86_64 ]]; then
+              echo "PMM Extensions images are published for amd64 only, not $(uname -m)." >&2
+              exit 1
+            fi
+            compose+=(-f docker-compose-extensions.yml)
+            # PMM Extensions migrates its schema in PMM's PostgreSQL while Grafana migrates its own, so a cold start takes minutes.
+            ready_timeout=300
+            # The two images must carry the same version; dev and FB servers have no extensions image of their own.
+            if [[ -z $PMM_EXTENSIONS_IMAGE ]]; then
+              case $DOCKER_VERSION in
+                percona/pmm-server:* | perconalab/pmm-server:*-rc*) PMM_EXTENSIONS_IMAGE=${DOCKER_VERSION/pmm-server/pmm-extensions} ;;
+                *) PMM_EXTENSIONS_IMAGE=percona/pmm-extensions:3 ;;
+              esac
+            fi
+            export PMM_EXTENSIONS_IMAGE
+            echo "PMM Extensions image: $PMM_EXTENSIONS_IMAGE"
+            if [[ $ENABLE_MONGODB_OPERATIONS == true ]]; then
+              # Operations for MongoDB also scans the runner's own PMM Client node, in a venv of its python3.
+              if ! python3 -m venv --copies /tmp/pmm-qa-venv-check >/dev/null 2>&1; then
+                sudo apt-get update -qq
+                sudo apt-get install -y -qq python3-venv
+              fi
+              rm -rf /tmp/pmm-qa-venv-check
+            fi
+            # The runner's own PMM Client fetches task scripts from BASE_URL, http://pmm-extensions:9000.
+            echo '127.0.0.1 pmm-extensions' | sudo tee -a /etc/hosts
+          fi
+          for attempt in 1 2 3; do
+            PWD=$(pwd) "${compose[@]}" pull --quiet && break
+            echo "docker compose pull failed (attempt $attempt/3); retrying in 15s..."
+            sleep 15
+          done
+          PWD=$(pwd) "${compose[@]}" up -d
+          # shellcheck disable=SC2016
+          # Deliberately unexpanded: the inner bash -c does the expanding, and
+          # curl's %{http_code} must reach curl literally.
+          timeout "$ready_timeout" bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" --user "admin:${ADMIN_PASSWORD}" http://127.0.0.1/v1/server/readyz)" = "200" ]; do sleep 5; done'
+          if [[ $ENABLE_EXTENSIONS == true ]]; then
+            # shellcheck disable=SC2016
+            # As above: curl's %{http_code} must reach curl literally.
+            if ! timeout 300 bash -c 'until [ "$(curl -sk -o /dev/null -w "%{http_code}" https://127.0.0.1/extensions/health)" = "200" ]; do sleep 5; done'; then
+              docker logs --tail 100 pmm-extensions
+              exit 1
+            fi
+          fi
+
+      # Not PMM_ENABLE_OM: any value of it locks the setting, and a test switches Operations off and on.
+      - name: Turn on Operations for MongoDB
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' && env.ENABLE_MONGODB_OPERATIONS == 'true' }}
+        run: |
+          # PMM refuses until it reaches PMM Extensions, so keep asking for five minutes.
+          deadline=$((SECONDS + 300))
+          until response=$(curl -sS --max-time 30 --fail-with-body --user "admin:${ADMIN_PASSWORD}" -X PUT -H 'Content-Type: application/json' \
+            -d '{"enable_om": true}' http://127.0.0.1/v1/server/settings) &&
+            jq -e '.settings.om_enabled == true' <<<"$response" >/dev/null; do
+            if ((SECONDS >= deadline)); then
+              response=${response:-none}
+              echo "::error::PMM did not turn on Operations for MongoDB in 5 minutes. Its last answer: ${response//$'\n'/ }"
+              docker logs --tail 100 pmm-extensions
+              exit 1
+            fi
+            sleep 10
+          done
+          echo 'Operations for MongoDB is on.'
+
+      - name: Setup PMM-Client
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: ./pmm/testing/qa-integration/pmm_qa
+        run: sudo bash -x pmm3-client-setup.sh --pmm_server_ip 127.0.0.1 --client_version ${{ env.PMM_CLIENT_VERSION }} --admin_password ${{ env.ADMIN_PASSWORD }} --use_metrics_mode no
+
+      - name: Run Setup for E2E Tests
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: ./pmm/testing/qa-integration/pmm_qa
+        run: |
+          mkdir -p /tmp/backup_data || true
+          chmod 777 /tmp/backup_data || true
+          ./pmm-framework/pmm-framework --parallel --pmm-server-password=${{ env.ADMIN_PASSWORD }} ${{ env.WIZARD_ARGS }}
+
+      # PMM Extensions pulls PMM's inventory every 15 minutes: until then the nodes just registered are not in Operations.
+      # Inline rather than a script: scripts come from the pmm-qa ref under test, which may predate one.
+      - name: Bring the new nodes into Operations for MongoDB
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' && env.ENABLE_MONGODB_OPERATIONS == 'true' }}
+        run: |
+          # PMM Extensions takes neither a password nor a session for its inventory sync, only a service account token.
+          sa_id=$(curl -sS --max-time 30 --fail-with-body --user "admin:${ADMIN_PASSWORD}" -H 'Content-Type: application/json' \
+            -d '{"name": "ci-operations-inventory", "role": "Admin"}' http://127.0.0.1/graph/api/serviceaccounts | jq -r .id) || sa_id=
+          if [[ ! $sa_id =~ ^[0-9]+$ ]]; then
+            echo "::error::Grafana did not create the service account (id: ${sa_id:-none})"
+            exit 1
+          fi
+          trap 'curl -sS --max-time 30 --fail --user "admin:${ADMIN_PASSWORD}" -X DELETE "http://127.0.0.1/graph/api/serviceaccounts/${sa_id}" >/dev/null ||
+            echo "::warning::Service account ${sa_id} was not removed, so its token stays valid on this runner"' EXIT
+          token=$(curl -sS --max-time 30 --fail-with-body --user "admin:${ADMIN_PASSWORD}" -H 'Content-Type: application/json' \
+            -d '{"name": "ci-operations-inventory"}' "http://127.0.0.1/graph/api/serviceaccounts/${sa_id}/tokens" | jq -r .key) || token=
+          if [[ $token != glsa_* ]]; then
+            echo '::error::Grafana did not issue a service account token'
+            exit 1
+          fi
+          api() { curl -sS --max-time 30 --fail-with-body -H "Authorization: Bearer ${token}" -H 'Content-Type: application/json' "$@"; }
+          fail() {
+            local answer=${response:-none}
+            answer=${answer//$'\n'/ }
+            echo "::error::$1 The last answer: ${answer:0:2000}"
+            docker logs --tail 100 pmm-extensions
+            exit 1
+          }
+
+          syncer=app.extensions.sync.syncers.pmm.PMMSyncer
+          since=$(date -u +%FT%T)
+          deadline=$((SECONDS + 300))
+          response=
+          status=
+          pull_failed=
+          until [[ $status == success ]]; do
+            if ((SECONDS >= deadline)); then
+              [[ -n $pull_failed ]] || fail "PMM Extensions did not pull PMM's inventory in 5 minutes (last status: ${status:-none})."
+              # A pull ends failed when any one item does; the host check below says whether the nodes arrived.
+              echo "::warning::PMM Extensions' pulls of PMM's inventory ended failed; checking the nodes anyway"
+              break
+            fi
+            # A pull already running, such as the scheduled one, drops the request; a failed one is asked for again.
+            [[ $status == pending || $status == running ]] ||
+              api -X POST -d "{\"syncer\": \"${syncer}\"}" http://127.0.0.1/extensions/api/apps/inventory/sync/ || true
+            sleep 10
+            response=$(api http://127.0.0.1/extensions/api/apps/inventory/sync/status/) || true
+            status=$(jq -r --arg syncer "$syncer" --arg since "$since" \
+              '[(.last_runs // [])[] | select(.syncer == $syncer and .started_at[:19] >= $since) | .status]
+              | if any(.[]; . == "success") then "success" else (.[0] // "") end' <<<"$response") || status=
+            if [[ $status == failed ]]; then
+              pull_failed=1
+            fi
+          done
+          echo "PMM Extensions' pull of PMM's inventory: ${status}"
+
+          # A sweep stores the hosts that a scan of one node looks up. PMM refuses one while another runs,
+          # and one that a scheduled sweep overtakes ends skipped, having stored nothing.
+          deadline=$((SECONDS + 600))
+          run_id=
+          status=
+          until [[ $status == RUN_STATUS_SUCCESS || $status == RUN_STATUS_PARTIAL ]]; do
+            if [[ $status == RUN_STATUS_FAILED ]]; then
+              fail "Sweep ${run_id} ended ${status}."
+            fi
+            if ((SECONDS >= deadline)); then
+              fail "No sweep finished in 10 minutes (last: ${run_id:-none}, ${status:-none})."
+            fi
+            status=
+            if response=$(api -X POST -d '{"node_ids": []}' 'http://127.0.0.1/v1/om/inventory/runs:trigger') &&
+              run_id=$(jq -er .run_id <<<"$response"); then
+              until response=$(api "http://127.0.0.1/v1/om/inventory/runs/${run_id}") &&
+                status=$(jq -er '.run.status | select(. != "RUN_STATUS_RUNNING")' <<<"$response"); do
+                if ((SECONDS >= deadline)); then
+                  fail "Sweep ${run_id} did not finish in 10 minutes."
+                fi
+                sleep 10
+              done
+            else
+              sleep 15
+            fi
+          done
+          echo "Sweep ${run_id}: ${status}"
+
+          # Fail here, naming the nodes, rather than in the tests that scan them.
+          response=$(api 'http://127.0.0.1/v1/management/services?service_type=SERVICE_TYPE_MONGODB_SERVICE') ||
+            fail 'PMM did not list its MongoDB services.'
+          missing=()
+          while read -r node_id node_name; do
+            api "http://127.0.0.1/v1/om/inventory/hosts/${node_id}" >/dev/null || missing+=("$node_name")
+          done < <(jq -r '[(.services // [])[] | {node_id, node_name}] | unique_by(.node_id)[] | "\(.node_id) \(.node_name)"' <<<"$response")
+          if ((${#missing[@]})); then
+            fail "Operations has no host for ${missing[*]}."
+          fi
+          echo 'Every node with a MongoDB service is a host in Operations.'
+
+      - name: Collect pmm-framework setup logs
+        id: framework_logs
+        if: ${{ failure() || cancelled() }}
+        continue-on-error: true
+        env:
+          ARTIFACT_LABEL: ${{ env.PMM_TEST_FLAG }}
+        run: |
+          script=pmm/testing/scripts/ci/collect-framework-logs.sh
+          # Older refs checked out by callers predate the script.
+          [[ -f $script ]] || { echo "$script is not on this ref"; exit 0; }
+          bash "$script" framework-logs ADMIN_PASSWORD
+
+      - name: Upload pmm-framework setup logs
+        if: ${{ (failure() || cancelled()) && steps.framework_logs.outcome == 'success' && steps.framework_logs.outputs.artifact_name != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        with:
+          name: ${{ steps.framework_logs.outputs.artifact_name }}
+          path: framework-logs
+
+      - name: 'Run UI tests: ${{ env.PMM_TEST_FLAG }}'
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' }}
+        working-directory: pmm/testing/e2e/
+        run: |
+          # shellcheck disable=SC2046
+          # test-files.txt is a newline-separated list of test files,
+          # so it has to split into separate arguments.
+          npx playwright test --grep "${{ env.PMM_TEST_FLAG }}" $(cat test-files.txt)
+
+      - name: Download logs
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' && always() }}
+        working-directory: pmm/testing/e2e
+        continue-on-error: true
+        run: |
+          curl --insecure http://admin:${{ env.ADMIN_PASSWORD }}@127.0.0.1/logs.zip --output logs.zip
+          unzip logs.zip -d logs
+
+      - name: Keep test results for the Tests page
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' && always() }}
+        id: test_results
+        working-directory: pmm/testing/e2e
+        run: |
+          script=../pages/nightly/ci/compact_results.js
+          [[ -f $script && -f output/results.json ]] || { echo "no results to keep"; exit 0; }
+          node "$script" output/results.json "e2e ${{ env.PMM_TEST_FLAG }}" > test-results.json
+          echo "name=test-results-$(date +%s%N)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test results
+        if: ${{ steps.select_tests.outputs.has_tests == 'true' && always() && steps.test_results.outputs.name != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        with:
+          name: ${{ steps.test_results.outputs.name }}
+          path: pmm/testing/e2e/test-results.json
+          retention-days: 30
+
+      - name: Generate and Attach the report
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.REPORT_NAME }}
+          path: |
+            ./pmm/testing/e2e/playwright-report
+            ./pmm/testing/e2e/screenshots
+            ./pmm/testing/e2e/logs
+
+      - name: Create status check
+        uses: percona/gh-action-github-status-action@e64e8d5721624066d6a3351116715d5a0f6e1f01 # v2.0.0
+        if: ${{ github.event_name != 'pull_request' && env.SHA != 'null' && always() }}
+        continue-on-error: true
+        with:
+          authToken: ${{ secrets.GITHUB_TOKEN }}
+          context: "${{ env.PMM_TEST_FLAG }} UI tests"
+          description: "Test execution ${{ job.status }}"
+          state: ${{ job.status }}
+          repository: ${{ github.repository }}
+          target_url: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sha: ${{ env.SHA }}
