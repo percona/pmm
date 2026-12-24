@@ -114,7 +114,7 @@ func TestImportReusesTheRecordedClusterRows(t *testing.T) {
 		seed := addMongoDBMember(t, db, "mongo-0", "node-a", "c1", "rs0")
 		addMongoDBMember(t, db, "mongo-1", "node-b", "c1", "rs0")
 		cluster := releasedCluster{
-			svc:    &Service{db: db, l: logrus.WithField("test", t.Name())},
+			svc:    &Service{db: db, vmClient: stubVM{}, l: logrus.WithField("test", t.Name())},
 			seedID: seed.ServiceID, replicaSetID: replicaSetID,
 		}
 		// The second member is not linked to its service, so only its host matches it.
