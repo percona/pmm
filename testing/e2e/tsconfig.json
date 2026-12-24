@@ -1,0 +1,56 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "ignoreDeprecations": "6.0",
+    "outDir": "dist",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": [
+      "node",
+      "playwright"
+    ],
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "paths": {
+      "@fixtures/*": [
+        "./fixtures/*"
+      ],
+      "@interfaces/*": [
+        "./interfaces/*"
+      ],
+      "@helpers/*": [
+        "./helpers/*"
+      ],
+      "@components/*": [
+        "./components/*"
+      ],
+      "@pages/*": [
+        "./pages/*"
+      ],
+      "@api/*": [
+        "./api/*"
+      ],
+      "@testdata/*": [
+        "./testdata/*"
+      ],
+      "@valkey": [
+        "./pages/dashboards/valkey/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "api/**/*.ts",
+    "components/**/*.ts",
+    "fixtures/**/*.ts",
+    "helpers/**/*.ts",
+    "interfaces/**/*.ts",
+    "pages/**/*.ts",
+    "tests/**/*.ts",
+    "playwright.config.ts"
+  ]
+}
