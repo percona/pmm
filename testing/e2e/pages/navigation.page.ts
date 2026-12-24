@@ -4,9 +4,20 @@ import pmmTest from '@fixtures/pmmTest';
 import { Timeouts } from '@helpers/timeouts';
 
 export default class LeftNavigation extends BasePage {
+  // The shell appends the open dashboard's time range to these links once it loads.
+  kubernetesMenuHrefs = {
+    'cluster-summary': /^\/pmm-ui\/graph\/d\/k8s-cluster-summary\/kubernetes-cluster-summary(\?|$)/,
+    'db-cluster': /^\/pmm-ui\/graph\/d\/k8s-db-cluster\/database-cluster-on-kubernetes(\?|$)/,
+    node: /^\/pmm-ui\/graph\/d\/k8s-node\/kubernetes-node(\?|$)/,
+    overview: /^\/pmm-ui\/graph\/d\/k8s-overview\/kubernetes-overview(\?|$)/,
+    pod: /^\/pmm-ui\/graph\/d\/k8s-pod\/kubernetes-pod(\?|$)/,
+  };
   mongoHaMenu = ['Cluster', 'ReplSet', 'Router'];
   mongoSearchMenu = ['Search health', 'Search details'];
   builders = {
+    // Outside `buttons`: the menu exists only while a Kubernetes cluster reports, so verifyAllMenuItems must skip it.
+    kubernetesNavItem: (child?: string): Locator =>
+      this.page.getByTestId(child ? `navitem-kubernetes-${child}` : 'navitem-kubernetes'),
     selectedTimeZone: (timeZone: string): Locator =>
       this.grafanaIframe().getByRole('region', { name: 'Time zone selection' }).getByText(timeZone),
     timeZoneOption: (timeZone: string): Locator =>
@@ -209,6 +220,9 @@ export default class LeftNavigation extends BasePage {
     );
 
   getThemeCombobox = (): Locator => this.grafanaIframe().getByRole('combobox', { name: 'Interface theme' });
+
+  kubernetesOtherDashboardsHref = (folderUid: string): string =>
+    `/pmm-ui/graph/dashboards/f/${folderUid}/kubernetes`;
 
   mouseHoverOnPmmLogo = async (): Promise<void> => {
     await pmmTest.step('Hover on PMM Logo', async () => {

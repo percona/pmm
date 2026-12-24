@@ -2,7 +2,7 @@ import { APIRequestContext, expect } from '@playwright/test';
 import { Timeouts } from '@helpers/timeouts';
 import apiEndpoints from '@helpers/apiEndpoints';
 import GrafanaHelper from '@helpers/grafana.helper';
-import { GrafanaDashboard, GrafanaQueryResponse } from '@interfaces/grafana';
+import { GrafanaDashboard, GrafanaQueryResponse, GrafanaSearchHit } from '@interfaces/grafana';
 import { ScrapeTarget } from '@interfaces/prometheus';
 
 export default class GrafanaApi {
@@ -240,6 +240,17 @@ export default class GrafanaApi {
     expect(result.error, `Query "${rawSql}" failed on data source "${uid}"`).toBeUndefined();
 
     return result.frames[0]?.data.values ?? [];
+  };
+
+  searchDashboards = async (folderUid: string): Promise<GrafanaSearchHit[]> => {
+    const response = await this.request.get(apiEndpoints.grafana.search, {
+      headers: GrafanaHelper.getAuthHeader(),
+      params: { folderUIDs: folderUid, type: 'dash-db' },
+    });
+
+    expect(response.status(), await response.text()).toEqual(200);
+
+    return (await response.json()) as GrafanaSearchHit[];
   };
 
   waitForHealth = async (timeout: Timeouts = Timeouts.TWO_MINUTES) => {
