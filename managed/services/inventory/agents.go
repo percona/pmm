@@ -2174,26 +2174,28 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
-// lockForCredentialsChange takes the locks that a change of the agent's credentials needs before its row: a credentials
-// change can reach the RTA agents of its Service, so their lock comes first, then the Service row, in the order that
-// starting a session, and updating and removing the Service take them.
-func lockForCredentialsChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
-	if params.Username == nil && params.Password == nil {
-		return nil
-	}
+// lockForAgentChange takes the locks that a change of credentials, which can reach the RTA agents of the Service, or any
+// change of an RTA agent needs before the agent's row.
+func lockForAgentChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
+	changesCredentials := params.Username != nil || params.Password != nil
 
 	agent, err := models.FindAgentByID(q, agentID)
 	if err != nil {
 		return err
 	}
 
-	if agent.ServiceID == nil {
+	if agent.ServiceID == nil || (!changesCredentials && !slices.Contains(models.GetRTAAgentTypes(), agent.AgentType)) {
 		return nil
 	}
 
+	// This lock before the Service row, as starting a session, and updating and removing the Service take them.
 	err = models.LockRTASessions(q, *agent.ServiceID)
 	if err != nil {
 		return err
+	}
+
+	if !changesCredentials {
+		return nil
 	}
 
 	_, err = models.FindServiceByIDForUpdate(q, *agent.ServiceID)
@@ -2245,7 +2247,7 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	var agent inventoryv1.Agent
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		err := lockForCredentialsChange(tx.Querier, agentID, params)
+		err := lockForAgentChange(tx.Querier, agentID, params)
 		if err != nil {
 			return err
 		}
@@ -2268,6 +2270,13 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 		err = checkInternalPgQANEnvOverride(tx.Querier, currentAgent, params.Enabled)
 		if err != nil {
 			return err
+		}
+
+		if pointer.Get(params.Enabled) && currentAgent.Disabled && slices.Contains(models.GetRTAAgentTypes(), currentAgent.AgentType) {
+			err = models.CheckNoEnabledRTAAgent(tx.Querier, currentAgent)
+			if err != nil {
+				return err
+			}
 		}
 
 		if check != nil {

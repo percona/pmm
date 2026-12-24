@@ -16,6 +16,8 @@ To call these endpoints, include a [service account token](ref:authentication#be
 
 Starts a Real-time Analytics (RTA) session for a specified MongoDB, MySQL or PostgreSQL service. Once started, the session will continuously collect data about currently executing queries.
 
+If the service already has an RTA agent, the session uses that agent and its credentials. If it has more than one, PMM keeps one, preferably one that is already running on a connected PMM Agent, and disables the others.
+
 ### Request body
 ```json
 {
