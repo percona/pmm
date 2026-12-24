@@ -227,7 +227,7 @@ Tests are filtered by tags in titles or annotations. CI workflows use `--grep @t
 ```bash
 cd e2e
 npm ci
-npx playwright install-deps
+npx playwright install-deps chromium
 npx playwright install chromium
 docker compose up -d   # optional: local PMM Server
 npx playwright test
