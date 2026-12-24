@@ -69,12 +69,14 @@ type provisionedRule struct {
 	uid string
 	// templateName is the built-in template the rule is rendered from.
 	templateName string
+	// enabled, when set, decides whether the rule applies within a bundle that does.
+	enabled func(gates bundleGates) bool
 }
 
-// bundleGates are the deployment facts a bundle's gate is decided from. All three are fixed for the
-// lifetime of the process: they come from environment variables, so changing one means recreating
-// the container. Percona Alerting is deliberately not here - that one is a real setting, changeable
-// at runtime, and is checked separately by the renderer.
+// bundleGates are the deployment facts a bundle's or a rule's gate is decided from. All of them are
+// fixed for the lifetime of the process: they come from environment variables, so changing one
+// means recreating the container. Percona Alerting is deliberately not here - that one is a real
+// setting, changeable at runtime, and is checked separately by the renderer.
 type bundleGates struct {
 	// haEnabled reports whether this deployment is a cluster at all.
 	haEnabled bool
@@ -82,6 +84,9 @@ type bundleGates struct {
 	// PMM_ENABLE_COMPONENT_ALERTS, both defaulting to true.
 	haAlertsEnabled        bool
 	componentAlertsEnabled bool
+	// haVMAgentEnabled is PMM_HA_VMAGENT_ENABLED, defaulting to true: whether the pmm-ha chart runs
+	// its own vmagent, which a rule watches for going missing.
+	haVMAgentEnabled bool
 }
 
 // provisioningBundle is a set of rules sharing a folder, a gate and a toggle.
@@ -106,6 +111,13 @@ var builtinBundles = []provisioningBundle{
 			{uid: "pmm-ha-leader-flapping", templateName: "pmm_ha_leader_flapping"},
 			{uid: "pmm-ha-node-unreachable", templateName: "pmm_ha_node_unreachable"},
 			{uid: "pmm-ha-disk-space-usage", templateName: "pmm_ha_disk_space_usage"},
+			{
+				uid:          "pmm-ha-vmagent-not-reporting",
+				templateName: "pmm_ha_vmagent_not_reporting",
+				enabled: func(gates bundleGates) bool {
+					return gates.haVMAgentEnabled
+				},
+			},
 		},
 		enabled: func(gates bundleGates) bool {
 			return gates.haEnabled && gates.haAlertsEnabled

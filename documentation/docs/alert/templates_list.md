@@ -37,7 +37,7 @@ Browse the alert templates by what they monitor:
 <a id="pmm_ha_alerts"></a>
 ### PMM High Availability (HA) templates
 
-These templates warn you when a [PMM HA Cluster](../install-pmm/install-HA-clustered.md) has no leader, splits into separate clusters, keeps switching leaders, loses nodes, or runs low on disk space.
+These templates warn you when a [PMM HA Cluster](../install-pmm/install-HA-clustered.md) has no leader, splits into separate clusters, keeps switching leaders, loses nodes, runs low on disk space, or stops collecting metrics from its own infrastructure.
 
 You don't need to create rules from these templates yourself. PMM adds them to every PMM HA Cluster and turns them on automatically. To get notified, customize the rules, or turn them off, see [Manage the built-in alert rules](built_in_alerts.md).
 
@@ -49,6 +49,7 @@ You don't need to create rules from these templates yourself. PMM adds them to e
 | **PMM HA node unreachable** | Alerts when fewer PMM Server nodes report in than the number configured in `PMM_HA_PEERS`, which means at least one node is down or cut off from the others. |
 | **PMM HA quorum at risk** | Alerts when only the minimum number of nodes needed to keep PMM running are still up, so losing one more node would stop PMM. Applies to clusters of three or more nodes. |
 | **PMM HA disk space usage is high** | Alerts when a persistent volume in the PMM HA namespace stays more than 80% full for 10 minutes. When a volume fills up, VictoriaMetrics and ClickHouse stop storing new data, and PostgreSQL shuts down, which takes PMM Server down with it. |
+| **PMM HA vmagent is not reporting** | Alerts when the vmagent that the `pmm-ha` Helm chart runs has been gone for about 10 minutes while PMM Server keeps reporting. Until the vmagent is back, PMM collects no metrics from HAProxy, ClickHouse, the VictoriaMetrics components, or the Kubernetes nodes, and the alerts that read those metrics, such as *PMM HA disk space usage is high*, can't fire. |
 
 #### Coverage limitations
 
@@ -60,6 +61,7 @@ In these situations, the HA alerts stay silent, fire a different alert than you 
 | A network problem cuts off one node | *PMM HA leader is flapping* fires, not *PMM HA split-brain detected*, because the isolated node keeps trying to become the leader and fails. The split-brain alert covers the rarer case where nodes start up without finding each other and each forms its own cluster. It fires only if the isolated node can still send metrics to VictoriaMetrics. |
 | One or more nodes are missing | *PMM HA node unreachable* names a missing node only if the node reported in the last 6 hours. If more than one node is missing, check **PMM HA > Identify Nodes** to see all of them. |
 | The cluster has one or two nodes | *PMM HA quorum at risk* doesn't apply. Rely on *PMM HA node unreachable* instead. |
+| You turn off the chart's vmagent with `victoriaMetrics.vmagent.enabled: false` | The chart sets `PMM_HA_VMAGENT_ENABLED` to `false`, and PMM doesn't create *PMM HA vmagent is not reporting*. *PMM HA disk space usage is high* can't fire either, because it reads that vmagent's metrics. With a chart older than PMM Server, which doesn't set the variable, set `PMM_HA_VMAGENT_ENABLED: "false"` in `pmmEnv` yourself. |
 | You change `PMM_HA_PEERS` | *PMM HA node unreachable* and *PMM HA quorum at risk* can fire until the rolling restart finishes. Wait for the rollout to complete before you treat them as real failures. |
 
 <a id="pmm_component_alerts"></a>
@@ -83,7 +85,7 @@ Whether the component alerts fire depends on which component fails and how:
 | Situation | What to expect |
 |-----------|----------------|
 | VictoriaMetrics or Grafana is down everywhere | These alerts can't fire, because Grafana evaluates them using data from VictoriaMetrics. Instead, every alert rule shows a data source error at the same time. To catch a full outage, monitor PMM from outside. |
-| One VictoriaMetrics component or one Grafana instance fails on a PMM HA Cluster | The matching alert fires while the other components keep working. |
+| One VictoriaMetrics component or one Grafana instance fails on a PMM HA Cluster | The matching alert fires while the other components keep working. The exception is the vmagent that the `pmm-ha` Helm chart runs, because it is what records the other components failing: when it fails, *PMM HA vmagent is not reporting* fires instead, unless you turned off the HA rules. |
 | ClickHouse or the QAN API is down | The matching alert always fires, because VictoriaMetrics keeps running and records the failure. |
 | A VictoriaMetrics or ClickHouse pod on a PMM HA Cluster isn't monitored by the `pmm-ha` Helm chart | The alert for that pod stays silent instead of firing. |
 | A PMM Client stops reporting | These alerts cover PMM Server only. Use the *PMM agent down* template instead. |

@@ -92,8 +92,8 @@ const (
 // so that the caller can compare its output against what was last applied and do nothing when
 // nothing changed.
 //
-// A bundle that does not apply contributes no group and instead has every one of its UIDs listed
-// for deletion, because Grafana leaves a rule in place when it merely disappears from the file.
+// A bundle or rule that does not apply contributes no rule and instead has its UIDs listed for
+// deletion, because Grafana leaves a rule in place when it merely disappears from the file.
 func renderProvisioningFile(
 	templates map[string]models.Template,
 	datasourceUID string,
@@ -148,6 +148,11 @@ func renderProvisioningFile(
 				// Claiming a UID someone else owns either kills Grafana or silently overwrites
 				// their rule, depending on how theirs was made. Leave it alone; the rule is simply
 				// absent until they release it, which the caller logs and counts.
+				continue
+			}
+
+			if rule.enabled != nil && !rule.enabled(gates) {
+				file.DeleteRules = append(file.DeleteRules, provisioningRuleDelete{OrgID: provisionedOrgID, UID: rule.uid})
 				continue
 			}
 
