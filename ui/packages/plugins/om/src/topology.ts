@@ -287,6 +287,7 @@ function rollUpCluster(
     by_state: byState,
     type: cluster.type,
     managed: cluster.managed,
+    om_cluster_id: cluster.om_cluster_id ?? undefined,
     versions: sortedVersions(versions),
     version_sets: sets,
     version_drift: sets.some((set) => set.versions.length > 1),
