@@ -359,10 +359,12 @@ jobs:
 
   operations:
     name: Operations tests
+    if: (inputs.arch || 'amd64') == 'amd64'
     uses: ./.github/workflows/qa-runner-e2e-tests-playwright.yml
     with:
       pmm_server_version: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
-      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      # The operations nodes install PMM Client from a tarball: a channel or release falls back to the latest one.
+      pmm_client_version: ${{ startsWith(inputs.pmm_client_version, 'http') && inputs.pmm_client_version || 'latest-tarball' }}
       pmm_qa_branch: ${{ github.event_name == 'pull_request' && github.head_ref || (inputs.pmm_qa_branch || 'main') }}
       # PMM Extensions images are amd64 only.
       arch: amd64
