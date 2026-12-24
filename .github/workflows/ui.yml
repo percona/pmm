@@ -13,6 +13,8 @@ on:
       - "managed/**"
       - "qan-api2/**"
       - "vmproxy/**"
+      - "testing/**"
+      - ".github/workflows/qa-*"
 
 permissions:
   contents: read

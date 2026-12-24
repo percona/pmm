@@ -45,16 +45,16 @@ docker exec pmm-server tail -n 200 /srv/logs/pmm-managed.log   # also: pmm-agent
 
 **Accessing it:** open **https://localhost** (accept the self-signed cert) and log in with PMM's default **`admin`/`admin`**. Hit the REST API directly — paths are in `api/swagger/swagger.json` (e.g. `curl -k -u admin:admin https://localhost/v1/...`). Host ports (defaults; override via `PMM_PORT_*` in `.env`): `443` (UI/API), `5432` (PostgreSQL), `9090` (VictoriaMetrics), `8123`/`9000` (ClickHouse), `5173` (Vite HMR, `make run-ui`), `2345` (Delve).
 
-The built-in `pmm-agent` already self-monitors the server node and internal PostgreSQL. Add more monitored services from the UI (Inventory → Add Service), with `pmm-admin add ...` inside the container, or via pmm-qa (below).
+The built-in `pmm-agent` already self-monitors the server node and internal PostgreSQL. Add more monitored services from the UI (Inventory → Add Service), with `pmm-admin add ...` inside the container, or via `pmm-framework` (below).
 
-Machine-specific paths (pmm-qa checkout, screenshot dir) belong in a gitignored `AGENTS.local.md` — **never secrets or tokens** (keep those in env vars or a secret store).
+Machine-specific paths (such as a screenshot dir) belong in a gitignored `AGENTS.local.md` — **never secrets or tokens** (keep those in env vars or a secret store).
 
 ## Registering databases to test against
 
-Unit and API tests don't need a real database, but validating a **metric, exporter, dashboard, or QAN** change does — you need a live monitored instance producing real data. Spin one up with the [pmm-qa](https://github.com/percona/pmm-qa) framework's `pmm-framework` Bash CLI (needs Bash 4.4+ — on macOS use Homebrew Bash, not the system 3.2) and register it against your local server:
+Unit and API tests don't need a real database, but validating a **metric, exporter, dashboard, or QAN** change does — you need a live monitored instance producing real data. Spin one up with the `pmm-framework` Bash CLI in [`testing/qa-integration`](../../../testing/qa-integration/README.md) (needs Bash 4.4+ — on macOS use Homebrew Bash, not the system 3.2) and register it against your local server:
 
 ```bash
-cd <pmm-qa-checkout>/qa-integration/pmm_qa/pmm-framework   # path is machine-specific — keep it in AGENTS.local.md
+cd testing/qa-integration/pmm_qa/pmm-framework
 ./pmm-framework --pmm-server-password admin --database ps=8.4
 ```
 
