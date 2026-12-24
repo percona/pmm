@@ -8,9 +8,7 @@
 readonly OPERATIONS_HOST_FAULTS=(crash hang silent no-pypi no-python mongod-present port-busy low-disk no-repo)
 readonly OPERATIONS_DB_FAULTS=(db-auth db-down)
 
-# Targets operations-rocky-N and operations-ubuntu-N, labelled operations_e2e_target=install,
-# and a node operations-fault-FAULT per fault, labelled operations_e2e_fault=FAULT. A scan
-# connects to a node at its name, so each registers under its container name, without the shard.
+# A scan connects to a node at its name, so each registers under its container name, without the shard.
 setup_operations_nodes() {
   local client rocky ubuntu faults fault psmdb_image='' tarball='' i
   local -a nodes=() db_nodes=() fault_list=() earlier=()

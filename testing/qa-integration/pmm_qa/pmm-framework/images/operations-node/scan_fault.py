@@ -1,6 +1,5 @@
-# Installed as the standard library's sitecustomize.py, so it runs in every python3 and venv.
-# On a node whose /etc/pmm-qa-scan-fault names crash, silent or hang, it breaks the
-# Operations for MongoDB scan script that way, and leaves every other program alone.
+# Installed as sitecustomize.py, so every python3 runs it. It breaks only the Operations for
+# MongoDB scan script, the way /etc/pmm-qa-scan-fault says: crash, silent or hang.
 import os
 import sys
 

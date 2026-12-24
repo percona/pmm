@@ -11,7 +11,7 @@ readonly PREBAKED_SOURCE_LABEL=org.opencontainers.image.source=https://github.co
 readonly SYSBENCH_VERSION=1.0.20
 readonly PBM_VERSION=2.9.1-1
 readonly MGODATAGEN_VERSION=0.11.2
-# Base of every systemd image except MySQL 5.7, PSMDB and the KDC; Oracle Linux 9 only (ARCHITECTURE.md).
+# Base of every systemd image except MySQL 5.7, PSMDB, the Operations nodes and the KDC; Oracle Linux 9 only (ARCHITECTURE.md).
 readonly BASE_OS=${BASE_OS:-oraclelinux:9}
 
 # DIR is images/<DIR> unless absolute.
