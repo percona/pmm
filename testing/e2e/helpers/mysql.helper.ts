@@ -17,10 +17,14 @@ export default class MySQLHelper {
   private openConnections: Connection[] = [];
 
   constructor(config: MySqlConfig) {
+    const host = config.host || '127.0.0.1';
+
     this.config = {
+      // Safe on loopback only: over a network, a key fetched without TLS can be swapped to steal the password.
+      allowPublicKeyRetrieval: host === '127.0.0.1',
       connectTimeout: Timeouts.THIRTY_SECONDS,
       database: config.database,
-      host: config.host || '127.0.0.1',
+      host,
       password: config.password,
       port: config.port,
       user: config.username,
