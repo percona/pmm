@@ -19,6 +19,8 @@ Before configuring PMM with an external PostgreSQL database, ensure you have a P
 
 Starting with PMM 3.15.0, PMM requires PostgreSQL 15 or later, so use PostgreSQL 15 or later for new setups.
 
+If your PostgreSQL has replicas, `PMM_POSTGRES_ADDR` must lead to the primary. While the address leads to a standby, PMM Server reports that it is temporarily unavailable. PMM Server reconnects when the address leads to a primary again.
+
 ## Configuration overview
 To configure PMM Server to connect to an external PostgreSQL database:
 

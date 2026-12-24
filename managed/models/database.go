@@ -19,6 +19,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"net"
@@ -1387,6 +1388,48 @@ var databaseSchema = [][]string{
 // ^^^ Avoid default values in schema definition. ^^^
 // Go's zero values and non-zero default values in database don't play nicely together in INSERTs and UPDATEs.
 
+// primaryConnector opens connections to a primary and refuses a standby.
+type primaryConnector struct {
+	driver.Connector
+}
+
+// Connect implements driver.Connector.
+func (c primaryConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.Connector.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	standby, err := isStandby(ctx, conn)
+	if err == nil && standby {
+		err = fmt.Errorf("PostgreSQL is a standby, not a primary: %w", driver.ErrBadConn)
+	}
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+
+	return conn, nil
+}
+
+// isStandby asks the server for its role: PgBouncer keeps reporting the in_hot_standby value it saw first,
+// also after a promotion, so target_session_attrs is not reliable.
+func isStandby(ctx context.Context, conn driver.Conn) (bool, error) {
+	rows, err := conn.(driver.QueryerContext).QueryContext(ctx, "SELECT pg_catalog.pg_is_in_recovery()", nil) //nolint:forcetypeassert
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close() //nolint:errcheck
+
+	row := make([]driver.Value, 1)
+	err = rows.Next(row)
+	if err != nil {
+		return false, err
+	}
+
+	return row[0] == true, nil
+}
+
 // OpenDB returns configured connection pool for PostgreSQL.
 // OpenDB just validates its arguments without creating a connection to the database.
 func OpenDB(params SetupDBParams) (*sql.DB, error) {
@@ -1414,10 +1457,11 @@ func OpenDB(params SetupDBParams) (*sql.DB, error) {
 	}
 	dsn := uri.String()
 
-	db, err := sql.Open("postgres", dsn)
+	connector, err := pq.NewConnector(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create a connection pool to PostgreSQL: %w", err)
 	}
+	db := sql.OpenDB(primaryConnector{connector})
 
 	// Recycle connections so that, after a PostgreSQL failover in HA, a pool left
 	// on the demoted primary (now a read-only replica) moves to the new primary.
