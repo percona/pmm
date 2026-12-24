@@ -39,6 +39,14 @@ export const formatRange = (range: string) => {
   return `${start} - ${end}`;
 };
 
+// The API omits `sum` when it is 0.
+export const getPerQueryValue = (sum?: number | string, queryCount?: number | string) => {
+  const count = Number(queryCount);
+  const value = count ? Number(sum ?? 0) / count : 0;
+
+  return value.toFixed(2);
+};
+
 export const formatMilliseconds = (ms: string) => {
   const time = +ms;
 
