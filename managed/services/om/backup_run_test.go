@@ -86,6 +86,31 @@ func TestRunBackup(t *testing.T) {
 		assertStatus(t, err, codes.NotFound, "managed cluster "+f.clusterID+" was not found")
 	})
 
+	t.Run("takes no dead backup that PBM still names as running for a busy PBM", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, facts := readyFixture(t, db)
+		dead := snapshot(testBackupName, "error")
+		dead["error_code"] = "stalled"
+		facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
+		facts[factPbmClusterSnapshots] = []any{dead}
+		_, err := f.runBackup(t)
+		require.NoError(t, err)
+	})
+
+	t.Run("takes no backup that ended after the read for a busy PBM", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, facts := readyFixture(t, db)
+		facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
+		_, err := f.runBackup(t)
+		assertStatus(t, err, codes.FailedPrecondition, "PBM on cluster "+f.clusterID+" is running a backup")
+		require.NoError(t, db.Insert(&models.OmBackup{
+			ID: uuid.NewString(), ClusterID: f.clusterID, Name: testBackupName, BackupType: backupTypeLogical,
+			Origin: models.OmBackupOnDemand, Status: models.OmBackupDone, LastSeenAt: new(time.Now().UTC().Add(time.Second)),
+		}))
+		_, err = f.runBackup(t)
+		require.NoError(t, err)
+	})
+
 	t.Run("takes no storage error from an arbiter", func(t *testing.T) {
 		f, facts := readyFixture(t, lockTestDB(t))
 		facts[factPbmClusterAgents] = []any{map[string]any{"host": "node-c:27018", "role": "A", "ok": false, "storage_error": true}}

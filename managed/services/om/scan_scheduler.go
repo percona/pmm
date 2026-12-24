@@ -56,6 +56,9 @@ type ScanScheduler struct {
 	// than the next pbmReadInterval; guarded by pbmReservedMu.
 	pbmReserved   map[string]time.Time
 	pbmReservedMu sync.Mutex
+
+	// backupsReconciled is the time of the backup read each cluster's records were last reconciled with; only Tick uses it.
+	backupsReconciled map[string]time.Time
 }
 
 // NewScanScheduler builds a scheduler that requests managed scans on a default thirty-second cadence.
@@ -132,6 +135,7 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 	s.pruneReservations(clusterIDs)
 	s.reconcileAcceptedStates(ctx)
 	s.reconcileMemberArbiters(ctx)
+	s.reconcileBackups(ctx, clusterIDs)
 }
 
 // pbmReaderFor picks a member to read a cluster's backup state through, or "" when no read is due or no

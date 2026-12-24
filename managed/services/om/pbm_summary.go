@@ -19,8 +19,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
+	"github.com/lib/pq"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"gopkg.in/reform.v1"
 
@@ -129,6 +131,13 @@ func buildPbmSummary(
 	}
 	if summary.State == pbmStateRead {
 		pbmFillRead(summary, clusterFacts, now)
+		ended, err := pbmRunningEnded(q, summary, clusterFacts)
+		if err != nil {
+			return nil, pbmMemberReads{}, err
+		}
+		if ended {
+			summary.Running = nil
+		}
 	}
 	if attemptedAt, ok := factTime(clusterFacts, factPbmClusterAttemptedAt); ok {
 		summary.AttemptedAt = timestamppb.New(attemptedAt)
@@ -255,13 +264,55 @@ func pbmAgents(clusterFacts map[string]any) []*omv1.PbmAgent {
 	return agents
 }
 
-// pbmRunning maps the cluster read's running operation to proto, or nil when none is running.
+// pbmRunning maps the cluster read's running operation to proto, or nil when none is running; PBM goes on naming a
+// backup whose agent died, which holds up nothing.
 func pbmRunning(clusterFacts map[string]any) *omv1.PbmRunningOp {
 	fields, ok := clusterFacts[factPbmClusterRunning].(map[string]any)
 	if !ok {
 		return nil
 	}
-	return &omv1.PbmRunningOp{Type: factString(fields, "type"), Status: factString(fields, "status")}
+	name := factString(fields, "name")
+	_, named := models.OmBackupNameTime(name)
+	if !named {
+		name = ""
+	}
+	listed, _ := clusterFacts[factPbmClusterSnapshots].([]any)
+	stalled := slices.ContainsFunc(listed, func(entry any) bool {
+		snapshot, _ := entry.(map[string]any)
+		return factString(snapshot, "name") == name && factString(snapshot, "error_code") == backupErrorStalled
+	})
+	if named && stalled {
+		return nil
+	}
+	return &omv1.PbmRunningOp{Type: factString(fields, "type"), Status: factString(fields, "status"), Name: name}
+}
+
+// pbmRunningEnded reports whether PMM's records show that the backup or the delete a scan found running has ended; one
+// that PBM may still run, as a stalled, missing or unwatched backup's record says, has not.
+func pbmRunningEnded(q *reform.Querier, summary *omv1.PbmSummary, clusterFacts map[string]any) (bool, error) {
+	if summary.Running == nil || summary.ReadAt == nil {
+		return false, nil
+	}
+	var listed []string
+	snapshots, _ := clusterFacts[factPbmClusterSnapshots].([]any)
+	// ReadAt is when the scan began, so PMM's delete may have ended before the one PBM ran, unless the scan, which reads
+	// the list last, still listed its backup: PBM drops a backup from the list before it ends the delete.
+	if !factBool(clusterFacts, factPbmClusterBackupsTruncated) {
+		for _, entry := range snapshots {
+			fields, _ := entry.(map[string]any)
+			listed = append(listed, factString(fields, "name"))
+		}
+	}
+	var ended bool
+	err := q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_backups WHERE cluster_id = $1 AND ("+
+		"($2 = 'delete' AND deleted_at > $4 AND name = ANY($6)) OR ($2 = 'backup' AND name = $3 AND NOT warnings @> $5 "+
+		"AND (deleted_at > $4 OR (status IN ('done', 'failed', 'cancelled') AND last_seen_at > $4)))))",
+		summary.ClusterId, summary.Running.Type, summary.Running.Name, summary.ReadAt.AsTime(),
+		string(encodeJSON([]string{backupWarningStalled})), pq.Array(listed)).Scan(&ended)
+	if err != nil {
+		return false, fmt.Errorf("failed to read whether what PBM ran on cluster '%s' has ended: %w", summary.ClusterId, err)
+	}
+	return ended, nil
 }
 
 // pbmPitr maps the cluster read's point-in-time recovery state to proto.

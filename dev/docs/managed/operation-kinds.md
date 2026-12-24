@@ -439,6 +439,8 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
   backup died, so once the backup is 2 min old each read is followed by a `pbm status`; three of
   those in a row over at least 5 min that show the backup stalled fail with `backup_stalled` and
   mark the record `failed`, so it can be deleted.
+- **A dead backup holds up nothing.** PBM goes on naming it as running; the trigger, the preflight
+  and the check before a delete do not take it for a busy PBM, and `PbmSummary.running` leaves it out.
 - **Records**: the start writes the backup to `om_backups`, claiming the record a scan made
   first, and fixes the storage path in the accepted state (`backup.prefix`) in one transaction.
   Each read updates the record; sizes and the last write only once the backup is done.
@@ -521,6 +523,73 @@ buckets are compared by name alone.
 - **Not seen**: a directory reached through a symlink or two mounts, one store under two bucket names,
   and the storage of a PBM that PMM did not configure.
 - `PbmSummary` gives a text that names no other cluster, as viewers read it.
+
+### Backup records and scans
+
+The scan scheduler's leader brings `om_backups` in line with each new cluster read
+(`backup_reconcile.go`): it inserts the backups PMM does not know as `found`, updates the others,
+and marks `missing` those a complete read no longer lists. A read is complete when it is not cut
+and PBM is not reading its storage anew; one no newer than the record was last seen, or than two
+minutes after PMM learned of the backup, marks nothing.
+
+- A record a delete holds is left alone, and the backup an open `backup.run` watches only gets its
+  `last_seen_at`; once that operation has failed, scans update the record.
+- A scan never moves a `done` record to `failed`: PBM shows a finished backup in error when it no
+  longer fits the cluster. `pbm_status` keeps PBM's own word.
+- A name that is no time between 2015 and a day from now is skipped, and a size, time or version no
+  backup can have is left out until a read gives a usable one.
+- A deleted record that a complete read made over 2 min after the delete still lists is shown again.
+- A backup PMM does not know is recorded only once its name is at most 5 min ahead of PMM's clock.
+- Found records are dropped once missing for 30 days, and beyond the newest 2000 of a cluster; one a
+  delete holds stays and does not count.
+
+| `status` | Meaning |
+|----------|---------|
+| `running` | PBM is taking the backup |
+| `done`, `failed`, `cancelled` | how it ended; `failed` with the warning `stalled` may not have ended |
+| `missing` | PBM no longer lists it |
+| `deleted` | PMM deleted it; `ListBackups` leaves it out |
+
+`origin` is `on_demand` for a backup an operation took and `found` for one a scan found.
+
+PBM shows a backup as stalled when it has not heard from its agent for over 30 s. That does not prove
+that the backup ended, so its record is `failed` with the warning `stalled`, and a reader must not
+call it failed. The next read that shows the backup otherwise, or no longer lists it, takes the
+warning off. `DeleteBackup` accepts such a record, and its check waits as described above.
+
+A backup whose manifest proves that it lacks a namespace gets `namespaces_missing`, which outlives the
+operation and the scans and is never taken off, as a finished backup cannot gain a namespace.
+Abandoning is the way out: a resume can pass only because the cluster has changed or the read
+compares nothing.
+
+The warnings PMM gives a record itself; the lists of `om_backup` cannot set them:
+
+| Warning | Meaning |
+|---------|---------|
+| `stalled` | PBM has lost sight of the backup's agent and may still be running the backup |
+| `start_adopted` | the start was not confirmed, and PMM took the backup from PBM's list |
+| `selective` | the backup holds some namespaces only |
+| `incompatible` | the backup is complete, but PBM says it does not fit the cluster as it is now |
+| `namespaces_missing` | the backup lacks a namespace that existed when it ended |
+
+A scan that overlaps a backup or a delete reports it as running until the next scan. `read_at` is when
+the scan began; it may read PBM minutes later. `PbmSummary` leaves out a running backup that PMM's
+record shows as ended, or deleted, as seen after `read_at`, since a backup never runs again. PBM names
+no backup for a running delete, so one is left out only when PMM deleted a backup after `read_at` that
+the same scan still listed: PBM drops a backup from its list before it ends the delete, and the scan
+reads the list after what runs. A delete stays while the list was not read or was cut, and so does an
+entry that PBM may still run: a stalled, missing or running record, a backup PBM did not name and any
+other operation. The backup's own preflight reads PBM again before anything starts.
+
+The warnings that come with a manifest:
+
+| Warning | Meaning |
+|---------|---------|
+| `ddl_during_backup` | a collection was dropped or renamed while the backup ran, so it may not restore |
+| `ddl_unknown` | the oplog was not read back to the backup's start, so a drop or a rename may be unseen |
+| `namespaces_from_live_read` | the namespaces were read from the cluster, not from the backup |
+| `namespaces_truncated` | a member has too many namespaces to read, so some are not listed or have no type and indexes |
+| `manifest_truncated` | the namespaces were too many to record with their options and indexes |
 
 ### Contracts the schema does not enforce
 
