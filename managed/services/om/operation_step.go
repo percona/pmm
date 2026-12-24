@@ -84,6 +84,18 @@ func recordStepResult(q *reform.Querier, stepID string, from models.OmStepStatus
 	return moved > 0, nil
 }
 
+// updateUnknownStepResult rewrites an unknown step's recorded run reference in place so a re-probe that
+// advanced to a new dispatch persists it for the next tick.
+func updateUnknownStepResult(q *reform.Querier, stepID string, resultJSON []byte) error {
+	_, err := q.Exec(
+		"UPDATE om_operation_steps SET result = $1 WHERE id = $2 AND status = $3",
+		resultJSON, stepID, string(models.OmStepUnknown))
+	if err != nil {
+		return fmt.Errorf("failed to update unknown step result: %w", err)
+	}
+	return nil
+}
+
 // resolveUnknownStep resolves an unknown step by its proof probe; a true proof succeeds it and a
 // false proof fails it, after which attempt+1 is allowed.
 func resolveUnknownStep(q *reform.Querier, stepID string, trueProof bool) (bool, error) {
