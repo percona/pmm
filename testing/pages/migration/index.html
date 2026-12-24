@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeceptJS Migration</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 16px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main><p id="status">Loading the migration dashboard…</p></main>
+<script>
+// The page lives on the CodeceptJS-migration branch with its data, so it changes without a gh-pages commit.
+// Its own top bar is swapped for the site's, so the bar looks the same on every tab.
+const TOP = `<header class="top"><div class="wrap">
+  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>PMM Reports</a>
+  <nav class="tabs" aria-label="Reports"><a href="../nightly/">Nightly</a><a href="../tests/">Tests</a><a href="../performance/">Performance</a><a href="./" aria-current="page">Migration</a><span class="sep" aria-hidden="true"></span><a href="../releases/">Releases</a></nav>
+</div></header>`;
+fetch('https://raw.githubusercontent.com/percona/pmm-qa/CodeceptJS-migration/migration/dashboard/index.html', { cache: 'no-store' })
+  .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+  .then((html) => {
+    const page = html
+      .replace(/<header[\s\S]*?<\/header>/, TOP)
+      .replace('</head>', '<link rel="stylesheet" href="../site.css">\n</head>');
+    document.open(); document.write(page); document.close();
+  })
+  .catch((e) => { document.getElementById('status').textContent = `Could not load the migration dashboard (${e.message}).`; });
+</script>
+</body>
+</html>
