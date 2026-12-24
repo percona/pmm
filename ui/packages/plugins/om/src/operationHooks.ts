@@ -437,7 +437,8 @@ export function useResumeOperation() {
         `/operations/${encodeURIComponent(operationId)}:resume`,
         { method: 'POST', body: JSON.stringify({ version }) }
       ),
-    onSuccess: invalidate,
+    // Re-read on failure too, so a version conflict refreshes the operation rather than failing silently.
+    onSettled: invalidate,
   });
 }
 
@@ -463,7 +464,8 @@ export function useAbandonOperation() {
           }),
         }
       ),
-    onSuccess: invalidate,
+    // Re-read on failure too, so a version conflict refreshes the operation rather than failing silently.
+    onSettled: invalidate,
   });
 }
 
