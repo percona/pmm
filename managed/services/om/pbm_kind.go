@@ -30,7 +30,7 @@ const (
 )
 
 // pbmKinds are the kinds that work through a cluster's Percona Backup for MongoDB, of which one is open at a time.
-var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind}
+var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind}
 
 // defaultPBMVersion is the Percona Backup for MongoDB release an install sets up when the caller names none.
 const defaultPBMVersion = "2.17.0"
@@ -109,6 +109,8 @@ type pbmParams struct {
 	Configure *pbmConfigureParams `json:"configure,omitempty"`
 	// Run is an on-demand backup's plan.
 	Run *backupRunParams `json:"run,omitempty"`
+	// Delete is the backup a delete removes.
+	Delete *backupDeleteParams `json:"delete,omitempty"`
 }
 
 // pbmParamsOf reads a backup-agent operation's params, returning an empty value when they are unset or malformed.

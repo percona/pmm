@@ -155,6 +155,19 @@ func FindOmBackupByName(q *reform.Querier, clusterID, name string) (*OmBackup, e
 	return backup, nil
 }
 
+// FindOmBackupByID returns a backup by PMM's id of it, deleted ones included, or ErrNotFound.
+func FindOmBackupByID(q *reform.Querier, id string) (*OmBackup, error) {
+	backup := &OmBackup{ID: id}
+	err := q.Reload(backup)
+	if errors.Is(err, reform.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to find backup %s: %w", id, err)
+	}
+	return backup, nil
+}
+
 // ListOmBackups returns a page of a cluster's backups that PMM has not deleted, newest first, and how many there are;
 // a page size of 0 returns them all.
 func ListOmBackups(q *reform.Querier, clusterID string, pageIndex, pageSize int) ([]*OmBackup, int, error) {

@@ -60,6 +60,11 @@ func TestOmBackupRoundTrip(t *testing.T) {
 	codes, err := found.WarningCodes()
 	require.NoError(t, err)
 	assert.Equal(t, []string{"ddl_during_backup"}, codes)
+	found, err = models.FindOmBackupByID(db.Querier, backup.ID)
+	require.NoError(t, err)
+	assert.Equal(t, backup, found)
+	_, err = models.FindOmBackupByID(db.Querier, clusterID)
+	require.ErrorIs(t, err, models.ErrNotFound)
 
 	manifest := &models.OmBackupManifest{
 		BackupID: backup.ID, NamespacesSource: models.OmBackupNamespacesArchive, Manifest: []byte(`[{"ns": "shop.orders"}]`),

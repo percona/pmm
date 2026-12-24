@@ -53,11 +53,13 @@ const (
 	pbmHostStepBackupStart    = "pbm_backup_start"
 	pbmHostStepDescribeBackup = "pbm_describe_backup"
 	pbmHostStepManifest       = "backup_manifest"
+	pbmHostStepDeleteBackup   = "pbm_delete_backup"
 )
 
 // pbmAnyMemberSteps are the host steps any member with a connected pmm-agent can run.
 var pbmAnyMemberSteps = []string{
 	pbmHostStepAgents, pbmHostStepStatus, pbmHostStepBackupStart, pbmHostStepDescribeBackup, pbmHostStepManifest,
+	pbmHostStepDeleteBackup,
 }
 
 // hostStepRefusalTargetUnavailable is the refusal reason om_backup gives when the member's pmm-agent is not connected.
@@ -260,7 +262,8 @@ type pbmStepRef struct {
 	Check           *pbmFsCheck `json:"check,omitempty"`
 	// MayHaveReached says that PBM may have got the configuration an apply step sent through the member it names.
 	MayHaveReached bool `json:"may_have_reached,omitempty"`
-	// SendLost says that an answer to an earlier send of a step that changes PBM was lost, whatever came of later sends.
+	// SendLost says that the answer to an earlier send of an apply, or of a delete under an earlier key, was lost, whatever
+	// came of later sends.
 	SendLost bool `json:"send_lost,omitempty"`
 	// Backup is the backup a backup step started or adopted, Names the backups its failure names or its read listed, and
 	// Missing how many namespaces the backup lacks.
@@ -281,6 +284,8 @@ type pbmStepRef struct {
 	StalledReads int        `json:"stalled_reads,omitempty"`
 	// Sent tracks a backup start or delete that may have reached PBM.
 	Sent *backupSendRef `json:"sent,omitempty"`
+	// Gone says that PBM no longer lists the backup an earlier send of the delete may have removed.
+	Gone bool `json:"gone,omitempty"`
 }
 
 // pbmFailureCause is why a backup-agent operation failed: the code its text is for, the text and the member's host.
@@ -355,7 +360,7 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 }
 
 // pbmAgentKinds are the kinds whose readiness check reads the state of the backup agents PMM installed.
-var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind}
+var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind}
 
 // pbmConfigureCheckReasons are the readiness blocks of those kinds that pmm-managed has a text for.
 var pbmConfigureCheckReasons = []string{pbmReasonAgentMissing, pbmReasonVersionMismatch, pbmReasonKeyFileTooOpen}
@@ -535,6 +540,12 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return e.runBackupObserveStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case backupManifestStep:
 		return e.runBackupManifestStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case backupDeleteCheckStep:
+		return e.runBackupDeleteCheckStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case backupDeleteStep:
+		return e.runBackupDeleteStep(ctx, step.ID, idempotencyKey, step.Epoch, params, ref)
+	case backupDeleteVerifyStep:
+		return e.runBackupDeleteVerifyStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	}
 	return "", nil, fmt.Errorf("%s %s: unknown step %s", e.op.Kind, e.op.ID, plan.Step)
 }

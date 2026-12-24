@@ -123,6 +123,27 @@ var backupReasonTexts = map[string]map[string]string{
 	backupManifestStep: {
 		backupReasonManifestUnreadable: "the backup finished, but its namespaces and indexes could not be read",
 	},
+	backupDeleteCheckStep: {
+		pbmReasonPbmBusy:             "PBM was running another operation on the cluster, so the backup was not deleted; resume once it has ended",
+		backupReasonNotDeletableType: "PBM lists the backup as another type than PMM deletes",
+	},
+	backupDeleteStep: {
+		pbmReasonPbmBusy:          "PBM was running another operation on the cluster and did not delete the backup",
+		backupReasonStillRunning:  "the backup is still running",
+		backupReasonPitrBase:      "PBM keeps this backup as the base of point-in-time recovery",
+		backupReasonDeleteRefused: "PBM refused to delete the backup",
+		backupReasonRecordChanged: "the backup or the member to delete it through is no longer this cluster's",
+		pbmReasonLocationShared: "PMM cannot tell which cluster the backup belongs to, as the storage path overlaps a path of " +
+			"another cluster; delete it with the pbm CLI if it is this cluster's",
+	},
+	backupDeleteVerifyStep: {
+		backupReasonNotDeleted: "PBM still lists the backup; the delete may not have reached PBM or may not have finished. Resume to " +
+			"check the backup and send the delete again",
+		backupReasonDeleteRunning: "PBM no longer lists the backup but is still running a delete, so PMM has not recorded the backup " +
+			"as deleted; resume once that delete has ended, or abandon the operation; the next scan then shows the backup as missing",
+		backupReasonRecordChanged: "the backup or every member to read PBM through is no longer this cluster's, so PMM cannot tell " +
+			"whether PBM deleted it; abandon the operation, and the next scan shows whether PBM still lists the backup",
+	},
 }
 
 // backupStatusWord matches a status as PBM words it.

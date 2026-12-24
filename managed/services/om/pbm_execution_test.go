@@ -1592,7 +1592,7 @@ func TestDbopsClientDecodesTheRunReason(t *testing.T) {
 
 func TestPbmKindsRunOnTheBackupExecutor(t *testing.T) {
 	provider := installStepExecutorProvider{dbops: &dbopsClient{}, backup: &backupClient{}}
-	kinds := []OperationKind{PbmInstallKind(), PbmUninstallKind(), PbmConfigureKind(models.NewOmSettingsRegistry()), BackupRunKind()}
+	kinds := []OperationKind{PbmInstallKind(), PbmUninstallKind(), PbmConfigureKind(models.NewOmSettingsRegistry()), BackupRunKind(), BackupDeleteKind()}
 	for _, kind := range kinds {
 		op := &models.OmOperation{Kind: kind.Kind}
 		executor, err := provider.Executor(op, kind)

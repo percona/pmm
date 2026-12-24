@@ -52,7 +52,7 @@ reg.Register(om.OperationKind{
 
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
 with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
-`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`.
+`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -106,7 +106,7 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
 The first real check set, install readiness, is E0-S1.
 
 A kind may record its operation with `rescan_requested_at` set, as the backup-agent kinds
-(`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`) do: the driver then judges the check
+(`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`) do: the driver then judges the check
 only on a reading collected after that time, so a new operation never passes or fails on
 facts an earlier check read, and each fact's `MaxAge` at Confirm counts from that reading.
 A repeated trigger that returns the open operation leaves it as it stands, with no new
@@ -156,7 +156,7 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `import` | preallocated **member** rows (the sealed plan carries the cluster and member UUIDs) |
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
-| `pbm.install` / `pbm.uninstall` / `pbm.configure` / `backup.run` | the cluster's **`pbm_op`** resource only: they work through the backup agent and do not change MongoDB |
+| `pbm.install` / `pbm.uninstall` / `pbm.configure` / `backup.run` / `backup.delete` | the cluster's **`pbm_op`** resource only: they work through the backup agent and do not change MongoDB |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
 `rolled_back`, `abandoned`, and on `failed` **when the kind does not resume**. A resumable
@@ -459,6 +459,46 @@ The operation returns the reason as `failure_reason`; `operation_timed_out` stan
 In the other steps a read fails its step only after five failed reads in a row, or on a reason that
 reading again does not change.
 
+### `backup.delete`: remove one backup
+
+`DeleteBackup` takes PMM's id of the backup and records a `backup.delete` that holds the record
+(`delete_operation_id`), so scans leave the record alone. It refuses:
+
+- a running, a missing and an incremental backup: PBM deletes an incremental backup together with
+  every backup that builds on it;
+- a backup that no scan has listed since PMM last changed PBM's configuration, as PBM may now work
+  on another storage; the next scan settles it;
+- a backup PMM did not take while the storage path overlaps another cluster's (see below), as PMM
+  cannot tell whose it is; the pbm CLI can delete it.
+
+The steps:
+
+- **`backup_delete_check`** reads `pbm status` and passes only a backup of a type that stands alone.
+  A backup shown as stalled passes once that has held as long as the watch asks for, since a slow
+  agent may still write to it. It fails with `backup_missing`, `backup_type_changed`, `pbm_busy` or `not_configured`. A resume
+  that sends the delete again checks again; a backup an earlier send may have removed passes.
+- **`backup_delete`** goes to one member of the cluster that owns the record, checked with the
+  record under the cluster's lock in the transaction that stores the send. It fails only when
+  nothing was deleted: PBM refused (`backup_running`, `pitr_base`, `delete_refused`,
+  `not_configured`), or no send got as far as PBM (`pbm_busy`, `backup_record_changed`,
+  `storage_path_shared`, a host that cannot run it). The second group fails the step only while
+  no earlier send of the attempt may have reached PBM. A send repeated under its own key gets the
+  host step of the lost one, whose outcome then covers both; `send_lost` stores a loss under an
+  earlier key, for a member that was then not connected. A send that never left PMM, or that PMM
+  refused itself, counts for nothing. A step no member can take blocks all the same and sends the
+  delete again on Resume. Any other end passes to the next step. When the check found the backup
+  gone after an earlier attempt's send, the step passes without a send.
+- **`backup_delete_verify`** reads `pbm status` until PBM no longer lists the backup and runs no
+  delete, as one delete by hand removes several backups. After 10 min it fails with
+  `delete_not_done`, or, when only the wait for a delete is over, with `delete_still_running`; a
+  resume checks the backup and sends the delete again only if PBM still lists it. PBM also reports a
+  delete whose agent died, for which a resume does not help: an abandon ends the operation, and the
+  next scan then shows the backup as missing. The step reads only
+  through members that are still the cluster's and fails with `backup_record_changed` when none is
+  left, which does not say whether the backup is gone: after an abandon, the next scan shows
+  whether PBM still lists it.
+- `OnSucceeded` marks the record deleted; `OnTerminal` frees it.
+
 ### One storage path per cluster
 
 PBM treats every backup at its storage path as its cluster's, so two clusters must not share one
@@ -530,7 +570,7 @@ the same idempotency key** and reuses that attempt's pending secret; it never op
   its first dispatch. The epoch only rises, and only while the step is in flight;
   a driver holding an older epoch than a step's does not re-probe it. This touches every kind
   that re-sends a step under its stored epoch: `uninstall`, `pbm.install`, `pbm.uninstall`,
-  `pbm.configure` and `backup.run`.
+  `pbm.configure`, `backup.run` and `backup.delete`.
 
 Leadership itself is the existing HA leader check (the `Runner`'s `WithLeader` gate); the
 lease row is only the fencing epoch the winner advances.
