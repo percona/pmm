@@ -562,6 +562,10 @@ export interface OmInventoryHost {
    * major.minor and oldest first. Empty when it installs none there.
    */
   supported_mongodb_versions: string[];
+  /** How this node's pmm-agent can become root; absent when the scan did not measure it. */
+  agent_elevation?: OmAgentElevation | null;
+  /** The OS user this node's pmm-agent runs as, when measured. */
+  agent_user?: string | null;
 }
 
 /** Whether a host can fetch packages, and why not when it cannot. */
@@ -865,6 +869,7 @@ export interface OmInventorySetting {
  */
 export type OmOperationStatus =
   | 'checking'
+  | 'verify_pending'
   | 'awaiting_confirmation'
   | 'queued'
   | 'running'
@@ -1044,12 +1049,19 @@ export interface OmProject {
 /** A checking import operation, from `POST /v1/om/clusters:import`. */
 export interface OmTriggerImportResponse {
   operation_id: string;
-  /**
-   * The mongosh createUser command to run, for the show-a-command route. Carries the automation user's
-   * generated password, so it is returned only here; unset for the admin-credential route.
-   */
-  show_command?: string | null;
 }
+
+/**
+ * How a member host's pmm-agent can become root to manage it, as the capability probe measured it.
+ * Only `ROOT` and `SUDO_ALL` can; the rest cannot. Unspecified (or absent) means not yet measured.
+ */
+export type OmAgentElevation =
+  | 'AGENT_ELEVATION_UNSPECIFIED'
+  | 'AGENT_ELEVATION_ROOT'
+  | 'AGENT_ELEVATION_SUDO_ALL'
+  | 'AGENT_ELEVATION_SUDO_LIMITED'
+  | 'AGENT_ELEVATION_NO_NEW_PRIVILEGES'
+  | 'AGENT_ELEVATION_NONE';
 
 /** One member in an import review report, from `GET /v1/om/operations/{id}/importReport`. */
 export interface OmImportReportMember {
@@ -1062,6 +1074,10 @@ export interface OmImportReportMember {
   monitored: boolean;
   node_id?: string | null;
   service_id?: string | null;
+  /** How the member host's pmm-agent can become root; absent when the scan did not measure it. */
+  agent_elevation?: OmAgentElevation | null;
+  /** The OS user the member host's pmm-agent runs as, when measured. */
+  agent_user?: string | null;
 }
 
 /**
@@ -1081,4 +1097,9 @@ export interface OmImportReport {
   /** Whether the replica set is ready and the import can be confirmed. */
   ready: boolean;
   members: OmImportReportMember[];
+  /**
+   * The mongosh createUser command to run for the show-a-command route, carrying the automation user's
+   * generated password, served only while the operation is verify_pending once the checks pass.
+   */
+  show_command?: string | null;
 }
