@@ -1,4 +1,8 @@
-import { TextField, TextFieldProps } from '@mui/material';
+import {
+  InputBaseComponentProps,
+  TextField,
+  TextFieldProps,
+} from '@mui/material';
 import { kebabize } from '../../../../utils';
 import { Controller, FieldValues, useFormContext } from 'react-hook-form';
 import { TextInputProps } from './text.types';
@@ -7,6 +11,7 @@ type InputChangeEvent = React.ChangeEvent<
   HTMLInputElement | HTMLTextAreaElement
 >;
 type SelectSlotProps = NonNullable<TextFieldProps['slotProps']>['select'];
+type HtmlInputSlotProps = NonNullable<TextFieldProps['slotProps']>['htmlInput'];
 type SlotPropsWithChange =
   | { onChange?: (event: InputChangeEvent, ...rest: unknown[]) => void }
   | undefined;
@@ -35,6 +40,31 @@ const withStoreValue = (
     : compose(slot as SlotPropsWithChange);
 };
 
+// MUI drops inputProps when slotProps.htmlInput is set, so both are merged into the slot.
+const withInputProps = (
+  slot: HtmlInputSlotProps,
+  inputProps: InputBaseComponentProps
+) => {
+  const compose = (
+    slotProps: InputBaseComponentProps = {}
+  ): InputBaseComponentProps => ({
+    ...inputProps,
+    ...slotProps,
+    onWheel: (event) => {
+      inputProps.onWheel?.(event);
+      slotProps.onWheel?.(event);
+    },
+    onBlur: (event) => {
+      inputProps.onBlur?.(event);
+      slotProps.onBlur?.(event);
+    },
+  });
+
+  return typeof slot === 'function'
+    ? (ownerState: Parameters<typeof slot>[0]) => compose(slot(ownerState))
+    : compose(slot);
+};
+
 const TextInput = <T extends FieldValues = FieldValues>({
   control,
   name,
@@ -50,6 +80,7 @@ const TextInput = <T extends FieldValues = FieldValues>({
   const {
     sx: textFieldPropsSx,
     onChange,
+    onBlur,
     slotProps,
     ...restFieldProps
   } = textFieldProps;
@@ -78,6 +109,8 @@ const TextInput = <T extends FieldValues = FieldValues>({
             sx={{ mt: 3, ...textFieldPropsSx }}
             {...restFieldProps}
             onChange={storeValue}
+            // The htmlInput handler below calls the consumer's onBlur, and MUI would call both.
+            onBlur={onBlur ? undefined : field.onBlur}
             slotProps={{
               ...slotProps,
               input: withStoreValue(
@@ -88,31 +121,32 @@ const TextInput = <T extends FieldValues = FieldValues>({
                 slotProps?.select ?? restFieldProps.SelectProps,
                 storeValue
               ) as SelectSlotProps,
+              htmlInput: withInputProps(slotProps?.htmlInput, {
+                'data-testid': `text-input-${kebabize(name)}`,
+                onWheel: (e) => {
+                  (e.target as HTMLElement).blur();
+                },
+                ...restFieldProps?.inputProps,
+                onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
+                  if (onBlur) {
+                    const modifiedEvent = {
+                      ...event,
+                      target: {
+                        ...event.target,
+                        value: onBlur(event),
+                      },
+                    };
+                    fieldOnChange(modifiedEvent);
+                  }
+                  restFieldProps?.inputProps?.onBlur?.(event);
+                },
+              }),
             }}
             variant="outlined"
             required={isRequired}
             error={!!error}
             InputLabelProps={{
               shrink: true,
-            }}
-            inputProps={{
-              'data-testid': `text-input-${kebabize(name)}`,
-              onWheel: (e) => {
-                (e.target as HTMLElement).blur();
-              },
-              onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
-                if (textFieldProps?.onBlur) {
-                  const modifiedEvent = {
-                    ...event,
-                    target: {
-                      ...event.target,
-                      value: textFieldProps.onBlur(event),
-                    },
-                  };
-                  fieldOnChange(modifiedEvent);
-                }
-              },
-              ...restFieldProps?.inputProps,
             }}
             helperText={error ? error.message : restFieldProps?.helperText}
             FormHelperTextProps={{
