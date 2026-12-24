@@ -2,9 +2,15 @@
 name: "QA Build package test images"
 
 on:
-  # The schedule and the push trigger move here when pmm-qa stops publishing (PMM-16230).
+  schedule:
+    - cron: '0 22 * * *' # daily 22:00 UTC, ahead of the 00:00 nightly, for new database and OS releases
   # By hand from a branch, to test a testing/package/docker change in the matrix before it merges.
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - testing/package/docker/**
+      - .github/workflows/qa-build-package-test-images.yml
 
 permissions:
   contents: read
