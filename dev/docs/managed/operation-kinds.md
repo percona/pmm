@@ -39,6 +39,7 @@ reg.Register(om.OperationKind{
     LockSet:                 installLocks,            // func(op) []LockResource - see Locks
     Steps:                   installSteps,            // func(op) []StepPlan - the catalogue
     Deadline:                30 * time.Minute,        // bounds queued and running waits
+    ApprovalWindow:          0,                       // > 0 cancels an op left awaiting confirmation that long
     Attention:               installAttention,        // which attention reasons it is exempt from
     AuthMethods:             []string{...},           // the RPCs that start/confirm it (both-map, below)
     OnVerifyPending:         nil,                     // in-transaction hook on entering verify_pending
@@ -51,7 +52,7 @@ reg.Register(om.OperationKind{
 
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
 with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
-`pbm.install`, `pbm.uninstall`.
+`pbm.install`, `pbm.uninstall`, `pbm.configure`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -82,6 +83,9 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
 - `report_digest` is computed by pmm-managed over exactly the declared **non-secret** fact
   values (`computeReportDigest`). A secret-typed fact that appears in the facts map is
   **rejected**, so it can never enter the digest, the report, or a log.
+- `Digested` names facts the digest also covers **per subject, unaggregated**, though none
+  must be present: a change to one between the review and the confirm makes the confirm
+  stale. A `Digested` name the set declares secret is rejected like a secret fact.
 - The driver reads facts from the fact source **before** the lock transaction, computes the
   digest, and inside the start-gate transaction recomputes and compares. A digest mismatch
   or an over-age fact issues a scan request through `ScanRequester` and returns the
@@ -102,10 +106,11 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
 The first real check set, install readiness, is E0-S1.
 
 A kind may record its operation with `rescan_requested_at` set, as the backup-agent kinds
-(`pbm.install`, `pbm.uninstall`) do: the driver then judges the check only on a reading
-collected after that time, so a new operation never passes or fails on facts an earlier
-check read, and each fact's `MaxAge` at Confirm counts from that reading. A repeated
-trigger that returns the open operation leaves it as it stands, with no new request.
+(`pbm.install`, `pbm.uninstall`, `pbm.configure`) do: the driver then judges the check
+only on a reading collected after that time, so a new operation never passes or fails on
+facts an earlier check read, and each fact's `MaxAge` at Confirm counts from that reading.
+A repeated trigger that returns the open operation leaves it as it stands, with no new
+request.
 
 ## The start gate
 
@@ -151,7 +156,7 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `import` | preallocated **member** rows (the sealed plan carries the cluster and member UUIDs) |
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
-| `pbm.install` / `pbm.uninstall` | the cluster's **`pbm_op`** resource only: they change the backup agent, not MongoDB |
+| `pbm.install` / `pbm.uninstall` / `pbm.configure` | the cluster's **`pbm_op`** resource only: they change the backup agent, not MongoDB |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
 `rolled_back`, `abandoned`, and on `failed` **when the kind does not resume**. A resumable
@@ -200,8 +205,10 @@ transactions):
   `status` error: the transaction rolls back, and a confirm answers with that error.
   Release and uninstall refuse here while backup-agent work is open on the cluster, and
   uninstall also while PMM's backup-agent items are live on a managed cluster. Release,
-  uninstall and `pbm.uninstall` restart their deadline here, since a confirm can come long
-  after the trigger stamped it.
+  uninstall, `pbm.uninstall` and `pbm.configure` restart their deadline here, since a confirm
+  can come long after the trigger stamped it. `pbm.configure` also writes the settings it
+  proposes here, refusing when the configuration they give differs from the one it sealed
+  (see below).
 - **`ReopenOnResume`** runs in the transaction that resumes a failed operation and names
   steps to run again. For each one whose newest attempt succeeded, the driver adds
   `attempt + 1` as `planned` under the current leader epoch and dispatches it under the fence
@@ -214,6 +221,93 @@ transactions):
   `failed` (a resumable `failed` keeps everything for `Resume`) - so a kind can compensate:
   delete its own secrets and **soft-delete** the rows it created (stamp `removed_at` on the
   cluster **and** its replica sets and members, set `status = removed`; never `DELETE`).
+
+### `pbm.configure`: a settings change applied by an operation
+
+A cluster-scope `UpdateBackupStorage`, and `ConfigurePbm`, record a `pbm.configure` instead of
+writing the cluster's settings. The trigger seals the proposed change (keys sent with it wait
+in a `pending` secret the operation holds) and the configuration it gives: the rendered
+document with keys named by secret id, its version and its observable digest. The plan
+(`GetBackupConfigurePlan`) is computed when read and shows key states, never key values.
+
+- **Confirm** (`OnEnterRunning`) re-renders from the settings with the proposal applied and
+  refuses with a `FailedPrecondition` when the version differs, leaving the operation awaiting
+  confirmation; otherwise it writes the proposal as one `settings_change` by the operation and
+  promotes the pending keys, in the start gate's transaction.
+- **The approval window**: the kind sets `ApprovalWindow` to 24 hours. Reaching
+  `awaiting_confirmation` stamps `deadline_at` that far ahead; a Confirm after it is refused,
+  and the runner cancels the operation (`cancelled_by = approval_window`), so `OnTerminal`
+  deletes the keys it held. A configure that fails in checking keeps its keys, since
+  `Resume` returns it to checking, until it has been failed that long; then the runner
+  cancels it too. A configure a stale confirm returns to checking gets the kind's
+  `Deadline` again, not the approval window.
+- **A fresh check**: the trigger records the configure with `rescan_requested_at` set, so the
+  check is judged only on a scan requested after the configure began, never on member facts
+  an earlier check read; a resume and a return to `checking` do the same. The facts' 5-minute
+  limit at Confirm then counts from that scan.
+- **The readiness check** blocks a member without a running agent PMM installed at its
+  release (`pbm_agent_missing`, `pbm_version_mismatch`), and one whose directory
+  `/etc/pbm-agent` is not a directory root owns that only root can write, with or without a
+  file in it, or whose storage key file `storage.env` there is a link or not a regular file,
+  is not owned by root, or is open to its group or others (`pbm_key_file_too_open`, naming the
+  member through the error's `path`). A missing directory, a root-only directory with no
+  file, a state the member could not read, or a member reporting no file state, passes.
+- **Steps**: `pbm_verify`, then `pbm_config_apply` through one member (secondaries
+  first, rotating on `target_unavailable`), then `refresh_backup_state`, which waits until a
+  fresh read shows PBM settled on the configuration: no resync running, every agent ok with
+  no storage error (an arbiter, which PBM lists as an agent that is never ok, does not
+  count), the storage initialized, and the reported configuration reducing to the sealed
+  observable digest. The reading must come through the member the apply ran on. A
+  member the ended scan did not read does not hold the configure back: the refresh succeeds
+  naming it, and a later scan reads it. Any scan that ended before PBM settled, in any
+  status, is followed by another, at most every 30 s. A read that cannot tell whether PBM
+  initialized the storage (`pbm.cluster.storage_not_initialized` null) neither settles the
+  refresh nor starts or ends a storage error.
+- **The apply fills the document at dispatch**, under the lock of the scope the storage
+  resolves from (the cluster's when it sets its own storage), resolving the storage once, and
+  fails with `settings_changed` when the settings no longer give the sealed version. The
+  trigger and Confirm also lock; the plan, the stale check and the configure state read
+  without a lock. The filled document travels only in the host step's `secret`, and every
+  error, observed or submitted, is scrubbed of the keys in their literal and JSON-escaped
+  forms.
+- **An apply ends with a storage resync**, PBM's own or one the host step forces when PBM
+  sent none. `resync_refused` (refused for a reason other than busy) and `resync_unknown`
+  (whether one was sent could not be read) fail the step although PBM took the configuration;
+  Resume applies it again, which is safe. A member without mongosh blocks it (`no_mongosh`).
+- **One member applies**: the apply records the member each dispatch goes to on the step
+  before sending it. Before any dispatch is accepted, only `target_unavailable` rotates;
+  afterwards, and after a dispatch whose outcome was lost, the apply stays on that member,
+  across Resume too. When that member's pmm-agent stays disconnected the step blocks with
+  `target_unavailable`, naming the member: start its pmm-agent and resume, or abandon the
+  operation and configure PBM again.
+- **A storage error must last**: the refresh fails with `storage_unreachable` only when an
+  agent reports a storage error, or PBM reports its storage not initialized, on reads
+  spanning `pbmStorageCheckWait`, timed from the later of the apply and the step's own start.
+  The text for a storage PBM could not initialize speaks of the directory for filesystem
+  storage and of the bucket otherwise.
+  A read without the error clears it. Resume after it reopens the apply (`ReopenOnResume`):
+  a new attempt applies the configuration again, on the same member, then the refresh runs
+  again, so PBM reads the fixed storage afresh.
+- **Success** records the configuration in the accepted state's `backup.config`: the
+  document's non-secret keys and the secret ids, never a key. **`OnTerminal`** deletes the
+  keys still pending. The accepted state drops `backup.config` when PMM stops owning the
+  backup agent.
+- **The configure state** (`PbmSummary.configure`): `checking`, `awaiting_approval` and
+  `applying` while an operation is open, `failed` when the last one failed, `applied` when
+  the settings give what PMM last applied, `pending_apply` when they give something else,
+  and `cannot_apply` when they give nothing PMM can render. A `reason` code and a `detail`
+  text say why:
+
+  | State | Reasons |
+  |-------|---------|
+  | `checking` | `members_unread`: members with no check reading since the check began, resumed or returned to `checking`, within 5 min, once a check scan begun since has ended; with none read for 2 min, those members whether or not a scan ended |
+  | `applied` | `members_unread`: members the configure could not read and no scan has read since |
+  | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable` |
+  | `failed`, readiness check | `agent_cannot_elevate`, `agent_sudo_limited`, `agent_no_new_privileges`, `pbm_agent_missing`, `pbm_version_mismatch`, `pbm_key_file_too_open` |
+  | `failed`, `pbm_verify` | `agents_not_ready`, `agent_stale`, `agent_unconnected`, `agent_version`, `agents_missing`, `no_connection`, `no_tmpfs`, `no_mongosh`, `agents_unread`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+  | `failed`, `pbm_config_apply` | `pbm_busy`, `config_refused`, `masked_value`, `resync_refused`, `resync_unknown`, `settings_changed`, `typed_keys_closed`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+  | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `state_not_refreshed` |
+  | `failed`, otherwise | `operation_timed_out`; `failed` or `blocked` when PMM has no text for the failed step's reason |
 
 ### Contracts the schema does not enforce
 
@@ -291,9 +385,9 @@ evidence, or any history API response. Convert a host/Extensions error to a stab
 allowlisted structured fields at ingress, and apply the same at every sink, in logs and in
 telemetry. `GetOperation`'s report is **redacted for viewers** (admin sees detail). An
 operation's `error_detail` is pmm-managed's own text for the code its failed step stored,
-or for the refresh step a backup-agent operation timed out in, naming at most a backup
-agent's host:port or agent counts, and no text from PMM Extensions reaches it; the
-member's host is its own field, `error_member_host`.
+or for the refresh step a backup-agent operation timed out in, naming at most member
+hosts, a backup agent's host:port or agent counts, and no text from PMM Extensions reaches
+it; the member's host is its own field, `error_member_host`.
 
 ## Step guards (measured, from E0-SP1)
 

@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // AcceptedStateSchemaVersion is the document version this code writes; it lives in the
@@ -109,7 +110,18 @@ type AcceptedMember struct {
 
 // AcceptedBackup is the cluster-wide backup ownership (D13): "operations", "external" once a release hands it over, or unset.
 type AcceptedBackup struct {
-	Owner string `json:"owner,omitempty"`
+	Owner  string                `json:"owner,omitempty"`
+	Config *AcceptedBackupConfig `json:"config,omitempty"`
+}
+
+// AcceptedBackupConfig is a backup agent configuration PMM rendered, holding no key value and naming keys by secret id.
+type AcceptedBackupConfig struct {
+	Version     string            `json:"version"`
+	Observable  string            `json:"observable"`
+	Document    map[string]any    `json:"document"`
+	SecretIDs   map[string]string `json:"secret_ids,omitempty"`
+	AppliedAt   *time.Time        `json:"applied_at,omitempty"`
+	OperationID string            `json:"operation_id,omitempty"`
 }
 
 // Member processes within the accepted-state document.

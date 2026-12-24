@@ -83,7 +83,7 @@ func startGate(
 		}
 		if blocked {
 			outcome = StartBlockedAttention
-			return returnToChecking(tx, op.ID, false)
+			return returnToChecking(tx, op.ID, false, kind)
 		}
 		stale, err := recheck(tx)
 		if err != nil {
@@ -91,7 +91,7 @@ func startGate(
 		}
 		if stale {
 			outcome = StartStaleInput
-			return returnToChecking(tx, op.ID, true)
+			return returnToChecking(tx, op.ID, true, kind)
 		}
 		if kind.OnEnterRunning != nil {
 			err = kind.OnEnterRunning(tx, op)
@@ -143,7 +143,7 @@ func openingCAS(tx *reform.TX, operationID string, from models.OmOperationStatus
 
 // returnToChecking releases the locks and moves the operation back to checking to be judged on a reading collected
 // after the return; invalidate also bumps the plan revision and drops the reviewed digest.
-func returnToChecking(tx *reform.TX, operationID string, invalidate bool) error {
+func returnToChecking(tx *reform.TX, operationID string, invalidate bool, kind OperationKind) error {
 	err := releaseLocks(tx.Querier, operationID)
 	if err != nil {
 		return err
@@ -156,6 +156,9 @@ func returnToChecking(tx *reform.TX, operationID string, invalidate bool) error 
 	_, err = tx.Exec(query, operationID)
 	if err != nil {
 		return fmt.Errorf("failed to return operation to checking: %w", err)
+	}
+	if kind.ApprovalWindow > 0 {
+		return restartDeadline(tx, operationID, kind.Deadline)
 	}
 	return nil
 }

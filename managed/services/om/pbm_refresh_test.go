@@ -236,7 +236,7 @@ func TestPbmRefreshStep(t *testing.T) {
 		t.Helper()
 		ref := decodeStepRef(t, resultJSON)
 		require.NotNil(t, ref.ScanRequestedAt)
-		ref.ScanRequestedAt = new(time.Now().Add(-pbmRefreshRequestFloor - time.Second))
+		ref.ScanRequestedAt = new(time.Now().Add(-checkScanFloor - time.Second))
 		storeResult(t, db, key, mustJSON(t, ref))
 	}
 
@@ -289,7 +289,7 @@ func TestPbmRefreshStep(t *testing.T) {
 		assert.NotNil(t, ref.ScanRequestedAt)
 	})
 
-	for _, state := range []string{"failed", "skipped"} {
+	for _, state := range []string{scanRunPartial, scanRunFailed, scanRunSkipped} {
 		t.Run("requests a new scan when the scan is "+state+", and fails once the wait is over", func(t *testing.T) {
 			db := lockTestDB(t)
 			run := newPbmRun(t, db, pbmInstallKind)
@@ -520,7 +520,7 @@ func TestPbmRefreshResume(t *testing.T) {
 	require.NoError(t, err)
 
 	run.removedReadings(time.Now().Add(-time.Hour))
-	summary, err := buildPbmSummary(t.Context(), run.reader, db.Querier, run.clusterID, time.Now())
+	summary, _, err := buildPbmSummary(t.Context(), run.reader, db.Querier, run.clusterID, time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateNotInstalled, summary.State, "the reading before the install")
 
@@ -582,7 +582,7 @@ func TestPbmRefreshResume(t *testing.T) {
 	assert.Equal(t, []int{1, 2}, attempts, "the resume reran the refresh alone, as a new attempt")
 	assert.Equal(t, len(plans)+1, stepCount(t, db, run.op.ID))
 
-	summary, err = buildPbmSummary(t.Context(), run.reader, db.Querier, run.clusterID, time.Now())
+	summary, _, err = buildPbmSummary(t.Context(), run.reader, db.Querier, run.clusterID, time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateNotConfigured, summary.State, "the summary reads the install's state as soon as it succeeded")
 }
@@ -683,14 +683,51 @@ func TestPbmTimeoutFailure(t *testing.T) {
 		assert.Nil(t, detail)
 	})
 
-	refreshQuery := "SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1"
+	for name, tc := range map[string]struct {
+		applies []models.OmStepStatus
+		want    string
+	}{
+		"names the refresh a configure timed out in after its apply": {
+			applies: []models.OmStepStatus{models.OmStepSucceeded},
+			want:    "PBM was configured, but the backup state could not be refreshed",
+		},
+		"names the refresh after the apply a resume reopened": {
+			applies: []models.OmStepStatus{models.OmStepSucceeded, models.OmStepSucceeded},
+			want:    "PBM was configured, but the backup state could not be refreshed",
+		},
+		"nothing for a configure that timed out applying again": {
+			applies: []models.OmStepStatus{models.OmStepSucceeded, models.OmStepPlanned},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := lockTestDB(t)
+			op := timedOut(t, db, pbmConfigureKind, models.OmStepFailed)
+			for i, stepStatus := range tc.applies {
+				require.NoError(t, db.Insert(&models.OmOperationStep{
+					ID: uuid.New().String(), OperationID: op.ID, TargetKind: models.OmStepTargetReplicaSet,
+					TargetID: pbmParamsOf(op).ReplicaSetID, Phase: pbmRunPhase, Step: pbmConfigApplyStep, Attempt: int32(i + 1),
+					IdempotencyKey: uuid.New().String(), Status: stepStatus, Epoch: 3,
+				}))
+			}
+			detail, _ := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
+			if tc.want == "" {
+				assert.Nil(t, detail)
+				return
+			}
+			require.NotNil(t, detail)
+			assert.Equal(t, tc.want, *detail)
+		})
+	}
+
+	refreshQuery := "SELECT (SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), " +
+		"(SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $3 ORDER BY attempt DESC LIMIT 1)"
 	timedOutOp := &models.OmOperation{
 		ID: "op-1", Kind: pbmInstallKind, Status: models.OmOperationFailed, ErrorCode: new(reasonOperationTimedOut),
 	}
 
 	t.Run("nothing, logged once, when the refresh step cannot be read", func(t *testing.T) {
 		db, mock := mockDB(t)
-		mock.ExpectQuery(regexp.QuoteMeta(refreshQuery)).WithArgs("op-1", pbmRefreshStep).WillReturnError(errConnectionReset)
+		mock.ExpectQuery(regexp.QuoteMeta(refreshQuery)).WithArgs("op-1", pbmRefreshStep, pbmConfigApplyStep).WillReturnError(errConnectionReset)
 		logger, hook := logrustest.NewNullLogger()
 
 		detail, host := pbmFailure(db.Querier, logrus.NewEntry(logger), timedOutOp)
@@ -706,8 +743,8 @@ func TestPbmTimeoutFailure(t *testing.T) {
 
 	t.Run("nothing, and no log, when no refresh step ran", func(t *testing.T) {
 		db, mock := mockDB(t)
-		mock.ExpectQuery(regexp.QuoteMeta(refreshQuery)).WithArgs("op-1", pbmRefreshStep).
-			WillReturnRows(sqlmock.NewRows([]string{"status"}))
+		mock.ExpectQuery(regexp.QuoteMeta(refreshQuery)).WithArgs("op-1", pbmRefreshStep, pbmConfigApplyStep).
+			WillReturnRows(sqlmock.NewRows([]string{"refresh", "apply"}).AddRow(nil, nil))
 		logger, hook := logrustest.NewNullLogger()
 
 		detail, host := pbmFailure(db.Querier, logrus.NewEntry(logger), timedOutOp)

@@ -126,6 +126,7 @@ func (r *Runner) Tick(ctx context.Context) {
 		return
 	}
 	r.failExpired(ctx, epoch)
+	r.cancelUnconfirmed(ctx)
 	r.driveChecking(ctx)
 	r.driveRunning(ctx, epoch)
 	r.driveCancelling(ctx, epoch)
@@ -148,6 +149,32 @@ func (r *Runner) failExpired(ctx context.Context, epoch int64) {
 		timeoutErr := r.failOneExpired(ctx, op, epoch)
 		if timeoutErr != nil {
 			r.l.WithField("operation_id", op.ID).WithError(timeoutErr).Warn("failed to time out an operation past its deadline")
+		}
+	}
+}
+
+// cancelUnconfirmed cancels, for each kind with an approval window, an operation that waited for confirmation past
+// it or failed in checking that long ago, running the kind's terminal hook so what it held for the confirmation goes.
+func (r *Runner) cancelUnconfirmed(ctx context.Context) {
+	for _, kind := range r.registry.withApprovalWindow() {
+		rows, err := r.db.WithContext(ctx).SelectAllFrom(models.OmOperationTable,
+			"WHERE kind = $1 AND ((status = 'awaiting_confirmation' AND deadline_at < now()) OR "+
+				"(status = 'failed' AND finished_at < now() - make_interval(secs => $2) AND "+
+				"NOT EXISTS (SELECT 1 FROM om_locks WHERE om_locks.operation_id = om_operations.id))) ORDER BY created_at",
+			kind.Kind, kind.ApprovalWindow.Seconds())
+		if err != nil {
+			r.l.WithError(err).Warn("failed to list operations past their approval window")
+			return
+		}
+		for _, row := range rows {
+			if ctx.Err() != nil {
+				return
+			}
+			op := row.(*models.OmOperation) //nolint:forcetypeassert
+			_, err = cancelOperation(ctx, r.db, op, op.Version, approvalExpiredBy, kind)
+			if err != nil {
+				r.l.WithField("operation_id", op.ID).WithError(err).Warn("failed to cancel an operation past its approval window")
+			}
 		}
 	}
 }

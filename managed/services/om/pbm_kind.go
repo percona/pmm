@@ -26,6 +26,7 @@ import (
 const (
 	pbmInstallKind   = "pbm.install"
 	pbmUninstallKind = "pbm.uninstall"
+	pbmConfigureKind = "pbm.configure"
 )
 
 // defaultPBMVersion is the Percona Backup for MongoDB release an install sets up when the caller names none.
@@ -37,20 +38,43 @@ const pbmDeadline = 30 * time.Minute
 // pbmFactMaxAge bounds how old a member's readiness fact may be before it reads as missing.
 const pbmFactMaxAge = 5 * time.Minute
 
+// pbmCheckSilentWait is how long a configure's check waits with no member read since it began, resumed or returned to
+// checking before it names its unread members whether or not a scan ended.
+const pbmCheckSilentWait = 2 * time.Minute
+
 // Step phases and names; run steps target the replica set, member steps one data-bearing member.
 const (
-	pbmRunPhase       = "run"
-	pbmMemberPhase    = "member"
-	pbmCreateUserStep = "create_pbm_user"
-	pbmInstallStep    = "pbm_install"
-	pbmVerifyStep     = "pbm_verify"
-	pbmUninstallStep  = "pbm_uninstall"
-	pbmDropUserStep   = "drop_pbm_user"
-	pbmRefreshStep    = "refresh_backup_state"
+	pbmRunPhase        = "run"
+	pbmMemberPhase     = "member"
+	pbmCreateUserStep  = "create_pbm_user"
+	pbmInstallStep     = "pbm_install"
+	pbmVerifyStep      = "pbm_verify"
+	pbmUninstallStep   = "pbm_uninstall"
+	pbmDropUserStep    = "drop_pbm_user"
+	pbmRefreshStep     = "refresh_backup_state"
+	pbmConfigApplyStep = "pbm_config_apply"
 )
 
 // pbmReasonAgentPresent is the error code an install blocks with when a member runs a backup agent PMM did not install.
 const pbmReasonAgentPresent = "pbm_agent_present"
+
+// Error codes a configure blocks with when a target member's backup agent is not PMM's running release, or its storage
+// key file can be read by others than root.
+const (
+	pbmReasonAgentMissing    = "pbm_agent_missing"
+	pbmReasonVersionMismatch = "pbm_version_mismatch"
+	pbmReasonKeyFileTooOpen  = "pbm_key_file_too_open"
+)
+
+// pbmUnitActive is the systemd state of a running backup agent.
+const pbmUnitActive = "active"
+
+// pbmStorageKeyFile is the optional root-only file the backup agent reads storage keys from.
+const pbmStorageKeyFile = "/etc/pbm-agent/storage.env"
+
+// pbmKeyFileTooOpen is the storage key file state when its directory is a link, not a directory, not root's or writable
+// by others, file or not, or the file is a link, not a regular file, not owned by root or open to its group or others.
+const pbmKeyFileTooOpen = "too_open"
 
 // pbmMember is one data-bearing member with a service: a primary candidate for the user steps and, when
 // HostStep is set, a target of the member's host step.
@@ -77,6 +101,8 @@ type pbmParams struct {
 	AutomationSecretID string      `json:"automation_secret_id"`
 	PbmSecretID        string      `json:"pbm_secret_id,omitempty"`
 	Members            []pbmMember `json:"members"`
+	// Configure is a configure's change and configuration, which name the storage location.
+	Configure *pbmConfigureParams `json:"configure,omitempty"`
 }
 
 // pbmParamsOf reads a backup-agent operation's params, returning an empty value when they are unset or malformed.
@@ -159,6 +185,15 @@ func pbmUninstallSteps(op *models.OmOperation) []StepPlan {
 	return append(plans, pbmRunStep(params, pbmDropUserStep), pbmRunStep(params, pbmRefreshStep))
 }
 
+// pbmConfigureSteps verifies the agents, applies the configuration through one member, then waits until PBM has read
+// the storage.
+func pbmConfigureSteps(op *models.OmOperation) []StepPlan {
+	params := pbmParamsOf(op)
+	return []StepPlan{
+		pbmRunStep(params, pbmVerifyStep), pbmRunStep(params, pbmConfigApplyStep), pbmRunStep(params, pbmRefreshStep),
+	}
+}
+
 // pbmRunStep returns the named step on the replica set.
 func pbmRunStep(params pbmParams, step string) StepPlan {
 	return StepPlan{Phase: pbmRunPhase, Step: step, TargetKind: models.OmStepTargetReplicaSet, TargetID: params.ReplicaSetID}
@@ -195,6 +230,53 @@ func pbmUninstallCheckSet(params pbmParams) CheckSet {
 	return CheckSet{
 		Facts: []CheckFact{{Name: factAgentElevation, MaxAge: pbmFactMaxAge}},
 		Rules: []BlockingRule{pbmElevationRule(params)},
+	}
+}
+
+// pbmConfigureCheckSet blocks a configure when a target member's agent cannot become root, runs no backup agent PMM
+// installed at its release, or reports its storage key file or that file's directory too open.
+func pbmConfigureCheckSet(params pbmParams) CheckSet {
+	return CheckSet{
+		Facts: []CheckFact{
+			{Name: factAgentElevation, MaxAge: pbmFactMaxAge},
+			{Name: factPbmHostInstalled, MaxAge: pbmFactMaxAge},
+		},
+		Rules:    []BlockingRule{pbmElevationRule(params), pbmConfigureAgentsRule(params), pbmKeyFileRule(params)},
+		Digested: []string{factPbmHostUnitActive, factPbmHostPackageVersion, factPbmHostStorageKeyFile},
+	}
+}
+
+// pbmKeyFileRule blocks when a target member reports its storage key file too open; a missing directory or a root-only
+// one with no file passes, since the keys may come from an instance role, and so does a member reporting no state.
+func pbmKeyFileRule(params pbmParams) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		for _, member := range params.Members {
+			if member.HostStep && factString(ctx.SubjectFacts[member.MemberID], factPbmHostStorageKeyFile) == pbmKeyFileTooOpen {
+				return RuleResult{Blocked: true, Reason: pbmReasonKeyFileTooOpen, Path: member.MemberID}
+			}
+		}
+		return RuleResult{}
+	}
+}
+
+// pbmConfigureAgentsRule blocks when a target member's backup agent is not installed and active, or runs another
+// release than the one PMM installed.
+func pbmConfigureAgentsRule(params pbmParams) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		for _, member := range params.Members {
+			if !member.HostStep {
+				continue
+			}
+			facts := ctx.SubjectFacts[member.MemberID]
+			installed, _ := facts[factPbmHostInstalled].(bool)
+			if !installed || factString(facts, factPbmHostUnitActive) != pbmUnitActive {
+				return RuleResult{Blocked: true, Reason: pbmReasonAgentMissing, Path: member.MemberID}
+			}
+			if !pbmSameRelease(factString(facts, factPbmHostPackageVersion), params.PbmVersion) {
+				return RuleResult{Blocked: true, Reason: pbmReasonVersionMismatch, Path: member.MemberID}
+			}
+		}
+		return RuleResult{}
 	}
 }
 

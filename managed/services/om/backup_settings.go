@@ -529,9 +529,20 @@ type backupStorageResolution struct {
 	invalid string
 }
 
-// resolveBackupStorage resolves a managed cluster's backup storage and its keys reference from one locked scope, so
-// keys typed for one storage never pair with another; call it in a transaction.
-func resolveBackupStorage(q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string) (backupStorageResolution, error) {
+// scopeLock says whether a storage read takes the advisory lock of the scope it resolves from, which a read that
+// writes or applies what it resolves needs and a read that only shows it does not.
+type scopeLock bool
+
+const (
+	withScopeLock    scopeLock = true
+	withoutScopeLock scopeLock = false
+)
+
+// resolveBackupStorage resolves a managed cluster's backup storage and its keys reference from one scope, so keys
+// typed for one storage never pair with another; call it in a transaction.
+func resolveBackupStorage(
+	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, lock scopeLock,
+) (backupStorageResolution, error) {
 	managed, err := clusterManaged(q, clusterID)
 	if err != nil {
 		return backupStorageResolution{}, err
@@ -539,7 +550,14 @@ func resolveBackupStorage(q *reform.Querier, reg *models.OmSettingsRegistry, clu
 	if !managed {
 		return backupStorageResolution{reason: backupNotManaged}, nil
 	}
-	settings, err := models.GetOmSettings(q, reg, models.ClusterSettingTarget(clusterID))
+	return resolveBackupStorageAt(q, reg, clusterID, models.ClusterSettingTarget(clusterID), lock)
+}
+
+// resolveBackupStorageAt resolves the storage a managed cluster takes from the given scope and the scopes above it.
+func resolveBackupStorageAt(
+	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, target models.OmSettingTarget, lock scopeLock,
+) (backupStorageResolution, error) {
+	settings, err := models.GetOmSettings(q, reg, target)
 	if err != nil {
 		return backupStorageResolution{}, err
 	}
@@ -547,13 +565,13 @@ func resolveBackupStorage(q *reform.Querier, reg *models.OmSettingsRegistry, clu
 	if i < 0 || settings[i].Source == models.OmSettingSourceDefault || settings[i].Value == nil {
 		return backupStorageResolution{reason: backupStorageNotSet}, nil
 	}
-	return resolveAtSource(q, reg, clusterID, settings[i])
+	return resolveAtSource(q, reg, clusterID, settings[i], lock)
 }
 
-// resolveAtSource locks the scope a storage resolved from and reads the storage and its keys reference there in one
-// statement, refusing when the storage there differs from the one resolved.
+// resolveAtSource reads the storage and its keys reference at the scope a storage resolved from in one statement,
+// under that scope's lock when asked, refusing when the storage there differs from the one resolved.
 func resolveAtSource(
-	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, resolved models.OmEffectiveSetting,
+	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, resolved models.OmEffectiveSetting, lock scopeLock,
 ) (backupStorageResolution, error) {
 	target, ok, err := models.OmSourceTarget(q, clusterID, resolved.Source)
 	if err != nil {
@@ -562,9 +580,11 @@ func resolveAtSource(
 	if !ok {
 		return backupStorageResolution{}, errBackupStorageChanged
 	}
-	err = models.LockOmSettingScope(q, target)
-	if err != nil {
-		return backupStorageResolution{}, err
+	if lock {
+		err = models.LockOmSettingScope(q, target)
+		if err != nil {
+			return backupStorageResolution{}, err
+		}
 	}
 	stored, err := models.OmStoredSettings(q, target)
 	if err != nil {
@@ -582,9 +602,27 @@ func resolveStoredStorage(
 	q *reform.Querier, reg *models.OmSettingsRegistry, scope models.OmSettingSource, target models.OmSettingTarget,
 	rawStorage, rawKeys json.RawMessage,
 ) (backupStorageResolution, error) {
+	keysID := ""
+	storage, _ := storedBackupStorage(rawStorage)
+	if storage.CredentialSource == credentialSourcePMM && typedKeysOpen(reg) {
+		var err error
+		keysID, err = models.OmScopeSecretRef(q, target, backupCredentialsKey, rawKeys)
+		if err != nil {
+			return backupStorageResolution{}, err
+		}
+	}
+	return resolvedStorage(reg, scope, target, rawStorage, keysID), nil
+}
+
+// resolvedStorage checks a storage and the keys it pairs with at one scope, failing closed on a storage that does
+// not validate.
+func resolvedStorage(
+	reg *models.OmSettingsRegistry, scope models.OmSettingSource, target models.OmSettingTarget, rawStorage json.RawMessage,
+	keysID string,
+) backupStorageResolution {
 	storage, invalid := storedBackupStorage(rawStorage)
 	if invalid != "" {
-		return backupStorageResolution{reason: backupStorageInvalid, invalid: invalid}, nil
+		return backupStorageResolution{reason: backupStorageInvalid, invalid: invalid}
 	}
 	res := backupStorageResolution{
 		storage:          storage,
@@ -594,22 +632,17 @@ func resolveStoredStorage(
 		complete:         true,
 	}
 	if storage.CredentialSource != credentialSourcePMM {
-		return res, nil
+		return res
 	}
 	if !typedKeysOpen(reg) {
 		res.complete, res.reason = false, backupTypedKeysClosed
-		return res, nil
+		return res
 	}
-	res.credentialsTarget = target
-	var err error
-	res.credentialsSecretID, err = models.OmScopeSecretRef(q, target, backupCredentialsKey, rawKeys)
-	if err != nil {
-		return backupStorageResolution{}, err
-	}
-	if res.credentialsSecretID == "" {
+	res.credentialsTarget, res.credentialsSecretID = target, keysID
+	if keysID == "" {
 		res.complete, res.reason = false, backupCredentialsNotSet
 	}
-	return res, nil
+	return res
 }
 
 // storedBackupStorage decodes and validates a stored storage, returning the field and rule it breaks, if any.

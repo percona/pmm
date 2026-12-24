@@ -91,7 +91,7 @@ func driveChecking(
 		}
 	}
 	if kind.Confirms(op.Trigger) {
-		return awaitConfirmation(ctx, db, op, digest, kind.confirmPhrase(op))
+		return awaitConfirmation(ctx, db, op, digest, kind.confirmPhrase(op), kind.ApprovalWindow)
 	}
 	recheck := recheckReadiness(ctx, checks, op, kind)
 	return startGate(ctx, db, op, op.Status, op.Version, nil, kind, lockSubjects(kind.LockSet(op)), recheck)
@@ -313,18 +313,20 @@ func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, re
 	return CheckFailed, nil
 }
 
-// awaitConfirmation seals the reviewed report digest (and any confirm phrase) and moves a checking or
-// verify_pending operation to awaiting_confirmation; the confirm CAS fences that digest and the already-sealed plan.
-func awaitConfirmation(ctx context.Context, db *reform.DB, op *models.OmOperation, digest, phrase string) (StartOutcome, error) {
+// awaitConfirmation seals the reviewed report digest and any confirm phrase, due within the window when one is set,
+// and moves a checking or verify_pending operation to awaiting_confirmation; the confirm CAS fences the digest.
+func awaitConfirmation(
+	ctx context.Context, db *reform.DB, op *models.OmOperation, digest, phrase string, window time.Duration,
+) (StartOutcome, error) {
 	var phrasePtr *string
 	if phrase != "" {
 		phrasePtr = &phrase
 	}
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		_, err := tx.Exec(
-			"UPDATE om_operations SET status = 'awaiting_confirmation', report_digest = $1, confirm_phrase = $2, version = version + 1 "+
-				"WHERE id = $3 AND status = $4 AND version = $5",
-			digest, phrasePtr, op.ID, string(op.Status), op.Version)
+			"UPDATE om_operations SET status = 'awaiting_confirmation', report_digest = $1, confirm_phrase = $2, version = version + 1, "+
+				"deadline_at = COALESCE($6, deadline_at) WHERE id = $3 AND status = $4 AND version = $5",
+			digest, phrasePtr, op.ID, string(op.Status), op.Version, deadlineFromNow(window))
 		return err
 	})
 	if err != nil {

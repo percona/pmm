@@ -61,6 +61,10 @@ const (
 	factPbmClusterBackupCount = "pbm.cluster.backup_count"
 	factPbmClusterReadAt      = "pbm.cluster.read_at"
 	factPbmClusterAttemptedAt = "pbm.cluster.attempted_at"
+	factPbmClusterConfig      = "pbm.cluster.config"
+
+	// True when PBM's newest resync could not initialize the storage and none succeeded since; null when its log was not read.
+	factPbmClusterStorageNotInitialized = "pbm.cluster.storage_not_initialized"
 )
 
 // Member-observation PBM host-fact keys, folded into the summary per member.
@@ -73,14 +77,17 @@ const (
 	factPbmHostReadReason       = "pbm.host.read_reason"
 	factPbmHostURIOnCommandLine = "pbm.host.uri_on_command_line"
 	factPbmHostURINamesDatabase = "pbm.host.uri_names_database"
+	factPbmHostStorageKeyFile   = "pbm.host.storage_key_file"
 )
 
 // buildPbmSummary reads a cluster's PBM cluster observation and each member's host facts and returns the
-// cluster's public backup posture, never a credential or the storage location.
-func buildPbmSummary(ctx context.Context, reader factObservationReader, q *reform.Querier, clusterID string, now time.Time) (*omv1.PbmSummary, error) {
+// cluster's public backup posture, never a credential or the storage location, and its member reads.
+func buildPbmSummary(
+	ctx context.Context, reader factObservationReader, q *reform.Querier, clusterID string, now time.Time,
+) (*omv1.PbmSummary, pbmMemberReads, error) {
 	rows, err := q.SelectAllFrom(models.OmClusterMemberTable, "WHERE cluster_id = $1 AND removed_at IS NULL ORDER BY id", clusterID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list members of cluster '%s': %w", clusterID, err)
+		return nil, pbmMemberReads{}, fmt.Errorf("failed to list members of cluster '%s': %w", clusterID, err)
 	}
 	members := make([]*models.OmClusterMember, len(rows))
 	for i, row := range rows {
@@ -89,34 +96,34 @@ func buildPbmSummary(ctx context.Context, reader factObservationReader, q *refor
 
 	clusterFacts, _, err := reader.Observation(ctx, subjectKindCluster, clusterID, scanProfileManaged)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the cluster backup observation of '%s': %w", clusterID, err)
+		return nil, pbmMemberReads{}, fmt.Errorf("failed to read the cluster backup observation of '%s': %w", clusterID, err)
 	}
 
 	live, err := livePbmItems(q, clusterID)
 	if err != nil {
-		return nil, err
+		return nil, pbmMemberReads{}, err
 	}
 	owner, err := acceptedBackupOwner(q, clusterID)
 	if err != nil {
-		return nil, err
+		return nil, pbmMemberReads{}, err
 	}
 	summary := &omv1.PbmSummary{ClusterId: clusterID, InstalledByOperations: live > 0, BackupOwner: owner}
-	memberFacts, dataMembers, allNotInstalled, err := pbmMemberHosts(ctx, reader, members)
+	reads, err := pbmMemberHosts(ctx, reader, members)
 	if err != nil {
-		return nil, err
+		return nil, pbmMemberReads{}, err
 	}
 	forms, err := pbmConnectionFormsByMember(q, clusterID)
 	if err != nil {
-		return nil, err
+		return nil, pbmMemberReads{}, err
 	}
-	for _, host := range memberFacts {
+	for _, host := range reads.hosts {
 		if form, ok := forms[host.MemberId]; ok {
 			host.ConnectionForm = &form
 		}
 	}
-	summary.Members = memberFacts
+	summary.Members = reads.hosts
 
-	summary.State = pbmSummaryState(clusterFacts, dataMembers, allNotInstalled)
+	summary.State = pbmSummaryState(clusterFacts, reads.dataMembers, reads.allNotInstalled)
 	if summary.State != pbmStateNotInstalled {
 		summary.Reason = pbmReasonSafe(factString(clusterFacts, factPbmClusterReason))
 	}
@@ -126,7 +133,7 @@ func buildPbmSummary(ctx context.Context, reader factObservationReader, q *refor
 	if attemptedAt, ok := factTime(clusterFacts, factPbmClusterAttemptedAt); ok {
 		summary.AttemptedAt = timestamppb.New(attemptedAt)
 	}
-	return summary, nil
+	return summary, reads, nil
 }
 
 // pbmReasonSafe passes a reason through only when it is a bare lowercase identifier, so a reader
@@ -171,30 +178,44 @@ func pbmFillRead(summary *omv1.PbmSummary, clusterFacts map[string]any, now time
 	}
 }
 
-// pbmMemberHosts folds each data-bearing member's host facts into the summary and reports how many
-// data-bearing members there are and whether every one of them reported no backup agent.
-func pbmMemberHosts(ctx context.Context, reader factObservationReader, members []*models.OmClusterMember) ([]*omv1.PbmMemberHost, int, bool, error) {
-	hosts := make([]*omv1.PbmMemberHost, 0, len(members))
-	dataMembers := 0
-	allNotInstalled := true
+// pbmMemberReads is what the data-bearing members' host facts give a summary: each member's host and ID, how many
+// such members there are, whether every one reported no backup agent, and when each one with facts was read.
+type pbmMemberReads struct {
+	hosts           []*omv1.PbmMemberHost
+	memberIDs       []string
+	dataMembers     int
+	allNotInstalled bool
+	readAt          map[string]time.Time
+}
+
+// pbmMemberHosts folds each data-bearing member's host facts into the summary.
+func pbmMemberHosts(ctx context.Context, reader factObservationReader, members []*models.OmClusterMember) (pbmMemberReads, error) {
+	reads := pbmMemberReads{
+		hosts:           make([]*omv1.PbmMemberHost, 0, len(members)),
+		memberIDs:       make([]string, 0, len(members)),
+		allNotInstalled: true,
+		readAt:          make(map[string]time.Time, len(members)),
+	}
 	for _, member := range members {
 		if member.IsArbiter {
 			continue
 		}
-		dataMembers++
-		facts, _, err := reader.Observation(ctx, subjectKindMember, member.ID, scanProfileManaged)
+		reads.dataMembers++
+		reads.memberIDs = append(reads.memberIDs, member.ID)
+		facts, collectedAt, err := reader.Observation(ctx, subjectKindMember, member.ID, scanProfileManaged)
 		if err != nil {
-			return nil, 0, false, fmt.Errorf("failed to read the backup host facts of member '%s': %w", member.ID, err)
+			return pbmMemberReads{}, fmt.Errorf("failed to read the backup host facts of member '%s': %w", member.ID, err)
 		}
 		host := &omv1.PbmMemberHost{MemberId: member.ID, Host: member.Host, Seen: len(facts) > 0}
 		if len(facts) == 0 {
-			allNotInstalled = false
-			hosts = append(hosts, host)
+			reads.allNotInstalled = false
+			reads.hosts = append(reads.hosts, host)
 			continue
 		}
+		reads.readAt[member.ID] = collectedAt
 		installed, reported := facts[factPbmHostInstalled].(bool)
 		if !reported || installed {
-			allNotInstalled = false
+			reads.allNotInstalled = false
 		}
 		host.Installed = installed
 		host.PackageVersion = factOptionalString(facts, factPbmHostPackageVersion)
@@ -206,9 +227,9 @@ func pbmMemberHosts(ctx context.Context, reader factObservationReader, members [
 		}
 		host.UriOnCommandLine = factBool(facts, factPbmHostURIOnCommandLine)
 		host.UriNamesDatabase = factOptionalBool(facts, factPbmHostURINamesDatabase)
-		hosts = append(hosts, host)
+		reads.hosts = append(reads.hosts, host)
 	}
-	return hosts, dataMembers, allNotInstalled, nil
+	return reads, nil
 }
 
 // pbmAgents maps the cluster read's agent list to proto, dropping any entry of the wrong shape.

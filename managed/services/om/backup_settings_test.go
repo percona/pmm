@@ -441,7 +441,7 @@ func TestResolveBackupStorage(t *testing.T) {
 			backupStorageKey: pmmStorage, backupCredentialsKey: keys("CLUSTER"),
 		})
 
-		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.True(t, res.complete)
 		assert.Empty(t, res.reason)
@@ -469,7 +469,7 @@ func TestResolveBackupStorage(t *testing.T) {
 		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{backupCredentialsKey: keys("GLOBAL")})
 		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{backupStorageKey: pmmStorage})
 
-		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.False(t, res.complete)
 		assert.Equal(t, backupCredentialsNotSet, res.reason)
@@ -482,7 +482,7 @@ func TestResolveBackupStorage(t *testing.T) {
 			backupStorageKey: pmmStorage, backupCredentialsKey: keys("GLOBAL"),
 		})
 
-		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.True(t, res.complete)
 		assert.Equal(t, models.OmSettingSourceGlobal, res.scope)
@@ -494,7 +494,7 @@ func TestResolveBackupStorage(t *testing.T) {
 		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{backupCredentialsKey: keys("GLOBAL")})
 		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{backupStorageKey: hostStorage})
 
-		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.True(t, res.complete)
 		assert.Equal(t, credentialSourceHost, res.credentialSource)
@@ -507,14 +507,14 @@ func TestResolveBackupStorage(t *testing.T) {
 		applyBackupSettings(t, db, reg, models.ProjectSettingTarget(projectID), map[string]string{
 			backupStorageKey: pmmStorage, backupCredentialsKey: keys("PROJECT"),
 		})
-		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.Equal(t, models.OmSettingSourceProject, res.scope)
 		assert.Equal(t, models.ProjectSettingTarget(projectID), res.credentialsTarget)
 		assert.Equal(t, secretAt(t, "project_id = $1", projectID), res.credentialsSecretID)
 
 		applyBackupSettings(t, db, reg, models.ClusterSettingTarget(clusterID), map[string]string{backupStorageKey: fsStorage})
-		res, err = resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err = resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.True(t, res.complete)
 		assert.Equal(t, models.OmSettingSourceCluster, res.scope)
@@ -524,7 +524,7 @@ func TestResolveBackupStorage(t *testing.T) {
 
 	t.Run("nothing set", func(t *testing.T) {
 		_, clusterID := fresh(t)
-		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.False(t, res.complete)
 		assert.Equal(t, backupStorageNotSet, res.reason)
@@ -538,7 +538,7 @@ func TestResolveBackupStorage(t *testing.T) {
 		closed := models.NewOmSettingsRegistry()
 		require.NoError(t, registerBackupSettings(closed, false))
 
-		res, err := resolveBackupStorage(db.Querier, closed, clusterID)
+		res, err := resolveBackupStorage(db.Querier, closed, clusterID, withScopeLock)
 		require.NoError(t, err)
 		assert.False(t, res.complete)
 		assert.Equal(t, backupTypedKeysClosed, res.reason)
@@ -561,7 +561,7 @@ func TestResolveBackupStorage(t *testing.T) {
 			backupStorageKey: hostStorage,
 		})
 
-		_, err := resolveAtSource(db.Querier, reg, clusterID, resolved)
+		_, err := resolveAtSource(db.Querier, reg, clusterID, resolved, withScopeLock)
 		require.ErrorIs(t, err, errBackupStorageChanged)
 	})
 
@@ -576,7 +576,7 @@ func TestResolveBackupStorage(t *testing.T) {
 				models.OmSettingsChange{Removals: []string{backupStorageKey, backupCredentialsKey}})
 		}))
 
-		_, err := resolveAtSource(db.Querier, reg, clusterID, resolved)
+		_, err := resolveAtSource(db.Querier, reg, clusterID, resolved, withScopeLock)
 		require.ErrorIs(t, err, errBackupStorageChanged)
 	})
 
@@ -588,7 +588,7 @@ func TestResolveBackupStorage(t *testing.T) {
 		resolved := storageSetting(t, db, reg, clusterID)
 		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{backupCredentialsKey: keys("SECOND")})
 
-		res, err := resolveAtSource(db.Querier, reg, clusterID, resolved)
+		res, err := resolveAtSource(db.Querier, reg, clusterID, resolved, withScopeLock)
 		require.NoError(t, err)
 		assert.True(t, res.complete)
 		assert.Equal(t, secretAt(t, "cluster_id IS NULL AND project_id IS NULL"), res.credentialsSecretID)
@@ -602,7 +602,7 @@ func TestResolveBackupStorage(t *testing.T) {
 		applyBackupSettings(t, db, reg, models.GlobalSettingTarget(), map[string]string{
 			backupStorageKey: pmmStorage, backupCredentialsKey: keys("GLOBAL"),
 		})
-		res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+		res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 		require.NoError(t, err)
 		require.True(t, res.complete, "the managed cluster resolves the global storage")
 
@@ -614,7 +614,7 @@ func TestResolveBackupStorage(t *testing.T) {
 				_, other := projectCluster(t, db)
 				_, err := db.Exec(update, other)
 				require.NoError(t, err)
-				res, err := resolveBackupStorage(db.Querier, reg, other)
+				res, err := resolveBackupStorage(db.Querier, reg, other, withScopeLock)
 				require.NoError(t, err)
 				assert.False(t, res.complete)
 				assert.Equal(t, backupNotManaged, res.reason)
@@ -622,7 +622,7 @@ func TestResolveBackupStorage(t *testing.T) {
 			})
 		}
 		for _, unknown := range []string{uuid.NewString(), "not-a-uuid"} {
-			res, err := resolveBackupStorage(db.Querier, reg, unknown)
+			res, err := resolveBackupStorage(db.Querier, reg, unknown, withScopeLock)
 			require.NoError(t, err)
 			assert.Equal(t, backupNotManaged, res.reason)
 			assert.Empty(t, res.credentialsSecretID)
@@ -651,7 +651,7 @@ func TestResolveBackupStorage(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				_, err := db.Exec("UPDATE om_settings SET value = $1 WHERE key = $2 AND cluster_id = $3", tc.stored, backupStorageKey, clusterID)
 				require.NoError(t, err)
-				res, err := resolveBackupStorage(db.Querier, reg, clusterID)
+				res, err := resolveBackupStorage(db.Querier, reg, clusterID, withScopeLock)
 				require.NoError(t, err)
 				assert.False(t, res.complete)
 				assert.Equal(t, backupStorageInvalid, res.reason)

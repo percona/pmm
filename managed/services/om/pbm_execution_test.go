@@ -1134,6 +1134,19 @@ func TestScrubSecrets(t *testing.T) {
 	assert.Equal(t, "connect mongodb://[redacted]@db:27017 failed; retrying mongodb://[redacted]",
 		scrubSecrets("connect mongodb://u:p@db:27017 failed; retrying mongodb://om_pbm:Xy7", ""),
 		"a truncated connection string is redacted to its end")
+
+	const key = "k\"e\\y<é/😀"
+	for _, form := range []string{
+		key,
+		`k\"e\\y\u003cé/😀`,
+		`k\"e\\y<é/😀`,
+		`k\"e\\y<\u00e9/\ud83d\ude00`,
+		`k\"e\\y<\u00E9/\uD83D\uDE00`,
+		`k\"e\\y<\u00e9\/\ud83d\ude00`,
+		`k\"e\\y\u003c\u00e9/\ud83d\ude00`,
+	} {
+		assert.Equal(t, "echo [redacted].", scrubSecrets("echo "+form+".", key), form)
+	}
 }
 
 func TestPbmUninstallSteps(t *testing.T) {
@@ -1493,6 +1506,13 @@ func TestPbmReasonDetail(t *testing.T) {
 		{pbmStepRef{Reason: pbmReasonAgentVersion, Agent: "node-b:27018"}, pbmInstallKind, "the backup agent on node-b:27018 does not run PBM 2.17.0"},
 		{pbmStepRef{Reason: pbmReasonAgentsMissing, Reported: 0, Expected: 3}, pbmInstallKind, "0 of 3 backup agents reported"},
 		{pbmStepRef{Reason: pbmReasonNoAgentConnected}, pbmInstallKind, "no member's pmm-agent is connected"},
+		{pbmStepRef{Reason: hostStepRefusalTargetUnavailable}, pbmInstallKind, "pmm-agent is not connected"},
+		{
+			pbmStepRef{Reason: hostStepRefusalTargetUnavailable, Sealed: true, MemberIndex: 1},
+			pbmConfigureKind,
+			"the pmm-agent on node-b, which may have received the configuration, is not connected; " +
+				"start it and resume, or abandon this operation and configure PBM again",
+		},
 		{pbmStepRef{Reason: pbmReasonStepLost}, pbmInstallKind, "the step's task record was lost"},
 		{pbmStepRef{Reason: pbmReasonStateNotRefreshed}, pbmInstallKind, "PBM was installed and verified, but the backup state could not be refreshed"},
 		{pbmStepRef{Reason: pbmReasonStateNotRefreshed}, pbmUninstallKind, "PBM was removed and its user dropped, but the backup state could not be refreshed"},
@@ -1500,7 +1520,8 @@ func TestPbmReasonDetail(t *testing.T) {
 		{pbmStepRef{Reason: "Disk is full on /var"}, pbmInstallKind, "the step failed"},
 	} {
 		t.Run(tc.kind+" "+tc.ref.Reason, func(t *testing.T) {
-			assert.Equal(t, tc.want, pbmReasonDetail(tc.ref, tc.kind, "2.17.0"))
+			params := pbmParams{PbmVersion: "2.17.0", Members: []pbmMember{{Host: "node-a"}, {Host: "node-b"}}}
+			assert.Equal(t, tc.want, pbmReasonDetail(tc.ref, tc.kind, params))
 		})
 	}
 }

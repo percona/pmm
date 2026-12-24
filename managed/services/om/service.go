@@ -254,6 +254,11 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the backup-agent uninstall operation kind")
 		return s
 	}
+	err = s.operationRegistry.Register(PbmConfigureKind(s.settingsRegistry))
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the backup-agent configure operation kind")
+		return s
+	}
 	client := newExtensionsClient(extensionsURL, token)
 	l := s.l.WithField("component", "om-operations")
 	checks := newFactCheckProvider(newFactReader(client))
@@ -261,7 +266,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	requester := newInventoryScanRequester(s.db, l, client)
 	forgetter := inventoryForgetter{app: client.app(probeAppModule)}
 	executors := installStepExecutorProvider{
-		db: s.db, bootstrap: s.bootstrap, dbops: s.dbops, backup: s.backup, scans: requester,
+		db: s.db, settings: s.settingsRegistry, bootstrap: s.bootstrap, dbops: s.dbops, backup: s.backup, scans: requester,
 		forgetter: forgetter, nudger: s, reader: newFactReader(client), metrics: s, l: s.l,
 	}
 	s.operationRunner = NewRunner(

@@ -273,7 +273,7 @@ func TestPbmSummaryShowsPMMsInstall(t *testing.T) {
 	run := newPbmRun(t, db, pbmInstallKind)
 	reader := &fakeFactReader{facts: map[string]map[string]any{}}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, run.clusterID, time.Now())
+	summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, run.clusterID, time.Now())
 	require.NoError(t, err)
 	assert.False(t, summary.InstalledByOperations)
 
@@ -281,13 +281,13 @@ func TestPbmSummaryShowsPMMsInstall(t *testing.T) {
 		result := pbmHostStepResult{Form: "group_file", Path: "/etc/pbm/pbm_connection.yaml"}
 		return recordPbmConnectionFile(tx, run.op, pbmParamsOf(run.op), run.memberIDs[1], result)
 	}))
-	summary, err = buildPbmSummary(t.Context(), reader, db.Querier, run.clusterID, time.Now())
+	summary, _, err = buildPbmSummary(t.Context(), reader, db.Querier, run.clusterID, time.Now())
 	require.NoError(t, err)
 	assert.True(t, summary.InstalledByOperations)
 	assert.Empty(t, summary.BackupOwner, "items alone do not make PMM the owner")
 
 	appendAcceptedState(t, db, run.pbmCluster, backupOwnerOperations)
-	summary, err = buildPbmSummary(t.Context(), reader, db.Querier, run.clusterID, time.Now())
+	summary, _, err = buildPbmSummary(t.Context(), reader, db.Querier, run.clusterID, time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, backupOwnerOperations, summary.BackupOwner)
 	require.Len(t, summary.Members, 2)

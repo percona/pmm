@@ -235,9 +235,9 @@ func refuseLockedCluster(tx *reform.TX, clusterID string) error {
 func refusePbmWork(tx *reform.TX, clusterID string) error {
 	var id, kind string
 	err := tx.QueryRow(
-		"SELECT id, kind FROM om_operations WHERE cluster_id = $1 AND kind IN ($2, $3) "+
+		"SELECT id, kind FROM om_operations WHERE cluster_id = $1 AND kind IN ($2, $3, $4) "+
 			"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') LIMIT 1",
-		clusterID, pbmInstallKind, pbmUninstallKind).Scan(&id, &kind)
+		clusterID, pbmInstallKind, pbmUninstallKind, pbmConfigureKind).Scan(&id, &kind)
 	if err == nil {
 		return status.Errorf(codes.FailedPrecondition, "cluster %s is busy with %s operation %s", clusterID, kind, id)
 	}

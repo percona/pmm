@@ -53,6 +53,14 @@ type BlockingRule func(CheckContext) RuleResult
 type CheckSet struct {
 	Facts []CheckFact
 	Rules []BlockingRule
+	// Digested names facts the report digest covers per subject, unaggregated, though none must be present; a fact
+	// Facts declares secret is refused.
+	Digested []string
+}
+
+// digestedFact is the key under which the check facts hold a digested fact by subject.
+func digestedFact(name string) string {
+	return name + "@subjects"
 }
 
 // ScanRequester issues a scan through E0-T4's named interface; a fake records the request in tests.
@@ -64,15 +72,23 @@ type ScanRequester interface {
 // values, in a canonical form; a secret-typed fact present in the facts is rejected so it cannot leak.
 func computeReportDigest(set CheckSet, facts map[string]any) (string, error) {
 	included := make(map[string]any, len(set.Facts))
+	secret := make(map[string]bool, len(set.Facts))
 	for _, fact := range set.Facts {
 		value, present := facts[fact.Name]
 		if fact.Secret {
 			if present {
 				return "", fmt.Errorf("secret-typed fact %s cannot enter the report digest", fact.Name)
 			}
+			secret[fact.Name] = true
 			continue
 		}
 		included[fact.Name] = value
+	}
+	for _, name := range set.Digested {
+		if secret[name] {
+			return "", fmt.Errorf("secret-typed fact %s cannot enter the report digest", name)
+		}
+		included[digestedFact(name)] = facts[digestedFact(name)]
 	}
 	encoded, err := json.Marshal(included)
 	if err != nil {

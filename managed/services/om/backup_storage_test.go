@@ -88,12 +88,12 @@ func assertKeysOnlyEncrypted(t *testing.T, svc *Service) {
 	}
 }
 
-// leaveKeysUnderHost stores a host storage over a cluster's keys directly, as no change through the RPC leaves them.
-func leaveKeysUnderHost(t *testing.T, db *reform.DB, clusterID string) {
+// leaveKeysUnderHost stores a host storage over a project's keys directly, as no change through the RPC leaves them.
+func leaveKeysUnderHost(t *testing.T, db *reform.DB, projectID string) {
 	t.Helper()
 	raw, err := json.Marshal(backupStorageFromProto(hostStorageProto))
 	require.NoError(t, err)
-	_, err = db.Exec("UPDATE om_settings SET value = $1 WHERE cluster_id = $2 AND key = $3", raw, clusterID, backupStorageKey)
+	_, err = db.Exec("UPDATE om_settings SET value = $1 WHERE project_id = $2 AND key = $3", raw, projectID, backupStorageKey)
 	require.NoError(t, err)
 }
 
@@ -119,25 +119,25 @@ func otherCredentials(id string) *omv1.BackupStorageCredentials {
 	return &omv1.BackupStorageCredentials{AccessKeyId: "AKIA" + id, SecretAccessKey: "other-" + id}
 }
 
-// clusterKeysSecretID returns the id of the cluster's typed keys row, or "" when it has none.
-func clusterKeysSecretID(t *testing.T, svc *Service, clusterID string) string {
+// projectKeysSecretID returns the id of the project's typed keys row, or "" when it has none.
+func projectKeysSecretID(t *testing.T, svc *Service, projectID string) string {
 	t.Helper()
-	id, err := models.OmScopeSecretID(svc.db.Querier, models.ClusterSettingTarget(clusterID), backupCredentialsKey)
+	id, err := models.OmScopeSecretID(svc.db.Querier, models.ProjectSettingTarget(projectID), backupCredentialsKey)
 	require.NoError(t, err)
 	return id
 }
 
-func countClusterSecrets(t *testing.T, svc *Service, clusterID string) int {
+func countProjectSecrets(t *testing.T, svc *Service, projectID string) int {
 	t.Helper()
 	var n int
-	require.NoError(t, svc.db.QueryRow("SELECT count(*) FROM om_secrets WHERE cluster_id = $1", clusterID).Scan(&n))
+	require.NoError(t, svc.db.QueryRow("SELECT count(*) FROM om_secrets WHERE project_id = $1", projectID).Scan(&n))
 	return n
 }
 
-// clusterStorage returns the storage the cluster sets itself, or nil.
-func clusterStorage(t *testing.T, svc *Service, clusterID string) *backupStorage {
+// projectStorage returns the storage the project sets itself, or nil.
+func projectStorage(t *testing.T, svc *Service, projectID string) *backupStorage {
 	t.Helper()
-	storage, err := scopeBackupStorage(svc.db.Querier, models.ClusterSettingTarget(clusterID))
+	storage, err := scopeBackupStorage(svc.db.Querier, models.ProjectSettingTarget(projectID))
 	require.NoError(t, err)
 	return storage
 }
@@ -148,8 +148,8 @@ func TestUpdateBackupStorage(t *testing.T) {
 	update := func(req *omv1.UpdateBackupStorageRequest) (*omv1.UpdateBackupStorageResponse, error) {
 		return svc.UpdateBackupStorage(ctx, req)
 	}
-	forCluster := func(clusterID string, req *omv1.UpdateBackupStorageRequest) *omv1.UpdateBackupStorageRequest {
-		req.ClusterId = &clusterID
+	forProject := func(projectID string, req *omv1.UpdateBackupStorageRequest) *omv1.UpdateBackupStorageRequest {
+		req.ProjectId = &projectID
 		return req
 	}
 	refused := func(t *testing.T, err error, code codes.Code, msg string) {
@@ -159,50 +159,50 @@ func TestUpdateBackupStorage(t *testing.T) {
 	}
 
 	t.Run("a request that asks nothing or contradicts itself", func(t *testing.T) {
-		clusterID := lockCluster(t, svc.db.Querier)
-		_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{}))
+		projectID := newProject(t, svc.db)
+		_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{}))
 		refused(t, err, codes.InvalidArgument, "set one of storage, inherit_storage, credentials or clear_credentials")
-		_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto, InheritStorage: true}))
+		_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto, InheritStorage: true}))
 		refused(t, err, codes.InvalidArgument, "set only one of storage or inherit_storage")
-		_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials, ClearCredentials: true}))
+		_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials, ClearCredentials: true}))
 		refused(t, err, codes.InvalidArgument, "credentials cannot be set with inherit_storage or clear_credentials")
-		_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials, InheritStorage: true}))
+		_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials, InheritStorage: true}))
 		refused(t, err, codes.InvalidArgument, "credentials cannot be set with inherit_storage or clear_credentials")
 	})
 
 	t.Run("a storage whose stored form is too large is refused before anything is written", func(t *testing.T) {
-		clusterID := lockCluster(t, svc.db.Querier)
+		projectID := newProject(t, svc.db)
 		escaped := &omv1.BackupStorage{
 			Type:       omv1.BackupStorageType_BACKUP_STORAGE_TYPE_FILESYSTEM,
 			Filesystem: &omv1.BackupStorageFilesystem{Path: "/" + strings.Repeat("<", 1000)},
 		}
-		_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: escaped}))
+		_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: escaped}))
 		refused(t, err, codes.InvalidArgument, "settings: value for 'backup.storage' is invalid: the value must be at most 4096 bytes")
-		assert.Equal(t, 0, countSettingsChanges(t, svc, clusterID))
+		assert.Equal(t, 0, countSettingsChanges(t, svc, projectID))
 	})
 
 	t.Run("a pmm storage with keys writes both in one change", func(t *testing.T) {
-		clusterID := lockCluster(t, svc.db.Querier)
-		before := countSettingsChanges(t, svc, clusterID)
+		projectID := newProject(t, svc.db)
+		before := countSettingsChanges(t, svc, projectID)
 
-		resp, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials}))
+		resp, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials}))
 		require.NoError(t, err)
-		assert.Equal(t, before+1, countSettingsChanges(t, svc, clusterID))
+		assert.Equal(t, before+1, countSettingsChanges(t, svc, projectID))
 		require.Len(t, resp.GetSettings(), 2)
 		storage := findSetting(resp.GetSettings(), backupStorageKey)
 		assert.True(t, storage.GetAdminOnly())
 		assert.True(t, storage.GetConvergesOntoHosts())
-		assert.Equal(t, omv1.OmSettingSource_OM_SETTING_SOURCE_CLUSTER, storage.GetSource())
+		assert.Equal(t, omv1.OmSettingSource_OM_SETTING_SOURCE_PROJECT, storage.GetSource())
 		assert.Equal(t, "https://minio.lab:9000", storage.GetValue().GetStructValue().GetFields()["s3"].GetStructValue().GetFields()["endpoint"].GetStringValue())
 		keys := findSetting(resp.GetSettings(), backupCredentialsKey)
 		assert.True(t, keys.GetSecret())
 		assert.True(t, keys.GetIsSet())
 		assert.Nil(t, keys.GetValue())
 
-		firstID := clusterKeysSecretID(t, svc, clusterID)
+		firstID := projectKeysSecretID(t, svc, projectID)
 		require.NotEmpty(t, firstID)
 		var stored []byte
-		require.NoError(t, svc.db.QueryRow("SELECT value FROM om_settings WHERE cluster_id = $1 AND key = $2", clusterID, backupCredentialsKey).Scan(&stored))
+		require.NoError(t, svc.db.QueryRow("SELECT value FROM om_settings WHERE project_id = $1 AND key = $2", projectID, backupCredentialsKey).Scan(&stored))
 		assert.JSONEq(t, `{"secret_id":"`+firstID+`"}`, string(stored))
 		secret, err := models.FindOmSecretByID(svc.db.Querier, firstID)
 		require.NoError(t, err)
@@ -212,23 +212,23 @@ func TestUpdateBackupStorage(t *testing.T) {
 		assertKeysOnlyEncrypted(t, svc)
 
 		t.Run("a rotation keeps one row", func(t *testing.T) {
-			_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Credentials: otherCredentials("ROTATED")}))
+			_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Credentials: otherCredentials("ROTATED")}))
 			require.NoError(t, err)
-			assert.Equal(t, 1, countClusterSecrets(t, svc, clusterID))
-			assert.NotEqual(t, firstID, clusterKeysSecretID(t, svc, clusterID), "a rotation stores a new row")
+			assert.Equal(t, 1, countProjectSecrets(t, svc, projectID))
+			assert.NotEqual(t, firstID, projectKeysSecretID(t, svc, projectID), "a rotation stores a new row")
 		})
 
 		t.Run("a pmm storage without keys keeps the scope's keys while its bucket stays", func(t *testing.T) {
-			keysID := clusterKeysSecretID(t, svc, clusterID)
+			keysID := projectKeysSecretID(t, svc, projectID)
 			changed := cloneStorage(pmmStorageProto)
 			changed.PathTemplate = "{cluster_id}"
-			_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: changed}))
+			_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: changed}))
 			require.NoError(t, err)
-			assert.Equal(t, keysID, clusterKeysSecretID(t, svc, clusterID))
+			assert.Equal(t, keysID, projectKeysSecretID(t, svc, projectID))
 		})
 
 		t.Run("a pmm storage at another type, endpoint, region or bucket needs new keys", func(t *testing.T) {
-			keysID := clusterKeysSecretID(t, svc, clusterID)
+			keysID := projectKeysSecretID(t, svc, projectID)
 			for field, change := range map[string]func(*omv1.BackupStorage){
 				"type": func(s *omv1.BackupStorage) {
 					s.Type = omv1.BackupStorageType_BACKUP_STORAGE_TYPE_S3
@@ -240,71 +240,71 @@ func TestUpdateBackupStorage(t *testing.T) {
 			} {
 				changed := cloneStorage(pmmStorageProto)
 				change(changed)
-				_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: changed}))
+				_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: changed}))
 				refused(t, err, codes.InvalidArgument, field+" changed; send new credentials for the new storage")
 			}
-			assert.Equal(t, keysID, clusterKeysSecretID(t, svc, clusterID))
+			assert.Equal(t, keysID, projectKeysSecretID(t, svc, projectID))
 
 			changed := cloneStorage(pmmStorageProto)
 			changed.S3.Bucket = "pmm-other"
-			_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: changed, Credentials: otherCredentials("MOVED")}))
+			_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: changed, Credentials: otherCredentials("MOVED")}))
 			require.NoError(t, err)
-			assert.NotEqual(t, keysID, clusterKeysSecretID(t, svc, clusterID))
-			assert.Equal(t, 1, countClusterSecrets(t, svc, clusterID))
+			assert.NotEqual(t, keysID, projectKeysSecretID(t, svc, projectID))
+			assert.Equal(t, 1, countProjectSecrets(t, svc, projectID))
 		})
 
 		t.Run("clearing the keys of a pmm storage is refused", func(t *testing.T) {
-			_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{ClearCredentials: true}))
+			_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{ClearCredentials: true}))
 			refused(t, err, codes.InvalidArgument, "clear_credentials would leave this scope's storage with credential source pmm without keys")
-			_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, ClearCredentials: true}))
+			_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, ClearCredentials: true}))
 			refused(t, err, codes.InvalidArgument, "credential source pmm needs keys at the same scope")
-			assert.NotEmpty(t, clusterKeysSecretID(t, svc, clusterID))
+			assert.NotEmpty(t, projectKeysSecretID(t, svc, projectID))
 		})
 
 		t.Run("switching to host deletes the keys", func(t *testing.T) {
-			_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto, Credentials: canaryCredentials}))
+			_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto, Credentials: canaryCredentials}))
 			refused(t, err, codes.InvalidArgument, "credentials need credential source pmm")
 
-			_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto}))
+			_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto}))
 			require.NoError(t, err)
-			assert.Equal(t, credentialSourceHost, clusterStorage(t, svc, clusterID).CredentialSource)
-			assert.Empty(t, clusterKeysSecretID(t, svc, clusterID))
-			assert.Equal(t, 0, countClusterSecrets(t, svc, clusterID))
+			assert.Equal(t, credentialSourceHost, projectStorage(t, svc, projectID).CredentialSource)
+			assert.Empty(t, projectKeysSecretID(t, svc, projectID))
+			assert.Equal(t, 0, countProjectSecrets(t, svc, projectID))
 
-			_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials}))
+			_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials}))
 			refused(t, err, codes.InvalidArgument, "credentials need this scope's storage to have credential source pmm")
-			before := countSettingsChanges(t, svc, clusterID)
-			_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{ClearCredentials: true}))
+			before := countSettingsChanges(t, svc, projectID)
+			_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{ClearCredentials: true}))
 			require.NoError(t, err)
-			assert.Equal(t, before, countSettingsChanges(t, svc, clusterID), "clearing absent keys records nothing")
+			assert.Equal(t, before, countSettingsChanges(t, svc, projectID), "clearing absent keys records nothing")
 		})
 
 		t.Run("inheriting removes the storage and its keys", func(t *testing.T) {
-			_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials}))
+			_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials}))
 			require.NoError(t, err)
-			resp, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{InheritStorage: true}))
+			resp, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{InheritStorage: true}))
 			require.NoError(t, err)
-			assert.Nil(t, clusterStorage(t, svc, clusterID))
-			assert.Equal(t, 0, countClusterSecrets(t, svc, clusterID))
+			assert.Nil(t, projectStorage(t, svc, projectID))
+			assert.Equal(t, 0, countProjectSecrets(t, svc, projectID))
 			assert.Equal(t, omv1.OmSettingSource_OM_SETTING_SOURCE_DEFAULT, findSetting(resp.GetSettings(), backupStorageKey).GetSource())
 			assert.False(t, findSetting(resp.GetSettings(), backupCredentialsKey).GetIsSet())
-			params := lastSettingsChangeParams(t, svc, clusterID)
+			params := lastSettingsChangeParams(t, svc, projectID)
 			assert.Equal(t, "delete", params["verb"])
 			assert.Equal(t, []any{backupStorageKey, backupCredentialsKey}, params["keys"])
 		})
 
 		t.Run("keys left under another credential source do not carry to a pmm storage", func(t *testing.T) {
-			_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials}))
+			_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials}))
 			require.NoError(t, err)
-			leaveKeysUnderHost(t, svc.db, clusterID)
-			_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto}))
+			leaveKeysUnderHost(t, svc.db, projectID)
+			_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto}))
 			refused(t, err, codes.InvalidArgument, "credential_source changed; send new credentials for the new storage")
 			assertKeysOnlyEncrypted(t, svc)
 		})
 	})
 
 	t.Run("a pmm storage needs keys at its own scope", func(t *testing.T) {
-		clusterID := lockCluster(t, svc.db.Querier)
+		projectID := newProject(t, svc.db)
 		_, err := update(&omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: otherCredentials("GLOBAL")})
 		require.NoError(t, err)
 		t.Cleanup(func() {
@@ -312,9 +312,9 @@ func TestUpdateBackupStorage(t *testing.T) {
 			assert.NoError(t, err)
 		})
 
-		_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto}))
+		_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto}))
 		refused(t, err, codes.InvalidArgument, "credential source pmm needs keys at the same scope")
-		_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials}))
+		_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Credentials: canaryCredentials}))
 		refused(t, err, codes.InvalidArgument, "credentials need this scope's storage to have credential source pmm")
 	})
 
@@ -338,10 +338,10 @@ func TestUpdateBackupStorage(t *testing.T) {
 	})
 
 	t.Run("invalid values are refused without quoting them", func(t *testing.T) {
-		clusterID := lockCluster(t, svc.db.Querier)
+		projectID := newProject(t, svc.db)
 		bad := cloneStorage(hostStorageProto)
 		bad.S3.Bucket = "Secret-Looking-Bucket"
-		_, err := update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: bad}))
+		_, err := update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: bad}))
 		refused(t, err, codes.InvalidArgument, "settings: value for 'backup.storage' is invalid: "+
 			"s3.bucket must be a DNS-compliant bucket name of 3-63 lower-case letters, digits, dots and hyphens, not an IP address")
 
@@ -356,22 +356,24 @@ func TestUpdateBackupStorage(t *testing.T) {
 		}
 
 		spaced := &omv1.BackupStorageCredentials{AccessKeyId: "AKIA CANARY", SecretAccessKey: canarySecretAccessKey}
-		_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: spaced}))
+		_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: spaced}))
 		refused(t, err, codes.InvalidArgument, "settings: value for 'backup.storage.credentials' is invalid: "+
 			"access_key_id must be 1-128 printable ASCII characters without spaces")
 	})
 
 	t.Run("the cluster must be managed", func(t *testing.T) {
 		unknown := uuid.NewString()
-		_, err := update(forCluster(unknown, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto}))
+		_, err := update(&omv1.UpdateBackupStorageRequest{ClusterId: &unknown, Storage: hostStorageProto})
 		refused(t, err, codes.NotFound, "managed cluster "+unknown+" was not found")
 
 		clusterID := lockCluster(t, svc.db.Querier)
 		_, err = svc.db.Exec("UPDATE om_clusters SET status = $1 WHERE id = $2", models.OmClusterMonitored, clusterID)
 		require.NoError(t, err)
-		_, err = update(forCluster(clusterID, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto}))
+		_, err = update(&omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: hostStorageProto})
 		refused(t, err, codes.FailedPrecondition, "cluster "+clusterID+" is monitored, not a managed cluster")
-		assert.Nil(t, clusterStorage(t, svc, clusterID))
+		storage, err := scopeBackupStorage(svc.db.Querier, models.ClusterSettingTarget(clusterID))
+		require.NoError(t, err)
+		assert.Nil(t, storage)
 	})
 }
 
@@ -380,37 +382,37 @@ func TestUpdateBackupStorageTypedKeysClosed(t *testing.T) {
 	svc := backupStorageServiceOn(t, db, false)
 	open := backupStorageServiceOn(t, db, true)
 	ctx := t.Context()
-	clusterID := lockCluster(t, svc.db.Querier)
+	projectID := newProject(t, svc.db)
 
-	_, err := svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: hostStorageProto, Credentials: canaryCredentials})
+	_, err := svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, Storage: hostStorageProto, Credentials: canaryCredentials})
 	assert.Equal(t, errTypedKeysClosed, err)
-	_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: pmmStorageProto})
+	_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, Storage: pmmStorageProto})
 	assert.Equal(t, status.Error(codes.FailedPrecondition, "typed storage keys are not available yet; use credential source host"), err)
 
-	resp, err := svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: hostStorageProto})
+	resp, err := svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, Storage: hostStorageProto})
 	require.NoError(t, err)
 	require.Len(t, resp.GetSettings(), 1, "the keys setting is not registered")
-	assert.Equal(t, credentialSourceHost, clusterStorage(t, svc, clusterID).CredentialSource)
+	assert.Equal(t, credentialSourceHost, projectStorage(t, svc, projectID).CredentialSource)
 
-	_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, InheritStorage: true})
+	_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, InheritStorage: true})
 	require.NoError(t, err)
-	assert.Nil(t, clusterStorage(t, svc, clusterID))
+	assert.Nil(t, projectStorage(t, svc, projectID))
 
 	// storedKeys returns a cluster whose pmm storage and keys were stored while typed keys were open.
 	storedKeys := func(t *testing.T) string {
 		t.Helper()
-		clusterID := lockCluster(t, db.Querier)
-		_, err := open.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: pmmStorageProto, Credentials: canaryCredentials})
+		projectID := newProject(t, db)
+		_, err := open.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, Storage: pmmStorageProto, Credentials: canaryCredentials})
 		require.NoError(t, err)
-		require.Equal(t, 1, countClusterSecrets(t, svc, clusterID))
-		return clusterID
+		require.Equal(t, 1, countProjectSecrets(t, svc, projectID))
+		return projectID
 	}
-	keysGone := func(t *testing.T, clusterID string) {
+	keysGone := func(t *testing.T, projectID string) {
 		t.Helper()
 		var n int
-		require.NoError(t, db.QueryRow("SELECT count(*) FROM om_settings WHERE cluster_id = $1 AND key = $2", clusterID, backupCredentialsKey).Scan(&n))
+		require.NoError(t, db.QueryRow("SELECT count(*) FROM om_settings WHERE project_id = $1 AND key = $2", projectID, backupCredentialsKey).Scan(&n))
 		assert.Equal(t, 0, n, "the keys row is deleted")
-		assert.Equal(t, 0, countClusterSecrets(t, svc, clusterID), "the keys secret is deleted")
+		assert.Equal(t, 0, countProjectSecrets(t, svc, projectID), "the keys secret is deleted")
 	}
 
 	t.Run("a storage that uses no keys deletes stored keys and records it", func(t *testing.T) {
@@ -436,12 +438,12 @@ func TestUpdateBackupStorageTypedKeysClosed(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
-				clusterID := storedKeys(t)
-				tc.req.ClusterId = &clusterID
+				projectID := storedKeys(t)
+				tc.req.ProjectId = &projectID
 				_, err := svc.UpdateBackupStorage(ctx, tc.req)
 				require.NoError(t, err)
-				keysGone(t, clusterID)
-				params := lastSettingsChangeParams(t, svc, clusterID)
+				keysGone(t, projectID)
+				params := lastSettingsChangeParams(t, svc, projectID)
 				for key, want := range tc.params {
 					assert.Equal(t, want, params[key], key)
 				}
@@ -451,25 +453,25 @@ func TestUpdateBackupStorageTypedKeysClosed(t *testing.T) {
 	})
 
 	t.Run("clear_credentials deletes stored keys a pmm storage does not use", func(t *testing.T) {
-		clusterID := storedKeys(t)
-		_, err := svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, ClearCredentials: true})
+		projectID := storedKeys(t)
+		_, err := svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, ClearCredentials: true})
 		assert.Equal(t, status.Error(codes.InvalidArgument,
 			"clear_credentials would leave this scope's storage with credential source pmm without keys"), err)
-		assert.Equal(t, 1, countClusterSecrets(t, svc, clusterID))
+		assert.Equal(t, 1, countProjectSecrets(t, svc, projectID))
 
-		leaveKeysUnderHost(t, db, clusterID)
-		before := countSettingsChanges(t, svc, clusterID)
-		_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, ClearCredentials: true})
+		leaveKeysUnderHost(t, db, projectID)
+		before := countSettingsChanges(t, svc, projectID)
+		_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, ClearCredentials: true})
 		require.NoError(t, err)
-		keysGone(t, clusterID)
-		assert.Equal(t, before+1, countSettingsChanges(t, svc, clusterID))
-		params := lastSettingsChangeParams(t, svc, clusterID)
+		keysGone(t, projectID)
+		assert.Equal(t, before+1, countSettingsChanges(t, svc, projectID))
+		params := lastSettingsChangeParams(t, svc, projectID)
 		assert.Equal(t, "delete", params["verb"])
 		assert.Equal(t, []any{backupCredentialsKey}, params["keys"])
 
-		_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, ClearCredentials: true})
+		_, err = svc.UpdateBackupStorage(ctx, &omv1.UpdateBackupStorageRequest{ProjectId: &projectID, ClearCredentials: true})
 		require.NoError(t, err)
-		assert.Equal(t, before+1, countSettingsChanges(t, svc, clusterID), "clearing absent keys records nothing")
+		assert.Equal(t, before+1, countSettingsChanges(t, svc, projectID), "clearing absent keys records nothing")
 	})
 }
 
@@ -486,7 +488,7 @@ func TestEnactBackupStorageFailsAsInternal(t *testing.T) {
 		mock.ExpectBegin()
 		prepare(mock)
 		mock.ExpectRollback()
-		_, err := svc.enactBackupStorage(t.Context(), target, change)
+		_, _, err := svc.enactBackupStorage(t.Context(), target, change)
 		return err
 	}
 	lockScope := func(mock sqlmock.Sqlmock) {
@@ -541,7 +543,7 @@ func TestEnactBackupStorageRefusesARemovedProject(t *testing.T) {
 
 	change, err := backupStorageChangeOf(&omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials}, true)
 	require.NoError(t, err)
-	_, err = svc.enactBackupStorage(t.Context(), models.ProjectSettingTarget(projectID), change)
+	_, _, err = svc.enactBackupStorage(t.Context(), models.ProjectSettingTarget(projectID), change)
 	assert.Equal(t, status.Error(codes.InvalidArgument, "project_id is not a live project"), err)
 	var n int
 	require.NoError(t, svc.db.QueryRow("SELECT count(*) FROM om_secrets WHERE project_id = $1", projectID).Scan(&n))
@@ -612,7 +614,7 @@ func TestUpdateSettingsRefusesBackupStorage(t *testing.T) {
 // TestBackupStorageRequestLog runs the RPCs through the request-logging interceptor at debug level.
 func TestBackupStorageRequestLog(t *testing.T) {
 	svc := backupStorageService(t)
-	clusterID := lockCluster(t, svc.db.Querier)
+	projectID := newProject(t, svc.db)
 	hooks := logrus.StandardLogger().ReplaceHooks(make(logrus.LevelHooks))
 	hook := logrustest.NewGlobal()
 	level := logrus.GetLevel()
@@ -641,7 +643,7 @@ func TestBackupStorageRequestLog(t *testing.T) {
 	}
 
 	err := call("UpdateBackupStorage",
-		&omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: pmmStorageProto, Credentials: canaryCredentials},
+		&omv1.UpdateBackupStorageRequest{ProjectId: &projectID, Storage: pmmStorageProto, Credentials: canaryCredentials},
 		func(ctx context.Context, req any) (any, error) {
 			return svc.UpdateBackupStorage(ctx, req.(*omv1.UpdateBackupStorageRequest))
 		})
@@ -653,7 +655,7 @@ func TestBackupStorageRequestLog(t *testing.T) {
 	assert.NotContains(t, out, canarySecretAccessKey)
 
 	err = call("UpdateBackupStorage",
-		&omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: hostStorageProto, Credentials: canaryCredentials},
+		&omv1.UpdateBackupStorageRequest{ProjectId: &projectID, Storage: hostStorageProto, Credentials: canaryCredentials},
 		func(ctx context.Context, req any) (any, error) {
 			return svc.UpdateBackupStorage(ctx, req.(*omv1.UpdateBackupStorageRequest))
 		})
@@ -667,7 +669,7 @@ func TestBackupStorageRequestLog(t *testing.T) {
 	leaky.S3.Endpoint = "https://" + canaryAccessKeyID + ":" + canarySecretAccessKey + "@minio.lab:9000/?secret_key=" + canarySecretAccessKey +
 		"&access_key=" + canaryAccessKeyID
 	err = call("UpdateBackupStorage",
-		&omv1.UpdateBackupStorageRequest{ClusterId: &clusterID, Storage: leaky},
+		&omv1.UpdateBackupStorageRequest{ProjectId: &projectID, Storage: leaky},
 		func(ctx context.Context, req any) (any, error) {
 			return svc.UpdateBackupStorage(ctx, req.(*omv1.UpdateBackupStorageRequest))
 		})
@@ -681,7 +683,7 @@ func TestBackupStorageRequestLog(t *testing.T) {
 		"access_key_id": canaryAccessKeyID, "secret_access_key": canarySecretAccessKey,
 	}})
 	require.NoError(t, err)
-	err = call("UpdateSettings", &omv1.UpdateSettingsRequest{ClusterId: &clusterID, Values: keys},
+	err = call("UpdateSettings", &omv1.UpdateSettingsRequest{ProjectId: &projectID, Values: keys},
 		func(ctx context.Context, req any) (any, error) {
 			return svc.UpdateSettings(ctx, req.(*omv1.UpdateSettingsRequest))
 		})
@@ -693,19 +695,21 @@ func TestBackupStorageRequestLog(t *testing.T) {
 	assert.NotContains(t, out, canarySecretAccessKey)
 }
 
-func countSettingsChanges(t *testing.T, svc *Service, clusterID string) int {
+func countSettingsChanges(t *testing.T, svc *Service, projectID string) int {
 	t.Helper()
 	var n int
-	require.NoError(t, svc.db.QueryRow("SELECT count(*) FROM om_operations WHERE kind = 'settings_change' AND cluster_id = $1", clusterID).Scan(&n))
+	require.NoError(t, svc.db.QueryRow(
+		"SELECT count(*) FROM om_operations WHERE kind = 'settings_change' AND params->>'project_id' = $1", projectID).Scan(&n))
 	return n
 }
 
-func lastSettingsChangeParams(t *testing.T, svc *Service, clusterID string) map[string]any {
+func lastSettingsChangeParams(t *testing.T, svc *Service, projectID string) map[string]any {
 	t.Helper()
 	var raw []byte
 	require.NoError(t, svc.db.QueryRow(
-		"SELECT params FROM om_operations WHERE kind = 'settings_change' AND cluster_id = $1 ORDER BY created_at DESC LIMIT 1",
-		clusterID).Scan(&raw))
+		"SELECT params FROM om_operations WHERE kind = 'settings_change' AND params->>'project_id' = $1 "+
+			"ORDER BY created_at DESC LIMIT 1",
+		projectID).Scan(&raw))
 	var params map[string]any
 	require.NoError(t, json.Unmarshal(raw, &params))
 	return params

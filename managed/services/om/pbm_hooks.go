@@ -291,18 +291,25 @@ func pbmUninstallOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	return setBackupOwner(tx, params.ClusterID, "", op.ID)
 }
 
-// setBackupOwner appends an accepted-state version with backup.owner set, or cleared when owner is empty; a
-// cluster with no accepted state yet takes its owner at the first write.
+// setBackupOwner appends an accepted-state version with backup.owner set, or cleared when owner is empty, keeping the
+// applied configuration only while PMM owns the agent; a cluster with no accepted state takes its owner at the first write.
 func setBackupOwner(tx *reform.TX, clusterID, owner, operationID string) error {
 	_, err := tx.Exec("SELECT 1 FROM om_clusters WHERE id = $1 FOR UPDATE", clusterID)
 	if err != nil {
 		return fmt.Errorf("failed to lock the cluster: %w", err)
 	}
 	state, err := currentAcceptedState(tx.Querier, clusterID)
-	if err != nil || state == nil || state.Backup.Owner == owner {
+	if err != nil || state == nil {
 		return err
 	}
+	keepConfig := owner == backupOwnerOperations
+	if state.Backup.Owner == owner && (keepConfig || state.Backup.Config == nil) {
+		return nil
+	}
 	state.Backup.Owner = owner
+	if !keepConfig {
+		state.Backup.Config = nil
+	}
 	encoded, err := models.MarshalAcceptedState(state)
 	if err != nil {
 		return err

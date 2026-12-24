@@ -201,6 +201,7 @@ func (e *installStepExecutor) recordInstalledManifest(run *extensionsBootstrapRu
 // executor to an uninstall operation, and the pending stub to any other kind.
 type installStepExecutorProvider struct {
 	db        *reform.DB
+	settings  *models.OmSettingsRegistry
 	bootstrap *bootstrapClient
 	dbops     *dbopsClient
 	backup    *backupClient
@@ -225,9 +226,10 @@ func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind Opera
 		return &importStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
 	case releaseKind:
 		return &releaseStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
-	case pbmInstallKind, pbmUninstallKind:
+	case pbmInstallKind, pbmUninstallKind, pbmConfigureKind:
 		return &pbmStepExecutor{
-			db: p.db, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader, metrics: p.metrics, op: op, l: p.l,
+			db: p.db, settings: p.settings, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader,
+			metrics: p.metrics, op: op, l: p.l,
 		}, nil
 	}
 	return pendingStepExecutor{}, nil

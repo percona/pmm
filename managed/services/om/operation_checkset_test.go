@@ -50,6 +50,21 @@ func TestComputeReportDigestRejectsSecret(t *testing.T) {
 	assert.NotEmpty(t, ok)
 }
 
+func TestComputeReportDigestRejectsASecretDigestedFact(t *testing.T) {
+	t.Parallel()
+	set := CheckSet{Facts: []CheckFact{{Name: "pbm_uri", Secret: true}}, Digested: []string{"unit_active", "pbm_uri"}}
+
+	_, err := computeReportDigest(set, map[string]any{digestedFact("unit_active"): map[string]any{"m1": "active"}})
+	require.EqualError(t, err, "secret-typed fact pbm_uri cannot enter the report digest", "absent or present, it is refused")
+
+	set.Digested = []string{"unit_active"}
+	active, err := computeReportDigest(set, map[string]any{digestedFact("unit_active"): map[string]any{"m1": "active"}})
+	require.NoError(t, err)
+	inactive, err := computeReportDigest(set, map[string]any{digestedFact("unit_active"): map[string]any{"m1": "inactive"}})
+	require.NoError(t, err)
+	assert.NotEqual(t, active, inactive, "a digested fact changes the digest per subject")
+}
+
 func TestRunBlockingRules(t *testing.T) {
 	t.Parallel()
 	pass := func(CheckContext) RuleResult { return RuleResult{} }

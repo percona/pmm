@@ -45,11 +45,15 @@ func (s *Service) ListClusterPbmSummaries(ctx context.Context, req *omv1.ListClu
 	now := time.Now()
 	summaries := make([]*omv1.PbmSummary, 0, len(clusterIDs))
 	for _, clusterID := range clusterIDs {
-		summary, err := buildPbmSummary(ctx, s.pbmFactReader, s.db.Querier, clusterID, now)
+		summary, reads, err := buildPbmSummary(ctx, s.pbmFactReader, s.db.Querier, clusterID, now)
 		if err != nil {
 			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to build the backup summary")
 			summaries = append(summaries, &omv1.PbmSummary{ClusterId: clusterID, State: pbmStateUnknown})
 			continue
+		}
+		summary.Configure, err = pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads)
+		if err != nil {
+			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read the backup configure state")
 		}
 		summaries = append(summaries, summary)
 	}
