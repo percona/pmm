@@ -41,11 +41,11 @@ func buildDocument(
 	merged map[string]map[string]MergedField,
 	now time.Time,
 	maxAge time.Duration,
-	managedServices map[string]string,
+	managedServices map[string]models.ManagedMember,
 ) document {
 	out := document{}
 	grouped := make(map[string]map[string][]*omv1.TopologyService)
-	clusterIDs := make(map[string]map[string]string)
+	managed := make(map[string]map[string]models.ManagedMember)
 
 	for _, service := range services {
 		fields := fieldSet{fields: merged[service.ServiceID], now: now, maxAge: maxAge}
@@ -66,11 +66,11 @@ func buildDocument(
 			grouped[env] = make(map[string][]*omv1.TopologyService)
 		}
 		grouped[env][cluster] = append(grouped[env][cluster], serviceDocument(service, fields))
-		if omClusterID := managedServices[service.ServiceID]; omClusterID != "" {
-			if _, ok := clusterIDs[env]; !ok {
-				clusterIDs[env] = make(map[string]string)
+		if member := managedServices[service.ServiceID]; member.ClusterID != "" {
+			if _, ok := managed[env]; !ok {
+				managed[env] = make(map[string]models.ManagedMember)
 			}
-			clusterIDs[env][cluster] = omClusterID
+			managed[env][cluster] = member
 		}
 	}
 
@@ -82,14 +82,15 @@ func buildDocument(
 			slices.SortFunc(svcs, func(a, b *omv1.TopologyService) int {
 				return cmp.Compare(a.ServiceName, b.ServiceName)
 			})
-			omClusterID := clusterIDs[env][cluster]
+			member := managed[env][cluster]
 			clusters = append(clusters, &omv1.Cluster{
 				Name:        named(cluster),
 				Services:    svcs,
 				Id:          clusterID(env, cluster),
 				Type:        clusterType(svcs),
-				Managed:     omClusterID != "",
-				OmClusterId: optional(omClusterID),
+				Managed:     member.ClusterID != "",
+				OmClusterId: optional(member.ClusterID),
+				ProjectId:   optional(member.ProjectID),
 			})
 		}
 		out.environments = append(out.environments, &omv1.Environment{EnvName: named(env), Clusters: clusters})
