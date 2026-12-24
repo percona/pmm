@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package user.v1;
 
+import "common/common.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
 import "protoc-gen-openapiv2/options/annotations.proto";
@@ -26,6 +27,8 @@ message GetUserResponse {
   google.protobuf.Timestamp snoozed_at = 6;
   // Number of times the update was snoozed
   uint32 snooze_count = 7;
+  // UIDs of the starred dashboards, in the order the sidebar lists them
+  repeated string starred_dashboards_order = 8;
 }
 
 message UpdateUserRequest {
@@ -36,6 +39,9 @@ message UpdateUserRequest {
   // Snooze update alert for a PMM version
   optional string snoozed_pmm_version = 4;
   reserved 5;
+  // Replace the order of the starred dashboards with these UIDs.
+  // An empty list clears it.
+  optional common.StringArray starred_dashboards_order = 6;
 }
 
 message UpdateUserResponse {
@@ -52,6 +58,8 @@ message UpdateUserResponse {
   google.protobuf.Timestamp snoozed_at = 6;
   // Number of times the update was snoozed
   uint32 snooze_count = 7;
+  // UIDs of the starred dashboards, in the order the sidebar lists them
+  repeated string starred_dashboards_order = 8;
 }
 
 message ListUsersRequest {}

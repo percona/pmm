@@ -32,12 +32,13 @@ type CreateUserParams struct {
 
 // UpdateUserParams has parameters to update existing user.
 type UpdateUserParams struct {
-	UserID            int
-	Tour              *bool
-	AlertingTour      *bool
-	SnoozedPMMVersion *string
-	SnoozedAt         *time.Time
-	SnoozeCount       *int
+	UserID                 int
+	Tour                   *bool
+	AlertingTour           *bool
+	SnoozedPMMVersion      *string
+	SnoozedAt              *time.Time
+	SnoozeCount            *int
+	StarredDashboardsOrder *[]string
 }
 
 // GetOrCreateUser returns user and optionally creates it, if not in database yet.
@@ -119,6 +120,9 @@ func UpdateUser(q *reform.Querier, params *UpdateUserParams) (*UserDetails, erro
 	}
 	if params.SnoozeCount != nil {
 		row.SnoozeCount = *params.SnoozeCount
+	}
+	if params.StarredDashboardsOrder != nil {
+		row.StarredDashboardsOrder = *params.StarredDashboardsOrder
 	}
 
 	err = q.Update(row)

@@ -17,18 +17,24 @@ package user
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
 
+	"github.com/percona/pmm/api/common"
 	userv1 "github.com/percona/pmm/api/user/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
+	"github.com/percona/pmm/managed/utils/tests"
 	"github.com/percona/pmm/utils/logger"
 )
 
@@ -282,5 +288,145 @@ func TestSnoozeUpdate(t *testing.T) {
 		assert.Equal(t, 3, updatedUser.SnoozeCount)
 
 		mockClient.AssertExpectations(t)
+	})
+}
+
+func TestStarredDashboardsOrder(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	t.Cleanup(func() {
+		require.NoError(t, sqlDB.Close())
+	})
+
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	ctx := logger.Set(t.Context(), t.Name())
+	userID := 123
+
+	setup := func(t *testing.T) *Service {
+		t.Helper()
+
+		mockClient := &mockGrafanaClient{}
+		mockClient.Test(t)
+		mockClient.On("GetUserID", ctx).Return(userID, nil)
+
+		service := NewUserService(db, mockClient)
+		_, err := service.GetUser(ctx, &userv1.GetUserRequest{})
+		require.NoError(t, err)
+
+		t.Cleanup(func() {
+			_, err := db.Exec("DELETE FROM user_flags WHERE id = $1", userID)
+			require.NoError(t, err)
+		})
+
+		return service
+	}
+
+	saveOrder := func(t *testing.T, service *Service, uids ...string) *userv1.UpdateUserResponse {
+		t.Helper()
+
+		resp, err := service.UpdateUser(ctx, &userv1.UpdateUserRequest{
+			StarredDashboardsOrder: &common.StringArray{Values: uids},
+		})
+		require.NoError(t, err)
+
+		return resp
+	}
+
+	t.Run("is empty until saved", func(t *testing.T) {
+		service := setup(t)
+
+		resp, err := service.GetUser(ctx, &userv1.GetUserRequest{})
+
+		require.NoError(t, err)
+		assert.Empty(t, resp.StarredDashboardsOrder)
+	})
+
+	t.Run("returns the saved order", func(t *testing.T) {
+		service := setup(t)
+
+		saved := saveOrder(t, service, "pmm-home", "mysql-instance-overview")
+		resp, err := service.GetUser(ctx, &userv1.GetUserRequest{})
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"pmm-home", "mysql-instance-overview"}, saved.StarredDashboardsOrder)
+		assert.Equal(t, []string{"pmm-home", "mysql-instance-overview"}, resp.StarredDashboardsOrder)
+	})
+
+	t.Run("keeps the order when other fields change", func(t *testing.T) {
+		service := setup(t)
+		saveOrder(t, service, "pmm-home", "mysql-instance-overview")
+
+		resp, err := service.UpdateUser(ctx, &userv1.UpdateUserRequest{
+			ProductTourCompleted: new(true),
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"pmm-home", "mysql-instance-overview"}, resp.StarredDashboardsOrder)
+	})
+
+	t.Run("clears the order with an empty list", func(t *testing.T) {
+		service := setup(t)
+		require.Equal(t, []string{"pmm-home"}, saveOrder(t, service, "pmm-home").StarredDashboardsOrder)
+
+		saved := saveOrder(t, service)
+		resp, err := service.GetUser(ctx, &userv1.GetUserRequest{})
+
+		require.NoError(t, err)
+		assert.Empty(t, saved.StarredDashboardsOrder)
+		assert.Empty(t, resp.StarredDashboardsOrder)
+	})
+
+	t.Run("accepts 1000 dashboards with 40-character UIDs", func(t *testing.T) {
+		service := setup(t)
+		uids := make([]string, maxStarredDashboards)
+		for i := range uids {
+			uids[i] = fmt.Sprintf("%040d", i)
+		}
+
+		resp := saveOrder(t, service, uids...)
+
+		assert.Equal(t, uids, resp.StarredDashboardsOrder)
+	})
+
+	t.Run("rejects an invalid order before asking Grafana for the user", func(t *testing.T) {
+		tooMany := make([]string, maxStarredDashboards+1)
+		for i := range tooMany {
+			tooMany[i] = fmt.Sprintf("dashboard-%d", i)
+		}
+
+		for name, tc := range map[string]struct {
+			uids    []string
+			message string
+		}{
+			"too many dashboards": {
+				uids:    tooMany,
+				message: "Too many starred dashboards: 1001, the maximum is 1000",
+			},
+			"an empty UID": {
+				uids:    []string{"pmm-home", ""},
+				message: "Empty dashboard UID in the starred dashboards order",
+			},
+			"a UID over 40 characters": {
+				uids:    []string{strings.Repeat("a", maxDashboardUIDLength+1)},
+				message: "Dashboard UID longer than 40 characters in the starred dashboards order",
+			},
+			"a UID listed twice": {
+				uids:    []string{"pmm-home", "mysql-instance-overview", "pmm-home"},
+				message: "Dashboard UID 'pmm-home' appears twice in the starred dashboards order",
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				mockClient := &mockGrafanaClient{}
+				mockClient.Test(t)
+				service := NewUserService(db, mockClient)
+
+				resp, err := service.UpdateUser(ctx, &userv1.UpdateUserRequest{
+					StarredDashboardsOrder: &common.StringArray{Values: tc.uids},
+				})
+
+				tests.AssertGRPCError(t, status.New(codes.InvalidArgument, tc.message), err)
+				assert.Nil(t, resp)
+				mockClient.AssertNotCalled(t, "GetUserID", ctx)
+			})
+		}
 	})
 }

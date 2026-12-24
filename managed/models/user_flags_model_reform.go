@@ -34,6 +34,7 @@ func (v *userDetailsTableType) Columns() []string {
 		"snoozed_pmm_version",
 		"snoozed_at",
 		"snooze_count",
+		"starred_dashboards_order",
 		"created_at",
 		"updated_at",
 	}
@@ -66,6 +67,7 @@ var UserDetailsTable = &userDetailsTableType{
 			{Name: "SnoozedPMMVersion", Type: "string", Column: "snoozed_pmm_version"},
 			{Name: "SnoozedAt", Type: "*time.Time", Column: "snoozed_at"},
 			{Name: "SnoozeCount", Type: "int", Column: "snooze_count"},
+			{Name: "StarredDashboardsOrder", Type: "pq.StringArray", Column: "starred_dashboards_order"},
 			{Name: "CreatedAt", Type: "time.Time", Column: "created_at"},
 			{Name: "UpdatedAt", Type: "time.Time", Column: "updated_at"},
 		},
@@ -76,15 +78,16 @@ var UserDetailsTable = &userDetailsTableType{
 
 // String returns a string representation of this struct or record.
 func (s UserDetails) String() string {
-	res := make([]string, 8)
+	res := make([]string, 9)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "Tour: " + reform.Inspect(s.Tour, true)
 	res[2] = "AlertingTour: " + reform.Inspect(s.AlertingTour, true)
 	res[3] = "SnoozedPMMVersion: " + reform.Inspect(s.SnoozedPMMVersion, true)
 	res[4] = "SnoozedAt: " + reform.Inspect(s.SnoozedAt, true)
 	res[5] = "SnoozeCount: " + reform.Inspect(s.SnoozeCount, true)
-	res[6] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
-	res[7] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
+	res[6] = "StarredDashboardsOrder: " + reform.Inspect(s.StarredDashboardsOrder, true)
+	res[7] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
+	res[8] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -98,6 +101,7 @@ func (s *UserDetails) Values() []interface{} {
 		s.SnoozedPMMVersion,
 		s.SnoozedAt,
 		s.SnoozeCount,
+		s.StarredDashboardsOrder,
 		s.CreatedAt,
 		s.UpdatedAt,
 	}
@@ -113,6 +117,7 @@ func (s *UserDetails) Pointers() []interface{} {
 		&s.SnoozedPMMVersion,
 		&s.SnoozedAt,
 		&s.SnoozeCount,
+		&s.StarredDashboardsOrder,
 		&s.CreatedAt,
 		&s.UpdatedAt,
 	}

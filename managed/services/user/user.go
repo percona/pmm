@@ -31,6 +31,13 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
+const (
+	// The sidebar lists starred dashboards with Grafana's search API, which returns up to 1000 by default.
+	maxStarredDashboards = 1000
+	// Grafana rejects longer dashboard UIDs.
+	maxDashboardUIDLength = 40
+)
+
 // Service is responsible for user related APIs.
 type Service struct {
 	userv1.UnimplementedUserServiceServer
@@ -70,11 +77,12 @@ func (s *Service) GetUser(ctx context.Context, _ *userv1.GetUserRequest) (*userv
 	}
 
 	resp := &userv1.GetUserResponse{
-		UserId:                uint32(userInfo.ID), //nolint:gosec // user ID is not expected to overflow uint32
-		ProductTourCompleted:  userInfo.Tour,
-		AlertingTourCompleted: userInfo.AlertingTour,
-		SnoozedPmmVersion:     userInfo.SnoozedPMMVersion,
-		SnoozeCount:           uint32(userInfo.SnoozeCount), //nolint:gosec
+		UserId:                 uint32(userInfo.ID), //nolint:gosec // user ID is not expected to overflow uint32
+		ProductTourCompleted:   userInfo.Tour,
+		AlertingTourCompleted:  userInfo.AlertingTour,
+		SnoozedPmmVersion:      userInfo.SnoozedPMMVersion,
+		SnoozeCount:            uint32(userInfo.SnoozeCount), //nolint:gosec
+		StarredDashboardsOrder: userInfo.StarredDashboardsOrder,
 	}
 
 	if userInfo.SnoozedAt != nil {
@@ -86,6 +94,16 @@ func (s *Service) GetUser(ctx context.Context, _ *userv1.GetUserRequest) (*userv
 
 // UpdateUser updates data for given user.
 func (s *Service) UpdateUser(ctx context.Context, req *userv1.UpdateUserRequest) (*userv1.UpdateUserResponse, error) {
+	var starredDashboardsOrder *[]string
+	order := req.GetStarredDashboardsOrder()
+	if order != nil {
+		err := validateStarredDashboardsOrder(order.GetValues())
+		if err != nil {
+			return nil, err
+		}
+		starredDashboardsOrder = new(order.GetValues())
+	}
+
 	userID, err := s.c.GetUserID(ctx)
 	if err != nil {
 		return nil, err
@@ -103,9 +121,10 @@ func (s *Service) UpdateUser(ctx context.Context, req *userv1.UpdateUserRequest)
 		}
 
 		params := &models.UpdateUserParams{
-			UserID:       userInfo.ID,
-			Tour:         req.ProductTourCompleted,
-			AlertingTour: req.AlertingTourCompleted,
+			UserID:                 userInfo.ID,
+			Tour:                   req.ProductTourCompleted,
+			AlertingTour:           req.AlertingTourCompleted,
+			StarredDashboardsOrder: starredDashboardsOrder,
 		}
 
 		if req.SnoozedPmmVersion != nil {
@@ -131,11 +150,12 @@ func (s *Service) UpdateUser(ctx context.Context, req *userv1.UpdateUserRequest)
 	}
 
 	resp := &userv1.UpdateUserResponse{
-		UserId:                uint32(userInfo.ID), //nolint:gosec // user ID is not expected to overflow uint32
-		ProductTourCompleted:  userInfo.Tour,
-		AlertingTourCompleted: userInfo.AlertingTour,
-		SnoozedPmmVersion:     userInfo.SnoozedPMMVersion,
-		SnoozeCount:           uint32(userInfo.SnoozeCount),
+		UserId:                 uint32(userInfo.ID), //nolint:gosec // user ID is not expected to overflow uint32
+		ProductTourCompleted:   userInfo.Tour,
+		AlertingTourCompleted:  userInfo.AlertingTour,
+		SnoozedPmmVersion:      userInfo.SnoozedPMMVersion,
+		SnoozeCount:            uint32(userInfo.SnoozeCount), //nolint:gosec
+		StarredDashboardsOrder: userInfo.StarredDashboardsOrder,
 	}
 
 	if userInfo.SnoozedAt != nil {
@@ -143,6 +163,28 @@ func (s *Service) UpdateUser(ctx context.Context, req *userv1.UpdateUserRequest)
 	}
 
 	return resp, nil
+}
+
+func validateStarredDashboardsOrder(uids []string) error {
+	if len(uids) > maxStarredDashboards {
+		return status.Errorf(codes.InvalidArgument, "Too many starred dashboards: %d, the maximum is %d", len(uids), maxStarredDashboards)
+	}
+
+	seen := make(map[string]struct{}, len(uids))
+	for _, uid := range uids {
+		if uid == "" {
+			return status.Error(codes.InvalidArgument, "Empty dashboard UID in the starred dashboards order")
+		}
+		if len(uid) > maxDashboardUIDLength {
+			return status.Errorf(codes.InvalidArgument, "Dashboard UID longer than %d characters in the starred dashboards order", maxDashboardUIDLength)
+		}
+		if _, ok := seen[uid]; ok {
+			return status.Errorf(codes.InvalidArgument, "Dashboard UID '%s' appears twice in the starred dashboards order", uid)
+		}
+		seen[uid] = struct{}{}
+	}
+
+	return nil
 }
 
 // ListUsers lists all users and their details.

@@ -436,6 +436,9 @@ type GetUserOKBody struct {
 
 	// Number of times the update was snoozed
 	SnoozeCount int64 `json:"snooze_count,omitempty"`
+
+	// UIDs of the starred dashboards, in the order the sidebar lists them
+	StarredDashboardsOrder []string `json:"starred_dashboards_order"`
 }
 
 // Validate validates this get user OK body

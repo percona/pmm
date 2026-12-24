@@ -676,6 +676,7 @@ export const section = (id: string, text: string): NavItem => ({
 });
 
 export const NAV_SECTIONS = {
+  starred: section('starred', 'Starred'),
   technologies: section('technologies', 'Monitor'),
   analysis: section('analysis', 'Analyze'),
   browse: section('browse', 'Browse'),
