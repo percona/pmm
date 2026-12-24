@@ -6,7 +6,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { formControlClasses } from '@mui/material';
 import NorthEastIcon from '@mui/icons-material/NorthEast';
-import { TextInput } from '@percona/peak-ui';
+import { SecretInput, TextInput } from '@percona/peak-ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
 import { enqueueSnackbar } from 'notistack';
@@ -29,7 +29,6 @@ import {
   extensionsErrorMessage,
   toFormValues,
 } from './ServiceNowConnection.utils';
-import { SecretField } from 'components/secret-field';
 
 interface Props {
   declaredNames: string[];
@@ -158,14 +157,17 @@ export const ServiceNowConnectionForm: FC<Props> = ({
             </Typography>
           ) : (
             declaredNames.map((name, index) => (
-              <SecretField
+              <SecretInput
                 key={name}
                 // Addressed by position: a declared name is runtime data from
                 // the side-car, and react-hook-form would read one containing a `.` as a
                 // nested path.
                 name={`secrets.${index}`}
                 label={secretLabel(name)}
-                helperText={secretHelperText(name)}
+                textFieldProps={{
+                  helperText: secretHelperText(name),
+                  fullWidth: true,
+                }}
                 testId={`servicenow-secret-${name}`}
               />
             ))

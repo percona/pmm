@@ -8,8 +8,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker';
-import { RadioGroup, SwitchInput } from '@percona/peak-ui';
-import { SecretField } from 'components/secret-field';
+import { RadioGroup, SecretInput, SwitchInput } from '@percona/peak-ui';
 import { SectionHeader } from 'components/section-header';
 import { Page } from 'components/page';
 import { useUser } from 'contexts/user';
@@ -238,10 +237,10 @@ export const ExportDataset: FC = () => {
             />
             {enableEncryption && (
               <>
-                <SecretField
+                <SecretInput
                   name="encryptionPassword"
                   label={Messages.encryptionPassword}
-                  helperText={Messages.passwordRules}
+                  textFieldProps={{ helperText: Messages.passwordRules }}
                   testId="dump-encryption-password"
                   isRequired
                 />
