@@ -275,7 +275,7 @@ Control how PMM collects query data for Query Analytics (QAN):
 
 ### Turn collectors on or off
 
-PMM runs the collectors that postgres_exporter runs by default. To change them, use these options:
+PMM runs the collectors that postgres_exporter runs by default, except `database`. To change them, use these options:
 
 - `--enable-collectors`: Comma-separated list of collectors to turn on, from the table below.
 
@@ -287,6 +287,7 @@ You can turn on these collectors:
 
 | Collector | Adds metrics for |
 |-----------|------------------|
+| `database` | The size of each database at high resolution, as `pg_database_size_bytes`. Without it, PMM measures the sizes at low resolution for the [**Top 10 Biggest Databases**](../../../reference/dashboards/dashboard-postgresql-instance-summary.md#top-10-biggest-databases) panel, skipping `template0`, `template1` and the administration databases of cloud providers. A PMM Client older than 3.13.0 still collects `pg_database_size_bytes` at medium resolution |
 | `long_running_transactions` | The number of sessions that aren't idle |
 | `postmaster` | The start time of the PostgreSQL server |
 | `process_idle` | How long connections stay idle |

@@ -11016,8 +11016,8 @@ type AddServiceParamsBodyPostgresql struct {
 	// List of collector names to disable in this exporter.
 	DisableCollectors []string `json:"disable_collectors"`
 
-	// List of postgres_exporter collector names to enable in this exporter, e.g. long_running_transactions; one that the
-	// exporter runs by default needs no entry, and a name can't also be in disable_collectors.
+	// List of postgres_exporter collector names to enable in this exporter, e.g. long_running_transactions; one that
+	// PMM runs by default needs no entry, and a name can't also be in disable_collectors.
 	EnableCollectors []string `json:"enable_collectors"`
 
 	// TLS CA certificate.
