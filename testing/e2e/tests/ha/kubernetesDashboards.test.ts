@@ -8,7 +8,7 @@ pmmTest.beforeEach(async ({ api, grafanaHelper, haClusterHelper }) => {
 });
 
 pmmTest(
-  'Verify PMM HA reports its own cluster to the Kubernetes dashboards and menu @pmm-ha',
+  'PMM-T00030 - Verify PMM HA reports its own cluster to the Kubernetes dashboards and menu @pmm-ha',
   async ({ api, dashboard, haClusterHelper, k8sHelper, leftNavigation, page }) => {
     const clusterId = haClusterHelper.releaseName();
     const nodeCount = k8sHelper.getNodeNames().length;
