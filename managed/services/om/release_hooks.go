@@ -1,0 +1,73 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// releaseOnSucceeded finalises a release once its steps have dropped PMM's automation user: it settles the
+// cluster's own owned items and secrets, hands the cluster back to monitored, and clears its attention.
+func releaseOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
+	params := releaseParamsOf(op)
+	err := settleReleasedItems(tx, op, params.ClusterID)
+	if err != nil {
+		return err
+	}
+	err = deleteClusterOwnSecrets(tx, params.ClusterID)
+	if err != nil {
+		return err
+	}
+	err = handBackToMonitored(tx, op, params)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec("DELETE FROM om_attention WHERE cluster_id = $1", params.ClusterID)
+	return err
+}
+
+// settleReleasedItems marks every live owned item whose release policy removes or reverts it as removed,
+// clearing before_secret_id to lift the RESTRICT; a keep or ask item keeps its row and its on-cluster state.
+func settleReleasedItems(tx *reform.TX, op *models.OmOperation, clusterID string) error {
+	_, err := tx.Exec(
+		"UPDATE om_owned_items SET state = $1, before_secret_id = NULL, removed_by_operation = $2, updated_at = now() "+
+			"WHERE cluster_id = $3 AND state <> $1 AND on_release IN ($4, $5)",
+		models.OmOwnedRemoved, op.ID, clusterID, models.OmOnReleaseRemove, models.OmOnReleaseRevert)
+	return err
+}
+
+// deleteClusterOwnSecrets deletes PMM's own Operations secrets for the cluster (automation, keyfile, TLS,
+// every generation); a contributor's owner_kind-set secret survives, and the host keyFile on disk is untouched.
+func deleteClusterOwnSecrets(tx *reform.TX, clusterID string) error {
+	_, err := tx.Exec(
+		"DELETE FROM om_secrets WHERE cluster_id = $1 AND owner_kind IS NULL",
+		clusterID)
+	return err
+}
+
+// handBackToMonitored returns the released cluster to monitored: an imported cluster tombstones so the
+// sweep re-adds it, while an installed cluster keeps its rows and flips managed back to monitored.
+func handBackToMonitored(tx *reform.TX, op *models.OmOperation, params releaseParams) error {
+	if params.Origin == string(models.OmClusterInstalled) {
+		_, err := tx.Exec(
+			"UPDATE om_clusters SET status = $1, updated_at = now() WHERE id = $2 AND status = $3",
+			models.OmClusterMonitored, params.ClusterID, models.OmClusterManaged)
+		return err
+	}
+	return tombstoneCluster(tx, op, params.ClusterID)
+}
