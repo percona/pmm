@@ -99,7 +99,7 @@
     <input type="text" id="qreason" required placeholder="PMM-12345 flaky on arm64">
     <label for="qby">Your GitHub login</label>
     <input type="text" id="qby" placeholder="optional">
-    <p class="muted" style="font-size:13px">Add this entry to <span class="mono">e2e_tests/quarantine.json</span> on main. The button copies it and opens the file in GitHub's editor, which proposes the change as a pull request. The skip starts only after a pmm-qa code owner approves and merges it.</p>
+    <p class="muted" style="font-size:13px">Add this entry to <span class="mono">testing/e2e/quarantine.json</span> on main. The button copies it and opens the file in GitHub's editor, which proposes the change as a pull request. The skip starts only after a pmm-qa code owner approves and merges it.</p>
     <pre id="qentry"></pre>
     <div class="actions">
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
@@ -110,8 +110,8 @@
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeUrl = u => /^https:\/\//.test(u || '') ? u : null;
-const QUARANTINE_RAW = 'https://raw.githubusercontent.com/percona/pmm-qa/main/e2e_tests/quarantine.json';
-const QUARANTINE_EDIT = 'https://github.com/percona/pmm-qa/edit/main/e2e_tests/quarantine.json';
+const QUARANTINE_RAW = 'https://raw.githubusercontent.com/percona/pmm/main/testing/e2e/quarantine.json';
+const QUARANTINE_EDIT = 'https://github.com/percona/pmm/edit/main/testing/e2e/quarantine.json';
 const JIRA = 'https://perconadev.atlassian.net/browse/';
 const today = new Date().toISOString().slice(0, 10);
 const app = document.getElementById('app');
@@ -313,7 +313,7 @@ function render() {
       ${quarantine.slice().sort((a, b) => a.until.localeCompare(b.until)).map(e => `<div class="row"><span class="mono">${esc(e.test)}</span>
         <span>${esc(e.reason)}${e.by ? ` <span class="muted">· ${esc(e.by)}</span>` : ''}</span><span>${esc(e.until)}</span>
         <span>${activeQ(e) ? '<span class="tag q">skipped</span>' : '<span class="tag">ended, runs again</span>'}</span></div>`).join('')}</div>
-      <p class="muted">Remove an ended entry from <a href="${QUARANTINE_EDIT}" target="_blank" rel="noopener">e2e_tests/quarantine.json</a> once the test is stable.</p>`
+      <p class="muted">Remove an ended entry from <a href="${QUARANTINE_EDIT}" target="_blank" rel="noopener">testing/e2e/quarantine.json</a> once the test is stable.</p>`
       : '<p class="muted">No test is quarantined. Open a test and choose Quarantine to skip it until a date.</p>'}`;
   bind();
 }
