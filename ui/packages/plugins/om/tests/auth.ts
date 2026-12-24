@@ -16,8 +16,15 @@
  */
 
 /** What `useAuth` answers in these tests: an admin, unless a test makes the reader read-only. */
-export const auth = { canMutate: true };
+export const auth = { isAdmin: true, canMutate: true };
 
 export const asReadOnlyReader = () => {
+  auth.isAdmin = false;
+  auth.canMutate = false;
+};
+
+/** An admin whose role may read admin-only values but change nothing. */
+export const asAdminWhoCannotMutate = () => {
+  auth.isAdmin = true;
   auth.canMutate = false;
 };

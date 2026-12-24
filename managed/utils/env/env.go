@@ -50,6 +50,9 @@ const (
 
 	// ClickHouseConfig specifies the configuration for ClickHouse.
 	ClickHouseConfig = "PMM_CLICKHOUSE_CONFIG"
+
+	// OmBackupTypedKeys lets admins store backup storage keys in PMM.
+	OmBackupTypedKeys = "PMM_DEV_OM_BACKUP_TYPED_KEYS"
 )
 
 // LookupBool returns the boolean value of the environment variable. It tells the three states

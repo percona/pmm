@@ -24,12 +24,13 @@ vi.mock('@pmm-extensions/api', async (importOriginal) => {
   const { auth: state } = await import('./auth');
   return {
     ...(await importOriginal<typeof import('@pmm-extensions/api')>()),
-    useAuth: () => ({ isAdmin: state.canMutate, canMutate: state.canMutate }),
+    useAuth: () => ({ isAdmin: state.isAdmin, canMutate: state.canMutate }),
   };
 });
 
 afterEach(() => {
   cleanup();
+  auth.isAdmin = true;
   auth.canMutate = true;
   // The Fleet tables keep their grouping for the session; one test's must not leak.
   sessionStorage.clear();

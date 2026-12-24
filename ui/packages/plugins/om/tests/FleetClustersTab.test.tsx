@@ -31,6 +31,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FLEET_NOT_COLLECTED, OPERATIONS_DOC_URL } from '../src/constants';
 import { FleetClustersTab } from '../src/FleetClustersTab';
+import { asReadOnlyReader } from './auth';
 import { cluster, mixedEstate, service, topology } from './fixtures';
 
 const { useOmTopology, useOmInventoryServices } = vi.hoisted(() => ({
@@ -297,6 +298,60 @@ describe('FleetClustersTab', () => {
     expect(
       screen.getByRole('menuitem', { name: 'Uninstall PBM' })
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['an admin', () => {}],
+    ['a viewer', asReadOnlyReader],
+  ])('offers %s the backup settings of a managed cluster', (_who, as) => {
+    as();
+    useOmTopology.mockReturnValue({
+      data: topology([
+        {
+          env_name: 'production',
+          clusters: [
+            cluster({
+              name: 'alpha',
+              managed: true,
+              om_cluster_id: 'c-alpha',
+              services: [service({ service_name: 'alpha-1' })],
+            }),
+            cluster({
+              name: 'bravo',
+              services: [service({ service_name: 'bravo-1' })],
+            }),
+          ],
+        },
+      ]),
+      isPending: false,
+      isError: false,
+    });
+    pbmSummaries.current = [
+      {
+        cluster_id: 'c-alpha',
+        state: 'not_configured',
+        reason: '',
+        storage_type: '',
+        backup_count: 0,
+        stale: false,
+      },
+    ];
+    renderPage();
+
+    const rowFor = (name: string) =>
+      clusterRows().find((row) =>
+        row.textContent?.includes(name)
+      ) as HTMLElement;
+    expect(
+      within(rowFor('alpha')).getByRole('button', {
+        name: 'Backup settings for alpha',
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(rowFor('bravo')).queryByRole('button', {
+        name: /Backup settings for/,
+      })
+    ).toBeNull();
   });
 
   it('shows a managed cluster a pending backup state, not "not managed", before its summary loads', () => {
