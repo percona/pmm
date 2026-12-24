@@ -1043,7 +1043,7 @@ type PostgresExporter struct {
 	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,6,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,7,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Custom user-assigned labels.
 	CustomLabels map[string]string `protobuf:"bytes,8,rep,name=custom_labels,json=customLabels,proto3" json:"custom_labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -2646,7 +2646,7 @@ type RTAPostgreSQLAgent struct {
 	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,6,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,7,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Custom user-assigned labels.
 	CustomLabels map[string]string `protobuf:"bytes,8,rep,name=custom_labels,json=customLabels,proto3" json:"custom_labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -2786,7 +2786,7 @@ type QANPostgreSQLPgStatementsAgent struct {
 	MaxQueryLength int32 `protobuf:"varint,7,opt,name=max_query_length,json=maxQueryLength,proto3" json:"max_query_length,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,8,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,9,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Custom user-assigned labels.
 	CustomLabels map[string]string `protobuf:"bytes,10,rep,name=custom_labels,json=customLabels,proto3" json:"custom_labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -2936,7 +2936,7 @@ type QANPostgreSQLPgStatMonitorAgent struct {
 	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,6,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,7,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Disable parsing comments from queries and showing them in QAN.
 	DisableCommentsParsing bool `protobuf:"varint,8,opt,name=disable_comments_parsing,json=disableCommentsParsing,proto3" json:"disable_comments_parsing,omitempty"`
@@ -7003,7 +7003,7 @@ type AddPostgresExporterParams struct {
 	Password string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,5,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,6,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Custom user-assigned labels.
 	CustomLabels map[string]string `protobuf:"bytes,7,rep,name=custom_labels,json=customLabels,proto3" json:"custom_labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -7214,7 +7214,7 @@ type ChangePostgresExporterParams struct {
 	Password *string `protobuf:"bytes,6,opt,name=password,proto3,oneof" json:"password,omitempty"`
 	// Use TLS for database connections.
 	Tls *bool `protobuf:"varint,7,opt,name=tls,proto3,oneof" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify *bool `protobuf:"varint,8,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3,oneof" json:"tls_skip_verify,omitempty"`
 	// Skip connection check.
 	SkipConnectionCheck *bool `protobuf:"varint,9,opt,name=skip_connection_check,json=skipConnectionCheck,proto3,oneof" json:"skip_connection_check,omitempty"`
@@ -9186,7 +9186,7 @@ type AddQANPostgreSQLPgStatementsAgentParams struct {
 	Password string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,5,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,6,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Custom user-assigned labels.
 	CustomLabels map[string]string `protobuf:"bytes,7,rep,name=custom_labels,json=customLabels,proto3" json:"custom_labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -9352,7 +9352,7 @@ type ChangeQANPostgreSQLPgStatementsAgentParams struct {
 	Password *string `protobuf:"bytes,6,opt,name=password,proto3,oneof" json:"password,omitempty"`
 	// Use TLS for database connections.
 	Tls *bool `protobuf:"varint,7,opt,name=tls,proto3,oneof" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify *bool `protobuf:"varint,8,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3,oneof" json:"tls_skip_verify,omitempty"`
 	// Disable parsing comments from queries and showing them in QAN.
 	DisableCommentsParsing *bool `protobuf:"varint,9,opt,name=disable_comments_parsing,json=disableCommentsParsing,proto3,oneof" json:"disable_comments_parsing,omitempty"`
@@ -9519,7 +9519,7 @@ type AddQANPostgreSQLPgStatMonitorAgentParams struct {
 	Password string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,5,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,6,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Limit query length in QAN (default: server-defined; -1: no limit).
 	MaxQueryLength int32 `protobuf:"varint,7,opt,name=max_query_length,json=maxQueryLength,proto3" json:"max_query_length,omitempty"`
@@ -9694,7 +9694,7 @@ type ChangeQANPostgreSQLPgStatMonitorAgentParams struct {
 	Password *string `protobuf:"bytes,6,opt,name=password,proto3,oneof" json:"password,omitempty"`
 	// Use TLS for database connections.
 	Tls *bool `protobuf:"varint,7,opt,name=tls,proto3,oneof" json:"tls,omitempty"`
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify *bool `protobuf:"varint,8,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3,oneof" json:"tls_skip_verify,omitempty"`
 	// Limit query length in QAN (default: server-defined; -1: no limit).
 	MaxQueryLength *int32 `protobuf:"varint,9,opt,name=max_query_length,json=maxQueryLength,proto3,oneof" json:"max_query_length,omitempty"`
