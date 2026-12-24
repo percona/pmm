@@ -62,8 +62,8 @@ func ClusterSettingTarget(clusterID string) OmSettingTarget {
 	return OmSettingTarget{scope: OmSettingCluster, clusterID: &clusterID}
 }
 
-// GetOmSettings resolves each registered key for a target as cluster > project > global >
-// default, consulting a layer only when the key allows that scope; a secret reports set/unset only.
+// GetOmSettings resolves each registered key for a target as cluster > project > global > default,
+// consulting a layer only when the key allows that scope; a secret reads set only while its stored row exists.
 func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget) ([]OmEffectiveSetting, error) {
 	global, err := settingRows(q, GlobalSettingTarget())
 	if err != nil {
@@ -118,11 +118,38 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 		eff.HasOverride = eff.Source != OmSettingSourceDefault
 		eff.IsSet = eff.HasOverride
 		if def.Secret {
+			if eff.IsSet {
+				secretID, err := settingSecretID(q, eff.Value)
+				if err != nil {
+					return nil, err
+				}
+				eff.IsSet = secretID != ""
+			}
 			eff.Value = nil
 		}
 		out = append(out, eff)
 	}
 	return out, nil
+}
+
+// settingSecretID returns the id a secret setting's stored reference names, or "" when that om_secrets row is gone.
+func settingSecretID(q *reform.Querier, value json.RawMessage) (string, error) {
+	var ref struct {
+		SecretID string `json:"secret_id"`
+	}
+	// A reference that does not parse names no row.
+	_ = json.Unmarshal(value, &ref)
+	exists := false
+	if uuid.Validate(ref.SecretID) == nil {
+		err := q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_secrets WHERE id = $1)", ref.SecretID).Scan(&exists)
+		if err != nil {
+			return "", fmt.Errorf("failed to read a setting secret: %w", err)
+		}
+	}
+	if !exists {
+		return "", nil
+	}
+	return ref.SecretID, nil
 }
 
 // clusterProjectID returns the project a cluster belongs to, or "" when the cluster is unknown.
@@ -232,7 +259,7 @@ func DeleteOmSettingOverride(
 		removed = true
 		def, _ := reg.Def(key)
 		if def.Secret {
-			err = retireSettingSecret(tx.Querier, target, key)
+			err = deleteSettingSecret(tx.Querier, target, key)
 			if err != nil {
 				return err
 			}
@@ -242,10 +269,10 @@ func DeleteOmSettingOverride(
 	return removed, err
 }
 
-// storeSettingSecret retires the current setting secret for a scope and stores the new value
-// encrypted, returning the {"secret_id": ...} reference for om_settings.value.
+// storeSettingSecret deletes the scope's previous setting secret and stores the new value encrypted,
+// returning the {"secret_id": ...} reference for om_settings.value.
 func storeSettingSecret(q *reform.Querier, target OmSettingTarget, key string, value json.RawMessage) (json.RawMessage, error) {
-	err := retireSettingSecret(q, target, key)
+	err := deleteSettingSecret(q, target, key)
 	if err != nil {
 		return nil, err
 	}
@@ -265,23 +292,21 @@ func storeSettingSecret(q *reform.Querier, target OmSettingTarget, key string, v
 	return ref, nil
 }
 
-// retireSettingSecret marks the current setting secret for a scope retired, so the one-current
-// index admits the replacement.
-const retireSettingSecretSQL = "UPDATE om_secrets SET generation = 'retired', rotated_at = now()" +
-	" WHERE purpose = 'setting' AND discriminator = $1 AND generation = 'current'"
-
-func retireSettingSecret(q *reform.Querier, target OmSettingTarget, key string) error {
+// deleteSettingSecret deletes every generation of a scope's setting secret for a key that no operation holds,
+// so no superseded value stays stored.
+func deleteSettingSecret(q *reform.Querier, target OmSettingTarget, key string) error {
+	query := "DELETE FROM om_secrets WHERE purpose = 'setting' AND discriminator = $1 AND operation_id IS NULL"
 	var err error
 	switch target.scope {
 	case OmSettingProject:
-		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id IS NULL AND project_id = $2 AND operation_id IS NULL", key, *target.projectID)
+		_, err = q.Exec(query+" AND cluster_id IS NULL AND project_id = $2", key, *target.projectID)
 	case OmSettingCluster:
-		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id = $2 AND replica_set_ref IS NULL", key, *target.clusterID)
+		_, err = q.Exec(query+" AND cluster_id = $2 AND replica_set_ref IS NULL", key, *target.clusterID)
 	default:
-		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id IS NULL AND project_id IS NULL AND operation_id IS NULL", key)
+		_, err = q.Exec(query+" AND cluster_id IS NULL AND project_id IS NULL", key)
 	}
 	if err != nil {
-		return fmt.Errorf("failed to retire setting secret: %w", err)
+		return fmt.Errorf("failed to delete setting secret: %w", err)
 	}
 	return nil
 }

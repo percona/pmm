@@ -21,12 +21,20 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/testing/protocmp"
+	"google.golang.org/protobuf/types/descriptorpb"
+	"google.golang.org/protobuf/types/dynamicpb"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/percona/pmm/api/agent/v1"
+	extensionsv1 "github.com/percona/pmm/api/extensions/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
+	omv1 "github.com/percona/pmm/api/om/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 )
 
@@ -339,6 +347,29 @@ func getServerMessageMessage(t *testing.T) []proto.Message {
 	return []proto.Message{orig, redacted}
 }
 
+func getUpdateSettingsRequestMessage(t *testing.T) []proto.Message {
+	t.Helper()
+
+	clusterID := "c-1"
+	orig := &omv1.UpdateSettingsRequest{
+		ClusterId: &clusterID,
+		Values: &structpb.Struct{Fields: map[string]*structpb.Value{
+			"backup.storage.credentials": structpb.NewStructValue(&structpb.Struct{Fields: map[string]*structpb.Value{
+				"secret_access_key": structpb.NewStringValue("secret"),
+			}}),
+			"backup.enabled": structpb.NewBoolValue(true),
+		}},
+	}
+	redacted := &omv1.UpdateSettingsRequest{
+		ClusterId: &clusterID,
+		Values: &structpb.Struct{Fields: map[string]*structpb.Value{
+			"backup.storage.credentials": structpb.NewStringValue(maskedString),
+			"backup.enabled":             structpb.NewStringValue(maskedString),
+		}},
+	}
+	return []proto.Message{orig, redacted}
+}
+
 func TestRedactMessage(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -381,6 +412,11 @@ func TestRedactMessage(t *testing.T) {
 			input: getServerMessageMessage(t)[0],
 			want:  getServerMessageMessage(t)[1],
 		},
+		{
+			name:  "UpdateSettingsRequest message with a sensitive Struct",
+			input: getUpdateSettingsRequestMessage(t)[0],
+			want:  getUpdateSettingsRequestMessage(t)[1],
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -391,6 +427,65 @@ func TestRedactMessage(t *testing.T) {
 			}
 		})
 	}
+}
+
+// sensitiveFieldsMessage builds a message whose sensitive fields are neither strings nor a Struct.
+func sensitiveFieldsMessage(t *testing.T) protoreflect.MessageDescriptor {
+	t.Helper()
+
+	sensitive := func() *descriptorpb.FieldOptions {
+		opts := &descriptorpb.FieldOptions{}
+		proto.SetExtension(opts, extensionsv1.E_Sensitive, extensionsv1.RedactType_REDACT_TYPE_FULL)
+		return opts
+	}
+	field := func(name string, number int32, typ descriptorpb.FieldDescriptorProto_Type, opts *descriptorpb.FieldOptions) *descriptorpb.FieldDescriptorProto {
+		f := &descriptorpb.FieldDescriptorProto{
+			Name: new(name), Number: new(number), Type: typ.Enum(), Options: opts,
+			Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+		}
+		if typ == descriptorpb.FieldDescriptorProto_TYPE_MESSAGE {
+			f.TypeName = new(".google.protobuf.Timestamp")
+		}
+		return f
+	}
+	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
+		Name:       new("logger_test/sensitive.proto"),
+		Package:    new("logger_test"),
+		Syntax:     new("proto3"),
+		Dependency: []string{"google/protobuf/timestamp.proto"},
+		MessageType: []*descriptorpb.DescriptorProto{{
+			Name: new("Sensitive"),
+			Field: []*descriptorpb.FieldDescriptorProto{
+				field("time", 1, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, sensitive()),
+				field("blob", 2, descriptorpb.FieldDescriptorProto_TYPE_BYTES, sensitive()),
+				field("count", 3, descriptorpb.FieldDescriptorProto_TYPE_INT64, sensitive()),
+				field("plain", 4, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, nil),
+			},
+		}},
+	}, protoregistry.GlobalFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file.Messages().Get(0)
+}
+
+func TestRedactMessageClearsOtherSensitiveFields(t *testing.T) {
+	t.Parallel()
+
+	md := sensitiveFieldsMessage(t)
+	fields := md.Fields()
+	msg := dynamicpb.NewMessage(md)
+	msg.Set(fields.ByName("time"), protoreflect.ValueOfMessage(startTime.ProtoReflect()))
+	msg.Set(fields.ByName("blob"), protoreflect.ValueOfBytes([]byte("secret")))
+	msg.Set(fields.ByName("count"), protoreflect.ValueOfInt64(42))
+	msg.Set(fields.ByName("plain"), protoreflect.ValueOfMessage(startTime.ProtoReflect()))
+
+	got := RedactMessage(msg).ProtoReflect()
+	assert.False(t, got.Has(fields.ByName("time")))
+	assert.False(t, got.Has(fields.ByName("blob")))
+	assert.False(t, got.Has(fields.ByName("count")))
+	assert.True(t, got.Has(fields.ByName("plain")), "a field without the annotation stays")
+	assert.True(t, msg.Has(fields.ByName("blob")), "the original message is unchanged")
 }
 
 func Test_maskString(t *testing.T) {

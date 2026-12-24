@@ -51,7 +51,10 @@ var (
 	maskedString = "***REDACTED***"
 )
 
-// RedactMessage returns a cloned message where annotated string fields are redacted.
+// structFullName names google.protobuf.Struct, whose values a sensitive annotation masks.
+const structFullName protoreflect.FullName = "google.protobuf.Struct"
+
+// RedactMessage returns a cloned message where annotated fields are redacted.
 func RedactMessage(msg proto.Message) proto.Message { //nolint:ireturn
 	if msg == nil {
 		return nil
@@ -144,25 +147,42 @@ func getPlan(md protoreflect.MessageDescriptor) *messagePlan {
 	return plan
 }
 
+// applySensitive redacts one annotated field: strings by their redact type, a Struct's values with the mask, and
+// any other field by clearing it, so an annotation never leaves a value in the log.
 func applySensitive(m protoreflect.Message, fd protoreflect.FieldDescriptor, value protoreflect.Value, rt extensionsv1.RedactType) {
 	switch {
-	case fd.IsList():
-		if fd.Kind() == protoreflect.StringKind {
-			list := m.Get(fd).List()
-			for i := range list.Len() {
-				list.Set(i, protoreflect.ValueOfString(RedactString(list.Get(i).String(), rt)))
-			}
+	case fd.IsList() && fd.Kind() == protoreflect.StringKind:
+		list := m.Get(fd).List()
+		for i := range list.Len() {
+			list.Set(i, protoreflect.ValueOfString(RedactString(list.Get(i).String(), rt)))
 		}
-	case fd.IsMap():
-		if fd.MapValue().Kind() == protoreflect.StringKind {
-			mv := m.Get(fd).Map()
-			mv.Range(func(k protoreflect.MapKey, v protoreflect.Value) bool {
-				mv.Set(k, protoreflect.ValueOfString(RedactString(v.String(), rt)))
-				return true
-			})
-		}
-	case fd.Kind() == protoreflect.StringKind:
+	case fd.IsMap() && fd.MapValue().Kind() == protoreflect.StringKind:
+		mv := m.Get(fd).Map()
+		mv.Range(func(k protoreflect.MapKey, v protoreflect.Value) bool {
+			mv.Set(k, protoreflect.ValueOfString(RedactString(v.String(), rt)))
+			return true
+		})
+	case !fd.IsList() && !fd.IsMap() && fd.Kind() == protoreflect.StringKind:
 		m.Set(fd, protoreflect.ValueOfString(RedactString(value.String(), rt)))
+	case !fd.IsList() && !fd.IsMap() && fd.Kind() == protoreflect.MessageKind && fd.Message().FullName() == structFullName:
+		maskStructValues(value.Message())
+	default:
+		m.Clear(fd)
+	}
+}
+
+// maskStructValues replaces every value of a google.protobuf.Struct with the mask and keeps its keys.
+func maskStructValues(s protoreflect.Message) {
+	fields := s.Mutable(s.Descriptor().Fields().ByName("fields")).Map()
+	keys := make([]protoreflect.MapKey, 0, fields.Len())
+	fields.Range(func(k protoreflect.MapKey, _ protoreflect.Value) bool {
+		keys = append(keys, k)
+		return true
+	})
+	for _, k := range keys {
+		masked := fields.NewValue()
+		masked.Message().Set(masked.Message().Descriptor().Fields().ByName("string_value"), protoreflect.ValueOfString(maskedString))
+		fields.Set(k, masked)
 	}
 }
 

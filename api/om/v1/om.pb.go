@@ -10127,11 +10127,11 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\v_cluster_idB\r\n" +
 	"\v_project_id\"C\n" +
 	"\x13GetSettingsResponse\x12,\n" +
-	"\bsettings\x18\x01 \x03(\v2\x10.om.v1.OmSettingR\bsettings\"\xae\x01\n" +
+	"\bsettings\x18\x01 \x03(\v2\x10.om.v1.OmSettingR\bsettings\"\xb4\x01\n" +
 	"\x15UpdateSettingsRequest\x12\"\n" +
 	"\n" +
-	"cluster_id\x18\x01 \x01(\tH\x00R\tclusterId\x88\x01\x01\x12/\n" +
-	"\x06values\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x06values\x12\"\n" +
+	"cluster_id\x18\x01 \x01(\tH\x00R\tclusterId\x88\x01\x01\x125\n" +
+	"\x06values\x18\x02 \x01(\v2\x17.google.protobuf.StructB\x04\x88\xb5\x18\x01R\x06values\x12\"\n" +
 	"\n" +
 	"project_id\x18\x03 \x01(\tH\x01R\tprojectId\x88\x01\x01B\r\n" +
 	"\v_cluster_idB\r\n" +
