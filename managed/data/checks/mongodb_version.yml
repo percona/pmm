@@ -13,9 +13,9 @@ checks:
       # The latest release of each series, from the release notes in RELEASE_NOTES; a series past EOL needs no row.
       LATEST_VERSIONS = {
           "psmdb": {
-              "7.0": 70048,
-              "8.0": 80038,
-              "8.3": 80317,
+              "7.0": 70050,
+              "8.0": 80040,
+              "8.3": 80318,
           },
           "mongodb": {
               "7.0": 70050,
