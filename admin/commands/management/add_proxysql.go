@@ -63,6 +63,9 @@ type AddProxySQLCommand struct {
 	SkipConnectionCheck bool              `help:"Skip connection check"`
 	TLS                 bool              `negatable:"" help:"Use TLS to connect to the database"`
 	TLSSkipVerify       bool              `negatable:"" help:"Skip TLS certificate verification"`
+	TLSCaFile           string            `name:"tls-ca" help:"Path to certificate authority certificate file"`
+	TLSCertFile         string            `name:"tls-cert" help:"Path to client certificate file"`
+	TLSKeyFile          string            `name:"tls-key" help:"Path to client key file"`
 	DisableCollectors   []string          `help:"Comma-separated list of collector names to exclude from exporter"`
 	ExposeExporter      bool              `negatable:"" name:"expose-exporter" help:"Optionally expose the address of the exporter publicly on 0.0.0.0"`
 	ConnectionTimeout   *time.Duration    `placeholder:"DURATION" help:"Connection timeout to use for exporter (e.g. 1s, 1.5s)"`
@@ -105,6 +108,27 @@ func (cmd *AddProxySQLCommand) GetCredentials() error {
 // RunCmd runs the command for AddProxySQLCommand.
 func (cmd *AddProxySQLCommand) RunCmd() (commands.Result, error) {
 	customLabels := commands.ParseKeyValuePair(&cmd.CustomLabels)
+
+	var (
+		err                    error
+		tlsCa, tlsCert, tlsKey string
+	)
+	if cmd.TLS {
+		tlsCa, err = commands.ReadFile(cmd.TLSCaFile)
+		if err != nil {
+			return nil, err
+		}
+
+		tlsCert, err = commands.ReadFile(cmd.TLSCertFile)
+		if err != nil {
+			return nil, err
+		}
+
+		tlsKey, err = commands.ReadFile(cmd.TLSKeyFile)
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	if cmd.PMMAgentID == "" || cmd.NodeID == "" {
 		status, err := agentlocal.GetStatus(agentlocal.DoNotRequestNetworkInfo)
@@ -152,6 +176,9 @@ func (cmd *AddProxySQLCommand) RunCmd() (commands.Result, error) {
 				SkipConnectionCheck: cmd.SkipConnectionCheck,
 				TLS:                 cmd.TLS,
 				TLSSkipVerify:       cmd.TLSSkipVerify,
+				TLSCa:               tlsCa,
+				TLSCert:             tlsCert,
+				TLSKey:              tlsKey,
 				MetricsMode:         cmd.MetricsMode.EnumValue(),
 				DisableCollectors:   commands.ParseDisableCollectors(cmd.DisableCollectors),
 				LogLevel:            cmd.LogLevel.EnumValue(),

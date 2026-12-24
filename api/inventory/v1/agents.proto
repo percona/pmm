@@ -1375,6 +1375,12 @@ message AddProxySQLExporterParams {
   bool tls = 5;
   // Skip TLS certificate and hostname validation.
   bool tls_skip_verify = 6;
+  // Certificate Authority certificate chain.
+  string tls_ca = 15;
+  // Client certificate.
+  string tls_cert = 16 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Client key.
+  string tls_key = 17 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Custom user-assigned labels.
   map<string, string> custom_labels = 7;
   // Skip connection check.
@@ -1412,6 +1418,12 @@ message ChangeProxySQLExporterParams {
   optional bool tls = 7;
   // Skip TLS certificate and hostname validation.
   optional bool tls_skip_verify = 8;
+  // Certificate Authority certificate chain.
+  optional string tls_ca = 15;
+  // Client certificate.
+  optional string tls_cert = 16 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Client key.
+  optional string tls_key = 17 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // List of collector names to disable in this exporter.
   repeated string disable_collectors = 9;
   // Custom password for exporter endpoint /metrics.

@@ -522,7 +522,7 @@ func (c *serviceChange) agentParams(agent *models.Agent) *models.ChangeAgentPara
 	}
 
 	switch c.serviceType {
-	case models.MySQLServiceType:
+	case models.MySQLServiceType, models.ProxySQLServiceType:
 		params.MySQLOptions = &models.ChangeMySQLOptions{
 			TLSCa:          c.mysql.TLSCa,
 			TLSCert:        c.mysql.TLSCert,
@@ -550,7 +550,7 @@ func (c *serviceChange) agentParams(agent *models.Agent) *models.ChangeAgentPara
 			SSLKey:  c.valkey.SSLKey,
 		}
 	default:
-		// ProxySQL, HAProxy and External Agents have no options of their own type.
+		// HAProxy and External Agents have no options of their own type.
 	}
 
 	if isQAN {

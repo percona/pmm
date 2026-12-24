@@ -421,6 +421,9 @@ Use the following flags to change how an agent connects to the database and what
     | `--agent-password` | `proxysql-exporter` | Custom password for the exporter's `/metrics` endpoint. |
     | `--tls` | `proxysql-exporter` | Use TLS to connect to the database. |
     | `--tls-skip-verify` | `proxysql-exporter` | Skip TLS certificate and hostname validation. |
+    | `--tls-ca-file` | `proxysql-exporter` | Path to the TLS CA certificate file. |
+    | `--tls-cert-file` | `proxysql-exporter` | Path to the TLS certificate file. |
+    | `--tls-key-file` | `proxysql-exporter` | Path to the TLS key file. |
     | `--disable-collectors` | `proxysql-exporter` | Comma-separated list of collectors to turn off. |
     | `--expose-exporter` | `proxysql-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `proxysql-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |

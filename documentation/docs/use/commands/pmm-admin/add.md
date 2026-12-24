@@ -38,9 +38,9 @@ Control connection settings, TLS, query collection, metric collectors, and servi
 |------|:-----:|:--:|:-----:|:------:|:-----:|:-------:|
 | `--tls`<br>(enable TLS for connection) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `--tls-skip-verify`<br>(skip certificate verification) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `--tls-ca`<br>(CA certificate path) | ✓ | | | ✓ | | |
-| `--tls-cert`<br>(client certificate path) | ✓ | | | ✓ | | |
-| `--tls-key`<br>(client key path) | ✓ | | | ✓ | | |
+| `--tls-ca`<br>(CA certificate path) | ✓ | | | ✓ | ✓ | |
+| `--tls-cert`<br>(client certificate path) | ✓ | | | ✓ | ✓ | |
+| `--tls-key`<br>(client key path) | ✓ | | | ✓ | ✓ | |
 | `--tls-ca-file`<br>(CA certificate file path) | | ✓ | ✓ | | | ✓ |
 | `--tls-cert-file`<br>(client certificate file path) | | ✓ | ✓ | | | ✓ |
 | `--tls-key-file`<br>(client key file path) | | ✓ | ✓ | | | ✓ |
@@ -576,6 +576,8 @@ pmm-admin add proxysql [NAME] [ADDRESS] [FLAGS]
 
 Connect using `--host`, `--port`, `--username`, and `--password` for the ProxySQL admin interface. Use `--tls` and `--tls-skip-verify` to secure the connection.
 
+To verify ProxySQL with your own CA certificate, pass its path with `--tls-ca` together with `--tls`. To connect with a client certificate, also pass `--tls-cert` and `--tls-key`, which go together. Starting with PMM 3.14.0, PMM Client uses these files. An older PMM Client can't, so PMM refuses them.
+
 Use `--connection-timeout` to set how long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). The default is `2s`. Increase this for remote or high-latency instances.
 
 Use `--disable-collectors` with a comma-separated list to exclude specific collectors from monitoring.
@@ -599,6 +601,19 @@ Use `--disable-collectors` with a comma-separated list to exclude specific colle
       --username=admin \
       --password=admin \
       --tls
+    ```
+
+- Add ProxySQL with TLS and a client certificate:
+
+    ```bash
+    pmm-admin add proxysql \
+      proxysql-prod 192.168.1.50:6032 \
+      --username=admin \
+      --password=admin \
+      --tls \
+      --tls-ca=/path/to/ca.pem \
+      --tls-cert=/path/to/client-cert.pem \
+      --tls-key=/path/to/client-key.pem
     ```
 
 ## Add HAProxy

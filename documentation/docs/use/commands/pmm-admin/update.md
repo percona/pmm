@@ -141,6 +141,16 @@ To make a common change, find it in this list and run its command:
       --tls-ca-file=/etc/ssl/mongodb/ca.pem
     ```
 
+- connect to a ProxySQL service with a client certificate:
+
+    ```bash
+    pmm-admin update proxysql proxysql-prod \
+      --tls \
+      --tls-ca=/etc/ssl/proxysql/ca.pem \
+      --tls-cert=/etc/ssl/proxysql/client-cert.pem \
+      --tls-key=/etc/ssl/proxysql/client-key.pem
+    ```
+
 - collect Query Analytics data from Performance Schema instead of the slow query log:
 
     ```bash

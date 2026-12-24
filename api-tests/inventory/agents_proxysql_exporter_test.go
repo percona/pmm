@@ -616,3 +616,83 @@ func TestProxySQLExporter(t *testing.T) {
 		assert.Equal(t, expectedGetAgent, getAgentRes.Payload.ProxysqlExporter)
 	})
 }
+
+func TestProxySQLExporterTLSFiles(t *testing.T) {
+	t.Parallel()
+
+	genericNodeID := pmmapitests.AddGenericNode(t, pmmapitests.TestString(t, "")).NodeID
+	service := pmmapitests.AddService(t, services.AddServiceBody{
+		Proxysql: &services.AddServiceParamsBodyProxysql{
+			NodeID:      genericNodeID,
+			Address:     pmmapitests.TestString(t, "localhost"),
+			Port:        6032,
+			ServiceName: pmmapitests.TestString(t, "ProxySQL Service for TLS files"),
+		},
+	})
+	serviceID := service.Proxysql.ServiceID
+	// A pmm-agent added through the API never connects, so it reports no version.
+	pmmAgentID := pmmapitests.AddPMMAgent(t, genericNodeID).AgentID
+
+	t.Run("CertificateWithoutKey", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := client.Default.AgentsService.AddAgent(&agents.AddAgentParams{
+			Body: agents.AddAgentBody{
+				ProxysqlExporter: &agents.AddAgentParamsBodyProxysqlExporter{
+					ServiceID:           serviceID,
+					Username:            "username",
+					PMMAgentID:          pmmAgentID,
+					TLS:                 true,
+					TLSCert:             "cert",
+					SkipConnectionCheck: true,
+				},
+			},
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "The TLS client certificate and key must be set together.")
+	})
+
+	t.Run("PMMAgentWithoutVersion", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := client.Default.AgentsService.AddAgent(&agents.AddAgentParams{
+			Body: agents.AddAgentBody{
+				ProxysqlExporter: &agents.AddAgentParamsBodyProxysqlExporter{
+					ServiceID:           serviceID,
+					Username:            "username",
+					PMMAgentID:          pmmAgentID,
+					TLS:                 true,
+					TLSCa:               "ca",
+					SkipConnectionCheck: true,
+				},
+			},
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `pmm agent "%s" has no version info`, pmmAgentID)
+	})
+
+	t.Run("ChangeOnPMMAgentWithoutVersion", func(t *testing.T) {
+		t.Parallel()
+
+		exporter := pmmapitests.AddAgent(t, agents.AddAgentBody{
+			ProxysqlExporter: &agents.AddAgentParamsBodyProxysqlExporter{
+				ServiceID:           serviceID,
+				Username:            "username",
+				PMMAgentID:          pmmAgentID,
+				SkipConnectionCheck: true,
+			},
+		})
+
+		_, err := client.Default.AgentsService.ChangeAgent(&agents.ChangeAgentParams{
+			AgentID: exporter.ProxysqlExporter.AgentID,
+			Body: agents.ChangeAgentBody{
+				ProxysqlExporter: &agents.ChangeAgentParamsBodyProxysqlExporter{
+					TLSCa:               new("ca"),
+					SkipConnectionCheck: new(true),
+				},
+			},
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `pmm agent "%s" has no version info`, pmmAgentID)
+	})
+}

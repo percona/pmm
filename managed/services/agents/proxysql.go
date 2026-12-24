@@ -59,6 +59,20 @@ func proxysqlExporterConfig(node *models.Node, service *models.Service, exporter
 
 	args = collectors.FilterOutCollectors("-collect.", args, exporter.ExporterOptions.DisabledCollectors)
 
+	textFiles := exporter.ProxySQLTLSFiles(pmmAgentVersion)
+	for _, f := range []struct{ name, flag string }{
+		{models.TLSCaFileName, "-mysql.ssl-ca-file="},
+		{models.TLSCertFileName, "-mysql.ssl-cert-file="},
+		{models.TLSKeyFileName, "-mysql.ssl-key-file="},
+	} {
+		if _, ok := textFiles[f.name]; ok {
+			args = append(args, f.flag+textFileRef(tdp, f.name))
+		}
+	}
+	if len(textFiles) != 0 && exporter.TLSSkipVerify {
+		args = append(args, "-mysql.ssl-skip-verify")
+	}
+
 	args = withLogLevel(args, exporter.LogLevel, pmmAgentVersion, true)
 
 	sort.Strings(args)
@@ -68,13 +82,19 @@ func proxysqlExporterConfig(node *models.Node, service *models.Service, exporter
 		TemplateLeftDelim:  tdp.Left,
 		TemplateRightDelim: tdp.Right,
 		Args:               args,
+		TextFiles:          textFiles,
 		Env: []string{
 			"DATA_SOURCE_NAME=" + exporter.DSN(service, models.DSNParams{DialTimeout: exporter.EffectiveDialTimeout(), Database: ""}, nil, pmmAgentVersion),
 			"HTTP_AUTH=pmm:" + exporter.GetAgentPassword(),
 		},
 	}
 	if redactMode != exposeSecrets {
-		res.RedactWords = redactWords(exporter)
+		// The client key reaches the pmm-agent only as a TLS file, so a key that isn't sent isn't redacted either.
+		redacted := *exporter
+		if _, ok := textFiles[models.TLSKeyFileName]; !ok {
+			redacted.MySQLOptions.TLSKey = ""
+		}
+		res.RedactWords = redactWords(&redacted)
 	}
 	return res
 }

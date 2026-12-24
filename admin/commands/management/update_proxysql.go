@@ -15,6 +15,7 @@
 package management
 
 import (
+	"maps"
 	"strings"
 
 	"github.com/percona/pmm/admin/commands"
@@ -49,6 +50,21 @@ func (cmd *UpdateProxySQLCommand) RunCmd() (commands.Result, error) {
 		return nil, err
 	}
 
+	tlsCa, err := cmd.file("tls-ca", cmd.TLSCaFile)
+	if err != nil {
+		return nil, err
+	}
+
+	tlsCert, err := cmd.file("tls-cert", cmd.TLSCertFile)
+	if err != nil {
+		return nil, err
+	}
+
+	tlsKey, err := cmd.file("tls-key", cmd.TLSKeyFile)
+	if err != nil {
+		return nil, err
+	}
+
 	body := &mservice.UpdateServiceParamsBodyProxysql{
 		Address:             host,
 		Port:                port,
@@ -61,6 +77,9 @@ func (cmd *UpdateProxySQLCommand) RunCmd() (commands.Result, error) {
 		AgentPassword:       agentPassword,
 		TLS:                 cmd.boolean("tls", cmd.TLS),
 		TLSSkipVerify:       cmd.boolean("tls-skip-verify", cmd.TLSSkipVerify),
+		TLSCa:               tlsCa,
+		TLSCert:             tlsCert,
+		TLSKey:              tlsKey,
 		MetricsMode:         cmd.metricsMode(cmd.MetricsMode),
 		LogLevel:            cmd.logLevel(cmd.LogLevel),
 		ExposeExporter:      cmd.boolean("expose-exporter", cmd.ExposeExporter),
@@ -85,14 +104,27 @@ func (cmd *UpdateProxySQLCommand) RunCmd() (commands.Result, error) {
 		return nil, err
 	}
 
-	return cmd.runUpdate(target, mservice.UpdateServiceBody{Proxysql: body}, "ProxySQL", proxysqlSettings, credentialSecretFlags)
+	secretFlags := map[string][]string{
+		"--tls-ca":   {"tls-ca"},
+		"--tls-cert": {"tls-cert"},
+		"--tls-key":  {"tls-key"},
+	}
+	maps.Copy(secretFlags, credentialSecretFlags)
+
+	return cmd.runUpdate(target, mservice.UpdateServiceBody{Proxysql: body}, "ProxySQL", proxysqlSettings, secretFlags)
 }
 
 func proxysqlSettings(svc *mservice.UpdateServiceOKBodyAfter) []setting {
 	exporter := agentOfType(svc, "proxysql_exporter")
 
+	var tlsKeySet bool
+	if exporter.MysqlOptions != nil {
+		tlsKeySet = exporter.MysqlOptions.IsTLSKeySet
+	}
+
 	return append(
 		databaseServiceSettings(svc, exporter),
+		setting{Flag: "--tls-key", Value: secretSettingValue(tlsKeySet)},
 		setting{Flag: "--disable-collectors", Value: strings.Join(exporter.DisabledCollectors, ",")},
 	)
 }

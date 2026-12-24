@@ -1226,6 +1226,11 @@ func (as *AgentsService) AddProxySQLExporter(ctx context.Context, p *inventoryv1
 		CustomLabels:  p.CustomLabels,
 		TLS:           p.Tls,
 		TLSSkipVerify: p.TlsSkipVerify,
+		MySQLOptions: models.MySQLOptions{
+			TLSCa:   p.TlsCa,
+			TLSCert: p.TlsCert,
+			TLSKey:  p.TlsKey,
+		},
 		ExporterOptions: models.ExporterOptions{
 			PushMetrics:        p.PushMetrics,
 			DisabledCollectors: p.DisableCollectors,
@@ -1272,6 +1277,12 @@ func (as *AgentsService) ChangeProxySQLExporter(
 		CustomLabels:        convertCustomLabels(p.CustomLabels),
 		LogLevel:            convertLogLevel(p.LogLevel),
 		SkipConnectionCheck: p.GetSkipConnectionCheck(),
+	}
+
+	params.MySQLOptions = &models.ChangeMySQLOptions{
+		TLSCa:   p.TlsCa,
+		TLSCert: p.TlsCert,
+		TLSKey:  p.TlsKey,
 	}
 
 	// Set ExporterOptions
@@ -2174,11 +2185,10 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
-// lockForCredentialsChange takes the locks that a change of the agent's credentials needs before its row: a credentials
-// change can reach the RTA agents of its Service, so their lock comes first, then the Service row, in the order that
-// starting a session, and updating and removing the Service take them.
-func lockForCredentialsChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
-	if params.Username == nil && params.Password == nil {
+// lockForConnectionChange takes the RTA agents' lock, then the Service row, before a change of the agent's connection
+// settings reads its row, in the order that starting a session, and updating and removing the Service take them.
+func lockForConnectionChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
+	if !params.AffectsConnection() {
 		return nil
 	}
 
@@ -2245,7 +2255,7 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	var agent inventoryv1.Agent
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		err := lockForCredentialsChange(tx.Querier, agentID, params)
+		err := lockForConnectionChange(tx.Querier, agentID, params)
 		if err != nil {
 			return err
 		}

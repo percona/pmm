@@ -17,12 +17,14 @@ package inventory
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -30,6 +32,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/api/common"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
@@ -2312,4 +2315,111 @@ func TestChangeAgentRTACredentials(t *testing.T) {
 		assert.Equal(t, "rta", rta.Username.Reveal())
 		assert.Equal(t, "rta-password", rta.Password.Reveal())
 	})
+}
+
+func TestProxySQLExporterTLSFiles(t *testing.T) {
+	ss, as, _, teardown, ctx, _ := setup(t)
+	t.Cleanup(func() { teardown(t) })
+
+	as.r.(*mockAgentsRegistry).On("IsConnected", "00000000-0000-4000-8000-000000000005").Return(true)
+	pmmAgent, err := as.AddPMMAgent(ctx, &inventoryv1.AddPMMAgentParams{RunsOnNodeId: models.PMMServerNodeID})
+	require.NoError(t, err)
+	pmmAgentID := pmmAgent.GetPmmAgent().AgentId
+	row, err := models.FindAgentByID(as.db.Querier, pmmAgentID)
+	require.NoError(t, err)
+	row.Version = new("3.14.0")
+	require.NoError(t, as.db.Update(row))
+
+	service, err := ss.AddProxySQL(ctx, &models.AddDBMSServiceParams{
+		ServiceName: "proxysql-tls",
+		NodeID:      models.PMMServerNodeID,
+		Address:     new("127.0.0.1"),
+		Port:        new(uint16(6032)),
+	})
+	require.NoError(t, err)
+
+	as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once()
+	added, err := as.AddProxySQLExporter(ctx, &inventoryv1.AddProxySQLExporterParams{
+		PmmAgentId:          pmmAgentID,
+		ServiceId:           service.ServiceId,
+		Username:            "admin",
+		Tls:                 true,
+		TlsCa:               "ca",
+		TlsCert:             "cert",
+		TlsKey:              "key",
+		SkipConnectionCheck: true,
+	})
+	require.NoError(t, err)
+	agentID := added.GetProxysqlExporter().AgentId
+
+	exporter, err := models.FindAgentByID(as.db.Querier, agentID)
+	require.NoError(t, err)
+	assert.Equal(t, models.MySQLOptions{TLSCa: "ca", TLSCert: "cert", TLSKey: "key"}, exporter.MySQLOptions)
+
+	as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, pmmAgentID).Once()
+	_, err = as.ChangeProxySQLExporter(ctx, agentID, &inventoryv1.ChangeProxySQLExporterParams{
+		TlsCa:               new("other ca"),
+		SkipConnectionCheck: new(true),
+	})
+	require.NoError(t, err)
+
+	exporter, err = models.FindAgentByID(as.db.Querier, agentID)
+	require.NoError(t, err)
+	assert.Equal(t, models.MySQLOptions{TLSCa: "other ca", TLSCert: "cert", TLSKey: "key"}, exporter.MySQLOptions)
+}
+
+// sqlmockRow returns a row of the table's columns with the given values and NULL in the others.
+func sqlmockRow(columns []string, values map[string]driver.Value) []driver.Value {
+	row := make([]driver.Value, len(columns))
+	for i, column := range columns {
+		row[i] = values[column]
+	}
+	return row
+}
+
+// A Management service update locks the Service row before it reads the exporter, so a change of connection settings
+// takes that lock too, or each write could restore what the other replaced.
+func TestLockForConnectionChange(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		params *models.ChangeAgentParams
+		locks  bool
+	}{
+		"credentials":   {&models.ChangeAgentParams{Password: new("password")}, true},
+		"TLS files":     {&models.ChangeAgentParams{MySQLOptions: &models.ChangeMySQLOptions{TLSCert: new("cert"), TLSKey: new("key")}}, true},
+		"custom labels": {&models.ChangeAgentParams{CustomLabels: &map[string]string{"env": "prod"}}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			sqlDB, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				mock.ExpectClose()
+				assert.NoError(t, sqlDB.Close())
+			})
+
+			if tc.locks {
+				now := time.Now()
+				mock.ExpectQuery(`SELECT .+ FROM "agents" WHERE .+ LIMIT 1`).WithArgs("agent-id").WillReturnRows(
+					sqlmock.NewRows(models.AgentTable.Columns()).AddRow(sqlmockRow(models.AgentTable.Columns(), map[string]driver.Value{
+						"agent_id": "agent-id", "agent_type": string(models.ProxySQLExporterType), "service_id": "service-id",
+						"created_at": now, "updated_at": now, "disabled": false, "status": "", "is_connected": false, "tls": true,
+						"tls_skip_verify": false,
+					})...))
+				mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WillReturnResult(sqlmock.NewResult(0, 0))
+				mock.ExpectQuery(`SELECT .+ FROM "services" WHERE service_id = \$1 FOR UPDATE`).WithArgs("service-id").WillReturnRows(
+					sqlmock.NewRows(models.ServiceTable.Columns()).AddRow(sqlmockRow(models.ServiceTable.Columns(), map[string]driver.Value{
+						"service_id": "service-id", "service_type": string(models.ProxySQLServiceType), "service_name": "proxysql",
+						"database_name": "", "node_id": "node-id", "environment": "", "cluster": "", "replication_set": "",
+						"external_group": "", "created_at": now, "updated_at": now,
+					})...))
+			}
+
+			q := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)).Querier
+			require.NoError(t, lockForConnectionChange(q, "agent-id", tc.params))
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 }

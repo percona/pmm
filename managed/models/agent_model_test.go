@@ -31,6 +31,7 @@ import (
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
+	"github.com/percona/pmm/version"
 )
 
 func TestAgent(t *testing.T) {
@@ -316,6 +317,26 @@ func TestAgent(t *testing.T) {
 			}
 			require.Equal(t, expectedFiles, agent.Files())
 		})
+
+		t.Run("ProxySQLTLSFiles", func(t *testing.T) {
+			agent.AgentType = models.ProxySQLExporterType
+			params := models.DSNParams{DialTimeout: time.Second, Database: "database"}
+			current, older := version.MustParse("3.14.0"), version.MustParse("3.12.0")
+
+			require.Equal(t, map[string]string{"tlsCa": "ca", "tlsCert": "cert", "tlsKey": "key"}, agent.Files())
+			require.Equal(t, "username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:12345)/database?timeout=1s&tls=custom", agent.DSN(service, params, nil, current))
+			// An older pmm-agent can't take the files.
+			require.Equal(t, "username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:12345)/database?timeout=1s&tls=true", agent.DSN(service, params, nil, older))
+
+			agent.TLSSkipVerify = true
+			t.Cleanup(func() { agent.TLSSkipVerify = false })
+			require.Equal(t, "username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:12345)/database?timeout=1s&tls=custom", agent.DSN(service, params, nil, current))
+			require.Equal(t, "username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:12345)/database?timeout=1s&tls=skip-verify", agent.DSN(service, params, nil, older))
+
+			agent.TLS = false
+			t.Cleanup(func() { agent.TLS = true })
+			require.Equal(t, "username:s3cur3 p@$$w0r4.@tcp(1.2.3.4:12345)/database?timeout=1s", agent.DSN(service, params, nil, current))
+		})
 	})
 
 	t.Run("DSN ssl-skip-verify", func(t *testing.T) {
@@ -514,6 +535,26 @@ func TestValkey(t *testing.T) {
 				t.Parallel()
 
 				agent := models.Agent{AgentType: models.ValkeyExporterType, ValkeyOptions: options}
+
+				require.Equal(t, &models.DelimiterPair{Left: "[[", Right: "]]"}, agent.TemplateDelimiters(service))
+			})
+		}
+	})
+
+	t.Run("TemplateDelimiters avoid ProxySQL TLS files", func(t *testing.T) {
+		t.Parallel()
+
+		service := &models.Service{ServiceType: models.ProxySQLServiceType, Address: new("1.2.3.4")}
+
+		for name, options := range map[string]models.MySQLOptions{
+			"ca":   {TLSCa: "aa {{ bb"},
+			"cert": {TLSCert: "aa {{ bb"},
+			"key":  {TLSKey: "aa {{ bb"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
+				agent := models.Agent{AgentType: models.ProxySQLExporterType, MySQLOptions: options}
 
 				require.Equal(t, &models.DelimiterPair{Left: "[[", Right: "]]"}, agent.TemplateDelimiters(service))
 			})

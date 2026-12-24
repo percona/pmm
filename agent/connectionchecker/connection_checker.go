@@ -90,7 +90,7 @@ func (cc *ConnectionChecker) Check(ctx context.Context, msg *agentv1.CheckConnec
 			id,
 		)
 	case inventoryv1.ServiceType_SERVICE_TYPE_PROXYSQL_SERVICE:
-		return cc.checkProxySQLConnection(ctx, msg.Dsn)
+		return cc.checkProxySQLConnection(ctx, msg.Dsn, msg.TextFiles, msg.TlsSkipVerify)
 	case inventoryv1.ServiceType_SERVICE_TYPE_EXTERNAL_SERVICE, inventoryv1.ServiceType_SERVICE_TYPE_HAPROXY_SERVICE:
 		return cc.checkExternalConnection(ctx, msg.Dsn, msg.TlsSkipVerify)
 	default:
@@ -298,10 +298,15 @@ func (cc *ConnectionChecker) checkValkeyConnection(
 	return &res
 }
 
-func (cc *ConnectionChecker) checkProxySQLConnection(ctx context.Context, dsn string) *agentv1.CheckConnectionResponse {
+func (cc *ConnectionChecker) checkProxySQLConnection(
+	ctx context.Context,
+	dsn string,
+	files *agentv1.TextFiles,
+	tlsSkipVerify bool,
+) *agentv1.CheckConnectionResponse {
 	var res agentv1.CheckConnectionResponse
 
-	cfg, err := mysql.ParseDSN(dsn)
+	cfg, err := tlshelpers.ParseProxySQLDSN(dsn, files.GetFiles(), tlsSkipVerify)
 	if err != nil {
 		res.Error = err.Error()
 		return &res
