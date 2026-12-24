@@ -34,6 +34,9 @@ var (
 	// every collector we may have to disable explicitly. In pmm-agent 2.x, which ships 1.4.0, flags
 	// such as "--no-collector.watchdog" do not exist and would make the exporter exit.
 	NodeExporterV1_8 FeatureVersion = MustParse("3.0.0-0")
+	// NodeExporterV1_13 is the first pmm-agent shipping node_exporter 1.13, which enables bcachefs, dmmultipath
+	// and kernel_hung on its own. Older builds do not know "--no-collector." flags for them and would exit.
+	NodeExporterV1_13 FeatureVersion = MustParse("3.13.0-0")
 )
 
 // IsFeatureSupported checks if the feature is supported by the version.
