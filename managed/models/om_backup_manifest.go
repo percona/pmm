@@ -1,0 +1,66 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package models
+
+import (
+	"time"
+
+	"gopkg.in/reform.v1"
+)
+
+//go:generate go tool reform
+
+// OmBackupNamespacesSource says where a manifest's list of namespaces comes from.
+type OmBackupNamespacesSource string
+
+// Namespace sources: the backup's own files, or the cluster when those could not be read.
+const (
+	OmBackupNamespacesArchive = OmBackupNamespacesSource("archive")
+	OmBackupNamespacesLive    = OmBackupNamespacesSource("live")
+)
+
+// OmBackupManifest is the namespaces a backup holds, with their options and indexes as the cluster had them.
+//
+//reform:om_backup_manifests
+type OmBackupManifest struct {
+	BackupID         string                   `reform:"backup_id,pk"`
+	NamespacesSource OmBackupNamespacesSource `reform:"namespaces_source"`
+	Manifest         []byte                   `reform:"manifest"`
+	NamespaceCount   int32                    `reform:"namespace_count"`
+	IndexCount       int32                    `reform:"index_count"`
+	Truncated        bool                     `reform:"truncated"`
+	CapturedAt       time.Time                `reform:"captured_at"`
+}
+
+// BeforeInsert implements reform.BeforeInserter.
+func (m *OmBackupManifest) BeforeInsert() error {
+	if m.CapturedAt.IsZero() {
+		m.CapturedAt = Now()
+	}
+	return nil
+}
+
+// AfterFind implements reform.AfterFinder.
+func (m *OmBackupManifest) AfterFind() error {
+	m.CapturedAt = m.CapturedAt.UTC()
+	return nil
+}
+
+// check interfaces.
+var (
+	_ reform.BeforeInserter = (*OmBackupManifest)(nil)
+	_ reform.AfterFinder    = (*OmBackupManifest)(nil)
+)
