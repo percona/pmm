@@ -14,6 +14,8 @@ export const Messages = {
     emptyHint:
       'Runs appear here once an agent sends OpenTelemetry traces to PMM. Try a longer time range.',
     noMatch: 'No runs match these filters.',
+    untraced: (agents: string[]) =>
+      `${agents.join(', ')} ${agents.length === 1 ? 'sends' : 'send'} Claude Code metrics but no traces, so ${agents.length === 1 ? 'its runs do' : 'their runs do'} not show here. Set CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1 and OTEL_TRACES_EXPORTER=otlp where the agent starts.`,
     limited: (n: number) =>
       `Only the latest ${n} runs are shown: pick a shorter time range to see all of them`,
     loadError: 'Could not load agent runs',

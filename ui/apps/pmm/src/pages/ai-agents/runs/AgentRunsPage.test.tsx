@@ -13,11 +13,15 @@ import { Messages } from './AgentRuns.messages';
 import { AgentRunsPage } from './AgentRunsPage';
 import { CLAUDE_TRACE, runSummary, SUPPORT_TRACE } from './runs.fixtures';
 
-const { listAgentRuns } = vi.hoisted(() => ({ listAgentRuns: vi.fn() }));
+const { listAgentRuns, listUntracedAgents } = vi.hoisted(() => ({
+  listAgentRuns: vi.fn(),
+  listUntracedAgents: vi.fn(),
+}));
 
 vi.mock('api/agentRuns', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   listAgentRuns,
+  listUntracedAgents,
 }));
 
 const RUNS = [
@@ -63,6 +67,7 @@ describe('AgentRunsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listAgentRuns.mockResolvedValue(RUNS);
+    listUntracedAgents.mockResolvedValue([]);
   });
 
   it('shows who each run was for: the end user, or the developer of a coding agent', async () => {
@@ -171,6 +176,26 @@ describe('AgentRunsPage', () => {
     expect(await screen.findByTestId('runs-empty')).toHaveTextContent(
       Messages.list.empty
     );
+  });
+
+  it('names the agents that send Claude Code metrics but no traces, and the settings that turn traces on', async () => {
+    listAgentRuns.mockResolvedValue([]);
+    listUntracedAgents.mockResolvedValue(['pmm-factory']);
+    renderPage();
+
+    const notice = await screen.findByTestId('runs-untraced');
+    expect(notice).toHaveTextContent(
+      'pmm-factory sends Claude Code metrics but no traces'
+    );
+    expect(notice).toHaveTextContent('CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1');
+    expect(notice).toHaveTextContent('OTEL_TRACES_EXPORTER=otlp');
+  });
+
+  it('says nothing about traces when every agent sends them', async () => {
+    renderPage();
+
+    await screen.findByTestId(`run-acting-for-${SUPPORT_TRACE}`);
+    expect(screen.queryByTestId('runs-untraced')).not.toBeInTheDocument();
   });
 
   it('shows a query error', async () => {

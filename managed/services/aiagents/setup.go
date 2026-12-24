@@ -69,12 +69,14 @@ func guide(p guideParams) *Setup {
 			"ANTHROPIC_DEFAULT_HAIKU_MODEL": p.model, "ANTHROPIC_DEFAULT_SONNET_MODEL": p.model,
 			"ANTHROPIC_DEFAULT_OPUS_MODEL": p.model, "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
 			"OTEL_METRICS_EXPORTER": "otlp", "OTEL_LOGS_EXPORTER": "otlp",
+			// Claude Code sends no traces without both, and the Runs page builds a run only from traces.
+			"CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": "1", "OTEL_TRACES_EXPORTER": "otlp",
 		} {
 			env[k] = v
 		}
 		how = "Claude Code reads these at start: put them in the `env` block of `.claude/settings.json` (or the shell " +
-			"that starts it). It then sends its model calls through PMM's gateway and its usage metrics and events to " +
-			"PMM; prompts stay out unless OTEL_LOG_USER_PROMPTS=1."
+			"that starts it). It then sends its model calls through PMM's gateway, and its usage metrics, events and " +
+			"traces (one per run, for PMM's Runs page) to PMM; prompts stay out unless OTEL_LOG_USER_PROMPTS=1."
 		keyVar = "ANTHROPIC_AUTH_TOKEN"
 	} else {
 		env["OPENAI_BASE_URL"] = p.gatewayURL + "/v1"

@@ -1,5 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { getRunSpans, isTraceId, listAgentRuns } from 'api/agentRuns';
+import {
+  getRunSpans,
+  isTraceId,
+  listAgentRuns,
+  listUntracedAgents,
+} from 'api/agentRuns';
 
 export const AGENT_RUNS_REFETCH_INTERVAL = 30_000;
 export const RUNS_LIMIT = 1000;
@@ -24,6 +29,19 @@ export const useAgentRuns = (range: string) =>
     },
     refetchInterval: AGENT_RUNS_REFETCH_INTERVAL,
     placeholderData: keepPreviousData,
+  });
+
+export const useUntracedAgents = (range: string) =>
+  useQuery({
+    queryKey: ['agentRuns:untraced', range],
+    queryFn: () => {
+      const to = Date.now();
+      return listUntracedAgents(
+        to - (RUN_RANGES[range] ?? RUN_RANGES['24h']),
+        to
+      );
+    },
+    refetchInterval: AGENT_RUNS_REFETCH_INTERVAL,
   });
 
 export const useAgentRunSpans = (traceId: string | undefined) =>

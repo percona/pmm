@@ -14,7 +14,12 @@ import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import { AiPage } from '../shared/AiPage';
 import { format, isToday } from 'date-fns';
-import { RUN_RANGES, RUNS_LIMIT, useAgentRuns } from 'hooks/api/useAgentRuns';
+import {
+  RUN_RANGES,
+  RUNS_LIMIT,
+  useAgentRuns,
+  useUntracedAgents,
+} from 'hooks/api/useAgentRuns';
 import { AI_DASHBOARD_UIDS, agentRunUrl, aiDashboardUrl } from 'lib/constants';
 import { type FC, type KeyboardEvent, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -57,6 +62,7 @@ export const AgentRunsPage: FC = () => {
   const onlyProblems = params.get('problems') === '1';
   const [shown, setShown] = useState(PAGE_SIZE);
   const { data: runs = [], isLoading, isFetching, error } = useAgentRuns(range);
+  const { data: untraced = [] } = useUntracedAgents(range);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -246,6 +252,12 @@ export const AgentRunsPage: FC = () => {
             testId="runs-kpi-problems"
           />
         </KpiRow>
+
+        {untraced.length > 0 && (
+          <Alert severity="info" data-testid="runs-untraced">
+            {Messages.list.untraced(untraced)}
+          </Alert>
+        )}
 
         {error && (
           <Alert severity="error" data-testid="runs-error">

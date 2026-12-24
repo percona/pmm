@@ -124,6 +124,8 @@ func TestGuide(t *testing.T) {
 	assert.Equal(t, "https://pmm.example/llm", s.Env["ANTHROPIC_BASE_URL"])
 	assert.Equal(t, "team=pmm,repo=percona/pmm", s.Env["OTEL_RESOURCE_ATTRIBUTES"])
 	assert.Equal(t, "Authorization=Bearer glsa_1", s.Env["OTEL_EXPORTER_OTLP_HEADERS"])
+	assert.Equal(t, "1", s.Env["CLAUDE_CODE_ENHANCED_TELEMETRY_BETA"])
+	assert.Equal(t, "otlp", s.Env["OTEL_TRACES_EXPORTER"])
 	assert.Contains(t, s.Prompt, "CREATE ROLE agent_team_claude")
 	assert.Equal(t, "https://pmm.example/graph/d/claude-code-usage?var-service=team-claude", s.Dashboard)
 	assert.Contains(t, s.Prompt, "in the Coding agents dashboard")

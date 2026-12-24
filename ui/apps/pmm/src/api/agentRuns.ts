@@ -170,6 +170,19 @@ GROUP BY TraceId
 ORDER BY start_ms DESC
 LIMIT ${Math.floor(limit)}`;
 
+/** Agents that send Claude Code metrics in the range but no trace at all, so they have no runs to list. */
+export const untracedAgentsSql = (fromMs: number, toMs: number) => `
+SELECT DISTINCT ServiceName AS service
+FROM otel.otel_metrics_sum
+WHERE TimeUnix >= ${msTime(fromMs)} AND TimeUnix <= ${msTime(toMs)}
+  AND startsWith(MetricName, 'claude_code.')
+  AND ServiceName NOT IN (
+    SELECT DISTINCT ServiceName FROM otel.otel_traces
+    WHERE Timestamp >= ${msTime(fromMs)} AND Timestamp <= ${msTime(toMs)}
+  )
+ORDER BY service
+LIMIT 50`;
+
 export const runSpansSql = (traceId: string) => {
   if (!isTraceId(traceId)) {
     throw new Error(`Not a trace ID: ${traceId}`);
@@ -352,6 +365,14 @@ export const listAgentRuns = async (
   limit?: number
 ): Promise<AgentRunSummary[]> =>
   (await queryOtel(listRunsSql(fromMs, toMs, limit))).map(toRunSummary);
+
+export const listUntracedAgents = async (
+  fromMs: number,
+  toMs: number
+): Promise<string[]> =>
+  (await queryOtel(untracedAgentsSql(fromMs, toMs)))
+    .map((row) => str(row.service))
+    .filter(Boolean);
 
 export const getRunSpans = async (traceId: string): Promise<RunSpan[]> =>
   (await queryOtel(runSpansSql(traceId))).map(toRunSpan);
