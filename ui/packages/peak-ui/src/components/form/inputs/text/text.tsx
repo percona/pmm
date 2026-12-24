@@ -80,6 +80,7 @@ const TextInput = <T extends FieldValues = FieldValues>({
   const {
     sx: textFieldPropsSx,
     onChange,
+    onBlur,
     slotProps,
     ...restFieldProps
   } = textFieldProps;
@@ -108,6 +109,8 @@ const TextInput = <T extends FieldValues = FieldValues>({
             sx={{ mt: 3, ...textFieldPropsSx }}
             {...restFieldProps}
             onChange={storeValue}
+            // The htmlInput handler below calls the consumer's onBlur, and MUI would call both.
+            onBlur={onBlur ? undefined : field.onBlur}
             slotProps={{
               ...slotProps,
               input: withStoreValue(
@@ -123,19 +126,20 @@ const TextInput = <T extends FieldValues = FieldValues>({
                 onWheel: (e) => {
                   (e.target as HTMLElement).blur();
                 },
+                ...restFieldProps?.inputProps,
                 onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
-                  if (textFieldProps?.onBlur) {
+                  if (onBlur) {
                     const modifiedEvent = {
                       ...event,
                       target: {
                         ...event.target,
-                        value: textFieldProps.onBlur(event),
+                        value: onBlur(event),
                       },
                     };
                     fieldOnChange(modifiedEvent);
                   }
+                  restFieldProps?.inputProps?.onBlur?.(event);
                 },
-                ...restFieldProps?.inputProps,
               }),
             }}
             variant="outlined"

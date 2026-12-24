@@ -4,6 +4,7 @@ import {
   FormProvider,
   useForm,
   useFormContext,
+  useFormState,
   useWatch,
 } from 'react-hook-form';
 import { MenuItem, TextFieldProps } from '@mui/material';
@@ -281,6 +282,67 @@ describe('TextInput', () => {
     expect(storedValue()).toBe('abc');
   });
 
+  it('calls textFieldProps.onBlur once per blur, with the event', () => {
+    const onBlur = vi.fn((e: React.FocusEvent<HTMLInputElement>) =>
+      e.target.value.trim()
+    );
+    render(
+      <Form textFieldProps={{ onBlur: onBlur as TextFieldProps['onBlur'] }} />
+    );
+
+    type('  abc  ');
+    const input = screen.getByTestId('text-input-host');
+    fireEvent.blur(input);
+
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'blur', target: input })
+    );
+    expect(storedValue()).toBe('abc');
+  });
+
+  it('calls textFieldProps.onBlur and inputProps.onBlur once each and stores the transform', () => {
+    const onBlur = vi.fn(() => 'abc');
+    const onInputBlur = vi.fn();
+    render(
+      <Form textFieldProps={{ onBlur, inputProps: { onBlur: onInputBlur } }} />
+    );
+
+    fireEvent.blur(screen.getByTestId('text-input-host'));
+
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(onInputBlur).toHaveBeenCalledTimes(1);
+    expect(storedValue()).toBe('abc');
+  });
+
+  it.each<[string, TextFieldProps | undefined, boolean]>([
+    ['marks the field touched on blur', undefined, true],
+    [
+      'leaves the field untouched on blur when textFieldProps.onBlur is given',
+      { onBlur: () => 'abc' },
+      false,
+    ],
+  ])('%s', (_, textFieldProps, touched) => {
+    const Probe = () => {
+      const { touchedFields } = useFormState();
+      return (
+        <>
+          <TextInput name="host" textFieldProps={textFieldProps} />
+          <span data-testid="touched">{String(!!touchedFields.host)}</span>
+        </>
+      );
+    };
+    render(
+      <Form>
+        <Probe />
+      </Form>
+    );
+
+    fireEvent.blur(screen.getByTestId('text-input-host'));
+
+    expect(screen.getByTestId('touched')).toHaveTextContent(String(touched));
+  });
+
   it('keeps the wheel guard and default test id next to inputProps', () => {
     render(
       <Form textFieldProps={{ type: 'number', inputProps: { min: 1 } }} />
@@ -356,6 +418,18 @@ describe('TextInput', () => {
       type('  abc  ');
       fireEvent.blur(screen.getByTestId('text-input-host'));
 
+      expect(storedValue()).toBe('abc');
+    });
+
+    it('calls textFieldProps.onBlur and its own onBlur once per blur', () => {
+      const onBlur = vi.fn(() => 'abc');
+      const onSlotBlur = vi.fn();
+      renderWithSlot({ onBlur: onSlotBlur }, { onBlur });
+
+      fireEvent.blur(screen.getByTestId('text-input-host'));
+
+      expect(onBlur).toHaveBeenCalledTimes(1);
+      expect(onSlotBlur).toHaveBeenCalledTimes(1);
       expect(storedValue()).toBe('abc');
     });
 
