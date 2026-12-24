@@ -74,6 +74,13 @@ case $engine in
     ;;
   kerberos) hub library/alpine "$tag" ;;
   external) echo "$tag" ;;
+  operations-node)
+    case $tag in
+      rocky9) hub rockylinux/rockylinux 9 ;;
+      ubuntu24.04) hub library/ubuntu 24.04 ;;
+      *) echo "No upstream for '$engine:$tag'." >&2; exit 2 ;;
+    esac
+    ;;
   pcsm) hub percona/percona-clustersync-mongodb "$tag" ;;
   psmdb)
     version=${tag%-ol*}
