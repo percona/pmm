@@ -89,8 +89,10 @@ func ReleaseKind() OperationKind {
 		},
 		Steps:       releaseSteps,
 		OnSucceeded: releaseOnSucceeded,
-		CheckSet:    func(*models.OmOperation) CheckSet { return CheckSet{} },
-		Subjects:    func(*models.OmOperation) []CheckSubject { return nil },
+		// Release needs no agent elevation today; a day-2 step that needs root (e.g. PBM removal) re-requires it here
+		// with factAgentElevation and a rule over the members via blockOnElevation, dispatched via a sudo interpreter.
+		CheckSet: func(*models.OmOperation) CheckSet { return CheckSet{} },
+		Subjects: func(*models.OmOperation) []CheckSubject { return nil },
 	}
 }
 

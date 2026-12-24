@@ -7812,6 +7812,224 @@ var _ interface {
 	ErrorName() string
 } = TriggerReleaseResponseValidationError{}
 
+// Validate checks the field values on TriggerElevationFixRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TriggerElevationFixRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TriggerElevationFixRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TriggerElevationFixRequestMultiError, or nil if none found.
+func (m *TriggerElevationFixRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TriggerElevationFixRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := TriggerElevationFixRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return TriggerElevationFixRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// TriggerElevationFixRequestMultiError is an error wrapping multiple
+// validation errors returned by TriggerElevationFixRequest.ValidateAll() if
+// the designated constraints aren't met.
+type TriggerElevationFixRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TriggerElevationFixRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TriggerElevationFixRequestMultiError) AllErrors() []error { return m }
+
+// TriggerElevationFixRequestValidationError is the validation error returned
+// by TriggerElevationFixRequest.Validate if the designated constraints aren't met.
+type TriggerElevationFixRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TriggerElevationFixRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TriggerElevationFixRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TriggerElevationFixRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TriggerElevationFixRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TriggerElevationFixRequestValidationError) ErrorName() string {
+	return "TriggerElevationFixRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TriggerElevationFixRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTriggerElevationFixRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TriggerElevationFixRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TriggerElevationFixRequestValidationError{}
+
+// Validate checks the field values on TriggerElevationFixResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TriggerElevationFixResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TriggerElevationFixResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TriggerElevationFixResponseMultiError, or nil if none found.
+func (m *TriggerElevationFixResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TriggerElevationFixResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return TriggerElevationFixResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// TriggerElevationFixResponseMultiError is an error wrapping multiple
+// validation errors returned by TriggerElevationFixResponse.ValidateAll() if
+// the designated constraints aren't met.
+type TriggerElevationFixResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TriggerElevationFixResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TriggerElevationFixResponseMultiError) AllErrors() []error { return m }
+
+// TriggerElevationFixResponseValidationError is the validation error returned
+// by TriggerElevationFixResponse.Validate if the designated constraints
+// aren't met.
+type TriggerElevationFixResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TriggerElevationFixResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TriggerElevationFixResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TriggerElevationFixResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TriggerElevationFixResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TriggerElevationFixResponseValidationError) ErrorName() string {
+	return "TriggerElevationFixResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TriggerElevationFixResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTriggerElevationFixResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TriggerElevationFixResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TriggerElevationFixResponseValidationError{}
+
 // Validate checks the field values on ConfirmUninstallLivePlanRequest with the
 // rules defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
