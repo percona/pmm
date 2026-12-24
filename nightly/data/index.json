@@ -341593,7 +341593,19 @@
         "duration_s": null
       }
     ],
-    "investigations": [],
+    "investigations": [
+      {
+        "suites": [
+          "Nightly",
+          "Nightly Compatibility"
+        ],
+        "verdict": "test bug",
+        "summary": "All 10 nightly and compatibility lanes: PMM-T1091 and PMM-T1086 still expect the \"Kubernetes (experimental)\" folder, which percona/pmm#6239 replaced with \"Kubernetes\"; reproduced on a VM, and both pass with the registry change in #6664, a draft that waits for percona-helm-charts#1015.",
+        "link": "https://github.com/percona/pmm/pull/6664",
+        "by": "Investigator routine",
+        "at": "2026-12-24T03:34:41Z"
+      }
+    ],
     "claims": [
       {
         "by": "Investigator routine",
@@ -341614,20 +341626,6 @@
         "at": "2026-12-24T03:21:28Z",
         "suites": [
           "Integrations"
-        ]
-      },
-      {
-        "by": "Investigator routine",
-        "at": "2026-12-24T03:21:28Z",
-        "suites": [
-          "Nightly"
-        ]
-      },
-      {
-        "by": "Investigator routine",
-        "at": "2026-12-24T03:21:28Z",
-        "suites": [
-          "Nightly Compatibility"
         ]
       }
     ]
