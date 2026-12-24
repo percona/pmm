@@ -145,6 +145,8 @@ export const azureDatabases = [
 ] as const;
 
 export const auroraInstanceId = 'pmm-qa-aurora3-mysql-instance-1';
+export const auroraClusterId = 'pmm-qa-aurora3-mysql';
+export const auroraRegion = 'us-east-2';
 
 export const auroraMysql = {
   rds: {
@@ -164,7 +166,7 @@ export const auroraMysql = {
     port: '42001',
     qan_mysql_perfschema: true,
     rds_exporter: true,
-    region: 'us-east-2',
+    region: auroraRegion,
     replication_set: 'rds_mysql_repl',
     service_name: auroraInstanceId,
     tls_skip_verify: true,
@@ -187,6 +189,33 @@ export const auroraPostgresqlInstances = (
   tls: version === '16',
   username: process.env[`PMM_QA_RDS_AURORA_PGSQL${version}_USER`] ?? '',
 }));
+
+export const auroraPostgresqlInstanceId = 'pmm-qa-rds-aurora-15-instance-1';
+
+export const auroraPostgresql: AddRemoteInstance = {
+  rds: {
+    add_node: { node_name: auroraPostgresqlInstanceId, node_type: 'NODE_TYPE_REMOTE_NODE' },
+    address: process.env.PMM_QA_RDS_AURORA_PGSQL15_HOST ?? '',
+    aws_access_key: awsCredentials.accessKey,
+    aws_secret_key: awsCredentials.secretKey,
+    az: 'us-east-2b',
+    cluster: 'postgres15aws_aurora',
+    disable_basic_metrics: false,
+    disable_enhanced_metrics: false,
+    engine: 'DISCOVER_RDS_ENGINE_POSTGRESQL',
+    instance_id: auroraPostgresqlInstanceId,
+    isRDS: true,
+    password: process.env.PMM_QA_RDS_AURORA_PGSQL15_PASSWORD ?? '',
+    pmm_agent_id: 'pmm-server',
+    port: '5432',
+    qan_postgresql_pgstatements: true,
+    rds_exporter: true,
+    region: auroraRegion,
+    service_name: auroraPostgresqlInstanceId,
+    tls_skip_verify: true,
+    username: process.env.PMM_QA_RDS_AURORA_PGSQL15_USER ?? '',
+  },
+};
 
 export const editedLabels = (
   serviceName: string,
