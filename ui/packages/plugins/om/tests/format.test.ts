@@ -18,6 +18,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatAge,
+  formatBytes,
   formatCompactDuration,
   formatRunDuration,
   pluralize,
@@ -96,5 +97,20 @@ describe('pluralize', () => {
 
   it('takes an irregular plural', () => {
     expect(pluralize(3, 'entry', 'entries')).toBe('entries');
+  });
+});
+
+describe('formatBytes', () => {
+  it.each([
+    [0, '0 B'],
+    ['1023', '1023 B'],
+    ['1610612736', '1.50 GiB'],
+    [15 * 1024 * 1024, '15.0 MiB'],
+    [250 * 1024, '250 KiB'],
+    [null, ''],
+    ['', ''],
+    ['many', ''],
+  ])('renders %s as "%s"', (value, text) => {
+    expect(formatBytes(value)).toBe(text);
   });
 });

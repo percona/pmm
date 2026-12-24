@@ -945,6 +945,8 @@ export interface OmOperation {
   error_detail?: string | null;
   /** The host of the member the failed step ran on. */
   error_member_host?: string | null;
+  /** The code of why a failed backup-agent operation failed. */
+  failure_reason?: string | null;
 }
 
 /** One dispatch within an operation, from `GET /v1/om/operations/{id}`. */
@@ -1197,6 +1199,8 @@ export interface OmPbmAgent {
 export interface OmPbmRunningOp {
   type: string;
   status: string;
+  /** The backup the operation takes, restores or deletes. */
+  name?: string;
 }
 
 export interface OmPbmPitr {
@@ -1208,6 +1212,59 @@ export interface OmPbmBackup {
   name: string;
   type: string;
   status: string;
+}
+
+export type OmBackupStatus =
+  | 'BACKUP_STATUS_UNSPECIFIED'
+  | 'BACKUP_STATUS_RUNNING'
+  | 'BACKUP_STATUS_DONE'
+  | 'BACKUP_STATUS_FAILED'
+  | 'BACKUP_STATUS_CANCELLED'
+  | 'BACKUP_STATUS_MISSING';
+
+export type OmBackupOrigin =
+  | 'BACKUP_ORIGIN_UNSPECIFIED'
+  | 'BACKUP_ORIGIN_ON_DEMAND'
+  | 'BACKUP_ORIGIN_FOUND';
+
+/** One backup of a managed cluster, from `GET /v1/om/clusters/{id}/backups`. */
+export interface OmBackup {
+  backup_id: string;
+  cluster_id: string;
+  /** PBM's name of it, its start time in UTC. */
+  name: string;
+  type: string;
+  status: OmBackupStatus;
+  origin: OmBackupOrigin;
+  /** The operation that took it, empty for a found one. */
+  operation_id: string;
+  /** An int64, which the gateway sends as a string. */
+  size_bytes?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  restore_to?: string | null;
+  pbm_version: string;
+  warnings?: string[] | null;
+  last_seen_at?: string | null;
+  missing_since?: string | null;
+  /** The open operation that deletes it, empty when none does. */
+  open_operation_id: string;
+}
+
+export interface OmListBackupsResponse {
+  backups?: OmBackup[] | null;
+  total_items: number;
+  total_pages: number;
+}
+
+/** A checking backup, or the open one, from `POST /v1/om/clusters/{id}:runBackup`. */
+export interface OmRunBackupResponse {
+  operation_id: string;
+}
+
+/** A checking delete, or the open one, from `DELETE /v1/om/backups/{id}`. */
+export interface OmDeleteBackupResponse {
+  operation_id: string;
 }
 
 export interface OmPbmMemberHost {

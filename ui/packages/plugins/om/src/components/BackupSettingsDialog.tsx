@@ -69,6 +69,7 @@ import {
   pbmByClusterId,
   useClusterPbmSummaries,
 } from '../pbmHooks';
+import { BACKUP_OWNER_OPERATIONS } from '../backups';
 import {
   useOmAdminSettings,
   useOmSettings,
@@ -82,7 +83,6 @@ import type {
   OmUpdateBackupStorageRequest,
 } from '../types';
 
-const BACKUP_OWNER_OPERATIONS = 'operations';
 const CLUSTER_SOURCE = 'OM_SETTING_SOURCE_CLUSTER';
 
 /** The icon that opens a managed cluster's backup settings in the row dialog host, for every role. */

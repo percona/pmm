@@ -45,11 +45,15 @@ const scopeQuery = (scope: OmSettingScope): string => {
 /** The Operations settings resolved for a scope, as any role reads them: admin-only values withheld. */
 export function useOmSettings(
   scope: OmSettingScope,
-  { enabled = true }: { enabled?: boolean } = {}
+  {
+    enabled = true,
+    pollMs = false,
+  }: { enabled?: boolean; pollMs?: number | false } = {}
 ) {
   return useQuery<OmSetting[]>({
     queryKey: [SETTINGS_KEY, scope],
     enabled,
+    refetchInterval: pollMs,
     queryFn: async () => {
       const { settings } = await request<OmSettingsResponse>(
         `/settings${scopeQuery(scope)}`
@@ -62,11 +66,12 @@ export function useOmSettings(
 /** The Operations settings resolved for a scope with admin-only values, which only an admin may request. */
 export function useOmAdminSettings(
   scope: OmSettingScope,
-  { enabled }: { enabled: boolean }
+  { enabled, pollMs = false }: { enabled: boolean; pollMs?: number | false }
 ) {
   return useQuery<OmSetting[]>({
     queryKey: [ADMIN_SETTINGS_KEY, scope],
     enabled,
+    refetchInterval: pollMs,
     queryFn: async () => {
       const { settings } = await request<OmSettingsResponse>(
         `/adminSettings${scopeQuery(scope)}`

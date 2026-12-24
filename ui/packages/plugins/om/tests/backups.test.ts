@@ -1,0 +1,417 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { describe, expect, it } from 'vitest';
+import {
+  backupFailure,
+  backupRefusal,
+  backupWarnings,
+  deleteRefusal,
+  isBackupIncomplete,
+  isBackupStalled,
+  openWorkText,
+  storageText,
+  wayOutOf,
+} from '../src/backups';
+import type { OmOperationStep, OmPbmSummary, OmSetting } from '../src/types';
+import {
+  BACKUP_ON,
+  CLUSTER,
+  aBackup,
+  aStep,
+  aSummary,
+  anOperation,
+  setting,
+} from './backupServer';
+
+const gate = (
+  summary: Partial<OmPbmSummary> = {},
+  settings: OmSetting[] | undefined = BACKUP_ON,
+  operations = [] as ReturnType<typeof anOperation>[]
+) => ({
+  summary: aSummary(summary),
+  settings,
+  operations,
+  clusterId: CLUSTER,
+});
+
+const failed = (reason: string, kind = 'backup.run') =>
+  anOperation({ kind, status: 'failed', failure_reason: reason });
+
+describe('backupRefusal', () => {
+  it('refuses nothing on a ready cluster', () => {
+    expect(backupRefusal(gate())).toBe('');
+  });
+
+  it("does not count an arbiter's agent, which never reaches the storage", () => {
+    const agents = [
+      { role: 'P', ok: true, storage_error: false },
+      { role: 'A', ok: false, storage_error: true },
+    ] as OmPbmSummary['agents'];
+    expect(backupRefusal(gate({ agents }))).toBe('');
+  });
+
+  it.each([
+    [
+      'backup is off for this PMM',
+      gate({}, [
+        setting('backup.allowed', false),
+        setting('backup.enabled', true),
+      ]),
+      /switched off/,
+    ],
+    [
+      'the cluster has backup off',
+      gate({}, [setting('backup.allowed', true)]),
+      /not enabled/,
+    ],
+    ["PBM is not PMM's", gate({ backup_owner: '' }), /has not installed PBM/],
+    [
+      'no storage is set',
+      gate({ configure: { state: 'none', operation_id: '' } }),
+      /no backup storage/,
+    ],
+    [
+      'the settings are not applied',
+      gate({ configure: { state: 'pending_apply', operation_id: '' } }),
+      /not applied to PBM yet/,
+    ],
+    [
+      'the settings give no configuration',
+      gate({
+        configure: {
+          state: 'cannot_apply',
+          operation_id: '',
+          detail: 'the bucket is missing',
+        },
+      }),
+      /cannot apply this cluster's backup settings to PBM: the bucket is missing/,
+    ],
+    [
+      'an agent cannot reach the storage',
+      gate({
+        agents: [
+          { role: 'S', ok: false, storage_error: true },
+        ] as unknown as OmPbmSummary['agents'],
+      }),
+      /cannot reach the storage/,
+    ],
+    [
+      'PBM is busy',
+      gate({ running: { type: 'restore', status: 'running' } }),
+      /running a restore/,
+    ],
+    [
+      'another backup operation is open',
+      gate({}, BACKUP_ON, [anOperation({ kind: 'pbm.uninstall' })]),
+      /removing PBM/,
+    ],
+    [
+      'the last backup failed',
+      gate({}, BACKUP_ON, [failed('backup_stalled')]),
+      /Resume or abandon it/,
+    ],
+  ])('refuses when %s', (_when, input, text) => {
+    expect(backupRefusal(input)).toMatch(text);
+  });
+
+  it('leaves the judgement to the server where a read is missing or stale', () => {
+    expect(
+      backupRefusal({
+        summary: undefined,
+        settings: undefined,
+        operations: undefined,
+        clusterId: CLUSTER,
+      })
+    ).toBe('');
+    expect(
+      backupRefusal(
+        gate({ stale: true, running: { type: 'backup', status: 'running' } })
+      )
+    ).toBe('');
+  });
+});
+
+describe('deleteRefusal', () => {
+  it('allows a finished backup, also with backup off for the cluster', () => {
+    expect(
+      deleteRefusal(aBackup(), gate({}, [setting('backup.allowed', true)]))
+    ).toBe('');
+  });
+
+  it.each([
+    ['a running one', { status: 'BACKUP_STATUS_RUNNING' }, /still running/],
+    ['a missing one', { status: 'BACKUP_STATUS_MISSING' }, /does not list/],
+    ['an incremental one', { type: 'incremental' }, /incremental/],
+  ] as const)('refuses %s', (_what, overrides, text) => {
+    expect(deleteRefusal(aBackup(overrides), gate())).toMatch(text);
+  });
+
+  it.each([
+    ["PBM is not PMM's", gate({ backup_owner: '' }), /has not installed PBM/],
+    [
+      'backup is off for this PMM',
+      gate({}, [setting('backup.allowed', false)]),
+      /switched off/,
+    ],
+    [
+      'another backup operation is open',
+      gate({}, BACKUP_ON, [anOperation()]),
+      /backing up this cluster/,
+    ],
+    [
+      'no storage is applied',
+      gate({ configure: { state: 'none', operation_id: '' } }),
+      /no backup storage/,
+    ],
+  ])('refuses any backup when %s', (_when, input, text) => {
+    expect(deleteRefusal(aBackup(), input)).toMatch(text);
+  });
+});
+
+describe('wayOutOf', () => {
+  it.each([
+    ['backup.run', 'backup_failed', 'dismiss'],
+    ['backup.run', 'backup_cancelled', 'dismiss'],
+    ['backup.run', 'start_ambiguous', 'abandon'],
+    ['backup.run', 'namespaces_missing', 'abandon'],
+    ['backup.run', 'backup_missing', 'resume'],
+    ['backup.run', 'backup_stalled', 'resume'],
+    ['backup.run', 'constructor', 'resume'],
+    ['backup.delete', 'backup_record_changed', 'abandon'],
+    ['backup.delete', 'backup_type_changed', 'abandon'],
+    ['backup.delete', 'delete_not_done', 'resume'],
+  ])('of a failed %s with %s is %s', (kind, reason, wayOut) => {
+    expect(wayOutOf(failed(reason, kind))).toBe(wayOut);
+  });
+});
+
+describe('backupFailure', () => {
+  const started = [
+    aStep('backup_preflight', 'succeeded'),
+    aStep('backup_start', 'succeeded'),
+  ];
+  const watching = [...started, aStep('backup_observe', 'failed')];
+
+  it.each([
+    ['backup_stalled', watching],
+    ['backup_missing', watching],
+    ['operation_timed_out', watching],
+    // A resume that never ran its new attempt.
+    [
+      'operation_timed_out',
+      [...watching, aStep('backup_observe', 'planned', 2)],
+    ],
+    ['start_ambiguous', [aStep('backup_start', 'failed')]],
+    ['operation_timed_out', [aStep('backup_start', 'running')]],
+  ] as [string, OmOperationStep[]][])(
+    'never says the backup failed while PBM may run it (%s)',
+    (reason, steps) => {
+      const { severity, text, abandonWarning } = backupFailure(
+        failed(reason),
+        steps
+      );
+      expect(severity).toBe('warning');
+      expect(text).toMatch(/^PMM (stopped watching|could not confirm)/);
+      expect(abandonWarning).toMatch(/PBM may still be running this backup/);
+    }
+  );
+
+  it.each([
+    ['backup_failed', watching, 'The backup did not finish.'],
+    ['backup_cancelled', watching, 'The backup did not finish.'],
+    [
+      'pbm_busy',
+      [aStep('backup_start', 'failed')],
+      'The backup did not start.',
+    ],
+    [
+      'operation_timed_out',
+      [aStep('backup_start', 'failed'), aStep('backup_start', 'planned', 2)],
+      'The backup did not start.',
+    ],
+    [
+      'namespaces_missing',
+      [
+        ...started,
+        aStep('backup_observe', 'succeeded'),
+        aStep('backup_manifest', 'failed'),
+      ],
+      'The backup finished, but it lacks namespaces the cluster had.',
+    ],
+    [
+      'agent_stale',
+      [aStep('backup_preflight', 'failed')],
+      'The backup did not start.',
+    ],
+    [
+      'manifest_unreadable',
+      [
+        ...started,
+        aStep('backup_observe', 'succeeded'),
+        aStep('backup_manifest', 'failed'),
+      ],
+      'The backup finished, but PMM could not check what it holds.',
+    ],
+  ] as [string, OmOperationStep[], string][])(
+    'says what is known of one that ended (%s)',
+    (reason, steps, text) => {
+      expect(backupFailure(failed(reason), steps)).toMatchObject({
+        text,
+        abandonWarning: '',
+      });
+    }
+  );
+
+  it('calls missing namespaces an error, as PMM did check', () => {
+    expect(
+      backupFailure(failed('namespaces_missing'), [
+        aStep('backup_observe', 'succeeded'),
+      ]).severity
+    ).toBe('error');
+  });
+});
+
+describe('backupFailure of a delete', () => {
+  it.each([
+    ['sent', true, [aStep('backup_delete', 'succeeded')]],
+    ['of an unknown outcome', true, [aStep('backup_delete', 'unknown')]],
+    [
+      'sent before a resume that has not sent it again',
+      true,
+      [
+        aStep('backup_delete', 'succeeded'),
+        aStep('backup_delete', 'planned', 2),
+      ],
+    ],
+    ['failed, with nothing deleted', false, [aStep('backup_delete', 'failed')]],
+    ['never sent', false, [aStep('backup_delete_check', 'failed')]],
+  ] as [string, boolean, OmOperationStep[]][])(
+    'tells whether PBM may still delete for one %s',
+    (_what, warns, steps) => {
+      const { abandonWarning } = backupFailure(
+        failed('operation_timed_out', 'backup.delete'),
+        steps
+      );
+      expect(abandonWarning).toBe(
+        warns
+          ? 'PBM may still be deleting this backup; PMM stops following it.'
+          : ''
+      );
+    }
+  );
+});
+
+describe('backupWarnings', () => {
+  it.each([
+    [
+      'stalled',
+      'PBM reports that this backup stopped making progress; PBM may still be running it',
+    ],
+    [
+      'namespaces_missing',
+      'This backup lacks collections that existed when it ended; a restore will not bring them back',
+    ],
+    ['selective', 'This backup holds some namespaces only'],
+    ['incompatible', /cannot restore this backup/],
+    ['start_adopted', /did not confirm this backup's start/],
+    ['ddl_during_backup', /it may not restore$/],
+    ['ddl_unknown', /could not check/],
+    ['namespaces_truncated', /namespace list is incomplete/],
+    ['new_code', /new_code/],
+  ])('puts %s in words', (code, text) => {
+    expect(backupWarnings(aBackup({ warnings: [code] }))).toEqual([
+      expect.objectContaining({ code, text: expect.stringMatching(text) }),
+    ]);
+  });
+
+  it.each(['stalled', 'namespaces_missing'])(
+    'shows %s as a warning, not as information',
+    (code) => {
+      expect(backupWarnings(aBackup({ warnings: [code] }))[0].severity).toBe(
+        'warning'
+      );
+    }
+  );
+});
+
+describe('isBackupStalled', () => {
+  it('holds for a failed backup that carries the code', () => {
+    const stalled = aBackup({
+      status: 'BACKUP_STATUS_FAILED',
+      warnings: ['stalled'],
+    });
+    expect(isBackupStalled(stalled)).toBe(true);
+    expect(isBackupStalled({ ...stalled, warnings: [] })).toBe(false);
+    expect(isBackupStalled({ ...stalled, warnings: null })).toBe(false);
+    expect(isBackupStalled({ ...stalled, status: 'BACKUP_STATUS_DONE' })).toBe(
+      false
+    );
+  });
+});
+
+describe('isBackupIncomplete', () => {
+  it('holds for a finished backup that carries the code', () => {
+    const incomplete = aBackup({ warnings: ['namespaces_missing'] });
+    expect(isBackupIncomplete(incomplete)).toBe(true);
+    expect(isBackupIncomplete({ ...incomplete, warnings: [] })).toBe(false);
+    expect(
+      isBackupIncomplete({ ...incomplete, status: 'BACKUP_STATUS_MISSING' })
+    ).toBe(false);
+  });
+});
+
+describe('openWorkText', () => {
+  it('never says that a stalled backup failed, and leads to its way out', () => {
+    const { severity, text, hint } = openWorkText(failed('backup_stalled'));
+    expect(severity).toBe('warning');
+    expect(text).not.toMatch(/fail/);
+    expect(hint).toMatch(/^Resume or abandon it/);
+    expect(openWorkText(failed('backup_failed')).hint).toMatch(/^Dismiss it/);
+  });
+});
+
+describe('openWorkText of an operation that cannot be resumed', () => {
+  it.each(['start_ambiguous', 'namespaces_missing'])(
+    'tells to abandon it only (%s)',
+    (reason) => {
+      expect(openWorkText(failed(reason)).hint).toBe(
+        'Abandon it before you start another backup operation.'
+      );
+    }
+  );
+});
+
+describe('storageText', () => {
+  it.each([
+    [{ type: 's3', s3: { bucket: 'prod' } }, 'S3 bucket prod'],
+    [
+      {
+        type: 's3_compatible',
+        s3: { bucket: 'prod', endpoint: 'https://minio' },
+      },
+      'S3-compatible bucket prod at https://minio',
+    ],
+    [
+      { type: 'filesystem', filesystem: { path: '/backups' } },
+      'Directory /backups',
+    ],
+    [undefined, ''],
+  ])('names %j', (value, text) => {
+    expect(storageText([setting('backup.storage', value)])).toBe(text);
+  });
+});

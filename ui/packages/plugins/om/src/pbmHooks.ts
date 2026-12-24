@@ -20,6 +20,7 @@ import {
   keepPreviousData,
   useQuery,
   useQueryClient,
+  type QueryKey,
 } from '@tanstack/react-query';
 import { request } from './api';
 import { isOperationTerminal } from './operationHooks';
@@ -72,9 +73,12 @@ export function pbmSummaryOf(
   return omClusterId ? byCluster.get(omClusterId) : undefined;
 }
 
-/** Re-read the backup summaries each time a backup-agent operation settles, keyed by its version so a resumed one that settles again re-reads them. */
+const PBM_KEYS: readonly QueryKey[] = [PBM_KEY];
+
+/** Re-read the backup summaries, or the keys given, each time a backup-agent operation settles, keyed by its version so a resumed one that settles again re-reads them. */
 export function useRefreshPbmAfterOperation(
-  operation: OmOperation | undefined
+  operation: OmOperation | undefined,
+  keys: readonly QueryKey[] = PBM_KEYS
 ) {
   const queryClient = useQueryClient();
   const refreshedFor = useRef<string | null>(null);
@@ -87,8 +91,8 @@ export function useRefreshPbmAfterOperation(
       return;
     }
     refreshedFor.current = settled;
-    queryClient.invalidateQueries({ queryKey: PBM_KEY });
-  }, [settled, queryClient]);
+    keys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
+  }, [settled, queryClient, keys]);
 }
 
 /** Why a cluster's configure state is what it is, in the server's words, or empty; never a bare reason code. */

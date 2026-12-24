@@ -61,6 +61,7 @@ import { Duration, Percent } from './components/Metric';
 import { Age } from './components/Age';
 import { BackupBadge } from './components/BackupBadge';
 import { PbmActions } from './components/PbmActions';
+import { BackupsButton } from './components/BackupsDialog';
 import { BackupSettingsButton } from './components/BackupSettingsDialog';
 import { RowDialogHost } from './components/RowDialogHost';
 import { PbmAtRestIcon } from './components/PbmNotices';
@@ -355,7 +356,7 @@ function useColumns(
           pbmSummaryOf(row.om_cluster_id, pbmByCluster)?.state,
         id: 'backup',
         header: 'Backup',
-        size: 190,
+        size: 290,
         sortUndefined: 'last',
         filterFn: anyOf(
           (row) => pbmSummaryOf(row.om_cluster_id, pbmByCluster)?.state
@@ -374,6 +375,10 @@ function useColumns(
               <Stack direction="row" alignItems="center" gap={0.5}>
                 <BackupBadge summary={summary} />
                 <PbmAtRestIcon members={unencryptedPbmMembers(summary)} />
+                <BackupsButton
+                  summary={summary}
+                  clusterName={original.cluster_name ?? null}
+                />
                 <BackupSettingsButton
                   clusterId={summary.cluster_id}
                   clusterName={original.cluster_name ?? null}

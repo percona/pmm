@@ -54,7 +54,7 @@ import type {
   OmUninstallReport,
 } from './types';
 
-const OPERATIONS_KEY = ['om', 'operations'] as const;
+export const OPERATIONS_KEY = ['om', 'operations'] as const;
 const PROJECTS_KEY = ['om', 'projects'] as const;
 const HOSTS_KEY = ['om', 'inventory', 'hosts'] as const;
 const SERVICES_KEY = ['om', 'inventory', 'services'] as const;
@@ -65,7 +65,7 @@ const OPERATION_POLL_MS = 3000;
 /** Idle cadence for the operation list (ms): slow enough to notice a trigger from elsewhere. */
 const OPERATION_IDLE_MS = 30000;
 
-/** Cadence for an open dialog's operation awaiting approval (ms): it waits on people, for up to its window. */
+/** Cadence for an open dialog's operation that waits on people, for an approval or, failed, for a resume or abandon (ms). */
 const OPERATION_AWAITING_MS = 10000;
 
 /**
@@ -168,12 +168,15 @@ export function useOmOperations() {
 }
 
 /**
- * One operation and its dispatched steps from `GET /v1/om/operations/{id}`, polled while it progresses, and while
- * it awaits approval only with `pollAwaiting`, which a dialog needs to see a confirm or cancel sent elsewhere.
+ * One operation and its dispatched steps from `GET /v1/om/operations/{id}`, polled while it progresses;
+ * `pollAwaiting` and `pollFailed` also poll one that waits on people, to see what others do to it.
  */
 export function useOmOperation(
   operationId: string | null,
-  { pollAwaiting = false }: { pollAwaiting?: boolean } = {}
+  {
+    pollAwaiting = false,
+    pollFailed = false,
+  }: { pollAwaiting?: boolean; pollFailed?: boolean } = {}
 ) {
   return useQuery<OmGetOperationResponse>({
     queryKey: [...OPERATIONS_KEY, operationId],
@@ -187,7 +190,8 @@ export function useOmOperation(
       if (op && isOperationProgressing(op)) {
         return OPERATION_POLL_MS;
       }
-      return pollAwaiting && op?.status === 'awaiting_confirmation'
+      return (pollAwaiting && op?.status === 'awaiting_confirmation') ||
+        (pollFailed && op?.status === 'failed')
         ? OPERATION_AWAITING_MS
         : false;
     },

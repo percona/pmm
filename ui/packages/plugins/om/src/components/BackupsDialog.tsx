@@ -1,0 +1,519 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useMemo, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Box,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { Table } from '@percona/peak-ui';
+import type { MRT_ColumnDef, MRT_PaginationState } from 'material-react-table';
+import { useAuth } from '@pmm-extensions/api';
+import { formatTimestamp } from '@pmm-extensions/framework';
+import { DeleteBackupDialog } from './DeleteBackupDialog';
+import { EmptyState } from './EmptyState';
+import { OmError } from './OmError';
+import {
+  PbmActionDialog,
+  pbmActionsOf,
+  type OfferedAction,
+} from './PbmActions';
+import { RowOverflowMenu } from './RowOverflowMenu';
+import { RunBackupDialog } from './RunBackupDialog';
+import { useRowDialog } from './RowDialogHost';
+import {
+  BACKUPS_POLL_MS,
+  useClusterBackups,
+  useRefreshBackupsOnChange,
+} from '../backupHooks';
+import {
+  BACKUP_STATUS_COLOR,
+  BACKUP_STATUS_LABEL,
+  backupRefusal,
+  backupWarnings,
+  deleteRefusal,
+  isBackupIncomplete,
+  isBackupStalled,
+  isFoundBackup,
+  openPbmOperation,
+  openWorkText,
+  type BackupGateInput,
+  type BackupWarning,
+} from '../backups';
+import { formatBytes, formatRunDuration, formatRunElapsed } from '../format';
+import { isOperationProgressing, useOmOperations } from '../operationHooks';
+import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
+import { useOmSettings } from '../settingsHooks';
+import { useNow } from '../useNow';
+import type { OmBackup, OmOperation, OmPbmSummary } from '../types';
+
+const PAGE_SIZES = [10, 25, 50];
+
+/** A cell with nothing to show. */
+const NONE = '-';
+
+/** The link that opens a managed cluster's backups in the row dialog host, for every role, with how many PBM listed last. */
+export const BackupsButton = ({
+  summary,
+  clusterName,
+}: {
+  summary: OmPbmSummary;
+  clusterName: string | null;
+}) => {
+  const dialog = useRowDialog();
+  const count = summary.read_at ? ` (${summary.backup_count})` : '';
+  return (
+    <Button
+      size="small"
+      aria-label={`Backups of ${clusterName ?? 'cluster'}${count}`}
+      sx={{ whiteSpace: 'nowrap' }}
+      onClick={() =>
+        dialog.open(
+          <BackupsDialog
+            clusterId={summary.cluster_id}
+            clusterName={clusterName}
+            onClose={dialog.close}
+          />
+        )
+      }
+    >
+      Backups{count}
+    </Button>
+  );
+};
+
+const When = ({ value }: { value: string | null | undefined }) => {
+  const at = formatTimestamp(value);
+  return at ? <span title={at.title}>{at.display}</span> : <>{NONE}</>;
+};
+
+const BackupStatus = ({
+  backup,
+  deleting,
+}: {
+  backup: OmBackup;
+  deleting: boolean;
+}) => {
+  if (deleting) {
+    return (
+      <Chip size="small" variant="outlined" color="info" label="Deleting" />
+    );
+  }
+  if (isBackupStalled(backup)) {
+    return (
+      <Chip size="small" variant="outlined" color="warning" label="Stalled" />
+    );
+  }
+  if (isBackupIncomplete(backup)) {
+    return (
+      <Chip
+        size="small"
+        variant="outlined"
+        color="warning"
+        label="Incomplete"
+      />
+    );
+  }
+  const chip = (
+    <Chip
+      size="small"
+      variant="outlined"
+      color={BACKUP_STATUS_COLOR[backup.status] ?? 'default'}
+      label={BACKUP_STATUS_LABEL[backup.status] ?? 'Unknown'}
+    />
+  );
+  const since = formatTimestamp(backup.missing_since);
+  return backup.status === 'BACKUP_STATUS_MISSING' && since ? (
+    <Tooltip title={`Since ${since.title}`}>{chip}</Tooltip>
+  ) : (
+    chip
+  );
+};
+
+const Warnings = ({ warnings }: { warnings: BackupWarning[] }) => (
+  <Stack direction="row" sx={{ gap: 0.5 }}>
+    {warnings.length === 0 && NONE}
+    {warnings.map(({ code, severity, text }) => {
+      const Icon = severity === 'info' ? InfoOutlinedIcon : WarningAmberIcon;
+      return (
+        <Tooltip key={code} title={text}>
+          <Box
+            component="span"
+            role="img"
+            aria-label={text}
+            tabIndex={0}
+            sx={{ display: 'inline-flex' }}
+          >
+            <Icon color={severity} fontSize="small" />
+          </Box>
+        </Tooltip>
+      );
+    })}
+  </Stack>
+);
+
+const Duration = ({ backup }: { backup: OmBackup }) => {
+  const running = backup.status === 'BACKUP_STATUS_RUNNING';
+  const now = useNow(running);
+  const startedAt = backup.started_at ?? '';
+  return (
+    <>
+      {(running
+        ? formatRunElapsed(startedAt, null, now)
+        : formatRunDuration(startedAt, backup.finished_at)) || NONE}
+    </>
+  );
+};
+
+const useBackupColumns = (
+  operations: OmOperation[] | undefined
+): MRT_ColumnDef<OmBackup>[] =>
+  useMemo(
+    () => [
+      {
+        accessorKey: 'started_at',
+        header: 'Started',
+        size: 180,
+        Cell: ({ row: { original } }) => (
+          <Stack>
+            <When value={original.started_at} />
+            <Typography variant="caption" color="text.secondary">
+              {original.name}
+            </Typography>
+          </Stack>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        size: 205,
+        Cell: ({ row: { original } }) => (
+          <BackupStatus
+            backup={original}
+            deleting={
+              !!operations?.some(
+                (op) =>
+                  op.id === original.open_operation_id &&
+                  isOperationProgressing(op)
+              )
+            }
+          />
+        ),
+      },
+      {
+        accessorKey: 'type',
+        header: 'Type',
+        size: 95,
+        Cell: ({ row: { original } }) =>
+          original.type.charAt(0).toUpperCase() + original.type.slice(1),
+      },
+      {
+        accessorKey: 'size_bytes',
+        header: 'Size',
+        size: 105,
+        Cell: ({ row: { original } }) =>
+          formatBytes(original.size_bytes) || NONE,
+      },
+      {
+        accessorKey: 'finished_at',
+        header: 'Duration',
+        size: 105,
+        Cell: ({ row: { original } }) => <Duration backup={original} />,
+      },
+      {
+        accessorKey: 'restore_to',
+        header: 'Restore point',
+        size: 150,
+        Cell: ({ row: { original } }) => <When value={original.restore_to} />,
+      },
+      {
+        accessorKey: 'origin',
+        header: 'Taken by',
+        size: 160,
+        Cell: ({ row: { original } }) =>
+          isFoundBackup(original) ? 'Found in storage' : 'PMM',
+      },
+      {
+        accessorKey: 'warnings',
+        header: 'Warnings',
+        size: 105,
+        Cell: ({ row: { original } }) => (
+          <Warnings warnings={backupWarnings(original)} />
+        ),
+      },
+    ],
+    [operations]
+  );
+
+/** A cluster's backups, a page at a time, with what the given row menu offers. */
+const BackupsTable = ({
+  list,
+  page,
+  onPageChange,
+  operations,
+  renderActions,
+}: {
+  list: ReturnType<typeof useClusterBackups>;
+  page: MRT_PaginationState;
+  onPageChange: (page: MRT_PaginationState) => void;
+  operations: OmOperation[] | undefined;
+  /** None for a reader who cannot act. */
+  renderActions?: (backup: OmBackup) => React.ReactNode;
+}) => {
+  const columns = useBackupColumns(operations);
+  if (list.isPending) {
+    return (
+      <Stack alignItems="center" sx={{ py: 3 }}>
+        <CircularProgress aria-label="Reading the backups" />
+      </Stack>
+    );
+  }
+  const error = list.isError && (
+    <OmError
+      placement="load"
+      title="Could not read the backups"
+      messages={list.error.message}
+      action={
+        <Button
+          color="inherit"
+          size="small"
+          onClick={() => void list.refetch()}
+        >
+          Try again
+        </Button>
+      }
+    />
+  );
+  if (!list.data) {
+    return error;
+  }
+  if (list.data.total_items === 0) {
+    return (
+      <>
+        {error}
+        <EmptyState title="No backups yet">
+          The backups PMM takes of this cluster show here, with the ones it
+          finds in the cluster&apos;s storage.
+        </EmptyState>
+      </>
+    );
+  }
+  return (
+    <>
+      {error}
+      <Table<OmBackup>
+        tableName="om-backups"
+        columns={columns}
+        data={list.data.backups ?? []}
+        getRowId={(backup) => backup.backup_id}
+        rowCount={list.data.total_items}
+        manualPagination
+        enablePagination
+        // The API orders the list itself, so sorting would reorder one page only.
+        enableSorting={false}
+        enableTopToolbar={false}
+        enableGlobalFilter={false}
+        enableColumnFilters={false}
+        enableColumnActions={false}
+        enableHiding={false}
+        muiPaginationProps={{ rowsPerPageOptions: PAGE_SIZES }}
+        state={{
+          pagination: page,
+          showProgressBars: list.isPlaceholderData,
+        }}
+        onPaginationChange={(updater) =>
+          onPageChange(typeof updater === 'function' ? updater(page) : updater)
+        }
+        enableRowActions={!!renderActions}
+        renderRowActions={({ row }) => renderActions?.(row.original)}
+      />
+    </>
+  );
+};
+
+/** What the dialog shows in place of the list. */
+type Acting =
+  | { action: 'backup' }
+  | { action: 'delete'; backup: OmBackup }
+  | { action: 'open'; item: OfferedAction };
+
+/** A managed cluster's backups for every role, with Back up now and each backup's delete for an admin. */
+export const BackupsDialog = ({
+  clusterId,
+  clusterName,
+  onClose,
+}: {
+  clusterId: string;
+  clusterName: string | null;
+  onClose: () => void;
+}) => {
+  const { canMutate } = useAuth();
+  const [page, setPage] = useState<MRT_PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZES[0],
+  });
+  const [acting, setActing] = useState<Acting | null>(null);
+  const list = useClusterBackups(clusterId, page);
+  const summaries = useClusterPbmSummaries();
+  const settings = useOmSettings(
+    { cluster_id: clusterId },
+    { pollMs: BACKUPS_POLL_MS }
+  );
+  const operations = useOmOperations();
+  const open = openPbmOperation(operations.data, clusterId);
+  useRefreshBackupsOnChange(operations.data && (open ?? null));
+
+  const summary = pbmByClusterId(summaries.data).get(clusterId);
+  const gate: BackupGateInput = {
+    summary,
+    settings: settings.data,
+    operations: operations.data,
+    clusterId,
+  };
+  const back = () => setActing(null);
+  const target = { clusterId, clusterName, onClose: back };
+
+  if (acting && canMutate) {
+    switch (acting.action) {
+      case 'backup':
+        return <RunBackupDialog {...target} />;
+      case 'delete':
+        return (
+          <DeleteBackupDialog
+            {...target}
+            backup={acting.backup}
+            operationId={acting.backup.open_operation_id || null}
+          />
+        );
+      case 'open':
+        return <PbmActionDialog {...target} item={acting.item} />;
+    }
+  }
+
+  const openText = open && openWorkText(open);
+  const openItem =
+    open && summary ? pbmActionsOf(summary, operations.data ?? [])[0] : null;
+  const refusal = backupRefusal(gate);
+
+  return (
+    <Dialog open onClose={onClose} maxWidth="lg" fullWidth>
+      <DialogTitle>Backups of {clusterName ?? 'cluster'}</DialogTitle>
+      <DialogContent dividers>
+        <Stack sx={{ gap: 1.5 }}>
+          {openText && (
+            <Alert
+              severity={openText.severity}
+              data-testid="om-backup-open-operation"
+              action={
+                canMutate && openItem ? (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() =>
+                      setActing({ action: 'open', item: openItem })
+                    }
+                  >
+                    {openItem.label}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {openText.text}
+              {canMutate && ` ${openText.hint}`}
+            </Alert>
+          )}
+          <BackupsTable
+            list={list}
+            page={page}
+            onPageChange={setPage}
+            operations={operations.data}
+            renderActions={
+              canMutate
+                ? (backup) => (
+                    <RowOverflowMenu
+                      label={`Actions for backup ${backup.name}`}
+                    >
+                      {(close) => {
+                        const reason = backup.open_operation_id
+                          ? ''
+                          : deleteRefusal(backup, gate);
+                        return (
+                          <Tooltip title={reason}>
+                            <Box component="span">
+                              <MenuItem
+                                disabled={reason !== ''}
+                                onClick={() => {
+                                  setActing({ action: 'delete', backup });
+                                  close();
+                                }}
+                              >
+                                {backup.open_operation_id
+                                  ? 'Show delete'
+                                  : 'Delete backup'}
+                              </MenuItem>
+                            </Box>
+                          </Tooltip>
+                        );
+                      }}
+                    </RowOverflowMenu>
+                  )
+                : undefined
+            }
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        {canMutate && refusal && !openText && (
+          <Typography
+            id="om-backup-refusal"
+            variant="body2"
+            color="text.secondary"
+            data-testid="om-backup-refusal"
+          >
+            {refusal}
+          </Typography>
+        )}
+        <Button onClick={onClose}>Close</Button>
+        {canMutate && (
+          <Button
+            variant="contained"
+            disabled={refusal !== ''}
+            aria-describedby={
+              refusal && !openText ? 'om-backup-refusal' : undefined
+            }
+            onClick={() => setActing({ action: 'backup' })}
+          >
+            Back up now
+          </Button>
+        )}
+      </DialogActions>
+    </Dialog>
+  );
+};

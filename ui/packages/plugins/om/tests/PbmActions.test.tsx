@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PbmActions, pbmActionsOf } from '../src/components/PbmActions';
 import { RowDialogHost } from '../src/components/RowDialogHost';
@@ -46,6 +46,27 @@ vi.mock('../src/components/ConfigurePbmDialog', () => ({
   ),
 }));
 
+vi.mock('../src/components/RunBackupDialog', () => ({
+  RunBackupDialog: ({ operationId }: { operationId?: string }) => (
+    <div>backup dialog{operationId ? ` (${operationId})` : ''}</div>
+  ),
+}));
+
+vi.mock('../src/components/DeleteBackupDialog', () => ({
+  DeleteBackupDialog: ({ operationId }: { operationId?: string }) => (
+    <div>delete dialog ({operationId})</div>
+  ),
+}));
+
+const { settings } = vi.hoisted(() => ({
+  settings: { current: [] as { key: string; value: unknown }[] },
+}));
+
+vi.mock('../src/settingsHooks', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useOmSettings: () => ({ data: settings.current, isPending: false }),
+}));
+
 const summary = (overrides: Partial<OmPbmSummary> = {}): OmPbmSummary => ({
   cluster_id: 'cluster-1',
   state: 'not_installed',
@@ -72,12 +93,14 @@ const op = (overrides: Partial<OmOperation>): OmOperation => ({
 
 beforeEach(() => {
   operations.current = [];
+  settings.current = [{ key: 'backup.enabled', value: true }];
 });
 
 afterEach(() => {
   vi.clearAllMocks();
 });
 
+const BACK_UP = { action: 'backup', label: 'Back up now', reopen: false };
 const INSTALL = { action: 'install', label: 'Install PBM', reopen: false };
 const UNINSTALL = {
   action: 'uninstall',
@@ -102,7 +125,7 @@ describe('pbmActionsOf', () => {
     expect(pbmActionsOf(summary(), [])).toEqual([INSTALL]);
   });
 
-  it('offers only Uninstall once PMM installed the agent', () => {
+  it('offers a backup and Uninstall once PMM installed the agent', () => {
     expect(
       pbmActionsOf(
         summary({
@@ -112,7 +135,7 @@ describe('pbmActionsOf', () => {
         }),
         [op({ status: 'succeeded' })]
       )
-    ).toEqual([UNINSTALL]);
+    ).toEqual([BACK_UP, UNINSTALL]);
   });
 
   it('offers Install again and Uninstall after an unfinished install', () => {
@@ -170,6 +193,7 @@ describe('pbmActionsOf', () => {
   it('offers Configure where the settings can be applied, with Uninstall', () => {
     for (const state of ['pending_apply', 'applied'] as const) {
       expect(pbmActionsOf(summary(installed(state)), [])).toEqual([
+        BACK_UP,
         CONFIGURE,
         UNINSTALL,
       ]);
@@ -179,7 +203,10 @@ describe('pbmActionsOf', () => {
   it.each(['none', 'cannot_apply'])(
     'offers no Configure while the settings give nothing to apply (%s)',
     (state) => {
-      expect(pbmActionsOf(summary(installed(state)), [])).toEqual([UNINSTALL]);
+      expect(pbmActionsOf(summary(installed(state)), [])).toEqual([
+        BACK_UP,
+        UNINSTALL,
+      ]);
     }
   );
 
@@ -268,6 +295,30 @@ describe('pbmActionsOf', () => {
       'Resume PBM configuration'
     );
   });
+
+  it.each([
+    ['backup.run', 'running', '', 'backup', 'Show backup'],
+    ['backup.run', 'failed', 'backup_stalled', 'backup', 'Resume backup'],
+    ['backup.run', 'failed', 'backup_failed', 'backup', 'Show backup'],
+    ['backup.run', 'failed', 'start_ambiguous', 'backup', 'Show backup'],
+    ['backup.run', 'failed', 'namespaces_missing', 'backup', 'Show backup'],
+    [
+      'backup.delete',
+      'failed',
+      'delete_not_done',
+      'delete_backup',
+      'Resume backup delete',
+    ],
+  ] as const)(
+    'offers only the open %s (%s %s)',
+    (kind, status, failure_reason, action, label) => {
+      expect(
+        pbmActionsOf(summary(installed('applied')), [
+          op({ kind, status, failure_reason }),
+        ])
+      ).toEqual([{ action, label, reopen: true, operationId: 'op-1' }]);
+    }
+  );
 
   it('ignores another cluster operations', () => {
     expect(pbmActionsOf(summary(), [op({ cluster_id: 'cluster-2' })])).toEqual([
@@ -359,6 +410,38 @@ describe('PbmActions', () => {
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Configure PBM' }));
     expect(screen.getByText('configure dialog')).toBeInTheDocument();
+  });
+
+  it('opens the backup dialog, or says why no backup can start', () => {
+    open(installed('applied'));
+    const menu = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Backup actions for rs-prod' })
+      );
+    menu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Back up now' }));
+    expect(screen.getByText('backup dialog')).toBeInTheDocument();
+    cleanup();
+
+    settings.current = [{ key: 'backup.enabled', value: false }];
+    open(installed('applied'));
+    menu();
+    const item = screen.getByRole('menuitem', { name: 'Back up now' });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item.parentElement).toHaveAccessibleName(/not enabled/);
+  });
+
+  it.each([
+    ['backup.run', 'Resume backup', 'backup dialog (op-1)'],
+    ['backup.delete', 'Resume backup delete', 'delete dialog (op-1)'],
+  ])('reopens a failed %s by its id', (kind, label, dialog) => {
+    operations.current = [op({ kind, status: 'failed' })];
+    open(installed('applied'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Backup actions for rs-prod' })
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: label }));
+    expect(screen.getByText(dialog)).toBeInTheDocument();
   });
 
   it('reopens a failed configure by its id', () => {

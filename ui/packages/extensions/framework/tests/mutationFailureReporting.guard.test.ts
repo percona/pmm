@@ -113,11 +113,20 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
     'in-dialog OmError rendering the settings and storage mutation errors',
   'plugins/om/src/components/ConfigurePbmDialog.tsx':
     'in-dialog OmError rendering the trigger, confirm, cancel, resume and abandon mutation errors',
+  'plugins/om/src/operationActions.ts':
+    'returns the refused cancel, confirm, resume or abandon, which BackupOperation.tsx renders as an in-dialog OmError',
+  'plugins/om/src/components/RunBackupDialog.tsx':
+    'in-dialog OmError rendering the trigger mutation error; BackupOperation.tsx renders the rest',
+  'plugins/om/src/components/DeleteBackupDialog.tsx':
+    'in-dialog OmError rendering the trigger mutation error; BackupOperation.tsx renders the rest',
+  'plugins/om/src/components/BackupOperation.tsx':
+    'in-dialog OmError rendering the refusal useOperationActions keeps',
   'plugins/om/src/ProjectsPage.tsx':
     'inline OmError rendering the create, rename and delete mutation errors',
 };
 
-const MUTATION_CALL = /\.(mutate|mutateAsync)\s*\(/;
+// `useOperationActions` sends its callers' mutations, so a caller must show the refusal it returns.
+const MUTATION_CALL = /\.(mutate|mutateAsync)\s*\(|\buseOperationActions\s*\(/;
 
 function sourceFiles(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {

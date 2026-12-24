@@ -28,6 +28,7 @@ import {
   unencryptedPbmMembers,
   useRefreshPbmAfterOperation,
 } from '../src/pbmHooks';
+import { BACKUP_KEYS } from '../src/backupHooks';
 import {
   PBM_STATE_OPTIONS,
   PBM_STATE_ORDER,
@@ -161,6 +162,21 @@ describe('useRefreshPbmAfterOperation', () => {
     rerender({ operation: op('failed', 4) });
     expect(invalidate).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenLastCalledWith({ queryKey: PBM_KEY });
+  });
+
+  it('re-reads the list of backups too once a backup settles', () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderHook(
+      () => useRefreshPbmAfterOperation(op('succeeded', 1), BACKUP_KEYS),
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(QueryClientProvider, { client }, children),
+      }
+    );
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(
+      [PBM_KEY, ['om:backups']]
+    );
   });
 });
 

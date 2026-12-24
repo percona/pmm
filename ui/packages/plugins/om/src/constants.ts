@@ -676,7 +676,7 @@ export const UNINSTALL_STEP_LABEL: Record<string, string> = {
   uninstall_forget: 'Forgetting the service in the inventory',
 };
 
-/** What each backup-agent install, uninstall or configure step does, keyed by the step's name on the wire. */
+/** What each backup-agent operation's step does, keyed by the step's name on the wire. */
 export const PBM_STEP_LABEL: Record<string, string> = {
   create_pbm_user: 'Creating the om_pbm user',
   pbm_install: 'Installing and starting pbm-agent',
@@ -686,6 +686,13 @@ export const PBM_STEP_LABEL: Record<string, string> = {
   drop_pbm_user: 'Dropping the om_pbm user',
   pbm_config_apply: 'Applying the configuration',
   refresh_backup_state: 'Refreshing the backup state',
+  backup_preflight: 'Checking that PBM is ready',
+  backup_start: 'Starting the backup',
+  backup_observe: 'Waiting for PBM to finish the backup',
+  backup_manifest: 'Recording what the backup holds',
+  backup_delete_check: 'Checking the backup in PBM',
+  backup_delete: 'Deleting the backup',
+  backup_delete_verify: 'Checking that the backup is gone',
 };
 
 /** An uninstall step's position in {@link UNINSTALL_STEP_LABEL}; a step it does not know sorts last. */
