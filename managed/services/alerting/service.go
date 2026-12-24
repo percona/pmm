@@ -830,10 +830,11 @@ func (s *Service) CreateRule(ctx context.Context, req *alerting.CreateRuleReques
 
 	rule := services.Rule{
 		GrafanaAlert: services.GrafanaAlert{
-			Title:        req.Name,
-			Condition:    built.condition,
-			NoDataState:  "OK",
-			ExecErrState: "Alerting",
+			Title:       req.Name,
+			Condition:   built.condition,
+			NoDataState: "OK",
+			// A query that fails or times out on PMM Server says nothing about the monitored service.
+			ExecErrState: "KeepLast",
 			Data:         built.data,
 		},
 		For:         forDuration.String(),
