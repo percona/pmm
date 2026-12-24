@@ -59,7 +59,7 @@ func (s *ManagementService) addValkey(ctx context.Context, req *managementv1.Add
 		}
 		valkey.Service = inventoryService.(*inventoryv1.ValkeyService) //nolint:forcetypeassert
 
-		req.MetricsMode, err = supportedMetricsMode(req.MetricsMode, req.PmmAgentId)
+		req.MetricsMode, err = supportedMetricsMode(tx.Querier, req.MetricsMode, req.PmmAgentId)
 		if err != nil {
 			return err
 		}

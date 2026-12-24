@@ -25,10 +25,15 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// pushMetricsFor mirrors AddService's default metrics mode: push, except for pmm-agent on PMM Server.
+// pushMetricsFor mirrors AddService's default metrics mode: push, except for a pmm-agent on a PMM Server Node.
 // Pull would need PMM Server to reach the host's ephemeral exporter port.
-func pushMetricsFor(pmmAgentID string) bool {
-	return pmmAgentID != models.PMMServerAgentID
+func pushMetricsFor(q *reform.Querier, pmmAgentID string) (bool, error) {
+	onPMMServer, err := models.RunsOnPMMServerNode(q, pmmAgentID)
+	if err != nil {
+		return false, err
+	}
+
+	return !onPMMServer, nil
 }
 
 // registerBootstrapHost is idempotent. Service names are keyed on host, not replica set name,
@@ -83,6 +88,11 @@ func (s *Service) registerBootstrapHost(
 			return fmt.Errorf("failed to add the MongoDB service: %w", err)
 		}
 
+		pushMetrics, err := pushMetricsFor(tx.Querier, pmmAgentID)
+		if err != nil {
+			return err
+		}
+
 		_, err = models.CreateAgent(tx.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
 			PMMAgentID:          pmmAgentID,
 			ServiceID:           service.ServiceID,
@@ -91,7 +101,7 @@ func (s *Service) registerBootstrapHost(
 			MongoDBOptions:      models.MongoDBOptions{},
 			SkipConnectionCheck: true,
 			ExporterOptions: models.ExporterOptions{
-				PushMetrics: pushMetricsFor(pmmAgentID),
+				PushMetrics: pushMetrics,
 			},
 		})
 		if err != nil {

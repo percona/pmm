@@ -10,6 +10,8 @@ The mode (push/pull) is controlled by the `--metrics-mode` flag for the `pmm-adm
 
 To change the metrics mode of an existing exporter, run `pmm-admin inventory change agent <AGENT_TYPE> <AGENT_ID> --push-metrics` for push mode, or `--push-metrics=false` for pull mode. See [`pmm-admin inventory change agent`](../../use/commands/pmm-admin/inventory.md#pmm-admin-inventory-change-agent).
 
+Exporters whose pmm-agent runs on a PMM Server node, such as those of remote RDS or Azure instances added through PMM Server, use pull mode: PMM Server rejects push mode for them. If such an exporter is still in push mode, for example in an HA deployment, run `pmm-admin inventory change agent <AGENT_TYPE> <AGENT_ID> --push-metrics=false` to switch it to pull mode. In an HA deployment, the command reaches the leader. If the exporter runs on another PMM Server replica, it switches to pull mode when that replica's pmm-agent next receives its configuration, for example after it reconnects. Scraping resumes once that replica rebuilds its scrape configuration, which the exporter's status report after the switch triggers.
+
 ## Remapped targets for direct Prometheus paths
 
 Direct Prometheus paths return structured information directly from Prometheus, bypassing the PMM application.

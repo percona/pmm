@@ -115,7 +115,7 @@ func AddScrapeConfigs(l *logrus.Entry, cfg *config.Config, q *reform.Querier, //
 		var paramsHost string
 		var paramPMMAgentVersion *version.Parsed
 		var pmmAgent *models.Agent
-		var pmmAgentNode *models.Node
+		var runsOnNode *models.Node
 		if agent.PMMAgentID != nil {
 			// find a related pmm-agent to get the node address (runs_on_node_id)
 			pmmAgent, err = getAgent(*agent.PMMAgentID)
@@ -131,18 +131,17 @@ func AddScrapeConfigs(l *logrus.Entry, cfg *config.Config, q *reform.Querier, //
 		case pushMetrics:
 			paramsHost = models.LocalhostAddr
 		case agent.PMMAgentID != nil:
-			pmmAgentNode, err = getNode(pointer.GetString(pmmAgent.RunsOnNodeID))
+			runsOnNode, err = getNode(pointer.GetString(pmmAgent.RunsOnNodeID))
 			if err != nil {
 				return fmt.Errorf("failed to find Node by pmm-agent for scrape config: %w", err)
 			}
-			paramsHost = pmmAgentNode.Address
+			paramsHost = runsOnNode.Address
 		case agent.RunsOnNodeID != nil:
-			var externalExporterNode *models.Node
-			externalExporterNode, err = getNode(pointer.GetString(agent.RunsOnNodeID))
+			runsOnNode, err = getNode(pointer.GetString(agent.RunsOnNodeID))
 			if err != nil {
 				return fmt.Errorf("failed to find Node for scrape config: %w", err)
 			}
-			paramsHost = externalExporterNode.Address
+			paramsHost = runsOnNode.Address
 		default:
 			l.Warnf("It's not possible to get host, skipping scrape config for %s.", agent)
 
@@ -151,10 +150,10 @@ func AddScrapeConfigs(l *logrus.Entry, cfg *config.Config, q *reform.Querier, //
 
 		// In HA mode, skip generating scrape config for agents that run on other PMM Server nodes.
 		// These agents listen on 127.0.0.1 and are unreachable from this PMM instance.
-		// We check the node where the pmm-agent runs (not the service node).
-		if !pushMetrics && pmmAgentNode != nil && pmmAgentNode.NodeID != models.PMMServerNodeID && pmmAgentNode.IsPMMServerNode {
+		// We check the node where the pmm-agent or the external exporter runs (not the service node).
+		if !pushMetrics && runsOnNode != nil && runsOnNode.NodeID != models.PMMServerNodeID && runsOnNode.IsPMMServerNode {
 			l.Debugf("Skip the scrape config for %s agent %s running on remote PMM Server node %s in HA mode",
-				agent.AgentType, agent.AgentID, pmmAgentNode.NodeName)
+				agent.AgentType, agent.AgentID, runsOnNode.NodeName)
 			continue
 		}
 
@@ -253,10 +252,6 @@ func AddScrapeConfigs(l *logrus.Entry, cfg *config.Config, q *reform.Querier, //
 			continue
 
 		case models.ExternalExporterType:
-			if skipExternalAgents && pointer.GetString(agent.RunsOnNodeID) == models.PMMServerNodeID {
-				l.Debugf("Skip the scrape config for ExternalExporter %s running on PMM Server in HA non-leader mode", agent.AgentID)
-				continue
-			}
 			scfgs, err = scrapeConfigsForExternalExporter(&mr, &scrapeConfigParams{
 				host:              paramsHost,
 				node:              paramsNode,

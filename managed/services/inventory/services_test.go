@@ -168,7 +168,6 @@ func TestServices(t *testing.T) {
 			NodeId:       node.NodeId,
 			AwsAccessKey: "EXAMPLE_ACCESS_KEY",
 			AwsSecretKey: "EXAMPLE_SECRET_KEY",
-			PushMetrics:  true,
 		})
 		require.NoError(t, err)
 
@@ -228,7 +227,6 @@ func TestServices(t *testing.T) {
 		azureAgent, err := as.AddAzureDatabaseExporter(ctx, &inventoryv1.AddAzureDatabaseExporterParams{
 			PmmAgentId:    "pmm-server",
 			NodeId:        node.NodeId,
-			PushMetrics:   true,
 			AzureClientId: "test",
 		})
 		require.NoError(t, err)
