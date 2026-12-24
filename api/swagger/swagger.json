@@ -35228,6 +35228,72 @@
         }
       }
     },
+    "/v1/om/backups/{backup_id}": {
+      "delete": {
+        "description": "Records a checking operation that deletes the backup from the storage for good, or returns the open one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Delete a backup",
+        "operationId": "DeleteBackup",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "PMM's id of the backup to delete.",
+            "name": "backup_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "DeleteBackupResponse acknowledges a checking delete operation.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The delete operation's id; poll GetOperation for its progress.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/clusters/pbmSummaries": {
       "get": {
         "description": "Returns each managed cluster's public Percona Backup for MongoDB state and members' backup-agent host facts, never the admin-only storage location.",
@@ -35327,6 +35393,11 @@
                             "description": "The operation's reported status.",
                             "type": "string",
                             "x-order": 1
+                          },
+                          "name": {
+                            "description": "The backup the operation takes, restores or deletes.",
+                            "type": "string",
+                            "x-order": 2
                           }
                         },
                         "x-order": 5
@@ -35521,6 +35592,214 @@
                     }
                   },
                   "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}/backups": {
+      "get": {
+        "description": "Returns the backups PMM took of the cluster and the ones it found in its storage, without the storage location.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "List a cluster's backups",
+        "operationId": "ListBackups",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster whose backups to list.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum number of results per page.",
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Index of the requested page, starts from 0.",
+            "name": "page_index",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ListBackupsResponse returns the backups of a managed cluster.",
+              "type": "object",
+              "properties": {
+                "backups": {
+                  "description": "The backups, newest first.",
+                  "type": "array",
+                  "items": {
+                    "description": "Backup is one backup of a managed cluster.",
+                    "type": "object",
+                    "properties": {
+                      "backup_id": {
+                        "description": "PMM's id of the backup.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "cluster_id": {
+                        "description": "The managed cluster the backup is of.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "name": {
+                        "description": "The name Percona Backup for MongoDB gives it.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "type": {
+                        "description": "The kind of backup, such as \"logical\".",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "status": {
+                        "description": "BackupStatus is what PMM knows of a backup.",
+                        "type": "string",
+                        "default": "BACKUP_STATUS_UNSPECIFIED",
+                        "enum": [
+                          "BACKUP_STATUS_UNSPECIFIED",
+                          "BACKUP_STATUS_RUNNING",
+                          "BACKUP_STATUS_DONE",
+                          "BACKUP_STATUS_FAILED",
+                          "BACKUP_STATUS_CANCELLED",
+                          "BACKUP_STATUS_MISSING"
+                        ],
+                        "x-order": 4
+                      },
+                      "origin": {
+                        "description": "BackupOrigin says how PMM came to know a backup.",
+                        "type": "string",
+                        "default": "BACKUP_ORIGIN_UNSPECIFIED",
+                        "enum": [
+                          "BACKUP_ORIGIN_UNSPECIFIED",
+                          "BACKUP_ORIGIN_ON_DEMAND",
+                          "BACKUP_ORIGIN_FOUND"
+                        ],
+                        "x-order": 5
+                      },
+                      "operation_id": {
+                        "description": "The operation that took the backup.",
+                        "type": "string",
+                        "x-order": 6
+                      },
+                      "size_bytes": {
+                        "description": "The backup's size in the storage.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-nullable": true,
+                        "x-order": 7
+                      },
+                      "started_at": {
+                        "description": "When the backup started.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 8
+                      },
+                      "finished_at": {
+                        "description": "When the backup ended.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 9
+                      },
+                      "restore_to": {
+                        "description": "The time a restore of the backup brings the data back to.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 10
+                      },
+                      "pbm_version": {
+                        "description": "The Percona Backup for MongoDB release that took the backup.",
+                        "type": "string",
+                        "x-order": 11
+                      },
+                      "warnings": {
+                        "description": "Codes of what to know before using the backup.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 12
+                      },
+                      "last_seen_at": {
+                        "description": "When PMM last saw the backup in the storage.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 13
+                      },
+                      "missing_since": {
+                        "description": "Since when the storage has not listed the backup.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 14
+                      },
+                      "open_operation_id": {
+                        "description": "The open operation that deletes the backup.",
+                        "type": "string",
+                        "x-order": 15
+                      }
+                    }
+                  },
+                  "x-order": 0
+                },
+                "total_items": {
+                  "description": "Total number of results.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 1
+                },
+                "total_pages": {
+                  "description": "Total number of pages.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 2
                 }
               }
             }
@@ -35825,6 +36104,81 @@
               "properties": {
                 "operation_id": {
                   "description": "The release operation's id. Poll GetOperation for its progress.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}:runBackup": {
+      "post": {
+        "description": "Records a checking operation that takes a logical backup of the cluster with its backup agents, or returns the open one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Back up a managed cluster",
+        "operationId": "RunBackup",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed replica-set cluster to back up.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "RunBackupRequest asks for a logical backup of a managed cluster.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "RunBackupResponse acknowledges a checking backup operation.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The backup operation's id; poll GetOperation for its progress.",
                   "type": "string",
                   "x-order": 0
                 }
@@ -39744,6 +40098,12 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 21
+                      },
+                      "failure_reason": {
+                        "description": "The code of why a failed backup-agent operation failed.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 22
                       }
                     }
                   },
@@ -39963,6 +40323,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 21
+                    },
+                    "failure_reason": {
+                      "description": "The code of why a failed backup-agent operation failed.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -40660,6 +41026,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 21
+                    },
+                    "failure_reason": {
+                      "description": "The code of why a failed backup-agent operation failed.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -40895,6 +41267,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 21
+                    },
+                    "failure_reason": {
+                      "description": "The code of why a failed backup-agent operation failed.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -41136,6 +41514,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 21
+                    },
+                    "failure_reason": {
+                      "description": "The code of why a failed backup-agent operation failed.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -41371,6 +41755,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 21
+                    },
+                    "failure_reason": {
+                      "description": "The code of why a failed backup-agent operation failed.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -41606,6 +41996,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 21
+                    },
+                    "failure_reason": {
+                      "description": "The code of why a failed backup-agent operation failed.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 22
                     }
                   },
                   "x-order": 0

@@ -1770,3 +1770,9 @@ func TestPbmReasonDetail(t *testing.T) {
 		})
 	}
 }
+
+// pbmFailure returns the text and the host of a failed operation's cause.
+func pbmFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) (*string, *string) {
+	cause := pbmFailureOf(q, l, op)
+	return cause.detail, cause.host
+}

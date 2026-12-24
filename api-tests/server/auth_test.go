@@ -299,6 +299,25 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		// taking and deleting a backup need admin, and listing them viewer
+		{name: "run backup", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000:runBackup", method: "POST", body: `{}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "list backups", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000/backups", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "delete backup", url: "/v1/om/backups/00000000-0000-0000-0000-000000000000", method: "DELETE", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		// the plan of a backup configuration change shows the storage, so it is an admin read
 		{name: "backup configure plan", url: "/v1/om/backupConfigurePlans/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
 			{userType: "default", login: none, statusCode: 403},

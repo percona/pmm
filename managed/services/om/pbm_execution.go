@@ -251,13 +251,6 @@ type pbmStepRef struct {
 	SendLost bool `json:"send_lost,omitempty"`
 }
 
-// pbmFailure returns pmm-managed's text for why a backup-agent operation failed, from the step that failed it or
-// the refresh step it timed out in, and the host of the member that step ran on; nil when there is no such text.
-func pbmFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) (*string, *string) {
-	cause := pbmFailureOf(q, l, op)
-	return cause.detail, cause.host
-}
-
 // pbmFailureCause is why a backup-agent operation failed: the code its text is for, the text and the member's host.
 type pbmFailureCause struct {
 	reason string
