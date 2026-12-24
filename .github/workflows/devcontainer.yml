@@ -64,6 +64,7 @@ jobs:
           file: ./.devcontainer/Dockerfile
           context: .
           push: true
+          provenance: false
           tags: |
             ${{ env.GH_DEVCONTAINER_IMAGE }}
             ${{ env.LAB_DEVCONTAINER_IMAGE }}

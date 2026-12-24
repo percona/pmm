@@ -1,0 +1,14 @@
+# Encapsulates "enabled_db" variable initialization
+
+# docker/database-versions is the source of truth for the databases the test
+# environment provides. Each line for this OS and architecture becomes
+# <database>-<version>, such as ps-8.4, and the playbook then expects that
+# database to be installed.
+- name: Read the databases docker/database-versions lists for this OS
+  command: bash {{ playbook_dir }}/docker/install-databases.sh --list
+  register: database_versions
+  changed_when: false
+
+- name: Set Databases list
+  set_fact:
+    enabled_db: "{{ database_versions.stdout_lines }}"
