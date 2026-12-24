@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/AlekSi/pointer"
 	"google.golang.org/grpc/codes"
@@ -50,7 +51,13 @@ type AgentsService struct {
 	// protectedNodePrefixes holds the Node name prefixes of the Nodes this PMM deployment
 	// provisioned for itself, whose pmm-agents users cannot remove, see services.CheckPMMAgentRemovable.
 	protectedNodePrefixes []string
+
+	// restoreTimeout bounds the restore of disabled collectors after a failed change, which the request can't cancel.
+	restoreTimeout time.Duration
 }
+
+// defaultRestoreTimeout is the restoreTimeout of AgentsService.
+const defaultRestoreTimeout = 30 * time.Second
 
 // NewAgentsService creates new AgentsService.
 func NewAgentsService(
@@ -72,6 +79,7 @@ func NewAgentsService(
 		cc:                    cc,
 		sib:                   sib,
 		protectedNodePrefixes: protectedNodePrefixes,
+		restoreTimeout:        defaultRestoreTimeout,
 	}
 }
 
@@ -254,7 +262,7 @@ func disabledCollectorsUnion(current, next []string) []string {
 // only collectors that both processes know.
 //
 // It returns the set the agent had before, which the caller restores if the change it makes next
-// fails, or nil when next disables nothing new and no widening was needed.
+// fails, and the widened set it stored, or nil for both when next disables nothing new.
 //
 // The read of the stored set and the write of the union share a transaction, so two concurrent
 // changes to the same agent cannot both widen from the same snapshot. They are still not
@@ -269,13 +277,13 @@ func disabledCollectorsUnion(current, next []string) []string {
 // the caller's own change, or is killed during the forced rebuild, the agent keeps the union
 // - collectors the user never asked to disable stay disabled - until the next ChangeNodeExporter
 // call for that agent. Reconciling it on startup is deferred to the same follow-up.
-func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID string, next []string) ([]string, error) {
-	var widenedFrom []string
+func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID string, next []string) ([]string, []string, error) {
+	var widenedFrom, widened []string
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		widenedFrom = nil
+		widenedFrom, widened = nil, nil
 
-		current, err := models.FindAgentByID(tx.Querier, agentID)
+		current, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
 		if err != nil {
 			return err
 		}
@@ -300,21 +308,21 @@ func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID st
 			},
 		}
 
-		_, err = models.ApplyAgentChange(tx.Querier, current, params)
+		changed, err := models.ApplyAgentChange(tx.Querier, current, params)
 		if err != nil {
 			return err
 		}
 
-		widenedFrom = previous
+		widenedFrom, widened = previous, changed.ExporterOptions.DisabledCollectors
 
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if widenedFrom == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	err = as.vmdb.ForceConfigurationUpdate(ctx)
@@ -325,7 +333,7 @@ func (as *AgentsService) widenDisabledCollectors(ctx context.Context, agentID st
 		as.vmdb.RequestConfigurationUpdate()
 	}
 
-	return widenedFrom, nil
+	return widenedFrom, widened, nil
 }
 
 // ChangeNodeExporter updates node_exporter Agent with given parameters.
@@ -354,11 +362,11 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 	// from the union of the two sets - the collectors that stay enabled whichever process answers the
 	// scrape - and the requested list is applied afterwards. What the union holds back is picked up by
 	// the asynchronous update that agents.Handler.stateChanged triggers once the exporter is back up.
-	var widenedFrom []string
+	var widenedFrom, widened []string
 	if p.DisableCollectors != nil {
 		var err error
 
-		widenedFrom, err = as.widenDisabledCollectors(ctx, agentID, p.DisableCollectors)
+		widenedFrom, widened, err = as.widenDisabledCollectors(ctx, agentID, p.DisableCollectors)
 		if err != nil {
 			return nil, err
 		}
@@ -377,10 +385,25 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 				},
 			}
 
-			current, restoreErr := models.FindAgentByID(as.db.Querier, agentID)
-			if restoreErr == nil {
-				_, restoreErr = models.ApplyAgentChange(as.db.Querier, current, restore)
-			}
+			// The change may have failed because ctx was canceled, which must not stop the restore.
+			restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), as.restoreTimeout)
+			defer cancel()
+
+			restoreErr := as.db.InTransactionContext(restoreCtx, nil, func(tx *reform.TX) error {
+				current, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
+				if err != nil {
+					return err
+				}
+
+				// A change committed since the widening replaced the widened set, and is the one to keep.
+				if !slices.Equal(current.ExporterOptions.DisabledCollectors, widened) {
+					return nil
+				}
+
+				_, err = models.ApplyAgentChange(tx.Querier, current, restore)
+
+				return err
+			})
 			if restoreErr != nil {
 				logger.Get(ctx).Errorf("Failed to restore disabled collectors of agent %s: %s.", agentID, restoreErr)
 			}
@@ -564,7 +587,7 @@ func (as *AgentsService) ChangeMongoDBExporter(
 ) (*inventoryv1.ChangeAgentResponse, error) {
 	// EnvironmentVariableNames is a full-replace field: nil means "leave unchanged" and an empty
 	// list means "remove all". Neither can carry a reserved name, so in both cases there is nothing
-	// to validate and no reason to look up (and lock) the agent's currently-stored names.
+	// to validate against the agent's currently-stored names.
 	var checkEnvVarNames func(current *models.Agent) error
 	if names := p.GetEnvironmentVariableNames().GetValues(); len(names) > 0 {
 		checkEnvVarNames = func(current *models.Agent) error {
@@ -2229,12 +2252,8 @@ func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, o
 	return nil
 }
 
-// executeAgentChangeChecked behaves like executeAgentChange, but if check is non-nil, it is called
-// with the agent's current row, locked (SELECT ... FOR UPDATE) for the rest of the transaction,
-// before the change is applied. Use this when a check's outcome depends on the row's current state
-// and must not be decided from a read taken outside this transaction: a concurrent change could
-// otherwise commit in between that read and this write, making the decision stale by the time it
-// takes effect.
+// executeAgentChangeChecked behaves like executeAgentChange, but first calls check, if non-nil, with
+// the agent's current row, which is locked (SELECT ... FOR UPDATE) for the rest of the transaction.
 func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	ctx context.Context,
 	agentID string,
@@ -2250,13 +2269,9 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 			return err
 		}
 
-		findAgent := models.FindAgentByID
-		if check != nil {
-			findAgent = models.FindAgentByIDForUpdate
-		}
-
+		// Locked, because ApplyAgentChange writes the whole row back, status included.
 		// Returning an error rolls the transaction back, so a rejected request leaves the agent untouched.
-		currentAgent, err := findAgent(tx.Querier, agentID)
+		currentAgent, err := models.FindAgentByIDForUpdate(tx.Querier, agentID)
 		if err != nil {
 			return err
 		}

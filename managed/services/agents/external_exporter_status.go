@@ -134,7 +134,8 @@ func (s *ExternalExporterStatusService) updateAllExternalExporterStatuses(ctx co
 			newStatus := status.String()
 			if agent.Status != newStatus {
 				agent.Status = newStatus
-				err := tx.Update(agent)
+				// The row was read without a lock, so writing it whole could revert a change committed since.
+				err := tx.UpdateColumns(agent, "status", "updated_at")
 				if err != nil {
 					s.l.Errorf("Failed to update status for agent %s: %v", agentID, err)
 					continue
