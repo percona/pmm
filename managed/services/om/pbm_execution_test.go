@@ -93,10 +93,24 @@ func newPbmRun(t *testing.T, db *reform.DB, kind string) pbmRun {
 		run.reader.facts[memberID] = map[string]any{factAgentElevation: elevationRoot}
 	}
 	run.executor = &pbmStepExecutor{
-		db: db, dbops: run.dbops, backup: run.backup, scans: run.scans, reader: run.reader, op: op,
+		db: db, dbops: run.dbops, backup: run.backup, scans: run.scans, reader: run.reader, random: &countingRandom{}, op: op,
 		l: logrus.WithField("test", t.Name()),
 	}
 	return run
+}
+
+// countingRandom gives the bytes 0, 1, 2 and on, so the ids and tokens a test's checks draw are known.
+type countingRandom struct {
+	next byte
+}
+
+// Read fills p with the next bytes of the count.
+func (c *countingRandom) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = c.next
+		c.next++
+	}
+	return len(p), nil
 }
 
 // step records the dispatch of a step the way the driver does before it runs the executor.
@@ -896,6 +910,185 @@ func TestPbmVerifyStep(t *testing.T) {
 			string(resultJSON))
 	})
 
+	t.Run("for a filesystem storage, matches each agent to a member by the name the replica set uses", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			installed bool
+			hosts     []string
+			endpoints []string
+			arbiter   string
+			agents    []string
+			want      pbmStepRef
+		}{
+			"an IP PMM stores against the name the replica set uses": {
+				hosts: []string{"10.0.1.1", "10.0.1.2"}, endpoints: []string{"mongo-a:27018", "mongo-b:27018"},
+				agents: []string{"mongo-a:27018", "MONGO-B:27018"},
+			},
+			"a short name against a fully qualified one": {
+				hosts: []string{"node-a", "node-b"}, endpoints: []string{"node-a.example.com:27018", "node-b.example.com:27018"},
+				agents: []string{"node-a.example.com:27018", "node-b.example.com:27018"},
+			},
+			"IPv6 names": {
+				hosts: []string{"fd00::1", "fd00::2"}, endpoints: []string{"[fd00::1]:27018", "[fd00::2]:27018"},
+				agents: []string{"[fd00::1]:27018", "[fd00::2]:27018"},
+			},
+			"an installed cluster's hosts without a port, an underscore among them, case ignored": {
+				installed: true, hosts: []string{"node_a", "node-b"}, agents: []string{"Node_A:27017", "node-b:27017"},
+			},
+			"an installed cluster's IPv6 hosts without a port, bare or in brackets": {
+				installed: true, hosts: []string{"fd00::1", "[fd00::2]"}, agents: []string{"[fd00::1]:27017", "[fd00::2]:27017"},
+			},
+			"an endpoint without a port, which names no member": {
+				hosts: []string{"node-a", "node-b"}, endpoints: []string{"node-a", "node-b"},
+				agents: []string{"node-a:27018", "node-b:27018"},
+				want:   pbmStepRef{Reason: pbmReasonStorageAgentUnmatched, Nodes: []string{"node-a:27018", "node-b:27018"}},
+			},
+			"an imported cluster without metrics, with a second agent on a member's host": {
+				hosts: []string{"node-a", "node-b"}, agents: []string{"node-a:27018", "node-b:27018", "node-a:27019"},
+				want: pbmStepRef{
+					Reason: pbmReasonStorageAgentUnmatched, Nodes: []string{"node-a:27018", "node-b:27018", "node-a:27019"},
+				},
+			},
+			"an imported cluster with an arbiter stored without a port, and an unchecked agent": {
+				hosts: []string{"node-a", "node-b"}, endpoints: []string{"node-a:27018", "node-b:27018"}, arbiter: "node-arb",
+				agents: []string{"node-a:27018", "node-b:27018", "node-arb:27017", "node-x:27018"},
+				want:   pbmStepRef{Reason: pbmReasonStorageMembersUnchecked, Nodes: []string{"node-x:27018"}},
+			},
+			"hosts stored with a port, and a second agent on one of them": {
+				hosts: []string{"node-a:27018", "node-b:27018"}, agents: []string{"node-a:27018", "node-b:27018", "node-a:27019"},
+				want: pbmStepRef{Reason: pbmReasonStorageMembersUnchecked, Nodes: []string{"node-a:27019"}},
+			},
+			"a second agent on a checked host": {
+				hosts: []string{"node-a", "node-b"}, endpoints: []string{"node-a:27018", "node-b:27018"},
+				agents: []string{"node-a:27018", "node-b:27018", "node-a:27019"},
+				want:   pbmStepRef{Reason: pbmReasonStorageMembersUnchecked, Nodes: []string{"node-a:27019"}},
+			},
+			"an agent on another host of an installed cluster without metrics": {
+				installed: true, hosts: []string{"node-a", "node-b"}, agents: []string{"node-a:27017", "node-b:27017", "node-x:27017"},
+				want: pbmStepRef{Reason: pbmReasonStorageMembersUnchecked, Nodes: []string{"node-x:27017"}},
+			},
+			"an agent PMM cannot name": {
+				hosts: []string{"node-a", "node-b"}, endpoints: []string{"node-a:27018", "node-b:27018"},
+				agents: []string{"node-a:27018", "node-b:27018", "not a host"},
+				want:   pbmStepRef{Reason: pbmReasonStorageMembersUnchecked, Nodes: []string{"a host PMM cannot name"}},
+			},
+			"an imported cluster without the metrics that name its members": {
+				hosts: []string{"10.0.1.1", "10.0.1.2"}, agents: []string{"mongo-a:27018", "mongo-b:27018"},
+				want: pbmStepRef{Reason: pbmReasonStorageAgentUnmatched, Nodes: []string{"mongo-a:27018", "mongo-b:27018"}},
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				db := lockTestDB(t)
+				run := newFsConfigureRun(t, db, false)
+				if tc.installed {
+					markClusterInstalled(t, db, run.clusterID)
+				}
+				if tc.arbiter != "" {
+					insertArbiter(t, db, run, tc.arbiter)
+				}
+				params := pbmParamsOf(run.op)
+				facts := make(map[string]map[string]any)
+				for i, host := range tc.hosts {
+					params.Members[i].Host = host
+					if tc.endpoints != nil {
+						facts[params.Members[i].ServiceID] = map[string]any{fieldEndpoint: tc.endpoints[i]}
+					}
+				}
+				run.executor.op.Params = encodeJSON(params)
+				run.executor.metrics = &fakeMetricsFactReader{facts: facts}
+				plan := run.runPlan(-1, pbmVerifyStep)
+				key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 16, Reads: pbmVerifyMaxReads - 1})
+				agents := make([]pbmAgent, 0, len(tc.agents))
+				for _, node := range tc.agents {
+					agents = append(agents, upAgent(node))
+				}
+				run.backup.On("observeHostStep", mock.Anything, "sub-1").
+					Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: agents}}, nil).Once()
+
+				result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+				require.NoError(t, err)
+				if tc.want.Reason == "" {
+					assert.Equal(t, StepResultOk, result)
+					return
+				}
+				assert.Equal(t, StepResultFailed, result)
+				tc.want.SubmissionID, tc.want.Dispatch, tc.want.Reads = "sub-1", 16, pbmVerifyMaxReads-1
+				assert.Equal(t, tc.want, decodeStepRef(t, resultJSON))
+			})
+		}
+	})
+
+	t.Run("for a filesystem storage, skips known arbiters, other replica sets and former agents", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newFsConfigureRun(t, db, false)
+		insertArbiter(t, db, run, "node-arb:27017")
+		params := pbmParamsOf(run.op)
+		run.executor.metrics = &fakeMetricsFactReader{facts: map[string]map[string]any{
+			params.Members[0].ServiceID: {fieldEndpoint: "node-a:27018"}, params.Members[1].ServiceID: {fieldEndpoint: "node-b:27018"},
+		}}
+		plan := run.runPlan(-1, pbmVerifyStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 16, Reads: pbmVerifyMaxReads - 1})
+		otherSet, former := upAgent("node-y:27018"), upAgent("node-z:27018")
+		otherSet.ReplicaSet, former.HeartbeatAge = "rs1", 100000
+		agents := []pbmAgent{upAgent("node-a:27018"), upAgent("node-b:27018"), upAgent("node-arb:27017"), otherSet, former}
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: agents}}, nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("for a filesystem storage, reads again while it cannot match an agent, as metrics may come", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newFsConfigureRun(t, db, false)
+		params := pbmParamsOf(run.op)
+		run.executor.metrics = &fakeMetricsFactReader{err: errConnectionReset, facts: map[string]map[string]any{
+			params.Members[0].ServiceID: {fieldEndpoint: "mongo-a:27018"}, params.Members[1].ServiceID: {fieldEndpoint: "mongo-b:27018"},
+		}}
+		plan := run.runPlan(-1, pbmVerifyStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 2, Reads: 1})
+		agents := []pbmAgent{upAgent("mongo-a:27018"), upAgent("mongo-b:27018")}
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: agents}}, nil).Once()
+		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/3", 1, "pbm_agents", statusParams, nil)).
+			Return(accepted("sub-2"), nil).Once()
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultTimedOut, result, "a failed metrics read is no proof")
+		assert.JSONEq(t, `{"submission_id": "sub-2", "dispatch": 3, "reads": 2}`, string(resultJSON))
+	})
+
+	t.Run("names no backup agent for an S3 storage", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newConfigureRun(t, db, canarySecretAccessKey)
+		plan := run.runPlan(-1, pbmVerifyStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
+		agents := append([]pbmAgent{upAgent("node-x:27018")}, healthy...)
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: agents}}, nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("fails to read the cluster's arbiters", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newFsConfigureRun(t, db, false)
+		params := pbmParamsOf(run.op)
+		params.ClusterID = "not-a-uuid"
+		run.executor.op.Params = encodeJSON(params)
+		plan := run.runPlan(-1, pbmVerifyStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: healthy}}, nil).Once()
+
+		_, _, err := run.executor.Run(t.Context(), plan, key)
+		require.EqualError(t, err, "pbm.configure "+run.op.ID+": failed to read the cluster's arbiters: "+
+			`pq: invalid input syntax for type uuid: "not-a-uuid" (22P02)`)
+	})
+
 	t.Run("fails with the reason of a last read that failed", func(t *testing.T) {
 		db := lockTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
@@ -985,6 +1178,30 @@ func TestPbmVerifyStep(t *testing.T) {
 		assert.Equal(t, StepResultTimedOut, result)
 		assert.JSONEq(t, `{"submission_id": "sub-2", "dispatch": 21, "reads": 3}`, string(resultJSON))
 	})
+}
+
+// insertArbiter records a known arbiter of the run's replica set at the host.
+func insertArbiter(t *testing.T, db *reform.DB, run configureRun, host string) {
+	t.Helper()
+	rsMember := int32(2)
+	require.NoError(t, db.Insert(&models.OmClusterMember{
+		ID: uuid.New().String(), ClusterID: run.clusterID, ReplicaSetRef: &run.replicaSetID, Process: models.OmMemberMongod,
+		Host: host, RSMemberID: &rsMember, State: models.OmMemberAccepted, IsArbiter: true,
+		AddedByOperation: run.creatorID(t, db),
+	}))
+}
+
+// markClusterInstalled gives the cluster the installed origin, bypassing the trigger that refuses an origin change.
+func markClusterInstalled(t *testing.T, db *reform.DB, clusterID string) {
+	t.Helper()
+	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		_, err := tx.Exec("SET LOCAL session_replication_role = replica")
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec("UPDATE om_clusters SET origin = $1 WHERE id = $2", models.OmClusterInstalled, clusterID)
+		return err
+	}))
 }
 
 // upAgent is an agent read that reports itself up and connected at the release PMM installs.
@@ -1274,12 +1491,20 @@ func TestPbmUninstallAbandonedAfterTheDrop(t *testing.T) {
 }
 
 func TestBackupClientDecodesTheWireShapes(t *testing.T) {
+	var sent struct {
+		Params map[string]json.RawMessage `json:"params"`
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
 		case "POST /api/apps/om_backup/host-steps":
+			sent.Params = nil
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&sent))
 			_, _ = w.Write([]byte(`{"submission_id": null, "refusal": ` +
 				`{"kind": "blocked", "detail": "Target 'exec-0' is not available", "reason": "target_unavailable"}}`))
+		case "GET /api/apps/om_backup/host-steps/9":
+			_, _ = w.Write([]byte(`{"status": "failed", "detail": "another user", "reason": "storage_owner_mismatch", ` +
+				`"task_history_id": 14, "result": {"members": [1, 12]}}`))
 		case "GET /api/apps/om_backup/host-steps/8":
 			_, _ = w.Write([]byte(`{"status": "blocked", "detail": "mongosh is not installed on the member", "reason": "no_mongosh", ` +
 				`"task_history_id": 13, "result": null}`))
@@ -1298,6 +1523,22 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, resp.SubmissionID)
 	assert.Equal(t, &hostStepRefusal{Kind: "blocked", Detail: "Target 'exec-0' is not available", Reason: "target_unavailable"}, resp.Refusal)
+	assert.NotContains(t, sent.Params, "member_no")
+	assert.NotContains(t, sent.Params, "peers")
+
+	_, err = client.dispatchHostStep(asService(t.Context()), extensionsPbmHostStepRequest{
+		StepKind: pbmHostStepFsCheckCleanup, Params: extensionsPbmHostStepParams{MemberNo: new(0), Peers: []int{1, 12}},
+	})
+	require.NoError(t, err)
+	assert.JSONEq(t, "0", string(sent.Params["member_no"]), "the writer's number is sent")
+	assert.JSONEq(t, "[1, 12]", string(sent.Params["peers"]))
+
+	_, err = client.dispatchHostStep(asService(t.Context()), extensionsPbmHostStepRequest{
+		StepKind: pbmHostStepFsCheckWrite, Params: extensionsPbmHostStepParams{MemberNo: new(0)},
+	})
+	require.NoError(t, err)
+	assert.JSONEq(t, "0", string(sent.Params["member_no"]))
+	assert.NotContains(t, sent.Params, "peers")
 
 	obs, err := client.observeHostStep(asService(t.Context()), "7")
 	require.NoError(t, err)
@@ -1310,6 +1551,10 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 	obs, err = client.observeHostStep(asService(t.Context()), "8")
 	require.NoError(t, err)
 	assert.Equal(t, &extensionsPbmHostStepObservation{Status: hostStepObserveBlocked, Reason: new("no_mongosh"), TaskHistoryID: new(int64(13))}, obs)
+
+	obs, err = client.observeHostStep(asService(t.Context()), "9")
+	require.NoError(t, err)
+	assert.Equal(t, &pbmHostStepResult{Members: []int{1, 12}}, obs.Result)
 }
 
 func TestDbopsClientDecodesTheRunReason(t *testing.T) {

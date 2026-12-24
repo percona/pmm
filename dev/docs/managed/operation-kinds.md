@@ -252,8 +252,9 @@ document with keys named by secret id, its version and its observable digest. Th
   is not owned by root, or is open to its group or others (`pbm_key_file_too_open`, naming the
   member through the error's `path`). A missing directory, a root-only directory with no
   file, a state the member could not read, or a member reporting no file state, passes.
-- **Steps**: `pbm_verify`, then `pbm_config_apply` through one member (secondaries
-  first, rotating on `target_unavailable`), then `refresh_backup_state`, which waits until a
+- **Steps**: `pbm_verify`, then for a filesystem storage `pbm_fs_check`, then
+  `pbm_config_apply` through one member (secondaries first, rotating on
+  `target_unavailable`), then `refresh_backup_state`, which waits until a
   fresh read shows PBM settled on the configuration: no resync running, every agent ok with
   no storage error (an arbiter, which PBM lists as an agent that is never ok, does not
   count), the storage initialized, and the reported configuration reducing to the sealed
@@ -263,6 +264,103 @@ document with keys named by secret id, its version and its observable digest. Th
   status, is followed by another, at most every 30 s. A read that cannot tell whether PBM
   initialized the storage (`pbm.cluster.storage_not_initialized` null) neither settles the
   refresh nor starts or ends a storage error.
+- **The shared-directory check** (`pbm_fs_check`) proves the backup agents of the sealed
+  members, hidden and delayed ones included and arbiters never, see one directory and can
+  each write in what the others create there: the directory the settings set, which the
+  trigger seals, not PBM's own path under it, which PBM creates. PBM creates its directories
+  writable by their owner alone, so agents the storage sees as different users cannot share
+  them; the check makes such directories and writes in them instead of comparing user ids,
+  which the server of a network mount may map. om_backup runs each step as the user and
+  groups pbm-agent's unit sets, in the host's view of the file system, once it has proved
+  that pbm-agent's service sees the same directory at the path. A service that sees another
+  one there or none (PrivateTmp, a bind mount), a link on the path that cannot be read or
+  followed, a unit setting the check cannot reproduce, or a unit or user that cannot be
+  looked up fails `agent_context_unsupported`; a pbm-agent not running as its service sets,
+  as when its users, groups, umask or capabilities changed without a restart, fails
+  `agent_not_running`, and one that restarts during the step `storage_check_failed`.
+- **Who the check reaches**: the trigger refuses a filesystem storage while any monitored
+  data-bearing member has no PBM installed by PMM, naming each, as no step could reach its
+  agent. If that server has left the replica set, removing its service from PMM clears the
+  member's service and it drops out of the configure; otherwise uninstalling PBM from the
+  cluster through PMM, removing any pbm-agent there that PMM did not install, and installing
+  PBM again reaches it. A member without a monitored service is not sealed; the agent list
+  of `pbm_verify` judges it. The check step fails before sending anything with
+  `storage_members_unchecked` on a sealed member it cannot step, and with
+  `storage_directory_not_sealed` when the stored configure holds no directory. For a
+  filesystem storage `pbm_verify` also fails with `storage_members_unchecked`, naming the
+  agents, when PBM's agent list for the replica set holds an agent no older than the
+  operation that matches neither a stepped member nor a known arbiter, names compared
+  ignoring case. A member matches by the name the replica set uses for it, which its
+  exporter's metrics give, host and port; a member stored with a port matches on both. Only
+  members of a cluster PMM installed, stored without a port and named as om_bootstrap named
+  them, fall back to the host alone, ignoring IPv6 brackets. A known arbiter matches by its
+  stored host and port, or by host alone when stored without a port, as discovery stores an
+  arbiter, so an agent on an arbiter's host counts as the arbiter's. A known limit follows: a
+  data-bearing member PMM does not monitor, on the same host as an arbiter, goes unchecked.
+  On a cluster PMM did not install, an agent it cannot match while a data member's name is
+  unknown fails `storage_agent_unmatched` instead, after the step read again through its
+  reads, as the metrics may arrive. An agent that starts after that read is not seen. An
+  arbiter PMM does not know as one, or stores under another name than the replica set uses,
+  blocks the configure, never passes it.
+- **How the check runs**: one run step drives three om_backup host steps. The writer is the
+  member the apply would choose when the check begins: the member an earlier apply dispatch
+  may have reached, else the first member other than the primary, the primary last. The
+  apply chooses again when it runs, so it can start on another member. The writer is the
+  check's member number 0, every other member has a number from 1. The writer makes a
+  directory of its own and a marker (`pbm_fs_check_write`); once it succeeds every other
+  member at once makes a directory of its own, looks for the marker and writes in the
+  writer's directory (`pbm_fs_check_read`); once the write and every read sent have ended,
+  the writer writes in the directory of each member whose read succeeded, named by number in
+  `peers`, and removes everything it can (`pbm_fs_check_cleanup`). Testing both directions
+  against the writer covers every pair of members, as an agent that can write in another's
+  directory is the same user to the storage or a privileged one. The cleanup is sent once
+  om_backup accepted the write, whatever its outcome, and a refused write gets none. Its
+  outcome counts: `storage_owner_mismatch` fails the reads of the members its result names,
+  and any other failure fails the writer when the write and every read succeeded. After a
+  failure, and before an attempt starts again, each member whose read was sent gets a last
+  cleanup without `peers`, and so does the writer, but only when its own cleanup was sent and
+  failed, since in a sticky directory only the owner can remove a file; those never change
+  the verdict, and only then does the step end. A member whose pmm-agent is not connected is retried for
+  `pbmRefusalWindow` (3 min, started again after a gap over 1 min) before it fails with
+  `target_unavailable`; any other refusal fails it at once. Any write or read that is not ok
+  fails the step, and the text names every member that failed, members that failed alike
+  together; the code is their shared reason, else `storage_check_mixed`. An error sending or
+  reading one member's step does not hold up the others: each advances, what was submitted
+  is recorded, then the errors return together. Each attempt draws a new `check_id` and
+  `token` and records them on the step before its first dispatch, so a lost dispatch, a
+  restart or a new leader sends the same request again. An attempt whose only failures are
+  steps om_backup accepted and then lost (`no_outcome`, `step_lost`), as when a pmm-agent
+  stops while one runs, starts again with new ids after its cleanups, until
+  `pbmRefusalWindow` after the first lost step was sent; a late script of the old attempt
+  knows only the old names. A lost step whose member's cleanup then found no connected
+  pmm-agent fails with `target_unavailable`. A storage that does not answer fails
+  `storage_check_timed_out` and is not repeated. A resume repeats `pbm_verify` and the check
+  before an apply runs again, so the check follows a fresh read of PBM's agents: a failed
+  step gets a new attempt, a succeeded one is reopened, and an attempt the deadline sweep
+  left running sends no more reads, is cleaned up, then starts again with new ids. A new
+  attempt of the step, which a resume starts, first sends the last cleanups that failed in
+  the attempt before it once more, with the old ids and keys of their own, as a storage that
+  did not answer kept its files: best effort, 5 s for all, no outcome read. What a failed
+  cleanup left waits for the sweep when the check started again inside the step, after lost
+  steps or after the deadline sweep, when its attempt is older than the previous one (a
+  resume while the storage was still away), and when the operation was abandoned. A sealed
+  member that left normally fails `pbm_verify` first, its agent no longer reporting
+  from the replica set. A file or directory of the check can stay behind only when a cleanup failed
+  or the operation ended mid-check; every step of a later check that succeeds removes up to
+  20 of those older than 60 min that its user may remove, and PBM ignores them.
+- **What the check does not see**: the owner of the directories already in the storage. After
+  the pbm-agent users were aligned, one an earlier user created, such as the cluster's own,
+  can still refuse the new user, so the check passes and a backup fails; the text of
+  `storage_owner_mismatch` therefore also says to give those directories to the user.
+- **What Resume can fix** in these failures: `storage_agent_unmatched` passes on a resume
+  once the exporter names every data member, and every failed write or read of
+  `pbm_fs_check` (`storage_not_shared` and the others) or its writer's cleanup passes once
+  the storage is fixed, as the resume repeats `pbm_verify` and the check.
+  `storage_members_unchecked`, from either step, and `storage_directory_not_sealed` are
+  abandon only: the sealed members and directory do not change on a resume, and an agent
+  stopped after the operation began keeps a record younger than the operation, which fails a
+  resumed `pbm_verify` with `agent_stale`. Abandon the operation, fix the cluster, and
+  configure PBM again.
 - **The apply fills the document at dispatch**, under the lock of the scope the storage
   resolves from (the cluster's when it sets its own storage), resolving the storage once, and
   fails with `settings_changed` when the settings no longer give the sealed version. The
@@ -285,9 +383,9 @@ document with keys named by secret id, its version and its observable digest. Th
   spanning `pbmStorageCheckWait`, timed from the later of the apply and the step's own start.
   The text for a storage PBM could not initialize speaks of the directory for filesystem
   storage and of the bucket otherwise.
-  A read without the error clears it. Resume after it reopens the apply (`ReopenOnResume`):
-  a new attempt applies the configuration again, on the same member, then the refresh runs
-  again, so PBM reads the fixed storage afresh.
+  A read without the error clears it. Resume after it reopens the apply (`ReopenOnResume`),
+  and for a filesystem storage `pbm_verify` and the shared-directory check before it: a new attempt applies the configuration again,
+  on the same member, then the refresh runs again, so PBM reads the fixed storage afresh.
 - **Success** records the configuration in the accepted state's `backup.config`: the
   document's non-secret keys and the secret ids, never a key. **`OnTerminal`** deletes the
   keys still pending. The accepted state drops `backup.config` when PMM stops owning the
@@ -304,8 +402,9 @@ document with keys named by secret id, its version and its observable digest. Th
   | `applied` | `members_unread`: members the configure could not read and no scan has read since |
   | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable` |
   | `failed`, readiness check | `agent_cannot_elevate`, `agent_sudo_limited`, `agent_no_new_privileges`, `pbm_agent_missing`, `pbm_version_mismatch`, `pbm_key_file_too_open` |
-  | `failed`, `pbm_verify` | `agents_not_ready`, `agent_stale`, `agent_unconnected`, `agent_version`, `agents_missing`, `no_connection`, `no_tmpfs`, `no_mongosh`, `agents_unread`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+  | `failed`, `pbm_verify` | `agents_not_ready`, `agent_stale`, `agent_unconnected`, `agent_version`, `agents_missing`, `storage_members_unchecked`, `storage_agent_unmatched`, `no_connection`, `no_tmpfs`, `no_mongosh`, `agents_unread`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `pbm_config_apply` | `pbm_busy`, `config_refused`, `masked_value`, `resync_refused`, `resync_unknown`, `settings_changed`, `typed_keys_closed`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+  | `failed`, `pbm_fs_check` | `agent_not_running`, `agent_context_unsupported`, `storage_dir_missing`, `storage_dir_not_writable`, `storage_marker_exists`, `storage_not_shared`, `storage_not_readable`, `storage_owner_mismatch`, `storage_check_timed_out`, `storage_check_failed`, `storage_check_mixed`, `storage_members_unchecked`, `storage_directory_not_sealed`, `no_tmpfs`, `privilege`, `target_unavailable`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `state_not_refreshed` |
   | `failed`, otherwise | `operation_timed_out`; `failed` or `blocked` when PMM has no text for the failed step's reason |
 

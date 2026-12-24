@@ -107,7 +107,7 @@ func (e *pbmStepExecutor) runApplyStep(
 		return pbmStepResult(StepResultFailed, ref)
 	}
 	ref.Reason = ""
-	err = e.recordApplyTarget(stepID, ref)
+	err = e.recordStepRef(stepID, ref)
 	if err != nil {
 		return "", nil, err
 	}
@@ -121,16 +121,16 @@ func (e *pbmStepExecutor) runApplyStep(
 	return e.submit(ctx, req, key, epoch, member, ref, len(ref.Targets), append(keys, document, scrub)...)
 }
 
-// recordApplyTarget stores the member a dispatch is about to go to on the step before it is sent, so a dispatch whose
-// outcome is lost still names the member it may have reached.
-func (e *pbmStepExecutor) recordApplyTarget(stepID string, ref pbmStepRef) error {
+// recordStepRef stores a step's reference on it before a dispatch is sent, so a dispatch whose outcome is lost is sent
+// again with what it carried and still names the member it may have reached.
+func (e *pbmStepExecutor) recordStepRef(stepID string, ref pbmStepRef) error {
 	encoded, err := json.Marshal(ref)
 	if err != nil {
-		return fmt.Errorf("%s %s: failed to encode the apply target: %w", e.op.Kind, e.op.ID, err)
+		return fmt.Errorf("%s %s: failed to encode the step reference: %w", e.op.Kind, e.op.ID, err)
 	}
 	_, err = e.db.Exec("UPDATE om_operation_steps SET result = $1 WHERE id = $2", encoded, stepID)
 	if err != nil {
-		return fmt.Errorf("%s %s: failed to record the apply target: %w", e.op.Kind, e.op.ID, err)
+		return fmt.Errorf("%s %s: failed to record the step reference: %w", e.op.Kind, e.op.ID, err)
 	}
 	return nil
 }

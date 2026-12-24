@@ -16,11 +16,13 @@
 package om
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"path"
@@ -82,6 +84,8 @@ const (
 const (
 	pbmReasonNoAgentConnected = "no_agent_connected"
 	pbmReasonStepLost         = "step_lost"
+	pbmReasonNoOutcome        = "no_outcome"
+	pbmReasonInvalidResult    = "invalid_result"
 )
 
 // pbmReasonTexts is pmm-managed's own text for each reason a backup-agent step ends with that names no field.
@@ -94,8 +98,8 @@ var pbmReasonTexts = map[string]string{
 	"no_mongosh":                     "mongosh is not installed on the member",
 	"agents_unread":                  "mongosh could not read the backup agents on the member",
 	"no_credentials":                 "systemd on the member did not load the connection string as a unit credential",
-	"no_outcome":                     "the step ended without reporting an outcome",
-	"invalid_result":                 "the step reported a result that is not in the expected form",
+	pbmReasonNoOutcome:               "the step ended without reporting an outcome",
+	pbmReasonInvalidResult:           "the step reported a result that is not in the expected form",
 	"privilege":                      "pmm-agent cannot run the step as root",
 	hostStepRefusalTargetUnavailable: "pmm-agent is not connected",
 	"not_primary":                    "no member was the primary when the step ran",
@@ -128,6 +132,11 @@ type extensionsPbmHostStepParams struct {
 	PbmVersion    string `json:"pbm_version,omitempty"`
 	MongodPort    uint16 `json:"mongod_port,omitempty"`
 	ConfigVersion string `json:"config_version,omitempty"`
+	StoragePath   string `json:"storage_path,omitempty"`
+	CheckID       string `json:"check_id,omitempty"`
+	Token         string `json:"token,omitempty"`
+	MemberNo      *int   `json:"member_no,omitempty"`
+	Peers         []int  `json:"peers,omitempty"`
 }
 
 // extensionsPbmHostStepRequest submits one backup-agent host step; the secret is the agent user's password to an
@@ -155,12 +164,13 @@ type extensionsPbmHostStepObservation struct {
 }
 
 // pbmHostStepResult is a finished step's non-secret result: the agents an agents read saw, or the connection
-// file form and path an install wrote.
+// file form and path an install wrote, or the numbers of the members a shared-directory check's cleanup names.
 type pbmHostStepResult struct {
 	Agents     []pbmAgent `json:"agents,omitempty"`
 	Configured bool       `json:"configured,omitempty"`
 	Form       string     `json:"form,omitempty"`
 	Path       string     `json:"path,omitempty"`
+	Members    []int      `json:"members,omitempty"`
 }
 
 // pbmAgent is one backup agent an agents read saw, from the heartbeat document the agent writes.
@@ -205,34 +215,35 @@ func (c *backupClient) observeHostStep(ctx context.Context, submissionID string)
 	return obs, nil
 }
 
-// pbmStepRef is a step's stored result: the om_dbops run, om_backup submission or om_inventory scan a re-probe
-// reaches, what bounds the step, the refusals since its last accepted dispatch, and the reason it ended with.
+// pbmStepRef is a step's stored result: the om_dbops run, om_backup submission, om_inventory scan or shared-directory
+// check a re-probe reaches, what bounds the step, the refusals since its last accepted dispatch, and its end reason.
 type pbmStepRef struct {
-	RunID           string     `json:"run_id,omitempty"`
-	SubmissionID    string     `json:"submission_id,omitempty"`
-	MemberIndex     int        `json:"member_index,omitempty"`
-	Tried           int        `json:"tried,omitempty"`
-	Dispatch        int        `json:"dispatch,omitempty"`
-	Reads           int        `json:"reads,omitempty"`
-	Refused         int        `json:"refused,omitempty"`
-	RefusedAt       *time.Time `json:"refused_at,omitempty"`
-	LastRefusal     *time.Time `json:"last_refusal,omitempty"`
-	Reason          string     `json:"reason,omitempty"`
-	Agent           string     `json:"agent,omitempty"`
-	Reported        int        `json:"reported,omitempty"`
-	Expected        int        `json:"expected,omitempty"`
-	ScanStartedAt   *time.Time `json:"scan_started_at,omitempty"`
-	ScanRequestedAt *time.Time `json:"scan_requested_at,omitempty"`
-	RequestedAt     *time.Time `json:"requested_at,omitempty"`
-	Resync          bool       `json:"resync,omitempty"`
-	Nodes           []string   `json:"nodes,omitempty"`
-	AppliedAt       *time.Time `json:"applied_at,omitempty"`
-	Reader          string     `json:"reader,omitempty"`
-	StorageErrorAt  *time.Time `json:"storage_error_at,omitempty"`
-	NotInitialized  bool       `json:"not_initialized,omitempty"`
-	Unread          []string   `json:"unread,omitempty"`
-	Targets         []int      `json:"targets,omitempty"`
-	Sealed          bool       `json:"sealed,omitempty"`
+	RunID           string      `json:"run_id,omitempty"`
+	SubmissionID    string      `json:"submission_id,omitempty"`
+	MemberIndex     int         `json:"member_index,omitempty"`
+	Tried           int         `json:"tried,omitempty"`
+	Dispatch        int         `json:"dispatch,omitempty"`
+	Reads           int         `json:"reads,omitempty"`
+	Refused         int         `json:"refused,omitempty"`
+	RefusedAt       *time.Time  `json:"refused_at,omitempty"`
+	LastRefusal     *time.Time  `json:"last_refusal,omitempty"`
+	Reason          string      `json:"reason,omitempty"`
+	Agent           string      `json:"agent,omitempty"`
+	Reported        int         `json:"reported,omitempty"`
+	Expected        int         `json:"expected,omitempty"`
+	ScanStartedAt   *time.Time  `json:"scan_started_at,omitempty"`
+	ScanRequestedAt *time.Time  `json:"scan_requested_at,omitempty"`
+	RequestedAt     *time.Time  `json:"requested_at,omitempty"`
+	Resync          bool        `json:"resync,omitempty"`
+	Nodes           []string    `json:"nodes,omitempty"`
+	AppliedAt       *time.Time  `json:"applied_at,omitempty"`
+	Reader          string      `json:"reader,omitempty"`
+	StorageErrorAt  *time.Time  `json:"storage_error_at,omitempty"`
+	NotInitialized  bool        `json:"not_initialized,omitempty"`
+	Unread          []string    `json:"unread,omitempty"`
+	Targets         []int       `json:"targets,omitempty"`
+	Sealed          bool        `json:"sealed,omitempty"`
+	Check           *pbmFsCheck `json:"check,omitempty"`
 }
 
 // pbmFailure returns pmm-managed's text for why a backup-agent operation failed, from the step that failed it or
@@ -331,7 +342,7 @@ func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 // pbmKnownReason reports whether pmm-managed has a text of its own for a step's reason.
 func pbmKnownReason(reason string) bool {
 	_, ok := pbmReasonTexts[reason]
-	return ok || slices.Contains([]string{
+	return ok || slices.Contains(pbmFsCheckReasons, reason) || slices.Contains([]string{
 		pbmReasonAgentStale, pbmReasonAgentUnconnected, pbmReasonAgentVersion, pbmReasonAgentsMissing,
 		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable,
 	}, reason)
@@ -362,6 +373,9 @@ func pbmTimeoutFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperatio
 // pbmReasonDetail returns pmm-managed's text for a step's reason, naming only the fields the reason carries and the
 // sealed plan's release and hosts, or empty when the step has none.
 func pbmReasonDetail(ref pbmStepRef, kind string, params pbmParams) string {
+	if ref.Check != nil {
+		return pbmFsCheckDetail(*ref.Check, params)
+	}
 	agent := "a backup agent"
 	if ref.Agent != "" {
 		agent = "the backup agent on " + ref.Agent
@@ -387,12 +401,18 @@ func pbmReasonDetail(ref pbmStepRef, kind string, params pbmParams) string {
 		return "PBM was installed and verified, but the backup state could not be refreshed"
 	case pbmReasonStorageUnreachable:
 		if ref.NotInitialized && len(ref.Nodes) == 0 {
-			if params.Configure != nil && pbmLeaf(params.Configure.Desired.Document, "storage.type") == storageTypeFilesystem {
+			if pbmFilesystemPlan(params) {
 				return pbmDirectoryNotInitializedText
 			}
 			return pbmStorageNotInitializedText
 		}
 		return pbmStorageUnreachable(ref.Nodes)
+	case pbmReasonStorageMembersUnchecked:
+		return pbmMembersUncheckedText(ref.Nodes)
+	case pbmReasonStorageAgentUnmatched:
+		return pbmAgentsUnmatchedText(ref.Nodes)
+	case pbmReasonStorageDirectoryNotSealed:
+		return pbmDirectoryNotSealedText
 	case hostStepRefusalTargetUnavailable:
 		if ref.Sealed && ref.MemberIndex >= 0 && ref.MemberIndex < len(params.Members) {
 			return fmt.Sprintf("the pmm-agent on %s, which may have received the configuration, is not connected; "+
@@ -423,6 +443,7 @@ type pbmStepExecutor struct {
 	scans    backupStateScanner
 	reader   factObservationReader
 	metrics  metricsFactReader
+	random   io.Reader
 	op       *models.OmOperation
 	l        *logrus.Entry
 }
@@ -459,6 +480,8 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return e.runMemberStep(ctx, plan.Step, idempotencyKey, step.Epoch, params, member, ref)
 	case pbmVerifyStep:
 		return e.runVerifyStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case pbmFsCheckStep:
+		return e.runFsCheckStep(ctx, step.ID, idempotencyKey, step.Epoch, params, ref)
 	case pbmConfigApplyStep:
 		return e.runApplyStep(ctx, step.ID, idempotencyKey, step.Epoch, params, ref)
 	case pbmRefreshStep:
@@ -705,6 +728,12 @@ func (e *pbmStepExecutor) runVerifyStep(
 			return result, encoded, err
 		}
 		why := verifyNotReady(result, encoded, finished, params, len(members), e.oldestAgentDocument())
+		if why.Reason == "" && pbmFilesystemPlan(params) {
+			why, err = e.uncheckedAgents(ctx, params, finished.Agents)
+			if err != nil {
+				return "", nil, err
+			}
+		}
 		if why.Reason == "" {
 			return result, encoded, nil
 		}
@@ -721,6 +750,112 @@ func (e *pbmStepExecutor) runVerifyStep(
 	target := targets[ref.Dispatch%len(targets)]
 	req := extensionsPbmHostStepRequest{StepKind: pbmHostStepAgents, Params: extensionsPbmHostStepParams{OS: target.OS}}
 	return e.submit(ctx, req, fmt.Sprintf("%s/%d", idempotencyKey, ref.Dispatch), epoch, target, ref, len(targets), secret)
+}
+
+// uncheckedAgents names, for a filesystem storage, the replica set's current backup agents that match neither a
+// stepped member nor a known arbiter, or the agents it cannot match while a member's replica-set name is unknown.
+func (e *pbmStepExecutor) uncheckedAgents(ctx context.Context, params pbmParams, agents []pbmAgent) (pbmStepRef, error) {
+	names := make([]pbmKnownName, 0, len(params.Members))
+	for _, member := range params.Members {
+		if member.HostStep {
+			names = append(names, pbmKnownName{host: member.Host, serviceID: member.ServiceID})
+		}
+	}
+	rows, err := e.db.Query("SELECT c.origin, COALESCE(m.host, ''), COALESCE(m.service_id, '') FROM om_clusters c "+
+		"LEFT JOIN om_cluster_members m ON m.cluster_id = c.id AND m.removed_at IS NULL AND m.is_arbiter WHERE c.id = $1",
+		params.ClusterID)
+	if err != nil {
+		return pbmStepRef{}, fmt.Errorf("%s %s: failed to read the cluster's arbiters: %w", e.op.Kind, e.op.ID, err)
+	}
+	defer rows.Close() //nolint:errcheck
+	var origin models.OmClusterOrigin
+	for rows.Next() {
+		arbiter := pbmKnownName{arbiter: true}
+		err = rows.Scan(&origin, &arbiter.host, &arbiter.serviceID)
+		if err != nil {
+			return pbmStepRef{}, fmt.Errorf("%s %s: failed to read the cluster's arbiters: %w", e.op.Kind, e.op.ID, err)
+		}
+		if arbiter.host != "" {
+			names = append(names, arbiter)
+		}
+	}
+	err = rows.Err()
+	if err != nil {
+		return pbmStepRef{}, fmt.Errorf("%s %s: failed to read the cluster's arbiters: %w", e.op.Kind, e.op.ID, err)
+	}
+	endpoints := e.memberEndpoints(ctx, names)
+	exact, hosts := make(map[string]bool), make(map[string]bool)
+	inexact := false
+	for _, name := range names {
+		switch {
+		case endpoints[name.serviceID] != "":
+			exact[strings.ToLower(endpoints[name.serviceID])] = true
+		case hostWithoutPort(name.host) != name.host:
+			exact[strings.ToLower(name.host)] = true
+		case name.arbiter || origin == models.OmClusterInstalled:
+			hosts[pbmHostKey(name.host)] = true
+		default:
+			inexact = true
+		}
+	}
+	oldest := e.oldestAgentDocument()
+	var nodes []string
+	for _, agent := range agents {
+		if agent.ReplicaSet != params.ReplicaSetName || agent.HeartbeatAge > oldest ||
+			exact[strings.ToLower(agent.Node)] || hosts[pbmHostKey(agent.Node)] {
+			continue
+		}
+		node := cmp.Or(agentNode(agent.Node), "a host PMM cannot name")
+		if !slices.Contains(nodes, node) {
+			nodes = append(nodes, node)
+		}
+	}
+	switch {
+	case len(nodes) == 0:
+		return pbmStepRef{}, nil
+	case inexact:
+		return pbmStepRef{Reason: pbmReasonStorageAgentUnmatched, Nodes: nodes}, nil
+	default:
+		return pbmStepRef{Reason: pbmReasonStorageMembersUnchecked, Nodes: nodes}, nil
+	}
+}
+
+// pbmKnownName is a member PMM checks or a known arbiter: the host PMM stores for it and its service, if any.
+type pbmKnownName struct {
+	host      string
+	serviceID string
+	arbiter   bool
+}
+
+// memberEndpoints returns the host:port each service's exporter reports the replica set knows its member by, keyed
+// by service id; a service without that metric is left out.
+func (e *pbmStepExecutor) memberEndpoints(ctx context.Context, names []pbmKnownName) map[string]string {
+	endpoints := make(map[string]string)
+	serviceIDs := make([]string, 0, len(names))
+	for _, name := range names {
+		if name.serviceID != "" {
+			serviceIDs = append(serviceIDs, name.serviceID)
+		}
+	}
+	if e.metrics == nil || len(serviceIDs) == 0 {
+		return endpoints
+	}
+	facts, err := e.metrics.ServiceMetricsFacts(ctx, serviceIDs)
+	if err != nil {
+		return endpoints
+	}
+	for serviceID, fields := range facts {
+		endpoint, _ := fields[fieldEndpoint].(string)
+		if hostWithoutPort(endpoint) != endpoint {
+			endpoints[serviceID] = endpoint
+		}
+	}
+	return endpoints
+}
+
+// pbmHostKey returns the host of a member or agent name, without its port or IPv6 brackets, lowercased.
+func pbmHostKey(name string) string {
+	return strings.ToLower(strings.Trim(hostWithoutPort(name), "[]"))
 }
 
 // oldestAgentDocument returns the heartbeat age, in seconds, past which an agent document predates the operation,
@@ -827,24 +962,12 @@ func agentNode(node string) string {
 	return node
 }
 
-// submit sends a host step for the member with its measured elevation and keeps the submission as the step reference.
+// submit sends a host step for the member and keeps the submission as the step reference.
 func (e *pbmStepExecutor) submit(
 	ctx context.Context, req extensionsPbmHostStepRequest, idempotencyKey string, epoch int64, member pbmMember, ref pbmStepRef,
 	targets int, secrets ...string,
 ) (StepResultKind, []byte, error) {
-	measured, err := e.measuredElevation(ctx, member.MemberID)
-	if err != nil {
-		return "", nil, err
-	}
-	req.RunID = e.op.ID
-	req.Kind = e.op.Kind
-	req.CatalogueVersion = e.op.KindVersion
-	req.IdempotencyKey = idempotencyKey
-	req.Epoch = epoch
-	req.NodeID = member.NodeID
-	req.Target = member.ExecutorHost
-	req.Measured = measured
-	resp, err := e.backup.dispatchHostStep(ctx, req)
+	resp, err := e.sendHostStep(ctx, req, idempotencyKey, epoch, member)
 	if err != nil {
 		return "", nil, withoutSecrets(err, secrets...)
 	}
@@ -861,6 +984,25 @@ func (e *pbmStepExecutor) submit(
 	}
 	ref.Refused, ref.RefusedAt, ref.LastRefusal, ref.Reason = 0, nil, nil, ""
 	return pbmStepResult(StepResultTimedOut, ref)
+}
+
+// sendHostStep sends a host step to the member with its measured elevation.
+func (e *pbmStepExecutor) sendHostStep(
+	ctx context.Context, req extensionsPbmHostStepRequest, idempotencyKey string, epoch int64, member pbmMember,
+) (*extensionsHostStepResponse, error) {
+	measured, err := e.measuredElevation(ctx, member.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	req.RunID = e.op.ID
+	req.Kind = e.op.Kind
+	req.CatalogueVersion = e.op.KindVersion
+	req.IdempotencyKey = idempotencyKey
+	req.Epoch = epoch
+	req.NodeID = member.NodeID
+	req.Target = member.ExecutorHost
+	req.Measured = measured
+	return e.backup.dispatchHostStep(ctx, req)
 }
 
 // refusedTarget re-probes a step om_backup refused for a pmm-agent that is not connected, moving a read on to its

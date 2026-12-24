@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,11 +37,12 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// pbmConfigureParams is a configure's sealed plan: the cluster-scope change it writes at Confirm, if any, and the
-// configuration it applies.
+// pbmConfigureParams is a configure's sealed plan: the cluster-scope change it writes at Confirm, if any, the
+// configuration it applies and, for a filesystem storage, the directory as set, which every member must share.
 type pbmConfigureParams struct {
-	Proposal *backupStorageProposal      `json:"proposal,omitempty"`
-	Desired  models.AcceptedBackupConfig `json:"desired"`
+	Proposal         *backupStorageProposal      `json:"proposal,omitempty"`
+	Desired          models.AcceptedBackupConfig `json:"desired"`
+	StorageDirectory string                      `json:"storage_directory,omitempty"`
 }
 
 // backupStorageProposal is the cluster-scope storage change a configure writes at Confirm; keys sent with it wait in a
@@ -90,6 +92,9 @@ func (r *pbmRefusalError) GRPCStatus() *status.Status {
 
 // Impact lines the plan of a configure shows.
 const (
+	pbmImpactFsCheck = "Before PBM gets the new configuration, PMM checks that the backup agents on all members share one " +
+		"storage directory and can write in what the others create there, making and removing small files and directories " +
+		"named .pmm-storage-check.* in it."
 	pbmImpactCheck    = "PBM stores the new configuration and then checks the storage from every backup agent."
 	pbmImpactLocation = "Backups in the previous storage stay there; PMM lists them again only when that storage is configured again."
 	pbmImpactKeys     = "PBM keeps the storage keys in its configuration in the cluster's admin database."
@@ -133,38 +138,73 @@ func PbmConfigureKind(reg *models.OmSettingsRegistry) OperationKind {
 	}
 }
 
-// pbmConfigureReopenOnResume reopens the apply step when the refresh failed on the storage, so a resume applies the
-// configuration again, making PBM read the storage anew, before it refreshes.
+// pbmConfigureReopenOnResume reopens the apply when the refresh failed on the storage, so PBM reads it anew, and for a
+// filesystem storage the verify and shared-directory check whenever the apply runs again, so it follows fresh ones.
 func pbmConfigureReopenOnResume(q *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
+	reapply, err := pbmRefreshFailedOnStorage(q, op)
+	if err != nil {
+		return nil, err
+	}
+	recheck := false
+	if pbmFilesystemPlan(pbmParamsOf(op)) {
+		applied, err := pbmLatestStepSucceeded(q, op, pbmConfigApplyStep)
+		if err != nil {
+			return nil, err
+		}
+		recheck = reapply || !applied
+	}
+	var keys []StepKey
+	for _, plan := range pbmConfigureSteps(op) {
+		switch plan.Step {
+		case pbmVerifyStep, pbmFsCheckStep:
+			if recheck {
+				keys = append(keys, plan.stepKey())
+			}
+		case pbmConfigApplyStep:
+			if reapply {
+				keys = append(keys, plan.stepKey())
+			}
+		}
+	}
+	return keys, nil
+}
+
+// pbmRefreshFailedOnStorage reports whether a configure's newest refresh failed with storage_unreachable.
+func pbmRefreshFailedOnStorage(q *reform.Querier, op *models.OmOperation) (bool, error) {
 	var stepStatus models.OmStepStatus
 	var result []byte
 	err := q.QueryRow(
 		"SELECT status, result FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1",
 		op.ID, pbmRefreshStep).Scan(&stepStatus, &result)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		return false, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
+		return false, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
 	}
 	if stepStatus != models.OmStepFailed || len(result) == 0 {
-		return nil, nil
+		return false, nil
 	}
 	var ref pbmStepRef
 	err = json.Unmarshal(result, &ref)
 	if err != nil {
-		return nil, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
+		return false, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
 	}
-	if ref.Reason != pbmReasonStorageUnreachable {
-		return nil, nil
+	return ref.Reason == pbmReasonStorageUnreachable, nil
+}
+
+// pbmLatestStepSucceeded reports whether the newest attempt of an operation's step succeeded.
+func pbmLatestStepSucceeded(q *reform.Querier, op *models.OmOperation, step string) (bool, error) {
+	var stepStatus models.OmStepStatus
+	err := q.QueryRow("SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1",
+		op.ID, step).Scan(&stepStatus)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
 	}
-	var keys []StepKey
-	for _, plan := range pbmConfigureSteps(op) {
-		if plan.Step == pbmConfigApplyStep {
-			keys = append(keys, plan.stepKey())
-		}
+	if err != nil {
+		return false, fmt.Errorf("%s %s: failed to read the %s step: %w", op.Kind, op.ID, step, err)
 	}
-	return keys, nil
+	return stepStatus == models.OmStepSucceeded, nil
 }
 
 // ConfigurePbm records a checking operation that, once confirmed, applies a managed cluster's backup settings to the
@@ -391,13 +431,20 @@ func insertPbmConfigure(
 			return "", err
 		}
 	}
-	rendered, _, err := pbmRenderProposed(tx.Querier, reg, params, proposal, withScopeLock)
+	rendered, res, err := pbmRenderProposed(tx.Querier, reg, params, proposal, withScopeLock)
 	if err != nil {
 		return "", err
 	}
 	params.Configure.Desired, err = pbmConfigOf(rendered)
 	if err != nil {
 		return "", err
+	}
+	if res.storage.Type == storageTypeFilesystem && res.storage.Filesystem != nil {
+		err = refuseUncheckedFsMembers(params)
+		if err != nil {
+			return "", err
+		}
+		params.Configure.StorageDirectory = res.storage.Filesystem.Path
 	}
 	encoded, err = json.Marshal(params)
 	if err != nil {
@@ -408,6 +455,24 @@ func insertPbmConfigure(
 		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
 	}
 	return operationID, nil
+}
+
+// refuseUncheckedFsMembers refuses a filesystem configure while a monitored data-bearing member has no PBM installed by
+// PMM, as no step could check that its backup agent sees the shared directory.
+func refuseUncheckedFsMembers(params pbmParams) error {
+	var hosts []string
+	for _, member := range params.Members {
+		if !member.HostStep {
+			hosts = append(hosts, member.Host)
+		}
+	}
+	if len(hosts) == 0 {
+		return nil
+	}
+	return status.Errorf(codes.FailedPrecondition, "PMM did not install PBM on %s, so it cannot check that a backup "+
+		"agent there sees the shared directory a filesystem storage needs; if that server has left the replica set, "+
+		"remove its service from PMM, otherwise uninstall PBM from this cluster through PMM, remove any pbm-agent there "+
+		"that PMM did not install, and install PBM again; then try again", strings.Join(hosts, ", "))
 }
 
 // proposalOf turns a cluster-scope storage plan into the proposal a configure writes at Confirm.
@@ -866,7 +931,11 @@ func pbmLeafJSON(document map[string]any, key string) string {
 
 // pbmConfigureImpact returns what applying a configuration does, one sentence each.
 func pbmConfigureImpact(applied *models.AcceptedBackupConfig, desired models.AcceptedBackupConfig) []string {
-	impact := []string{pbmImpactCheck}
+	var impact []string
+	if pbmLeaf(desired.Document, "storage.type") == storageTypeFilesystem {
+		impact = append(impact, pbmImpactFsCheck)
+	}
+	impact = append(impact, pbmImpactCheck)
 	if applied != nil && pbmLocationChanges(*applied, desired) {
 		impact = append(impact, pbmImpactLocation)
 	}

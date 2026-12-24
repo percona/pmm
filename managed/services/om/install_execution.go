@@ -17,6 +17,7 @@ package om
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -229,7 +230,7 @@ func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind Opera
 	case pbmInstallKind, pbmUninstallKind, pbmConfigureKind:
 		return &pbmStepExecutor{
 			db: p.db, settings: p.settings, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader,
-			metrics: p.metrics, op: op, l: p.l,
+			metrics: p.metrics, random: rand.Reader, op: op, l: p.l,
 		}, nil
 	}
 	return pendingStepExecutor{}, nil

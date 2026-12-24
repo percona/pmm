@@ -52,6 +52,7 @@ const (
 	pbmUninstallStep   = "pbm_uninstall"
 	pbmDropUserStep    = "drop_pbm_user"
 	pbmRefreshStep     = "refresh_backup_state"
+	pbmFsCheckStep     = "pbm_fs_check"
 	pbmConfigApplyStep = "pbm_config_apply"
 )
 
@@ -185,13 +186,20 @@ func pbmUninstallSteps(op *models.OmOperation) []StepPlan {
 	return append(plans, pbmRunStep(params, pbmDropUserStep), pbmRunStep(params, pbmRefreshStep))
 }
 
-// pbmConfigureSteps verifies the agents, applies the configuration through one member, then waits until PBM has read
-// the storage.
+// pbmConfigureSteps verifies the agents, checks that every member shares a filesystem storage's directory, applies the
+// configuration through one member, then waits until PBM has read the storage.
 func pbmConfigureSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
-	return []StepPlan{
-		pbmRunStep(params, pbmVerifyStep), pbmRunStep(params, pbmConfigApplyStep), pbmRunStep(params, pbmRefreshStep),
+	plans := []StepPlan{pbmRunStep(params, pbmVerifyStep)}
+	if pbmFilesystemPlan(params) {
+		plans = append(plans, pbmRunStep(params, pbmFsCheckStep))
 	}
+	return append(plans, pbmRunStep(params, pbmConfigApplyStep), pbmRunStep(params, pbmRefreshStep))
+}
+
+// pbmFilesystemPlan reports whether a configure applies a filesystem storage.
+func pbmFilesystemPlan(params pbmParams) bool {
+	return params.Configure != nil && pbmLeaf(params.Configure.Desired.Document, "storage.type") == storageTypeFilesystem
 }
 
 // pbmRunStep returns the named step on the replica set.
