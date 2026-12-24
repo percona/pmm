@@ -398,7 +398,7 @@ To keep only one:
 
 1. In the sessions list, click **Stop** next to the service. Both sessions stop.
 2. Start the session again. PMM starts one of the agents, and the other one stays disabled.
-3. If the session now shows **Error**, PMM started the agent with the wrong credentials. Find the ID of the RTA agent that isn't disabled with `pmm-admin inventory list agents`, remove it with `pmm-admin inventory remove agent <rta-agent-id>`, and start the session again.
+3. If the session now shows **Error**, hover over the status to see the reason. Fix other causes as described in [Session won't start](#session-wont-start). If the reason is a failed login or another wrong connection setting, PMM started the agent that has it: find the ID of the RTA agent that isn't disabled with `pmm-admin inventory list agents`, remove it with `pmm-admin inventory remove agent <rta-agent-id>`, and start the session again.
 
 ### No queries appear
 

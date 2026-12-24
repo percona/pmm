@@ -1938,6 +1938,53 @@ func TestEnableRTAAgent(t *testing.T) {
 
 		tests.AssertGRPCError(t, refused(serviceID), enableErr)
 	})
+
+	t.Run("a log level change does not undo a session start", func(t *testing.T) {
+		ss, as, _, teardown, ctx, _ := setup(t)
+		t.Cleanup(func() { teardown(t) })
+
+		pmmAgentID, serviceID := addPMMAgentAndRTAService(ctx, t, ss, as, "3.12.0", models.MySQLServiceType)
+		insertAgents(t, as, pmmAgentID, serviceID, models.RTAMySQLAgentType, false, false)
+
+		var (
+			wg        sync.WaitGroup
+			changeErr error
+		)
+		err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+			err := models.LockRTASessions(tx.Querier, serviceID)
+			if err != nil {
+				return err
+			}
+
+			agent, err := models.FindAgentByID(tx.Querier, "agent")
+			if err != nil {
+				return err
+			}
+			agent.Disabled = true
+			err = tx.Update(agent)
+			if err != nil {
+				return err
+			}
+
+			wg.Go(func() {
+				_, changeErr = as.ChangeRTAMySQLAgent(ctx, "agent", &inventoryv1.ChangeRTAMySQLAgentParams{
+					LogLevel: new(inventoryv1.LogLevel_LOG_LEVEL_DEBUG),
+				})
+			})
+			// Long enough for a change that takes no lock to read the agent before this transaction commits.
+			time.Sleep(300 * time.Millisecond)
+
+			return nil
+		})
+		require.NoError(t, err)
+		wg.Wait()
+		require.NoError(t, changeErr)
+
+		agent, err := models.FindAgentByID(as.db.Querier, "agent")
+		require.NoError(t, err)
+		assert.True(t, agent.Disabled)
+		assert.Equal(t, new("debug"), agent.LogLevel)
+	})
 }
 
 func TestChangeMongoDBExporterEnvironmentVariableNames(t *testing.T) {

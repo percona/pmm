@@ -2174,13 +2174,10 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
-// lockForAgentChange takes the locks that a change of credentials, which can reach the RTA agents of the Service, or
-// enabling an RTA agent needs before the agent's row.
+// lockForAgentChange takes the locks that a change of credentials, which can reach the RTA agents of the Service, or any
+// change of an RTA agent needs before the agent's row.
 func lockForAgentChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
 	changesCredentials := params.Username != nil || params.Password != nil
-	if !changesCredentials && !pointer.Get(params.Enabled) {
-		return nil
-	}
 
 	agent, err := models.FindAgentByID(q, agentID)
 	if err != nil {
