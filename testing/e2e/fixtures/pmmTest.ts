@@ -85,6 +85,7 @@ import {
   OperationsStack,
 } from '@interfaces/operations';
 import { operationsNodeLabels } from '@api/operations.api';
+import { serverContainer } from '@testdata/datasourceProxy';
 
 const emptyTargetsNeeded = (nodes: string) =>
   `Needs ${nodes} labelled ${operationsNodeLabels.installTarget}=install in PMM`;
@@ -322,14 +323,18 @@ const pmmTest = base.extend<{
   },
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- so a test using it skips when Operations is off
   operationsFleetPage: async ({ operationsStack, page }, use) => await use(new OperationsFleetPage(page)),
-  operationsHelper: async ({ api, cliHelper, operationsApi, operationsInstallTargets }, use, testInfo) => {
-    const helper = new OperationsHelper(api, cliHelper, operationsApi);
+  operationsHelper: async (
+    { api, cliHelper, operationsApi, operationsInstallTargets, postgresqlHelper },
+    use,
+    testInfo,
+  ) => {
+    const helper = new OperationsHelper(api, cliHelper, operationsApi, postgresqlHelper);
 
     testInfo.skip(
-      (await helper.containers(operationsInstallTargets)).some(
+      [serverContainer, ...(await helper.containers(operationsInstallTargets))].some(
         (container) => cliHelper.execSilent(`docker inspect --type container ${container}`).code !== 0,
       ),
-      'Removes its installs with docker exec, so every install target must be a container on this host',
+      'Runs docker exec on PMM Server and on the install targets, so each must be a container on this host',
     );
     await use(helper);
   },
