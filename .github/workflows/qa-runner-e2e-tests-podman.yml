@@ -264,7 +264,7 @@ jobs:
         working-directory: ./pmm/testing/e2e
         run: |
           npm ci
-          npx playwright install-deps
+          npx playwright install-deps chromium
           npx playwright install chromium
 
       - name: Execute e2e tests with tags ${{ env.PMM_TEST_FLAG }}

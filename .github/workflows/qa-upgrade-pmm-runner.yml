@@ -267,7 +267,7 @@ jobs:
         working-directory: ${{ env.PRE_UPGRADE_DIR }}
         run: |
           npm ci
-          npx playwright install --with-deps
+          npx playwright install --with-deps chromium
 
       - name: Pre-upgrade UI tests
         working-directory: ${{ env.PRE_UPGRADE_DIR }}
@@ -303,7 +303,7 @@ jobs:
         working-directory: pmm/testing/e2e
         run: |
           npm ci
-          npx playwright install --with-deps
+          npx playwright install --with-deps chromium
 
       - name: Post-server-upgrade UI tests
         working-directory: pmm/testing/e2e
