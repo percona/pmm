@@ -230,7 +230,7 @@ curl -X GET "https://your-pmm-server/v1/realtimeanalytics/sessions?cluster_name=
 ```json
 {
   "code": 5,
-  "message": "Service with ID '...' not found",
+  "message": "Service with ID <ID> not found.",
   "details": []
 }
 ```
