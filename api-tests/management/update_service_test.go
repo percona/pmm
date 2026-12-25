@@ -254,11 +254,11 @@ func TestUpdateService(t *testing.T) {
 
 		name := pmmapitests.TestString(t, "no-such-service")
 		_, err := updateMongoDB(name, &mservice.UpdateServiceParamsBodyMongodb{}, false)
-		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotFound, codes.NotFound, "Service with name %q not found.", name)
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotFound, codes.NotFound, "Service with name '%s' not found.", name)
 
 		const id = "00000000-0000-4000-8000-000000000000"
 		_, err = updateMongoDB(id, &mservice.UpdateServiceParamsBodyMongodb{}, false)
-		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotFound, codes.NotFound, "Service with ID %q not found.", id)
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotFound, codes.NotFound, "Service with ID %s not found.", id)
 	})
 
 	t.Run("MySQL", func(t *testing.T) {

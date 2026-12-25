@@ -281,7 +281,7 @@ func TestExternalExporter(t *testing.T) {
 			},
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID \"pmm-service-id\" not found.")
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID pmm-service-id not found.")
 	})
 
 	t.Run("NotExistNodeID", func(t *testing.T) {
@@ -308,7 +308,7 @@ func TestExternalExporter(t *testing.T) {
 			},
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID \"pmm-not-exist-server\" not found.")
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID pmm-not-exist-server not found.")
 	})
 
 	t.Run("WithPushMetrics", func(t *testing.T) {

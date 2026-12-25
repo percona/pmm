@@ -295,7 +295,7 @@ pmmTest(
     await alertingPage.attachTemplateFile(templateYaml);
     await expect.poll(() => alertingPage.inputs.template.inputValue()).toContain(content);
     await alertingPage.buttons.submitTemplate.click();
-    await expect(alertingPage.messages.popUp).toContainText(`Template with name "${name}" already exists.`, {
+    await expect(alertingPage.messages.popUp).toContainText(`Template with name '${name}' already exists.`, {
       timeout: Timeouts.THIRTY_SECONDS,
     });
   },

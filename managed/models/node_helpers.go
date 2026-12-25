@@ -85,7 +85,7 @@ func CheckUniqueNodeAddressRegion(q *reform.Querier, address string, region *str
 		return nil, err
 	}
 
-	return &node, status.Errorf(codes.AlreadyExists, "Node with address %q and region %q already exists.", address, *region)
+	return &node, status.Errorf(codes.AlreadyExists, "Node with address '%s' and region '%s' already exists.", address, *region)
 }
 
 // checkUniqueNodeInstanceIDRegion checks that no other remote RDS Node monitors the same DB instance.
@@ -159,7 +159,7 @@ func FindNodeByID(q *reform.Querier, id string) (*Node, error) {
 	err := q.Reload(node)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, status.Errorf(codes.NotFound, "Node with ID %q not found.", id)
+			return nil, status.Errorf(codes.NotFound, "Node with ID %s not found.", id)
 		}
 		return nil, err
 	}
@@ -200,7 +200,7 @@ func FindNodeByName(q *reform.Querier, name string) (*Node, error) {
 	err := q.FindOneTo(&node, "node_name", name)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, status.Errorf(codes.NotFound, "Node with name %q not found.", name)
+			return nil, status.Errorf(codes.NotFound, "Node with name '%s' not found.", name)
 		}
 		return nil, err
 	}

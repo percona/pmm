@@ -170,7 +170,7 @@ func TestAzureDatabaseExporter(t *testing.T) {
 			},
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID \"pmm-node-id\" not found.")
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID pmm-node-id not found.")
 	})
 
 	t.Run("NotExistPMMAgentID", func(t *testing.T) {

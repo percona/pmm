@@ -62,7 +62,7 @@ func checkUniqueBackupLocationName(q *reform.Querier, name string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Location with name %q already exists.", name)
+	return status.Errorf(codes.AlreadyExists, "Location with name '%s' already exists.", name)
 }
 
 func checkFilesystemLocationConfig(c *FilesystemLocationConfig) error {
@@ -386,15 +386,15 @@ func RemoveBackupLocation(q *reform.Querier, id string, mode RemoveMode) error {
 
 	if mode == RemoveRestrict {
 		if len(artifacts) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "backup location with ID %q has artifacts.", id)
+			return status.Errorf(codes.FailedPrecondition, "backup location with ID %s has artifacts.", id)
 		}
 
 		if len(restoreItems) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "backup location with ID %q has restore history items.", id)
+			return status.Errorf(codes.FailedPrecondition, "backup location with ID %s has restore history items.", id)
 		}
 
 		if len(tasks) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "backup location with ID %q has scheduled tasks.", id)
+			return status.Errorf(codes.FailedPrecondition, "backup location with ID %s has scheduled tasks.", id)
 		}
 	}
 

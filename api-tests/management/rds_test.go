@@ -163,7 +163,7 @@ func TestAddRds(t *testing.T) {
 			NodeID:  nodeID,
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf(`Node with ID "%s" not found.`, nodeID))
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf(`Node with ID %s not found.`, nodeID))
 	})
 
 	t.Run("AddRDSPostgres", func(t *testing.T) {
@@ -227,7 +227,7 @@ func TestAddRds(t *testing.T) {
 			NodeID:  body.RDS.Postgresql.NodeID,
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf(`Node with ID "%s" not found.`, body.RDS.Postgresql.NodeID))
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf(`Node with ID %s not found.`, body.RDS.Postgresql.NodeID))
 	})
 
 	t.Run("AddRDSWithRoleARN", func(t *testing.T) {
