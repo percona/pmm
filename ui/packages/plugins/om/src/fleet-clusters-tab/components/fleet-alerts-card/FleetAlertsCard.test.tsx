@@ -73,7 +73,7 @@ describe('FleetAlertsCard', () => {
 
     expect(card()).toHaveTextContent('2firing alerts');
     expect(card()).toHaveTextContent('on 1 cluster');
-    expect(card()).toHaveTextContent('1 Percona template · 1 custom');
+    expect(card()).toHaveTextContent('1 from Percona templates · 1 custom');
     expect(card()).toHaveTextContent('+1 in the last hour');
     expect(screen.getByRole('link', { name: 'Review alerts' })).toHaveAttribute(
       'href',
@@ -136,8 +136,10 @@ describe('FleetAlertsCard', () => {
 
     renderCard();
 
-    expect(card()).toHaveTextContent('No MongoDB alert rules');
-    expect(card()).toHaveTextContent("PMM can't alert on these clusters yet.");
+    expect(card()).toHaveTextContent('No alerts set up for these clusters');
+    expect(card()).toHaveTextContent(
+      "Turn on alerts from PMM's MongoDB templates"
+    );
     expect(
       screen.getByRole('link', { name: 'Create rules from templates' })
     ).toHaveAttribute('href', '/graph/alerting/alert-rule-templates');
@@ -148,7 +150,9 @@ describe('FleetAlertsCard', () => {
 
     renderCard();
 
-    expect(card()).toHaveTextContent('Alerts unavailable');
+    expect(card()).toHaveTextContent(
+      "Couldn't load alerts. PMM tries again every 30 seconds."
+    );
     expect(screen.queryByRole('link')).toBeNull();
   });
 
@@ -158,7 +162,9 @@ describe('FleetAlertsCard', () => {
 
     renderCard();
 
-    expect(card()).toHaveTextContent('Alerts unavailable');
+    expect(card()).toHaveTextContent(
+      "Couldn't load alerts. PMM tries again every 30 seconds."
+    );
     expect(screen.queryByRole('link')).toBeNull();
   });
 
@@ -181,6 +187,8 @@ describe('FleetAlertsCard', () => {
     renderCard();
 
     expect(card()).toHaveTextContent('1firing alert');
-    expect(card()).not.toHaveTextContent('Alerts unavailable');
+    expect(card()).not.toHaveTextContent(
+      "Couldn't load alerts. PMM tries again every 30 seconds."
+    );
   });
 });

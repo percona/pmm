@@ -379,7 +379,7 @@ describe('FleetClustersTab', () => {
       const unreported = screen.getByText('?/2');
       fireEvent.mouseOver(unreported);
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'No member has reported in this snapshot'
+        "Couldn't get this cluster's member status, so its health is unknown. Click Refresh to check again."
       );
     });
   });
@@ -1346,7 +1346,7 @@ describe('FleetClustersTab', () => {
 
       fireEvent.mouseOver(lag);
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'Above 30s, the alert threshold'
+        'Lag of 30s or more'
       );
     });
   });

@@ -25,7 +25,7 @@ export const Messages = {
         : `Inventory scan failed ${count} times in a row`;
     return reason ? `${text}: ${reason}` : text;
   },
-  memberDown: 'Stopped reporting; last seen up',
+  memberDown: 'Member stopped reporting',
   backupCompleted: 'Backup completed',
   restarted: (process: 'mongod' | 'mongos', version?: string | null) =>
     version

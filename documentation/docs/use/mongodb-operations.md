@@ -78,7 +78,7 @@ PMM checks these requirements during scans and reports the results so you can fi
 
 ### How scans connect to MongoDB
 
-Starting with PMM 3.12.0, scans connect to each `mongod` without credentials, so you don't need a MongoDB user for them. They read the replica set state with `hello` and the running version with `buildInfo`. For earlier versions, see [Scans use a credentials file before PMM 3.12.0](#provide-mongodb-credentials-for-scans).
+Starting with PMM 3.12.0, scans connect to each `mongod` without credentials, so you don't need a MongoDB user for them. They read the replica set state with `hello` and the running version with `buildInfo`. If scans fail with an authentication error on an earlier version, [upgrade to scan without credentials](#provide-mongodb-credentials-for-scans).
 
 On MongoDB 8.1 and later, a server that requires a login answers `buildInfo` only after one. Because scans no longer log in, they can't show that server's running version.
 
@@ -207,33 +207,42 @@ PMM installs on all nodes in parallel, so the install takes a few minutes in tot
 
 ## View fleet health
 
-Check fleet health as part of your regular operational checks, or when a cluster isn't behaving as expected. It helps you spot replication lag early and confirm that your clusters run the versions you expect.
+Use the **Fleet** page for your regular checks, or when a cluster isn't behaving as expected.
 
-To view fleet health:
+### Find out which clusters need attention
+
+To go from the whole fleet to the member that has the problem:
 {.power-number}
 
 1. Go to **MongoDB > Operations > Fleet**.
-2. On the **Clusters** tab, check the **Fleet health** card: how many clusters are healthy, out of all clusters. If any cluster isn't healthy, the card also shows how many are **Critical**, **Unknown** or **Healthy**. A cluster is **Critical** when any of its members is down, and **Unknown** when a member hasn't reported its status. To list only the clusters that are not healthy, click **Show unhealthy clusters**. The page title shows how many clusters and members PMM monitors.
+2. On the **Clusters** tab, click **Show unhealthy clusters**. If you don't see this button, all your clusters are healthy.
+3. Click a cluster's name to open its [details](#view-cluster-details) and check its members, alerts and recent events.
 
-    Beside the **Fleet health** card, the **Alerts** card shows how many alerts are firing on cluster members and on how many clusters. Silenced alerts aren't counted. When none are firing, it shows how many MongoDB alert rules watch your clusters. PMM creates no MongoDB alert rules on its own, so until you [create rules from the MongoDB templates](../alert/alert_rules.md), the card shows **No MongoDB alert rules**.
+### Check that alerts cover your clusters
 
-    The **Events** card shows what happened to your clusters in the last 7 days: MongoDB installs, failed PMM Extensions scans, `mongod` and `mongos` restarts that the scans detected, and members that stopped reporting to PMM and are still down. It also shows how many members fail their own scans now, how many wait for a restart after an upgrade, and the latest event. To see each scan, click **Open scan history**. If PMM Extensions isn't set up, the card shows **Scan history needs PMM Extensions**.
-3. To narrow the list, type part of a cluster name in **Filter clusters by name**, or select values in the **Health**, **Type**, **Environment**, and **Version** filters. Each option shows how many clusters it matches with the other filters and the search applied. A cluster must match the search and every filter that you set. Within one filter, any selected value matches. The search and filters are saved in the page URL, so you can share the filtered view. To reset them, click **Clear all**.
-4. In **Group by**, select how to group the clusters: **Health status**, **Environment**, **Type**, **Version**, or **None**. If PMM monitors more than one environment, clusters are grouped by environment by default, and otherwise by health status. The table keeps your choice for the browser session. Next to **Group by**, the page shows how many groups and clusters match, and how long ago the data was refreshed.
-5. For each cluster, check the following columns:
+PMM creates no MongoDB alert rules on its own. If the **Alerts** card shows **No alerts set up for these clusters**, [create rules from the MongoDB templates](../alert/alert_rules.md). To get notified by email, Slack or another channel when an alert fires, also [set up a contact point](../alert/contact_points.md).
 
-    - **Members**: the members that are up, out of all members. The count is red while a member is down, and shows **?** for up while no member has reported.
-    - **Environment**: the environment that the cluster's services are registered in.
-    - **Health**: the overall state of the cluster, and below it the reason, for example which member is down.
-    - **Version**: the version that the cluster runs. **Mixed** means that a replica set runs more than one version among the members that hold data. **N versions** means that the cluster's members, routers and arbiters included, run N different versions. To see the versions, hover over the cell.
-    - **Last seen**: when PMM last observed the least recently observed member. A clock icon marks a time more than 5 minutes ago.
+The card doesn't count silenced alerts.
 
-    To add the **Max repl. lag**, **Oplog window**, **Services**, **Process**, **Max CPU**, and **Min conn. free** columns, click **Show/Hide columns** at the end of the **Group by** row. **Process** shows the member types in the cluster, for example routers, shards and arbiters. The table keeps the columns that you choose in this browser. In **Max repl. lag**, a lag of 30 seconds or more is marked in red, with an icon. In **Oplog window**, a window shorter than 1 hour is marked in red, with an icon.
+### Find out what changed recently
 
-6. To see a cluster's members, click the cluster's name. The [cluster details](#view-cluster-details) page opens.
-7. Select the **Services** tab to check whether a specific service is up or down.
+When a cluster starts to misbehave, check the **Events** card for a restart or an install that could explain it. If scans are failing, click **Open scan history** to find out why.
 
-The page shows when its data was last refreshed and when the nodes were last scanned. To load the latest data, click **Refresh**.
+If the card shows no scan history, [set up PMM Extensions](#prepare-pmm-server).
+
+### Spot clusters at risk
+
+A healthy cluster can still be close to a problem. To catch it early, click **Show/Hide columns** and add these columns, which are hidden at first:
+
+- **Max repl. lag**: red means that a secondary is 30 seconds or more behind the primary, so reads from it can return old data.
+- **Oplog window**: red means that the window is shorter than 1 hour. A secondary that is down for longer than the window needs a full resync.
+- **Min conn. free**: close to zero means that a member is running out of connections.
+
+### Focus on part of a large fleet
+
+To work on one environment or version at a time, use the filters above the table. A cluster must match every filter that you set, and any of the values that you select in one filter. To share the filtered view, copy the page URL.
+
+To plan upgrades, select **Version** in **Group by** and check which clusters still run an older version.
 
 ## View cluster details
 

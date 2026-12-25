@@ -24,6 +24,8 @@ export interface HealthReason {
   text: string;
   /** Every member the text sums up, when it names fewer than all of them. */
   members?: string[];
+  /** Explains the text when there are no particular members to name. */
+  tooltip?: string;
 }
 
 /** Why a cluster is in its state, in a line; nothing for a healthy one. */
@@ -53,10 +55,10 @@ export const healthReason = (
             service.status !== 'SERVICE_STATUS_DOWN'
         )
         .map((service) => service.service_name);
-      return {
-        text: TEXT.notReporting(silent.length, total),
-        members: silent,
-      };
+      const text = TEXT.notReporting(silent.length, total);
+      return silent.length === total
+        ? { text, tooltip: TEXT.notReportingTooltip }
+        : { text, members: silent };
     }
     default:
       return undefined;

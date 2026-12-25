@@ -132,7 +132,7 @@ describe('summarizeFleetEvents', () => {
       at: '2026-11-30T10:00:00.000Z',
       category: 'stateChange',
       text: 'mongod restarted, running 8.0.3-1',
-      cluster: 'reporting (production)',
+      cluster: 'reporting in production',
     });
   });
 

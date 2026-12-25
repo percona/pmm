@@ -115,7 +115,7 @@ describe('FleetEventsCard', () => {
     expect(card()).toHaveTextContent('1 member waiting for a restart');
     expect(card()).not.toHaveTextContent('last 100 scans');
     expect(card()).toHaveTextContent(
-      'Latest: reporting (production) · mongod restarted, running 8.0.3 · 2h ago'
+      'Latest: reporting in production · mongod restarted, running 8.0.3 · 2h ago'
     );
     expect(
       screen.getByRole('link', { name: 'Open scan history' })
@@ -148,7 +148,7 @@ describe('FleetEventsCard', () => {
     renderCard();
 
     expect(card()).toHaveTextContent(
-      "Failed scans counted from the last 100 scans, back to 4d 4h ago; any older ones this week aren't counted"
+      "PMM checks only the latest 100 scans, so failed scans older than 4d 4h aren't counted."
     );
   });
 
@@ -169,7 +169,7 @@ describe('FleetEventsCard', () => {
     renderCard();
 
     expect(card()).toHaveTextContent(
-      "Installs counted from the last 100 install runs, back to 4d 4h ago; any older ones this week aren't counted"
+      "PMM loads only the latest 100 installs, so installs older than 4d 4h aren't counted."
     );
   });
 
@@ -182,7 +182,9 @@ describe('FleetEventsCard', () => {
 
     renderCard();
 
-    expect(card()).toHaveTextContent('Scan history needs PMM Extensions');
+    expect(card()).toHaveTextContent(
+      'Set up PMM Extensions to see scan history.'
+    );
     expect(card()).not.toHaveTextContent('events');
     expect(screen.queryByRole('link')).toBeNull();
   });
@@ -196,7 +198,9 @@ describe('FleetEventsCard', () => {
 
     renderCard();
 
-    expect(card()).toHaveTextContent('Scan history unavailable');
+    expect(card()).toHaveTextContent(
+      "Couldn't load scan history. PMM tries again every minute."
+    );
     expect(card()).not.toHaveTextContent('PMM Extensions');
   });
 
@@ -211,7 +215,7 @@ describe('FleetEventsCard', () => {
 
     expect(card()).toHaveTextContent('1event on 1 cluster · 7 days');
     expect(card()).toHaveTextContent(
-      'Installs not counted: install history unavailable'
+      "Couldn't load install history, so installs aren't counted. PMM tries again every minute."
     );
   });
 
@@ -224,7 +228,9 @@ describe('FleetEventsCard', () => {
 
     renderCard();
 
-    expect(card()).toHaveTextContent('Scan history unavailable');
+    expect(card()).toHaveTextContent(
+      "Couldn't load scan history. PMM tries again every minute."
+    );
     expect(card()).not.toHaveTextContent('PMM Extensions');
   });
 
