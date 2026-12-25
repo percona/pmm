@@ -41,7 +41,7 @@ func TestCreateDataDir(t *testing.T) {
 		name: "invalid path",
 		path: "",
 		perm: os.FileMode(0o775),
-		err:  `cannot create path "": mkdir : no such file or directory`,
+		err:  `cannot create path '': mkdir : no such file or directory`,
 	}}
 
 	for _, tc := range testcases {

@@ -41,7 +41,7 @@ type Parsed struct {
 func Parse(s string) (*Parsed, error) {
 	m := versionRE.FindStringSubmatch(s)
 	if len(m) != 5 { //nolint:mnd
-		return nil, fmt.Errorf("failed to parse %q", s)
+		return nil, fmt.Errorf("failed to parse '%s'", s)
 	}
 
 	res := &Parsed{Rest: m[4]}

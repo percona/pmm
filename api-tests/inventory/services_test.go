@@ -250,7 +250,7 @@ func TestRemoveService(t *testing.T) {
 			Context:   pmmapitests.Context,
 		}
 		res, err := client.Default.ServicesService.RemoveService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `Service with ID %q has agents.`, serviceID)
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `Service with ID %s has agents.`, serviceID)
 		assert.Nil(t, res)
 
 		// Remove with force flag.

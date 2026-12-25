@@ -441,7 +441,7 @@ func (svc *Service) populateConfig(cfg *config.Config) error {
 func scrapeConfigForVictoriaMetrics(l *logrus.Entry, interval time.Duration, vmParams *models.VictoriaMetricsParams) *config.ScrapeConfig {
 	target, err := vmParams.URLFor("metrics")
 	if err != nil {
-		l.Errorf("couldn't parse relative path to victoria metrics: %q", err)
+		l.Errorf("couldn't parse relative path to victoria metrics: '%s'", err)
 		return nil
 	}
 

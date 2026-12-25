@@ -358,15 +358,15 @@ func mySQLBackupSoftwareInstalledAndCompatible(svm map[models.SoftwareName]strin
 	} {
 		if svm[name] == "" {
 			if name == models.XtrabackupSoftwareName || name == models.XbcloudSoftwareName {
-				return fmt.Errorf("software %q is not installed: %w", name, ErrXtrabackupNotInstalled)
+				return fmt.Errorf("software %s is not installed: %w", name, ErrXtrabackupNotInstalled)
 			}
 
-			return fmt.Errorf("software %q is not installed: %w", name, ErrIncompatibleService)
+			return fmt.Errorf("software %s is not installed: %w", name, ErrIncompatibleService)
 		}
 	}
 
 	if svm[models.XtrabackupSoftwareName] != svm[models.XbcloudSoftwareName] {
-		return fmt.Errorf("xtrabackup version %q != xbcloud version %q: %w",
+		return fmt.Errorf("xtrabackup version %s != xbcloud version %s: %w",
 			svm[models.XtrabackupSoftwareName], svm[models.XbcloudSoftwareName], ErrInvalidXtrabackup)
 	}
 
@@ -384,7 +384,7 @@ func mongoDBBackupSoftwareInstalledAndCompatible(svm map[models.SoftwareName]str
 		models.PBMSoftwareName,
 	} {
 		if svm[name] == "" {
-			return fmt.Errorf("software %q is not installed: %w", name, ErrIncompatibleService)
+			return fmt.Errorf("software %s is not installed: %w", name, ErrIncompatibleService)
 		}
 	}
 
@@ -395,7 +395,7 @@ func mongoDBBackupSoftwareInstalledAndCompatible(svm map[models.SoftwareName]str
 	pbmVersion = pbmVersion.Core()
 
 	if pbmVersion.LessThan(pbmMinSupportedVersion) {
-		return fmt.Errorf("installed pbm version %q, min required pbm version %q: %w", pbmVersion, pbmMinSupportedVersion, ErrIncompatiblePBM)
+		return fmt.Errorf("installed pbm version %s, min required pbm version %s: %w", pbmVersion, pbmMinSupportedVersion, ErrIncompatiblePBM)
 	}
 
 	return nil

@@ -179,7 +179,7 @@ func TestServer(t *testing.T) {
 				"PMM_ENABLE_TELEMETRY",
 			})
 			require.Len(t, errs, 1)
-			require.EqualError(t, errs[0], `failed to parse environment variable "PMM_ENABLE_TELEMETRY"`)
+			require.EqualError(t, errs[0], `failed to parse environment variable 'PMM_ENABLE_TELEMETRY'`)
 			assert.Nil(t, s.envSettings.EnableTelemetry)
 		})
 
@@ -189,7 +189,7 @@ func TestServer(t *testing.T) {
 				"PMM_ENABLE_TELEMETRY=",
 			})
 			require.Len(t, errs, 1)
-			require.EqualError(t, errs[0], `invalid value "" for environment variable "PMM_ENABLE_TELEMETRY"`)
+			require.EqualError(t, errs[0], `invalid value '' for environment variable PMM_ENABLE_TELEMETRY`)
 			assert.Nil(t, s.envSettings.EnableTelemetry)
 		})
 
@@ -235,7 +235,7 @@ func TestServer(t *testing.T) {
 				"PMM_DATA_RETENTION=30",
 			})
 			require.Len(t, errs, 1)
-			require.EqualError(t, errs[0], `environment variable "PMM_DATA_RETENTION=30" has invalid duration 30`)
+			require.EqualError(t, errs[0], `environment variable 'PMM_DATA_RETENTION=30' has invalid duration 30`)
 			assert.Zero(t, s.envSettings.DataRetention)
 		})
 	})

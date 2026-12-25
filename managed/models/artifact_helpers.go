@@ -149,7 +149,7 @@ func FindArtifactByName(q *reform.Querier, name string) (*Artifact, error) {
 	err := q.FindOneTo(artifact, "name", name)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, fmt.Errorf("backup artifact with name %q not found: %w", name, ErrNotFound)
+			return nil, fmt.Errorf("backup artifact with name '%s' not found: %w", name, ErrNotFound)
 		}
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func checkUniqueArtifactName(q *reform.Querier, name string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Artifact with name %q already exists.", name)
+	return status.Errorf(codes.AlreadyExists, "Artifact with name '%s' already exists.", name)
 }
 
 // CreateArtifactParams are params for creating a new artifact.

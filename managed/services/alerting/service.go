@@ -168,7 +168,7 @@ func (s *Service) CollectTemplates(ctx context.Context) {
 		if err != nil {
 			// A template stored by an older PMM can fail stricter validation. Still list it, so it
 			// can be found and replaced, without its multi-expression fields; CreateRule rejects it.
-			s.l.Errorf("template %q produced YAML that failed to re-parse; listed without multi-expression fields: %s", t.Name, err)
+			s.l.Errorf("template '%s' produced YAML that failed to re-parse; listed without multi-expression fields: %s", t.Name, err)
 			at = nil
 		}
 		proto, err := convertTemplate(s.l, *t, at)
@@ -176,7 +176,7 @@ func (s *Service) CollectTemplates(ctx context.Context) {
 			// convertTemplate only errors on malformed labels/annotations/created_at, which
 			// are machine-generated and thus effectively unreachable. Log and skip the one
 			// template rather than dropping the whole collected set.
-			s.l.Errorf("template %q failed to convert; dropped from list: %s", t.Name, err)
+			s.l.Errorf("template '%s' failed to convert; dropped from list: %s", t.Name, err)
 			continue
 		}
 		converted[t.Name] = proto
@@ -224,23 +224,23 @@ func loadBuiltinTemplatesFromDir(builtinTemplatesDir string) ([]*models.Template
 		}
 
 		if l := len(templates); l != 1 {
-			return nil, fmt.Errorf("%q should contain exactly one template, got %d", file, l)
+			return nil, fmt.Errorf("'%s' should contain exactly one template, got %d", file, l)
 		}
 
 		t := templates[0]
 
 		filename := filepath.Base(file)
 		if strings.HasPrefix(filename, "pmm_") {
-			return nil, fmt.Errorf("%q file name should not start with 'pmm_' prefix", file)
+			return nil, fmt.Errorf("'%s' file name should not start with 'pmm_' prefix", file)
 		}
 		if !strings.HasPrefix(t.Name, "pmm_") {
-			return nil, fmt.Errorf("%s %q: template name should start with 'pmm_' prefix", file, t.Name)
+			return nil, fmt.Errorf("%s '%s': template name should start with 'pmm_' prefix", file, t.Name)
 		}
 		if expected := strings.TrimPrefix(t.Name, "pmm_") + ".yml"; filename != expected {
-			return nil, fmt.Errorf("template file name %q should be %q", filename, expected)
+			return nil, fmt.Errorf("template file name '%s' should be '%s'", filename, expected)
 		}
 		if len(t.Annotations) != 2 || t.Annotations["summary"] == "" || t.Annotations["description"] == "" {
-			return nil, fmt.Errorf("%s %q: template should contain exactly two annotations: summary and description", file, t.Name)
+			return nil, fmt.Errorf("%s '%s': template should contain exactly two annotations: summary and description", file, t.Name)
 		}
 
 		tm, err := models.ConvertTemplate(&t, models.BuiltInSource)
@@ -679,7 +679,7 @@ func convertParamDefinitions(l *logrus.Entry, params models.AlertExprParamsDefin
 			res = append(res, pd)
 
 		case models.Bool, models.String:
-			l.Warnf("Skipping unsupported parameter type %q.", p.Type)
+			l.Warnf("Skipping unsupported parameter type %s.", p.Type)
 		}
 
 		// do not add `default:` to make exhaustive linter do its job

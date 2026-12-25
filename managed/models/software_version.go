@@ -36,7 +36,7 @@ func (sn SoftwareName) Validate() error {
 		XbcloudSoftwareName,
 		QpressSoftwareName:
 	default:
-		return fmt.Errorf("invalid software name %q", sn)
+		return fmt.Errorf("invalid software name '%s'", sn)
 	}
 
 	return nil

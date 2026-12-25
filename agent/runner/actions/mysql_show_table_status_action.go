@@ -93,7 +93,7 @@ func (a *mysqlShowTableStatusAction) Run(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	if len(dataRows) == 0 {
-		return nil, fmt.Errorf("table %q not found", table)
+		return nil, fmt.Errorf("table '%s' not found", table)
 	}
 	return jsonRows(columns, dataRows)
 }

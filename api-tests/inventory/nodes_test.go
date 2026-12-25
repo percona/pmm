@@ -427,7 +427,7 @@ func TestRemoveNode(t *testing.T) {
 			NodeID:  node.Generic.NodeID,
 			Context: context.Background(),
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `Node with ID %q has services.`, node.Generic.NodeID)
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `Node with ID %s has services.`, node.Generic.NodeID)
 		assert.Nil(t, removeResp)
 
 		// Check that node and service isn't removed.
@@ -509,7 +509,7 @@ func TestRemoveNode(t *testing.T) {
 			NodeID:  node.Generic.NodeID,
 			Context: context.Background(),
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `Node with ID %q has pmm-agent.`, node.Generic.NodeID)
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `Node with ID %s has pmm-agent.`, node.Generic.NodeID)
 		assert.Nil(t, removeResp)
 
 		// Remove with force flag.

@@ -419,7 +419,7 @@ func (s *Service) supervisorctl(ctx context.Context, args ...string) ([]byte, er
 
 	cmd := exec.CommandContext(ctx, s.supervisorctlPath, args...) //nolint:gosec
 	cmdLine := strings.Join(cmd.Args, " ")
-	s.l.Debugf("Running %q...", cmdLine)
+	s.l.Debugf("Running '%s'...", cmdLine)
 	pdeathsig.Set(cmd, unix.SIGKILL)
 	b, err := cmd.Output()
 	if err != nil {
@@ -526,7 +526,7 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	var buf bytes.Buffer
 	err := tmpl.Execute(&buf, templateParams)
 	if err != nil {
-		return nil, fmt.Errorf("failed to render template %q: %w", tmpl.Name(), err)
+		return nil, fmt.Errorf("failed to render template %s: %w", tmpl.Name(), err)
 	}
 	b := append([]byte("; Managed by pmm-managed. DO NOT EDIT.\n"), buf.Bytes()...)
 	return b, nil

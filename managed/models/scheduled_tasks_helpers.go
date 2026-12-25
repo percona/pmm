@@ -38,7 +38,7 @@ func FindScheduledTaskByID(q *reform.Querier, id string) (*ScheduledTask, error)
 	err := q.Reload(res)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, fmt.Errorf("couldn't get scheduled task with ID %q: %w", id, ErrNotFound)
+			return nil, fmt.Errorf("couldn't get scheduled task with ID %s: %w", id, ErrNotFound)
 		}
 		return nil, err
 	}
@@ -324,7 +324,7 @@ func checkUniqueScheduledTaskID(q *reform.Querier, id string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Scheduled task with ID %q already exists.", id)
+	return status.Errorf(codes.AlreadyExists, "Scheduled task with ID %s already exists.", id)
 }
 
 func checkUniqueScheduledTaskName(q *reform.Querier, name string) error {

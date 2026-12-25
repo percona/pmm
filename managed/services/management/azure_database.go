@@ -242,7 +242,7 @@ func (s *ManagementService) AddAzureDatabase(ctx context.Context, req *managemen
 		qanAgentType = models.QANPostgreSQLPgStatementsAgentType
 		tablestatsGroupTableLimit = 0
 	default:
-		return nil, status.Errorf(codes.InvalidArgument, "Unsupported Azure Database type %q.", req.Type)
+		return nil, status.Errorf(codes.InvalidArgument, "Unsupported Azure Database type %s.", req.Type)
 	}
 
 	e := s.db.InTransaction(func(tx *reform.TX) error {

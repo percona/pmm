@@ -272,11 +272,11 @@ func TestNodeHelpers(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID "NoSuchNode" not found.`), err)
 
 		err = models.RemoveNode(q, "GenericNode", models.RemoveRestrict)
-		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `Node with ID "GenericNode" has agents.`), err)
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `Node with ID GenericNode has agents.`), err)
 		err = models.RemoveNode(q, "NodeWithPMMAgent", models.RemoveRestrict)
-		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `Node with ID "NodeWithPMMAgent" has pmm-agent.`), err)
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `Node with ID NodeWithPMMAgent has pmm-agent.`), err)
 		err = models.RemoveNode(q, "MySQLNode", models.RemoveRestrict)
-		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `Node with ID "MySQLNode" has services.`), err)
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `Node with ID MySQLNode has services.`), err)
 
 		err = models.RemoveNode(q, "EmptyNode", models.RemoveRestrict)
 		require.NoError(t, err)

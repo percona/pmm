@@ -232,7 +232,7 @@ func (u *StateUpdater) sendSetStateRequest(ctx context.Context, agent *pmmAgentI
 	}
 	pmmAgentVersion, err := version.Parse(*pmmAgent.Version)
 	if err != nil {
-		return fmt.Errorf("failed to parse PMM agent version %q: %w", *pmmAgent.Version, err)
+		return fmt.Errorf("failed to parse PMM agent version '%s': %w", *pmmAgent.Version, err)
 	}
 
 	settings, err := models.GetSettings(u.db.Querier)
