@@ -6,6 +6,9 @@ import apiEndpoints from '@helpers/apiEndpoints';
 export default class OperationsAutomationsPage extends BasePage {
   readonly url = 'pmm-ui/operations/automations';
   readonly adminRoleRequired = 'Admin role required';
+  private readonly expandedRow = this.page
+    .locator(tableDataRows)
+    .filter({ has: this.page.getByRole('cell', { exact: true, name: 'Collapse' }) });
   readonly steps = { installPackages: 'Installing packages', removePackages: 'Removing packages' };
   builders = {
     abortButton: (replicaSetName: string) =>
@@ -19,12 +22,20 @@ export default class OperationsAutomationsPage extends BasePage {
       this.builders
         .installStep(replicaSetName, step, 'Failed')
         .and(this.builders.stepCell(replicaSetName, error)),
+    installedSummary: (replicaSetName: string) =>
+      this.builders.installPanel(replicaSetName).getByRole('heading', {
+        exact: true,
+        level: 3,
+        name: `Replica set ${replicaSetName} is installed`,
+      }),
     installPanel: (replicaSetName: string) =>
       this.page
         .getByRole('row')
         .filter({ has: this.page.getByRole('heading', { exact: true, level: 3, name: replicaSetName }) }),
     installProgress: (replicaSetName: string, step: string) =>
       this.builders.installPanel(replicaSetName).getByRole('status').filter({ hasText: step }),
+    installReason: (replicaSetName: string, status: 'Failed' | 'Rolled back') =>
+      this.builders.installStatus(replicaSetName, status).getByText(status, { exact: true }),
     installStatus: (replicaSetName: string, status: 'Failed' | 'Rolled back' | 'Running' | 'Succeeded') =>
       this.page
         .getByRole('row')
@@ -62,9 +73,8 @@ export default class OperationsAutomationsPage extends BasePage {
     scansTab: this.page.getByRole('tab', { exact: true, name: 'Scans' }),
   };
   elements = {
-    expandedScan: this.page
-      .locator(tableDataRows)
-      .filter({ has: this.page.getByRole('cell', { exact: true, name: 'Collapse' }) }),
+    expandedScan: this.expandedRow,
+    expandedScanGroup: this.expandedRow.getByTestId('om-run-group-span'),
     // The history lists the newest scan first; a scheduled scan skipped while another ran is a row of its own.
     latestFullScan: this.page
       .locator(tableDataRows)
@@ -79,11 +89,18 @@ export default class OperationsAutomationsPage extends BasePage {
       hasNot: this.page.getByRole('table'),
     }),
     title: this.page.getByRole('heading', { exact: true, level: 1, name: 'Automations' }),
+    tooltip: this.page.getByRole('tooltip'),
   };
   inputs = {};
   messages = {};
 
+  readonly scanGroupSize = (scans: number) => new RegExp(`^${scans} scans over `);
   readonly scanUrl = (scanId: string) => `${this.url}?tab=scans&expand=${scanId}`;
+
+  expandedScanGroupSize = async () =>
+    (await this.elements.expandedScanGroup.count()) === 0
+      ? 1
+      : Number.parseInt((await this.elements.expandedScanGroup.textContent()) ?? '', 10);
 
   startScan = async (button: Locator) => {
     const [response] = await Promise.all([

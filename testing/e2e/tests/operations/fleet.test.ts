@@ -76,7 +76,7 @@ pmmTest(
 );
 
 pmmTest(
-  "PMM-T00006 - Verify Fleet Services lists every replica set member up, and a member's details say where it runs and what it is @operations",
+  "PMM-T00006 - Verify Fleet Services lists every replica set member up with replication lag only on a secondary, and a member's details say where it runs, what it is, and its CPU use and free connections as percentages @operations",
   async ({ operationsFleetPage, operationsStack, page }) => {
     const replicaSets = operationsStack.clusters.filter((cluster) => cluster.kind === 'replicaset');
 
@@ -95,6 +95,12 @@ pmmTest(
           await expect(
             operationsFleetPage.builders.memberCell(serviceName, operationsFleetPage.statusLabels.up),
           ).toBeVisible();
+          await expect(
+            operationsFleetPage.builders.memberCell(serviceName, operationsFleetPage.noReplicationLag),
+          ).toHaveCount(member.role === 'secondary' ? 0 : 1);
+          await expect(
+            operationsFleetPage.builders.memberCell(serviceName, operationsFleetPage.replicationLag),
+          ).toHaveCount(member.role === 'secondary' ? 1 : 0);
           await operationsFleetPage.builders.memberCell(serviceName, memberState).click();
 
           for (const [label, value] of Object.entries({
@@ -106,6 +112,12 @@ pmmTest(
             Version: String(cluster.mongodbVersion),
           })) {
             await expect(operationsFleetPage.builders.serviceDetail(serviceName, label)).toHaveText(value);
+          }
+
+          for (const label of ['CPU', 'Connections free']) {
+            await expect(operationsFleetPage.builders.serviceDetail(serviceName, label)).toHaveText(
+              operationsFleetPage.percentage,
+            );
           }
 
           await operationsFleetPage.buttons.closeServiceDetails.click();
@@ -173,5 +185,48 @@ pmmTest(
         );
       },
     );
+  },
+);
+
+pmmTest(
+  'PMM-T00029 - Verify Fleet Services search keeps a service whose service or node name contains the text, and not one whose name only holds its letters in order @operations',
+  async ({ operationsFleetPage, operationsStack, page }) => {
+    const [member, ...otherMembers] = replicaSetMembers(operationsStack);
+
+    expect(member, 'the stack has a replica set member').toBeDefined();
+
+    const partOfName = member.serviceName.slice(1);
+    const middle = Math.floor(member.serviceName.length / 2);
+    const lettersInOrder = member.serviceName.slice(0, middle) + member.serviceName.slice(middle + 1);
+    const otherMember = otherMembers.find(({ nodeName, serviceName }) =>
+      [partOfName, member.nodeName].every((text) => !`${serviceName} ${nodeName}`.includes(text)),
+    );
+
+    expect(otherMember, `a member on another node than ${member.nodeName}`).toBeDefined();
+
+    await page.goto(operationsFleetPage.url);
+    await operationsFleetPage.buttons.servicesTab.click();
+    await expect(operationsFleetPage.builders.memberRow(String(otherMember?.serviceName))).toBeVisible();
+    await operationsFleetPage.buttons.showSearch.click();
+    await expect(operationsFleetPage.inputs.servicesSearch).toBeVisible();
+
+    await pmmTest.step('Verify part of a service name keeps that service', async () => {
+      await operationsFleetPage.inputs.servicesSearch.fill(partOfName);
+      await expect(operationsFleetPage.builders.memberRow(member.serviceName)).toBeVisible();
+      await expect(operationsFleetPage.builders.memberRow(String(otherMember?.serviceName))).toHaveCount(0);
+    });
+
+    await pmmTest.step('Verify a node name keeps the services on that node', async () => {
+      await operationsFleetPage.inputs.servicesSearch.clear();
+      await expect(operationsFleetPage.builders.memberRow(String(otherMember?.serviceName))).toBeVisible();
+      await operationsFleetPage.inputs.servicesSearch.fill(member.nodeName);
+      await expect(operationsFleetPage.builders.memberRow(member.serviceName)).toBeVisible();
+      await expect(operationsFleetPage.builders.memberRow(String(otherMember?.serviceName))).toHaveCount(0);
+    });
+
+    await pmmTest.step('Verify the service name with a letter left out matches nothing', async () => {
+      await operationsFleetPage.inputs.servicesSearch.fill(lettersInOrder);
+      await expect(operationsFleetPage.builders.memberRow(member.serviceName)).toHaveCount(0);
+    });
   },
 );

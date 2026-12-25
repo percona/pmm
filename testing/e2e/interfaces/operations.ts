@@ -22,6 +22,7 @@ export interface OperationsMember extends OperationsNode {
   port: number;
   replicaSet: string | null;
   role: OperationsMemberRole;
+  serviceId: string;
   serviceName: string;
 }
 
@@ -40,6 +41,12 @@ export interface OperationsInstallTarget extends OperationsNode {
 export interface OperationsFaultNode extends OperationsNode {
   fault: string;
   serviceName: string | null;
+}
+
+export interface OperationsInstallShape {
+  members: number;
+  os?: string;
+  port: number;
 }
 
 export interface OperationsStack {

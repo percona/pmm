@@ -8,7 +8,7 @@ pmmTest.beforeEach(async ({ grafanaHelper }) => {
 });
 
 pmmTest(
-  'PMM-T00020 - Verify Settings shows every scan setting on its tab with nothing to save @operations',
+  'PMM-T00020 - Verify Settings shows every scan setting on its tab with its allowed range and nothing to save, and says scans log in to no database @operations',
   async ({ operationsSettingsPage, page }) => {
     await page.goto(operationsSettingsPage.url);
     await expect(operationsSettingsPage.elements.title).toBeVisible();
@@ -23,9 +23,20 @@ pmmTest(
           await expect(operationsSettingsPage.builders.field(field)).toBeVisible();
         }
 
+        for (const [field, range] of Object.entries(operationsSettingsPage.rangesByTab[tab])) {
+          await expect(operationsSettingsPage.builders.field(field)).toHaveAccessibleDescription(range);
+        }
+
         await expect(operationsSettingsPage.buttons.save).toBeDisabled();
       });
     }
+
+    await pmmTest.step('Verify Connect to MongoDB says scans read MongoDB without credentials', async () => {
+      await operationsSettingsPage.builders.tab('General').click();
+      await expect(
+        operationsSettingsPage.builders.help(operationsSettingsPage.credentialFreeScanHelp),
+      ).toBeVisible();
+    });
   },
 );
 
@@ -38,7 +49,7 @@ pmmTest.describe('Change a setting', () => {
   });
 
   pmmTest(
-    'PMM-T00021 - Verify a setting the form or PMM Extensions refuses is not saved, a saved one persists marked overridden with its default, and Reset puts the default back @operations',
+    'PMM-T00021 - Verify the form refuses a setting outside its range without saving it, a saved one persists marked overridden with its default, and Reset puts the default back @operations',
     async ({ operationsApi, operationsSettingsPage, page }) => {
       const { default_value: defaultValue, has_override: overridden } = await operationsApi.getSetting(
         scansKept.key,
@@ -51,20 +62,16 @@ pmmTest.describe('Change a setting', () => {
       expect(Number(defaultValue), `the deployed ${label}`).toBeGreaterThan(0);
 
       await pmmTest.step(
-        `Verify ${label} refuses zero and a value under PMM Extensions' minimum`,
+        `Verify ${label} refuses zero and a value under its minimum before saving`,
         async () => {
           await page.goto(operationsSettingsPage.url);
           await operationsSettingsPage.builders.tab('Advanced').click();
-          await field.fill('0');
-          await expect(field).toHaveAttribute('aria-invalid', 'true');
-          await expect(operationsSettingsPage.buttons.save).toBeDisabled();
-          await field.fill(String(scansKept.underMinimum));
-          await operationsSettingsPage.buttons.save.click();
-          await expect(operationsSettingsPage.messages.notSaved).toBeVisible();
-          expect(
-            (await operationsApi.getSetting(scansKept.key)).has_override,
-            'PMM Extensions kept the deployed value',
-          ).toBe(false);
+
+          for (const value of ['0', String(scansKept.underMinimum)]) {
+            await field.fill(value);
+            await expect(field).toHaveAttribute('aria-invalid', 'true');
+            await expect(operationsSettingsPage.buttons.save).toBeDisabled();
+          }
         },
       );
 

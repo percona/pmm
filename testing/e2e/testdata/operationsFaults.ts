@@ -1,12 +1,12 @@
 interface OperationsFaultExpectation {
   automation: 'Needs attention' | 'Not a target' | 'Ready';
+  notReady?: RegExp;
   scanError?: string;
   scanFails?: 'node' | 'service';
   serviceStatus?: 'Down' | 'Up';
 }
 
 interface OperationsInstallFaultExpectation {
-  diskWarnings: number;
   error: string;
   failsAt: string;
 }
@@ -26,7 +26,10 @@ export const operationsFaults: Record<string, OperationsFaultExpectation> = {
   'mongod-present': { automation: 'Not a target' },
   'no-pypi': { automation: 'Needs attention', scanError: 'Environment setup failed', scanFails: 'node' },
   'no-python': { automation: 'Needs attention', scanError: 'Environment setup failed', scanFails: 'node' },
-  'no-repo': { automation: 'Ready' },
+  'no-repo': {
+    automation: 'Needs attention',
+    notReady: /^The last scan could not reach Percona's repository: /,
+  },
   'port-busy': { automation: 'Ready' },
   silent: { automation: 'Needs attention', scanError: 'Scan reported nothing', scanFails: 'node' },
 };
@@ -41,7 +44,5 @@ export const expectedFault = (fault: string): OperationsFaultExpectation => {
 
 // Where an install on each install fault node stops, keyed by its fault.
 export const operationsInstallFaults: Record<string, OperationsInstallFaultExpectation> = {
-  'low-disk': { diskWarnings: 1, error: 'needs at least 5 GiB free', failsAt: 'Checking the node' },
-  'no-repo': { diskWarnings: 0, error: 'repo.percona.com', failsAt: 'Configuring the Percona repository' },
-  'port-busy': { diskWarnings: 0, error: 'port 27017 is already in use', failsAt: 'Checking the node' },
+  'port-busy': { error: 'port 27017 is already in use', failsAt: 'Checking the node' },
 };

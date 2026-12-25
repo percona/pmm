@@ -132,3 +132,39 @@ pmmTest(
     );
   },
 );
+
+pmmTest(
+  'PMM-T00023 - Verify a scan that joins an open group in the scan history leaves the group open @operations',
+  async ({ operationsApi, operationsAutomationsPage, operationsStack, page }) => {
+    const [member] = replicaSetMembers(operationsStack);
+
+    expect(member, 'the stack has a replica set member').toBeDefined();
+
+    let scanId = await operationsApi.triggerScan([member.nodeId]);
+
+    await operationsApi.waitForScan(scanId);
+
+    await pmmTest.step('Verify a second scan of that node joins the group and leaves it open', async () => {
+      await expect(async () => {
+        await page.goto(operationsAutomationsPage.scanUrl(scanId));
+        await expect(
+          operationsAutomationsPage.builders.scannedNodeAnswered(member.nodeName, 'yes'),
+        ).toBeVisible();
+
+        const groupSize = await operationsAutomationsPage.expandedScanGroupSize();
+
+        expect(groupSize, 'the scans in the open group').not.toBeNaN();
+
+        scanId = await operationsApi.triggerScan([member.nodeId]);
+        await operationsApi.waitForScan(scanId);
+        await expect(operationsAutomationsPage.elements.expandedScanGroup).toHaveText(
+          operationsAutomationsPage.scanGroupSize(groupSize + 1),
+          { timeout: Timeouts.TWO_MINUTES },
+        );
+      }).toPass({ timeout: Timeouts.TEN_MINUTES });
+      await expect(
+        operationsAutomationsPage.builders.scannedNodeAnswered(member.nodeName, 'yes'),
+      ).toBeVisible();
+    });
+  },
+);
