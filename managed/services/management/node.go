@@ -109,7 +109,7 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 		case *inventoryv1.ContainerNode:
 			res.ContainerNode = n
 		default:
-			return status.Errorf(codes.InvalidArgument, "Unsupported Node type %q.", req.NodeType)
+			return status.Errorf(codes.InvalidArgument, "Unsupported Node type %s.", req.NodeType)
 		}
 
 		pmmAgent, err := models.CreatePMMAgent(tx.Querier, node.NodeID, nil)

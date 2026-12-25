@@ -266,7 +266,7 @@ func TestChangeBackupLocation(t *testing.T) {
 			},
 		}
 		_, err = svc.ChangeLocation(ctx, updateReq)
-		tests.AssertGRPCError(t, status.New(codes.AlreadyExists, fmt.Sprintf(`Location with name "%s" already exists.`, name)), err)
+		tests.AssertGRPCError(t, status.New(codes.AlreadyExists, fmt.Sprintf(`Location with name '%s' already exists.`, name)), err)
 	})
 }
 

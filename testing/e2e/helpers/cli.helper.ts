@@ -220,7 +220,7 @@ export default class CliHelper {
       `docker exec ${container} pmm-admin remove ${serviceType} ${serviceName}`,
     );
 
-    if (!removal.stdout.includes(`Service with name "${serviceName}" not found.`)) removal.assertSuccess();
+    if (!removal.stdout.includes(`Service with name '${serviceName}' not found.`)) removal.assertSuccess();
   };
 
   // POSIX single-quote escaping, so a value containing a quote cannot end the

@@ -295,7 +295,7 @@ func TestAddHAProxy(t *testing.T) {
 		}
 		addHAProxyOK, err = client.Default.ManagementService.AddService(params)
 		require.Nil(t, addHAProxyOK)
-		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, `Service with name %q already exists.`, serviceName)
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, `Service with name '%s' already exists.`, serviceName)
 	})
 
 	t.Run("Empty Service Name", func(t *testing.T) {
@@ -434,7 +434,7 @@ func TestRemoveHAProxy(t *testing.T) {
 			Context:   pmmapitests.Context,
 			ServiceID: new(serviceID),
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %q not found.", serviceID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %s not found.", serviceID)
 		assert.Nil(t, listAgents)
 	})
 
@@ -458,7 +458,7 @@ func TestRemoveHAProxy(t *testing.T) {
 			Context:   pmmapitests.Context,
 			ServiceID: new(serviceID),
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %q not found.", serviceID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %s not found.", serviceID)
 		assert.Nil(t, listAgents)
 	})
 

@@ -216,7 +216,7 @@ func TestValkeyExporter(t *testing.T) {
 			},
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID \"00000000-0000-0000-0000-000000000000\" not found.")
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID 00000000-0000-0000-0000-000000000000 not found.")
 		if !assert.Nil(t, res) {
 			pmmapitests.RemoveAgents(t, res.Payload.ValkeyExporter.AgentID)
 		}
