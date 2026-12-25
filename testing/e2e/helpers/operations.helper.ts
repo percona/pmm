@@ -1,6 +1,7 @@
 import Api from '@api/api';
 import OperationsApi from '@api/operations.api';
 import CliHelper from '@helpers/cli.helper';
+import { expect } from '@playwright/test';
 import { OperationsNode } from '@interfaces/operations';
 
 const removeInstallScript = [
@@ -15,6 +16,14 @@ const removeInstallScript = [
   'rm -rf /var/lib/om-bootstrap /var/cache/om-bootstrap /etc/mongod.om-bootstrap',
   '! command -v mongod',
 ].join('; ');
+// A Nomad allocation with a prepare-env task is a scan, not a step.
+const stepTracesScript = (since: number) =>
+  [
+    'dir=$(grep -h data_dir /usr/local/percona/pmm/tmp/nomad_agent/*/nomadConfig | head -1 | cut -d\\" -f2)',
+    '[ -d "$dir/alloc" ] || exit 1',
+    `for a in $(find "$dir/alloc" -mindepth 1 -maxdepth 1 -type d -newermt @${since}); do [ -d $a/prepare-env ] || echo folder $(cd $a/run-script/local 2>/dev/null && ls -d args_file script 2>/dev/null); done`,
+    `find /tmp -maxdepth 1 -name "tmp.*" -newermt @${since} -printf "temp %p\\n"`,
+  ].join('; ');
 
 export default class OperationsHelper {
   constructor(
@@ -51,5 +60,40 @@ export default class OperationsHelper {
     } finally {
       await this.api.grafanaApi.deleteServiceAccount(id);
     }
+  };
+
+  // Soft, so that a run shows every kind of trace the steps left.
+  verifyNoStepTraces = async (replicaSetName: string, nodes: OperationsNode[]) => {
+    const { run_id: runId, started_at: startedAt } = await this.operationsApi.install(replicaSetName);
+    const since = Math.floor(Date.parse(startedAt) / 1_000);
+    const scripts = await this.operationsApi.stepScripts(runId);
+    const names = scripts.map(({ name }) => name);
+    const containers = await this.containers(nodes);
+    const traces = containers.flatMap((container) =>
+      this.cliHelper
+        .execSilent(`docker exec ${container} sh -c '${stepTracesScript(since)}'`)
+        .assertSuccess()
+        .getStdOutLines()
+        .map((line) => `${container} ${line.trim()}`),
+    );
+    const stepsRan = scripts.map(({ container }) => container).sort();
+
+    expect([...new Set(stepsRan)], 'the nodes the install ran steps on').toEqual([...containers].sort());
+    expect
+      .soft(traces.filter((trace) => trace.includes(' folder')).sort(), 'what the folder of each step kept')
+      .toEqual(stepsRan.map((container) => `${container} folder args_file`));
+    expect
+      .soft(
+        traces.filter((trace) => trace.includes(' temp ')),
+        'temporary files the steps left in /tmp',
+      )
+      .toEqual([]);
+    expect
+      .soft(
+        names.filter((name) => !/_\d+\.sh$/.test(name)),
+        'step scripts not named after their attempt',
+      )
+      .toEqual([]);
+    expect.soft([...new Set(names)], 'step script names, each used once').toEqual(names);
   };
 }

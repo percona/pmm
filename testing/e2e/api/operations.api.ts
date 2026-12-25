@@ -10,7 +10,12 @@ interface BootstrapRun {
   hosts?: { finalize_steps?: { name: string; status: string }[] }[];
   replica_set_name: string;
   run_id: string;
+  started_at: string;
   status: string;
+}
+
+interface StepScriptRow {
+  execution_request: { meta?: { _snippet_filename?: string; target?: string } };
 }
 
 interface InventorySetting {
@@ -175,6 +180,16 @@ export default class OperationsApi {
     return setting as InventorySetting;
   };
 
+  install = async (replicaSetName: string) => {
+    const run = (await this.installs(replicaSetName)).find(
+      (candidate) => candidate.replica_set_name === replicaSetName,
+    );
+
+    expect(run, `the install of ${replicaSetName}`).toBeDefined();
+
+    return run as BootstrapRun;
+  };
+
   installs = async (replicaSetPrefix: string) => {
     const response = await this.request.get(apiEndpoints.operations.bootstrapRuns, {
       params: { limit: 100 },
@@ -296,6 +311,30 @@ export default class OperationsApi {
       .filter((cluster) => cluster.members.every(({ nodeId }) => !faultNodeIds.has(nodeId)));
 
     return { clusters, faultNodes, installTargets };
+  };
+
+  // An install's step scripts from the task history of PMM Extensions, which takes only a bearer token.
+  stepScripts = async (runId: string) => {
+    const exchange = await this.request.post(apiEndpoints.extensions.sessionExchange);
+
+    expect(exchange.status(), 'PMM Extensions gives the signed-in user a token').toEqual(200);
+
+    const { access_token: token } = (await exchange.json()) as { access_token: string };
+    const response = await this.request.get(apiEndpoints.extensions.taskHistory, {
+      headers: { Authorization: `Bearer ${token}` },
+      params: { limit: 200, task_names: 'exec-artifact' },
+    });
+
+    expect(response.status(), await response.text()).toEqual(200);
+
+    const { items } = (await response.json()) as { items: StepScriptRow[] };
+
+    return items
+      .map(({ execution_request: { meta } }) => ({
+        container: meta?.target ?? '',
+        name: meta?._snippet_filename ?? '',
+      }))
+      .filter(({ name }) => name.startsWith(`${runId}_`));
   };
 
   triggerScan = async (nodeIds: string[]) => {
