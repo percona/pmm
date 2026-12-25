@@ -30,6 +30,7 @@ import { BootstrapPage } from './BootstrapPage';
 import { FleetPage } from './FleetPage';
 import { LegacyRedirect } from './LegacyRedirect';
 import { NodesPage } from './NodesPage';
+import { NotFoundPage } from './NotFoundPage';
 import { SettingsPage } from './SettingsPage';
 import { ScanFeedbackProvider } from './ScanFeedback';
 
@@ -75,6 +76,7 @@ export const OmApp = () => {
         {Object.entries(OM_LEGACY_REDIRECTS).map(([from, to]) => (
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />
         ))}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </ScanFeedbackProvider>
   );
