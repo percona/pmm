@@ -90,6 +90,7 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 		return nil, err
 	}
 	var project, cluster map[string]json.RawMessage
+	projectTarget := target
 	switch target.scope {
 	case OmSettingCluster:
 		projectID, perr := clusterProjectID(q, *target.clusterID)
@@ -97,7 +98,8 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 			return nil, perr
 		}
 		if projectID != "" {
-			project, err = settingRows(q, ProjectSettingTarget(projectID))
+			projectTarget = ProjectSettingTarget(projectID)
+			project, err = settingRows(q, projectTarget)
 			if err != nil {
 				return nil, err
 			}
@@ -142,7 +144,15 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 		eff.IsSet = eff.HasOverride
 		if def.Secret {
 			if eff.IsSet {
-				secretID, err := settingSecretID(q, eff.Value)
+				source := GlobalSettingTarget()
+				switch eff.Source {
+				case OmSettingSourceCluster:
+					source = target
+				case OmSettingSourceProject:
+					source = projectTarget
+				case OmSettingSourceGlobal, OmSettingSourceDefault:
+				}
+				secretID, err := settingSecretID(q, source, key, eff.Value)
 				if err != nil {
 					return nil, err
 				}
@@ -155,24 +165,38 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingT
 	return out, nil
 }
 
-// settingSecretID returns the id a secret setting's stored reference names, or "" when that om_secrets row is gone.
-func settingSecretID(q *reform.Querier, value json.RawMessage) (string, error) {
+// settingSecretWhere selects a key's current setting secret by id at exactly one scope, bound to no operation,
+// replica set or owner; its placeholders are the id, the key, the cluster and the project.
+const settingSecretWhere = "id = $1 AND purpose = 'setting' AND discriminator = $2 AND operation_id IS NULL " +
+	"AND replica_set_ref IS NULL AND owner_kind IS NULL AND generation = 'current' " +
+	"AND cluster_id IS NOT DISTINCT FROM $3 AND project_id IS NOT DISTINCT FROM $4"
+
+// settingSecretID returns the id a secret setting's stored reference names, or "" when no current setting secret of
+// that key and scope has it.
+func settingSecretID(q *reform.Querier, target OmSettingTarget, key string, value json.RawMessage) (string, error) {
 	var ref struct {
 		SecretID string `json:"secret_id"`
 	}
 	// A reference that does not parse names no row.
 	_ = json.Unmarshal(value, &ref)
-	exists := false
-	if uuid.Validate(ref.SecretID) == nil {
-		err := q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_secrets WHERE id = $1)", ref.SecretID).Scan(&exists)
-		if err != nil {
-			return "", fmt.Errorf("failed to read a setting secret: %w", err)
-		}
+	if !IsUUID(ref.SecretID) {
+		return "", nil
+	}
+	var exists bool
+	err := q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_secrets WHERE "+settingSecretWhere+")",
+		ref.SecretID, key, target.clusterID, target.projectID).Scan(&exists)
+	if err != nil {
+		return "", fmt.Errorf("failed to read a setting secret: %w", err)
 	}
 	if !exists {
 		return "", nil
 	}
 	return ref.SecretID, nil
+}
+
+// IsUUID reports whether s is a UUID in its canonical form, so a query on a UUID column never fails on it.
+func IsUUID(s string) bool {
+	return len(s) == 36 && uuid.Validate(s) == nil
 }
 
 // OmScopeSecretID returns the secret id a secret key holds at exactly one scope, or "" when it holds none.
@@ -181,7 +205,16 @@ func OmScopeSecretID(q *reform.Querier, target OmSettingTarget, key string) (str
 	if err != nil || value == nil {
 		return "", err
 	}
-	return settingSecretID(q, value)
+	return settingSecretID(q, target, key, value)
+}
+
+// OmScopeSecretRef returns the secret id a secret key's stored reference names at one scope, or "" when no current
+// setting secret of that key and scope has it.
+func OmScopeSecretRef(q *reform.Querier, target OmSettingTarget, key string, value json.RawMessage) (string, error) {
+	if value == nil {
+		return "", nil
+	}
+	return settingSecretID(q, target, key, value)
 }
 
 // OmStoredSetting returns a key's stored value at exactly one scope, or nil when that scope does not set it.
@@ -191,6 +224,54 @@ func OmStoredSetting(q *reform.Querier, target OmSettingTarget, key string) (jso
 		return nil, err
 	}
 	return rows[key], nil
+}
+
+// OmStoredSettings returns every value one scope stores, by key, read in one statement.
+func OmStoredSettings(q *reform.Querier, target OmSettingTarget) (map[string]json.RawMessage, error) {
+	return settingRows(q, target)
+}
+
+// OmSourceTarget returns the scope a cluster's setting resolved from, or false when it resolved to its default.
+func OmSourceTarget(q *reform.Querier, clusterID string, source OmSettingSource) (OmSettingTarget, bool, error) {
+	switch source {
+	case OmSettingSourceCluster:
+		return ClusterSettingTarget(clusterID), true, nil
+	case OmSettingSourceProject:
+		projectID, err := clusterProjectID(q, clusterID)
+		if err != nil || projectID == "" {
+			return OmSettingTarget{}, false, err
+		}
+		return ProjectSettingTarget(projectID), true, nil
+	case OmSettingSourceGlobal:
+		return GlobalSettingTarget(), true, nil
+	default:
+		return OmSettingTarget{}, false, nil
+	}
+}
+
+// FindOmSettingSecret returns a key's current setting secret at one scope by its id; a row of another purpose, key,
+// scope, generation or holder is never read.
+func FindOmSettingSecret(q *reform.Querier, target OmSettingTarget, key, secretID string) (*OmSecret, error) {
+	if !IsUUID(secretID) {
+		return nil, ErrNotFound
+	}
+	secret := &OmSecret{}
+	err := q.SelectOneTo(secret, "WHERE "+settingSecretWhere, secretID, key, target.clusterID, target.projectID)
+	if err == nil {
+		return secret, nil
+	}
+	if !errors.Is(err, reform.ErrNoRows) {
+		return nil, fmt.Errorf("failed to select OM secret: %w", err)
+	}
+	var exists bool
+	err = q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_secrets WHERE id = $1)", secretID).Scan(&exists)
+	if err != nil {
+		return nil, fmt.Errorf("failed to select OM secret: %w", err)
+	}
+	if !exists {
+		return nil, ErrNotFound
+	}
+	return nil, fmt.Errorf("secret %s is not the %s setting of this scope", secretID, key)
 }
 
 // clusterProjectID returns the project a cluster belongs to, or "" when the cluster is unknown.
@@ -282,6 +363,51 @@ type OmSettingsChange struct {
 	Removals []string
 	// Dropped are keys the caller already deleted at the scope, recorded with the removals.
 	Dropped []string
+	// Promoted are secret keys whose pending value at a cluster scope becomes the current one, keeping its id.
+	Promoted map[string]OmPendingSettingSecret
+}
+
+// OmPendingSettingSecret names a pending setting secret and the operation that holds it.
+type OmPendingSettingSecret struct {
+	ID          string
+	OperationID string
+}
+
+// StoreOmPendingSettingSecret stores a proposed value of a secret setting at a cluster scope as a pending row the
+// operation holds, invisible to every reader of the setting until the operation promotes it, and returns its id.
+func StoreOmPendingSettingSecret(
+	q *reform.Querier, reg *OmSettingsRegistry, clusterID, operationID, key string, value OmSecretValue,
+) (string, error) {
+	def, ok := reg.Def(key)
+	if !ok || !def.Secret {
+		return "", NewInvalidArgumentError("setting %s is not secret", key)
+	}
+	payload, err := value.SecretPayload()
+	if err != nil {
+		return "", fmt.Errorf("failed to read the value of setting %s: %w", key, err)
+	}
+	_, err = reg.validateValue(key, OmSettingCluster, payload)
+	if err != nil {
+		return "", err
+	}
+	secret := &OmSecret{
+		Purpose: "setting", Discriminator: &key, ClusterID: &clusterID, OperationID: &operationID,
+		Generation: OmSecretPending, Payload: OmSecretPayload(payload),
+	}
+	err = CreateOmSecret(q, secret)
+	if err != nil {
+		return "", err
+	}
+	return secret.ID, nil
+}
+
+// DeleteOmPendingSettingSecrets deletes the pending setting secrets an operation holds.
+func DeleteOmPendingSettingSecrets(q *reform.Querier, operationID string) error {
+	_, err := q.Exec("DELETE FROM om_secrets WHERE purpose = 'setting' AND generation = 'pending' AND operation_id = $1", operationID)
+	if err != nil {
+		return fmt.Errorf("failed to delete pending setting secrets: %w", err)
+	}
+	return nil
 }
 
 // ApplyOmSettingsChange sets the values the scope does not already hold, always writing a sent secret, and removes
@@ -291,7 +417,8 @@ func ApplyOmSettingsChange(
 	change OmSettingsChange,
 ) error {
 	values := change.Values
-	if len(values) == 0 && len(change.Secrets) == 0 && len(change.Removals) == 0 && len(change.Dropped) == 0 {
+	if len(values) == 0 && len(change.Secrets) == 0 && len(change.Removals) == 0 && len(change.Dropped) == 0 &&
+		len(change.Promoted) == 0 {
 		return NewInvalidArgumentError("at least one value or removal is required")
 	}
 	keys, err := reg.validateValues(target.scope, values)
@@ -305,18 +432,13 @@ func ApplyOmSettingsChange(
 		}
 	}
 	secretKeys := slices.Sorted(maps.Keys(change.Secrets))
-	removals := slices.Sorted(slices.Values(change.Removals))
-	removals = slices.Compact(removals)
-	for _, key := range removals {
-		_, ok := reg.Def(key)
-		if !ok {
-			return fmt.Errorf("settings: unknown key '%s'", key)
-		}
-		_, set := values[key]
-		_, secret := change.Secrets[key]
-		if set || secret {
-			return NewInvalidArgumentError("setting %s is both set and removed", key)
-		}
+	removals, err := checkSettingRemovals(reg, change)
+	if err != nil {
+		return err
+	}
+	promotedKeys, err := checkSettingPromotions(reg, target, change)
+	if err != nil {
+		return err
 	}
 
 	stored, err := settingRows(tx.Querier, target)
@@ -334,7 +456,13 @@ func ApplyOmSettingsChange(
 	if err != nil {
 		return err
 	}
-	keys = slices.Sorted(slices.Values(append(keys, secretKeys...)))
+	for _, key := range promotedKeys {
+		err = promoteSettingSecret(tx.Querier, target, key, change.Promoted[key], who)
+		if err != nil {
+			return err
+		}
+	}
+	keys = slices.Sorted(slices.Values(append(append(keys, secretKeys...), promotedKeys...)))
 	removed := make([]string, 0, len(removals)+len(change.Dropped))
 	for _, key := range removals {
 		ok, err := removeSettingOverride(tx.Querier, reg, target, key)
@@ -354,6 +482,44 @@ func ApplyOmSettingsChange(
 	default:
 		return nil
 	}
+}
+
+// checkSettingRemovals returns a change's removals, sorted once each, refusing an unknown key or one the change also
+// sets.
+func checkSettingRemovals(reg *OmSettingsRegistry, change OmSettingsChange) ([]string, error) {
+	removals := slices.Compact(slices.Sorted(slices.Values(change.Removals)))
+	for _, key := range removals {
+		_, ok := reg.Def(key)
+		if !ok {
+			return nil, fmt.Errorf("settings: unknown key '%s'", key)
+		}
+		_, set := change.Values[key]
+		_, secret := change.Secrets[key]
+		_, promoted := change.Promoted[key]
+		if set || secret || promoted {
+			return nil, NewInvalidArgumentError("setting %s is both set and removed", key)
+		}
+	}
+	return removals, nil
+}
+
+// checkSettingPromotions returns a change's promoted keys, sorted, refusing a key that is not secret, is also sent, or
+// is promoted at a scope other than a cluster.
+func checkSettingPromotions(reg *OmSettingsRegistry, target OmSettingTarget, change OmSettingsChange) ([]string, error) {
+	keys := slices.Sorted(maps.Keys(change.Promoted))
+	for _, key := range keys {
+		def, ok := reg.Def(key)
+		if !ok || !def.Secret {
+			return nil, NewInvalidArgumentError("setting %s is not secret", key)
+		}
+		if _, sent := change.Secrets[key]; sent {
+			return nil, NewInvalidArgumentError("setting %s is both sent and promoted", key)
+		}
+		if target.scope != OmSettingCluster {
+			return nil, NewInvalidArgumentError("setting %s is promoted at a cluster scope only", key)
+		}
+	}
+	return keys, nil
 }
 
 // writeSettingSecrets validates and stores secret values at one scope; it is the only reader of their payloads.
@@ -379,6 +545,37 @@ func writeSettingSecrets(
 		}
 	}
 	return nil
+}
+
+// promoteSettingSecret makes the pending row an operation holds for a key at a cluster scope that scope's current
+// secret, keeping its id, after deleting the current one; a row of any other kind is refused.
+func promoteSettingSecret(q *reform.Querier, target OmSettingTarget, key string, pending OmPendingSettingSecret, who string) error {
+	if !IsUUID(pending.ID) || !IsUUID(pending.OperationID) {
+		return fmt.Errorf("pending secret %s is not the %s proposal of operation %s", pending.ID, key, pending.OperationID)
+	}
+	err := deleteSettingSecret(q, target, key)
+	if err != nil {
+		return err
+	}
+	res, err := q.Exec("UPDATE om_secrets SET generation = 'current', operation_id = NULL, rotated_at = $1 "+
+		"WHERE id = $2 AND purpose = 'setting' AND discriminator = $3 AND cluster_id = $4 AND project_id IS NULL "+
+		"AND replica_set_ref IS NULL AND owner_kind IS NULL AND generation = 'pending' AND operation_id = $5",
+		Now(), pending.ID, key, *target.clusterID, pending.OperationID)
+	if err != nil {
+		return fmt.Errorf("failed to promote setting secret: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to promote setting secret: %w", err)
+	}
+	if n != 1 {
+		return fmt.Errorf("pending secret %s is not the %s proposal of operation %s", pending.ID, key, pending.OperationID)
+	}
+	ref, err := json.Marshal(map[string]string{"secret_id": pending.ID})
+	if err != nil {
+		return fmt.Errorf("failed to marshal secret reference: %w", err)
+	}
+	return upsertSetting(q, target, key, ref, who)
 }
 
 // sameJSON reports whether a stored value holds the same JSON as a new one.

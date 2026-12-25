@@ -44,6 +44,7 @@ const (
 	OmService_GetAdminSettings_FullMethodName              = "/om.v1.OmService/GetAdminSettings"
 	OmService_UpdateSettings_FullMethodName                = "/om.v1.OmService/UpdateSettings"
 	OmService_UpdateBackupStorage_FullMethodName           = "/om.v1.OmService/UpdateBackupStorage"
+	OmService_GetBackupConfigurePlan_FullMethodName        = "/om.v1.OmService/GetBackupConfigurePlan"
 	OmService_DeleteSettingOverride_FullMethodName         = "/om.v1.OmService/DeleteSettingOverride"
 	OmService_ListProjects_FullMethodName                  = "/om.v1.OmService/ListProjects"
 	OmService_GetProject_FullMethodName                    = "/om.v1.OmService/GetProject"
@@ -67,6 +68,7 @@ const (
 	OmService_TriggerElevationFix_FullMethodName           = "/om.v1.OmService/TriggerElevationFix"
 	OmService_InstallPbm_FullMethodName                    = "/om.v1.OmService/InstallPbm"
 	OmService_UninstallPbm_FullMethodName                  = "/om.v1.OmService/UninstallPbm"
+	OmService_ConfigurePbm_FullMethodName                  = "/om.v1.OmService/ConfigurePbm"
 )
 
 // OmServiceClient is the client API for OmService service.
@@ -158,8 +160,10 @@ type OmServiceClient interface {
 	GetAdminSettings(ctx context.Context, in *GetAdminSettingsRequest, opts ...grpc.CallOption) (*GetAdminSettingsResponse, error)
 	// UpdateSettings changes Operations policy settings for a scope.
 	UpdateSettings(ctx context.Context, in *UpdateSettingsRequest, opts ...grpc.CallOption) (*UpdateSettingsResponse, error)
-	// UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys.
+	// UpdateBackupStorage changes a scope's backup storage and its typed keys, for a cluster through a configure operation.
 	UpdateBackupStorage(ctx context.Context, in *UpdateBackupStorageRequest, opts ...grpc.CallOption) (*UpdateBackupStorageResponse, error)
+	// GetBackupConfigurePlan returns the change a configure operation applies.
+	GetBackupConfigurePlan(ctx context.Context, in *GetBackupConfigurePlanRequest, opts ...grpc.CallOption) (*GetBackupConfigurePlanResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
 	DeleteSettingOverride(ctx context.Context, in *DeleteSettingOverrideRequest, opts ...grpc.CallOption) (*DeleteSettingOverrideResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
@@ -207,6 +211,8 @@ type OmServiceClient interface {
 	InstallPbm(ctx context.Context, in *InstallPbmRequest, opts ...grpc.CallOption) (*InstallPbmResponse, error)
 	// UninstallPbm removes the Percona Backup for MongoDB that PMM installed on a managed cluster.
 	UninstallPbm(ctx context.Context, in *UninstallPbmRequest, opts ...grpc.CallOption) (*UninstallPbmResponse, error)
+	// ConfigurePbm applies a managed cluster's backup settings to the Percona Backup for MongoDB that PMM installed.
+	ConfigurePbm(ctx context.Context, in *ConfigurePbmRequest, opts ...grpc.CallOption) (*ConfigurePbmResponse, error)
 }
 
 type omServiceClient struct {
@@ -457,6 +463,16 @@ func (c *omServiceClient) UpdateBackupStorage(ctx context.Context, in *UpdateBac
 	return out, nil
 }
 
+func (c *omServiceClient) GetBackupConfigurePlan(ctx context.Context, in *GetBackupConfigurePlanRequest, opts ...grpc.CallOption) (*GetBackupConfigurePlanResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBackupConfigurePlanResponse)
+	err := c.cc.Invoke(ctx, OmService_GetBackupConfigurePlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) DeleteSettingOverride(ctx context.Context, in *DeleteSettingOverrideRequest, opts ...grpc.CallOption) (*DeleteSettingOverrideResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteSettingOverrideResponse)
@@ -687,6 +703,16 @@ func (c *omServiceClient) UninstallPbm(ctx context.Context, in *UninstallPbmRequ
 	return out, nil
 }
 
+func (c *omServiceClient) ConfigurePbm(ctx context.Context, in *ConfigurePbmRequest, opts ...grpc.CallOption) (*ConfigurePbmResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfigurePbmResponse)
+	err := c.cc.Invoke(ctx, OmService_ConfigurePbm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OmServiceServer is the server API for OmService service.
 // All implementations must embed UnimplementedOmServiceServer
 // for forward compatibility.
@@ -776,8 +802,10 @@ type OmServiceServer interface {
 	GetAdminSettings(context.Context, *GetAdminSettingsRequest) (*GetAdminSettingsResponse, error)
 	// UpdateSettings changes Operations policy settings for a scope.
 	UpdateSettings(context.Context, *UpdateSettingsRequest) (*UpdateSettingsResponse, error)
-	// UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys.
+	// UpdateBackupStorage changes a scope's backup storage and its typed keys, for a cluster through a configure operation.
 	UpdateBackupStorage(context.Context, *UpdateBackupStorageRequest) (*UpdateBackupStorageResponse, error)
+	// GetBackupConfigurePlan returns the change a configure operation applies.
+	GetBackupConfigurePlan(context.Context, *GetBackupConfigurePlanRequest) (*GetBackupConfigurePlanResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
 	DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
@@ -825,6 +853,8 @@ type OmServiceServer interface {
 	InstallPbm(context.Context, *InstallPbmRequest) (*InstallPbmResponse, error)
 	// UninstallPbm removes the Percona Backup for MongoDB that PMM installed on a managed cluster.
 	UninstallPbm(context.Context, *UninstallPbmRequest) (*UninstallPbmResponse, error)
+	// ConfigurePbm applies a managed cluster's backup settings to the Percona Backup for MongoDB that PMM installed.
+	ConfigurePbm(context.Context, *ConfigurePbmRequest) (*ConfigurePbmResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }
 
@@ -931,6 +961,10 @@ func (UnimplementedOmServiceServer) UpdateBackupStorage(context.Context, *Update
 	return nil, status.Error(codes.Unimplemented, "method UpdateBackupStorage not implemented")
 }
 
+func (UnimplementedOmServiceServer) GetBackupConfigurePlan(context.Context, *GetBackupConfigurePlanRequest) (*GetBackupConfigurePlanResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBackupConfigurePlan not implemented")
+}
+
 func (UnimplementedOmServiceServer) DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSettingOverride not implemented")
 }
@@ -1021,6 +1055,10 @@ func (UnimplementedOmServiceServer) InstallPbm(context.Context, *InstallPbmReque
 
 func (UnimplementedOmServiceServer) UninstallPbm(context.Context, *UninstallPbmRequest) (*UninstallPbmResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UninstallPbm not implemented")
+}
+
+func (UnimplementedOmServiceServer) ConfigurePbm(context.Context, *ConfigurePbmRequest) (*ConfigurePbmResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfigurePbm not implemented")
 }
 func (UnimplementedOmServiceServer) mustEmbedUnimplementedOmServiceServer() {}
 func (UnimplementedOmServiceServer) testEmbeddedByValue()                   {}
@@ -1475,6 +1513,24 @@ func _OmService_UpdateBackupStorage_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_GetBackupConfigurePlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBackupConfigurePlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetBackupConfigurePlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetBackupConfigurePlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetBackupConfigurePlan(ctx, req.(*GetBackupConfigurePlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_DeleteSettingOverride_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteSettingOverrideRequest)
 	if err := dec(in); err != nil {
@@ -1889,6 +1945,24 @@ func _OmService_UninstallPbm_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_ConfigurePbm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfigurePbmRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ConfigurePbm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ConfigurePbm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ConfigurePbm(ctx, req.(*ConfigurePbmRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OmService_ServiceDesc is the grpc.ServiceDesc for OmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1993,6 +2067,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _OmService_UpdateBackupStorage_Handler,
 		},
 		{
+			MethodName: "GetBackupConfigurePlan",
+			Handler:    _OmService_GetBackupConfigurePlan_Handler,
+		},
+		{
 			MethodName: "DeleteSettingOverride",
 			Handler:    _OmService_DeleteSettingOverride_Handler,
 		},
@@ -2083,6 +2161,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UninstallPbm",
 			Handler:    _OmService_UninstallPbm_Handler,
+		},
+		{
+			MethodName: "ConfigurePbm",
+			Handler:    _OmService_ConfigurePbm_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

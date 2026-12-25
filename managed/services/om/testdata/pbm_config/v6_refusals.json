@@ -1,0 +1,74 @@
+[
+  {
+    "name": "V6 a release older than 2.17.0",
+    "storage": {"type": "s3", "s3": {"region": "eu-west-1", "bucket": "bk3-aws"}, "credential_source": "host"},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "2.16.0",
+    "error": "PBM 2.16.0 on cluster 22222222-2222-4222-8222-222222222222 is older than 2.17.0, the oldest release PMM configures"
+  },
+  {
+    "name": "V6 type minio",
+    "storage": {"type": "minio", "s3": {"endpoint": "http://psmdb-s3:9000", "bucket": "om-bk3"}, "credential_source": "host"},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "2.17.0",
+    "error": "the backup storage is invalid: type must be s3, s3_compatible or filesystem"
+  },
+  {
+    "name": "V6 credential source cluster",
+    "storage": {"type": "s3", "s3": {"region": "eu-west-1", "bucket": "bk3-aws"}, "credential_source": "cluster"},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "2.17.0",
+    "error": "the backup storage is invalid: credential_source must be host or pmm"
+  },
+  {
+    "name": "V6 a cluster name a path segment cannot carry",
+    "storage": {"type": "filesystem", "filesystem": {"path": "/mnt/backup"}, "path_template": "backups/{cluster_name}"},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "my orders", "project_name": "Default"},
+    "pbm_version": "2.17.0",
+    "error": "the storage path of cluster 22222222-2222-4222-8222-222222222222 cannot be built: {cluster_name} holds characters a path cannot carry"
+  },
+  {
+    "name": "V6 a project name that climbs out of the path",
+    "storage": {"type": "s3", "s3": {"region": "eu-west-1", "bucket": "bk3-aws"}, "credential_source": "host", "path_template": "{project_name}/{cluster_id}"},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": ".."},
+    "pbm_version": "2.17.0",
+    "error": "the storage path of cluster 22222222-2222-4222-8222-222222222222 cannot be built: {project_name} holds characters a path cannot carry"
+  },
+  {
+    "name": "V6 an endpoint with user info read from a stored row",
+    "storage": {"type": "s3_compatible", "s3": {"endpoint": "http://canary-user:canary-pass@psmdb-s3:9000", "bucket": "om-bk3"}, "credential_source": "host"},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "2.17.0",
+    "error": "the backup storage is invalid: s3.endpoint must be an http or https URL with a host and an optional port, without user info, query, fragment or path"
+  },
+  {
+    "name": "V6 keys typed into PMM without a secret",
+    "storage": {"type": "s3_compatible", "s3": {"endpoint": "http://psmdb-s3:9000", "bucket": "om-bk3"}, "credential_source": "pmm"},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "2.17.0",
+    "error": "the storage keys are not set"
+  },
+  {
+    "name": "V6 keys on the hosts with a secret",
+    "storage": {"type": "s3", "s3": {"region": "eu-west-1", "bucket": "bk3-aws"}, "credential_source": "host"},
+    "credentials_secret_id": "33333333-3333-4333-8333-333333333333",
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "2.17.0",
+    "error": "credential source host takes no storage keys"
+  },
+  {
+    "name": "V6 a filesystem with a secret",
+    "storage": {"type": "filesystem", "filesystem": {"path": "/mnt/backup"}},
+    "credentials_secret_id": "33333333-3333-4333-8333-333333333333",
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "2.17.0",
+    "error": "a filesystem storage takes no storage keys"
+  },
+  {
+    "name": "V6 a release that does not parse",
+    "storage": {"type": "filesystem", "filesystem": {"path": "/mnt/backup"}},
+    "vars": {"project_id": "11111111-1111-4111-8111-111111111111", "cluster_id": "22222222-2222-4222-8222-222222222222", "replset": "rs0", "cluster_name": "orders", "project_name": "Default"},
+    "pbm_version": "latest",
+    "error": "'latest' is not a PBM release"
+  }
+]

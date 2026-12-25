@@ -33,6 +33,9 @@ import {
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import { useAuth } from '@pmm-extensions/api';
 import { OmError } from './OmError';
+import { ConfigurePbmDialog, ConfigurePbmProgress } from './ConfigurePbmDialog';
+import { PbmConfigureNotice } from './PbmNotices';
+import { useRowDialog } from './RowDialogHost';
 import {
   BackupStorageForm,
   NO_KEYS,
@@ -62,60 +65,67 @@ import {
   type BackupStorageForm as StorageForm,
 } from '../backupSettings';
 import {
+  openConfigureOf,
+  pbmByClusterId,
+  useClusterPbmSummaries,
+} from '../pbmHooks';
+import {
   useOmAdminSettings,
   useOmSettings,
   useUpdateBackupStorage,
   useUpdateSettings,
+  type BackupStorageWrite,
 } from '../settingsHooks';
-import type { OmSetting, OmUpdateBackupStorageRequest } from '../types';
+import type {
+  OmPbmConfigureState,
+  OmSetting,
+  OmUpdateBackupStorageRequest,
+} from '../types';
 
 const BACKUP_OWNER_OPERATIONS = 'operations';
 const CLUSTER_SOURCE = 'OM_SETTING_SOURCE_CLUSTER';
 
-/** The icon that opens a managed cluster's backup settings, for every role. */
+/** The icon that opens a managed cluster's backup settings in the row dialog host, for every role. */
 export const BackupSettingsButton = ({
   clusterId,
   clusterName,
-  backupOwner,
 }: {
   clusterId: string;
   clusterName: string | null;
-  backupOwner: string | undefined;
 }) => {
-  const [open, setOpen] = useState(false);
+  const dialog = useRowDialog();
   return (
-    <>
-      <Tooltip title="Backup settings">
-        <IconButton
-          size="small"
-          aria-label={`Backup settings for ${clusterName ?? 'cluster'}`}
-          onClick={() => setOpen(true)}
-        >
-          <SettingsOutlinedIcon fontSize="small" />
-        </IconButton>
-      </Tooltip>
-      {open && (
-        <BackupSettingsDialog
-          clusterId={clusterId}
-          clusterName={clusterName}
-          backupOwner={backupOwner}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
+    <Tooltip title="Backup settings">
+      <IconButton
+        size="small"
+        aria-label={`Backup settings for ${clusterName ?? 'cluster'}`}
+        onClick={() =>
+          dialog.open(
+            <BackupSettingsDialog
+              clusterId={clusterId}
+              clusterName={clusterName}
+              onClose={dialog.close}
+            />
+          )
+        }
+      >
+        <SettingsOutlinedIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
   );
 };
 
-/** A managed cluster's backup settings: editable for an admin who can mutate, and admin-only values read only by an admin. */
+/**
+ * A managed cluster's backup settings: editable for an admin who can mutate, and admin-only values read only by an
+ * admin; a cluster's storage change opens the configure that applies it.
+ */
 export const BackupSettingsDialog = ({
   clusterId,
   clusterName,
-  backupOwner,
   onClose,
 }: {
   clusterId: string;
   clusterName: string | null;
-  backupOwner: string | undefined;
   onClose: () => void;
 }) => {
   const { isAdmin, canMutate } = useAuth();
@@ -123,9 +133,28 @@ export const BackupSettingsDialog = ({
   const viewerRead = useOmSettings(scope, { enabled: !isAdmin });
   const adminRead = useOmAdminSettings(scope, { enabled: isAdmin });
   const read = isAdmin ? adminRead : viewerRead;
+  const summaries = useClusterPbmSummaries();
+  const summary = pbmByClusterId(summaries.data).get(clusterId);
+  // The configure shown in place of the settings; a null id starts one.
+  const [configuring, setConfiguring] = useState<{
+    operationId: string | null;
+  } | null>(null);
+
+  if (configuring && canMutate) {
+    return (
+      <ConfigurePbmDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
+        operationId={configuring.operationId}
+        onClose={onClose}
+        onCancelled={() => setConfiguring(null)}
+      />
+    );
+  }
 
   let body;
-  if (read.isPending) {
+  // The summary says who owns PBM there, which decides whether the storage is editable.
+  if (read.isPending || summaries.isPending) {
     body = (
       <DialogContent dividers>
         <Stack alignItems="center" sx={{ py: 3 }}>
@@ -152,14 +181,22 @@ export const BackupSettingsDialog = ({
         <AdminBackupSettings
           clusterId={clusterId}
           settings={read.data}
-          backupOwner={backupOwner}
+          backupOwner={summary?.backup_owner}
+          configure={summary?.configure}
           canMutate={canMutate}
+          onConfigure={(operationId) => setConfiguring({ operationId })}
           onClose={onClose}
         />
       </Dialog>
     );
   } else {
-    body = <ReadOnlyBackupSettings settings={read.data} />;
+    body = (
+      <ReadOnlyBackupSettings
+        clusterId={clusterId}
+        settings={read.data}
+        configure={summary?.configure}
+      />
+    );
   }
 
   return (
@@ -183,14 +220,32 @@ const enabledSourceText = (setting: OmSetting | undefined) =>
     ? 'set on this cluster'
     : `inherited from ${scopeName(setting?.source)}`;
 
-/** What a viewer or editor sees: the switch and whether storage and keys are set, never where the storage is. */
-const ReadOnlyBackupSettings = ({ settings }: { settings: OmSetting[] }) => {
+/** What a viewer or editor sees: the switch, whether storage and keys are set and how far they are applied, never where the storage is. */
+const ReadOnlyBackupSettings = ({
+  clusterId,
+  settings,
+  configure,
+}: {
+  clusterId: string;
+  settings: OmSetting[];
+  configure: OmPbmConfigureState | null | undefined;
+}) => {
   const { on } = effectiveBackupEnabled(settings);
   const storage = findSetting(settings, BACKUP_STORAGE_KEY);
+  const following =
+    (configure?.state === 'applying' || configure?.state === 'failed') &&
+    configure.operation_id;
   return (
     <DialogContent dividers>
       <Stack spacing={1.5}>
         <SwitchedOffBanner settings={settings} />
+        <PbmConfigureNotice configure={configure} />
+        {following && (
+          <ConfigurePbmProgress
+            clusterId={clusterId}
+            operationId={configure.operation_id}
+          />
+        )}
         <Typography variant="body2">
           Backup: {on ? 'On' : 'Off'} (
           {enabledSourceText(findSetting(settings, BACKUP_ENABLED_KEY))})
@@ -241,13 +296,17 @@ const AdminBackupSettings = ({
   clusterId,
   settings: read,
   backupOwner,
+  configure,
   canMutate,
+  onConfigure,
   onClose,
 }: {
   clusterId: string;
   settings: OmSetting[];
   backupOwner: string | undefined;
+  configure: OmPbmConfigureState | null | undefined;
   canMutate: boolean;
+  onConfigure: (operationId: string | null) => void;
   onClose: () => void;
 }) => {
   const updateSettings = useUpdateSettings();
@@ -343,12 +402,19 @@ const AdminBackupSettings = ({
       ],
     }));
 
-  const afterStorageSaved = (written: OmSetting[]) => {
-    keepWritten(written);
+  const afterStorageSaved = ({
+    settings: written,
+    operationId,
+  }: BackupStorageWrite) => {
     setKeys(NO_KEYS);
     setReplacingKeys(false);
     setOverriding(false);
     updateStorage.reset();
+    if (operationId) {
+      onConfigure(operationId);
+      return;
+    }
+    keepWritten(written);
     setSaved(true);
   };
 
@@ -403,8 +469,8 @@ const AdminBackupSettings = ({
     updateStorage.mutate(
       { cluster_id: clusterId, inherit_storage: true },
       {
-        onSuccess: (written) => {
-          afterStorageSaved(written);
+        onSuccess: (write) => {
+          afterStorageSaved(write);
           setForm(EMPTY_STORAGE_FORM);
         },
       }
@@ -424,6 +490,8 @@ const AdminBackupSettings = ({
     namedField && editable && fieldShown(namedField, form, keyInputs)
       ? namedField
       : null;
+  // A refusal re-reads the backup summaries, which name the configure holding the cluster.
+  const refusingConfigure = serverMessage ? openConfigureOf(configure) : null;
   const fieldErrors: BackupFieldErrors = serverField
     ? { ...errors, [serverField]: serverMessage }
     : errors;
@@ -444,6 +512,12 @@ const AdminBackupSettings = ({
       <DialogContent dividers>
         <Stack spacing={2}>
           <SwitchedOffBanner settings={settings} />
+          <PbmConfigureNotice
+            configure={configure}
+            onAct={
+              canMutate && pbmByOperations && !busy ? onConfigure : undefined
+            }
+          />
           {updateSettings.isError && (
             <OmError
               placement="item"
@@ -486,6 +560,17 @@ const AdminBackupSettings = ({
               placement="item"
               title="Could not save the storage"
               messages={serverMessage}
+              action={
+                refusingConfigure && canMutate ? (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => onConfigure(refusingConfigure)}
+                  >
+                    Show the operation
+                  </Button>
+                ) : undefined
+              }
             />
           )}
           {(editable || storageSet) && (

@@ -45,7 +45,8 @@ type backupStorageChange struct {
 	clearCredentials bool
 }
 
-// UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys in one change.
+// UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys in one change, which a
+// cluster's configure operation writes once confirmed.
 func (s *Service) UpdateBackupStorage(ctx context.Context, req *omv1.UpdateBackupStorageRequest) (*omv1.UpdateBackupStorageResponse, error) {
 	target, err := s.settingScope(req.ProjectId, req.ClusterId)
 	if err != nil {
@@ -55,14 +56,18 @@ func (s *Service) UpdateBackupStorage(ctx context.Context, req *omv1.UpdateBacku
 	if err != nil {
 		return nil, err
 	}
-	settings, err := s.enactBackupStorage(ctx, target, change)
+	settings, operationID, err := s.enactBackupStorage(ctx, target, change)
 	if err != nil {
 		return nil, err
 	}
 	settings = slices.DeleteFunc(settings, func(setting models.OmEffectiveSetting) bool {
 		return setting.Key != backupStorageKey && setting.Key != backupCredentialsKey
 	})
-	return &omv1.UpdateBackupStorageResponse{Settings: omSettingsToProto(settings, true)}, nil
+	resp := &omv1.UpdateBackupStorageResponse{Settings: omSettingsToProto(settings, true)}
+	if operationID != "" {
+		resp.OperationId = &operationID
+	}
+	return resp, nil
 }
 
 // backupStorageChangeOf checks what a request alone decides; its refusals name fields, never values.
@@ -132,20 +137,21 @@ func backupStorageFromProto(p *omv1.BackupStorage) backupStorage {
 	return s
 }
 
-// enactBackupStorage writes a storage change at once and returns the scope's settings as they then stand; it is the
-// one place that decides when the change applies.
+// enactBackupStorage writes a global or project storage change at once and makes a cluster's the proposal of a
+// configure operation; it returns the scope's settings as they then stand and the configure, if any.
 func (s *Service) enactBackupStorage(
 	ctx context.Context, target models.OmSettingTarget, change backupStorageChange,
-) ([]models.OmEffectiveSetting, error) {
+) ([]models.OmEffectiveSetting, string, error) {
+	clusterID := target.ClusterID()
+	if clusterID != "" {
+		operationID, settings, err := s.triggerPbmConfigure(ctx, clusterID, &change)
+		if err != nil {
+			return nil, "", enactError(err)
+		}
+		return settings, operationID, nil
+	}
 	var settings []models.OmEffectiveSetting
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		clusterID := target.ClusterID()
-		if clusterID != "" {
-			_, err := findPbmCluster(tx, clusterID)
-			if err != nil {
-				return err
-			}
-		}
 		err := lockLiveProject(tx, target.ProjectID())
 		if err != nil {
 			return err
@@ -181,9 +187,9 @@ func (s *Service) enactBackupStorage(
 		return err
 	})
 	if err != nil {
-		return nil, enactError(err)
+		return nil, "", enactError(err)
 	}
-	return settings, nil
+	return settings, "", nil
 }
 
 // enactError maps a storage change's failure to its gRPC status: a refusal keeps its code, anything else is Internal.

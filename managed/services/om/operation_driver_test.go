@@ -121,4 +121,34 @@ func TestFencedDispatchLeaderEpoch(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, dispatched)
 	})
+
+	t.Run("fails when it cannot stamp the in-flight steps", func(t *testing.T) {
+		op := lockOperation(t, db.Querier, clusterID)
+		epoch := acquireLease(t, db.Querier, "driver-b")
+		refuseStepUpdates(t, db)
+
+		err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			ok, err := fencedDispatch(tx, op, 1, epoch, newDispatchStep(op))
+			assert.False(t, ok)
+			return err
+		})
+		require.EqualError(t, err, "failed to stamp the in-flight steps with the leader epoch: pq: refused by the test (P0001)")
+	})
+}
+
+// refuseStepUpdates makes every UPDATE of om_operation_steps fail until the test ends.
+func refuseStepUpdates(t *testing.T, db *reform.DB) {
+	t.Helper()
+	_, err := db.Exec("CREATE FUNCTION om_test_refuse_steps() RETURNS trigger LANGUAGE plpgsql AS " +
+		"$$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$")
+	require.NoError(t, err)
+	_, err = db.Exec("CREATE TRIGGER om_test_refuse_steps BEFORE UPDATE ON om_operation_steps " +
+		"FOR EACH STATEMENT EXECUTE FUNCTION om_test_refuse_steps()")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := db.Exec("DROP TRIGGER om_test_refuse_steps ON om_operation_steps")
+		assert.NoError(t, err)
+		_, err = db.Exec("DROP FUNCTION om_test_refuse_steps()")
+		assert.NoError(t, err)
+	})
 }

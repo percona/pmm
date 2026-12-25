@@ -126,6 +126,7 @@ func (r *Runner) Tick(ctx context.Context) {
 		return
 	}
 	r.failExpired(ctx, epoch)
+	r.cancelUnconfirmed(ctx)
 	r.driveChecking(ctx)
 	r.driveRunning(ctx, epoch)
 	r.driveCancelling(ctx, epoch)
@@ -152,12 +153,38 @@ func (r *Runner) failExpired(ctx context.Context, epoch int64) {
 	}
 }
 
+// cancelUnconfirmed cancels, for each kind with an approval window, an operation that waited for confirmation past
+// it or failed in checking that long ago, running the kind's terminal hook so what it held for the confirmation goes.
+func (r *Runner) cancelUnconfirmed(ctx context.Context) {
+	for _, kind := range r.registry.withApprovalWindow() {
+		rows, err := r.db.WithContext(ctx).SelectAllFrom(models.OmOperationTable,
+			"WHERE kind = $1 AND ((status = 'awaiting_confirmation' AND deadline_at < now()) OR "+
+				"(status = 'failed' AND finished_at < now() - make_interval(secs => $2) AND "+
+				"NOT EXISTS (SELECT 1 FROM om_locks WHERE om_locks.operation_id = om_operations.id))) ORDER BY created_at",
+			kind.Kind, kind.ApprovalWindow.Seconds())
+		if err != nil {
+			r.l.WithError(err).Warn("failed to list operations past their approval window")
+			return
+		}
+		for _, row := range rows {
+			if ctx.Err() != nil {
+				return
+			}
+			op := row.(*models.OmOperation) //nolint:forcetypeassert
+			_, err = cancelOperation(ctx, r.db, op, op.Version, approvalExpiredBy, kind)
+			if err != nil {
+				r.l.WithField("operation_id", op.ID).WithError(err).Warn("failed to cancel an operation past its approval window")
+			}
+		}
+	}
+}
+
 // failOneExpired times out one operation: a checking operation fails like a blocking rule, and a
 // running operation fails like a failed step, keeping its locks and raising attention on its cluster.
 func (r *Runner) failOneExpired(ctx context.Context, op *models.OmOperation, epoch int64) error {
 	switch op.Status {
 	case models.OmOperationChecking:
-		_, err := failChecking(ctx, r.db, op, reasonOperationTimedOut)
+		_, err := failChecking(ctx, r.db, op, reasonOperationTimedOut, "")
 		return err
 	case models.OmOperationRunning:
 		return r.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {

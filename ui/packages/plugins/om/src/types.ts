@@ -1055,6 +1055,34 @@ export interface OmUninstallPbmResponse {
   operation_id: string;
 }
 
+/** A checking backup-agent configure, or the open one, from `POST /v1/om/clusters/{id}:configurePbm`. */
+export interface OmConfigurePbmResponse {
+  operation_id: string;
+}
+
+/** One backup-agent configuration key a configure changes; a storage key carries only its secret_state. */
+export interface OmBackupConfigureChange {
+  path: string;
+  /** JSON text; empty when the key was not set. */
+  old_value: string;
+  /** JSON text; empty when the change removes the key. */
+  new_value: string;
+  /** For a storage key only. */
+  secret_state: '' | 'set' | 'changed' | 'unchanged' | 'removed';
+}
+
+/** The change a configure applies, from `GET /v1/om/backupConfigurePlans/{operation_id}`, admins only. */
+export interface OmBackupConfigurePlan {
+  operation_id: string;
+  cluster_id: string;
+  configured_before: boolean;
+  changes?: OmBackupConfigureChange[] | null;
+  impact?: string[] | null;
+  pbm_version: string;
+  /** The backup settings changed after the change was proposed, so confirming it is refused. */
+  stale: boolean;
+}
+
 /**
  * What the import wizard sends to adopt a replica set, to `POST /v1/om/clusters:import`.
  *
@@ -1225,6 +1253,89 @@ export interface OmPbmSummary {
   installed_by_operations?: boolean;
   /** The cluster's backup owner, empty when none is recorded. */
   backup_owner?: string;
+  /** How far the cluster's backup settings are applied to its backup agents. */
+  configure?: OmPbmConfigureState | null;
+}
+
+/** The configure states the UI names; a state it does not know adds no chip or notice. */
+export type OmPbmConfigureStateName =
+  | 'none'
+  | 'checking'
+  | 'awaiting_approval'
+  | 'applying'
+  | 'applied'
+  | 'pending_apply'
+  | 'cannot_apply'
+  | 'failed';
+
+/** Why a cluster's configure state is what it is, as PbmConfigureState.reason names it. */
+export type OmPbmConfigureReason =
+  | 'members_unread'
+  | 'storage_not_set'
+  | 'credentials_not_set'
+  | 'typed_keys_closed'
+  | 'not_managed'
+  | 'storage_invalid'
+  | 'not_renderable'
+  | 'agent_cannot_elevate'
+  | 'agent_sudo_limited'
+  | 'agent_no_new_privileges'
+  | 'pbm_agent_missing'
+  | 'pbm_version_mismatch'
+  | 'pbm_key_file_too_open'
+  | 'agents_not_ready'
+  | 'agent_stale'
+  | 'agent_unconnected'
+  | 'agent_version'
+  | 'agents_missing'
+  | 'no_connection'
+  | 'no_tmpfs'
+  | 'no_mongosh'
+  | 'agents_unread'
+  | 'privilege'
+  | 'target_unavailable'
+  | 'no_agent_connected'
+  | 'no_outcome'
+  | 'invalid_result'
+  | 'step_lost'
+  | 'pbm_busy'
+  | 'config_refused'
+  | 'masked_value'
+  | 'resync_refused'
+  | 'resync_unknown'
+  | 'settings_changed'
+  | 'storage_unreachable'
+  | 'resync_not_finished'
+  | 'config_not_applied'
+  | 'state_not_refreshed'
+  | 'agent_not_running'
+  | 'agent_context_unsupported'
+  | 'storage_dir_missing'
+  | 'storage_dir_not_writable'
+  | 'storage_marker_exists'
+  | 'storage_not_shared'
+  | 'storage_not_readable'
+  | 'storage_owner_mismatch'
+  | 'storage_check_timed_out'
+  | 'storage_check_failed'
+  | 'storage_check_mixed'
+  | 'storage_agent_unmatched'
+  | 'storage_members_unchecked'
+  | 'storage_directory_not_sealed'
+  | 'operation_timed_out'
+  | 'failed'
+  | 'blocked';
+
+export interface OmPbmConfigureState {
+  /** An {@link OmPbmConfigureStateName}, read as a string so a newer server's state degrades to none. */
+  state: string;
+  /** The configure operation the state comes from, empty when none does. */
+  operation_id: string;
+  applied_at?: string | null;
+  /** An {@link OmPbmConfigureReason}, read as a string so a newer server's reason degrades to a generic one; empty when there is nothing to say. */
+  reason?: string;
+  /** The reason as the server words it, naming the members or hosts it concerns; empty when it has no text. */
+  detail?: string;
 }
 
 export interface OmListClusterPbmSummariesResponse {
@@ -1302,4 +1413,10 @@ export interface OmUpdateBackupStorageRequest extends OmSettingScope {
   inherit_storage?: boolean;
   credentials?: { access_key_id: string; secret_access_key: string };
   clear_credentials?: boolean;
+}
+
+/** The scope's backup storage settings as they stand, and the configure a cluster's change became. */
+export interface OmUpdateBackupStorageResponse {
+  settings?: OmSetting[] | null;
+  operation_id?: string | null;
 }

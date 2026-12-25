@@ -17,11 +17,13 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from './api';
+import { PBM_KEY } from './pbmHooks';
 import type {
   OmSetting,
   OmSettingScope,
   OmSettingsResponse,
   OmUpdateBackupStorageRequest,
+  OmUpdateBackupStorageResponse,
   OmUpdateSettingsRequest,
 } from './types';
 
@@ -74,7 +76,8 @@ export function useOmAdminSettings(
   });
 }
 
-const useInvalidateSettings = () => {
+/** Re-read every scope's settings, for a write or a confirmed configure that changed them. */
+export const useInvalidateSettings = () => {
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: [SETTINGS_KEY] });
@@ -97,18 +100,35 @@ export function useUpdateSettings() {
   });
 }
 
-/** Change a scope's backup storage and typed keys with `PUT /v1/om/settings/backupStorage`; gcTime 0 drops the keys with the mutation once it is reset. */
+/** What a backup storage write left: the scope's settings, and the configure a cluster's change became, if any. */
+export interface BackupStorageWrite {
+  settings: OmSetting[];
+  operationId: string | null;
+}
+
+/** Change a scope's backup storage and typed keys with `PUT /v1/om/settings/backupStorage`, a cluster's as the configure it returns; gcTime 0 drops the keys with the mutation once it is reset. */
 export function useUpdateBackupStorage() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateSettings();
-  return useMutation<OmSetting[], Error, OmUpdateBackupStorageRequest>({
+  // A configure opened here, or one that refused the write, changes the cluster's backup badge.
+  const invalidatePbm = () =>
+    queryClient.invalidateQueries({ queryKey: PBM_KEY });
+  return useMutation<BackupStorageWrite, Error, OmUpdateBackupStorageRequest>({
     gcTime: 0,
     mutationFn: async (body) => {
-      const { settings } = await request<OmSettingsResponse>(
-        '/settings/backupStorage',
-        { method: 'PUT', body: JSON.stringify(body) }
-      );
-      return settings ?? [];
+      const { settings, operation_id } =
+        await request<OmUpdateBackupStorageResponse>(
+          '/settings/backupStorage',
+          { method: 'PUT', body: JSON.stringify(body) }
+        );
+      return { settings: settings ?? [], operationId: operation_id || null };
     },
-    onSuccess: invalidate,
+    onSuccess: (write) => {
+      invalidate();
+      if (write.operationId) {
+        invalidatePbm();
+      }
+    },
+    onError: invalidatePbm,
   });
 }

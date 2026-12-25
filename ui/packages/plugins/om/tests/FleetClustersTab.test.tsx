@@ -64,6 +64,50 @@ vi.mock('../src/operationHooks', async (importOriginal) => ({
   useOmOperations: () => ({ data: operations.current }),
 }));
 
+const { configureMounts, settingsMounts } = vi.hoisted(() => ({
+  configureMounts: { current: 0 },
+  settingsMounts: { current: 0 },
+}));
+
+// The admin read counts the real settings dialog's mounts; it stays pending, so no form renders.
+vi.mock('../src/settingsHooks', async (importOriginal) => {
+  const { useEffect } = await import('react');
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    useOmSettings: () => ({ isPending: true, isError: false }),
+    useOmAdminSettings: () => {
+      useEffect(() => {
+        settingsMounts.current += 1;
+      }, []);
+      return { isPending: true, isError: false };
+    },
+  };
+});
+
+// A stand-in that counts its mounts, so a test can tell a dialog kept open from one remounted.
+vi.mock('../src/components/ConfigurePbmDialog', async () => {
+  const { useEffect } = await import('react');
+  return {
+    ConfigurePbmDialog: ({
+      clusterName,
+      onClose,
+    }: {
+      clusterName: string | null;
+      onClose: () => void;
+    }) => {
+      useEffect(() => {
+        configureMounts.current += 1;
+      }, []);
+      return (
+        <div role="dialog" aria-label={`Configure PBM on ${clusterName}`}>
+          <button onClick={onClose}>Close</button>
+        </div>
+      );
+    },
+    ConfigurePbmProgress: () => null,
+  };
+});
+
 vi.mock('../src/topologyHooks', () => ({ useOmTopology }));
 vi.mock('../src/inventoryHooks', () => ({
   useOmInventoryServices,
@@ -77,9 +121,10 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
-const clusterRows = () =>
+// Hidden too behind a modal dialog, which hides the page from role queries.
+const clusterRows = (options?: { hidden: boolean }) =>
   screen
-    .getAllByRole('row')
+    .getAllByRole('row', options)
     .filter(
       (row) =>
         within(row).queryByTestId('om-cluster-health') &&
@@ -152,8 +197,8 @@ const twoEnvironments = () =>
     },
   ]);
 
-const clusterNames = () =>
-  clusterRows().map(
+const clusterNames = (options?: { hidden: boolean }) =>
+  clusterRows(options).map(
     (row) =>
       ['alpha', 'zulu', 'bravo', 'yankee'].find((name) =>
         row.textContent?.includes(name)
@@ -299,6 +344,105 @@ describe('FleetClustersTab', () => {
       screen.getByRole('menuitem', { name: 'Uninstall PBM' })
     ).toBeInTheDocument();
   });
+
+  it.each([
+    [
+      'the Configure PBM dialog',
+      (row: HTMLElement) => {
+        fireEvent.click(
+          within(row).getByRole('button', { name: 'Backup actions for alpha' })
+        );
+        fireEvent.click(
+          screen.getByRole('menuitem', { name: 'Configure PBM' })
+        );
+      },
+      'Configure PBM on alpha',
+      configureMounts,
+    ],
+    [
+      'the backup settings dialog',
+      (row: HTMLElement) =>
+        fireEvent.click(
+          within(row).getByRole('button', { name: 'Backup settings for alpha' })
+        ),
+      'Backup settings for alpha',
+      settingsMounts,
+    ],
+  ])(
+    'keeps %s open, mounted once, while a re-sort moves its row',
+    (_what, openDialog, dialogName, mounts) => {
+      const estate = (zuluDown: boolean) =>
+        topology([
+          {
+            env_name: 'production',
+            clusters: [
+              cluster({
+                id: 'row-alpha',
+                name: 'alpha',
+                managed: true,
+                om_cluster_id: 'c-alpha',
+                services: [service({ service_name: 'alpha-1' })],
+              }),
+              cluster({
+                id: 'row-zulu',
+                name: 'zulu',
+                services: [
+                  service({
+                    service_name: 'zulu-1',
+                    ...(zuluDown ? down : {}),
+                  }),
+                ],
+              }),
+            ],
+          },
+        ]);
+      mounts.current = 0;
+      useOmTopology.mockReturnValue({
+        data: estate(false),
+        isPending: false,
+        isError: false,
+      });
+      pbmSummaries.current = [
+        {
+          cluster_id: 'c-alpha',
+          state: 'read',
+          reason: '',
+          storage_type: 's3',
+          backup_count: 0,
+          stale: false,
+          installed_by_operations: true,
+          backup_owner: 'operations',
+          configure: { state: 'applied', operation_id: 'op-1' },
+        },
+      ];
+      const { rerender } = renderPage();
+      expect(clusterNames()).toEqual(['alpha', 'zulu']);
+      openDialog(clusterRows()[0]);
+      expect(
+        screen.getByRole('dialog', { name: dialogName })
+      ).toBeInTheDocument();
+
+      // A member of the other cluster goes down, so it now sorts first.
+      useOmTopology.mockReturnValue({
+        data: estate(true),
+        isPending: false,
+        isError: false,
+      });
+      rerender(
+        <MemoryRouter>
+          <FleetClustersTab />
+        </MemoryRouter>
+      );
+      expect(clusterNames({ hidden: true })).toEqual(['zulu', 'alpha']);
+      expect(
+        screen.getByRole('dialog', { name: dialogName })
+      ).toBeInTheDocument();
+      expect(mounts.current).toBe(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull();
+    }
+  );
 
   it.each([
     ['an admin', () => {}],

@@ -17,8 +17,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PbmActions, pbmActionsOf } from '../src/components/PbmActions';
+import { RowDialogHost } from '../src/components/RowDialogHost';
 import type { OmOperation, OmPbmSummary } from '../src/types';
-import { asReadOnlyReader } from './auth';
+import { asAdminWhoCannotMutate, asReadOnlyReader } from './auth';
 
 const { operations } = vi.hoisted(() => ({
   operations: { current: [] as OmOperation[] },
@@ -37,6 +38,12 @@ vi.mock('../src/components/InstallPbmDialog', () => ({
 
 vi.mock('../src/components/UninstallPbmDialog', () => ({
   UninstallPbmDialog: () => <div>uninstall dialog</div>,
+}));
+
+vi.mock('../src/components/ConfigurePbmDialog', () => ({
+  ConfigurePbmDialog: ({ operationId }: { operationId?: string }) => (
+    <div>configure dialog{operationId ? ` (${operationId})` : ''}</div>
+  ),
 }));
 
 const summary = (overrides: Partial<OmPbmSummary> = {}): OmPbmSummary => ({
@@ -77,6 +84,18 @@ const UNINSTALL = {
   label: 'Uninstall PBM',
   reopen: false,
 };
+const CONFIGURE = {
+  action: 'configure',
+  label: 'Configure PBM',
+  reopen: false,
+};
+
+const installed = (state: string): Partial<OmPbmSummary> => ({
+  state: 'read',
+  installed_by_operations: true,
+  backup_owner: 'operations',
+  configure: { state, operation_id: '' },
+});
 
 describe('pbmActionsOf', () => {
   it('offers Install where no backup agent runs', () => {
@@ -148,6 +167,108 @@ describe('pbmActionsOf', () => {
     ]);
   });
 
+  it('offers Configure where the settings can be applied, with Uninstall', () => {
+    for (const state of ['pending_apply', 'applied'] as const) {
+      expect(pbmActionsOf(summary(installed(state)), [])).toEqual([
+        CONFIGURE,
+        UNINSTALL,
+      ]);
+    }
+  });
+
+  it.each(['none', 'cannot_apply'])(
+    'offers no Configure while the settings give nothing to apply (%s)',
+    (state) => {
+      expect(pbmActionsOf(summary(installed(state)), [])).toEqual([UNINSTALL]);
+    }
+  );
+
+  it('shows a configure that is still checking', () => {
+    expect(
+      pbmActionsOf(summary(installed('checking')), [
+        op({ id: 'op-cfg', kind: 'pbm.configure', status: 'checking' }),
+      ])
+    ).toEqual([
+      {
+        action: 'configure',
+        label: 'Show PBM configuration',
+        reopen: true,
+        operationId: 'op-cfg',
+      },
+    ]);
+  });
+
+  it("offers no Configure where PBM is not PMM's", () => {
+    expect(
+      pbmActionsOf(
+        summary({
+          state: 'read',
+          configure: { state: 'pending_apply', operation_id: '' },
+        }),
+        []
+      )
+    ).toEqual([]);
+  });
+
+  it('shows an open configure by its id, and offers to resume a failed one', () => {
+    expect(
+      pbmActionsOf(summary(installed('awaiting_approval')), [
+        op({
+          id: 'op-cfg',
+          kind: 'pbm.configure',
+          status: 'awaiting_confirmation',
+        }),
+      ])
+    ).toEqual([
+      {
+        action: 'configure',
+        label: 'Show PBM configuration',
+        reopen: true,
+        operationId: 'op-cfg',
+      },
+    ]);
+    expect(
+      pbmActionsOf(summary(installed('pending_apply')), [
+        op({ id: 'op-cfg', kind: 'pbm.configure', status: 'failed' }),
+      ])
+    ).toEqual([
+      {
+        action: 'configure',
+        label: 'Resume PBM configuration',
+        reopen: true,
+        operationId: 'op-cfg',
+      },
+    ]);
+  });
+
+  it('only shows a failed configure whose reason rules out a resume', () => {
+    const failed = op({
+      id: 'op-cfg',
+      kind: 'pbm.configure',
+      status: 'failed',
+    });
+    const failedFor = (operationId: string) =>
+      summary({
+        ...installed('failed'),
+        configure: {
+          state: 'failed',
+          operation_id: operationId,
+          reason: 'storage_directory_not_sealed',
+        },
+      });
+    expect(pbmActionsOf(failedFor('op-cfg'), [failed])).toEqual([
+      {
+        action: 'configure',
+        label: 'Show PBM configuration',
+        reopen: true,
+        operationId: 'op-cfg',
+      },
+    ]);
+    expect(pbmActionsOf(failedFor('op-other'), [failed])[0].label).toBe(
+      'Resume PBM configuration'
+    );
+  });
+
   it('ignores another cluster operations', () => {
     expect(pbmActionsOf(summary(), [op({ cluster_id: 'cluster-2' })])).toEqual([
       INSTALL,
@@ -157,7 +278,11 @@ describe('pbmActionsOf', () => {
 
 describe('PbmActions', () => {
   const open = (props: Partial<OmPbmSummary> = {}) =>
-    render(<PbmActions summary={summary(props)} clusterName="rs-prod" />);
+    render(
+      <RowDialogHost>
+        <PbmActions summary={summary(props)} clusterName="rs-prod" />
+      </RowDialogHost>
+    );
 
   it('opens the install dialog from the menu', () => {
     open();
@@ -227,12 +352,47 @@ describe('PbmActions', () => {
     ).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('opens the configure dialog from the menu', () => {
+    open(installed('pending_apply'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Backup actions for rs-prod' })
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Configure PBM' }));
+    expect(screen.getByText('configure dialog')).toBeInTheDocument();
+  });
+
+  it('reopens a failed configure by its id', () => {
+    operations.current = [
+      op({ id: 'op-cfg', kind: 'pbm.configure', status: 'failed' }),
+    ];
+    open(installed('pending_apply'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Backup actions for rs-prod' })
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Resume PBM configuration' })
+    );
+    expect(screen.getByText('configure dialog (op-cfg)')).toBeInTheDocument();
+  });
+
   it('shows no menu to a reader who cannot act', () => {
     asReadOnlyReader();
     open();
     expect(
       screen.queryByRole('button', { name: /Backup actions/ })
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a viewer or editor', asReadOnlyReader],
+    ['an admin who cannot change settings', asAdminWhoCannotMutate],
+  ])('offers %s no Configure PBM', (_who, as) => {
+    as();
+    open(installed('pending_apply'));
+    expect(
+      screen.queryByRole('button', { name: /Backup actions/ })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Configure PBM')).toBeNull();
   });
 
   it('shows no menu when the cluster offers no action', () => {

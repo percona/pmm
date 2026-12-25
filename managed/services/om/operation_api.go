@@ -79,6 +79,10 @@ func (s *Service) ConfirmOperation(ctx context.Context, req *omv1.ConfirmOperati
 	if err != nil {
 		return nil, err
 	}
+	if kind.ApprovalWindow > 0 && op.DeadlineAt != nil && time.Now().After(*op.DeadlineAt) {
+		return nil, status.Errorf(codes.FailedPrecondition,
+			"the operation waited for confirmation longer than %g hours; start it again", kind.ApprovalWindow.Hours())
+	}
 	guard := &ConfirmGuard{ReportDigest: *op.ReportDigest, ParamsRevision: op.ParamsRevision}
 	recheck := Recheck(func(*reform.TX) (bool, error) { return false, nil })
 	if s.checks != nil {

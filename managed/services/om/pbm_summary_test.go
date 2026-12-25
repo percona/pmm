@@ -47,10 +47,15 @@ func TestBuildPbmSummaryReadMapsTheClusterRead(t *testing.T) {
 		factPbmClusterLastBackup: map[string]any{"name": "2026-12-10T00:00:00Z", "type": "logical", "status": "done"},
 	}
 	memberFacts := map[string]any{factPbmHostInstalled: true, factPbmHostPackageVersion: "2.17.0", factPbmHostUnitActive: "active"}
-	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts, memberID: memberFacts}}
+	reader := &fakeFactReader{
+		facts: map[string]map[string]any{clusterID: clusterFacts, memberID: memberFacts},
+		at:    map[string]time.Time{memberID: now.Add(-time.Minute)},
+	}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	summary, reads, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
 	require.NoError(t, err)
+	assert.Equal(t, []string{memberID}, reads.memberIDs, "the data members read")
+	assert.Equal(t, map[string]time.Time{memberID: now.Add(-time.Minute)}, reads.readAt, "when each member was read")
 	assert.Equal(t, pbmStateRead, summary.State)
 	assert.Equal(t, "s3", summary.StorageType)
 	assert.Equal(t, int32(3), summary.BackupCount)
@@ -82,7 +87,7 @@ func TestBuildPbmSummaryMarksAStaleRead(t *testing.T) {
 	}
 	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts}}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateRead, summary.State)
 	assert.True(t, summary.Stale, "a read older than pbmStaleAfter is stale")
@@ -109,7 +114,7 @@ func TestBuildPbmSummaryWithholdsUnsafeReasons(t *testing.T) {
 	memberFacts := map[string]any{factPbmHostInstalled: true, factPbmHostReadReason: leak}
 	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts, memberID: memberFacts}}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
 	require.NoError(t, err)
 	assert.Empty(t, summary.Reason, "a cluster reason that is not a bare code is withheld")
 	require.Len(t, summary.Members, 1)
@@ -125,7 +130,7 @@ func TestBuildPbmSummaryUnreadableCarriesTheReason(t *testing.T) {
 	clusterFacts := map[string]any{factPbmClusterState: pbmStateUnreadable, factPbmClusterReason: "no_connection_string"}
 	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts}}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateUnreadable, summary.State)
 	assert.Equal(t, "no_connection_string", summary.Reason)
@@ -142,7 +147,7 @@ func TestBuildPbmSummaryNotInstalledWhenNoMemberHasTheAgent(t *testing.T) {
 	notInstalled := map[string]any{factPbmHostInstalled: false}
 	reader := &fakeFactReader{facts: map[string]map[string]any{memberA: notInstalled, memberB: notInstalled}}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateNotInstalled, summary.State)
 }
@@ -162,7 +167,7 @@ func TestBuildPbmSummaryNotInstalledOverAnOlderRead(t *testing.T) {
 			notInstalled := map[string]any{factPbmHostInstalled: false}
 			reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: clusterFacts, memberA: notInstalled, memberB: notInstalled}}
 
-			summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, time.Now())
+			summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, time.Now())
 			require.NoError(t, err)
 			assert.Equal(t, pbmStateNotInstalled, summary.State, "a read cannot be current once no member runs the agent")
 			assert.Empty(t, summary.Reason)
@@ -195,7 +200,7 @@ func TestBuildPbmSummaryNeedsEveryMemberToReportNoAgent(t *testing.T) {
 				reader.facts[clusterID] = tc.clusterFacts
 			}
 
-			summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, time.Now())
+			summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, time.Now())
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, summary.State, "a member whose facts lack the agent fact has not reported no agent")
 		})
@@ -211,9 +216,10 @@ func TestBuildPbmSummaryKeepsTheReadWithoutDataMembers(t *testing.T) {
 
 	reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: {factPbmClusterState: pbmStateRead}}}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, time.Now())
+	summary, reads, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateRead, summary.State, "an arbiter-only cluster is not read as having no agent")
+	assert.Empty(t, reads.memberIDs, "an arbiter is not a data member")
 }
 
 func TestBuildPbmSummaryUnknownWhenAMemberLacksFacts(t *testing.T) {
@@ -225,7 +231,7 @@ func TestBuildPbmSummaryUnknownWhenAMemberLacksFacts(t *testing.T) {
 
 	reader := &fakeFactReader{facts: map[string]map[string]any{memberA: {factPbmHostInstalled: false}}}
 
-	summary, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
+	summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, now)
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateUnknown, summary.State, "a member with no facts leaves the state unknown")
 }

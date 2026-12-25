@@ -16,10 +16,16 @@
 package om
 
 import (
+	"cmp"
 	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -62,18 +68,20 @@ func TestDriveCheckingBlockingRuleFails(t *testing.T) {
 
 	blocking := CheckSet{
 		Facts: []CheckFact{{Name: "ready"}},
-		Rules: []BlockingRule{func(CheckContext) RuleResult { return RuleResult{Blocked: true, Reason: "not_ready"} }},
+		Rules: []BlockingRule{func(CheckContext) RuleResult { return RuleResult{Blocked: true, Reason: "not_ready", Path: "member-a"} }},
 	}
 	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), blocking, map[string]any{"ready": false}, nil, nil, &fakeScanRequester{}, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, CheckFailed, outcome)
 
-	var status string
+	var status, errorFields string
 	var errorCode *string
-	require.NoError(t, db.QueryRow("SELECT status, error_code FROM om_operations WHERE id = $1", op.ID).Scan(&status, &errorCode))
+	require.NoError(t, db.QueryRow("SELECT status, error_code, error_fields FROM om_operations WHERE id = $1", op.ID).
+		Scan(&status, &errorCode, &errorFields))
 	assert.Equal(t, string(models.OmOperationFailed), status)
 	require.NotNil(t, errorCode)
 	assert.Equal(t, "not_ready", *errorCode)
+	assert.JSONEq(t, `{"path": "member-a"}`, errorFields, "the subject the block names is the error's path")
 }
 
 func TestDriveCheckingAwaitsConfirmation(t *testing.T) {
@@ -270,4 +278,161 @@ func TestDriveCheckingJudgesAfterPostResumeScan(t *testing.T) {
 	var requestedAt *time.Time
 	require.NoError(t, db.QueryRow("SELECT rescan_requested_at FROM om_operations WHERE id = $1", op.ID).Scan(&requestedAt))
 	assert.Nil(t, requestedAt, "the request is cleared once a post-resume reading arrives")
+}
+
+// fakeCheckScans answers each check scan request with the run state set for its key, running by default.
+type fakeCheckScans struct {
+	states  map[string]string
+	keys    []string
+	err     error
+	failKey string
+}
+
+func (f *fakeCheckScans) requestCheckScan(_, _, idempotencyKey string) (*scanRun, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if idempotencyKey == f.failKey {
+		return nil, errors.New("extensions unavailable")
+	}
+	f.keys = append(f.keys, idempotencyKey)
+	return &scanRun{RunID: "run-" + idempotencyKey, Status: cmp.Or(f.states[idempotencyKey], scanRunRunning)}, nil
+}
+
+func TestCheckScans(t *testing.T) {
+	t.Parallel()
+	start := time.Now()
+	paced := func() (*checkScans, *fakeCheckScans, *time.Time) {
+		fake := &fakeCheckScans{states: map[string]string{}}
+		clock := start
+		scans := newCheckScans(fake)
+		scans.now = func() time.Time { return clock }
+		return scans, fake, &clock
+	}
+
+	t.Run("asks again for a report no sooner than the floor", func(t *testing.T) {
+		t.Parallel()
+		scans, fake, clock := paced()
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		*clock = start.Add(checkScanFloor - time.Second)
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		assert.Equal(t, []string{"op:1"}, fake.keys)
+
+		*clock = start.Add(checkScanFloor)
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:2"))
+		assert.Equal(t, []string{"op:1", "op:1", "op:2"}, fake.keys, "another report is asked for at once")
+	})
+
+	for _, state := range []string{scanRunSuccess, scanRunPartial, scanRunFailed, scanRunSkipped} {
+		t.Run("a scan that ended "+state+" is followed at once by one under a new key", func(t *testing.T) {
+			t.Parallel()
+			scans, fake, clock := paced()
+			fake.states["op:1"] = state
+			require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+			next := fmt.Sprintf("op:1/%d", start.Unix())
+			assert.Equal(t, []string{"op:1", next}, fake.keys)
+
+			*clock = start.Add(checkScanFloor / 2)
+			require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+			*clock = start.Add(checkScanFloor)
+			require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+			assert.Equal(t, []string{"op:1", next, next}, fake.keys, "the new key stands while its scan runs")
+
+			fake.states[next] = state
+			*clock = start.Add(2 * checkScanFloor)
+			require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+			assert.Equal(t, []string{"op:1", next, next, next, fmt.Sprintf("op:1/%d", clock.Unix())}, fake.keys,
+				"the new key's scan ending is followed by another")
+		})
+	}
+
+	t.Run("a scan that is running keeps its key", func(t *testing.T) {
+		t.Parallel()
+		scans, fake, clock := paced()
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		*clock = start.Add(checkScanFloor)
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		assert.Equal(t, []string{"op:1", "op:1"}, fake.keys)
+	})
+
+	t.Run("a failed request under the new key is made again at once", func(t *testing.T) {
+		t.Parallel()
+		scans, fake, _ := paced()
+		fake.states["op:1"] = scanRunSuccess
+		next := fmt.Sprintf("op:1/%d", start.Unix())
+		fake.failKey = next
+		require.EqualError(t, scans.RequestScan("op", "test_check", "op:1"), "extensions unavailable")
+		fake.failKey = ""
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		assert.Equal(t, []string{"op:1", "op:1", next}, fake.keys)
+	})
+
+	t.Run("a request that failed is made again at once", func(t *testing.T) {
+		t.Parallel()
+		scans, fake, _ := paced()
+		fake.err = errors.New("extensions unavailable")
+		require.EqualError(t, scans.RequestScan("op", "test_check", "op:1"), "extensions unavailable")
+		fake.err = nil
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		assert.Equal(t, []string{"op:1"}, fake.keys)
+	})
+
+	t.Run("forgets a report the driver stopped asking for", func(t *testing.T) {
+		t.Parallel()
+		scans, _, clock := paced()
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:1"))
+		*clock = start.Add(checkScanForget + time.Second)
+		require.NoError(t, scans.RequestScan("op", "test_check", "op:2"))
+		assert.Equal(t, []string{"op:2"}, slices.Collect(maps.Keys(scans.last)))
+	})
+}
+
+func TestRunnerRescansACheckThatEndedPartial(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	op := checkingOp(t, db.Querier, clusterID)
+	kind := driveKind(true)
+	kind.CheckSet = func(*models.OmOperation) CheckSet {
+		return CheckSet{Facts: []CheckFact{{Name: "ready", MaxAge: time.Minute}}}
+	}
+	kind.Subjects = func(*models.OmOperation) []CheckSubject {
+		return []CheckSubject{{Kind: subjectKindMember, Key: "member-a"}, {Kind: subjectKindMember, Key: "member-b"}}
+	}
+	reg := NewOperationRegistry()
+	require.NoError(t, reg.Register(kind))
+	reader := &fakeFactReader{
+		facts: map[string]map[string]any{"member-a": readyFacts(), "member-b": readyFacts()},
+		at:    map[string]time.Time{"member-a": time.Now(), "member-b": time.Now().Add(-time.Hour)},
+	}
+	fake := &fakeCheckScans{states: map[string]string{}}
+	scans := newCheckScans(fake)
+	clock := time.Now()
+	scans.now = func() time.Time { return clock }
+	runner := NewRunner(db, logrus.WithField("test", t.Name()), reg, newFactCheckProvider(reader), pendingStepExecutorProvider{}, scans, nil)
+	_, version := opStatus(t, db, op.ID)
+	reportKey := fmt.Sprintf("%s:%d", op.ID, version)
+	// ticks drives the runner on its two-second cadence for the given time.
+	ticks := func(d time.Duration) {
+		for range d / defaultRunnerInterval {
+			runner.Tick(t.Context())
+			clock = clock.Add(defaultRunnerInterval)
+		}
+	}
+
+	ticks(checkScanFloor)
+	assert.Equal(t, []string{reportKey}, fake.keys, "one request while its scan runs")
+	fake.states[reportKey] = scanRunPartial
+	ticks(checkScanFloor)
+	require.Len(t, fake.keys, 3, "the request after the floor finds the scan ended and asks under a new key at once")
+	assert.Equal(t, reportKey, fake.keys[1])
+	assert.Regexp(t, "^"+reportKey+"/[0-9]+$", fake.keys[2])
+	status, _ := opStatus(t, db, op.ID)
+	assert.Equal(t, string(models.OmOperationChecking), status)
+
+	reader.at["member-b"] = time.Now()
+	runner.Tick(t.Context())
+	status, _ = opStatus(t, db, op.ID)
+	assert.Equal(t, string(models.OmOperationAwaitingConfirmation), status, "the member read again lets the check pass")
+	assert.Len(t, fake.keys, 3)
 }

@@ -62,6 +62,7 @@ import { Age } from './components/Age';
 import { BackupBadge } from './components/BackupBadge';
 import { PbmActions } from './components/PbmActions';
 import { BackupSettingsButton } from './components/BackupSettingsDialog';
+import { RowDialogHost } from './components/RowDialogHost';
 import { PbmAtRestIcon } from './components/PbmNotices';
 import {
   pbmByClusterId,
@@ -376,7 +377,6 @@ function useColumns(
                 <BackupSettingsButton
                   clusterId={summary.cluster_id}
                   clusterName={original.cluster_name ?? null}
-                  backupOwner={summary.backup_owner}
                 />
                 <PbmActions
                   summary={summary}
@@ -1020,7 +1020,7 @@ const Counts = ({
  * row per service and every field it carries, for anyone who needs to sort or filter
  * across the estate rather than read it by environment.
  */
-export const FleetClustersTab = () => {
+const FleetClusters = () => {
   const { data, isPending, isError, error } = useOmTopology();
   // Read only to flag when it fails: this tab shows no scan results, but the Services tab
   // beside it does, so the reader learns they are missing here. Same query, so it is shared.
@@ -1086,3 +1086,10 @@ export const FleetClustersTab = () => {
     </Stack>
   );
 };
+
+/** The clusters tab, whose row dialogs outlive the table that a re-sort or a failed read rebuilds. */
+export const FleetClustersTab = () => (
+  <RowDialogHost>
+    <FleetClusters />
+  </RowDialogHost>
+);

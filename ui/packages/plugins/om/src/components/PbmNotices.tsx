@@ -14,12 +14,20 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-import { Alert, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Button, Stack, Tooltip, Typography } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { clusterBlockedHosts, ElevationFix } from './ElevationFix';
+import {
+  ownValue,
+  PBM_REASON_MEMBERS_UNREAD,
+  pbmConfigureAbandonOnly,
+} from '../constants';
 import { useOmInventoryHosts } from '../inventoryHooks';
+import { openConfigureOf, pbmConfigureReason } from '../pbmHooks';
 import type {
   OmOperation,
+  OmPbmConfigureState,
+  OmPbmConfigureStateName,
   OmPbmConnectionForm,
   OmPbmMemberHost,
 } from '../types';
@@ -89,13 +97,20 @@ export const PbmFailureCause = ({ operation }: { operation: OmOperation }) =>
   ) : null;
 
 /** Why a backup-agent operation's check blocked on elevation, with each blocked member's sudoers fix. */
-export const PbmElevationBlocked = ({ clusterId }: { clusterId: string }) => {
+export const PbmElevationBlocked = ({
+  clusterId,
+  doing = 'installs and removes',
+}: {
+  clusterId: string;
+  /** What PMM does to PBM as root, e.g. "configures". */
+  doing?: string;
+}) => {
   const hosts = useOmInventoryHosts();
   const blockedHosts = clusterBlockedHosts(hosts.data, clusterId);
   return (
     <Stack spacing={1.5}>
       <Alert severity="warning">
-        PMM installs and removes Percona Backup for MongoDB as root through each
+        PMM {doing} Percona Backup for MongoDB as root through each
         member&apos;s pmm-agent, and{' '}
         {blockedHosts.length > 0
           ? 'the agents below cannot become root. Grant them the sudo access shown, then re-check.'
@@ -110,5 +125,140 @@ export const PbmElevationBlocked = ({ clusterId }: { clusterId: string }) => {
         />
       ))}
     </Stack>
+  );
+};
+
+/** What a cluster's settings dialog says of its configure state, what an admin who can act is told, and what its control opens. */
+interface ConfigureNotice {
+  severity: 'info' | 'warning';
+  text: string;
+  hint: string;
+  action: string;
+  opens: 'operation' | 'new' | null;
+}
+
+const CONFIGURE_NOTICE: Partial<
+  Record<OmPbmConfigureStateName, ConfigureNotice>
+> = {
+  checking: {
+    severity: 'info',
+    text: "PMM is checking the members before a change to this cluster's backup settings can be approved.",
+    hint: 'Approve or cancel it before saving another change.',
+    action: 'Show',
+    opens: 'operation',
+  },
+  awaiting_approval: {
+    severity: 'info',
+    text: "A change to this cluster's backup settings awaits an admin's approval.",
+    hint: 'Approve or cancel it before saving another change.',
+    action: 'Review',
+    opens: 'operation',
+  },
+  applying: {
+    severity: 'info',
+    text: "PBM is taking this cluster's backup settings.",
+    hint: 'Save another change once it ends.',
+    action: 'Show',
+    opens: 'operation',
+  },
+  failed: {
+    severity: 'warning',
+    text: "Configuring PBM with this cluster's backup settings did not finish.",
+    hint: 'Resume it, or abandon it before saving another change.',
+    action: 'Show',
+    opens: 'operation',
+  },
+  pending_apply: {
+    severity: 'warning',
+    text: 'PBM on this cluster does not have these settings yet.',
+    hint: '',
+    action: 'Apply',
+    opens: 'new',
+  },
+  cannot_apply: {
+    severity: 'warning',
+    text: "PMM cannot apply this cluster's backup settings to PBM.",
+    hint: '',
+    action: '',
+    opens: null,
+  },
+};
+
+/** The notice for a configure state: applied says so only while PMM has not read every member since. */
+const configureNotice = (
+  configure: OmPbmConfigureState
+): ConfigureNotice | undefined => {
+  const unread = configure.reason === PBM_REASON_MEMBERS_UNREAD;
+  if (configure.state === 'applied') {
+    return unread
+      ? {
+          severity: 'info',
+          text: 'PBM on this cluster has these settings, but PMM has not read them on every member yet.',
+          hint: '',
+          action: '',
+          opens: null,
+        }
+      : undefined;
+  }
+  const notice = ownValue(CONFIGURE_NOTICE, configure.state);
+  if (
+    notice &&
+    configure.state === 'failed' &&
+    pbmConfigureAbandonOnly(configure.reason)
+  ) {
+    return { ...notice, hint: 'Abandon it, then configure PBM again.' };
+  }
+  return notice && configure.state === 'checking' && unread
+    ? { ...notice, severity: 'warning' }
+    : notice;
+};
+
+/** How far a cluster's backup settings are applied, with the control that opens its configure when it has one. */
+export const PbmConfigureNotice = ({
+  configure,
+  onAct,
+}: {
+  configure: OmPbmConfigureState | null | undefined;
+  /** Opens a configure: the open one by its id, or a new one for null. */
+  onAct?: (operationId: string | null) => void;
+}) => {
+  const notice = configure ? configureNotice(configure) : undefined;
+  if (!configure || !notice) {
+    return null;
+  }
+  const act = notice.opens && onAct;
+  const reason = pbmConfigureReason(configure);
+  return (
+    <Alert
+      severity={notice.severity}
+      data-testid="om-pbm-configure-notice"
+      action={
+        act ? (
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() =>
+              act(
+                notice.opens === 'operation' ? openConfigureOf(configure) : null
+              )
+            }
+          >
+            {notice.action}
+          </Button>
+        ) : undefined
+      }
+    >
+      {notice.text}
+      {act && notice.hint ? ` ${notice.hint}` : ''}
+      {reason && (
+        <Typography
+          variant="body2"
+          sx={{ mt: 0.5 }}
+          data-testid="om-pbm-configure-reason"
+        >
+          {reason}
+        </Typography>
+      )}
+    </Alert>
   );
 };

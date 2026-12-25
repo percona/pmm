@@ -21,7 +21,9 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   PBM_KEY,
+  openConfigureOf,
   pbmByClusterId,
+  pbmConfigureReason,
   pbmSummaryOf,
   unencryptedPbmMembers,
   useRefreshPbmAfterOperation,
@@ -159,5 +161,43 @@ describe('useRefreshPbmAfterOperation', () => {
     rerender({ operation: op('failed', 4) });
     expect(invalidate).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenLastCalledWith({ queryKey: PBM_KEY });
+  });
+});
+
+describe('openConfigureOf', () => {
+  it.each(['checking', 'awaiting_approval', 'applying', 'failed'])(
+    'names the operation of a %s configure as open',
+    (state) => {
+      expect(openConfigureOf({ state, operation_id: 'op-cfg' })).toBe('op-cfg');
+    }
+  );
+
+  it.each(['none', 'applied', 'pending_apply', 'cannot_apply', 'unknown'])(
+    'names no open operation for %s',
+    (state) => {
+      expect(openConfigureOf({ state, operation_id: 'op-cfg' })).toBeNull();
+    }
+  );
+
+  it('names none without a configure or its id', () => {
+    expect(openConfigureOf(undefined)).toBeNull();
+    expect(openConfigureOf({ state: 'failed', operation_id: '' })).toBeNull();
+  });
+});
+
+describe('pbmConfigureReason', () => {
+  it('gives the detail, and never a bare code', () => {
+    const cannot = { state: 'cannot_apply', operation_id: '' };
+    expect(
+      pbmConfigureReason({
+        ...cannot,
+        reason: 'typed_keys_closed',
+        detail: 'typed storage keys are not available',
+      })
+    ).toBe('typed storage keys are not available');
+    expect(
+      pbmConfigureReason({ ...cannot, reason: 'not_renderable', detail: '' })
+    ).toBe('');
+    expect(pbmConfigureReason({ ...cannot, reason: '', detail: '' })).toBe('');
   });
 });

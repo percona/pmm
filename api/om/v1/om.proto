@@ -1135,6 +1135,18 @@ message UninstallPbmResponse {
   string operation_id = 1;
 }
 
+// ConfigurePbmRequest asks to apply a managed cluster's backup settings to the Percona Backup for MongoDB PMM installed.
+message ConfigurePbmRequest {
+  // The managed replica-set cluster whose backup agents take its backup settings.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// ConfigurePbmResponse acknowledges a checking configure operation.
+message ConfigurePbmResponse {
+  // The configure operation's id; poll GetOperation and confirm it once it awaits confirmation.
+  string operation_id = 1;
+}
+
 // ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
 // the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
 message ConfirmUninstallLivePlanRequest {
@@ -1337,6 +1349,22 @@ message PbmSummary {
   bool installed_by_operations = 14;
   // The cluster's backup owner, empty when none is recorded.
   string backup_owner = 15;
+  // The configure state, beside the read state.
+  PbmConfigureState configure = 16;
+}
+
+// PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
+message PbmConfigureState {
+  // How far the cluster's backup settings are applied.
+  string state = 1;
+  // The configure operation the state comes from, empty when none does.
+  string operation_id = 2;
+  // When PMM last applied the backup settings, unset until it has.
+  optional google.protobuf.Timestamp applied_at = 3;
+  // Why the state is what it is, as a code; empty when there is nothing to say.
+  string reason = 4;
+  // The reason as text, naming the members or hosts it concerns, empty when PMM has no text for it.
+  string detail = 5;
 }
 
 // PbmAgent is one backup agent the cluster read saw, by the member it runs on.
@@ -1768,6 +1796,44 @@ message UpdateBackupStorageRequest {
 message UpdateBackupStorageResponse {
   // backup.storage and backup.storage.credentials as they now resolve for the scope, as GetAdminSettings returns them.
   repeated OmSetting settings = 1;
+  // The configure operation a cluster's change became, which writes and applies it once confirmed.
+  optional string operation_id = 2;
+}
+
+// GetBackupConfigurePlanRequest asks for the change a configure operation applies.
+message GetBackupConfigurePlanRequest {
+  // The configure operation.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// BackupConfigureChange is one backup agent configuration key a configure operation changes.
+message BackupConfigureChange {
+  // The configuration key, dotted, such as storage.s3.bucket.
+  string path = 1;
+  // The value PMM applied before, as JSON text; empty when it was not set.
+  string old_value = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The value the change applies, as JSON text; empty when the change removes the key.
+  string new_value = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // How a storage key changes, never its value.
+  string secret_state = 4;
+}
+
+// GetBackupConfigurePlanResponse is the change a configure operation applies, computed when it is read.
+message GetBackupConfigurePlanResponse {
+  // The configure operation.
+  string operation_id = 1;
+  // The cluster the operation configures.
+  string cluster_id = 2;
+  // Whether PMM applied backup settings to this cluster before.
+  bool configured_before = 3;
+  // Each configuration key whose value changes, and each storage key.
+  repeated BackupConfigureChange changes = 4;
+  // What applying the change does, one sentence each.
+  repeated string impact = 5;
+  // The backup agent release the configuration is built for.
+  string pbm_version = 6;
+  // Whether the backup settings changed after the change was proposed, so confirming it is refused.
+  bool stale = 7;
 }
 
 // OmProject is a configuration-grouping project for managed clusters.
@@ -2297,7 +2363,7 @@ service OmService {
     };
   }
 
-  // UpdateBackupStorage sets, replaces or removes a scope's backup storage and its typed keys.
+  // UpdateBackupStorage changes a scope's backup storage and its typed keys, for a cluster through a configure operation.
   rpc UpdateBackupStorage(UpdateBackupStorageRequest) returns (UpdateBackupStorageResponse) {
     option (google.api.http) = {
       put: "/v1/om/settings/backupStorage"
@@ -2305,7 +2371,16 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Change the backup storage"
-      description: "Sets, replaces or removes a scope's backup storage and its typed keys in one change; the keys are write-only and never returned."
+      description: "Changes a scope's backup storage; a cluster's change waits for confirmation."
+    };
+  }
+
+  // GetBackupConfigurePlan returns the change a configure operation applies.
+  rpc GetBackupConfigurePlan(GetBackupConfigurePlanRequest) returns (GetBackupConfigurePlanResponse) {
+    option (google.api.http) = {get: "/v1/om/backupConfigurePlans/{operation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a backup configuration change"
+      description: "Returns, to admins only, each backup agent configuration key a configure operation changes and whether its settings changed since."
     };
   }
 
@@ -2556,6 +2631,18 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Uninstall Percona Backup for MongoDB"
       description: "Records a checking operation that, once confirmed, removes the backup agent PMM installed and its user, or returns the open one."
+    };
+  }
+
+  // ConfigurePbm applies a managed cluster's backup settings to the Percona Backup for MongoDB that PMM installed.
+  rpc ConfigurePbm(ConfigurePbmRequest) returns (ConfigurePbmResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:configurePbm"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Configure Percona Backup for MongoDB"
+      description: "Records a checking operation that, once confirmed, applies the cluster's backup settings to its backup agents, or returns the open one."
     };
   }
 }

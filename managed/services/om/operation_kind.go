@@ -19,6 +19,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"gopkg.in/reform.v1"
@@ -28,6 +30,10 @@ import (
 
 // OperationHook runs inside a driver transaction and must be idempotent.
 type OperationHook func(tx *reform.TX, op *models.OmOperation) error
+
+// ReopenHook names the steps a resume runs again; the driver adds a planned next attempt for each one whose
+// newest attempt succeeded and keeps that attempt's record.
+type ReopenHook func(q *reform.Querier, op *models.OmOperation) ([]StepKey, error)
 
 // OperationAftermath runs a kind's post-commit side effects, which touch pmm-agent and the inventory
 // app and so cannot run inside the finalize transaction. Best-effort: it returns no error.
@@ -75,10 +81,12 @@ type OperationKind struct {
 	RequiresVerify          func(op *models.OmOperation) bool
 	SealPlan                SealPlanHook
 	Deadline                time.Duration
+	ApprovalWindow          time.Duration
 	Attention               AttentionPolicy
 	AuthMethods             []string
 	OnVerifyPending         OperationHook
 	OnEnterRunning          OperationHook
+	ReopenOnResume          ReopenHook
 	OnSucceeded             OperationHook
 	OnTerminal              OperationHook
 	AfterSucceeded          OperationAftermath
@@ -91,6 +99,9 @@ func (k OperationKind) Confirms(trigger models.OmOperationTrigger) bool {
 	}
 	return k.ConfirmsFor(trigger)
 }
+
+// approvalExpiredBy is who an operation cancelled for waiting past its kind's approval window is cancelled by.
+const approvalExpiredBy = "approval_window"
 
 // deadlineFromNow returns the absolute deadline a duration from now, or nil when the kind sets none, so
 // an operation created now is reaped once it outlives its kind's deadline.
@@ -132,6 +143,18 @@ func (r *OperationRegistry) Register(kind OperationKind) error {
 	}
 	r.kinds[kind.Kind] = kind
 	return nil
+}
+
+// withApprovalWindow returns the registered kinds that set an approval window, by name.
+func (r *OperationRegistry) withApprovalWindow() []OperationKind {
+	var kinds []OperationKind
+	for _, kind := range r.kinds {
+		if kind.ApprovalWindow > 0 {
+			kinds = append(kinds, kind)
+		}
+	}
+	slices.SortFunc(kinds, func(a, b OperationKind) int { return strings.Compare(a.Kind, b.Kind) })
+	return kinds
 }
 
 // Kind returns a registered kind.

@@ -368,8 +368,7 @@ func pbmItemMembers(q *reform.Querier, clusterID string) (map[string]bool, error
 // operation does not apply to: only a managed replica set.
 func findPbmCluster(tx *reform.TX, clusterID string) (*models.OmCluster, error) {
 	notFound := status.Errorf(codes.NotFound, "managed cluster %s was not found", clusterID)
-	// A value the uuid column cannot parse fails the query with a raw input error.
-	if len(clusterID) != 36 || uuid.Validate(clusterID) != nil {
+	if !models.IsUUID(clusterID) {
 		return nil, notFound
 	}
 	row, err := tx.SelectOneFrom(models.OmClusterTable, "WHERE id = $1 FOR UPDATE", clusterID)
@@ -390,15 +389,15 @@ func findPbmCluster(tx *reform.TX, clusterID string) (*models.OmCluster, error) 
 }
 
 // openPbmOperation returns the open operation of the kind for the cluster so a repeated trigger returns it, and
-// refuses while a backup-agent operation of the other kind is open.
+// refuses while a backup-agent operation of another kind is open.
 func openPbmOperation(tx *reform.TX, clusterID, kind string) (string, error) {
 	var id, openKind string
 	err := tx.QueryRow(
 		"SELECT id, kind FROM om_operations "+
-			"WHERE kind IN ($1, $2) AND cluster_id = $3 "+
+			"WHERE kind IN ($1, $2, $3) AND cluster_id = $4 "+
 			"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') "+
 			"ORDER BY created_at DESC LIMIT 1",
-		pbmInstallKind, pbmUninstallKind, clusterID).Scan(&id, &openKind)
+		pbmInstallKind, pbmUninstallKind, pbmConfigureKind, clusterID).Scan(&id, &openKind)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
 			return "", nil

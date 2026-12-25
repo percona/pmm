@@ -174,6 +174,35 @@ func TestRunnerReprobesCancellingStuckStep(t *testing.T) {
 	assert.Equal(t, 0, heldLocks(t, db, op.ID))
 }
 
+func TestRunnerCancelsPastAPlannedStep(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	op := runningWithLock(t, db, clusterID)
+	kind := runnerKind()
+	kind.CancellableWhileRunning = true
+	reg := NewOperationRegistry()
+	require.NoError(t, reg.Register(kind))
+
+	plan := kind.Steps(op)[0]
+	require.NoError(t, db.Insert(&models.OmOperationStep{
+		ID: uuid.New().String(), OperationID: op.ID, TargetKind: plan.TargetKind, TargetID: plan.TargetID,
+		Phase: plan.Phase, Step: plan.Step, Attempt: 1, IdempotencyKey: plan.idempotencyKey(op.ID, 1),
+		Status: models.OmStepPlanned,
+	}))
+	moved, err := cancelOperation(t.Context(), db, op, op.Version, "admin", kind)
+	require.NoError(t, err)
+	require.True(t, moved)
+
+	r := newTestRunner(t, db, reg, fakeCheckProvider{}, fakeExecutorProvider{result: StepResultOk})
+	r.Tick(t.Context())
+
+	status, _ := opStatus(t, db, op.ID)
+	assert.Equal(t, string(models.OmOperationCancelled), status, "a step never dispatched is neither probed nor waited for")
+	var stepStatus string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operation_steps WHERE operation_id = $1", op.ID).Scan(&stepStatus))
+	assert.Equal(t, string(models.OmStepPlanned), stepStatus)
+}
+
 func TestRunnerSkipsUnregisteredKind(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)

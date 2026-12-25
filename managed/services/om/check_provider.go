@@ -76,6 +76,13 @@ func (p *factCheckProvider) CheckInputs(
 		facts[declared.Name] = value
 		ages[declared.Name] = age
 	}
+	for _, name := range set.Digested {
+		bySubject := make(map[string]any, len(subjectFacts))
+		for key, raw := range subjectFacts {
+			bySubject[key] = raw[name]
+		}
+		facts[digestedFact(name)] = bySubject
+	}
 	return set, facts, ages, subjectFacts, nil
 }
 

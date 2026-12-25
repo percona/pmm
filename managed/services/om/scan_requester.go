@@ -36,11 +36,13 @@ const (
 	scanProfileUninstallCheck = "uninstall_check"
 )
 
-// Scan run statuses om_inventory reports that the backup-agent refresh step reads.
+// Scan run statuses om_inventory reports; a run in any status but running has ended.
 const (
 	scanRunRunning = "running"
 	scanRunSuccess = "success"
 	scanRunPartial = "partial"
+	scanRunFailed  = "failed"
+	scanRunSkipped = "skipped"
 )
 
 // scanRun is om_inventory's record of one requested scan: its id, status and when it started.
@@ -75,8 +77,8 @@ type scanRequest struct {
 	Subjects       []scanSubject `json:"subjects"`
 }
 
-// inventoryScanRequester requests scans from PMM Extensions' om_inventory app, fulfilling the driver's
-// ScanRequester seam and the scheduler's per-cluster requests.
+// inventoryScanRequester requests scans from PMM Extensions' om_inventory app, fulfilling the check scans the driver
+// paces and the scheduler's per-cluster requests.
 type inventoryScanRequester struct {
 	db  *reform.DB
 	l   *logrus.Entry
@@ -88,34 +90,38 @@ func newInventoryScanRequester(db *reform.DB, l *logrus.Entry, client *extension
 	return &inventoryScanRequester{db: db, l: l, app: client.app(probeAppModule)}
 }
 
-// RequestScan fulfils the driver's rescan seam: it asks om_inventory to scan an operation under the
-// profile the check set named, keyed so a retried request fulfils once. An install names its target
-// nodes and a cluster operation its members, so the request always carries a non-null subject list.
-func (r *inventoryScanRequester) RequestScan(operationID, profile, idempotencyKey string) error {
+// requestCheckScan asks om_inventory to scan an install's nodes or an operation's members, never a null list, under the
+// check set's profile, keyed so a retried request fulfils once, and returns the run recorded under the key.
+func (r *inventoryScanRequester) requestCheckScan(operationID, profile, idempotencyKey string) (*scanRun, error) {
 	subjects := []scanSubject{}
 	switch profile {
 	case scanProfileInstallCheck:
 		nodes, err := r.installSubjects(operationID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		subjects = append(subjects, nodes...)
 	case scanProfileImportCheck:
 		candidates, err := r.importSubjects(operationID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		subjects = append(subjects, candidates...)
 	default:
 		members, err := r.operationMemberSubjects(operationID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		subjects = append(subjects, members...)
 	}
-	return r.post(context.Background(), scanRequest{
+	run := &scanRun{}
+	err := r.post(context.Background(), scanRequest{
 		Profile: profile, IdempotencyKey: idempotencyKey, OperationID: operationID, Subjects: subjects,
-	}, nil)
+	}, run)
+	if err != nil {
+		return nil, err
+	}
+	return run, nil
 }
 
 // operationMemberSubjects lists a cluster operation's members as the per-host subjects its scan collects

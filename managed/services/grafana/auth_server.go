@@ -97,6 +97,8 @@ var rules = map[string]role{
 	"/om.v1.OmService/TriggerElevationFix":           admin,
 	"/om.v1.OmService/InstallPbm":                    admin,
 	"/om.v1.OmService/UninstallPbm":                  admin,
+	"/om.v1.OmService/ConfigurePbm":                  admin,
+	"/om.v1.OmService/GetBackupConfigurePlan":        admin,
 
 	// Advisor check authoring and testing; see methodRules.
 	"/advisors.v1.AdvisorService/CreateAdvisorCheck": admin,
@@ -145,8 +147,9 @@ var rules = map[string]role{
 	"/v1/qan":  viewer,
 	"/v1/qan:": viewer,
 
-	"/v1/om":               viewer,
-	"/v1/om/adminSettings": admin,
+	"/v1/om":                      viewer,
+	"/v1/om/adminSettings":        admin,
+	"/v1/om/backupConfigurePlans": admin,
 
 	"/prometheus":      admin,
 	"/victoriametrics": admin,

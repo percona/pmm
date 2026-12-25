@@ -57,6 +57,8 @@ type ClientService interface {
 
 	CancelOperation(params *CancelOperationParams, opts ...ClientOption) (*CancelOperationOK, error)
 
+	ConfigurePbm(params *ConfigurePbmParams, opts ...ClientOption) (*ConfigurePbmOK, error)
+
 	ConfirmOperation(params *ConfirmOperationParams, opts ...ClientOption) (*ConfirmOperationOK, error)
 
 	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
@@ -74,6 +76,8 @@ type ClientService interface {
 	DeleteSettingOverride(params *DeleteSettingOverrideParams, opts ...ClientOption) (*DeleteSettingOverrideOK, error)
 
 	GetAdminSettings(params *GetAdminSettingsParams, opts ...ClientOption) (*GetAdminSettingsOK, error)
+
+	GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, opts ...ClientOption) (*GetBackupConfigurePlanOK, error)
 
 	GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error)
 
@@ -276,6 +280,50 @@ func (a *Client) CancelOperation(params *CancelOperationParams, opts ...ClientOp
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*CancelOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ConfigurePbm configures percona backup for mongo DB
+
+Records a checking operation that, once confirmed, applies the cluster's backup settings to its backup agents, or returns the open one.
+*/
+func (a *Client) ConfigurePbm(params *ConfigurePbmParams, opts ...ClientOption) (*ConfigurePbmOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewConfigurePbmParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ConfigurePbm",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:configurePbm",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ConfigurePbmReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ConfigurePbmOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ConfigurePbmDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -672,6 +720,50 @@ func (a *Client) GetAdminSettings(params *GetAdminSettingsParams, opts ...Client
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetAdminSettingsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetBackupConfigurePlan gets a backup configuration change
+
+Returns, to admins only, each backup agent configuration key a configure operation changes and whether its settings changed since.
+*/
+func (a *Client) GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, opts ...ClientOption) (*GetBackupConfigurePlanOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetBackupConfigurePlanParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetBackupConfigurePlan",
+		Method:             "GET",
+		PathPattern:        "/v1/om/backupConfigurePlans/{operation_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetBackupConfigurePlanReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetBackupConfigurePlanOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetBackupConfigurePlanDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -2043,7 +2135,7 @@ func (a *Client) UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) 
 /*
 UpdateBackupStorage changes the backup storage
 
-Sets, replaces or removes a scope's backup storage and its typed keys in one change; the keys are write-only and never returned.
+Changes a scope's backup storage; a cluster's change waits for confirmation.
 */
 func (a *Client) UpdateBackupStorage(params *UpdateBackupStorageParams, opts ...ClientOption) (*UpdateBackupStorageOK, error) {
 	// NOTE: parameters are not validated before sending

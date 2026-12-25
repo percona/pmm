@@ -52,6 +52,14 @@ const TYPE_LABELS: Record<OmBackupStorageType, string> = {
   filesystem: 'Filesystem',
 };
 
+/** Where the backup agents read storage keys kept on the hosts. */
+const HOST_KEYS_TEXT =
+  "Keys on the hosts go in /etc/pbm-agent/storage.env on each data-bearing member, as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, in a regular file (not a link) owned by root with mode 0600, in a directory (not a link) owned by root that only root can write. PMM's pbm-agent setup loads this file and never writes or removes it. Restart pbm-agent on each member after changing the file.";
+
+/** What a filesystem storage's path must be on the members. */
+const FILESYSTEM_PATH_TEXT =
+  'One directory shared by every data-bearing member at this same path, such as an NFS mount. It must already exist on each member, and pbm-agent must run there as a user that can write it, with the same numeric uid and gid on every member so each can read and write what the others create (or let the storage server map all users to one). PMM checks this before it applies the settings, and never creates the directory.';
+
 /** An admin's fields for one scope's backup storage and its typed keys. */
 export const BackupStorageForm = ({
   form,
@@ -164,10 +172,7 @@ export const BackupStorageForm = ({
           value={form.path}
           disabled={disabled}
           error={!!errors['filesystem.path']}
-          helperText={
-            errors['filesystem.path'] ??
-            'A directory every data-bearing member mounts at the same path.'
-          }
+          helperText={errors['filesystem.path'] ?? FILESYSTEM_PATH_TEXT}
           onChange={(event) => set({ path: event.target.value })}
         />
       )}
@@ -222,6 +227,11 @@ export const BackupStorageForm = ({
           </RadioGroup>
           {errors.credential_source && !keysOff && (
             <FormHelperText>{errors.credential_source}</FormHelperText>
+          )}
+          {form.credentialSource === 'host' && !errors.credential_source && (
+            <FormHelperText data-testid="om-backup-host-keys">
+              {HOST_KEYS_TEXT}
+            </FormHelperText>
           )}
         </FormControl>
       )}
