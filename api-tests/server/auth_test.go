@@ -318,6 +318,19 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		{name: "check restore", url: "/v1/om/backups/00000000-0000-0000-0000-000000000000:checkRestore", method: "POST", body: `{}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		// a restore check names users, databases and clients, so it is an admin read
+		{name: "restore check", url: "/v1/om/restoreChecks/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		// the plan of a backup configuration change shows the storage, so it is an admin read
 		{name: "backup configure plan", url: "/v1/om/backupConfigurePlans/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
 			{userType: "default", login: none, statusCode: 403},

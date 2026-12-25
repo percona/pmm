@@ -35,6 +35,8 @@ reg.Register(om.OperationKind{
     ConfirmsFor:             confirmsForTrigger,     // nil == never confirms
     CancellableWhileRunning: false,                  // true lets Cancel ask a running op to compensate
     Resumable:               true,                   // a failed op can Resume (same kind_version)
+    AbandonOnFailure:        false,                  // true makes the driver abandon a failed op at once
+    AgentNodes:              nil,                    // func(op) nodes whose pmm-agent the check needs; it fails early without one
     NonInterruptibleSteps:   map[string]bool{...},   // steps a cancel must defer past
     LockSet:                 installLocks,            // func(op) []LockResource - see Locks
     Steps:                   installSteps,            // func(op) []StepPlan - the catalogue
@@ -52,7 +54,7 @@ reg.Register(om.OperationKind{
 
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
 with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
-`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`.
+`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`, `restore.check`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -106,7 +108,7 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
 The first real check set, install readiness, is E0-S1.
 
 A kind may record its operation with `rescan_requested_at` set, as the backup-agent kinds
-(`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`) do: the driver then judges the check
+(`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`, `restore.check`) do: the driver then judges the check
 only on a reading collected after that time, so a new operation never passes or fails on
 facts an earlier check read, and each fact's `MaxAge` at Confirm counts from that reading.
 A repeated trigger that returns the open operation leaves it as it stands, with no new
@@ -156,11 +158,12 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `import` | preallocated **member** rows (the sealed plan carries the cluster and member UUIDs) |
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
-| `pbm.install` / `pbm.uninstall` / `pbm.configure` / `backup.run` / `backup.delete` | the cluster's **`pbm_op`** resource only: they work through the backup agent and do not change MongoDB |
+| `pbm.install` / `pbm.uninstall` / `pbm.configure` / `backup.run` / `backup.delete` / `restore.check` | the cluster's **`pbm_op`** resource only: they work through the backup agent and do not change MongoDB |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
-`rolled_back`, `abandoned`, and on `failed` **when the kind does not resume**. A resumable
-`failed` **keeps** its locks; `ResumeOperation` does not re-acquire.
+`rolled_back` and `abandoned`. An operation that failed while running **keeps** its locks until it
+is resumed, which does not re-acquire them, or abandoned. The driver abandons the failed operations
+of a kind with `AbandonOnFailure` itself, in the tick that fails them.
 
 For a writer that is not an operation (a PMM backup job), use the **external hold API**
 (`AcquireExternalHold` / `HeartbeatExternalHold` / `ReleaseExternalHold`,
@@ -217,8 +220,8 @@ transactions):
   holds no cancel back.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
-  administrator-secret expiry cancel), `rolled_back`, `abandoned`, and a **non-resumable**
-  `failed` (a resumable `failed` keeps everything for `Resume`) - so a kind can compensate:
+  administrator-secret expiry cancel), `rolled_back` and `abandoned` (a `failed` operation
+  keeps everything until it is resumed or abandoned) - so a kind can compensate:
   delete its own secrets and **soft-delete** the rows it created (stamp `removed_at` on the
   cluster **and** its replica sets and members, set `status = removed`; never `DELETE`).
 
@@ -519,6 +522,96 @@ The steps:
   whether PBM still lists it.
 - `OnSucceeded` marks the record deleted; `OnTerminal` frees it.
 
+### `restore.check`: what a restore would change
+
+`CheckRestore` takes PMM's id of a backup and records a `restore.check`, which reads PBM and the
+cluster and changes nothing on either. `GetRestoreCheck` returns its report, to admins only: it names
+users, databases and clients. Nothing here restores.
+
+The trigger refuses, the first that holds: backup settings that are not applied; a backup that is not
+finished, not logical or selective; a found backup while the storage path overlaps another cluster's;
+another open operation. What PBM the agents run is left to the check, which reads it itself: a scan
+may have read it before a member was repaired. A backup the last scan did not find is refused with the
+time of that scan.
+It also refuses a cluster whose backup agent is not PMM's, but not while `backup.allowed` or
+`backup.enabled` is off: a restore stays possible when backup is switched off.
+
+- **`restore_inventory`** reads the namespaces, users, roles, clients and members through the primary,
+  the last known primary's host first.
+- **`restore_preflight`** reads `pbm status` and, when PBM lists the backup, `pbm describe-backup`, with
+  the names of its namespaces when PMM has no manifest of it. PBM answers through the primary, so the
+  step reads nothing when the one before it found none, and the report says `no_primary`.
+- **`restore_compare`** runs in pmm-managed and writes the report.
+
+**What it finds is an answer, not a failure.** A step fails only when it could not read. Everything
+else is a finding with a code, a text and whether it blocks a restore:
+
+| | Codes |
+|-|-------|
+| Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `reading_incomplete` |
+| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `restores_nothing_newer` |
+
+- **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
+  does not. Another major version only warns, unless PMM does not know whether both sides are at the
+  same compatibility version. Data-bearing members that run more than one PBM release block
+  (`pbm_versions_differ`); an unknown release is no difference but `pbm_version_unknown`.
+- **The storage** PBM uses, as the last managed scan read it, is compared with the applied one, since
+  PBM restores from its own. A reading older than the settings, or stale, gives `storage_unchecked`,
+  whose text says which it is; `storage_read_at` says when the reading was made.
+- **A member whose pmm-agent is away** cannot be scanned, so the readiness check would wait for it until
+  the deadline. It fails instead once a data-bearing member's pmm-agent is not connected for one minute
+  (`AgentNodes`): `no_agent_connected` when none is, else `target_unavailable`, which names the member.
+- **A failed check ends by itself** (`AbandonOnFailure`): it holds no lock, leaves no row and is not
+  resumable. The operation is then `abandoned` and still returns why as `failure_reason` and
+  `error_detail`.
+- **`om_restore_checks`** holds the report. Until it is made, the row holds what the steps read; the
+  step results, which viewers can read, name nothing of the cluster. The row has no foreign key to
+  the backup, so a check never stops a scan from forgetting one. A new check replaces the finished
+  ones of its backup; reports go with a backup that is deleted or forgotten, and with a cluster that
+  is released or uninstalled.
+
+`compareWithBackup` (`restore_compare.go`) is a pure function of the backup's manifest and the
+inventory. A name counts as missing on one side only when that side's list is complete. Its `result`
+tells a difference from something that was not compared:
+
+| Result | Meaning |
+|--------|---------|
+| `DIFFERS` | something a restore changes differs |
+| `INCOMPLETE` | nothing compared differs, but a part of the backup or the cluster was not known (`not_compared` with `unknown`) |
+| `MATCHES_COMPARED` | nothing that PMM compares differs; `not_compared` names what it never compares |
+
+No result says that everything matches: of users and roles PMM compares only the names, so
+`account_details` is always in `not_compared`. Passwords, the roles of users and the privileges of
+roles are not compared, and a restore brings back those of the backup. PMM never compares the documents of a validator, a partial filter, a collation and a view, only that
+they exist (and a partial filter's fields). Of the other options that PMM Extensions names but does
+not describe whole (`other_options`: a capped collection's size, validation levels, text index
+weights and the like) it compares which ones are set, not their values. A manifest from before users
+and roles were recorded is a part that is not known, and so is one with `ddl_during_backup`. A
+restore keeps the collections of the `admin` database that the backup lacks (`namespaces_kept`), so
+they do not count for the result. An index key whose field order the host step cannot tell
+(`index_key_order`) is not known either. The manifest is read right after the backup ended, so it
+can show a later state than the backup holds. The host step counts the changes of collections and
+indexes, and of users and roles, between the backup's last write and that reading. They are log
+entries, not commands, and one in the same second as the last write counts too, so only zero says
+that nothing changed. When PMM Extensions could not read the backup's files, as with storage keys
+that only the members hold, the manifest has the names of the cluster instead. They count as the
+backup's when no collection or index changed since the backup's last write or while it ran, the
+backup is known not to be selective and the list is not cut, and `names_from_cluster` in
+`not_compared` says that they were not read from the files, which may lack some; else
+`backup_not_read` is a part that is not known. A count above 0 (`structure_changes_after`,
+`account_changes_after`) or one that is not known (`structure_changes_unknown`,
+`account_changes_unknown`) is a warning and a part that is not known. It stays in `not_compared`
+beside a `DIFFERS`, where a difference of that kind may come from the manifest. A client without a
+user is a connection that is not logged in, which
+every driver keeps beside the others. A `pbm` command that someone runs by hand and that waits, such as
+`pbm backup --wait`, can show as a client with the application `sdk`. `last_write` unset does not mean that there was no write.
+
+| Failed in | Reasons |
+|-----------|---------|
+| readiness check | those of `pbm.configure`, `no_agent_connected`, `target_unavailable` |
+| `restore_inventory` | `inventory_unreadable`, `inventory_timed_out` |
+| any step that reads | those of any step of `backup.run` |
+
 ### One storage path per cluster
 
 PBM treats every backup at its storage path as its cluster's, so two clusters must not share one
@@ -603,8 +696,8 @@ The warnings that come with a manifest:
 
 | Warning | Meaning |
 |---------|---------|
-| `ddl_during_backup` | a collection was dropped or renamed while the backup ran, so it may not restore |
-| `ddl_unknown` | the oplog was not read back to the backup's start, so a drop or a rename may be unseen |
+| `ddl_during_backup` | a collection was dropped or renamed, or its options or indexes were changed, while the backup ran, so it may not restore as recorded |
+| `ddl_unknown` | the oplog was not read back to the backup's start, so such a change may be unseen |
 | `namespaces_from_live_read` | the namespaces were read from the cluster, not from the backup |
 | `namespaces_truncated` | a member has too many namespaces to read, so some are not listed or have no type and indexes |
 | `manifest_truncated` | the namespaces were too many to record with their options and indexes |
@@ -657,7 +750,7 @@ the same idempotency key** and reuses that attempt's pending secret; it never op
   its first dispatch. The epoch only rises, and only while the step is in flight;
   a driver holding an older epoch than a step's does not re-probe it. This touches every kind
   that re-sends a step under its stored epoch: `uninstall`, `pbm.install`, `pbm.uninstall`,
-  `pbm.configure`, `backup.run` and `backup.delete`.
+  `pbm.configure`, `backup.run`, `backup.delete` and `restore.check`.
 
 Leadership itself is the existing HA leader check (the `Runner`'s `WithLeader` gate); the
 lease row is only the fencing epoch the winner advances.

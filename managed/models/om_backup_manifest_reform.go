@@ -35,6 +35,10 @@ func (v *omBackupManifestTableType) Columns() []string {
 		"index_count",
 		"truncated",
 		"captured_at",
+		"users",
+		"roles",
+		"structure_changes_after",
+		"account_changes_after",
 	}
 }
 
@@ -66,6 +70,10 @@ var OmBackupManifestTable = &omBackupManifestTableType{
 			{Name: "IndexCount", Type: "int32", Column: "index_count"},
 			{Name: "Truncated", Type: "bool", Column: "truncated"},
 			{Name: "CapturedAt", Type: "time.Time", Column: "captured_at"},
+			{Name: "Users", Type: "[]uint8", Column: "users"},
+			{Name: "Roles", Type: "[]uint8", Column: "roles"},
+			{Name: "StructureChangesAfter", Type: "*int32", Column: "structure_changes_after"},
+			{Name: "AccountChangesAfter", Type: "*int32", Column: "account_changes_after"},
 		},
 		PKFieldIndex: 0,
 	},
@@ -74,7 +82,7 @@ var OmBackupManifestTable = &omBackupManifestTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmBackupManifest) String() string {
-	res := make([]string, 7)
+	res := make([]string, 11)
 	res[0] = "BackupID: " + reform.Inspect(s.BackupID, true)
 	res[1] = "NamespacesSource: " + reform.Inspect(s.NamespacesSource, true)
 	res[2] = "Manifest: " + reform.Inspect(s.Manifest, true)
@@ -82,6 +90,10 @@ func (s OmBackupManifest) String() string {
 	res[4] = "IndexCount: " + reform.Inspect(s.IndexCount, true)
 	res[5] = "Truncated: " + reform.Inspect(s.Truncated, true)
 	res[6] = "CapturedAt: " + reform.Inspect(s.CapturedAt, true)
+	res[7] = "Users: " + reform.Inspect(s.Users, true)
+	res[8] = "Roles: " + reform.Inspect(s.Roles, true)
+	res[9] = "StructureChangesAfter: " + reform.Inspect(s.StructureChangesAfter, true)
+	res[10] = "AccountChangesAfter: " + reform.Inspect(s.AccountChangesAfter, true)
 	return strings.Join(res, ", ")
 }
 
@@ -96,6 +108,10 @@ func (s *OmBackupManifest) Values() []interface{} {
 		s.IndexCount,
 		s.Truncated,
 		s.CapturedAt,
+		s.Users,
+		s.Roles,
+		s.StructureChangesAfter,
+		s.AccountChangesAfter,
 	}
 }
 
@@ -110,6 +126,10 @@ func (s *OmBackupManifest) Pointers() []interface{} {
 		&s.IndexCount,
 		&s.Truncated,
 		&s.CapturedAt,
+		&s.Users,
+		&s.Roles,
+		&s.StructureChangesAfter,
+		&s.AccountChangesAfter,
 	}
 }
 

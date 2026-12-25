@@ -54,12 +54,13 @@ const (
 	pbmHostStepDescribeBackup = "pbm_describe_backup"
 	pbmHostStepManifest       = "backup_manifest"
 	pbmHostStepDeleteBackup   = "pbm_delete_backup"
+	pbmHostStepInventory      = "cluster_inventory"
 )
 
 // pbmAnyMemberSteps are the host steps any member with a connected pmm-agent can run.
 var pbmAnyMemberSteps = []string{
 	pbmHostStepAgents, pbmHostStepStatus, pbmHostStepBackupStart, pbmHostStepDescribeBackup, pbmHostStepManifest,
-	pbmHostStepDeleteBackup,
+	pbmHostStepDeleteBackup, pbmHostStepInventory,
 }
 
 // hostStepRefusalTargetUnavailable is the refusal reason om_backup gives when the member's pmm-agent is not connected.
@@ -150,6 +151,8 @@ type extensionsPbmHostStepParams struct {
 	Name          string `json:"name,omitempty"`
 	StartTS       int64  `json:"start_ts,omitempty"`
 	LastWriteTS   int64  `json:"last_write_ts,omitempty"`
+	// WithNamespaces asks a describe step for the names the backup's files hold too.
+	WithNamespaces bool `json:"with_namespaces,omitempty"`
 }
 
 // extensionsPbmHostStepRequest submits one backup-agent host step; the secret is the agent user's password to an
@@ -189,6 +192,26 @@ type pbmHostStepResult struct {
 	Form       string     `json:"form,omitempty"`
 	Path       string     `json:"path,omitempty"`
 	Members    []int      `json:"members,omitempty"`
+
+	// Inventory is what a cluster_inventory step read, whose fields have names other results use too.
+	Inventory *clusterInventory `json:"-"`
+}
+
+// UnmarshalJSON decodes a result by the step kind it names.
+func (r *pbmHostStepResult) UnmarshalJSON(data []byte) error {
+	var tag struct {
+		Kind string `json:"kind"`
+	}
+	err := json.Unmarshal(data, &tag)
+	if err != nil {
+		return err
+	}
+	if tag.Kind == pbmHostStepInventory {
+		r.Kind, r.Inventory = tag.Kind, &clusterInventory{}
+		return json.Unmarshal(data, r.Inventory)
+	}
+	type plain pbmHostStepResult
+	return json.Unmarshal(data, (*plain)(r))
 }
 
 // pbmAgent is one backup agent a step read: from its heartbeat document in an agents read, or as PBM's status lists it,
@@ -286,6 +309,8 @@ type pbmStepRef struct {
 	Sent *backupSendRef `json:"sent,omitempty"`
 	// Gone says that PBM no longer lists the backup an earlier send of the delete may have removed.
 	Gone bool `json:"gone,omitempty"`
+	// Listed says that PBM lists the backup a restore check describes next.
+	Listed bool `json:"listed,omitempty"`
 }
 
 // pbmFailureCause is why a backup-agent operation failed: the code its text is for, the text and the member's host.
@@ -295,11 +320,11 @@ type pbmFailureCause struct {
 	host   *string
 }
 
-// pbmFailureOf returns why a failed backup-agent operation failed: the reason of the step that failed it, with that
-// reason's text, or its error code when pmm-managed has no text for the step's reason; empty for any other operation.
+// pbmFailureOf returns why a backup-agent operation failed, a restore check that ended by itself included: its failed step's
+// reason and text, or its error code when pmm-managed has no text for the reason; empty for any other operation.
 func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pbmFailureCause {
-	if !slices.Contains(pbmKinds, op.Kind) ||
-		op.Status != models.OmOperationFailed || op.ErrorCode == nil {
+	failed := op.Status == models.OmOperationFailed || (op.Kind == restoreCheckKind && op.Status == models.OmOperationAbandoned)
+	if !slices.Contains(pbmKinds, op.Kind) || !failed || op.ErrorCode == nil {
 		return pbmFailureCause{}
 	}
 	cause := pbmFailureCause{reason: *op.ErrorCode}
@@ -365,15 +390,21 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 }
 
 // pbmAgentKinds are the kinds whose readiness check reads the state of the backup agents PMM installed.
-var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind}
+var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind}
 
 // pbmConfigureCheckReasons are the readiness blocks of those kinds that pmm-managed has a text for.
-var pbmConfigureCheckReasons = []string{pbmReasonAgentMissing, pbmReasonVersionMismatch, pbmReasonKeyFileTooOpen}
+var pbmConfigureCheckReasons = []string{
+	pbmReasonAgentMissing, pbmReasonVersionMismatch, pbmReasonKeyFileTooOpen, pbmReasonNoAgentConnected, hostStepRefusalTargetUnavailable,
+}
 
 // pbmCheckFailureDetail returns the text of such a readiness block, naming the member a storage key file check
-// failed on.
+// failed on or whose pmm-agent is not connected.
 func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
-	if *op.ErrorCode != pbmReasonKeyFileTooOpen {
+	switch *op.ErrorCode {
+	case pbmReasonKeyFileTooOpen, hostStepRefusalTargetUnavailable:
+	case pbmReasonNoAgentConnected:
+		return pbmReasonTexts[pbmReasonNoAgentConnected] + "; check that pmm-agent runs on the members and reaches PMM, then try again"
+	default:
 		return pbmReasonTexts[*op.ErrorCode]
 	}
 	where := "a member"
@@ -384,6 +415,9 @@ func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 		if member, ok := pbmMemberByID(params, fields.Path); ok {
 			where = member.Host
 		}
+	}
+	if *op.ErrorCode == hostStepRefusalTargetUnavailable {
+		return fmt.Sprintf("the pmm-agent of %s is not connected; check that it runs and reaches PMM, then try again", where)
 	}
 	return fmt.Sprintf("on %s, %s must be a directory (not a link) owned by root that only root can write, and the storage key "+
 		"file %s in it, if present, a regular file (not a link) owned by root with mode 0600",
@@ -548,6 +582,12 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return e.runBackupObserveStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case backupManifestStep:
 		return e.runBackupManifestStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case restorePreflightStep:
+		return e.runRestorePreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case restoreInventoryStep:
+		return e.runRestoreInventoryStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case restoreCompareStep:
+		return e.runRestoreCompareStep(ctx, params, ref)
 	case backupDeleteCheckStep:
 		return e.runBackupDeleteCheckStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case backupDeleteStep:

@@ -99,8 +99,11 @@ var backupNotStartedReasons = []string{
 	pbmReasonPbmBusy, backupReasonRefused, pbmReasonNotConfigured, "no_connection", "no_tmpfs",
 }
 
-// backupFinalReasons are the reasons a read fails with that reading again does not change.
-var backupFinalReasons = []string{pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable}
+// backupFinalReasons are the reasons a read fails with that reading again does not change, or not before the deadline.
+var backupFinalReasons = []string{
+	pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable, restoreReasonInventoryTimedOut,
+	restoreFindingNoPrimary,
+}
 
 // backupReasonTexts is pmm-managed's text for each reason, by the backup step that ends with it.
 var backupReasonTexts = map[string]map[string]string{
@@ -122,6 +125,14 @@ var backupReasonTexts = map[string]map[string]string{
 	},
 	backupManifestStep: {
 		backupReasonManifestUnreadable: "the backup finished, but its namespaces and indexes could not be read",
+	},
+	restorePreflightStep: {
+		pbmReasonPbmUnread: "PBM's answer could not be read; check pbm-agent on the members, then run the check again",
+	},
+	restoreInventoryStep: {
+		restoreReasonInventoryUnreadable: "PMM could not reach the primary, log in to it or read all of it; check that the primary " +
+			"answers, then run the check again",
+		restoreReasonInventoryTimedOut: "reading what the primary has took too long, as on one under load; run the check again later",
 	},
 	backupDeleteCheckStep: {
 		pbmReasonPbmBusy:             "PBM was running another operation on the cluster, so the backup was not deleted; resume once it has ended",
@@ -167,6 +178,7 @@ type backupStepResult struct {
 	Finish         *int64          `json:"finish,omitempty"`
 	LastWrite      *int64          `json:"last_write,omitempty"`
 	MongodbVersion string          `json:"mongodb_version,omitempty"`
+	FCV            string          `json:"fcv,omitempty"`
 	PbmVersion     string          `json:"pbm_version,omitempty"`
 	Selective      *bool           `json:"selective,omitempty"`
 	Replsets       []backupReplset `json:"replsets,omitempty"`
@@ -176,8 +188,14 @@ type backupStepResult struct {
 	NamespaceCount    int32                           `json:"namespace_count,omitempty"`
 	IndexCount        int32                           `json:"index_count,omitempty"`
 	MissingNamespaces []string                        `json:"missing_namespaces,omitempty"`
-	Warnings          []string                        `json:"warnings,omitempty"`
-	Truncated         bool                            `json:"truncated,omitempty"`
+	// StructureChangesAfter and AccountChangesAfter are nil when the step could not count the changes after the backup.
+	StructureChangesAfter *int32   `json:"structure_changes_after,omitempty"`
+	AccountChangesAfter   *int32   `json:"account_changes_after,omitempty"`
+	Warnings              []string `json:"warnings,omitempty"`
+	Truncated             bool     `json:"truncated,omitempty"`
+	// Users and Roles are the names of all users and roles the cluster had, or nil when they were not recorded.
+	Users *[]string `json:"users,omitempty"`
+	Roles *[]string `json:"roles,omitempty"`
 }
 
 // backupRunning is the operation PBM runs.
@@ -197,6 +215,7 @@ type backupSnapshot struct {
 
 // backupReplset is one replica set's part of a backup and the node that dumped it.
 type backupReplset struct {
+	Name string `json:"name"`
 	Node string `json:"node"`
 }
 
@@ -217,6 +236,8 @@ type backupOptions struct {
 	Clustered          bool              `json:"clustered"`
 	HasValidator       bool              `json:"has_validator"`
 	HasCollation       bool              `json:"has_collation"`
+	// OtherOptions names the options that are set and not described whole; nil when that was not recorded.
+	OtherOptions *[]string `json:"other_options"`
 }
 
 // backupTimeseries is a time series collection's buckets.
@@ -239,6 +260,8 @@ type backupIndex struct {
 	PartialFilterFields []string           `json:"partial_filter_fields,omitempty"`
 	ExpireAfterSeconds  *int64             `json:"expire_after_seconds,omitempty"`
 	HasCollation        bool               `json:"has_collation"`
+	// OtherOptions names the options that are set and not described whole; nil when that was not recorded.
+	OtherOptions *[]string `json:"other_options"`
 	// Collation is what the host step sent, which is not recorded.
 	Collation any `json:"collation,omitempty"`
 }
@@ -320,6 +343,9 @@ func (e *pbmStepExecutor) readBackup(
 	ref.SubmissionID = ""
 	if kind == StepResultOk && !backupResultFits(result, req.StepKind) {
 		kind, reason = StepResultFailed, pbmReasonInvalidResult
+		if req.StepKind == pbmHostStepInventory {
+			reason = restoreReasonInventoryUnreadable
+		}
 	}
 	if kind == StepResultOk {
 		ref.Dispatch++
@@ -365,7 +391,17 @@ func failedRead(ref *pbmStepRef, kind StepResultKind, patience time.Duration, no
 // backupResultFits reports whether a result is the step kind's; a status without its list of backups proves nothing of
 // any backup.
 func backupResultFits(result *pbmHostStepResult, stepKind string) bool {
-	return result != nil && result.Kind == stepKind && (stepKind != pbmHostStepStatus || result.Snapshots != nil)
+	switch {
+	case result == nil || result.Kind != stepKind:
+		return false
+	case stepKind == pbmHostStepStatus:
+		return result.Snapshots != nil
+	case stepKind == pbmHostStepManifest:
+		return result.Namespaces != nil
+	case stepKind == pbmHostStepInventory:
+		return result.Inventory.readable()
+	}
+	return true
 }
 
 // submitBackupStep sends a backup step to the member the reference's dispatch count picks, under a key of that dispatch.

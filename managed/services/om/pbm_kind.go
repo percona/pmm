@@ -32,7 +32,7 @@ const (
 )
 
 // pbmKinds are the kinds that work through a cluster's Percona Backup for MongoDB, of which one is open at a time.
-var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind}
+var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind}
 
 // pbmOldestRestorable is the oldest PBM release PMM restores with, so it installs no older one.
 const pbmOldestRestorable = "2.18.0"
@@ -119,6 +119,8 @@ type pbmParams struct {
 	Run *backupRunParams `json:"run,omitempty"`
 	// Delete is the backup a delete removes.
 	Delete *backupDeleteParams `json:"delete,omitempty"`
+	// Check is the backup a restore check compares.
+	Check *restoreCheckParams `json:"check,omitempty"`
 }
 
 // pbmParamsOf reads a backup-agent operation's params, returning an empty value when they are unset or malformed.
@@ -182,6 +184,17 @@ func pbmSubjects(op *models.OmOperation) []CheckSubject {
 		}
 	}
 	return subjects
+}
+
+// pbmAgentNodes returns the nodes of the members a backup-agent operation runs host steps on, by the member's id.
+func pbmAgentNodes(op *models.OmOperation) map[string]string {
+	nodes := make(map[string]string)
+	for _, member := range pbmParamsOf(op).Members {
+		if member.HostStep && member.NodeID != "" {
+			nodes[member.MemberID] = member.NodeID
+		}
+	}
+	return nodes
 }
 
 // pbmInstallSteps creates the user on the replica set, installs the agent on each member, verifies it, then

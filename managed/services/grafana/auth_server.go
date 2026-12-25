@@ -101,6 +101,8 @@ var rules = map[string]role{
 	"/om.v1.OmService/RunBackup":                     admin,
 	"/om.v1.OmService/ListBackups":                   viewer,
 	"/om.v1.OmService/DeleteBackup":                  admin,
+	"/om.v1.OmService/CheckRestore":                  admin,
+	"/om.v1.OmService/GetRestoreCheck":               admin,
 	"/om.v1.OmService/GetBackupConfigurePlan":        admin,
 
 	// Advisor check authoring and testing; see methodRules.
@@ -153,6 +155,7 @@ var rules = map[string]role{
 	"/v1/om":                      viewer,
 	"/v1/om/adminSettings":        admin,
 	"/v1/om/backupConfigurePlans": admin,
+	"/v1/om/restoreChecks":        admin,
 
 	"/prometheus":      admin,
 	"/victoriametrics": admin,
@@ -225,6 +228,8 @@ var methodRules = map[string]role{
 	// TriggerImport is a collection colon verb at /v1/om/clusters:import, with no cluster id.
 	http.MethodPost + " /v1/om/clusters:import": admin,
 	http.MethodDelete + " /v1/om/backups/":      admin,
+	// CheckRestore is a backup-scoped colon verb.
+	http.MethodPost + " /v1/om/backups/": admin,
 }
 
 var lbacPrefixes = []string{

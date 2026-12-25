@@ -72,6 +72,8 @@ const (
 	OmService_RunBackup_FullMethodName                     = "/om.v1.OmService/RunBackup"
 	OmService_ListBackups_FullMethodName                   = "/om.v1.OmService/ListBackups"
 	OmService_DeleteBackup_FullMethodName                  = "/om.v1.OmService/DeleteBackup"
+	OmService_CheckRestore_FullMethodName                  = "/om.v1.OmService/CheckRestore"
+	OmService_GetRestoreCheck_FullMethodName               = "/om.v1.OmService/GetRestoreCheck"
 )
 
 // OmServiceClient is the client API for OmService service.
@@ -222,6 +224,10 @@ type OmServiceClient interface {
 	ListBackups(ctx context.Context, in *ListBackupsRequest, opts ...grpc.CallOption) (*ListBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
 	DeleteBackup(ctx context.Context, in *DeleteBackupRequest, opts ...grpc.CallOption) (*DeleteBackupResponse, error)
+	// CheckRestore checks what a restore of a backup to its cluster would change, and changes nothing.
+	CheckRestore(ctx context.Context, in *CheckRestoreRequest, opts ...grpc.CallOption) (*CheckRestoreResponse, error)
+	// GetRestoreCheck returns the report of a restore check.
+	GetRestoreCheck(ctx context.Context, in *GetRestoreCheckRequest, opts ...grpc.CallOption) (*GetRestoreCheckResponse, error)
 }
 
 type omServiceClient struct {
@@ -752,6 +758,26 @@ func (c *omServiceClient) DeleteBackup(ctx context.Context, in *DeleteBackupRequ
 	return out, nil
 }
 
+func (c *omServiceClient) CheckRestore(ctx context.Context, in *CheckRestoreRequest, opts ...grpc.CallOption) (*CheckRestoreResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckRestoreResponse)
+	err := c.cc.Invoke(ctx, OmService_CheckRestore_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetRestoreCheck(ctx context.Context, in *GetRestoreCheckRequest, opts ...grpc.CallOption) (*GetRestoreCheckResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRestoreCheckResponse)
+	err := c.cc.Invoke(ctx, OmService_GetRestoreCheck_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OmServiceServer is the server API for OmService service.
 // All implementations must embed UnimplementedOmServiceServer
 // for forward compatibility.
@@ -900,6 +926,10 @@ type OmServiceServer interface {
 	ListBackups(context.Context, *ListBackupsRequest) (*ListBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
 	DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error)
+	// CheckRestore checks what a restore of a backup to its cluster would change, and changes nothing.
+	CheckRestore(context.Context, *CheckRestoreRequest) (*CheckRestoreResponse, error)
+	// GetRestoreCheck returns the report of a restore check.
+	GetRestoreCheck(context.Context, *GetRestoreCheckRequest) (*GetRestoreCheckResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }
 
@@ -1116,6 +1146,14 @@ func (UnimplementedOmServiceServer) ListBackups(context.Context, *ListBackupsReq
 
 func (UnimplementedOmServiceServer) DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteBackup not implemented")
+}
+
+func (UnimplementedOmServiceServer) CheckRestore(context.Context, *CheckRestoreRequest) (*CheckRestoreResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckRestore not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetRestoreCheck(context.Context, *GetRestoreCheckRequest) (*GetRestoreCheckResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRestoreCheck not implemented")
 }
 func (UnimplementedOmServiceServer) mustEmbedUnimplementedOmServiceServer() {}
 func (UnimplementedOmServiceServer) testEmbeddedByValue()                   {}
@@ -2074,6 +2112,42 @@ func _OmService_DeleteBackup_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_CheckRestore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckRestoreRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).CheckRestore(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_CheckRestore_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).CheckRestore(ctx, req.(*CheckRestoreRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetRestoreCheck_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRestoreCheckRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetRestoreCheck(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetRestoreCheck_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetRestoreCheck(ctx, req.(*GetRestoreCheckRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OmService_ServiceDesc is the grpc.ServiceDesc for OmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2288,6 +2362,14 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteBackup",
 			Handler:    _OmService_DeleteBackup_Handler,
+		},
+		{
+			MethodName: "CheckRestore",
+			Handler:    _OmService_CheckRestore_Handler,
+		},
+		{
+			MethodName: "GetRestoreCheck",
+			Handler:    _OmService_GetRestoreCheck_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

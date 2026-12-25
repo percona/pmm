@@ -343,8 +343,14 @@ describe('backupWarnings', () => {
     ['selective', 'This backup holds some namespaces only'],
     ['incompatible', /cannot restore this backup/],
     ['start_adopted', /did not confirm this backup's start/],
-    ['ddl_during_backup', /it may not restore$/],
-    ['ddl_unknown', /could not check/],
+    [
+      'ddl_during_backup',
+      'Collections or indexes were changed while this backup ran; it may not restore',
+    ],
+    [
+      'ddl_unknown',
+      'PMM could not check whether collections or indexes were changed while this backup ran',
+    ],
     ['namespaces_truncated', /namespace list is incomplete/],
     ['new_code', /new_code/],
   ])('puts %s in words', (code, text) => {

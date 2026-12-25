@@ -18,6 +18,8 @@ package om
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -27,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
 
+	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -262,4 +265,90 @@ func TestRunnerCheckInputsErrorLeavesOperationChecking(t *testing.T) {
 	var status string
 	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
 	assert.Equal(t, string(models.OmOperationChecking), status)
+}
+
+func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
+	waits := fakeCheckProvider{set: CheckSet{Facts: []CheckFact{{Name: "state"}}}}
+	for name, tc := range map[string]struct {
+		connected map[string]bool
+		kind      func(*OperationKind)
+		reason    string
+		text      string
+	}{
+		"of every member": {
+			connected: map[string]bool{}, reason: "no_agent_connected",
+			text: "no member's pmm-agent is connected; check that pmm-agent runs on the members and reaches PMM, then try again",
+		},
+		"of one member": {
+			connected: map[string]bool{"node-id-0": true}, reason: "target_unavailable",
+			text: "the pmm-agent of " + pbmTestHosts[1] + " is not connected; check that it runs and reaches PMM, then try again",
+		},
+		"of none":               {connected: map[string]bool{"node-id-0": true, "node-id-1": true}},
+		"for a kind that waits": {connected: map[string]bool{}, kind: func(kind *OperationKind) { kind.AgentNodes = nil }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := newRestoreCheck(t)
+			params := pbmParamsOf(run.op)
+			for i := range params.Members {
+				params.Members[i].NodeID, params.Members[i].HostStep = "node-id-"+strconv.Itoa(i), i < 2
+			}
+			_, err := run.db.Exec("UPDATE om_operations SET status = 'checking', params = $1 WHERE id = $2", encodeJSON(params), run.op.ID)
+			require.NoError(t, err)
+			kind := RestoreCheckKind()
+			if tc.kind != nil {
+				tc.kind(&kind)
+			}
+			registry := NewOperationRegistry()
+			require.NoError(t, registry.Register(kind))
+			connected := map[string]bool{}
+			runner := newTestRunner(t, run.db, registry, waits, fakeExecutorProvider{}).
+				WithAgents(func() (map[string]bool, error) { return connected, nil })
+			svc := &Service{db: run.db, operationRegistry: registry, l: runner.l}
+			tick := func(gone time.Duration) *omv1.Operation {
+				if _, ok := runner.agentsGone[run.op.ID]; ok {
+					runner.agentsGone[run.op.ID] = time.Now().Add(-gone)
+				}
+				runner.Tick(t.Context())
+				resp, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: run.op.ID})
+				require.NoError(t, err)
+				return resp.Operation
+			}
+			assert.Equal(t, "checking", tick(0).Status)
+			assert.Equal(t, "checking", tick(50*time.Second).Status, "a restart of pmm-agent does not end it")
+			connected = map[string]bool{"node-id-0": true, "node-id-1": true}
+			assert.Equal(t, "checking", tick(2*time.Minute).Status, "an agent that is back begins the wait anew")
+			connected = tc.connected
+			assert.Equal(t, "checking", tick(2*time.Minute).Status)
+			ended := tick(2 * time.Minute)
+			if tc.reason == "" {
+				assert.Equal(t, "checking", ended.Status)
+				return
+			}
+			assert.Equal(t, "abandoned", ended.Status)
+			assert.Equal(t, tc.reason, ended.GetFailureReason())
+			assert.Equal(t, tc.text, ended.GetErrorDetail())
+			require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return refusePbmWork(tx, run.clusterID) }))
+			tick(0)
+			assert.Empty(t, runner.agentsGone)
+		})
+	}
+}
+
+// connectedAgents are the ids of the pmm-agents that are connected.
+type connectedAgents []string
+
+func (c connectedAgents) IsConnected(id string) bool { return slices.Contains(c, id) }
+
+func TestTheRunnerReadsTheServicesAgents(t *testing.T) {
+	db := lockTestDB(t)
+	svc := &Service{db: db, l: logrus.WithField("test", t.Name()), settingsRegistry: models.NewOmSettingsRegistry(), operationRegistry: NewOperationRegistry()}
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "node-a"})
+	require.NoError(t, err)
+	agent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+	require.NoError(t, err)
+	svc.WithAgentRegistry(connectedAgents{agent.AgentID}).WithOperationRunner("http://127.0.0.1:1", "token")
+	require.NotNil(t, svc.operationRunner)
+	connected, err := svc.operationRunner.agents()
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{node.NodeID: true}, connected)
 }

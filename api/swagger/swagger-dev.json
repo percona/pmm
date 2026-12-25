@@ -36116,7 +36116,7 @@
                   "x-order": 2
                 },
                 "changes": {
-                  "description": "Each configuration key whose value changes, or may change while the current one is not known, and each storage key.",
+                  "description": "Each configuration key that changes, and each storage key.",
                   "type": "array",
                   "items": {
                     "description": "BackupConfigureChange is one backup agent configuration key a configure operation changes.",
@@ -36232,6 +36232,81 @@
               "properties": {
                 "operation_id": {
                   "description": "The delete operation's id; poll GetOperation for its progress.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/backups/{backup_id}:checkRestore": {
+      "post": {
+        "description": "Records an operation that compares the backup with its cluster and changes nothing, or returns the open one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Check a restore",
+        "operationId": "CheckRestore",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "PMM's id of the backup to check.",
+            "name": "backup_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "CheckRestoreRequest asks what a restore of a backup to its cluster would change.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "CheckRestoreResponse acknowledges a restore check.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The check operation's id; poll GetOperation for its progress, then read its report with GetRestoreCheck.",
                   "type": "string",
                   "x-order": 0
                 }
@@ -41066,7 +41141,7 @@
                         "x-order": 19
                       },
                       "error_detail": {
-                        "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                        "description": "Why a backup-agent operation did not succeed.",
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 20
@@ -41078,7 +41153,7 @@
                         "x-order": 21
                       },
                       "failure_reason": {
-                        "description": "The code of why a failed backup-agent operation failed.",
+                        "description": "The code of why a backup-agent operation did not succeed.",
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 22
@@ -41291,7 +41366,7 @@
                       "x-order": 19
                     },
                     "error_detail": {
-                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "description": "Why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 20
@@ -41303,7 +41378,7 @@
                       "x-order": 21
                     },
                     "failure_reason": {
-                      "description": "The code of why a failed backup-agent operation failed.",
+                      "description": "The code of why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
@@ -41994,7 +42069,7 @@
                       "x-order": 19
                     },
                     "error_detail": {
-                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "description": "Why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 20
@@ -42006,7 +42081,7 @@
                       "x-order": 21
                     },
                     "failure_reason": {
-                      "description": "The code of why a failed backup-agent operation failed.",
+                      "description": "The code of why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
@@ -42235,7 +42310,7 @@
                       "x-order": 19
                     },
                     "error_detail": {
-                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "description": "Why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 20
@@ -42247,7 +42322,7 @@
                       "x-order": 21
                     },
                     "failure_reason": {
-                      "description": "The code of why a failed backup-agent operation failed.",
+                      "description": "The code of why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
@@ -42482,7 +42557,7 @@
                       "x-order": 19
                     },
                     "error_detail": {
-                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "description": "Why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 20
@@ -42494,7 +42569,7 @@
                       "x-order": 21
                     },
                     "failure_reason": {
-                      "description": "The code of why a failed backup-agent operation failed.",
+                      "description": "The code of why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
@@ -42723,7 +42798,7 @@
                       "x-order": 19
                     },
                     "error_detail": {
-                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "description": "Why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 20
@@ -42735,7 +42810,7 @@
                       "x-order": 21
                     },
                     "failure_reason": {
-                      "description": "The code of why a failed backup-agent operation failed.",
+                      "description": "The code of why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
@@ -42964,7 +43039,7 @@
                       "x-order": 19
                     },
                     "error_detail": {
-                      "description": "Why a failed backup-agent operation failed, from the step it failed in.",
+                      "description": "Why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 20
@@ -42976,7 +43051,7 @@
                       "x-order": 21
                     },
                     "failure_reason": {
-                      "description": "The code of why a failed backup-agent operation failed.",
+                      "description": "The code of why a backup-agent operation did not succeed.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
@@ -43486,6 +43561,803 @@
             "schema": {
               "description": "DeleteProjectResponse acknowledges the deletion.",
               "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/restoreChecks/{operation_id}": {
+      "get": {
+        "description": "Returns, to admins only, what blocks a restore of the backup and how the cluster differs from the backup.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get a restore check",
+        "operationId": "GetRestoreCheck",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The check operation.",
+            "name": "operation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetRestoreCheckResponse is what a restore check found.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The check operation.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "backup_id": {
+                  "description": "PMM's id of the backup.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "cluster_id": {
+                  "description": "The cluster the backup is of.",
+                  "type": "string",
+                  "x-order": 2
+                },
+                "backup_name": {
+                  "description": "The name Percona Backup for MongoDB gives the backup.",
+                  "type": "string",
+                  "x-order": 3
+                },
+                "captured_at": {
+                  "description": "When PMM made the report.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-order": 4
+                },
+                "restorable": {
+                  "description": "Whether no finding blocks a restore.",
+                  "type": "boolean",
+                  "x-order": 5
+                },
+                "findings": {
+                  "description": "What to know before a restore, the blocking findings first.",
+                  "type": "array",
+                  "items": {
+                    "description": "RestoreFinding is one thing to know before a restore.",
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "description": "The finding's code, such as \"fcv_differs\".",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "blocking": {
+                        "description": "Whether the backup cannot be restored until this is solved.",
+                        "type": "boolean",
+                        "x-order": 1
+                      },
+                      "text": {
+                        "description": "What was found and what to do.",
+                        "type": "string",
+                        "x-order": 2
+                      }
+                    }
+                  },
+                  "x-order": 6
+                },
+                "comparison": {
+                  "description": "RestoreComparison is how a cluster differs from a backup.",
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "description": "RestoreComparisonResult is what a comparison of a cluster with a backup says; none looks at documents.",
+                      "type": "string",
+                      "default": "RESTORE_COMPARISON_RESULT_UNSPECIFIED",
+                      "enum": [
+                        "RESTORE_COMPARISON_RESULT_UNSPECIFIED",
+                        "RESTORE_COMPARISON_RESULT_DIFFERS",
+                        "RESTORE_COMPARISON_RESULT_INCOMPLETE",
+                        "RESTORE_COMPARISON_RESULT_MATCHES_COMPARED"
+                      ],
+                      "x-order": 0
+                    },
+                    "databases_dropped": {
+                      "description": "Every database a restore drops, in the backup or not.",
+                      "type": "array",
+                      "items": {
+                        "description": "RestoreDatabase is a database a restore drops.",
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "The database's name.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "size_bytes": {
+                            "description": "The database's size on disk.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-nullable": true,
+                            "x-order": 1
+                          }
+                        }
+                      },
+                      "x-order": 1
+                    },
+                    "databases_not_in_backup": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 2
+                    },
+                    "namespaces_missing": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 3
+                    },
+                    "namespaces_extra": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 4
+                    },
+                    "namespaces_kept": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 5
+                    },
+                    "options_differ": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 6
+                    },
+                    "indexes_missing": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 7
+                    },
+                    "indexes_extra": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 8
+                    },
+                    "indexes_differ": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 9
+                    },
+                    "users_removed": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 10
+                    },
+                    "users_returning": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 11
+                    },
+                    "roles_removed": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 12
+                    },
+                    "roles_returning": {
+                      "description": "RestoreDifferences is one kind of difference.",
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "description": "The first differences, by name.",
+                          "type": "array",
+                          "items": {
+                            "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "The database, namespace, user or role.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "index": {
+                                "description": "The index of the namespace, when it concerns one.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "fields": {
+                                "description": "The options or index properties that differ, or that were not compared.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-order": 2
+                              }
+                            }
+                          },
+                          "x-order": 0
+                        },
+                        "total": {
+                          "description": "How many there are, listed or not.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 1
+                        }
+                      },
+                      "x-order": 13
+                    },
+                    "not_compared": {
+                      "description": "What the comparison leaves open.",
+                      "type": "array",
+                      "items": {
+                        "description": "RestoreNotCompared is something the comparison leaves open.",
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "description": "Its code, such as \"users_not_recorded\".",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "text": {
+                            "description": "What was not compared and why.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "unknown": {
+                            "description": "Whether a part of the backup or the cluster was not known.",
+                            "type": "boolean",
+                            "x-order": 2
+                          },
+                          "items": {
+                            "description": "RestoreDifferences is one kind of difference.",
+                            "type": "object",
+                            "properties": {
+                              "items": {
+                                "description": "The first differences, by name.",
+                                "type": "array",
+                                "items": {
+                                  "description": "RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.",
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "description": "The database, namespace, user or role.",
+                                      "type": "string",
+                                      "x-order": 0
+                                    },
+                                    "index": {
+                                      "description": "The index of the namespace, when it concerns one.",
+                                      "type": "string",
+                                      "x-order": 1
+                                    },
+                                    "fields": {
+                                      "description": "The options or index properties that differ, or that were not compared.",
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "x-order": 2
+                                    }
+                                  }
+                                },
+                                "x-order": 0
+                              },
+                              "total": {
+                                "description": "How many there are, listed or not.",
+                                "type": "integer",
+                                "format": "int32",
+                                "x-order": 1
+                              }
+                            },
+                            "x-order": 3
+                          }
+                        }
+                      },
+                      "x-order": 14
+                    }
+                  },
+                  "x-order": 7
+                },
+                "clients": {
+                  "description": "The applications connected to the primary, the most connections first.",
+                  "type": "array",
+                  "items": {
+                    "description": "RestoreClient is the connections one application holds to the primary as one user.",
+                    "type": "object",
+                    "properties": {
+                      "application": {
+                        "description": "The name the application gives itself, which nothing proves.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "user": {
+                        "description": "The user, as \"database.name\"; empty for a connection that is not logged in.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "connections": {
+                        "description": "How many connections, idle ones included.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 2
+                      },
+                      "active": {
+                        "description": "How many of them ran an operation.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 8
+                },
+                "client_connections": {
+                  "description": "How many connections all applications hold, listed or not.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 9
+                },
+                "restore_to": {
+                  "description": "The time the backup restores to.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 10
+                },
+                "last_write": {
+                  "description": "The cluster's newest write; unset when not known.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 11
+                },
+                "clients_truncated": {
+                  "description": "Whether some clients are not listed.",
+                  "type": "boolean",
+                  "x-order": 12
+                },
+                "storage_read_at": {
+                  "description": "When PMM last read which storage PBM uses; unset when never.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 13
+                }
+              }
             }
           },
           "default": {

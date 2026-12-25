@@ -276,3 +276,13 @@ func TestReleaseOnSucceededDropsBackupSettings(t *testing.T) {
 	assert.False(t, got["backup.storage.credentials"].IsSet, "a later import reads no old keys")
 	assert.Equal(t, models.OmSettingSourceGlobal, got[global].Source, "the global setting stays")
 }
+
+func TestReleaseOnSucceededDropsRestoreChecks(t *testing.T) {
+	db := lockTestDB(t)
+	fixture := newManagedCluster(t, db, models.OmClusterInstalled)
+	insertReport(t, db, fixture.clusterID, uuid.NewString())
+
+	runReleaseOnSucceeded(t, db, insertReleaseOp(t, db, models.OmClusterInstalled, fixture.clusterID))
+
+	assert.Empty(t, restoreCheckIDs(t, db))
+}

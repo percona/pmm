@@ -67,6 +67,10 @@ func releaseOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
+	err = deleteClusterRestoreChecks(tx, params.ClusterID)
+	if err != nil {
+		return err
+	}
 	err = handBackToMonitored(tx, op, params)
 	if err != nil {
 		return err

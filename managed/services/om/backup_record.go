@@ -43,6 +43,12 @@ const (
 	backupWarningNamespacesMissing = backupReasonNamespacesMissing
 )
 
+// Warning codes of a manifest: collections or indexes were changed while the backup ran, or that could not be told.
+const (
+	backupWarningDDL        = "ddl_during_backup" //nolint:gosec
+	backupWarningDDLUnknown = "ddl_unknown"
+)
+
 // backupRecordWarnings are the codes that the warnings of a manifest neither give nor take off.
 var backupRecordWarnings = []string{
 	backupWarningAdopted, backupWarningSelective, backupWarningIncompatible, backupWarningStalled, backupWarningNamespacesMissing,
@@ -166,16 +172,12 @@ func recordStalledBackup(tx *reform.TX, clusterID, name string) error {
 // recordBackupManifest records what a backup holds, over what an earlier read did, and its warnings beside the ones PMM
 // gave the record itself.
 func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostStepResult) error {
-	namespaces := found.Namespaces
-	if namespaces == nil {
-		namespaces = []backupNamespace{}
-	}
-	for _, namespace := range namespaces {
+	for _, namespace := range found.Namespaces {
 		for i, index := range namespace.Indexes {
 			namespace.Indexes[i].HasCollation, namespace.Indexes[i].Collation = index.Collation != nil, nil
 		}
 	}
-	manifest, err := json.Marshal(namespaces)
+	manifest, err := json.Marshal(found.Namespaces)
 	if err != nil {
 		return fmt.Errorf("failed to encode the manifest of backup %s: %w", name, err)
 	}
@@ -205,11 +207,21 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 	err = tx.Save(&models.OmBackupManifest{
 		BackupID: backupID, NamespacesSource: found.NamespacesSource, Manifest: manifest, NamespaceCount: found.NamespaceCount,
 		IndexCount: found.IndexCount, Truncated: found.Truncated || backupListCapped(found), CapturedAt: models.Now(),
+		Users: encodeNames(found.Users), Roles: encodeNames(found.Roles),
+		StructureChangesAfter: found.StructureChangesAfter, AccountChangesAfter: found.AccountChangesAfter,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to record the manifest of backup %s: %w", name, err)
 	}
 	return nil
+}
+
+// encodeNames encodes a list of names, or nothing when there is no list.
+func encodeNames(names *[]string) []byte {
+	if names == nil {
+		return nil
+	}
+	return encodeJSON(*names)
 }
 
 // updateBackup changes the cluster's backup of the name under the cluster's lock.

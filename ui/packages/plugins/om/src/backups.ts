@@ -119,11 +119,11 @@ const BACKUP_WARNING: Partial<Record<string, Omit<BackupWarning, 'code'>>> = {
   },
   ddl_during_backup: {
     severity: 'warning',
-    text: 'A collection was dropped or renamed while this backup ran; it may not restore',
+    text: 'Collections or indexes were changed while this backup ran; it may not restore',
   },
   ddl_unknown: {
     severity: 'warning',
-    text: 'PMM could not check whether a collection was dropped or renamed while this backup ran',
+    text: 'PMM could not check whether collections or indexes were changed while this backup ran',
   },
   selective: {
     severity: 'warning',

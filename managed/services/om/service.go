@@ -269,6 +269,11 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the backup delete operation kind")
 		return s
 	}
+	err = s.operationRegistry.Register(RestoreCheckKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the restore check operation kind")
+		return s
+	}
 	client := newExtensionsClient(extensionsURL, token)
 	l := s.l.WithField("component", "om-operations")
 	checks := newFactCheckProvider(newFactReader(client))
@@ -283,6 +288,9 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.db, l, s.operationRegistry,
 		checks, executors, newCheckScans(requester), s,
 	).WithLeader(s.ha, "").WithVerifier(newImportVerifier(s.db, s.actions))
+	if s.agents != nil {
+		s.operationRunner.WithAgents(s.pmmAgentConnectedByNode)
+	}
 	s.uninstallFactReader = newFactReader(client)
 	s.pbmFactReader = newFactReader(client)
 	return s

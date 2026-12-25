@@ -2039,6 +2039,19 @@ END $$`,
   captured_at TIMESTAMPTZ NOT NULL
 )`,
 	},
+	{
+		// Operations for MongoDB: what a check of a restore found, and the users and roles a cluster had after a backup.
+		`ALTER TABLE om_backup_manifests ADD COLUMN users JSONB, ADD COLUMN roles JSONB,
+  ADD COLUMN structure_changes_after INTEGER, ADD COLUMN account_changes_after INTEGER`,
+		`CREATE TABLE om_restore_checks (
+  operation_id UUID PRIMARY KEY REFERENCES om_operations (id),
+  backup_id UUID NOT NULL,
+  cluster_id UUID NOT NULL REFERENCES om_clusters (id),
+  reading JSONB,
+  report JSONB,
+  captured_at TIMESTAMPTZ NOT NULL
+)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

@@ -83,6 +83,7 @@ func TestBackupRunDriven(t *testing.T) {
 	unread := extensionsPbmHostStepObservation{Status: hostStepObserveFailed, Reason: new("pbm_unread")}
 	manifest := &pbmHostStepResult{}
 	manifest.Kind, manifest.NamespacesSource = pbmHostStepManifest, "archive"
+	manifest.Namespaces = []backupNamespace{}
 	hosts := &scriptedHostSteps{kinds: map[string]string{}, script: map[string][]extensionsPbmHostStepObservation{
 		pbmHostStepStatus: {ok(listing("2026-12-09T13:47:28Z")), ok(listing(name, "2026-12-09T13:47:28Z"))},
 		pbmHostStepBackupStart: {{

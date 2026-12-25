@@ -161,17 +161,23 @@ func (r backupRun) reads(
 	return r.tick(t, step, key)
 }
 
-// memberAt returns the member the step's next dispatch goes to, the secondary, member 1, at its first.
+// memberAt returns the member the step's next dispatch goes to: at its first the secondary, member 1, or the primary for the
+// step that reads the cluster.
 func (r backupRun) memberAt(t *testing.T, key string) int {
 	t.Helper()
 	var result []byte
-	require.NoError(t, r.db.QueryRow("SELECT result FROM om_operation_steps WHERE idempotency_key = $1", key).Scan(&result))
+	var step string
+	require.NoError(t, r.db.QueryRow("SELECT result, step FROM om_operation_steps WHERE idempotency_key = $1", key).Scan(&result, &step))
+	first := 1
+	if step == restoreInventoryStep {
+		first = 0
+	}
 	if len(result) == 0 {
-		return 1
+		return first
 	}
 	ref := decodeStepRef(t, result)
 	if len(ref.Targets) == 0 {
-		return 1
+		return first
 	}
 	return ref.Targets[ref.Dispatch%len(ref.Targets)]
 }
@@ -1302,13 +1308,14 @@ func TestBackupManifestStep(t *testing.T) {
 		run.ends("sub-1", hostStepObserveOk, "", manifestOf(t, `{"kind":"backup_manifest","namespaces_source":"live","namespaces":[
 			{"ns":"shop.orders","type":"collection","options":{"timeseries":{"time_field":"at","meta_field":null,"granularity":"hours",
 				"bucket_max_span_seconds":2592000,"bucket_rounding_seconds":null},"expire_after_seconds":60,"capped":false,"clustered":true,
-				"has_validator":true,"has_collation":false,"validator":{"customer":"canary-value"}},"indexes":[
+				"has_validator":true,"has_collation":false,"other_options":["clusteredIndex","validator"],"validator":{"customer":"canary-value"}},"indexes":[
 				{"name":"b_1_a_-1","key":[{"field":"b","order":1},{"field":"a","order":-1}],"unique":true,"sparse":false,"hidden":false,
 				 "partial":true,"partial_filter_fields":["email"],"partial_filter_expression":{"email":"canary-value"},
-				 "expire_after_seconds":3600,"collation":null},
+				 "expire_after_seconds":3600,"collation":null,"other_options":["partialFilterExpression"]},
 				{"name":"c_1","key":[{"field":"c","order":1}],"unique":false,"sparse":false,"hidden":false,"partial":false,
 				 "partial_filter_fields":[],"expire_after_seconds":null,"collation":{"locale":"canary-value"}}]}],
 			"namespace_count":1,"index_count":2,"missing_namespaces":[],"ddl_count":null,
+			"users":["admin.app"],"roles":null,"structure_changes_after":2,"account_changes_after":null,
 			"warnings":["ddl_unknown","namespaces_from_live_read","Not a code","selective","stalled","namespaces_missing"],"truncated":false}`))
 		kind, _ := run.tick(t, backupManifestStep, key)
 		require.Equal(t, StepResultOk, kind)
@@ -1317,14 +1324,18 @@ func TestBackupManifestStep(t *testing.T) {
 		assert.Equal(t, models.OmBackupNamespacesLive, manifest.NamespacesSource)
 		assert.JSONEq(t, `[{"ns":"shop.orders","type":"collection","options":{"timeseries":{"time_field":"at","granularity":"hours",`+
 			`"bucket_max_span_seconds":2592000},"expire_after_seconds":60,"capped":false,"clustered":true,"has_validator":true,`+
-			`"has_collation":false},"indexes":[{"name":"b_1_a_-1","key":[{"field":"b","order":1},{"field":"a","order":-1}],`+
+			`"has_collation":false,"other_options":["clusteredIndex","validator"]},"indexes":[{"name":"b_1_a_-1","other_options":["partialFilterExpression"],"key":[{"field":"b","order":1},{"field":"a","order":-1}],`+
 			`"unique":true,"sparse":false,"hidden":false,"partial":true,"partial_filter_fields":["email"],"expire_after_seconds":3600,"has_collation":false},`+
-			`{"name":"c_1","key":[{"field":"c","order":1}],"unique":false,"sparse":false,"hidden":false,"partial":false,"has_collation":true}]}]`,
+			`{"name":"c_1","key":[{"field":"c","order":1}],"unique":false,"sparse":false,"hidden":false,"partial":false,"has_collation":true,"other_options":null}]}]`,
 			string(manifest.Manifest))
 		assert.NotContains(t, string(manifest.Manifest), "canary-value")
 		assert.Equal(t, int32(1), manifest.NamespaceCount)
 		assert.Equal(t, int32(2), manifest.IndexCount)
 		assert.False(t, manifest.Truncated)
+		assert.JSONEq(t, `["admin.app"]`, string(manifest.Users))
+		assert.Nil(t, manifest.Roles, "roles that were not recorded are not an empty list")
+		assert.Equal(t, new(int32(2)), manifest.StructureChangesAfter)
+		assert.Nil(t, manifest.AccountChangesAfter)
 		warnings, err := run.record(t, testBackupName).WarningCodes()
 		require.NoError(t, err)
 		assert.Equal(t, []string{"start_adopted", "ddl_unknown", "namespaces_from_live_read"}, warnings)

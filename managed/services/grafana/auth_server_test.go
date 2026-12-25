@@ -304,6 +304,9 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/v1/om/clusters/cluster-1:runBackup", admin},
 		{http.MethodDelete, "/v1/om/backups/backup-1", admin},
 		{http.MethodGet, "/v1/om/clusters/cluster-1/backups", viewer},
+		// A restore check runs on the cluster's hosts, and its report names users, databases and clients, so both are admin.
+		{http.MethodPost, "/v1/om/backups/backup-1:checkRestore", admin},
+		{http.MethodGet, "/v1/om/restoreChecks/op-1", admin},
 		// The backup summaries are a read and stay viewer.
 		{http.MethodGet, "/v1/om/clusters/pbmSummaries", viewer},
 		// Collection only recomputes from data PMM already holds, so it stays viewer.
@@ -328,6 +331,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/RunBackup", admin},
 		{http.MethodPost, "/om.v1.OmService/ListBackups", viewer},
 		{http.MethodPost, "/om.v1.OmService/DeleteBackup", admin},
+		{http.MethodPost, "/om.v1.OmService/CheckRestore", admin},
+		{http.MethodPost, "/om.v1.OmService/GetRestoreCheck", admin},
 
 		// The import review report is viewer-readable; the createUser command it carries is a separate
 		// admin-only reveal, so a viewer never reads the automation password.

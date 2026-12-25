@@ -276,7 +276,7 @@ func reconcileBackup(backup *models.OmBackup, read *scannedBackups, watched bool
 }
 
 // dropFoundBackups forgets the found backups that have long been missing and those beyond the newest backupFoundLimit,
-// the missing ones first; one a delete holds stays and does not count.
+// the missing ones first, with their restore checks; one a delete holds stays and does not count.
 func dropFoundBackups(tx *reform.TX, clusterID string) error {
 	_, err := tx.Exec("DELETE FROM om_backups WHERE cluster_id = $1 AND origin = $2 AND delete_operation_id IS NULL "+
 		"AND (missing_since < $3 OR id IN (SELECT id FROM om_backups WHERE cluster_id = $1 AND origin = $2 "+
@@ -286,7 +286,7 @@ func dropFoundBackups(tx *reform.TX, clusterID string) error {
 	if err != nil {
 		return fmt.Errorf("failed to drop old backup records: %w", err)
 	}
-	return nil
+	return dropOrphanedRestoreChecks(tx, clusterID)
 }
 
 // watchedBackupRun returns the cluster's on-demand backup whose steps keep its record, or empty when there is none; a

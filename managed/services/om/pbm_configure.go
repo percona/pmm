@@ -324,17 +324,26 @@ func refusePbmConfigureGate(q *reform.Querier, reg *models.OmSettingsRegistry, c
 	return err
 }
 
+// refuseBackupNotOwned refuses with notOwned unless PMM owns the cluster's backup agent.
+func refuseBackupNotOwned(q *reform.Querier, clusterID string, notOwned error) error {
+	owner, err := acceptedBackupOwner(q, clusterID)
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	if owner != backupOwnerOperations {
+		return notOwned
+	}
+	return nil
+}
+
 // refuseBackupOff refuses with notOwned unless PMM owns the cluster's backup agent, and while backup is switched off;
 // it returns the cluster's settings.
 func refuseBackupOff(
 	q *reform.Querier, reg *models.OmSettingsRegistry, clusterID string, notOwned error,
 ) ([]models.OmEffectiveSetting, error) {
-	owner, err := acceptedBackupOwner(q, clusterID)
+	err := refuseBackupNotOwned(q, clusterID, notOwned)
 	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-	if owner != backupOwnerOperations {
-		return nil, notOwned
+		return nil, err
 	}
 	settings, err := models.GetOmSettings(q, reg, models.ClusterSettingTarget(clusterID))
 	if err != nil {

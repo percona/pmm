@@ -1244,6 +1244,158 @@ message DeleteBackupResponse {
   string operation_id = 1;
 }
 
+// CheckRestoreRequest asks what a restore of a backup to its cluster would change.
+message CheckRestoreRequest {
+  // PMM's id of the backup to check.
+  string backup_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// CheckRestoreResponse acknowledges a restore check.
+message CheckRestoreResponse {
+  // The check operation's id; poll GetOperation for its progress, then read its report with GetRestoreCheck.
+  string operation_id = 1;
+}
+
+// GetRestoreCheckRequest asks for the report of a restore check.
+message GetRestoreCheckRequest {
+  // The check operation.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// RestoreFinding is one thing to know before a restore.
+message RestoreFinding {
+  // The finding's code, such as "fcv_differs".
+  string code = 1;
+  // Whether the backup cannot be restored until this is solved.
+  bool blocking = 2;
+  // What was found and what to do.
+  string text = 3;
+}
+
+// RestoreDatabase is a database a restore drops.
+message RestoreDatabase {
+  // The database's name.
+  string name = 1;
+  // The database's size on disk.
+  optional int64 size_bytes = 2;
+}
+
+// RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.
+message RestoreDifference {
+  // The database, namespace, user or role.
+  string name = 1;
+  // The index of the namespace, when it concerns one.
+  string index = 2;
+  // The options or index properties that differ, or that were not compared.
+  repeated string fields = 3;
+}
+
+// RestoreDifferences is one kind of difference.
+message RestoreDifferences {
+  // The first differences, by name.
+  repeated RestoreDifference items = 1;
+  // How many there are, listed or not.
+  int32 total = 2;
+}
+
+// RestoreNotCompared is something the comparison leaves open.
+message RestoreNotCompared {
+  // Its code, such as "users_not_recorded".
+  string code = 1;
+  // What was not compared and why.
+  string text = 2;
+  // Whether a part of the backup or the cluster was not known.
+  bool unknown = 3;
+  // The namespaces and indexes it concerns; unset when it concerns all or they are not known.
+  RestoreDifferences items = 4;
+}
+
+// RestoreComparisonResult is what a comparison of a cluster with a backup says; none looks at documents.
+enum RestoreComparisonResult {
+  RESTORE_COMPARISON_RESULT_UNSPECIFIED = 0;
+  RESTORE_COMPARISON_RESULT_DIFFERS = 1;
+  RESTORE_COMPARISON_RESULT_INCOMPLETE = 2;
+  RESTORE_COMPARISON_RESULT_MATCHES_COMPARED = 3;
+}
+
+// RestoreComparison is how a cluster differs from a backup.
+message RestoreComparison {
+  // What the comparison says as a whole.
+  RestoreComparisonResult result = 1;
+  // Every database a restore drops, in the backup or not.
+  repeated RestoreDatabase databases_dropped = 2;
+  // Databases a restore drops for good, as the backup lacks them.
+  RestoreDifferences databases_not_in_backup = 3;
+  // Namespaces a restore brings back.
+  RestoreDifferences namespaces_missing = 4;
+  // Namespaces a restore drops for good.
+  RestoreDifferences namespaces_extra = 5;
+  // Namespaces of the admin database that the backup lacks and a restore leaves.
+  RestoreDifferences namespaces_kept = 6;
+  // Namespaces whose type or options differ.
+  RestoreDifferences options_differ = 7;
+  // Indexes only the backup has.
+  RestoreDifferences indexes_missing = 8;
+  // Indexes only the cluster has.
+  RestoreDifferences indexes_extra = 9;
+  // Indexes whose key or properties differ.
+  RestoreDifferences indexes_differ = 10;
+  // Users only the cluster has, as "database.name".
+  RestoreDifferences users_removed = 11;
+  // Users only the backup has, as "database.name".
+  RestoreDifferences users_returning = 12;
+  // Roles only the cluster has, as "database.name".
+  RestoreDifferences roles_removed = 13;
+  // Roles only the backup has, as "database.name".
+  RestoreDifferences roles_returning = 14;
+  // What the comparison leaves open.
+  repeated RestoreNotCompared not_compared = 15;
+}
+
+// RestoreClient is the connections one application holds to the primary as one user.
+message RestoreClient {
+  // The name the application gives itself, which nothing proves.
+  string application = 1;
+  // The user, as "database.name"; empty for a connection that is not logged in.
+  string user = 2;
+  // How many connections, idle ones included.
+  int32 connections = 3;
+  // How many of them ran an operation.
+  int32 active = 4;
+}
+
+// GetRestoreCheckResponse is what a restore check found.
+message GetRestoreCheckResponse {
+  // The check operation.
+  string operation_id = 1;
+  // PMM's id of the backup.
+  string backup_id = 2;
+  // The cluster the backup is of.
+  string cluster_id = 3;
+  // The name Percona Backup for MongoDB gives the backup.
+  string backup_name = 4;
+  // When PMM made the report.
+  google.protobuf.Timestamp captured_at = 5;
+  // Whether no finding blocks a restore.
+  bool restorable = 6;
+  // What to know before a restore, the blocking findings first.
+  repeated RestoreFinding findings = 7;
+  // How the cluster differs from the backup; unset when the cluster could not be read.
+  RestoreComparison comparison = 8;
+  // The applications connected to the primary, the most connections first.
+  repeated RestoreClient clients = 9;
+  // How many connections all applications hold, listed or not.
+  int32 client_connections = 10;
+  // The time the backup restores to.
+  optional google.protobuf.Timestamp restore_to = 11;
+  // The cluster's newest write; unset when not known.
+  optional google.protobuf.Timestamp last_write = 12;
+  // Whether some clients are not listed.
+  bool clients_truncated = 13;
+  // When PMM last read which storage PBM uses; unset when never.
+  optional google.protobuf.Timestamp storage_read_at = 14;
+}
+
 // ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
 // the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
 message ConfirmUninstallLivePlanRequest {
@@ -1925,7 +2077,7 @@ message GetBackupConfigurePlanResponse {
   string cluster_id = 2;
   // Whether PMM applied backup settings to this cluster before.
   bool configured_before = 3;
-  // Each configuration key whose value changes, or may change while the current one is not known, and each storage key.
+  // Each configuration key that changes, and each storage key.
   repeated BackupConfigureChange changes = 4;
   // What applying the change does, one sentence each.
   repeated string impact = 5;
@@ -2051,11 +2203,11 @@ message Operation {
   // The om_bootstrap run an install operation created to carry out the install, once it
   // has one; unset while an install is still checking, and for kinds that run no bootstrap.
   optional string bootstrap_run_id = 20;
-  // Why a failed backup-agent operation failed, from the step it failed in.
+  // Why a backup-agent operation did not succeed.
   optional string error_detail = 21;
   // The host of the member the failed step ran on.
   optional string error_member_host = 22;
-  // The code of why a failed backup-agent operation failed.
+  // The code of why a backup-agent operation did not succeed.
   optional string failure_reason = 23;
 }
 
@@ -2776,6 +2928,27 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Delete a backup"
       description: "Records a checking operation that deletes the backup from the storage for good, or returns the open one."
+    };
+  }
+
+  // CheckRestore checks what a restore of a backup to its cluster would change, and changes nothing.
+  rpc CheckRestore(CheckRestoreRequest) returns (CheckRestoreResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/backups/{backup_id}:checkRestore"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Check a restore"
+      description: "Records an operation that compares the backup with its cluster and changes nothing, or returns the open one."
+    };
+  }
+
+  // GetRestoreCheck returns the report of a restore check.
+  rpc GetRestoreCheck(GetRestoreCheckRequest) returns (GetRestoreCheckResponse) {
+    option (google.api.http) = {get: "/v1/om/restoreChecks/{operation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a restore check"
+      description: "Returns, to admins only, what blocks a restore of the backup and how the cluster differs from the backup."
     };
   }
 }

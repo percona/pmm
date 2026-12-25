@@ -73,23 +73,27 @@ type OperationKind struct {
 	ConfirmPhrase           func(op *models.OmOperation) string
 	CancellableWhileRunning bool
 	Resumable               bool
-	NonInterruptibleSteps   map[string]bool
-	LockSet                 func(op *models.OmOperation) []LockResource
-	Steps                   func(op *models.OmOperation) []StepPlan
-	CheckSet                func(op *models.OmOperation) CheckSet
-	Subjects                func(op *models.OmOperation) []CheckSubject
-	RequiresVerify          func(op *models.OmOperation) bool
-	SealPlan                SealPlanHook
-	Deadline                time.Duration
-	ApprovalWindow          time.Duration
-	Attention               AttentionPolicy
-	AuthMethods             []string
-	OnVerifyPending         OperationHook
-	OnEnterRunning          OperationHook
-	ReopenOnResume          ReopenHook
-	OnSucceeded             OperationHook
-	OnTerminal              OperationHook
-	AfterSucceeded          OperationAftermath
+	// AbandonOnFailure ends a failed operation by itself, so it keeps no lock and waits for nobody.
+	AbandonOnFailure      bool
+	NonInterruptibleSteps map[string]bool
+	LockSet               func(op *models.OmOperation) []LockResource
+	Steps                 func(op *models.OmOperation) []StepPlan
+	CheckSet              func(op *models.OmOperation) CheckSet
+	Subjects              func(op *models.OmOperation) []CheckSubject
+	// AgentNodes returns, by check subject, the nodes whose pmm-agent the check cannot do without; it ends early without one.
+	AgentNodes      func(op *models.OmOperation) map[string]string
+	RequiresVerify  func(op *models.OmOperation) bool
+	SealPlan        SealPlanHook
+	Deadline        time.Duration
+	ApprovalWindow  time.Duration
+	Attention       AttentionPolicy
+	AuthMethods     []string
+	OnVerifyPending OperationHook
+	OnEnterRunning  OperationHook
+	ReopenOnResume  ReopenHook
+	OnSucceeded     OperationHook
+	OnTerminal      OperationHook
+	AfterSucceeded  OperationAftermath
 }
 
 // Confirms reports whether an operation of this kind confirms before running for a trigger.
@@ -155,6 +159,18 @@ func (r *OperationRegistry) withApprovalWindow() []OperationKind {
 	}
 	slices.SortFunc(kinds, func(a, b OperationKind) int { return strings.Compare(a.Kind, b.Kind) })
 	return kinds
+}
+
+// abandonedOnFailure returns the names of the registered kinds whose failed operations end by themselves, sorted.
+func (r *OperationRegistry) abandonedOnFailure() []string {
+	var names []string
+	for name, kind := range r.kinds {
+		if kind.AbandonOnFailure {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 // Kind returns a registered kind.

@@ -135,3 +135,26 @@ func TestDeleteBackup(t *testing.T) {
 	_, err := omClient.Default.OMService.DeleteBackup(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
+
+func TestCheckRestore(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.CheckRestoreParams{
+		BackupID: "00000000-0000-0000-0000-000000000000",
+		Body:     struct{}{},
+		Context:  pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.CheckRestore(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetRestoreCheck(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetRestoreCheckParams{
+		OperationID: "00000000-0000-0000-0000-000000000000",
+		Context:     pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetRestoreCheck(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}

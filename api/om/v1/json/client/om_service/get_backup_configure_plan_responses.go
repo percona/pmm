@@ -426,7 +426,7 @@ type GetBackupConfigurePlanOKBody struct {
 	// Whether PMM applied backup settings to this cluster before.
 	ConfiguredBefore bool `json:"configured_before,omitempty"`
 
-	// Each configuration key whose value changes, or may change while the current one is not known, and each storage key.
+	// Each configuration key that changes, and each storage key.
 	Changes []*GetBackupConfigurePlanOKBodyChangesItems0 `json:"changes"`
 
 	// What applying the change does, one sentence each.

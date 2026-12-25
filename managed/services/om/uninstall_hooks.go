@@ -152,7 +152,11 @@ func settleClusterRecords(tx *reform.TX, op *models.OmOperation, clusterID strin
 	if err != nil {
 		return err
 	}
-	return deleteClusterBackupSettings(tx, clusterID)
+	err = deleteClusterBackupSettings(tx, clusterID)
+	if err != nil {
+		return err
+	}
+	return deleteClusterRestoreChecks(tx, clusterID)
 }
 
 // tombstoneCluster tombstones the cluster, its replica sets and its members; the live-unique indexes

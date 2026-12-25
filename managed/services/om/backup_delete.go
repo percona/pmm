@@ -127,11 +127,15 @@ func backupDeleteReopenOnResume(q *reform.Querier, op *models.OmOperation) ([]St
 	return keys, nil
 }
 
-// backupDeleteOnSucceeded marks the record deleted, which keeps it out of the list.
+// backupDeleteOnSucceeded marks the record deleted, which keeps it out of the list, and drops its restore checks.
 func backupDeleteOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
-	return changeDeletedBackup(tx, op, func(backup *models.OmBackup) {
+	err := changeDeletedBackup(tx, op, func(backup *models.OmBackup) {
 		backup.Status, backup.DeletedAt, backup.MissingSince = models.OmBackupDeleted, new(models.Now()), nil
 	})
+	if err != nil {
+		return err
+	}
+	return dropOrphanedRestoreChecks(tx, pbmParamsOf(op).ClusterID)
 }
 
 // backupDeleteOnTerminal frees the record of a delete that was given up.
@@ -259,16 +263,19 @@ func refuseBackupDelete(
 		return nil, nil, status.Errorf(codes.FailedPrecondition, "backup %s is incremental, and PBM deletes an incremental "+
 			"backup together with every backup that builds on it, so PMM does not delete it", backup.Name)
 	}
-	err = refuseSharedFoundBackup(tx, backup)
+	err = refuseSharedFoundBackup(tx, backup, backupSharedNotDeleted)
 	if err != nil {
 		return nil, nil, enactError(err)
 	}
 	return cluster, backup, nil
 }
 
-// refuseSharedFoundBackup refuses, with a pbmRefusalError, a backup PMM did not take while a location PBM on its cluster
-// can work on overlaps one of another cluster, whose backup it may be.
-func refuseSharedFoundBackup(tx *reform.TX, backup *models.OmBackup) error {
+// backupSharedNotDeleted is what PMM does with a found backup that may be another cluster's instead of deleting it.
+const backupSharedNotDeleted = "does not delete it; delete it with the pbm CLI if it is this cluster's"
+
+// refuseSharedFoundBackup refuses, with a pbmRefusalError that ends with what PMM does instead, a backup PMM did not take
+// while a location PBM on its cluster can work on overlaps one of another cluster, whose backup it may be.
+func refuseSharedFoundBackup(tx *reform.TX, backup *models.OmBackup, instead string) error {
 	if backup.Origin != models.OmBackupFound {
 		return nil
 	}
@@ -284,8 +291,8 @@ func refuseSharedFoundBackup(tx *reform.TX, backup *models.OmBackup) error {
 		other := sharedLocation(backup.ClusterID, location.storage, locations)
 		if other != nil {
 			return &pbmRefusalError{reason: pbmReasonLocationShared, text: fmt.Sprintf(
-				"PMM cannot tell which cluster backup %s belongs to, as the storage path of cluster %s overlaps a path of %s so PMM "+
-					"does not delete it; delete it with the pbm CLI if it is this cluster's", backup.Name, backup.ClusterID, other.owner())}
+				"PMM cannot tell which cluster backup %s belongs to, as the storage path of cluster %s overlaps a path of %s so PMM %s",
+				backup.Name, backup.ClusterID, other.owner(), instead)}
 		}
 	}
 	return nil
@@ -443,7 +450,7 @@ func (e *pbmStepExecutor) runBackupDeleteStep(
 		if err != nil {
 			return err
 		}
-		err = refuseSharedFoundBackup(tx, backup)
+		err = refuseSharedFoundBackup(tx, backup, backupSharedNotDeleted)
 		if err != nil {
 			return err
 		}
