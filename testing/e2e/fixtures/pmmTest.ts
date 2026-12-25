@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, TestInfo } from '@playwright/test';
 import Dashboard from '@pages/dashboards/dashboards.page';
 import UrlHelper from '@helpers/url.helper';
 import GrafanaHelper from '@helpers/grafana.helper';
@@ -81,6 +81,14 @@ import { OperationsFaultNode, OperationsNode, OperationsStack } from '@interface
 import { operationsNodeLabels } from '@api/operations.api';
 
 const emptyTargetNeeded = `Needs an empty node labelled ${operationsNodeLabels.installTarget}=install in PMM`;
+
+// A failed test whose retry skips counts as passed, so only a first attempt may skip.
+export const skipUnless = (testInfo: TestInfo, met: boolean, reason: string) => {
+  if (testInfo.retry > 0) expect(met, reason).toBe(true);
+
+  testInfo.skip(!met, reason);
+};
+
 const pmmTest = base.extend<{
   accessControlHelper: AccessControlHelper;
   accessRolesPage: AccessRolesPage;
@@ -303,8 +311,9 @@ const pmmTest = base.extend<{
   operationsAutomationsPage: async ({ operationsStack, page }, use) =>
     await use(new OperationsAutomationsPage(page)),
   operationsFaultNodes: async ({ operationsStack }, use, testInfo) => {
-    testInfo.skip(
-      operationsStack.faultNodes.length === 0,
+    skipUnless(
+      testInfo,
+      operationsStack.faultNodes.length > 0,
       `Needs fault nodes, labelled ${operationsNodeLabels.fault} in PMM`,
     );
 
@@ -317,7 +326,7 @@ const pmmTest = base.extend<{
   operationsInstallTarget: async ({ operationsStack }, use, testInfo) => {
     const [target] = operationsStack.installTargets.filter(({ empty }) => empty);
 
-    testInfo.skip(!target, emptyTargetNeeded);
+    skipUnless(testInfo, !!target, emptyTargetNeeded);
     await use(target);
   },
   operationsMixedOsTargets: async ({ operationsStack }, use, testInfo) => {
@@ -330,8 +339,9 @@ const pmmTest = base.extend<{
       3,
     );
 
-    testInfo.skip(
-      firstOfEachOs.length < 2 || targets.length < 3,
+    skipUnless(
+      testInfo,
+      firstOfEachOs.length >= 2 && targets.length >= 3,
       `Needs three empty nodes labelled ${operationsNodeLabels.installTarget}=install in PMM, of two operating systems`,
     );
     await use(targets);
@@ -345,7 +355,7 @@ const pmmTest = base.extend<{
   operationsSpareTarget: async ({ operationsStack }, use, testInfo) => {
     const [target] = operationsStack.installTargets.filter(({ empty }) => empty).slice(-1);
 
-    testInfo.skip(!target, emptyTargetNeeded);
+    skipUnless(testInfo, !!target, emptyTargetNeeded);
     await use(target);
   },
   // Its own admin login: the page may be signed in as a Viewer, or not at all.
@@ -354,7 +364,7 @@ const pmmTest = base.extend<{
     const api = new Api(request);
     const { settings } = await api.settingsApi.getSettings();
 
-    testInfo.skip(settings.om_enabled !== true, 'Needs Operations for MongoDB on in PMM');
+    skipUnless(testInfo, settings.om_enabled === true, 'Needs Operations for MongoDB on in PMM');
 
     const login = await request.post('graph/login', {
       data: { password: process.env.ADMIN_PASSWORD || 'admin', user: 'admin' },

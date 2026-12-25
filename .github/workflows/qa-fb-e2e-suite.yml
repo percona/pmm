@@ -371,6 +371,8 @@ jobs:
       enable_mongodb_operations: true
       setup_services: '--database psmdb,SETUP_TYPE=pss,OPERATIONS=true --database operations_nodes'
       pmm_test_flag: '@operations'
+      # Two retries of an install that runs into its limits do not fit in the default hour.
+      timeout_minutes: 90
 
   rta:
     name: RTA tests
