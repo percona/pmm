@@ -50,7 +50,11 @@ func TestStepBootstrapTick(t *testing.T) {
 
 		svc.stepBootstrapTick(asService(t.Context()))
 
-		assert.NotEmpty(t, stub.calls)
+		paths := make([]string, len(stub.calls))
+		for i, call := range stub.calls {
+			paths[i] = call.path + "?" + call.query
+		}
+		assert.Contains(t, paths, "/api/apps/om_bootstrap/runs?status=rolled_back")
 	})
 }
 
@@ -507,6 +511,84 @@ func TestCompleteSucceededRun(t *testing.T) {
 		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
 		require.NoError(t, err)
 		assert.Contains(t, registered, "run-abc", "past the window the run leaves the sweep regardless")
+	})
+}
+
+func TestRescanRolledBackHosts(t *testing.T) {
+	finished := time.Now().Add(-time.Minute).UTC()
+	rolledBack := func(finishedAt time.Time) string {
+		return fmt.Sprintf(`[{"id": "run-abc", "status": "rolled_back", "finished_at": %q,
+		  "hosts": [{"host": "node00"}, {"host": "node01"}, {"host": "gone"}]}]`, finishedAt.Format(time.RFC3339Nano))
+	}
+	hosts := func(node00, node01 string) string {
+		return fmt.Sprintf(`{"items": [
+		  {"node_id": "id00", "executor_host": "node00", "last_success_at": %q, "observed": %s},
+		  {"node_id": "id01", "executor_host": "node01", "last_success_at": %q, "observed": %s},
+		  {"node_id": "id02", "executor_host": "node02", "observed": {}}
+		], "total": 3, "offset": 0, "limit": 200}`,
+			finished.Add(time.Second).Format(time.RFC3339Nano), node00, finished.Add(time.Second).Format(time.RFC3339Nano), node01)
+	}
+	collected := func(offset time.Duration) string {
+		return fmt.Sprintf(`{"collected_at": %q}`, finished.Add(offset).Format(time.RFC3339Nano))
+	}
+
+	for _, tc := range []struct {
+		name    string
+		runs    string
+		hosts   string
+		refresh string
+		calls   int
+	}{
+		{
+			"scans only the host last read before the rollback ended, even when that result was stored after it",
+			rolledBack(finished), hosts(collected(-time.Second), collected(time.Second)), `{"node_ids": ["id00"]}`, 3,
+		},
+		{
+			"scans a host whose stored scan carries no usable time",
+			rolledBack(finished), hosts(`{}`, `{"collected_at": "yesterday"}`), `{"node_ids": ["id00", "id01"]}`, 3,
+		},
+		{
+			"scans nothing once every host was read after the rollback",
+			rolledBack(finished), hosts(collected(time.Second), collected(time.Second)), "", 2,
+		},
+		{
+			"looks up no host for a run that ended before the window",
+			rolledBack(time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)), "", "", 1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := newSEPStubSeq(t, http.StatusOK, tc.runs, tc.hosts, `{}`)
+			svc := (&Service{l: logrus.WithField("test", t.Name())}).
+				WithProbeSource(stub.server.URL, "test-token").
+				WithBootstrapSource(stub.server.URL, "test-token")
+
+			svc.rescanRolledBackHosts(asService(t.Context()))
+
+			require.Len(t, stub.calls, tc.calls)
+			assert.Equal(t, "/api/apps/om_bootstrap/runs", stub.calls[0].path)
+			assert.Equal(t, "status=rolled_back", stub.calls[0].query)
+			if tc.refresh != "" {
+				assert.Equal(t, "/api/apps/om_inventory/runs", stub.calls[2].path)
+				assert.JSONEq(t, tc.refresh, stub.calls[2].body)
+			}
+		})
+	}
+
+	t.Run("asks again after a scan already holding the host refused the request", func(t *testing.T) {
+		outdated := hosts(collected(-time.Second), collected(time.Second))
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusOK, http.StatusConflict, http.StatusOK, http.StatusOK, http.StatusOK},
+			[]string{rolledBack(finished), outdated, `{"detail": "a scan is running"}`, rolledBack(finished), outdated, `{}`})
+		svc := (&Service{l: logrus.WithField("test", t.Name())}).
+			WithProbeSource(stub.server.URL, "test-token").
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.rescanRolledBackHosts(asService(t.Context()))
+		svc.markRefreshed([]string{"id00"}, time.Now().Add(-inventoryRefreshDebounce))
+		svc.rescanRolledBackHosts(asService(t.Context()))
+
+		require.Len(t, stub.calls, 6)
+		assert.JSONEq(t, `{"node_ids": ["id00"]}`, stub.calls[5].body)
 	})
 }
 
