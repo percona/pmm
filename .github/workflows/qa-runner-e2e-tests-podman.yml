@@ -1,0 +1,299 @@
+name: "QA runner-e2e-tests-podman"
+on:
+  workflow_dispatch:
+    inputs:
+      pmm_qa_branch:
+        description: "Branch for PMM-QA to checkout"
+        required: false
+        type: string
+      pmm_server_image:
+        description: 'PMM Server docker image'
+        default: 'perconalab/pmm-server:3-dev-latest'
+        required: false
+        type: string
+      pmm_client_image:
+        description: 'pmm-client docker image'
+        default: 'perconalab/pmm-client:3-dev-latest'
+        required: false
+        type: string
+      pmm_client_version:
+        description: 'PMM Client version (dev-latest|pmm3-rc|x.xx.x|https...)'
+        default: 'latest-tarball'
+        required: false
+        type: string
+      setup_services:
+        description: "Setup arguments, ex.: --addclient=ps,1 --ps-version=5.7"
+        required: false
+        type: string
+      pmm_test_flag:
+        description: "example: @settings-fb"
+        required: true
+        type: string
+      arch:
+        description: "package for enabling repo"
+        required: true
+        default: "amd64"
+        type: choice
+        options:
+          - amd64
+          - arm64
+      sha:
+        description: "SHA (leave default if running manually)"
+        default: 'null'
+        required: false
+        type: string
+
+  workflow_call:
+    inputs:
+      pmm_qa_branch:
+        required: false
+        type: string
+      pmm_server_image:
+        required: false
+        type: string
+      pmm_client_version:
+        required: false
+        type: string
+      pmm_client_image:
+        required: false
+        type: string
+      setup_services:
+        required: false
+        type: string
+      pmm_test_flag:
+        required: true
+        type: string
+      sha:
+        required: false
+        type: string
+      arch:
+        type: string
+        required: false
+        default: amd64
+
+jobs:
+  ui-tests-e2e:
+    name: "podman e2e tests: ${{ inputs.pmm_test_flag || '@settings-fb' }}"
+    #    runs-on: ubuntu-latest Mongo Replica setup fails in ubuntu-latest for some reason. Additional investigation needed
+    runs-on: ${{ inputs.arch == 'amd64' && 'ubuntu-22.04' || 'ubuntu-22.04-arm' }}
+    timeout-minutes: 60
+    env:
+      SHA: ${{ inputs.sha || 'null' }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PMM_QA_BRANCH: ${{ inputs.pmm_qa_branch || 'main' }}
+      DOCKER_VERSION: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      CLIENT_DOCKER_VERSION: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      CLIENT_IMAGE: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      CLIENT_VERSION: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      WIZARD_ARGS: ${{ inputs.setup_services || '' }}
+      PMM_TEST_FLAG: ${{ inputs.pmm_test_flag || '@settings-fb' }}
+      ADMIN_PASSWORD: 'PMM3testuser!'
+
+    steps:
+      - name: Create status check
+        if: ${{ github.event_name != 'pull_request' && env.SHA != 'null' }}
+        uses: percona/gh-action-github-status-action@e64e8d5721624066d6a3351116715d5a0f6e1f01 # v2.0.0
+        continue-on-error: true
+        with:
+          authToken: ${{ secrets.GITHUB_TOKEN }}
+          context: "${{ env.PMM_TEST_FLAG }} UI tests"
+          description: "Test execution ${{ job.status }}"
+          state: "pending"
+          repository: ${{ github.repository }}
+          target_url: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sha: ${{ env.SHA }}
+
+      - name: "Checkout PMM QA: ${{ env.PMM_QA_BRANCH }}"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PMM_QA_BRANCH }}
+          repository: percona/pmm
+          path: ./pmm
+
+      - name: Prepare the runner (resilient apt-get update, free host ports 80/443)
+        run: |
+          script=pmm/testing/scripts/ci/prepare-gh-runner.sh
+          # A branch cut before the tests moved here has no testing/.
+          [[ -f $script ]] || { echo "::error::this branch has no testing/: merge main into it, or pass main as pmm_qa_branch"; exit 1; }
+          bash "$script"
+
+      - name: Setup tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-transport-https ca-certificates dirmngr libaio1 libaio-dev libnuma-dev libncurses6 socat sysbench
+          . /etc/os-release
+          echo "deb https://download.opensuse.org/repositories/devel:/kubic:/libcontainers:/stable/xUbuntu_${VERSION_ID}/ /" | sudo tee \
+              /etc/apt/sources.list.d/devel:kubic:libcontainers:stable.list
+          curl -L "https://download.opensuse.org/repositories/devel:/kubic:/libcontainers:/stable/xUbuntu_${VERSION_ID}/Release.key" | sudo apt-key add -
+          sudo apt-get update
+          sudo apt-get install -y podman
+          ls -la
+          pushd ./pmm/testing
+          wget https://raw.githubusercontent.com/Percona-QA/percona-qa/master/get_download_link.sh
+          chmod +x get_download_link.sh
+          popd
+          sudo sysctl net.ipv4.ip_unprivileged_port_start=80
+
+      - name: Setup PMM3-Server
+        # yamllint disable rule:line-length
+        # ExecStart below is a systemd unit line inside a heredoc, not
+        # shell; systemd owns its own continuation syntax.
+        run: |
+          # The DB containers reach the server at docker0's address (see Run Setup for E2E Tests).
+          HOST_IP=$(ip -4 addr show docker0 | awk '/inet / {print $2}' | cut -d/ -f1)
+          [ -n "$HOST_IP" ] || { echo "docker0 has no IPv4 address"; exit 1; }
+          mkdir -p ~/.config/systemd/user/
+          cat > ~/.config/systemd/user/pmm-server.service <<EOF
+          [Unit]
+          Description=pmm-server
+          Wants=network-online.target
+          After=network-online.target
+          After=nss-user-lookup.target nss-lookup.target
+          After=time-sync.target
+          
+          [Service]
+          Type=simple
+          
+          # set environment for this unit
+          Environment=PMM_HTTP_PORT=80
+          Environment=PMM_PUBLIC_PORT=443
+          Environment=PMM_VOLUME_NAME=%N
+          Environment=PMM_SERVER_IMAGE=docker.io/${{ env.DOCKER_VERSION }}
+          Environment=PMM_ENV_FILE=%h/.config/pmm-server/pmm-server.env
+          
+          # optional env file that could override previous env settings for this unit
+          EnvironmentFile=-%h/.config/pmm-server/env
+          
+          ExecStart=/usr/bin/podman run --rm --replace=true --name=%N -p 127.0.0.1:\${PMM_PUBLIC_PORT}:8443/tcp -p ${HOST_IP}:\${PMM_PUBLIC_PORT}:8443/tcp -p 127.0.0.1:\${PMM_HTTP_PORT}:8080/tcp --ulimit=host --volume=\${PMM_VOLUME_NAME}:/srv --env-file=\${PMM_ENV_FILE} --health-cmd=none --health-interval=disable \${PMM_SERVER_IMAGE}
+          ExecStop=/usr/bin/podman stop -t 10 %N
+          Restart=on-failure
+          RestartSec=20
+          
+          [Install]
+          Alias=%N
+          WantedBy=default.target
+          
+          EOF
+          
+          mkdir -p ~/.config/pmm-server/
+          cat > ~/.config/pmm-server/pmm-server.env <<EOF
+          DISABLE_UPDATES=1
+          #ENABLE_DBAAS=1
+          PMM_DEBUG=1
+          PMM_ENABLE_TELEMETRY=0
+          PMM_ENABLE_INTERNAL_PG_QAN=1
+          GF_SECURITY_ADMIN_PASSWORD=${{ env.ADMIN_PASSWORD }}
+          PERCONA_TEST_SAAS_HOST=check-dev.percona.com:443
+          PMM_DEV_PERCONA_PLATFORM_PUBLIC_KEY=RWTg+ZmCCjt7O8eWeAmTLAqW+1ozUbpRSKSwNTmO+exlS5KEIPYWuYdX
+          PMM_DEV_PERCONA_PLATFORM_ADDRESS=https://check-dev.percona.com:443
+          PERCONA_TEST_TELEMETRY_INTERVAL=10s
+          PERCONA_TEST_TELEMETRY_RETRY_BACKOFF=10s
+          
+          EOF
+          
+          systemctl --user enable --now pmm-server
+          
+          export CONTAINER_NAME="pmm-server"
+          export LOGS="pmm-managed entered RUNNING state"
+          attempt=0
+          while [ $attempt -le 3 ]; do
+            attempt=$(( attempt + 1 ))
+            echo "Waiting for ${CONTAINER_NAME} to be up (attempt: $attempt)..."
+            result=$(systemctl --user status ${CONTAINER_NAME})
+            if grep "${LOGS}" <<< "$result" ; then
+              echo "${CONTAINER_NAME} is ready!"
+              break
+            fi
+            sleep 10
+          done;
+          # shellcheck disable=SC2016
+          # Deliberately unexpanded: the inner bash -c does the expanding, and
+          # curl's %{http_code} must reach curl literally.
+          timeout 100 bash -c 'while [[ "$(curl -s -o /dev/null -w "%{http_code}" --user "admin:${ADMIN_PASSWORD}" http://127.0.0.1/v1/server/readyz)" != "200" ]]; do sleep 5; done'
+
+        # yamllint enable rule:line-length
+      - name: Print Podman logs on failure
+        if: ${{ failure() }}
+        run: |
+          echo "---systemctl-status---"
+          systemctl --user status pmm-server || true
+          echo "---systemctl-status---"
+          echo "---podman-logs---"
+          podman logs pmm-server 2>&1 || true
+          echo "---podman-logs---"
+          echo "---journal-logs---"
+          journalctl --user -u pmm-server --no-pager -n 100 || true
+          echo "---journal-logs---"
+
+      - name: Export path to pmm-qa repo
+        working-directory: ./pmm/testing
+        run: echo "PATH_TO_PMM_QA=$(pwd)" >> "$GITHUB_ENV"
+
+      - name: Setup PMM3-Client
+        working-directory: ./pmm/testing/qa-integration/pmm_qa
+        run: sudo bash -x pmm3-client-setup.sh --pmm_server_ip 127.0.0.1 --client_version ${{ env.CLIENT_VERSION }} --admin_password ${{ env.ADMIN_PASSWORD }} --use_metrics_mode no
+
+      - name: Run Setup for E2E Tests
+        working-directory: pmm/testing/qa-integration/pmm_qa
+        run: |
+          HOST_IP=$(ip -4 addr show docker0 | awk '/inet / {print $2}' | cut -d/ -f1)
+          export HOST_IP
+          ./pmm-framework/pmm-framework --parallel --pmm-server-ip="$HOST_IP" --pmm-server-password=${{ env.ADMIN_PASSWORD }} ${{ env.WIZARD_ARGS }}
+
+      - name: Collect pmm-framework setup logs
+        id: framework_logs
+        if: ${{ failure() || cancelled() }}
+        continue-on-error: true
+        env:
+          ARTIFACT_LABEL: ${{ env.PMM_TEST_FLAG }}
+        run: |
+          script=pmm/testing/scripts/ci/collect-framework-logs.sh
+          # Older refs checked out by callers predate the script.
+          [[ -f $script ]] || { echo "$script is not on this ref"; exit 0; }
+          bash "$script" framework-logs ADMIN_PASSWORD
+
+      - name: Upload pmm-framework setup logs
+        if: ${{ (failure() || cancelled()) && steps.framework_logs.outcome == 'success' && steps.framework_logs.outputs.artifact_name != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        with:
+          name: ${{ steps.framework_logs.outputs.artifact_name }}
+          path: framework-logs
+
+      - name: Setup npm modules for e2e tests
+        working-directory: ./pmm/testing/e2e
+        run: |
+          npm ci
+          npx playwright install-deps
+          npx playwright install chromium
+
+      - name: Execute e2e tests with tags ${{ env.PMM_TEST_FLAG }}
+        working-directory: ./pmm/testing/e2e
+        env:
+          PMM_UI_URL: "http://127.0.0.1/"
+        run: npx playwright test --grep "$PMM_TEST_FLAG"
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        if: ${{ always() }}
+        id: artifact_name
+        with:
+          script: |
+            return `artifacts_for_${process.env.PMM_TEST_FLAG.replaceAll('|', '')}`
+          result-encoding: string
+
+      - name: Create status check
+        if: ${{ github.event_name != 'pull_request' && env.SHA != 'null' && always() }}
+        uses: percona/gh-action-github-status-action@e64e8d5721624066d6a3351116715d5a0f6e1f01 # v2.0.0
+        continue-on-error: true
+        with:
+          authToken: ${{ secrets.GITHUB_TOKEN }}
+          context: "${{ env.PMM_TEST_FLAG }} UI tests"
+          description: "Test execution ${{ job.status }}"
+          state: ${{ job.status }}
+          repository: ${{ github.repository }}
+          target_url: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sha: ${{ env.SHA }}
+
+#      - name: Setup tmate session  on failure
+#        if: ${{ failure() }}
+#        uses: percona-platform/action-tmate@v2
