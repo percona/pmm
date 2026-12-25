@@ -36,7 +36,7 @@ import (
 
 func storeTestDB(t *testing.T) *reform.DB {
 	t.Helper()
-	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	sqlDB := testdb.OpenShared(t)
 	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 }
 

@@ -65,6 +65,8 @@ type ClientService interface {
 
 	CreateProject(params *CreateProjectParams, opts ...ClientOption) (*CreateProjectOK, error)
 
+	DeleteBackup(params *DeleteBackupParams, opts ...ClientOption) (*DeleteBackupOK, error)
+
 	DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error)
 
 	DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...ClientOption) (*DeleteInventoryHostOK, error)
@@ -105,6 +107,8 @@ type ClientService interface {
 
 	InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*InstallPbmOK, error)
 
+	ListBackups(params *ListBackupsParams, opts ...ClientOption) (*ListBackupsOK, error)
+
 	ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...ClientOption) (*ListBootstrapRunsOK, error)
 
 	ListClusterPbmSummaries(params *ListClusterPbmSummariesParams, opts ...ClientOption) (*ListClusterPbmSummariesOK, error)
@@ -124,6 +128,8 @@ type ClientService interface {
 	ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error)
 
 	RevealImportCommand(params *RevealImportCommandParams, opts ...ClientOption) (*RevealImportCommandOK, error)
+
+	RunBackup(params *RunBackupParams, opts ...ClientOption) (*RunBackupOK, error)
 
 	TriggerElevationFix(params *TriggerElevationFixParams, opts ...ClientOption) (*TriggerElevationFixOK, error)
 
@@ -456,6 +462,50 @@ func (a *Client) CreateProject(params *CreateProjectParams, opts ...ClientOption
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*CreateProjectDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+DeleteBackup deletes a backup
+
+Records a checking operation that deletes the backup from the storage for good, or returns the open one.
+*/
+func (a *Client) DeleteBackup(params *DeleteBackupParams, opts ...ClientOption) (*DeleteBackupOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeleteBackupParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeleteBackup",
+		Method:             "DELETE",
+		PathPattern:        "/v1/om/backups/{backup_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeleteBackupReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeleteBackupOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeleteBackupDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -1341,6 +1391,50 @@ func (a *Client) InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*In
 }
 
 /*
+ListBackups lists a cluster s backups
+
+Returns the backups PMM took of the cluster and the ones it found in its storage, without the storage location.
+*/
+func (a *Client) ListBackups(params *ListBackupsParams, opts ...ClientOption) (*ListBackupsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListBackupsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListBackups",
+		Method:             "GET",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/backups",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListBackupsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListBackupsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListBackupsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListBootstrapRuns lists bootstrap runs po c
 
 Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.
@@ -1776,6 +1870,50 @@ func (a *Client) RevealImportCommand(params *RevealImportCommandParams, opts ...
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*RevealImportCommandDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+RunBackup backs up a managed cluster
+
+Records a checking operation that takes a logical backup of the cluster with its backup agents, or returns the open one.
+*/
+func (a *Client) RunBackup(params *RunBackupParams, opts ...ClientOption) (*RunBackupOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewRunBackupParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "RunBackup",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:runBackup",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &RunBackupReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*RunBackupOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*RunBackupDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

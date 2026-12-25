@@ -41,7 +41,7 @@ import (
 func settingsService(t *testing.T) *Service {
 	t.Helper()
 	t.Setenv(encryption.CustomEncryptionKeyPathEnvVar, filepath.Join(t.TempDir(), "encryption.key"))
-	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	sqlDB := testdb.OpenShared(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 

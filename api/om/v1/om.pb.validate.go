@@ -8696,6 +8696,992 @@ var _ interface {
 	ErrorName() string
 } = ConfigurePbmResponseValidationError{}
 
+// Validate checks the field values on Backup with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *Backup) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on Backup with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in BackupMultiError, or nil if none found.
+func (m *Backup) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *Backup) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for BackupId
+
+	// no validation rules for ClusterId
+
+	// no validation rules for Name
+
+	// no validation rules for Type
+
+	// no validation rules for Status
+
+	// no validation rules for Origin
+
+	// no validation rules for OperationId
+
+	// no validation rules for PbmVersion
+
+	// no validation rules for OpenOperationId
+
+	if m.SizeBytes != nil {
+		// no validation rules for SizeBytes
+	}
+
+	if m.StartedAt != nil {
+		if all {
+			switch v := interface{}(m.GetStartedAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "StartedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "StartedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetStartedAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BackupValidationError{
+					field:  "StartedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.FinishedAt != nil {
+		if all {
+			switch v := interface{}(m.GetFinishedAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "FinishedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "FinishedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetFinishedAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BackupValidationError{
+					field:  "FinishedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.RestoreTo != nil {
+		if all {
+			switch v := interface{}(m.GetRestoreTo()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "RestoreTo",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "RestoreTo",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetRestoreTo()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BackupValidationError{
+					field:  "RestoreTo",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.LastSeenAt != nil {
+		if all {
+			switch v := interface{}(m.GetLastSeenAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "LastSeenAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "LastSeenAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetLastSeenAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BackupValidationError{
+					field:  "LastSeenAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.MissingSince != nil {
+		if all {
+			switch v := interface{}(m.GetMissingSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "MissingSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BackupValidationError{
+						field:  "MissingSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetMissingSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BackupValidationError{
+					field:  "MissingSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return BackupMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupMultiError is an error wrapping multiple validation errors returned by
+// Backup.ValidateAll() if the designated constraints aren't met.
+type BackupMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupMultiError) AllErrors() []error { return m }
+
+// BackupValidationError is the validation error returned by Backup.Validate if
+// the designated constraints aren't met.
+type BackupValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupValidationError) ErrorName() string { return "BackupValidationError" }
+
+// Error satisfies the builtin error interface
+func (e BackupValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackup.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupValidationError{}
+
+// Validate checks the field values on RunBackupRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *RunBackupRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RunBackupRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RunBackupRequestMultiError, or nil if none found.
+func (m *RunBackupRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RunBackupRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := RunBackupRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return RunBackupRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// RunBackupRequestMultiError is an error wrapping multiple validation errors
+// returned by RunBackupRequest.ValidateAll() if the designated constraints
+// aren't met.
+type RunBackupRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RunBackupRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RunBackupRequestMultiError) AllErrors() []error { return m }
+
+// RunBackupRequestValidationError is the validation error returned by
+// RunBackupRequest.Validate if the designated constraints aren't met.
+type RunBackupRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RunBackupRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RunBackupRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RunBackupRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RunBackupRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RunBackupRequestValidationError) ErrorName() string { return "RunBackupRequestValidationError" }
+
+// Error satisfies the builtin error interface
+func (e RunBackupRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRunBackupRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RunBackupRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RunBackupRequestValidationError{}
+
+// Validate checks the field values on RunBackupResponse with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *RunBackupResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RunBackupResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RunBackupResponseMultiError, or nil if none found.
+func (m *RunBackupResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RunBackupResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return RunBackupResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// RunBackupResponseMultiError is an error wrapping multiple validation errors
+// returned by RunBackupResponse.ValidateAll() if the designated constraints
+// aren't met.
+type RunBackupResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RunBackupResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RunBackupResponseMultiError) AllErrors() []error { return m }
+
+// RunBackupResponseValidationError is the validation error returned by
+// RunBackupResponse.Validate if the designated constraints aren't met.
+type RunBackupResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RunBackupResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RunBackupResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RunBackupResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RunBackupResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RunBackupResponseValidationError) ErrorName() string {
+	return "RunBackupResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RunBackupResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRunBackupResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RunBackupResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RunBackupResponseValidationError{}
+
+// Validate checks the field values on ListBackupsRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListBackupsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListBackupsRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListBackupsRequestMultiError, or nil if none found.
+func (m *ListBackupsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListBackupsRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := ListBackupsRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.PageSize != nil {
+		if m.GetPageSize() < 1 {
+			err := ListBackupsRequestValidationError{
+				field:  "PageSize",
+				reason: "value must be greater than or equal to 1",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if m.PageIndex != nil {
+		if m.GetPageIndex() < 0 {
+			err := ListBackupsRequestValidationError{
+				field:  "PageIndex",
+				reason: "value must be greater than or equal to 0",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if len(errors) > 0 {
+		return ListBackupsRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListBackupsRequestMultiError is an error wrapping multiple validation errors
+// returned by ListBackupsRequest.ValidateAll() if the designated constraints
+// aren't met.
+type ListBackupsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListBackupsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListBackupsRequestMultiError) AllErrors() []error { return m }
+
+// ListBackupsRequestValidationError is the validation error returned by
+// ListBackupsRequest.Validate if the designated constraints aren't met.
+type ListBackupsRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListBackupsRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListBackupsRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListBackupsRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListBackupsRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListBackupsRequestValidationError) ErrorName() string {
+	return "ListBackupsRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListBackupsRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListBackupsRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListBackupsRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListBackupsRequestValidationError{}
+
+// Validate checks the field values on ListBackupsResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListBackupsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListBackupsResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListBackupsResponseMultiError, or nil if none found.
+func (m *ListBackupsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListBackupsResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetBackups() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListBackupsResponseValidationError{
+						field:  fmt.Sprintf("Backups[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListBackupsResponseValidationError{
+						field:  fmt.Sprintf("Backups[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListBackupsResponseValidationError{
+					field:  fmt.Sprintf("Backups[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for TotalItems
+
+	// no validation rules for TotalPages
+
+	if len(errors) > 0 {
+		return ListBackupsResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListBackupsResponseMultiError is an error wrapping multiple validation
+// errors returned by ListBackupsResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ListBackupsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListBackupsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListBackupsResponseMultiError) AllErrors() []error { return m }
+
+// ListBackupsResponseValidationError is the validation error returned by
+// ListBackupsResponse.Validate if the designated constraints aren't met.
+type ListBackupsResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListBackupsResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListBackupsResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListBackupsResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListBackupsResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListBackupsResponseValidationError) ErrorName() string {
+	return "ListBackupsResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListBackupsResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListBackupsResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListBackupsResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListBackupsResponseValidationError{}
+
+// Validate checks the field values on DeleteBackupRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *DeleteBackupRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on DeleteBackupRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// DeleteBackupRequestMultiError, or nil if none found.
+func (m *DeleteBackupRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *DeleteBackupRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetBackupId()) < 1 {
+		err := DeleteBackupRequestValidationError{
+			field:  "BackupId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return DeleteBackupRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// DeleteBackupRequestMultiError is an error wrapping multiple validation
+// errors returned by DeleteBackupRequest.ValidateAll() if the designated
+// constraints aren't met.
+type DeleteBackupRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m DeleteBackupRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m DeleteBackupRequestMultiError) AllErrors() []error { return m }
+
+// DeleteBackupRequestValidationError is the validation error returned by
+// DeleteBackupRequest.Validate if the designated constraints aren't met.
+type DeleteBackupRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e DeleteBackupRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e DeleteBackupRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e DeleteBackupRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e DeleteBackupRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e DeleteBackupRequestValidationError) ErrorName() string {
+	return "DeleteBackupRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e DeleteBackupRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sDeleteBackupRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = DeleteBackupRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = DeleteBackupRequestValidationError{}
+
+// Validate checks the field values on DeleteBackupResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *DeleteBackupResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on DeleteBackupResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// DeleteBackupResponseMultiError, or nil if none found.
+func (m *DeleteBackupResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *DeleteBackupResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return DeleteBackupResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// DeleteBackupResponseMultiError is an error wrapping multiple validation
+// errors returned by DeleteBackupResponse.ValidateAll() if the designated
+// constraints aren't met.
+type DeleteBackupResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m DeleteBackupResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m DeleteBackupResponseMultiError) AllErrors() []error { return m }
+
+// DeleteBackupResponseValidationError is the validation error returned by
+// DeleteBackupResponse.Validate if the designated constraints aren't met.
+type DeleteBackupResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e DeleteBackupResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e DeleteBackupResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e DeleteBackupResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e DeleteBackupResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e DeleteBackupResponseValidationError) ErrorName() string {
+	return "DeleteBackupResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e DeleteBackupResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sDeleteBackupResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = DeleteBackupResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = DeleteBackupResponseValidationError{}
+
 // Validate checks the field values on ConfirmUninstallLivePlanRequest with the
 // rules defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -10874,6 +11860,8 @@ func (m *PbmRunningOp) validate(all bool) error {
 	// no validation rules for Type
 
 	// no validation rules for Status
+
+	// no validation rules for Name
 
 	if len(errors) > 0 {
 		return PbmRunningOpMultiError(errors)
@@ -17348,6 +18336,10 @@ func (m *Operation) validate(all bool) error {
 
 	if m.ErrorMemberHost != nil {
 		// no validation rules for ErrorMemberHost
+	}
+
+	if m.FailureReason != nil {
+		// no validation rules for FailureReason
 	}
 
 	if len(errors) > 0 {

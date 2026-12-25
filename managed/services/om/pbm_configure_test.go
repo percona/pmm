@@ -925,7 +925,7 @@ func TestPbmConfigureState(t *testing.T) {
 	logger, hook := logrustest.NewNullLogger()
 	state := func() *omv1.PbmConfigureState {
 		t.Helper()
-		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads)
+		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads, nil)
 		require.NoError(t, err)
 		return out
 	}
@@ -1089,7 +1089,7 @@ func TestPbmConfigureState(t *testing.T) {
 	})
 	closed := models.NewOmSettingsRegistry()
 	require.NoError(t, registerBackupSettings(closed, false))
-	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads)
+	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads, nil)
 	require.NoError(t, err)
 	assert.Equal(t, pbmConfigureCannotApply, got.State)
 	assert.Equal(t, backupTypedKeysClosed, got.Reason)
@@ -1209,14 +1209,14 @@ func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
 	q := closedOmDB(t).Querier
 	clusterID := uuid.NewString()
 
-	_, err := pbmTargetVersion(q, clusterID)
+	_, err := pbmTargetVersion(q, clusterID, pbmNotInstalledError(clusterID))
 	assertStatus(t, err, codes.Internal, "failed to read the backup agent's release: sql: database is closed")
 
 	_, err = pbmPathVarsOf(q, clusterID)
 	require.EqualError(t, err, "failed to read the names of cluster "+clusterID+": sql: database is closed")
 
 	_, err = pbmConfigureState(t.Context(), q, logrus.WithField("test", t.Name()), models.NewOmSettingsRegistry(), nil, clusterID,
-		pbmMemberReads{})
+		pbmMemberReads{}, nil)
 	require.EqualError(t, err, "failed to read the cluster's configure operation: sql: database is closed")
 
 	_, err = pbmConfigureReopenOnResume(q, &models.OmOperation{ID: clusterID, Kind: pbmConfigureKind})
@@ -1330,7 +1330,7 @@ func TestPbmConfigureFailsOnBrokenRecords(t *testing.T) {
 		_, err := db.Exec("UPDATE om_operations SET params = '{\"pbm_version\": 1}' WHERE cluster_id = $1 AND kind = $2",
 			f.clusterID, pbmInstallKind)
 		require.NoError(t, err)
-		_, err = pbmTargetVersion(db.Querier, f.clusterID)
+		_, err = pbmTargetVersion(db.Querier, f.clusterID, pbmNotInstalledError(f.clusterID))
 		assertStatus(t, err, codes.Internal,
 			"failed to read the backup agent's release: json: cannot unmarshal number into Go struct field pbmParams.pbm_version of type string")
 	})
@@ -1363,7 +1363,7 @@ func TestPbmConfigureAgentsRule(t *testing.T) {
 	params := pbmParams{PbmVersion: "2.17.0", Members: []pbmMember{
 		{MemberID: "m1", HostStep: true}, {MemberID: "m2", HostStep: false},
 	}}
-	rule := pbmConfigureAgentsRule(params)
+	rule := pbmAgentsRule(params)
 	facts := func(installed bool, unit, version string) map[string]map[string]any {
 		return map[string]map[string]any{"m1": {
 			factPbmHostInstalled: installed, factPbmHostUnitActive: unit, factPbmHostPackageVersion: version,

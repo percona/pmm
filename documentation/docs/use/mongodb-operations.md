@@ -239,6 +239,7 @@ To view fleet health:
 4. By default, clusters are grouped by environment. If you change **Group by**, the table keeps your choice for the browser session. For each cluster, check the following columns:
 
     - **Health**: the overall state of the cluster, for example **Healthy**.
+    - **Backup**: for a cluster that PMM manages, the state of its backup agents, its backups, and its backup settings. See [Back up managed MongoDB clusters](mongodb-operations-backup.md).
     - **Members**: how many members are up, out of all the members in the cluster.
     - **Max repl. lag**: the highest replication lag across members.
     - **Min oplog window**: the smallest oplog window across members.

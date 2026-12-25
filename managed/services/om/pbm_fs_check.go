@@ -184,7 +184,7 @@ func (e *pbmStepExecutor) runFsCheckStep(
 	stop, now := check.Restart, time.Now().UTC()
 	err := e.advanceFsCheck(ctx, idempotencyKey, epoch, params, check, stop, now)
 	if err != nil {
-		return "", nil, errors.Join(err, e.recordStepRef(stepID, ref))
+		return "", nil, errors.Join(err, e.recordStepRef(e.db.Querier, stepID, ref))
 	}
 	if !check.ended(stop) {
 		return pbmStepResult(StepResultTimedOut, ref)
@@ -257,7 +257,7 @@ func (e *pbmStepExecutor) startFsCheck(ctx context.Context, stepID string, param
 	}
 	check.LostSince = lostSince
 	ref.Check = check
-	return e.recordStepRef(stepID, *ref)
+	return e.recordStepRef(e.db.Querier, stepID, *ref)
 }
 
 // newFsCheck starts a check attempt with a fresh id and token, written from the member the apply would choose at its

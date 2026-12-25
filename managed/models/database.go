@@ -2002,6 +2002,43 @@ BEGIN
   RETURN NEW;
 END $$`,
 	},
+	{
+		`CREATE TABLE om_backups (
+  id UUID PRIMARY KEY,
+  cluster_id UUID NOT NULL REFERENCES om_clusters (id),
+  name TEXT NOT NULL CHECK (name ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'),
+  backup_type TEXT NOT NULL CHECK (backup_type IN ('logical', 'physical', 'incremental', 'external')),
+  origin TEXT NOT NULL CHECK (origin IN ('on_demand', 'found')),
+  operation_id UUID REFERENCES om_operations (id),
+  status TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed', 'cancelled', 'missing', 'deleted')),
+  pbm_status TEXT NOT NULL,
+  size_bytes BIGINT,
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ,
+  restore_to TIMESTAMPTZ,
+  pbm_version TEXT,
+  mongodb_version TEXT,
+  warnings JSONB NOT NULL,
+  first_seen_at TIMESTAMPTZ NOT NULL,
+  last_seen_at TIMESTAMPTZ,
+  missing_since TIMESTAMPTZ,
+  delete_operation_id UUID REFERENCES om_operations (id),
+  deleted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL
+)`,
+		`CREATE UNIQUE INDEX om_backups_cluster_name ON om_backups (cluster_id, name)`,
+		`CREATE INDEX om_backups_listed ON om_backups (cluster_id, started_at DESC) WHERE deleted_at IS NULL`,
+		`CREATE TABLE om_backup_manifests (
+  backup_id UUID PRIMARY KEY REFERENCES om_backups (id),
+  namespaces_source TEXT NOT NULL CHECK (namespaces_source IN ('archive', 'live')),
+  manifest JSONB NOT NULL,
+  namespace_count INTEGER NOT NULL,
+  index_count INTEGER NOT NULL,
+  truncated BOOLEAN NOT NULL,
+  captured_at TIMESTAMPTZ NOT NULL
+)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

@@ -241,8 +241,8 @@ func confirmOutcomeError(outcome StartOutcome) error {
 
 // operationToProto maps an operation row to its wire form; secret-bearing params and report are withheld.
 func operationToProto(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) *omv1.Operation {
-	errorDetail, errorMemberHost := pbmFailure(q, l, op)
-	return &omv1.Operation{
+	cause := pbmFailureOf(q, l, op)
+	operation := &omv1.Operation{
 		Id:                op.ID,
 		Kind:              op.Kind,
 		KindVersion:       op.KindVersion,
@@ -263,9 +263,13 @@ func operationToProto(q *reform.Querier, l *logrus.Entry, op *models.OmOperation
 		DeadlineAt:        optTimestamp(op.DeadlineAt),
 		ResidualHosts:     residualHostsToProto(op),
 		BootstrapRunId:    bootstrapRunIDToProto(q, op),
-		ErrorDetail:       errorDetail,
-		ErrorMemberHost:   errorMemberHost,
+		ErrorDetail:       cause.detail,
+		ErrorMemberHost:   cause.host,
 	}
+	if cause.reason != "" {
+		operation.FailureReason = &cause.reason
+	}
+	return operation
 }
 
 // bootstrapRunIDToProto returns the om_bootstrap run an install operation created, once its bootstrap

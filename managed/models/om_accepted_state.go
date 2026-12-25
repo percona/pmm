@@ -112,6 +112,15 @@ type AcceptedMember struct {
 type AcceptedBackup struct {
 	Owner  string                `json:"owner,omitempty"`
 	Config *AcceptedBackupConfig `json:"config,omitempty"`
+	Prefix *AcceptedBackupPrefix `json:"prefix,omitempty"`
+}
+
+// AcceptedBackupPrefix is the storage path a cluster's first backup fixed, which renames and template changes keep.
+type AcceptedBackupPrefix struct {
+	Value       string    `json:"value"`
+	FixedAt     time.Time `json:"fixed_at"`
+	OperationID string    `json:"operation_id"`
+	BackupName  string    `json:"backup_name"`
 }
 
 // AcceptedBackupConfig is a backup agent configuration PMM rendered, holding no key value and naming keys by secret id.

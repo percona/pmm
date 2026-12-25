@@ -42,6 +42,7 @@ import {
   useResumeOperation,
   useTriggerInstallPbm,
 } from '../operationHooks';
+import { useOperationActions } from '../operationActions';
 import {
   pbmByClusterId,
   unencryptedPbmMembers,
@@ -96,6 +97,7 @@ export const InstallPbmDialog = ({
   useRefreshPbmAfterOperation(operation);
   const resume = useResumeOperation();
   const abandon = useAbandonOperation();
+  const { act, refused } = useOperationActions(operation);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const [recheckBase, setRecheckBase] = useState<number | null>(null);
   const summaries = useClusterPbmSummaries();
@@ -137,25 +139,12 @@ export const InstallPbmDialog = ({
       return;
     }
     setRecheckBase(operation.version);
-    resume.mutate(
-      { operationId: operation.id, version: operation.version },
-      { onError: () => setRecheckBase(null) }
-    );
+    act('resume', resume, { onRefused: () => setRecheckBase(null) });
   };
 
-  const onResume = () => {
-    if (!operation) {
-      return;
-    }
-    resume.mutate({ operationId: operation.id, version: operation.version });
-  };
+  const onResume = () => act('resume', resume);
 
-  const onAbandon = () => {
-    if (!operation) {
-      return;
-    }
-    abandon.mutate({ operationId: operation.id, version: operation.version });
-  };
+  const onAbandon = () => act('abandon', abandon);
 
   const atRest = succeeded
     ? unencryptedPbmMembers(pbmByClusterId(summaries.data).get(clusterId))
@@ -212,11 +201,11 @@ export const InstallPbmDialog = ({
           </Alert>
         )}
 
-        {failed && (resume.isError || abandon.isError) && (
+        {refused && (
           <OmError
             placement="item"
-            title="Could not recover the install"
-            messages={(resume.error ?? abandon.error)?.message ?? ''}
+            title={`Could not ${refused.verb} the install`}
+            messages={refused.message}
           />
         )}
 

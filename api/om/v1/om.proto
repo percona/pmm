@@ -1147,6 +1147,103 @@ message ConfigurePbmResponse {
   string operation_id = 1;
 }
 
+// BackupStatus is what PMM knows of a backup.
+enum BackupStatus {
+  BACKUP_STATUS_UNSPECIFIED = 0;
+  BACKUP_STATUS_RUNNING = 1;
+  BACKUP_STATUS_DONE = 2;
+  BACKUP_STATUS_FAILED = 3;
+  BACKUP_STATUS_CANCELLED = 4;
+  BACKUP_STATUS_MISSING = 5;
+}
+
+// BackupOrigin says how PMM came to know a backup.
+enum BackupOrigin {
+  BACKUP_ORIGIN_UNSPECIFIED = 0;
+  BACKUP_ORIGIN_ON_DEMAND = 1;
+  BACKUP_ORIGIN_FOUND = 2;
+}
+
+// Backup is one backup of a managed cluster.
+message Backup {
+  // PMM's id of the backup.
+  string backup_id = 1;
+  // The managed cluster the backup is of.
+  string cluster_id = 2;
+  // The name Percona Backup for MongoDB gives it.
+  string name = 3;
+  // The kind of backup, such as "logical".
+  string type = 4;
+  // What PMM knows of the backup.
+  BackupStatus status = 5;
+  // How PMM came to know the backup.
+  BackupOrigin origin = 6;
+  // The operation that took the backup.
+  string operation_id = 7;
+  // The backup's size in the storage.
+  optional int64 size_bytes = 8;
+  // When the backup started.
+  optional google.protobuf.Timestamp started_at = 9;
+  // When the backup ended.
+  optional google.protobuf.Timestamp finished_at = 10;
+  // The time a restore of the backup brings the data back to.
+  optional google.protobuf.Timestamp restore_to = 11;
+  // The Percona Backup for MongoDB release that took the backup.
+  string pbm_version = 12;
+  // Codes of what to know before using the backup.
+  repeated string warnings = 13;
+  // When PMM last saw the backup in the storage.
+  optional google.protobuf.Timestamp last_seen_at = 14;
+  // Since when the storage has not listed the backup.
+  optional google.protobuf.Timestamp missing_since = 15;
+  // The open operation that deletes the backup.
+  string open_operation_id = 16;
+}
+
+// RunBackupRequest asks for a logical backup of a managed cluster.
+message RunBackupRequest {
+  // The managed replica-set cluster to back up.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// RunBackupResponse acknowledges a checking backup operation.
+message RunBackupResponse {
+  // The backup operation's id; poll GetOperation for its progress.
+  string operation_id = 1;
+}
+
+// ListBackupsRequest asks for the backups of a managed cluster.
+message ListBackupsRequest {
+  // The managed cluster whose backups to list.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // Maximum number of results per page.
+  optional int32 page_size = 2 [(validate.rules).int32.gte = 1];
+  // Index of the requested page, starts from 0.
+  optional int32 page_index = 3 [(validate.rules).int32.gte = 0];
+}
+
+// ListBackupsResponse returns the backups of a managed cluster.
+message ListBackupsResponse {
+  // The backups, newest first.
+  repeated Backup backups = 1;
+  // Total number of results.
+  int32 total_items = 2;
+  // Total number of pages.
+  int32 total_pages = 3;
+}
+
+// DeleteBackupRequest asks to delete a backup from the cluster's storage.
+message DeleteBackupRequest {
+  // PMM's id of the backup to delete.
+  string backup_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// DeleteBackupResponse acknowledges a checking delete operation.
+message DeleteBackupResponse {
+  // The delete operation's id; poll GetOperation for its progress.
+  string operation_id = 1;
+}
+
 // ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
 // the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
 message ConfirmUninstallLivePlanRequest {
@@ -1387,6 +1484,8 @@ message PbmRunningOp {
   string type = 1;
   // The operation's reported status.
   string status = 2;
+  // The backup the operation takes, restores or deletes.
+  string name = 3;
 }
 
 // PbmPitr is point-in-time recovery's state.
@@ -1954,6 +2053,8 @@ message Operation {
   optional string error_detail = 21;
   // The host of the member the failed step ran on.
   optional string error_member_host = 22;
+  // The code of why a failed backup-agent operation failed.
+  optional string failure_reason = 23;
 }
 
 // ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.
@@ -2643,6 +2744,36 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Configure Percona Backup for MongoDB"
       description: "Records a checking operation that, once confirmed, applies the cluster's backup settings to its backup agents, or returns the open one."
+    };
+  }
+
+  // RunBackup takes a logical backup of a managed cluster with Percona Backup for MongoDB.
+  rpc RunBackup(RunBackupRequest) returns (RunBackupResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:runBackup"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Back up a managed cluster"
+      description: "Records a checking operation that takes a logical backup of the cluster with its backup agents, or returns the open one."
+    };
+  }
+
+  // ListBackups returns the backups PMM knows of a managed cluster, newest first.
+  rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse) {
+    option (google.api.http) = {get: "/v1/om/clusters/{cluster_id}/backups"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List a cluster's backups"
+      description: "Returns the backups PMM took of the cluster and the ones it found in its storage, without the storage location."
+    };
+  }
+
+  // DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
+  rpc DeleteBackup(DeleteBackupRequest) returns (DeleteBackupResponse) {
+    option (google.api.http) = {delete: "/v1/om/backups/{backup_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a backup"
+      description: "Records a checking operation that deletes the backup from the storage for good, or returns the open one."
     };
   }
 }

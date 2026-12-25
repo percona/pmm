@@ -21,59 +21,70 @@ import { useRowDialog } from './RowDialogHost';
 import { ConfigurePbmDialog } from './ConfigurePbmDialog';
 import { InstallPbmDialog } from './InstallPbmDialog';
 import { UninstallPbmDialog } from './UninstallPbmDialog';
+import { DeleteBackupDialog } from './DeleteBackupDialog';
+import { RunBackupDialog } from './RunBackupDialog';
+import {
+  BACKUP_DELETE,
+  BACKUP_OWNER_OPERATIONS,
+  BACKUP_RUN,
+  PBM_CONFIGURE,
+  PBM_INSTALL,
+  PBM_KINDS,
+  backupRefusal,
+  openPbmOperation,
+  wayOutOf,
+} from '../backups';
 import { pbmConfigureAbandonOnly } from '../constants';
 import { isOperationBusy, useOmOperations } from '../operationHooks';
+import { useOmSettings } from '../settingsHooks';
 import type { OmOperation, OmPbmSummary } from '../types';
-
-const PBM_INSTALL = 'pbm.install';
-const PBM_UNINSTALL = 'pbm.uninstall';
-const PBM_CONFIGURE = 'pbm.configure';
-const PBM_KINDS = [PBM_INSTALL, PBM_UNINSTALL, PBM_CONFIGURE];
-const BACKUP_OWNER_OPERATIONS = 'operations';
-
-/** Statuses after which a backup-agent operation no longer answers its cluster's next trigger. */
-const CLOSED_STATUSES: readonly OmOperation['status'][] = [
-  'succeeded',
-  'cancelled',
-  'rolled_back',
-  'abandoned',
-  'external',
-];
 
 const BUSY_TITLE = 'This cluster already has an operation in progress.';
 
-type PbmAction = 'install' | 'uninstall' | 'configure';
+type PbmAction =
+  | 'install'
+  | 'uninstall'
+  | 'configure'
+  | 'backup'
+  | 'delete_backup';
 
 /** The action a cluster offers; reopen when it shows the open operation rather than starting one. */
-interface OfferedAction {
+export interface OfferedAction {
   action: PbmAction;
   label: string;
   reopen: boolean;
-  /** The open configure a reopen shows. */
+  /** The open configure, backup or delete a reopen shows. */
   operationId?: string;
 }
 
-/** The backup-agent actions a cluster offers: show the open one, to resume once it failed unless its reason rules that out, else install unless PMM's install succeeded, configure where its settings can be applied, and uninstall what PMM put there. */
+/** The backup-agent actions a cluster offers: show the open one, to resume once it failed unless its reason rules that out, else back up and install where PMM's install did or did not succeed, configure where its settings can be applied, and uninstall what PMM put there. */
 export const pbmActionsOf = (
   summary: OmPbmSummary,
   operations: OmOperation[]
 ): OfferedAction[] => {
-  const open = operations.find(
-    (op) =>
-      op.cluster_id === summary.cluster_id &&
-      PBM_KINDS.includes(op.kind) &&
-      !CLOSED_STATUSES.includes(op.status)
-  );
+  const open = openPbmOperation(operations, summary.cluster_id);
   if (open) {
     const abandonOnly =
-      summary.configure?.operation_id === open.id &&
-      pbmConfigureAbandonOnly(summary.configure.reason);
+      wayOutOf(open) !== 'resume' ||
+      (summary.configure?.operation_id === open.id &&
+        pbmConfigureAbandonOnly(summary.configure.reason));
     const verb = open.status === 'failed' && !abandonOnly ? 'Resume' : 'Show';
     if (open.kind === PBM_CONFIGURE) {
       return [
         {
           action: 'configure',
           label: `${verb} PBM configuration`,
+          reopen: true,
+          operationId: open.id,
+        },
+      ];
+    }
+    if (open.kind === BACKUP_RUN || open.kind === BACKUP_DELETE) {
+      const running = open.kind === BACKUP_RUN;
+      return [
+        {
+          action: running ? 'backup' : 'delete_backup',
+          label: `${verb} ${running ? 'backup' : 'backup delete'}`,
           reopen: true,
           operationId: open.id,
         },
@@ -86,6 +97,9 @@ export const pbmActionsOf = (
     ];
   }
   const offered: OfferedAction[] = [];
+  if (summary.backup_owner === BACKUP_OWNER_OPERATIONS) {
+    offered.push({ action: 'backup', label: 'Back up now', reopen: false });
+  }
   if (
     summary.backup_owner !== BACKUP_OWNER_OPERATIONS &&
     (summary.installed_by_operations || summary.state === 'not_installed')
@@ -113,7 +127,8 @@ export const pbmActionsOf = (
   return offered;
 };
 
-const PbmActionDialog = ({
+/** The dialog an offered action opens. */
+export const PbmActionDialog = ({
   item,
   clusterId,
   clusterName,
@@ -144,6 +159,26 @@ const PbmActionDialog = ({
       />
     );
   }
+  if (item.action === 'backup') {
+    return (
+      <RunBackupDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
+        operationId={item.operationId}
+        onClose={onClose}
+      />
+    );
+  }
+  if (item.action === 'delete_backup') {
+    return (
+      <DeleteBackupDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
+        operationId={item.operationId}
+        onClose={onClose}
+      />
+    );
+  }
   return (
     <UninstallPbmDialog
       clusterId={clusterId}
@@ -151,6 +186,49 @@ const PbmActionDialog = ({
       onClose={onClose}
     />
   );
+};
+
+/** A menu item with the reason it is disabled as its title. */
+const ActionItem = ({
+  label,
+  refusal,
+  onClick,
+  ...rest
+}: {
+  label: string;
+  refusal: string;
+  onClick: () => void;
+}) => (
+  <Tooltip {...rest} title={refusal}>
+    <Box component="span">
+      <MenuItem disabled={refusal !== ''} onClick={onClick}>
+        {label}
+      </MenuItem>
+    </Box>
+  </Tooltip>
+);
+
+/** Back up now, whose settings are read only once the menu that holds it is open. */
+const BackUpNowItem = ({
+  summary,
+  busy,
+  ...item
+}: {
+  summary: OmPbmSummary;
+  busy: boolean;
+  label: string;
+  onClick: () => void;
+}) => {
+  const settings = useOmSettings({ cluster_id: summary.cluster_id });
+  const refusal = settings.isPending
+    ? 'Reading the backup settings…'
+    : backupRefusal({
+        summary,
+        settings: settings.data,
+        operations: undefined,
+        clusterId: summary.cluster_id,
+      });
+  return <ActionItem {...item} refusal={busy ? BUSY_TITLE : refusal} />;
 };
 
 /** A managed cluster's backup-agent action behind an overflow menu, for an admin, opening its dialog in the row dialog host. */
@@ -184,28 +262,35 @@ export const PbmActions = ({
   return (
     <RowOverflowMenu label={`Backup actions for ${clusterName ?? 'cluster'}`}>
       {(close) =>
-        offered.map((item) => (
-          <Tooltip key={item.action} title={busy ? BUSY_TITLE : ''}>
-            <Box component="span">
-              <MenuItem
-                disabled={busy}
-                onClick={() => {
-                  dialog.open(
-                    <PbmActionDialog
-                      item={item}
-                      clusterId={summary.cluster_id}
-                      clusterName={clusterName}
-                      onClose={dialog.close}
-                    />
-                  );
-                  close();
-                }}
-              >
-                {item.label}
-              </MenuItem>
-            </Box>
-          </Tooltip>
-        ))
+        offered.map((item) => {
+          const onClick = () => {
+            dialog.open(
+              <PbmActionDialog
+                item={item}
+                clusterId={summary.cluster_id}
+                clusterName={clusterName}
+                onClose={dialog.close}
+              />
+            );
+            close();
+          };
+          return item.action === 'backup' && !item.reopen ? (
+            <BackUpNowItem
+              key={item.action}
+              summary={summary}
+              busy={busy}
+              label={item.label}
+              onClick={onClick}
+            />
+          ) : (
+            <ActionItem
+              key={item.action}
+              label={item.label}
+              refusal={busy ? BUSY_TITLE : ''}
+              onClick={onClick}
+            />
+          );
+        })
       }
     </RowOverflowMenu>
   );

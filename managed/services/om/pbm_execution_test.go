@@ -1512,6 +1512,12 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 			_, _ = w.Write([]byte(`{"status": "ok", "detail": null, "reason": null, "task_history_id": 12, "result": {"configured": false, ` +
 				`"agents": [{"node": "node-a:27018", "replica_set": "rs0", "version": "2.17.0", "heartbeat_age_s": 3, ` +
 				`"pbms_ok": true, "nodes_ok": true, "storage_ok": false}]}}`))
+		case "GET /api/apps/om_backup/host-steps/10":
+			_, _ = w.Write([]byte(`{"status": "ok", "detail": null, "reason": null, "task_history_id": 14, "result": {"kind": "pbm_status", ` +
+				`"configured": true, "storage_not_initialized": null, "agents": [{"node": "node-c:27018", "version": null, "role": "A", ` +
+				`"ok": false, "storage_error": false}], "running": {"type": "backup", "name": null}, "snapshots": [{"name": ` +
+				`"2026-12-09T13:47:28Z", "type": null, "status": "running", "pbm_status": "dumpDone", "size": null, "restore_to": null, ` +
+				`"pbm_version": null}]}}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -1555,6 +1561,13 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 	obs, err = client.observeHostStep(asService(t.Context()), "9")
 	require.NoError(t, err)
 	assert.Equal(t, &pbmHostStepResult{Members: []int{1, 12}}, obs.Result)
+
+	obs, err = client.observeHostStep(asService(t.Context()), "10")
+	require.NoError(t, err)
+	assert.Equal(t, &pbmHostStepResult{
+		Configured: true, Agents: []pbmAgent{{Node: "node-c:27018", Role: "A"}},
+		Kind: "pbm_status", Running: &backupRunning{Type: "backup"}, Snapshots: []backupSnapshot{{Name: "2026-12-09T13:47:28Z"}},
+	}, obs.Result)
 }
 
 func TestDbopsClientDecodesTheRunReason(t *testing.T) {
@@ -1579,7 +1592,8 @@ func TestDbopsClientDecodesTheRunReason(t *testing.T) {
 
 func TestPbmKindsRunOnTheBackupExecutor(t *testing.T) {
 	provider := installStepExecutorProvider{dbops: &dbopsClient{}, backup: &backupClient{}}
-	for _, kind := range []OperationKind{PbmInstallKind(), PbmUninstallKind()} {
+	kinds := []OperationKind{PbmInstallKind(), PbmUninstallKind(), PbmConfigureKind(models.NewOmSettingsRegistry()), BackupRunKind(), BackupDeleteKind()}
+	for _, kind := range kinds {
 		op := &models.OmOperation{Kind: kind.Kind}
 		executor, err := provider.Executor(op, kind)
 		require.NoError(t, err)
@@ -1600,13 +1614,13 @@ func TestPbmFailure(t *testing.T) {
 		t.Helper()
 		db, mock := mockDB(t)
 		query := mock.ExpectQuery(regexp.QuoteMeta(
-			"SELECT target_kind, target_id, result FROM om_operation_steps WHERE operation_id = $1 AND status = $2 "+
+			"SELECT target_kind, target_id, step, result FROM om_operation_steps WHERE operation_id = $1 AND status = $2 "+
 				"ORDER BY finished_at DESC NULLS LAST LIMIT 1")).
 			WithArgs("op-1", models.OmStepFailed)
 		return db, query
 	}
 	step := func(targetKind, targetID, result string) *sqlmock.Rows {
-		return sqlmock.NewRows([]string{"target_kind", "target_id", "result"}).AddRow(targetKind, targetID, []byte(result))
+		return sqlmock.NewRows([]string{"target_kind", "target_id", "step", "result"}).AddRow(targetKind, targetID, pbmInstallStep, []byte(result))
 	}
 
 	t.Run("names the member a failed host step ran on", func(t *testing.T) {
@@ -1656,7 +1670,7 @@ func TestPbmFailure(t *testing.T) {
 
 	t.Run("nothing when no step failed", func(t *testing.T) {
 		db, query := expectStep(t)
-		query.WillReturnRows(sqlmock.NewRows([]string{"target_kind", "target_id", "result"}))
+		query.WillReturnRows(sqlmock.NewRows([]string{"target_kind", "target_id", "step", "result"}))
 
 		failure, host := pbmFailure(db.Querier, l, failed(pbmInstallKind, "failed"))
 		assert.Nil(t, failure)
@@ -1769,4 +1783,10 @@ func TestPbmReasonDetail(t *testing.T) {
 			assert.Equal(t, tc.want, pbmReasonDetail(tc.ref, tc.kind, params))
 		})
 	}
+}
+
+// pbmFailure returns the text and the host of a failed operation's cause.
+func pbmFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) (*string, *string) {
+	cause := pbmFailureOf(q, l, op)
+	return cause.detail, cause.host
 }

@@ -29,6 +29,9 @@ const (
 	pbmConfigureKind = "pbm.configure"
 )
 
+// pbmKinds are the kinds that work through a cluster's Percona Backup for MongoDB, of which one is open at a time.
+var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind}
+
 // defaultPBMVersion is the Percona Backup for MongoDB release an install sets up when the caller names none.
 const defaultPBMVersion = "2.17.0"
 
@@ -104,6 +107,10 @@ type pbmParams struct {
 	Members            []pbmMember `json:"members"`
 	// Configure is a configure's change and configuration, which name the storage location.
 	Configure *pbmConfigureParams `json:"configure,omitempty"`
+	// Run is an on-demand backup's plan.
+	Run *backupRunParams `json:"run,omitempty"`
+	// Delete is the backup a delete removes.
+	Delete *backupDeleteParams `json:"delete,omitempty"`
 }
 
 // pbmParamsOf reads a backup-agent operation's params, returning an empty value when they are unset or malformed.
@@ -241,15 +248,15 @@ func pbmUninstallCheckSet(params pbmParams) CheckSet {
 	}
 }
 
-// pbmConfigureCheckSet blocks a configure when a target member's agent cannot become root, runs no backup agent PMM
-// installed at its release, or reports its storage key file or that file's directory too open.
+// pbmConfigureCheckSet blocks a configure or a backup operation when a target member's agent cannot become root, runs no
+// backup agent PMM installed at its release, or reports its storage key file or that file's directory too open.
 func pbmConfigureCheckSet(params pbmParams) CheckSet {
 	return CheckSet{
 		Facts: []CheckFact{
 			{Name: factAgentElevation, MaxAge: pbmFactMaxAge},
 			{Name: factPbmHostInstalled, MaxAge: pbmFactMaxAge},
 		},
-		Rules:    []BlockingRule{pbmElevationRule(params), pbmConfigureAgentsRule(params), pbmKeyFileRule(params)},
+		Rules:    []BlockingRule{pbmElevationRule(params), pbmAgentsRule(params), pbmKeyFileRule(params)},
 		Digested: []string{factPbmHostUnitActive, factPbmHostPackageVersion, factPbmHostStorageKeyFile},
 	}
 }
@@ -267,9 +274,9 @@ func pbmKeyFileRule(params pbmParams) BlockingRule {
 	}
 }
 
-// pbmConfigureAgentsRule blocks when a target member's backup agent is not installed and active, or runs another
-// release than the one PMM installed.
-func pbmConfigureAgentsRule(params pbmParams) BlockingRule {
+// pbmAgentsRule blocks when a target member's backup agent is not installed and active, or runs another release than
+// the one PMM installed.
+func pbmAgentsRule(params pbmParams) BlockingRule {
 	return func(ctx CheckContext) RuleResult {
 		for _, member := range params.Members {
 			if !member.HostStep {

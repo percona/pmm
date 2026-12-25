@@ -23,7 +23,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackupSettingsDialog } from '../src/components/BackupSettingsDialog';
 import { PBM_KEY } from '../src/pbmHooks';
@@ -242,7 +246,8 @@ let queryClient: QueryClient;
 
 const renderDialog = (
   backupOwner = 'operations',
-  configure?: OmPbmConfigureState
+  configure?: OmPbmConfigureState,
+  onClose = () => {}
 ) => {
   summaryOwner = backupOwner;
   summaryConfigure = configure;
@@ -254,7 +259,7 @@ const renderDialog = (
       <BackupSettingsDialog
         clusterId="c-alpha"
         clusterName="alpha"
-        onClose={() => {}}
+        onClose={onClose}
       />
     </QueryClientProvider>
   );
@@ -283,6 +288,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -1102,6 +1108,272 @@ describe('BackupSettingsDialog for an admin', () => {
     expect(screen.queryByText('Saved.')).toBeNull();
   });
 
+  it('shows the saved storage though the settings were read again after the switch', async () => {
+    fixture = { storage: OWN_S3 };
+    renderDialog();
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Back up this cluster' })
+    );
+    type('Bucket', 'moved');
+    const releaseStorage = holdRequests('PUT', '/settings/backupStorage');
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    await act(() => queryClient.invalidateQueries());
+
+    const releaseGet = holdRequests('GET');
+    releaseStorage();
+    await screen.findByText('Saved.');
+    expect(screen.getByLabelText('Bucket')).toHaveValue('moved');
+    expect(saveButton()).toBeDisabled();
+    releaseGet();
+  });
+
+  it('says the switch was saved when the storage was refused, and sends only the storage next', async () => {
+    refusal = {
+      status: 400,
+      message: 'storage refused',
+      path: '/settings/backupStorage',
+    };
+    renderDialog();
+    await screen.findByText('Storage: not set');
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Back up this cluster' })
+    );
+    type('Region', 'us-east-1');
+    type('Bucket', 'pmm-backups');
+    fireEvent.click(saveButton());
+    await screen.findByText('storage refused');
+    expect(
+      screen.getByText('The backup switch was saved.')
+    ).toBeInTheDocument();
+
+    refusal = null;
+    calls = [];
+    fireEvent.click(saveButton());
+    await screen.findByText('Saved.');
+    expect(puts().map((call) => call.url)).toEqual([
+      '/v1/om/settings/backupStorage',
+    ]);
+    expect(screen.queryByText('The backup switch was saved.')).toBeNull();
+  });
+
+  describe('while a Save of the switch and typed keys is on its way', () => {
+    const fillIn = async (withSwitch = true) => {
+      fixture = { keysListed: true };
+      const onClose = vi.fn();
+      const view = renderDialog('operations', undefined, onClose);
+      await screen.findByText('Storage: not set');
+      if (withSwitch) {
+        fireEvent.click(
+          screen.getByRole('switch', { name: 'Back up this cluster' })
+        );
+      }
+      type('Region', 'us-east-1');
+      type('Bucket', 'pmm-backups');
+      fireEvent.click(screen.getByLabelText('Keys typed into PMM'));
+      type('Access key ID', ACCESS_KEY);
+      type('Secret access key', SECRET_KEY);
+      return { ...view, onClose };
+    };
+    const save = async (heldPath: string) => {
+      const view = await fillIn();
+      const release = holdRequests('PUT', heldPath);
+      fireEvent.click(saveButton());
+      await waitFor(() => expect(puts().at(-1)?.url).toContain(heldPath));
+      return { ...view, release };
+    };
+    const cached = () =>
+      JSON.stringify(
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state)
+      );
+
+    it.each(['/settings', '/settings/backupStorage'])(
+      'ignores Escape and the backdrop until %s answers',
+      async (path) => {
+        const { onClose, release } = await save(path);
+        const leave = () => {
+          fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+          const container = document.querySelector('.MuiDialog-container');
+          if (!container) {
+            throw new Error('no dialog container');
+          }
+          fireEvent.mouseDown(container);
+          fireEvent.click(container);
+        };
+        await waitFor(() =>
+          expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+        );
+        leave();
+        expect(onClose).not.toHaveBeenCalled();
+
+        release();
+        await screen.findByText('Saved.');
+        leave();
+        expect(onClose).toHaveBeenCalledTimes(2);
+      }
+    );
+
+    it('sends no storage and keeps no keys when it is unmounted before the switch answers', async () => {
+      const { unmount, release } = await save('/settings');
+      unmount();
+      release();
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(puts().map((call) => call.url)).toEqual(['/v1/om/settings']);
+      expect(cached()).not.toContain(SECRET_KEY);
+    });
+
+    it('keeps no keys when it is unmounted before the storage answers', async () => {
+      const { unmount, release } = await save('/settings/backupStorage');
+      expect(cached()).toContain(SECRET_KEY);
+      unmount();
+      release();
+      await waitFor(() => expect(cached()).not.toContain(SECRET_KEY));
+    });
+
+    /** A server that never answers a PUT to `path`; `expire` runs out the write's time limit. */
+    const neverAnswer = (path: string) => {
+      const limit = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(limit.signal);
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        const answer = fakeFetch(url, init);
+        return init?.method === 'PUT' && url.endsWith(path)
+          ? new Promise((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () =>
+                reject(init.signal?.reason)
+              );
+            })
+          : answer;
+      });
+      return {
+        timeout,
+        expire: () =>
+          act(async () =>
+            limit.abort(new DOMException('timed out', 'TimeoutError'))
+          ),
+      };
+    };
+    const reads = () =>
+      calls.filter((call) => call.url.includes('/adminSettings')).length;
+    const closeButton = () => screen.getByRole('button', { name: 'Close' });
+
+    it('says the switch is not known to be saved once PMM does not answer, and sends no storage', async () => {
+      const { timeout, expire } = neverAnswer('/settings');
+      const { onClose, release } = await save('/settings');
+      // The write arrives; only its answer is lost.
+      release();
+      await waitFor(() => expect(closeButton()).toBeDisabled());
+      expect(timeout).toHaveBeenCalledWith(90_000);
+      const before = reads();
+      await expire();
+
+      await waitFor(() => expect(closeButton()).toBeEnabled());
+      const error = screen.getByTestId('om-error');
+      expect(error).toHaveTextContent(
+        /PMM did not answer.*It is not known whether the backup switch was saved/
+      );
+      expect(error).toHaveTextContent('The storage was not sent.');
+      expect(error).not.toHaveTextContent('Could not');
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('switch', { name: 'Back up this cluster' })
+        ).toBeChecked()
+      );
+      expect(puts().map((call) => call.url)).toEqual(['/v1/om/settings']);
+      expect(cached()).not.toContain(SECRET_KEY);
+      fireEvent.click(closeButton());
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('says the storage is not known to be saved once PMM does not answer, and keeps no keys once closed', async () => {
+      const { expire } = neverAnswer('/settings/backupStorage');
+      const { unmount } = await save('/settings/backupStorage');
+      await waitFor(() => expect(closeButton()).toBeDisabled());
+      const before = reads();
+      await expire();
+
+      await waitFor(() => expect(closeButton()).toBeEnabled());
+      expect(screen.getByTestId('om-error')).toHaveTextContent(
+        /PMM did not answer.*It is not known whether the storage was saved/
+      );
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+      unmount();
+      await waitFor(() => expect(cached()).not.toContain(SECRET_KEY));
+    });
+
+    it("takes the proxy's own timeout as no answer", async () => {
+      refusal = { status: 504, message: 'timeout', path: '/settings' };
+      const { release } = await save('/settings');
+      release();
+      expect(await screen.findByTestId('om-error')).toHaveTextContent(
+        'PMM did not answer'
+      );
+    });
+
+    it.each([
+      ['the switch and the storage', true],
+      ['the storage alone', false],
+    ])(
+      'fails at once offline for %s, and sends nothing once the network returns',
+      async (_what, withSwitch) => {
+        const { unmount } = await fillIn(withSwitch);
+        vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+          onlineManager.isOnline()
+            ? fakeFetch(url, init)
+            : Promise.reject(new TypeError('Failed to fetch'))
+        );
+        onlineManager.setOnline(false);
+        try {
+          fireEvent.click(saveButton());
+          expect(await screen.findByText('Failed to fetch')).toBeVisible();
+          await waitFor(() => expect(closeButton()).toBeEnabled());
+          unmount();
+        } finally {
+          onlineManager.setOnline(true);
+        }
+        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+        expect(puts()).toEqual([]);
+        expect(cached()).not.toContain(SECRET_KEY);
+      }
+    );
+  });
+
+  it('keeps the form when the settings cannot be read again during a Save', async () => {
+    renderDialog();
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Back up this cluster' })
+    );
+    type('Region', 'us-east-1');
+    type('Bucket', 'pmm-backups');
+    const release = holdRequests('PUT', '/settings');
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    serve = ({ method, url }) =>
+      method === 'GET' && url.includes('/adminSettings')
+        ? json({ message: 'reads are down' }, 500)
+        : null;
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getQueryCache()
+          .findAll({ queryKey: [ADMIN_SETTINGS_KEY] })
+          .map((query) => query.state.status)
+      ).toEqual(['error'])
+    );
+    expect(screen.getByLabelText('Bucket')).toHaveValue('pmm-backups');
+
+    release();
+    await screen.findByText('Saved.');
+    expect(puts()).toHaveLength(2);
+  });
+
   it('leaves the storage alone where PBM was not installed by Operations', async () => {
     fixture = {
       storage: { value: S3_STORAGE, source: 'OM_SETTING_SOURCE_GLOBAL' },
@@ -1309,6 +1581,44 @@ describe('BackupSettingsDialog for an admin, with a configure', () => {
       await screen.findByText('PBM on alpha now uses this storage.')
     ).toBeInTheDocument();
     expect(screen.getByText('3 of 3 steps done.')).toBeInTheDocument();
+  });
+
+  it('sends no storage once the switch is refused, and says so', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure();
+    refusal = { status: 400, message: 'switch refused', path: '/settings' };
+    renderDialog();
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Back up this cluster' })
+    );
+    type('Bucket', 'moved');
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText('switch refused')).toBeInTheDocument();
+    expect(
+      screen.getByText('The storage was not saved either.')
+    ).toBeInTheDocument();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(puts().map((call) => call.url)).toEqual(['/v1/om/settings']);
+    expect(screen.getByLabelText('Bucket')).toHaveValue('moved');
+
+    refusal = null;
+    fireEvent.click(saveButton());
+    expect(
+      await screen.findByText('Configure PBM on alpha')
+    ).toBeInTheDocument();
+    expect(fixture.enabled?.value).toBe(true);
+  });
+
+  it('says nothing of the storage when only the switch was refused', async () => {
+    refusal = { status: 400, message: 'switch refused', path: '/settings' };
+    renderDialog();
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Back up this cluster' })
+    );
+    fireEvent.click(saveButton());
+    expect(await screen.findByText(/switch refused/)).toBeInTheDocument();
+    expect(screen.queryByText('The storage was not saved either.')).toBeNull();
   });
 
   it('opens the change for approval when a cluster storage reverts to the inherited one', async () => {

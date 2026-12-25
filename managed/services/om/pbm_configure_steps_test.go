@@ -267,6 +267,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		ref := decodeStepRef(t, recorded)
 		assert.Equal(t, 1, ref.MemberIndex, "the step names the member before om_backup is asked")
 		assert.Empty(t, ref.SubmissionID)
+		assert.True(t, ref.MayHaveReached)
 		assert.Equal(t, decodeStepRef(t, resultJSON).Targets, ref.Targets)
 		assert.NotContains(t, string(recorded), canarySecretAccessKey)
 	})
@@ -278,7 +279,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		require.NoError(t, db.Insert(&models.OmOperationStep{
 			ID: uuid.New().String(), OperationID: run.op.ID, TargetKind: plan.TargetKind, TargetID: plan.TargetID,
 			Phase: plan.Phase, Step: plan.Step, Attempt: 1, IdempotencyKey: plan.idempotencyKey(run.op.ID, 1),
-			Status: models.OmStepFailed, Epoch: 3, Result: []byte(`{"targets":[1,0],"member_index":0,"dispatch":1}`),
+			Status: models.OmStepFailed, Epoch: 3, Result: []byte(`{"targets":[1,0],"member_index":0,"dispatch":1,"may_have_reached":true}`),
 		}))
 		key := plan.idempotencyKey(run.op.ID, 2)
 		require.NoError(t, db.Insert(&models.OmOperationStep{
@@ -883,4 +884,10 @@ func TestPbmConfigureResumeAfterStorageFailure(t *testing.T) {
 		pbmRefreshStep + "/1 failed " + pbmReasonStorageUnreachable,
 		pbmRefreshStep + "/2 succeeded ",
 	}, attempts, "the first apply keeps its record and the second records the re-apply")
+}
+
+func TestForgetUnsent(t *testing.T) {
+	executor := &pbmStepExecutor{db: closedOmDB(t), op: &models.OmOperation{ID: "op-1", Kind: pbmConfigureKind}}
+	err := executor.forgetUnsent("step-1", pbmStepRef{MayHaveReached: true}, pbmStepRef{}, &unsentError{err: errConnectionReset})
+	require.EqualError(t, err, "connection reset\npbm.configure op-1: failed to record the step reference: sql: database is closed")
 }

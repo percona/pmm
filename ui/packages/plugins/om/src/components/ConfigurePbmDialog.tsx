@@ -50,6 +50,7 @@ import {
   useResumeOperation,
   useTriggerConfigurePbm,
 } from '../operationHooks';
+import { useOperationActions } from '../operationActions';
 import {
   PBM_REASON_MEMBERS_UNREAD,
   pbmConfigureAbandonOnly,
@@ -316,6 +317,7 @@ export const ConfigurePbmDialog = ({
   const cancel = useCancelOperation();
   const resume = useResumeOperation();
   const abandon = useAbandonOperation();
+  const { act, refused } = useOperationActions(operation);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const [recheckBase, setRecheckBase] = useState<number | null>(null);
   // A refused approval may have moved the operation on: no approve or cancel until it and its plan are read again.
@@ -412,62 +414,38 @@ export const ConfigurePbmDialog = ({
     isOperationBusy(operation) &&
     !running;
 
-  const onCancelChange = () => {
-    if (!operation) {
-      return;
-    }
-    cancel.mutate(
-      { operationId: operation.id, version: operation.version },
-      { onSuccess: onCancelled }
-    );
-  };
+  const onCancelChange = () =>
+    act('cancel', cancel, {
+      onSuccess: onCancelled,
+      onRefused: () => void refetchOperation(),
+    });
 
-  const onConfirm = () => {
-    if (!operation) {
-      return;
-    }
-    confirm.mutate(
-      { operationId: operation.id, version: operation.version },
-      {
-        onSuccess: () => {
-          invalidateSettings();
-          queryClient.invalidateQueries({ queryKey: PBM_KEY });
-        },
-        // A refusal can mean the settings changed or the operation went back to checking.
-        onError: () => {
-          setRereading(true);
-          void Promise.allSettled([refetchOperation(), plan.refetch()]).then(
-            () => setRereading(false)
-          );
-        },
-      }
-    );
-  };
+  const onConfirm = () =>
+    act('confirm', confirm, {
+      onSuccess: () => {
+        invalidateSettings();
+        queryClient.invalidateQueries({ queryKey: PBM_KEY });
+      },
+      // A refusal can mean the settings changed or the operation went back to checking.
+      onRefused: () => {
+        setRereading(true);
+        void Promise.allSettled([refetchOperation(), plan.refetch()]).then(() =>
+          setRereading(false)
+        );
+      },
+    });
 
   const onRecheck = () => {
     if (!operation) {
       return;
     }
     setRecheckBase(operation.version);
-    resume.mutate(
-      { operationId: operation.id, version: operation.version },
-      { onError: () => setRecheckBase(null) }
-    );
+    act('resume', resume, { onRefused: () => setRecheckBase(null) });
   };
 
-  const onResume = () => {
-    if (!operation) {
-      return;
-    }
-    resume.mutate({ operationId: operation.id, version: operation.version });
-  };
+  const onResume = () => act('resume', resume);
 
-  const onAbandon = () => {
-    if (!operation) {
-      return;
-    }
-    abandon.mutate({ operationId: operation.id, version: operation.version });
-  };
+  const onAbandon = () => act('abandon', abandon);
 
   const busy =
     trigger.isPending ||
@@ -530,14 +508,6 @@ export const ConfigurePbmDialog = ({
             </Alert>
           )}
 
-          {failed && (resume.isError || abandon.isError) && (
-            <OmError
-              placement="item"
-              title="Could not recover the configure"
-              messages={(resume.error ?? abandon.error)?.message ?? ''}
-            />
-          )}
-
           {elevationBlocked && !rechecking && (
             <PbmElevationBlocked clusterId={clusterId} doing="configures" />
           )}
@@ -592,23 +562,21 @@ export const ConfigurePbmDialog = ({
             <ConfigurePlanReview plan={plan} name={name} />
           )}
           {/* A stale plan already says why the approval was refused. */}
-          {awaiting &&
-            confirm.isError &&
-            confirm.variables?.version === operation?.version &&
-            !plan.data?.stale && (
+          {refused &&
+            !(
+              refused.verb === 'confirm' &&
+              awaiting &&
+              plan.isSuccess &&
+              plan.data.stale
+            ) && (
               <OmError
                 placement="item"
-                title="Could not approve the change"
-                messages={confirm.error.message}
+                title={`Could not ${
+                  refused.verb === 'confirm' ? 'approve' : refused.verb
+                } the change`}
+                messages={refused.message}
               />
             )}
-          {cancel.isError && (
-            <OmError
-              placement="item"
-              title="Could not cancel the change"
-              messages={cancel.error.message}
-            />
-          )}
         </Stack>
       </DialogContent>
       <DialogActions>

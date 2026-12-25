@@ -639,6 +639,9 @@ type ConfirmUninstallLivePlanOKBodyOperation struct {
 
 	// The host of the member the failed step ran on.
 	ErrorMemberHost *string `json:"error_member_host,omitempty"`
+
+	// The code of why a failed backup-agent operation failed.
+	FailureReason *string `json:"failure_reason,omitempty"`
 }
 
 // Validate validates this confirm uninstall live plan OK body operation

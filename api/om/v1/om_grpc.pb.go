@@ -69,6 +69,9 @@ const (
 	OmService_InstallPbm_FullMethodName                    = "/om.v1.OmService/InstallPbm"
 	OmService_UninstallPbm_FullMethodName                  = "/om.v1.OmService/UninstallPbm"
 	OmService_ConfigurePbm_FullMethodName                  = "/om.v1.OmService/ConfigurePbm"
+	OmService_RunBackup_FullMethodName                     = "/om.v1.OmService/RunBackup"
+	OmService_ListBackups_FullMethodName                   = "/om.v1.OmService/ListBackups"
+	OmService_DeleteBackup_FullMethodName                  = "/om.v1.OmService/DeleteBackup"
 )
 
 // OmServiceClient is the client API for OmService service.
@@ -213,6 +216,12 @@ type OmServiceClient interface {
 	UninstallPbm(ctx context.Context, in *UninstallPbmRequest, opts ...grpc.CallOption) (*UninstallPbmResponse, error)
 	// ConfigurePbm applies a managed cluster's backup settings to the Percona Backup for MongoDB that PMM installed.
 	ConfigurePbm(ctx context.Context, in *ConfigurePbmRequest, opts ...grpc.CallOption) (*ConfigurePbmResponse, error)
+	// RunBackup takes a logical backup of a managed cluster with Percona Backup for MongoDB.
+	RunBackup(ctx context.Context, in *RunBackupRequest, opts ...grpc.CallOption) (*RunBackupResponse, error)
+	// ListBackups returns the backups PMM knows of a managed cluster, newest first.
+	ListBackups(ctx context.Context, in *ListBackupsRequest, opts ...grpc.CallOption) (*ListBackupsResponse, error)
+	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
+	DeleteBackup(ctx context.Context, in *DeleteBackupRequest, opts ...grpc.CallOption) (*DeleteBackupResponse, error)
 }
 
 type omServiceClient struct {
@@ -713,6 +722,36 @@ func (c *omServiceClient) ConfigurePbm(ctx context.Context, in *ConfigurePbmRequ
 	return out, nil
 }
 
+func (c *omServiceClient) RunBackup(ctx context.Context, in *RunBackupRequest, opts ...grpc.CallOption) (*RunBackupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunBackupResponse)
+	err := c.cc.Invoke(ctx, OmService_RunBackup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ListBackups(ctx context.Context, in *ListBackupsRequest, opts ...grpc.CallOption) (*ListBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBackupsResponse)
+	err := c.cc.Invoke(ctx, OmService_ListBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) DeleteBackup(ctx context.Context, in *DeleteBackupRequest, opts ...grpc.CallOption) (*DeleteBackupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteBackupResponse)
+	err := c.cc.Invoke(ctx, OmService_DeleteBackup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OmServiceServer is the server API for OmService service.
 // All implementations must embed UnimplementedOmServiceServer
 // for forward compatibility.
@@ -855,6 +894,12 @@ type OmServiceServer interface {
 	UninstallPbm(context.Context, *UninstallPbmRequest) (*UninstallPbmResponse, error)
 	// ConfigurePbm applies a managed cluster's backup settings to the Percona Backup for MongoDB that PMM installed.
 	ConfigurePbm(context.Context, *ConfigurePbmRequest) (*ConfigurePbmResponse, error)
+	// RunBackup takes a logical backup of a managed cluster with Percona Backup for MongoDB.
+	RunBackup(context.Context, *RunBackupRequest) (*RunBackupResponse, error)
+	// ListBackups returns the backups PMM knows of a managed cluster, newest first.
+	ListBackups(context.Context, *ListBackupsRequest) (*ListBackupsResponse, error)
+	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
+	DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }
 
@@ -1059,6 +1104,18 @@ func (UnimplementedOmServiceServer) UninstallPbm(context.Context, *UninstallPbmR
 
 func (UnimplementedOmServiceServer) ConfigurePbm(context.Context, *ConfigurePbmRequest) (*ConfigurePbmResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConfigurePbm not implemented")
+}
+
+func (UnimplementedOmServiceServer) RunBackup(context.Context, *RunBackupRequest) (*RunBackupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunBackup not implemented")
+}
+
+func (UnimplementedOmServiceServer) ListBackups(context.Context, *ListBackupsRequest) (*ListBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBackups not implemented")
+}
+
+func (UnimplementedOmServiceServer) DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteBackup not implemented")
 }
 func (UnimplementedOmServiceServer) mustEmbedUnimplementedOmServiceServer() {}
 func (UnimplementedOmServiceServer) testEmbeddedByValue()                   {}
@@ -1963,6 +2020,60 @@ func _OmService_ConfigurePbm_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_RunBackup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunBackupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).RunBackup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_RunBackup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).RunBackup(ctx, req.(*RunBackupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ListBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ListBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ListBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ListBackups(ctx, req.(*ListBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_DeleteBackup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteBackupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).DeleteBackup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_DeleteBackup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).DeleteBackup(ctx, req.(*DeleteBackupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OmService_ServiceDesc is the grpc.ServiceDesc for OmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2165,6 +2276,18 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfigurePbm",
 			Handler:    _OmService_ConfigurePbm_Handler,
+		},
+		{
+			MethodName: "RunBackup",
+			Handler:    _OmService_RunBackup_Handler,
+		},
+		{
+			MethodName: "ListBackups",
+			Handler:    _OmService_ListBackups_Handler,
+		},
+		{
+			MethodName: "DeleteBackup",
+			Handler:    _OmService_DeleteBackup_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

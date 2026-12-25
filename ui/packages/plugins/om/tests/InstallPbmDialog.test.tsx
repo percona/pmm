@@ -22,6 +22,7 @@ import { PBM_KEY } from '../src/pbmHooks';
 import type {
   OmGetOperationResponse,
   OmInventoryHost,
+  OmOperationStatus,
   OmOperationStep,
   OmPbmSummary,
 } from '../src/types';
@@ -169,20 +170,26 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 const onClose = vi.fn();
 
-const open = (reopen = false) =>
-  render(
-    <InstallPbmDialog
-      clusterId="cluster-1"
-      clusterName="rs-prod"
-      reopen={reopen}
-      onClose={onClose}
-    />
+/** Answers an action with a refusal, as the mutation does. */
+const refuseWith = (mutate: ReturnType<typeof vi.fn>, text: string) =>
+  mutate.mockImplementation((_action, options) =>
+    options?.onError?.(new Error(text))
   );
+
+const dialog = (reopen = false) => (
+  <InstallPbmDialog
+    clusterId="cluster-1"
+    clusterName="rs-prod"
+    reopen={reopen}
+    onClose={onClose}
+  />
+);
+const open = (reopen = false) => render(dialog(reopen));
 
 /** Open the dialog and start the install, with the operation reading as given. */
 const startWith = (
@@ -317,10 +324,13 @@ describe('InstallPbmDialog', () => {
     startWith({ status: 'failed', error_code: 'step_failed' });
     expect(screen.getByText(/did not finish/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Resume$/i }));
-    expect(resumeMutate).toHaveBeenCalledWith({
-      operationId: 'op-1',
-      version: 4,
-    });
+    expect(resumeMutate).toHaveBeenCalledWith(
+      {
+        operationId: 'op-1',
+        version: 4,
+      },
+      expect.anything()
+    );
   });
 
   it('names the member and the cause a failed step reported', () => {
@@ -360,10 +370,13 @@ describe('InstallPbmDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Abandon$/i }));
     expect(abandonMutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Confirm abandon/i }));
-    expect(abandonMutate).toHaveBeenCalledWith({
-      operationId: 'op-1',
-      version: 4,
-    });
+    expect(abandonMutate).toHaveBeenCalledWith(
+      {
+        operationId: 'op-1',
+        version: 4,
+      },
+      expect.anything()
+    );
   });
 
   it('shows why the install could not start', () => {
@@ -518,5 +531,36 @@ describe('InstallPbmDialog', () => {
     startWith({ status: 'running' });
     fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('keeps the latest refusal while the install runs, and drops it once that fails', () => {
+    refuseWith(resumeMutate, 'no resume now');
+    refuseWith(abandonMutate, 'the install changed');
+    const read = (status: OmOperationStatus, version: number) =>
+      useOmOperation.mockImplementation((id: string | null) => ({
+        data: id ? operation({ status, version }) : undefined,
+      }));
+    read('failed', 4);
+    const { rerender } = open();
+    const again = () => rerender(dialog());
+    fireEvent.click(screen.getByRole('button', { name: 'Install PBM' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not resume the install: no resume now'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm abandon' }));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not abandon the install: the install changed'
+    );
+
+    read('running', 5);
+    again();
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'the install changed'
+    );
+    read('failed', 6);
+    again();
+    expect(screen.queryByTestId('om-error')).toBeNull();
   });
 });

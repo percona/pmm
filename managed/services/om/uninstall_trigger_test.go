@@ -219,7 +219,7 @@ func TestRefusePbmWorkReadErrors(t *testing.T) {
 
 	t.Run("the backup lock read", func(t *testing.T) {
 		tx, mock := mockTx(t)
-		mock.ExpectQuery(regexp.QuoteMeta("FROM om_operations")).WillReturnRows(sqlmock.NewRows([]string{"id", "kind"}))
+		mock.ExpectQuery(regexp.QuoteMeta("FROM om_operations")).WillReturnRows(sqlmock.NewRows([]string{"id", "kind", "status"}))
 		failNextQuery(mock, "FROM om_locks")
 
 		err := refusePbmWork(tx, "c-1")

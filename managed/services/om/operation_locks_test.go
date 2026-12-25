@@ -33,7 +33,7 @@ import (
 func lockTestDB(t *testing.T) *reform.DB {
 	t.Helper()
 	t.Setenv(encryption.CustomEncryptionKeyPathEnvVar, filepath.Join(t.TempDir(), "encryption.key"))
-	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	sqlDB := testdb.OpenShared(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
 	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 }

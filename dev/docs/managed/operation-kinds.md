@@ -52,7 +52,7 @@ reg.Register(om.OperationKind{
 
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
 with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
-`pbm.install`, `pbm.uninstall`, `pbm.configure`.
+`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -106,7 +106,7 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
 The first real check set, install readiness, is E0-S1.
 
 A kind may record its operation with `rescan_requested_at` set, as the backup-agent kinds
-(`pbm.install`, `pbm.uninstall`, `pbm.configure`) do: the driver then judges the check
+(`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`) do: the driver then judges the check
 only on a reading collected after that time, so a new operation never passes or fails on
 facts an earlier check read, and each fact's `MaxAge` at Confirm counts from that reading.
 A repeated trigger that returns the open operation leaves it as it stands, with no new
@@ -156,7 +156,7 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `import` | preallocated **member** rows (the sealed plan carries the cluster and member UUIDs) |
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
-| `pbm.install` / `pbm.uninstall` / `pbm.configure` | the cluster's **`pbm_op`** resource only: they change the backup agent, not MongoDB |
+| `pbm.install` / `pbm.uninstall` / `pbm.configure` / `backup.run` / `backup.delete` | the cluster's **`pbm_op`** resource only: they work through the backup agent and do not change MongoDB |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
 `rolled_back`, `abandoned`, and on `failed` **when the kind does not resume**. A resumable
@@ -400,13 +400,196 @@ document with keys named by secret id, its version and its observable digest. Th
   |-------|---------|
   | `checking` | `members_unread`: members with no check reading since the check began, resumed or returned to `checking`, within 5 min, once a check scan begun since has ended; with none read for 2 min, those members whether or not a scan ended |
   | `applied` | `members_unread`: members the configure could not read and no scan has read since |
-  | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable` |
+  | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable`, `storage_path_shared` |
   | `failed`, readiness check | `agent_cannot_elevate`, `agent_sudo_limited`, `agent_no_new_privileges`, `pbm_agent_missing`, `pbm_version_mismatch`, `pbm_key_file_too_open` |
   | `failed`, `pbm_verify` | `agents_not_ready`, `agent_stale`, `agent_unconnected`, `agent_version`, `agents_missing`, `storage_members_unchecked`, `storage_agent_unmatched`, `no_connection`, `no_tmpfs`, `no_mongosh`, `agents_unread`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
-  | `failed`, `pbm_config_apply` | `pbm_busy`, `config_refused`, `masked_value`, `resync_refused`, `resync_unknown`, `settings_changed`, `typed_keys_closed`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+  | `failed`, `pbm_config_apply` | `pbm_busy`, `config_refused`, `masked_value`, `resync_refused`, `resync_unknown`, `settings_changed`, `storage_path_shared`, `typed_keys_closed`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `pbm_fs_check` | `agent_not_running`, `agent_context_unsupported`, `storage_dir_missing`, `storage_dir_not_writable`, `storage_marker_exists`, `storage_not_shared`, `storage_not_readable`, `storage_owner_mismatch`, `storage_check_timed_out`, `storage_check_failed`, `storage_check_mixed`, `storage_members_unchecked`, `storage_directory_not_sealed`, `no_tmpfs`, `privilege`, `target_unavailable`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `state_not_refreshed` |
   | `failed`, otherwise | `operation_timed_out`; `failed` or `blocked` when PMM has no text for the failed step's reason |
+
+### `backup.run`: a logical backup on demand
+
+`RunBackup` records a `backup.run`, one PBM operation per cluster being open at a time
+(`pbmKinds`). It needs no confirmation. The trigger refuses while the backup settings are not
+applied, and when a fresh cluster read shows PBM busy or its storage unusable.
+
+- **Steps**: `backup_preflight` reads `pbm status` and fails when PBM cannot take a backup now;
+  `backup_start` starts it; `backup_observe` reads it until PBM ends it, every 15 s for 2 min,
+  every minute to 30 min, then every 5 min; `backup_manifest` records its namespaces and
+  indexes. Each read goes through a secondary first and rotates over the members.
+- **The start is not idempotent.** The step stores that it sends before it does, and a send with no
+  answer is repeated under its key to the same member. One that never left PMM is no send. An
+  outcome that does not prove that PBM started nothing makes the start *lost*, and so does any
+  failure of a start sent more than once. A lost start is never sent under another key; the step
+  looks for its backup in `pbm status`:
+  - When PBM gave a name, only the backup of that name counts.
+  - Otherwise the step adopts the one full logical backup whose name, its start time, falls within
+    the time the host ran the command, as PMM Extensions reports it. Without that time, when it is
+    longer than PMM waited for the start plus 2 min, or when the backup may hold some namespaces
+    only, it adopts nothing and fails with `start_ambiguous`, naming up to five candidates; the way
+    out is to abandon it.
+  - A backup that the preflight listed, that another operation took, that PMM deleted or that it
+    knew before the send never counts. The same holds for the name a start reports, which must
+    also be of the time the host ran it, or within 2 min of the send when that is unknown.
+  - None within 4 min fails with the reason the start itself ended with, or `backup_not_started`.
+  - A resume of a lost start looks once more before it starts a new backup.
+- **The watch** outlasts reads that fail: it fails on them after five in a row over 10 min, and is
+  blocked only once every member is. `pbm describe-backup` never shows that the agent running the
+  backup died, so once the backup is 2 min old each read is followed by a `pbm status`; three of
+  those in a row over at least 5 min that show the backup stalled fail with `backup_stalled` and
+  mark the record `failed`, so it can be deleted.
+- **A dead backup holds up nothing.** PBM goes on naming it as running; the trigger, the preflight
+  and the check before a delete do not take it for a busy PBM, and `PbmSummary.running` leaves it out.
+- **Records**: the start writes the backup to `om_backups`, claiming the record a scan made
+  first, and fixes the storage path in the accepted state (`backup.prefix`) in one transaction.
+  Each read updates the record; sizes and the last write only once the backup is done.
+- **Deadline** 6 h, for a backup that PBM reports as running all that time. PBM goes on with a
+  backup PMM stops watching: a resume watches it again, an abandon releases `pbm_op` and keeps the
+  record. A running backup cannot be cancelled.
+
+| Failed in | Reasons |
+|-----------|---------|
+| readiness check | those of `pbm.configure` |
+| `backup_preflight` | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready` |
+| `backup_start` | `storage_path_shared`, `pbm_busy`, `backup_refused`, `not_configured`, `backup_not_started`, `start_ambiguous` |
+| `backup_observe` | `backup_failed`, `backup_cancelled`, `backup_stalled`, `backup_missing`, `not_configured` |
+| `backup_manifest` | `manifest_unreadable`, `namespaces_missing`, `backup_missing`, `not_configured` |
+| any step | `pbm_unread`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+
+The operation returns the reason as `failure_reason`; `operation_timed_out` stands for the deadline.
+In the other steps a read fails its step only after five failed reads in a row, or on a reason that
+reading again does not change.
+
+### `backup.delete`: remove one backup
+
+`DeleteBackup` takes PMM's id of the backup and records a `backup.delete` that holds the record
+(`delete_operation_id`), so scans leave the record alone. It refuses:
+
+- a running, a missing and an incremental backup: PBM deletes an incremental backup together with
+  every backup that builds on it;
+- a backup that no scan has listed since PMM last changed PBM's configuration, as PBM may now work
+  on another storage; the next scan settles it;
+- a backup PMM did not take while the storage path overlaps another cluster's (see below), as PMM
+  cannot tell whose it is; the pbm CLI can delete it.
+
+The steps:
+
+- **`backup_delete_check`** reads `pbm status` and passes only a backup of a type that stands alone.
+  A backup shown as stalled passes once that has held as long as the watch asks for, since a slow
+  agent may still write to it. It fails with `backup_missing`, `backup_type_changed`, `pbm_busy` or `not_configured`. A resume
+  that sends the delete again checks again; a backup an earlier send may have removed passes.
+- **`backup_delete`** goes to one member of the cluster that owns the record, checked with the
+  record under the cluster's lock in the transaction that stores the send. It fails only when
+  nothing was deleted: PBM refused (`backup_running`, `pitr_base`, `delete_refused`,
+  `not_configured`), or no send got as far as PBM (`pbm_busy`, `backup_record_changed`,
+  `storage_path_shared`, a host that cannot run it). The second group fails the step only while
+  no earlier send of the attempt may have reached PBM. A send repeated under its own key gets the
+  host step of the lost one, whose outcome then covers both; `send_lost` stores a loss under an
+  earlier key, for a member that was then not connected. A send that never left PMM, or that PMM
+  refused itself, counts for nothing. A step no member can take blocks all the same and sends the
+  delete again on Resume. Any other end passes to the next step. When the check found the backup
+  gone after an earlier attempt's send, the step passes without a send.
+- **`backup_delete_verify`** reads `pbm status` until PBM no longer lists the backup and runs no
+  delete, as one delete by hand removes several backups. After 10 min it fails with
+  `delete_not_done`, or, when only the wait for a delete is over, with `delete_still_running`; a
+  resume checks the backup and sends the delete again only if PBM still lists it. PBM also reports a
+  delete whose agent died, for which a resume does not help: an abandon ends the operation, and the
+  next scan then shows the backup as missing. The step reads only
+  through members that are still the cluster's and fails with `backup_record_changed` when none is
+  left, which does not say whether the backup is gone: after an abandon, the next scan shows
+  whether PBM still lists it.
+- `OnSucceeded` marks the record deleted; `OnTerminal` frees it.
+
+### One storage path per cluster
+
+PBM treats every backup at its storage path as its cluster's, so two clusters must not share one
+(`backup_location.go`). A configure, at its trigger, its confirmation and its apply, and a backup
+before its start refuse with `storage_path_shared` a path that equals, contains or lies inside
+another cluster's. An advisory lock serializes the checks. Two S3 addresses can lead to one store, so
+buckets are compared by name alone.
+
+- **Another cluster's paths** are all it ever had applied and those of its configures that are open or
+  may have reached PBM, as backups made there, by PMM or by hand, stay. Clusters that are removed or
+  released count. A path applied by mistake therefore stays reserved for that cluster for good. The
+  apply step stores `may_have_reached` before it sends. A send that PMM Extensions refused, or that
+  never left PMM, does not count; one whose answer was lost does (`send_lost`), a timeout included,
+  whatever later sends, the step or the operation end with. Only `may_have_reached` keeps the apply
+  on its member, and a target that is not connected clears it, so that another member can take the
+  apply.
+- **The cluster's own path** is the current one and those of configures since that are open or may have
+  reached PBM. Of two clusters that already share a path, the one that moves away can work again;
+  the other stays refused until its own path changes too, as the first one's backups are still there.
+- **Not seen**: a directory reached through a symlink or two mounts, one store under two bucket names,
+  and the storage of a PBM that PMM did not configure.
+- `PbmSummary` gives a text that names no other cluster, as viewers read it.
+
+### Backup records and scans
+
+The scan scheduler's leader brings `om_backups` in line with each new cluster read
+(`backup_reconcile.go`): it inserts the backups PMM does not know as `found`, updates the others,
+and marks `missing` those a complete read no longer lists. A read is complete when it is not cut
+and PBM is not reading its storage anew; one no newer than the record was last seen, or than two
+minutes after PMM learned of the backup, marks nothing.
+
+- A record a delete holds is left alone, and the backup an open `backup.run` watches only gets its
+  `last_seen_at`; once that operation has failed, scans update the record.
+- A scan never moves a `done` record to `failed`: PBM shows a finished backup in error when it no
+  longer fits the cluster. `pbm_status` keeps PBM's own word.
+- A name that is no time between 2015 and a day from now is skipped, and a size, time or version no
+  backup can have is left out until a read gives a usable one.
+- A deleted record that a complete read made over 2 min after the delete still lists is shown again.
+- A backup PMM does not know is recorded only once its name is at most 5 min ahead of PMM's clock.
+- Found records are dropped once missing for 30 days, and beyond the newest 2000 of a cluster; one a
+  delete holds stays and does not count.
+
+| `status` | Meaning |
+|----------|---------|
+| `running` | PBM is taking the backup |
+| `done`, `failed`, `cancelled` | how it ended; `failed` with the warning `stalled` may not have ended |
+| `missing` | PBM no longer lists it |
+| `deleted` | PMM deleted it; `ListBackups` leaves it out |
+
+`origin` is `on_demand` for a backup an operation took and `found` for one a scan found.
+
+PBM shows a backup as stalled when it has not heard from its agent for over 30 s. That does not prove
+that the backup ended, so its record is `failed` with the warning `stalled`, and a reader must not
+call it failed. The next read that shows the backup otherwise, or no longer lists it, takes the
+warning off. `DeleteBackup` accepts such a record, and its check waits as described above.
+
+A backup whose manifest proves that it lacks a namespace gets `namespaces_missing`, which outlives the
+operation and the scans and is never taken off, as a finished backup cannot gain a namespace.
+Abandoning is the way out: a resume can pass only because the cluster has changed or the read
+compares nothing.
+
+The warnings PMM gives a record itself; the lists of `om_backup` cannot set them:
+
+| Warning | Meaning |
+|---------|---------|
+| `stalled` | PBM has lost sight of the backup's agent and may still be running the backup |
+| `start_adopted` | the start was not confirmed, and PMM took the backup from PBM's list |
+| `selective` | the backup holds some namespaces only |
+| `incompatible` | the backup is complete, but PBM says it does not fit the cluster as it is now |
+| `namespaces_missing` | the backup lacks a namespace that existed when it ended |
+
+A scan that overlaps a backup or a delete reports it as running until the next scan. `read_at` is when
+the scan began; it may read PBM minutes later. `PbmSummary` leaves out a running backup that PMM's
+record shows as ended, or deleted, as seen after `read_at`, since a backup never runs again. PBM names
+no backup for a running delete, so one is left out only when PMM deleted a backup after `read_at` that
+the same scan still listed: PBM drops a backup from its list before it ends the delete, and the scan
+reads the list after what runs. A delete stays while the list was not read or was cut, and so does an
+entry that PBM may still run: a stalled, missing or running record, a backup PBM did not name and any
+other operation. The backup's own preflight reads PBM again before anything starts.
+
+The warnings that come with a manifest:
+
+| Warning | Meaning |
+|---------|---------|
+| `ddl_during_backup` | a collection was dropped or renamed while the backup ran, so it may not restore |
+| `ddl_unknown` | the oplog was not read back to the backup's start, so a drop or a rename may be unseen |
+| `namespaces_from_live_read` | the namespaces were read from the cluster, not from the backup |
+| `namespaces_truncated` | a member has too many namespaces to read, so some are not listed or have no type and indexes |
+| `manifest_truncated` | the namespaces were too many to record with their options and indexes |
 
 ### Contracts the schema does not enforce
 
@@ -455,8 +638,8 @@ the same idempotency key** and reuses that attempt's pending secret; it never op
   the lease held `FOR SHARE`, covers a leader change during a resume or between a resume and
   its first dispatch. The epoch only rises, and only while the step is in flight;
   a driver holding an older epoch than a step's does not re-probe it. This touches every kind
-  that re-sends a step under its stored epoch: `uninstall`, `pbm.install`, `pbm.uninstall` and
-  `pbm.configure`.
+  that re-sends a step under its stored epoch: `uninstall`, `pbm.install`, `pbm.uninstall`,
+  `pbm.configure`, `backup.run` and `backup.delete`.
 
 Leadership itself is the existing HA leader check (the `Runner`'s `WithLeader` gate); the
 lease row is only the fencing epoch the winner advances.

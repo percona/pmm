@@ -46,6 +46,17 @@ export const PBM_STEP_ROWS: Record<string, StepMatrixRow[]> = {
     { step: 'pbm_config_apply', perMember: false },
     { step: 'refresh_backup_state', perMember: false },
   ],
+  'backup.run': [
+    { step: 'backup_preflight', perMember: false },
+    { step: 'backup_start', perMember: false },
+    { step: 'backup_observe', perMember: false },
+    { step: 'backup_manifest', perMember: false },
+  ],
+  'backup.delete': [
+    { step: 'backup_delete_check', perMember: false },
+    { step: 'backup_delete', perMember: false },
+    { step: 'backup_delete_verify', perMember: false },
+  ],
 };
 
 /** Steps only some plans run, a filesystem configure's shared-directory check: the operation says which once it runs one. */

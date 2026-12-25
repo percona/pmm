@@ -21,6 +21,7 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
@@ -234,12 +235,13 @@ func refuseLockedCluster(tx *reform.TX, clusterID string) error {
 // refusePbmWork refuses while a backup-agent operation is open on the cluster or another operation holds its backup lock.
 func refusePbmWork(tx *reform.TX, clusterID string) error {
 	var id, kind string
+	var opStatus models.OmOperationStatus
 	err := tx.QueryRow(
-		"SELECT id, kind FROM om_operations WHERE cluster_id = $1 AND kind IN ($2, $3, $4) "+
+		"SELECT id, kind, status FROM om_operations WHERE cluster_id = $1 AND kind = ANY($2) "+
 			"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') LIMIT 1",
-		clusterID, pbmInstallKind, pbmUninstallKind, pbmConfigureKind).Scan(&id, &kind)
+		clusterID, pq.Array(pbmKinds)).Scan(&id, &kind, &opStatus)
 	if err == nil {
-		return status.Errorf(codes.FailedPrecondition, "cluster %s is busy with %s operation %s", clusterID, kind, id)
+		return busyClusterError(clusterID, kind+" operation", id, opStatus)
 	}
 	if !errors.Is(err, reform.ErrNoRows) {
 		return status.Errorf(codes.Internal, "failed to check for an open backup-agent operation: %s", err)

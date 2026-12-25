@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -69,9 +69,11 @@ import {
   pbmByClusterId,
   useClusterPbmSummaries,
 } from '../pbmHooks';
+import { BACKUP_OWNER_OPERATIONS } from '../backups';
 import {
   useOmAdminSettings,
   useOmSettings,
+  OmNoAnswerError,
   useUpdateBackupStorage,
   useUpdateSettings,
   type BackupStorageWrite,
@@ -82,7 +84,6 @@ import type {
   OmUpdateBackupStorageRequest,
 } from '../types';
 
-const BACKUP_OWNER_OPERATIONS = 'operations';
 const CLUSTER_SOURCE = 'OM_SETTING_SOURCE_CLUSTER';
 
 /** The icon that opens a managed cluster's backup settings in the row dialog host, for every role. */
@@ -135,6 +136,7 @@ export const BackupSettingsDialog = ({
   const read = isAdmin ? adminRead : viewerRead;
   const summaries = useClusterPbmSummaries();
   const summary = pbmByClusterId(summaries.data).get(clusterId);
+  const [saving, setSaving] = useState(false);
   // The configure shown in place of the settings; a null id starts one.
   const [configuring, setConfiguring] = useState<{
     operationId: string | null;
@@ -162,7 +164,7 @@ export const BackupSettingsDialog = ({
         </Stack>
       </DialogContent>
     );
-  } else if (read.isError) {
+  } else if (read.isLoadingError) {
     body = (
       <DialogContent dividers>
         <OmError
@@ -174,7 +176,12 @@ export const BackupSettingsDialog = ({
     );
   } else if (isAdmin) {
     return (
-      <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+      <Dialog
+        open
+        onClose={saving ? undefined : onClose}
+        maxWidth="sm"
+        fullWidth
+      >
         <DialogTitle>
           Backup settings for {clusterName ?? 'cluster'}
         </DialogTitle>
@@ -184,6 +191,7 @@ export const BackupSettingsDialog = ({
           backupOwner={summary?.backup_owner}
           configure={summary?.configure}
           canMutate={canMutate}
+          onSaving={setSaving}
           onConfigure={(operationId) => setConfiguring({ operationId })}
           onClose={onClose}
         />
@@ -298,6 +306,7 @@ const AdminBackupSettings = ({
   backupOwner,
   configure,
   canMutate,
+  onSaving,
   onConfigure,
   onClose,
 }: {
@@ -306,6 +315,8 @@ const AdminBackupSettings = ({
   backupOwner: string | undefined;
   configure: OmPbmConfigureState | null | undefined;
   canMutate: boolean;
+  /** Told whether a write is on its way, during which the dialog stays open. */
+  onSaving: (saving: boolean) => void;
   onConfigure: (operationId: string | null) => void;
   onClose: () => void;
 }) => {
@@ -336,7 +347,8 @@ const AdminBackupSettings = ({
   const [keys, setKeys] = useState<TypedKeys>(NO_KEYS);
   const [replacingKeys, setReplacingKeys] = useState(false);
   const [errors, setErrors] = useState<BackupFieldErrors>({});
-  const [saved, setSaved] = useState(false);
+  // What the last Save wrote; 'switch' while its storage is not written yet.
+  const [saved, setSaved] = useState<'all' | 'switch' | null>(null);
 
   const editable =
     canMutate && pbmByOperations && (ownStorage || !storageSet || overriding);
@@ -360,6 +372,17 @@ const AdminBackupSettings = ({
     (!keysHere || replacingKeys || keysForOtherStorage);
   const keyInputs = editable && needKeys;
   const busy = updateSettings.isPending || updateStorage.isPending;
+  useEffect(() => {
+    onSaving(busy);
+    return () => onSaving(false);
+  }, [busy, onSaving]);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // Keys typed for inputs that are gone would be hidden and dropped by the next Save.
   const [keyInputsBefore, setKeyInputsBefore] = useState(keyInputs);
   if (keyInputs !== keyInputsBefore) {
@@ -379,7 +402,7 @@ const AdminBackupSettings = ({
   );
 
   const changed = () => {
-    setSaved(false);
+    setSaved(null);
     setErrors({});
     if (updateStorage.isError) {
       updateStorage.reset();
@@ -389,11 +412,17 @@ const AdminBackupSettings = ({
     }
   };
 
-  const keepWritten = (written: OmSetting[]) =>
+  // A write answered after another one finds the settings read again since its Save.
+  const latestRead = useRef(read);
+  useEffect(() => {
+    latestRead.current = read;
+  }, [read]);
+  const keepWritten = (written: OmSetting[]) => {
+    const over = latestRead.current;
     setJustSaved((before) => ({
-      over: read,
+      over,
       written: [
-        ...(before?.over === read
+        ...(before?.over === over
           ? before.written.filter(
               (old) => !written.some((next) => next.key === old.key)
             )
@@ -401,6 +430,7 @@ const AdminBackupSettings = ({
         ...written,
       ],
     }));
+  };
 
   const afterStorageSaved = ({
     settings: written,
@@ -415,10 +445,10 @@ const AdminBackupSettings = ({
       return;
     }
     keepWritten(written);
-    setSaved(true);
+    setSaved('all');
   };
 
-  const onSave = () => {
+  const onSave = async () => {
     changed();
     let request: OmUpdateBackupStorageRequest | null = null;
     if (storageDirty) {
@@ -443,21 +473,29 @@ const AdminBackupSettings = ({
       };
     }
     if (toggleDirty) {
-      updateSettings.mutate(
-        {
+      let written: OmSetting[];
+      try {
+        written = await updateSettings.mutateAsync({
           cluster_id: clusterId,
           values: { [BACKUP_ENABLED_KEY]: enabledDraft },
-        },
-        {
-          onSuccess: (written) => {
-            keepWritten(
-              written.filter((setting) => setting.key === BACKUP_ENABLED_KEY)
-            );
-            setEnabledDraft(null);
-            setSaved(true);
-          },
+        });
+      } catch (error) {
+        // The switch may be saved, so it shows what is read again.
+        if (error instanceof OmNoAnswerError) {
+          setEnabledDraft(null);
         }
+        // The storage may open its configure in place of this dialog, which would hide the refusal shown here.
+        return;
+      }
+      // Nobody would be told of the storage's answer, and its mutation would keep the typed keys.
+      if (!mounted.current) {
+        return;
+      }
+      keepWritten(
+        written.filter((setting) => setting.key === BACKUP_ENABLED_KEY)
       );
+      setEnabledDraft(null);
+      setSaved(request ? 'switch' : 'all');
     }
     if (request) {
       updateStorage.mutate(request, { onSuccess: afterStorageSaved });
@@ -484,6 +522,8 @@ const AdminBackupSettings = ({
     setOverriding(true);
   };
 
+  const switchUnanswered = updateSettings.error instanceof OmNoAnswerError;
+  const storageUnanswered = updateStorage.error instanceof OmNoAnswerError;
   const serverMessage = updateStorage.error?.message ?? '';
   const namedField = serverMessage ? fieldOfServerError(serverMessage) : null;
   const serverField =
@@ -521,8 +561,22 @@ const AdminBackupSettings = ({
           {updateSettings.isError && (
             <OmError
               placement="item"
-              title="Could not change backup for this cluster"
-              messages={updateSettings.error.message}
+              title={
+                switchUnanswered
+                  ? updateSettings.error.message
+                  : 'Could not change backup for this cluster'
+              }
+              messages={
+                switchUnanswered
+                  ? [
+                      'It is not known whether the backup switch was saved. Check it below before you save again.',
+                      storageDirty ? 'The storage was not sent.' : '',
+                    ]
+                  : [
+                      updateSettings.error.message,
+                      storageDirty ? 'The storage was not saved either.' : '',
+                    ]
+              }
             />
           )}
           <Stack spacing={0.5}>
@@ -558,8 +612,14 @@ const AdminBackupSettings = ({
           {serverMessage && !serverField && (
             <OmError
               placement="item"
-              title="Could not save the storage"
-              messages={serverMessage}
+              title={
+                storageUnanswered ? serverMessage : 'Could not save the storage'
+              }
+              messages={
+                storageUnanswered
+                  ? 'It is not known whether the storage was saved. Close the backup settings and open them again to see what PMM has.'
+                  : serverMessage
+              }
               action={
                 refusingConfigure && canMutate ? (
                   <Button
@@ -572,6 +632,9 @@ const AdminBackupSettings = ({
                 ) : undefined
               }
             />
+          )}
+          {saved === 'switch' && updateStorage.isError && (
+            <Alert severity="success">The backup switch was saved.</Alert>
           )}
           {(editable || storageSet) && (
             <BackupStorageForm
@@ -595,7 +658,7 @@ const AdminBackupSettings = ({
               keysWillBeDeleted={keysWillBeDeleted}
             />
           )}
-          {saved &&
+          {saved === 'all' &&
             !busy &&
             !updateStorage.isError &&
             !updateSettings.isError && <Alert severity="success">Saved.</Alert>}
@@ -636,7 +699,7 @@ const AdminBackupSettings = ({
           <Button
             variant="contained"
             disabled={busy || (!storageDirty && !toggleDirty)}
-            onClick={onSave}
+            onClick={() => void onSave()}
             startIcon={
               busy ? <CircularProgress size={16} color="inherit" /> : undefined
             }

@@ -42,6 +42,10 @@ func (s *Service) ListClusterPbmSummaries(ctx context.Context, req *omv1.ListClu
 		}
 	}
 
+	locations, err := readBackupLocations(s.db.Querier)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	now := time.Now()
 	summaries := make([]*omv1.PbmSummary, 0, len(clusterIDs))
 	for _, clusterID := range clusterIDs {
@@ -51,9 +55,13 @@ func (s *Service) ListClusterPbmSummaries(ctx context.Context, req *omv1.ListClu
 			summaries = append(summaries, &omv1.PbmSummary{ClusterId: clusterID, State: pbmStateUnknown})
 			continue
 		}
-		summary.Configure, err = pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads)
+		summary.Configure, err = pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations)
 		if err != nil {
 			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read the backup configure state")
+		}
+		if summary.GetConfigure().GetReason() == pbmReasonLocationShared {
+			// The refusal names another cluster, which a viewer may not be meant to see.
+			summary.Configure.Detail = pbmReasonTexts[pbmReasonLocationShared]
 		}
 		summaries = append(summaries, summary)
 	}

@@ -17,6 +17,7 @@ package models_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -69,6 +70,19 @@ func TestAcceptedStateValid(t *testing.T) {
 		back, err := models.UnmarshalAcceptedState(doc)
 		require.NoError(t, err)
 		assert.Equal(t, validAcceptedState(), back)
+		assert.NotContains(t, string(doc), "prefix")
+	})
+
+	t.Run("round-trips a fixed backup prefix", func(t *testing.T) {
+		s := validAcceptedState()
+		s.Backup.Prefix = &models.AcceptedBackupPrefix{
+			Value: "p/c", FixedAt: time.Date(2026, 12, 9, 13, 47, 28, 0, time.UTC), OperationID: "op", BackupName: "2026-12-09T13:47:28Z",
+		}
+		doc, err := models.MarshalAcceptedState(s)
+		require.NoError(t, err)
+		back, err := models.UnmarshalAcceptedState(doc)
+		require.NoError(t, err)
+		assert.Equal(t, s, back)
 	})
 
 	t.Run("accepts a mongos carrying only process-level fields", func(t *testing.T) {

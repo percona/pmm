@@ -184,3 +184,23 @@ export function pluralize(
 ): string {
   return count === 1 ? singular : plural;
 }
+
+const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+
+/** A size in bytes, as the wire's int64 string or a number, to three digits: `1.46 GiB`; empty when there is none. */
+export function formatBytes(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') {
+    return '';
+  }
+  let size = Number(value);
+  if (!Number.isFinite(size) || size < 0) {
+    return '';
+  }
+  let unit = 0;
+  while (size >= 1024 && unit < BYTE_UNITS.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  const digits = unit === 0 || size >= 100 ? 0 : size >= 10 ? 1 : 2;
+  return `${size.toFixed(digits)} ${BYTE_UNITS[unit]}`;
+}

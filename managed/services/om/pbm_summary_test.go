@@ -16,6 +16,7 @@
 package om
 
 import (
+	"maps"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
@@ -42,7 +44,7 @@ func TestBuildPbmSummaryReadMapsTheClusterRead(t *testing.T) {
 		factPbmClusterAgents: []any{
 			map[string]any{"host": "host-a", "version": "2.17.0", "role": "primary", "ok": true},
 		},
-		factPbmClusterRunning:    map[string]any{"type": "backup", "status": "running"},
+		factPbmClusterRunning:    map[string]any{"type": "backup", "status": "running", "name": "2026-12-09T13:47:28Z"},
 		factPbmClusterPitr:       map[string]any{"conf": true, "run": false},
 		factPbmClusterLastBackup: map[string]any{"name": "2026-12-10T00:00:00Z", "type": "logical", "status": "done"},
 	}
@@ -65,6 +67,7 @@ func TestBuildPbmSummaryReadMapsTheClusterRead(t *testing.T) {
 	assert.Equal(t, "primary", summary.Agents[0].Role)
 	require.NotNil(t, summary.Running)
 	assert.Equal(t, "backup", summary.Running.Type)
+	assert.Equal(t, "2026-12-09T13:47:28Z", summary.Running.Name)
 	require.NotNil(t, summary.Pitr)
 	assert.True(t, summary.Pitr.Configured)
 	require.NotNil(t, summary.LastBackup)
@@ -91,6 +94,85 @@ func TestBuildPbmSummaryMarksAStaleRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, pbmStateRead, summary.State)
 	assert.True(t, summary.Stale, "a read older than pbmStaleAfter is stale")
+}
+
+func TestBuildPbmSummaryLeavesOutWhatEndedAfterTheRead(t *testing.T) {
+	readAt := time.Now().UTC().Add(-3 * time.Minute)
+	before, after := readAt.Add(-time.Second), readAt.Add(time.Second)
+	stalled := encodeJSON([]string{backupWarningStalled})
+	backup := map[string]any{"type": "backup", "name": testBackupName}
+	deleting := map[string]any{"type": "delete"}
+	listed := map[string]any{factPbmClusterSnapshots: []any{map[string]any{"name": "2026-12-10T13:47:28Z"}, map[string]any{"name": testBackupName}}}
+	unlisted := map[string]any{factPbmClusterSnapshots: []any{map[string]any{"name": "2026-12-10T13:47:28Z"}}}
+	cut := map[string]any{factPbmClusterSnapshots: listed[factPbmClusterSnapshots], factPbmClusterBackupsTruncated: true}
+	for name, tc := range map[string]struct {
+		running map[string]any
+		record  models.OmBackup
+		ended   bool
+		list    map[string]any
+	}{
+		"a backup seen done after the read":          {backup, models.OmBackup{Status: models.OmBackupDone, LastSeenAt: &after}, true, nil},
+		"a backup seen failed after the read":        {backup, models.OmBackup{Status: models.OmBackupFailed, LastSeenAt: &after}, true, nil},
+		"a backup seen cancelled after the read":     {backup, models.OmBackup{Status: models.OmBackupCancelled, LastSeenAt: &after}, true, nil},
+		"a backup deleted after the read":            {backup, models.OmBackup{Status: models.OmBackupDeleted, LastSeenAt: &before, DeletedAt: &after}, true, nil},
+		"a delete of a backup the scan still listed": {deleting, models.OmBackup{Status: models.OmBackupDeleted, DeletedAt: &after}, true, listed},
+		"a delete that began after PMM's ended while the scan ran": {
+			deleting, models.OmBackup{Status: models.OmBackupDeleted, DeletedAt: &after}, false, unlisted,
+		},
+		"a delete with a list that was not read":       {deleting, models.OmBackup{Status: models.OmBackupDeleted, DeletedAt: &after}, false, nil},
+		"a delete with a list that was cut":            {deleting, models.OmBackup{Status: models.OmBackupDeleted, DeletedAt: &after}, false, cut},
+		"a backup seen done before the read":           {backup, models.OmBackup{Status: models.OmBackupDone, LastSeenAt: &before}, false, nil},
+		"a backup last seen running":                   {backup, models.OmBackup{Status: models.OmBackupRunning, LastSeenAt: &after}, false, nil},
+		"a backup PBM did not list":                    {backup, models.OmBackup{Status: models.OmBackupMissing, LastSeenAt: &after}, false, nil},
+		"a stalled backup, which PBM may still finish": {backup, models.OmBackup{Status: models.OmBackupFailed, LastSeenAt: &after, Warnings: stalled}, false, nil},
+		"another backup than the one seen done": {
+			map[string]any{"type": "backup", "name": "2026-12-10T13:47:28Z"}, models.OmBackup{Status: models.OmBackupDone, LastSeenAt: &after}, false, nil,
+		},
+		"a backup PBM did not name": {map[string]any{"type": "backup"}, models.OmBackup{Status: models.OmBackupDone, LastSeenAt: &after}, false, nil},
+		"a restore of a backup seen done": {
+			map[string]any{"type": "restore", "name": testBackupName}, models.OmBackup{Status: models.OmBackupDone, LastSeenAt: &after}, false, nil,
+		},
+		"a delete that began after the last one ended": {
+			deleting, models.OmBackup{Status: models.OmBackupDeleted, DeletedAt: &before}, false, listed,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := lockTestDB(t)
+			clusterID := lockCluster(t, db.Querier)
+			tc.record.ID, tc.record.ClusterID, tc.record.Name = uuid.NewString(), clusterID, testBackupName
+			tc.record.BackupType, tc.record.Origin = backupTypeLogical, models.OmBackupFound
+			require.NoError(t, db.Insert(&tc.record))
+			facts := map[string]any{
+				factPbmClusterState: pbmStateRead, factPbmClusterReadAt: readAt.Format(time.RFC3339Nano), factPbmClusterRunning: tc.running,
+			}
+			maps.Copy(facts, tc.list)
+			reader := &fakeFactReader{facts: map[string]map[string]any{clusterID: facts}}
+			summary, _, err := buildPbmSummary(t.Context(), reader, db.Querier, clusterID, time.Now())
+			require.NoError(t, err)
+			assert.Equal(t, tc.ended, summary.Running == nil)
+		})
+	}
+
+	t.Run("counts no backup of another cluster", func(t *testing.T) {
+		db := lockTestDB(t)
+		clusterID := lockCluster(t, db.Querier)
+		require.NoError(t, db.Insert(&models.OmBackup{
+			ID: uuid.NewString(), ClusterID: newOtherCluster(t, db, "other", models.OmClusterManaged), Name: testBackupName,
+			BackupType: backupTypeLogical, Origin: models.OmBackupFound, Status: models.OmBackupDone, LastSeenAt: &after,
+		}))
+		ended, err := pbmRunningEnded(db.Querier, &omv1.PbmSummary{
+			ClusterId: clusterID, ReadAt: timestamppb.New(readAt), Running: &omv1.PbmRunningOp{Type: "backup", Name: testBackupName},
+		}, nil)
+		require.NoError(t, err)
+		assert.False(t, ended)
+	})
+
+	t.Run("fails when the records cannot be read", func(t *testing.T) {
+		_, err := pbmRunningEnded(closedOmDB(t).Querier, &omv1.PbmSummary{
+			ClusterId: "cluster-1", ReadAt: timestamppb.New(readAt), Running: &omv1.PbmRunningOp{Type: "backup", Name: testBackupName},
+		}, nil)
+		require.EqualError(t, err, "failed to read whether what PBM ran on cluster 'cluster-1' has ended: sql: database is closed")
+	})
 }
 
 func TestPbmReasonSafe(t *testing.T) {

@@ -1282,6 +1282,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0Running struct {
 
 	// The operation's reported status.
 	Status string `json:"status,omitempty"`
+
+	// The backup the operation takes, restores or deletes.
+	Name string `json:"name,omitempty"`
 }
 
 // Validate validates this list cluster pbm summaries OK body summaries items0 running
