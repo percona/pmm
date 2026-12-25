@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, TestInfo } from '@playwright/test';
 import Dashboard from '@pages/dashboards/dashboards.page';
 import UrlHelper from '@helpers/url.helper';
 import GrafanaHelper from '@helpers/grafana.helper';
@@ -88,6 +88,14 @@ import { operationsNodeLabels } from '@api/operations.api';
 
 const emptyTargetsNeeded = (nodes: string) =>
   `Needs ${nodes} labelled ${operationsNodeLabels.installTarget}=install in PMM`;
+
+// A failed test whose retry skips counts as passed, so only a first attempt may skip.
+export const skipUnless = (testInfo: TestInfo, met: boolean, reason: string) => {
+  if (testInfo.retry > 0) expect(met, reason).toBe(true);
+
+  testInfo.skip(!met, reason);
+};
+
 const pmmTest = base.extend<{
   accessControlHelper: AccessControlHelper;
   accessRolesPage: AccessRolesPage;
@@ -313,8 +321,9 @@ const pmmTest = base.extend<{
   operationsAutomationsPage: async ({ operationsStack, page }, use) =>
     await use(new OperationsAutomationsPage(page)),
   operationsFaultNodes: async ({ operationsStack }, use, testInfo) => {
-    testInfo.skip(
-      operationsStack.faultNodes.length === 0,
+    skipUnless(
+      testInfo,
+      operationsStack.faultNodes.length > 0,
       `Needs fault nodes, labelled ${operationsNodeLabels.fault} in PMM`,
     );
 
@@ -325,9 +334,10 @@ const pmmTest = base.extend<{
   operationsHelper: async ({ api, cliHelper, operationsApi, operationsInstallTargets }, use, testInfo) => {
     const helper = new OperationsHelper(api, cliHelper, operationsApi);
 
-    testInfo.skip(
-      (await helper.containers(operationsInstallTargets)).some(
-        (container) => cliHelper.execSilent(`docker inspect --type container ${container}`).code !== 0,
+    skipUnless(
+      testInfo,
+      (await helper.containers(operationsInstallTargets)).every(
+        (container) => cliHelper.execSilent(`docker inspect --type container ${container}`).code === 0,
       ),
       'Removes its installs with docker exec, so every install target must be a container on this host',
     );
@@ -347,8 +357,9 @@ const pmmTest = base.extend<{
       .filter((target) => target.empty && (!os || target.os === os))
       .slice(0, members);
 
-    testInfo.skip(
-      targets.length < members,
+    skipUnless(
+      testInfo,
+      targets.length === members,
       emptyTargetsNeeded(`${members} empty node(s)${os ? ` running ${os}` : ''}`),
     );
     await use(targets);
@@ -363,8 +374,9 @@ const pmmTest = base.extend<{
       3,
     );
 
-    testInfo.skip(
-      firstOfEachOs.length < 2 || targets.length < 3,
+    skipUnless(
+      testInfo,
+      firstOfEachOs.length >= 2 && targets.length >= 3,
       emptyTargetsNeeded('three empty nodes of two operating systems'),
     );
     await use(targets);
@@ -378,7 +390,7 @@ const pmmTest = base.extend<{
   operationsSpareTarget: async ({ operationsStack }, use, testInfo) => {
     const [target] = operationsStack.installTargets.filter(({ empty }) => empty).slice(-1);
 
-    testInfo.skip(!target, emptyTargetsNeeded('an empty node'));
+    skipUnless(testInfo, !!target, emptyTargetsNeeded('an empty node'));
     await use(target);
   },
   // Its own admin login: the page may be signed in as a Viewer, or not at all.
@@ -387,7 +399,7 @@ const pmmTest = base.extend<{
     const api = new Api(request);
     const { settings } = await api.settingsApi.getSettings();
 
-    testInfo.skip(settings.om_enabled !== true, 'Needs Operations for MongoDB on in PMM');
+    skipUnless(testInfo, settings.om_enabled === true, 'Needs Operations for MongoDB on in PMM');
 
     const login = await request.post('graph/login', {
       data: { password: process.env.ADMIN_PASSWORD || 'admin', user: 'admin' },

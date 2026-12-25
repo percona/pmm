@@ -1,12 +1,11 @@
-import pmmTest from '@fixtures/pmmTest';
+import pmmTest, { skipUnless } from '@fixtures/pmmTest';
 import { expect } from '@playwright/test';
 
 let operationsFound: boolean | undefined;
 
-pmmTest.beforeEach(async ({ api, grafanaHelper }) => {
+pmmTest.beforeEach(async ({ api, grafanaHelper }, testInfo) => {
   operationsFound = (await api.settingsApi.getSettings()).settings.om_enabled;
-  // eslint-disable-next-line playwright/no-skipped-test -- a PMM without Operations has nothing to switch back on.
-  pmmTest.skip(!operationsFound, 'Needs Operations for MongoDB on in PMM');
+  skipUnless(testInfo, operationsFound === true, 'Needs Operations for MongoDB on in PMM');
   await grafanaHelper.authorizeSession();
 });
 
