@@ -30,6 +30,8 @@ import type {
   ClusterMetrics,
   ClusterWorkload,
   MetricsStatus,
+  ShardedMetrics,
+  TopQuery,
 } from './ClusterDetails.types';
 import {
   cluster,
@@ -49,7 +51,11 @@ const {
   useClusterAlerts,
   useClusterRecommendations,
   useClusterTrends,
+  useClusterHistory,
   useOmInventoryServices,
+  useShardedMetrics,
+  useShardedWorkload,
+  useTopQuery,
 } = vi.hoisted(() => ({
   useOmInventoryServices: vi.fn(),
   useOmTopology: vi.fn(),
@@ -57,11 +63,20 @@ const {
   useClusterAlerts: vi.fn(),
   useClusterRecommendations: vi.fn(),
   useClusterTrends: vi.fn(),
+  useClusterHistory: vi.fn(),
+  useShardedMetrics: vi.fn(),
+  useShardedWorkload: vi.fn(),
+  useTopQuery: vi.fn(),
 }));
 
 vi.mock('../topologyHooks', () => ({ useOmTopology }));
 vi.mock('./useClusterMetrics', () => ({ useClusterMetrics }));
-vi.mock('./useClusterTrends', () => ({ useClusterTrends }));
+vi.mock('./useClusterTrends', () => ({ useClusterTrends, useClusterHistory }));
+vi.mock('./useShardedMetrics', () => ({
+  useShardedMetrics,
+  useShardedWorkload,
+  useTopQuery,
+}));
 vi.mock('./useClusterAttention', () => ({
   useClusterAlerts,
   useClusterRecommendations,
@@ -110,20 +125,133 @@ const withTrends = ({
   historyError?: Error | null;
   workloadError?: Error | null;
   workloadStatus?: MetricsStatus;
-} = {}) =>
+} = {}) => {
+  const historyState = {
+    data: history,
+    status: historyError ? 'unavailable' : 'ready',
+    error: historyError,
+    fetchedAt: Date.UTC(2026, 11, 14),
+  };
+  useClusterHistory.mockReturnValue(historyState);
   useClusterTrends.mockReturnValue({
-    history: {
-      data: history,
-      status: historyError ? 'unavailable' : 'ready',
-      error: historyError,
-      fetchedAt: Date.UTC(2026, 11, 14),
-    },
+    history: historyState,
     workload: {
       data: workload,
       status: workloadStatus,
       error: workloadError,
     },
   });
+};
+
+const withSharded = (
+  data: ShardedMetrics | undefined,
+  rest: { status?: MetricsStatus; error?: Error | null } = {}
+) =>
+  useShardedMetrics.mockReturnValue({
+    data,
+    status: 'ready',
+    error: null,
+    ...rest,
+  });
+
+const withTopQuery = (data: TopQuery | null) =>
+  useTopQuery.mockReturnValue({ data, isPending: false, error: null });
+
+const shardedReadings = (): ShardedMetrics => ({
+  shards: {
+    'rs-a': {
+      sizeBytes: 1.5 * 1024 ** 3,
+      writesPerSecond: 90,
+      readsPerSecond: 10,
+      majorityLagMs: 4,
+    },
+    'rs-b': {
+      sizeBytes: 4.5 * 1024 ** 3,
+      writesPerSecond: 10,
+      readsPerSecond: 30,
+      majorityLagMs: 120,
+    },
+  },
+  readLatencyMs: { 'shard-a-1-id': 2.5, 'mongos-1-id': 3 },
+  writeLatencyMs: { 'shard-b-1-id': 42, 'mongos-1-id': 80 },
+  routerPeaks: {
+    'mongos-2-id': { connections: 290, at: Date.UTC(2026, 11, 14, 10) },
+  },
+  migrationsCommitted: 17,
+  migrationsAborted: 1,
+  balancerEnabled: true,
+  flowControlLagged: false,
+});
+
+/** The sharded cluster with the shard-a member in this status. */
+const withShardMember = (status: OmServiceStatus) =>
+  loaded(
+    topology([
+      {
+        env_name: 'production',
+        clusters: [
+          shardedCluster({
+            id: 'sharded-id',
+            services: shardedCluster().services.map((member) =>
+              member.service_name === 'shard-a-1'
+                ? { ...member, status }
+                : member
+            ),
+          }),
+        ],
+      },
+    ])
+  );
+
+const sectionOf = (testId: string) => within(screen.getByTestId(testId));
+
+/** Shard balance's body rows, each led by its shard's link. */
+const shardRows = () =>
+  within(screen.getByTestId('om-shard-balance'))
+    .getAllByRole('row')
+    .filter((row) => within(row).queryByRole('link'));
+
+/** The sharded cluster with this many shards of one member each, named rs-01 onwards. */
+const withShards = (count: number) => {
+  const [routers, config] = [
+    shardedCluster().services.filter(
+      (member) => member.process_role === 'PROCESS_ROLE_MONGOS'
+    ),
+    shardedCluster().services.filter(
+      (member) => member.process_role === 'PROCESS_ROLE_CONFIGSVR'
+    ),
+  ];
+  const names = Array.from(
+    { length: count },
+    (_, index) => `rs-${String(index + 1).padStart(2, '0')}`
+  );
+  loaded(
+    topology([
+      {
+        env_name: 'production',
+        clusters: [
+          shardedCluster({
+            id: 'sharded-id',
+            services: [
+              ...routers,
+              ...config,
+              ...names.map((name) =>
+                service({
+                  service_id: `${name}-id`,
+                  service_name: name,
+                  endpoint: `${name}:27018`,
+                  replication_set: name,
+                  process_role: 'PROCESS_ROLE_SHARDSVR',
+                })
+              ),
+            ],
+          }),
+        ],
+      },
+    ])
+  );
+  return names;
+};
 
 const readings = (): ClusterMetrics => ({
   members: {
@@ -179,18 +307,26 @@ const estate = () =>
     },
   ]);
 
-const renderPage = (clusterId: string) =>
+const page = (
+  <>
+    <ClusterDetailsPage />
+    <LocationProbe />
+  </>
+);
+
+/** The cluster's page, or one of its replica sets' when one is named. */
+const renderPage = (clusterId: string, replicaSet?: string) =>
   render(
-    <MemoryRouter initialEntries={[`/operations/clusters/${clusterId}`]}>
+    <MemoryRouter
+      initialEntries={[
+        `/operations/clusters/${clusterId}${replicaSet ? `/shards/${replicaSet}` : ''}`,
+      ]}
+    >
       <Routes>
+        <Route path="/operations/clusters/:clusterId" element={page} />
         <Route
-          path="/operations/clusters/:clusterId"
-          element={
-            <>
-              <ClusterDetailsPage />
-              <LocationProbe />
-            </>
-          }
+          path="/operations/clusters/:clusterId/shards/:replicaSet"
+          element={page}
         />
         <Route path="*" element={<LocationProbe />} />
       </Routes>
@@ -208,6 +344,16 @@ describe('ClusterDetailsPage', () => {
     loaded(estate());
     withMetrics(readings());
     withTrends();
+    withSharded(undefined);
+    withTopQuery(null);
+    useShardedWorkload.mockReturnValue({
+      data: undefined,
+      status: 'ready',
+      error: null,
+      fetchedAt: Date.UTC(2026, 11, 14),
+      rangeMs: 6 * 3_600_000,
+      stepMs: 180_000,
+    });
     useOmInventoryServices.mockReturnValue({ data: [] });
     useClusterAlerts.mockReturnValue({
       data: [],
@@ -216,6 +362,7 @@ describe('ClusterDetailsPage', () => {
     });
     useClusterRecommendations.mockReturnValue({
       data: [],
+      notRun: 0,
       isPending: false,
       forbidden: false,
       error: null,
@@ -286,6 +433,79 @@ describe('ClusterDetailsPage', () => {
     expect(
       crumbs.getByRole('button', { name: 'Switch cluster' })
     ).toBeVisible();
+  });
+
+  describe('one replica set of a sharded cluster', () => {
+    it('heads the page with the replica set, under its cluster', () => {
+      renderPage('sharded-id', 'rs-a');
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'rs-a' })
+      ).toBeInTheDocument();
+      const crumbs = within(screen.getByTestId('om-breadcrumbs'));
+      expect(
+        crumbs.getAllByRole('link').map((link) => link.getAttribute('href'))
+      ).toEqual([
+        '/operations',
+        '/operations',
+        '/operations/clusters/sharded-id',
+      ]);
+      expect(crumbs.getByRole('link', { name: 'orders' })).toBeVisible();
+      expect(
+        crumbs.queryByRole('button', { name: 'Switch cluster' })
+      ).not.toBeInTheDocument();
+      expect(
+        crumbs.getByRole('button', { name: 'Switch replica set' })
+      ).toHaveTextContent('rs-a');
+      const chips = screen.getByTestId('om-cluster-chips');
+      expect(chips).toHaveTextContent('Replica setrs-a');
+      expect(chips).toHaveTextContent('1 member');
+      expect(
+        screen.getByRole('link', { name: 'Monitoring dashboard' })
+      ).toHaveAttribute(
+        'href',
+        '/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?var-environment=production&var-cluster=orders&var-rs_nm=rs-a'
+      );
+    });
+
+    it('shows only its members, with the replica set’s sections', () => {
+      renderPage('sharded-id', 'configRS');
+
+      expect(memberRows().map((row) => row.textContent)).toEqual([
+        expect.stringContaining('cfg-1:27019'),
+      ]);
+      expect(screen.queryByTestId('om-member-group')).not.toBeInTheDocument();
+      expect(screen.getByTestId('om-workload')).toBeInTheDocument();
+      expect(screen.queryByTestId('om-shard-balance')).not.toBeInTheDocument();
+    });
+
+    it('switches to another replica set of the cluster', () => {
+      renderPage('sharded-id', 'rs-a');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Switch replica set' })
+      );
+
+      const items = screen.getAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Healthyrs-aShard',
+        'Healthyrs-bShard',
+        'HealthyconfigRSConfig servers',
+      ]);
+      expect(items[0]).toHaveClass('Mui-selected');
+      fireEvent.click(items[2]);
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/operations/clusters/sharded-id/shards/configRS'
+      );
+    });
+
+    it('leads back to its cluster for a name it has no replica set by', () => {
+      renderPage('sharded-id', 'rs-z');
+
+      expect(screen.getByText('Replica set not found')).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Back to orders' })
+      ).toHaveAttribute('href', '/operations/clusters/sharded-id');
+    });
   });
 
   it('links to the cluster’s monitoring dashboard', () => {
@@ -418,6 +638,23 @@ describe('ClusterDetailsPage', () => {
       );
     });
 
+    it('links a router to its Router Summary dashboard, from its hostname and its menu', () => {
+      renderPage('sharded-id');
+      const routerDashboard =
+        '/graph/d/mongodb-router-summary/mongodb-router-summary?var-environment=production&var-cluster=orders&var-service_name=mongos-1';
+
+      expect(
+        screen.getByRole('link', { name: 'mongos-1:27017' })
+      ).toHaveAttribute('href', routerDashboard);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Actions for mongos-1:27017' })
+      );
+      expect(screen.getByRole('menuitem')).toHaveAttribute(
+        'href',
+        routerDashboard
+      );
+    });
+
     it('groups a sharded cluster into routers, config servers and shards', () => {
       renderPage('sharded-id');
 
@@ -426,8 +663,8 @@ describe('ClusterDetailsPage', () => {
           .getAllByTestId('om-member-group')
           .map((group) => group.textContent)
       ).toEqual([
-        'Routers2 members',
-        'Config servers1 member',
+        'Routers2 routers',
+        'Config serversconfigRS1 member',
         'rs-a1 member',
         'rs-b1 member',
       ]);
@@ -463,7 +700,7 @@ describe('ClusterDetailsPage', () => {
   });
 
   describe('trends', () => {
-    it('shows the history and workload for a replica set, and leaves them off a sharded cluster', () => {
+    it('shows the history and workload for a replica set, and the shards’ sections for a sharded cluster', () => {
       const { unmount } = renderPage('rs-id');
       expect(
         within(screen.getByTestId('om-history')).getByRole('heading', {
@@ -478,7 +715,9 @@ describe('ClusterDetailsPage', () => {
       unmount();
 
       renderPage('sharded-id');
-      expect(screen.queryByTestId('om-history')).not.toBeInTheDocument();
+      expect(screen.getByTestId('om-history')).toBeInTheDocument();
+      expect(screen.getByTestId('om-shard-balance')).toBeInTheDocument();
+      expect(screen.getByTestId('om-sharded-workload')).toBeInTheDocument();
       expect(screen.queryByTestId('om-workload')).not.toBeInTheDocument();
     });
 
@@ -572,7 +811,9 @@ describe('ClusterDetailsPage', () => {
       renderPage('rs-id');
 
       expect(
-        screen.getByRole('link', { name: 'Analyze slow queries in QAN' })
+        screen.getByRole('link', {
+          name: 'Analyze slow queries in Query Analytics (QAN)',
+        })
       ).toHaveAttribute(
         'href',
         '/graph/d/pmm-qan/pmm-query-analytics?from=now-1h&to=now&var-service_name=rpt-1&var-service_name=rpt-3&var-service_name=rpt-2'
@@ -593,7 +834,7 @@ describe('ClusterDetailsPage', () => {
       );
       expect(
         within(screen.getByTestId('om-workload')).getByTestId('om-error')
-      ).toHaveTextContent('Could not read the workload: workload failed');
+      ).toHaveTextContent("Couldn't load the workload: workload failed");
     });
   });
 
@@ -603,6 +844,9 @@ describe('ClusterDetailsPage', () => {
 
       const chips = screen.getByTestId('om-cluster-chips');
       expect(chips).toHaveTextContent('FCV 6.0');
+      expect(
+        within(chips).getByTitle('Feature compatibility version (FCV)')
+      ).toBeInTheDocument();
       expect(chips).toHaveTextContent('eu-central-1');
     });
 
@@ -616,10 +860,10 @@ describe('ClusterDetailsPage', () => {
         within(tile('Min oplog window')).getByTestId('om-glance-status-error')
       ).toBeInTheDocument();
       expect(tile('Last successful backup')).toHaveTextContent(
-        'No PBM backup foundPITR continuous'
+        'No Percona Backup for MongoDB (PBM) backup foundPoint-in-time recovery (PITR) on'
       );
       expect(tile('Lowest free disk')).toHaveTextContent(
-        '61 GiBrpt-3.eu:27017~26 days at current growth'
+        '61 GiBrpt-3.eu:27017full in about 26 days, based on disk use in the last 6 hours'
       );
       expect(tile('Write latency (avg)')).toHaveTextContent(
         '31 mslast 5 min7-day average 18 ms'
@@ -684,7 +928,7 @@ describe('ClusterDetailsPage', () => {
       ).toBeNull();
     });
 
-    it('leaves the replica set tiles off a standalone, and the section off a sharded cluster', () => {
+    it('leaves the replica set tiles off a standalone', () => {
       renderPage('solo-id');
       expect(
         within(screen.getByTestId('om-at-a-glance')).getAllByTestId(
@@ -694,9 +938,60 @@ describe('ClusterDetailsPage', () => {
       expect(screen.getByText('Standalone at a glance')).toBeInTheDocument();
     });
 
-    it('shows no at-a-glance section for a sharded cluster', () => {
+    it('shows a sharded cluster’s tiles, each naming its host and shard', () => {
+      withMetrics({
+        ...readings(),
+        members: {
+          'mongos-1-id': { connections: 11 },
+          'mongos-2-id': { connections: 40 },
+        },
+        lastBackupAt: '2026-12-14T08:00:00Z',
+        lastBackupType: 'logical',
+      });
+      withSharded(shardedReadings());
       renderPage('sharded-id');
-      expect(screen.queryByTestId('om-at-a-glance')).toBeNull();
+
+      expect(
+        within(screen.getByTestId('om-at-a-glance')).getAllByTestId(
+          'om-glance-tile'
+        )
+      ).toHaveLength(6);
+      expect(screen.queryByText('Failover candidate')).toBeNull();
+      expect(tile('Min oplog window')).toBeInTheDocument();
+      expect(tile('Last successful backup')).toHaveTextContent(
+        'logical backup'
+      );
+
+      const latency = tile('Highest latency (avg)');
+      expect(latency).toHaveTextContent('Read 2.5 ms · Write 42 ms');
+      const [read, write] =
+        within(latency).getAllByTestId('om-member-location');
+      expect(read).toHaveTextContent('host-a1:27018rs-a');
+      expect(write).toHaveTextContent('host-b1:27018rs-b');
+      expect(
+        within(latency).getByTestId('om-glance-status-error')
+      ).toBeInTheDocument();
+
+      const commitLag = tile('Majority commit lag');
+      expect(commitLag).toHaveTextContent('120 ms');
+      expect(commitLag).toHaveTextContent('rs-b');
+      expect(commitLag).toHaveTextContent('other shards up to 4 ms');
+      expect(commitLag).toHaveTextContent("flow control isn't slowing writes");
+
+      const routers = tile('Router connections');
+      expect(routers).toHaveTextContent('40');
+      expect(routers).toHaveTextContent('mongos-2:27017');
+      expect(routers).toHaveTextContent('24 h peak 290');
+    });
+
+    it('waits for the shards’ readings before filling their tiles', () => {
+      withSharded(undefined, { status: 'pending' });
+      renderPage('sharded-id');
+
+      expect(
+        within(tile('Majority commit lag')).queryByLabelText(/^Not collected/)
+      ).toBeNull();
+      expect(tile('Majority commit lag')).not.toHaveTextContent('ms');
     });
 
     it('fills the members’ database readings, and says what was not collected', () => {
@@ -736,7 +1031,9 @@ describe('ClusterDetailsPage', () => {
         within(tile('Write latency (avg)')).queryByText('31 ms')
       ).toBeNull();
       expect(memberRows()[0].querySelector('.MuiSkeleton-root')).not.toBeNull();
-      expect(screen.queryByText('No PBM backup found')).toBeNull();
+      expect(
+        screen.queryByText('No Percona Backup for MongoDB (PBM) backup found')
+      ).toBeNull();
     });
 
     it('warns when the readings cannot be read, and keeps the rest of the page', () => {
@@ -754,7 +1051,9 @@ describe('ClusterDetailsPage', () => {
         within(memberRows()[0]).getAllByLabelText(/^Metrics unavailable/).length
       ).toBeGreaterThan(0);
       expect(memberRows()).toHaveLength(3);
-      expect(screen.queryByText('No PBM backup found')).toBeNull();
+      expect(
+        screen.queryByText('No Percona Backup for MongoDB (PBM) backup found')
+      ).toBeNull();
     });
 
     it('keeps the details of readings that loaded when another read fails', () => {
@@ -765,10 +1064,10 @@ describe('ClusterDetailsPage', () => {
       renderPage('rs-id');
 
       expect(tile('Lowest free disk')).toHaveTextContent(
-        '61 GiBrpt-3.eu:27017~26 days at current growth'
+        '61 GiBrpt-3.eu:27017full in about 26 days, based on disk use in the last 6 hours'
       );
       expect(tile('Last successful backup')).toHaveTextContent(
-        'No PBM backup foundPITR continuous'
+        'No Percona Backup for MongoDB (PBM) backup foundPoint-in-time recovery (PITR) on'
       );
     });
   });
@@ -868,23 +1167,41 @@ describe('ClusterDetailsPage', () => {
       );
     });
 
-    it('leaves recommendations out for a reader who may not see advisors', () => {
+    it('tells a reader who may not see advisors why there are no recommendations', () => {
       useClusterRecommendations.mockReturnValue({
         data: [],
+        notRun: 0,
         isPending: false,
         forbidden: true,
         error: null,
       });
       renderPage('rs-id');
 
+      const recommendations = section('Recommendations');
+      expect(recommendations).toHaveTextContent(
+        'To see advisor results, ask a PMM admin to change your role to Editor.'
+      );
+      expect(recommendations).not.toHaveTextContent(
+        'Every advisor check passes'
+      );
       expect(
-        within(screen.getByTestId('om-needs-attention')).queryByRole(
-          'heading',
-          {
-            name: 'Recommendations',
-          }
-        )
+        within(recommendations).queryByRole('link', { name: 'All advisors' })
       ).toBeNull();
+    });
+
+    it('says when checks could not run rather than that every check passes', () => {
+      useClusterRecommendations.mockReturnValue({
+        data: [],
+        notRun: 3,
+        isPending: false,
+        forbidden: false,
+        error: null,
+      });
+      renderPage('rs-id');
+
+      expect(section('Recommendations')).toHaveTextContent(
+        'No check failed, but 3 checks could not run.'
+      );
     });
 
     it('jumps from Important events to the Events table and focuses its heading', async () => {
@@ -919,6 +1236,296 @@ describe('ClusterDetailsPage', () => {
       expect(section('Important events')).toHaveTextContent(
         'Nothing happened in the last 7 days.'
       );
+    });
+  });
+
+  describe('sharded sections', () => {
+    it('tints the cells of a down member, whose row peak-ui paints over', () => {
+      withShardMember('SERVICE_STATUS_DOWN');
+      renderPage('sharded-id');
+      const cellColor = (host: string) =>
+        getComputedStyle(
+          screen.getByRole('link', { name: host }).closest('td') as HTMLElement
+        ).backgroundColor;
+
+      expect(cellColor('host-a1:27018')).toMatch(/^rgba\(.+, 0\.08\)$/);
+      expect(cellColor('host-b1:27018')).not.toMatch(/0\.08\)$/);
+    });
+
+    it('heads each shard group with its size, its down members and a link to its replica set', () => {
+      withShardMember('SERVICE_STATUS_DOWN');
+      withSharded(shardedReadings());
+      renderPage('sharded-id');
+
+      const shard = screen
+        .getAllByTestId('om-member-group')
+        .find((group) => group.textContent?.startsWith('rs-a')) as HTMLElement;
+      expect(shard).toHaveTextContent('1 member');
+      expect(shard).toHaveTextContent('1.5 GiB');
+      expect(
+        within(shard).getByTestId('om-member-group-critical')
+      ).toHaveTextContent('1 down');
+      expect(
+        within(shard).getByRole('link', { name: 'Open the rs-a replica set' })
+      ).toHaveAttribute('href', '/operations/clusters/sharded-id/shards/rs-a');
+      const config = screen
+        .getAllByTestId('om-member-group')
+        .find((group) =>
+          group.textContent?.startsWith('Config servers')
+        ) as HTMLElement;
+      expect(
+        within(config).getByRole('link', {
+          name: 'Open the configRS replica set',
+        })
+      ).toHaveAttribute(
+        'href',
+        '/operations/clusters/sharded-id/shards/configRS'
+      );
+      expect(
+        screen
+          .getAllByTestId('om-member-group')
+          .filter((group) =>
+            within(group).queryByTestId('om-member-group-critical')
+          )
+      ).toHaveLength(1);
+    });
+
+    it('counts only down members as critical, not those whose status is unknown', () => {
+      withShardMember('SERVICE_STATUS_UNSPECIFIED');
+      renderPage('sharded-id');
+
+      expect(screen.queryByTestId('om-member-group-critical')).toBeNull();
+    });
+
+    it('never shows a 24-hour router peak below the current connections', () => {
+      withMetrics({
+        ...readings(),
+        members: { 'mongos-2-id': { connections: 320 } },
+      });
+      withSharded(shardedReadings());
+      renderPage('sharded-id');
+
+      expect(tile('Router connections')).toHaveTextContent(
+        '24 h peak 320, now'
+      );
+    });
+
+    it('sets each shard’s data beside its writes and reads, and flags a hot one', () => {
+      withSharded(shardedReadings());
+      renderPage('sharded-id');
+
+      const balance = sectionOf('om-shard-balance');
+      const rows = shardRows();
+      expect(rows.map((row) => row.textContent)).toEqual([
+        'rs-aTakes the most writes, far more than its share of the data1.5 GiB (25%)90/s (90%)10/s (25%)',
+        'rs-b4.5 GiB (75%)10/s (10%)30/s (75%)',
+      ]);
+      expect(within(rows[0]).getByTestId('om-shard-hot')).toBeInTheDocument();
+      expect(within(rows[1]).queryByTestId('om-shard-hot')).toBeNull();
+      expect(balance.getByTestId('om-shard-insight')).toHaveTextContent(
+        'rs-a serves 90% of writes with only 25% of the data. Check its shard key for values that get most of the traffic.'
+      );
+      expect(balance.getByText('17 completed · 1 failed')).toBeInTheDocument();
+      expect(tile('Balancer').textContent).toBe('BalancerEnabled');
+    });
+
+    it('says no chunks moved, rather than a count of zero', () => {
+      withSharded({
+        ...shardedReadings(),
+        migrationsCommitted: 0,
+        migrationsAborted: 0,
+      });
+      renderPage('sharded-id');
+
+      const migrations = within(tile('Chunk migrations in 24 hours'));
+      expect(migrations.getByText('None')).toBeInTheDocument();
+      expect(
+        migrations.getByText('No chunks moved between shards')
+      ).toBeInTheDocument();
+      expect(migrations.queryByTestId(/^om-glance-status-/)).toBeNull();
+    });
+
+    it('sets the snapshot’s age beside the cluster’s chips', () => {
+      renderPage('sharded-id');
+      const chips = screen.getByTestId('om-cluster-chips');
+      expect(chips.parentElement).toHaveTextContent(/Data from/);
+      expect(chips).not.toHaveTextContent(/Data from/);
+    });
+
+    it('says when the shards’ readings cannot be read', () => {
+      withSharded(undefined, {
+        status: 'unavailable',
+        error: new Error('down'),
+      });
+      renderPage('sharded-id');
+
+      const balance = sectionOf('om-shard-balance');
+      expect(balance.getByTestId('om-error')).toHaveTextContent(
+        "Couldn't load the shards' metrics: down"
+      );
+      expect(balance.queryByTestId('om-shard-insight')).toBeNull();
+    });
+
+    it('shows the top query and opens QAN on the cluster', () => {
+      withTopQuery({
+        label: 'load.insert',
+        fingerprint: 'db.load.insert(?)',
+        loadShare: 0.54,
+      });
+      renderPage('sharded-id');
+
+      const topQuery = sectionOf('om-top-query');
+      expect(topQuery.getByText('load.insert')).toHaveAttribute(
+        'title',
+        'db.load.insert(?)'
+      );
+      expect(topQuery.getByText('54% of cluster load')).toBeInTheDocument();
+      expect(
+        topQuery.getByRole('link', { name: /Analyze in Query Analytics/ })
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining('var-service_name=mongos-1')
+      );
+    });
+
+    it('says when QAN saw no queries', () => {
+      renderPage('sharded-id');
+      expect(
+        sectionOf('om-top-query').getByText('No queries in the last hour')
+      ).toBeInTheDocument();
+    });
+
+    it('reads the workload over the chosen period', () => {
+      renderPage('sharded-id');
+      expect(useShardedWorkload).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: 'sharded-id' }),
+        '6h'
+      );
+
+      fireEvent.mouseDown(
+        sectionOf('om-sharded-workload').getByRole('combobox', {
+          name: 'Period',
+        })
+      );
+      fireEvent.click(screen.getByRole('option', { name: 'Last 24 hours' }));
+
+      expect(useShardedWorkload).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: 'sharded-id' }),
+        '24h'
+      );
+    });
+
+    it('pages the shard balance five shards at a time, sharing across them all', () => {
+      const names = withShards(6);
+      withSharded({
+        ...shardedReadings(),
+        shards: Object.fromEntries(
+          names.map((name) => [name, { sizeBytes: 100, writesPerSecond: 10 }])
+        ),
+      });
+      renderPage('sharded-id');
+
+      const balance = sectionOf('om-shard-balance');
+      const rows = () =>
+        shardRows().map((row) => within(row).getByRole('link').textContent);
+      expect(rows()).toEqual(['rs-01', 'rs-02', 'rs-03', 'rs-04', 'rs-05']);
+      expect(within(shardRows()[0]).getByRole('link')).toHaveAttribute(
+        'href',
+        '/operations/clusters/sharded-id/shards/rs-01'
+      );
+      expect(shardRows()[0]).toHaveTextContent('(17%)');
+
+      fireEvent.click(balance.getByRole('button', { name: 'Go to next page' }));
+      expect(rows()).toEqual(['rs-06']);
+    });
+
+    it('leaves the shard balance unpaged at five shards or fewer', () => {
+      withShards(5);
+      renderPage('sharded-id');
+      expect(
+        sectionOf('om-shard-balance').queryByRole('button', {
+          name: 'Go to next page',
+        })
+      ).toBeNull();
+    });
+  });
+
+  describe('members pages', () => {
+    const groups = () =>
+      screen
+        .getAllByTestId('om-member-group')
+        .map((group) => within(group).getByRole('heading').textContent);
+
+    it('pages a sharded cluster’s members five whole groups at a time', () => {
+      withShards(6);
+      renderPage('sharded-id');
+
+      expect(groups()).toEqual([
+        'Routers',
+        'Config servers',
+        'rs-01',
+        'rs-02',
+        'rs-03',
+      ]);
+      // Two routers, one config server and one member in each of the three shards.
+      expect(memberRows()).toHaveLength(6);
+      const members = sectionOf('om-members-section');
+      expect(members.getByText('Groups per page')).toBeInTheDocument();
+
+      fireEvent.click(members.getByRole('button', { name: 'Go to next page' }));
+      expect(groups()).toEqual(['rs-04', 'rs-05', 'rs-06']);
+    });
+
+    it('shows no pages for a cluster whose members fit on one, every group open', () => {
+      renderPage('sharded-id');
+      expect(memberRows()).toHaveLength(5);
+      expect(
+        sectionOf('om-members-section').queryByRole('button', {
+          name: 'Go to next page',
+        })
+      ).toBeNull();
+    });
+
+    it('pages a replica set’s members ten at a time', () => {
+      loaded(
+        topology([
+          {
+            env_name: 'production',
+            clusters: [
+              replicaSetCluster({
+                id: 'rs-id',
+                services: Array.from({ length: 12 }, (_, index) =>
+                  service({
+                    service_id: `m${index}-id`,
+                    service_name: `m${index}`,
+                    endpoint: `m${String(index).padStart(2, '0')}:27017`,
+                    state: index ? 'SECONDARY' : 'PRIMARY',
+                  })
+                ),
+              }),
+            ],
+          },
+        ])
+      );
+      renderPage('rs-id');
+
+      expect(memberRows()).toHaveLength(10);
+      fireEvent.click(
+        sectionOf('om-members-section').getByRole('button', {
+          name: 'Go to next page',
+        })
+      );
+      expect(memberRows()).toHaveLength(2);
+    });
+
+    it('ends a long hostname in an ellipsis, with the whole name on hover', () => {
+      renderPage('rs-id');
+      const [primary] = memberRows();
+      const link = within(primary).getByRole('link', {
+        name: 'rpt-1.eu:27017',
+      });
+      expect(link).toHaveAttribute('title', 'rpt-1.eu:27017');
+      expect(link).toHaveClass('MuiTypography-noWrap');
     });
   });
 });

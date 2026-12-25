@@ -16,3 +16,4 @@
  */
 
 export { ClusterSwitcher } from './ClusterSwitcher';
+export { ReplicaSetSwitcher } from './ReplicaSetSwitcher';

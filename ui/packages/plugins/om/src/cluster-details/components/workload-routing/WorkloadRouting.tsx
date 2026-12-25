@@ -15,15 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
-import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { DistributionBar, QueryStatsIcon } from '@percona/peak-ui';
+import { DistributionBar } from '@percona/peak-ui';
 import { memberHost } from '../../../cluster-events';
 import { OmError } from '../../../components/OmError';
 import { Unavailable } from '../../../components/Unavailable';
@@ -42,9 +40,9 @@ import {
   compareMembers,
   memberRole,
   missingReason,
-  qanPath,
 } from '../../ClusterDetails.utils';
 import { GlanceTile } from '../glance-tile';
+import { QanLink } from '../qan-link';
 import { SectionHeader } from '../section-header';
 import { examinedPerReturned, ifRead } from './WorkloadRouting.utils';
 
@@ -210,16 +208,7 @@ export const WorkloadRouting = ({
       </Box>
       <Divider sx={{ mt: 2, mb: 1.5 }} />
       <Stack direction="row" justifyContent="flex-end">
-        <Link
-          component={RouterLink}
-          to={qanPath(cluster)}
-          underline="hover"
-          variant="body2"
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-        >
-          {copy.qan}
-          <QueryStatsIcon fontSize="small" />
-        </Link>
+        <QanLink cluster={cluster} label={copy.qan} />
       </Stack>
     </Paper>
   );

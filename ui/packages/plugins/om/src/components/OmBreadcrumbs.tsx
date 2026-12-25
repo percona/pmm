@@ -93,14 +93,14 @@ const crumbLink = {
 } as const;
 
 /**
- * The host's crumbs › Operations › the parent page, if any › the current page, in the
+ * The host's crumbs › Operations › the parent pages, if any › the current page, in the
  * host's breadcrumb bar when there is one, else in place.
  */
 export const OmBreadcrumbs = ({
-  parent,
+  parents = NO_CRUMBS,
   current,
 }: {
-  parent?: { label: string; to: string };
+  parents?: OmCrumb[];
   current: ReactNode;
 }) => {
   const omBase = useOmBase();
@@ -131,11 +131,11 @@ export const OmBreadcrumbs = ({
       <Link {...crumbLink} to={omBase}>
         {Crumbs.operations}
       </Link>
-      {parent && (
-        <Link {...crumbLink} to={parent.to}>
-          {parent.label}
+      {parents.map(({ label, to }) => (
+        <Link key={to} {...crumbLink} to={to}>
+          {label}
         </Link>
-      )}
+      ))}
       {typeof current === 'string' ? (
         <Typography variant="body2" color="text.secondary" aria-current="page">
           {current}

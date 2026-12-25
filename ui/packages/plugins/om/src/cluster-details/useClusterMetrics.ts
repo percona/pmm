@@ -34,10 +34,11 @@ const LIVE_REFRESH_MS = 30_000;
 export const useClusterMetrics = (cluster: OmClusterRow) => {
   const scope = useMetricsScope(cluster);
   const { serviceIds, uid, enabled } = scope;
+  const sharded = cluster.type === 'CLUSTER_TYPE_SHARDED';
 
   const slow = useQuery({
     queryKey: ['om', 'cluster-metrics', 'slow', uid, serviceIds],
-    queryFn: () => queryInstant(uid, slowQueries(serviceIds)),
+    queryFn: () => queryInstant(uid, slowQueries(serviceIds, sharded)),
     enabled,
     staleTime: SLOW_REFRESH_MS,
     refetchInterval: SLOW_REFRESH_MS,
@@ -48,7 +49,7 @@ export const useClusterMetrics = (cluster: OmClusterRow) => {
   );
   const live = useQuery({
     queryKey: ['om', 'cluster-metrics', 'live', uid, serviceIds, nodeIds],
-    queryFn: () => queryInstant(uid, liveQueries(serviceIds, nodeIds)),
+    queryFn: () => queryInstant(uid, liveQueries(serviceIds, nodeIds, sharded)),
     // Waits for the nodes so its node readings are scoped to this cluster's.
     enabled: enabled && !slow.isPending,
     refetchInterval: LIVE_REFRESH_MS,

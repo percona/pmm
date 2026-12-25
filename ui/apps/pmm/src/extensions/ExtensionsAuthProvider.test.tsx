@@ -11,10 +11,11 @@ vi.mock('contexts/user', () => ({
 
 /** Surfaces the capability the PMM Extensions framework and plugins read. */
 const Probe = () => {
-  const { isAdmin, canMutate } = useAuth();
+  const { isAdmin, isEditor, canMutate } = useAuth();
   return (
     <div>
       <span data-testid="admin">{isAdmin ? 'yes' : 'no'}</span>
+      <span data-testid="editor">{isEditor ? 'yes' : 'no'}</span>
       <span data-testid="can-mutate">{canMutate ? 'yes' : 'no'}</span>
     </div>
   );
@@ -50,6 +51,30 @@ describe('ExtensionsAuthProvider', () => {
     expect(screen.getByTestId('can-mutate')).toHaveTextContent('no');
   });
 
+  it('passes on whether the PMM user is an Editor, for advisor results', () => {
+    useUserMock.mockReturnValue({
+      user: { isPMMAdmin: false, isEditor: true } as User,
+    });
+    const { unmount } = renderProbe();
+    expect(screen.getByTestId('editor')).toHaveTextContent('yes');
+    expect(screen.getByTestId('can-mutate')).toHaveTextContent('no');
+    unmount();
+
+    useUserMock.mockReturnValue({ user: { isEditor: false } as User });
+    renderProbe();
+    expect(screen.getByTestId('editor')).toHaveTextContent('no');
+  });
+
+  it('counts a Grafana server admin as an Editor whatever their org role', () => {
+    useUserMock.mockReturnValue({
+      user: { isPMMAdmin: true, isEditor: false } as User,
+    });
+
+    renderProbe();
+
+    expect(screen.getByTestId('editor')).toHaveTextContent('yes');
+  });
+
   it('withholds mutation while the PMM user is still loading', () => {
     useUserMock.mockReturnValue({ user: undefined });
 
@@ -64,6 +89,7 @@ describe('useAuth outside a provider', () => {
     render(<Probe />);
 
     expect(screen.getByTestId('admin')).toHaveTextContent('no');
+    expect(screen.getByTestId('editor')).toHaveTextContent('no');
     expect(screen.getByTestId('can-mutate')).toHaveTextContent('no');
   });
 });

@@ -404,7 +404,10 @@ export const addOm = (): NavItem => ({
       id: 'om-fleet',
       text: 'Fleet',
       url: OM_PATH,
-      matches: [`${OM_PATH}/clusters/:clusterId`],
+      matches: [
+        `${OM_PATH}/clusters/:clusterId`,
+        `${OM_PATH}/clusters/:clusterId/shards/:replicaSet`,
+      ],
     },
     {
       // The machines, including the ones with no database on them -- which no fleet

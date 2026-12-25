@@ -304,6 +304,32 @@ function rollUpCluster(
 }
 
 /**
+ * One replica set of a sharded cluster, rolled up as a replica set row of its own.
+ *
+ * It keeps the cluster's id, name and environment, which its dashboards and alerts are labelled with.
+ */
+export function shardRow(
+  cluster: OmClusterRow,
+  replicaSet: string
+): OmClusterRow | undefined {
+  const services = cluster.services.filter(
+    (service) => service.replication_set === replicaSet && !isRouter(service)
+  );
+  if (cluster.type !== 'CLUSTER_TYPE_SHARDED' || !services.length) {
+    return undefined;
+  }
+  return rollUpCluster(
+    {
+      id: cluster.id,
+      name: cluster.cluster_name,
+      type: 'CLUSTER_TYPE_REPLICA_SET',
+      services,
+    },
+    cluster.env_name
+  );
+}
+
+/**
  * Roll the tree up to one row per cluster, keeping its environment.
  *
  * Derived rather than fetched: the API serves the fleet as one document, so the

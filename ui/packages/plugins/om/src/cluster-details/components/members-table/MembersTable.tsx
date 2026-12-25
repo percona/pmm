@@ -18,14 +18,16 @@
 import { useMemo } from 'react';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import { alpha } from '@mui/material/styles';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import Typography from '@mui/material/Typography';
 import { Table } from '@percona/peak-ui';
 import { MRT_ExpandAllButton, MRT_ExpandButton } from 'material-react-table';
 import type { OmClusterRow } from '../../../types';
 import { useTableUrlState } from '../../../useTableUrlState';
 import {
+  MEMBER_GROUPS_URL_STATE,
+  MEMBERS_PAGE_SIZES,
   MEMBERS_TABLE_NAME,
   MEMBERS_URL_STATE,
 } from '../../ClusterDetails.constants';
@@ -35,13 +37,17 @@ import type {
   MemberRow,
   MemberView,
   MetricsStatus,
+  ShardMetrics,
 } from '../../ClusterDetails.types';
 import {
+  clampPage,
   compareMembers,
+  memberDashboardPath,
   memberGroup,
   memberMetrics,
 } from '../../ClusterDetails.utils';
 import { MemberActions } from './MemberActions';
+import { MemberGroupHeader } from './MemberGroupHeader';
 import { MembersSummary } from './MembersSummary';
 import {
   COLUMN_VISIBILITY,
@@ -56,11 +62,14 @@ export const MembersTable = ({
   cluster,
   metrics,
   metricsStatus,
+  shards,
 }: {
   cluster: OmClusterRow;
   /** Keyed by service id. */
   metrics?: Record<string, MemberMetrics>;
   metricsStatus: MetricsStatus;
+  /** A sharded cluster's readings by replica set name. */
+  shards?: Record<string, ShardMetrics>;
 }) => {
   const grouped = cluster.type === 'CLUSTER_TYPE_SHARDED';
   const [view, setView] = useMemberView();
@@ -79,10 +88,18 @@ export const MembersTable = ({
           ...service,
           metrics: memberMetrics(service, metrics),
           metricsStatus,
+          dashboardPath: memberDashboardPath(cluster, service),
         })),
-    [cluster.services, grouped, metrics, metricsStatus]
+    [cluster, grouped, metrics, metricsStatus]
   );
-  const tableProps = useTableUrlState(MEMBERS_URL_STATE);
+  const tableProps = useTableUrlState(
+    grouped ? MEMBER_GROUPS_URL_STATE : MEMBERS_URL_STATE
+  );
+  const pageSizes = MEMBERS_PAGE_SIZES[grouped ? 'groups' : 'members'];
+  const pageRows = grouped
+    ? new Set(data.map((service) => memberGroup(service).key)).size
+    : data.length;
+  const paginated = pageRows > pageSizes[0];
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="om-members-section">
@@ -119,26 +136,46 @@ export const MembersTable = ({
           data={data}
           noDataMessage={Messages.members.empty}
           getRowId={(row) => row.service_id ?? row.service_name}
-          enablePagination={false}
+          enablePagination={paginated}
+          // Pages whole groups; MRT expands them only within pagination, so not when unpaged.
+          paginateExpandedRows={!paginated}
+          muiPaginationProps={{ rowsPerPageOptions: pageSizes }}
+          localization={
+            grouped
+              ? { rowsPerPage: Messages.members.groupsPerPage }
+              : undefined
+          }
           enableTopToolbar={false}
-          enableBottomToolbar={false}
+          enableBottomToolbar={paginated}
           enableColumnActions={false}
           enableColumnFilters={false}
           enableGlobalFilter={false}
           enableHiding={false}
           enableGrouping={grouped}
+          // Grouping would otherwise let a column be dragged in to regroup the table.
+          enableColumnDragging={false}
           defaultColumn={NO_AGGREGATION}
           groupedColumnMode="remove"
           enableExpanding={grouped}
           enableRowActions
           positionActionsColumn="last"
           renderRowActions={({ row }) =>
-            row.getIsGrouped() ? null : <MemberActions service={row.original} />
+            row.getIsGrouped() ? null : <MemberActions member={row.original} />
           }
+          // On the cells: peak-ui gives every row an !important background.
           muiTableBodyRowProps={({ row }) =>
             row.getIsGrouped()
-              ? { sx: { backgroundColor: 'action.hover' } }
-              : {}
+              ? { sx: { '& > td': { backgroundColor: 'action.hover' } } }
+              : grouped && row.original.status === 'SERVICE_STATUS_DOWN'
+                ? {
+                    sx: {
+                      '& > td': {
+                        backgroundColor: (theme) =>
+                          alpha(theme.palette.error.main, 0.08),
+                      },
+                    },
+                  }
+                : {}
           }
           displayColumnDefOptions={{
             'mrt-row-expand': {
@@ -151,19 +188,18 @@ export const MembersTable = ({
                     alignItems="center"
                     gap={1}
                     sx={{ width: 'max-content' }}
-                    data-testid="om-member-group"
                   >
                     <MRT_ExpandButton
                       row={row}
                       table={table}
                       staticRowIndex={staticRowIndex}
                     />
-                    <Typography variant="subtitle2" component="h3">
-                      {memberGroup(row.original).label}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {Messages.members.groupCount(row.getLeafRows().length)}
-                    </Typography>
+                    <MemberGroupHeader
+                      cluster={cluster}
+                      group={memberGroup(row.original)}
+                      members={row.getLeafRows().map((leaf) => leaf.original)}
+                      shards={shards}
+                    />
                   </Stack>
                 ) : null,
               muiTableBodyCellProps: ({ row }) =>
@@ -181,6 +217,7 @@ export const MembersTable = ({
           }}
           state={{
             ...tableProps.state,
+            pagination: clampPage(tableProps.state.pagination, pageRows),
             grouping: grouped ? GROUPED : UNGROUPED,
             columnVisibility: COLUMN_VISIBILITY[view],
           }}

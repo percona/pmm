@@ -246,72 +246,71 @@ To plan upgrades, select **Version** in **Group by** and check which clusters st
 
 ## View cluster details
 
-The cluster details page shows the state of one cluster, its members, and what needs your attention, so you can check whether a replica set is healthy and why not without switching between dashboards.
+Open a cluster's details to find out why it's unhealthy, or to check it before maintenance, without switching between dashboards.
 
-To open a cluster's details:
-{.power-number}
-
-1. Go to **MongoDB > Operations > Fleet**.
-2. On the **Clusters** tab, click the cluster's name. To switch to another cluster, click the cluster name at the end of the breadcrumb at the top of the page and search for it. To go back to the list, click **Fleet** in the breadcrumb.
-
-The header shows the cluster's health, type, replica set name, number of members, MongoDB version, feature compatibility version (FCV), environment and region. To open the cluster's dashboard, click **Monitoring dashboard**. To copy the hosts and the replica set name in a MongoDB connection string, click **Copy**. The connection string contains no credentials.
-
-### Check the replica set at a glance
-
-For a replica set or a standalone instance, the **at a glance** section shows the following tiles. **Failover candidate** and **Members up** are shown for replica sets only:
-
-- **Min oplog window**: the shortest oplog window among the members, and which member has it. A window shorter than 1 hour is marked in red.
-- **Last successful backup**: the time of the newest completed Percona Backup for MongoDB (PBM) backup, and whether point-in-time recovery (PITR) is on. If PMM finds no completed backup, the tile shows **No PBM backup found**.
-- **Lowest free disk**: the least free space on any member's data directory, and how many days it lasts if it keeps shrinking at the rate of the last 6 hours.
-- **Write latency (avg)**: the average write latency of the slowest member over the last 5 minutes, next to its 7-day average. If no member wrote in that time, the tile shows **No writes**.
-- **Failover candidate**: the healthy secondary that is least behind the primary, and the next one.
-- **Members up**: how many members are up, the majority that an election needs, and how many failures the replica set tolerates.
-
-PMM doesn't collect latency percentiles or the replica set configuration yet. The latency tiles show averages, the failover candidate is chosen by replication lag rather than priority, and **Members up** counts all members rather than voting members.
+To open the page, go to **MongoDB > Operations > Fleet** and click the cluster's name on the **Clusters** tab.
 
 ### Check what needs attention
 
-The **Needs attention** section lists the three most important items of each kind, with a link to the full list:
+Start with **Needs attention**. It lists only the three most important items of each kind, so check the full lists before you decide that nothing else is wrong.
 
-- **Firing alerts**: alerts that fire for one of the cluster's members, or for the cluster itself, most severe first. To see all alerts, click **All alerts**.
-- **Host findings**: members that run a different MongoDB version from the one installed on their host, so they need a restart to finish an upgrade. This list appears only when there are findings.
-- **Important events**: the newest events from the last 7 days, except alerts.
-- **Recommendations**: advisor checks that fail on one of the members, most severe first. To see all advisor results, click **All advisors**.
+### Find the shard that has a problem
 
-Advisor results require the **Editor** role. If you have the **Viewer** role, the **Recommendations** list doesn't appear.
+In a sharded cluster, go from the whole cluster to the shard that has the problem:
+{.power-number}
 
-### Check members
+1. At the top of the page, check which shard the tiles in red name. In the **Members** table, check which groups have members down.
+2. Click the shard's name in **Members** or **Shard balance**. The page now shows that shard as a replica set, with its own members, oplog history and workload. To check the config servers, click **Config servers** in **Members**.
+3. To compare it with another shard, click the shard's name at the end of the breadcrumb and select the other one.
 
-The **Members** table lists each member with its role, health, oplog window and replication lag. Select a view to see more readings:
+### Check whether the load is balanced across shards
 
-- **Database metrics**: operations per second, errors, and current connections. Operations per second counts reads (find, aggregate, count, and distinct), inserts, updates, and deletes. It leaves out other commands and getMore batches, which include the oplog reads that secondaries make to replicate. **Errors** is regular and user assertions as a share of all operations, commands included, over the last 5 minutes.
-- **Infrastructure metrics**: CPU, memory, disk used and free on the data directory's filesystem, and network traffic of the node that the member runs on.
+Use **Shard balance** to find a shard that takes much more of the reads or writes than its share of the data. PMM marks this shard with a flame. A shard gets the flame when all of these are true:
 
-**Priority** and **Votes** show **Not collected**, because PMM doesn't collect the replica set configuration yet. To open a member's dashboard, click its hostname, or click **⋮** at the end of its row and select **Open in PMM dashboards**.
+- it takes the largest share of the cluster's reads or writes
+- that share is at least 1.5 times its share of the data, and at least 15 percentage points higher
+- the shards together serve at least 10 of these commands per second
 
-For a sharded cluster, the table groups members into routers, config servers, and one group per shard, and the page doesn't show the replica set sections.
+To fix a hot shard, check its shard key for values that get most of the traffic. If the data itself is spread unevenly, check that the balancer is enabled and that chunk migrations aren't failing.
 
-### Check trends and workload
+The shard rates don't add up to the reads and writes in **Workload**, because **Workload** counts them on the `mongos` routers.
 
-The **Oplog window vs replication lag** section shows the last 7 days, one point every 15 minutes. Each point is the worst reading in its 15 minutes, so a short lag spike still shows. The oplog window chart shows the shortest window among the members against a 1-hour target. The replication lag chart shows the largest lag that any member reports. A window that shrinks while lag stays low usually means that the oplog is too small for the write volume.
+### Check that the cluster can survive a failure
 
-The **Workload and read routing** section covers the last hour:
+Before maintenance or a planned failover, check these tiles. In a sharded cluster, **Failover candidate** and **Members up** are on each [shard's own page](#find-the-shard-that-has-a-problem).
 
-- **Read routing** shows how reads (find, aggregate, count, and distinct) split across the members, so you can see whether secondaries take a share of them.
-- **Workload** shows operations per second, documents examined per document returned, transactions per second with the share aborted, the average read latency against its 7-day average (or **No reads** if no member served a read in the last hour), and write conflicts per second. The read latency average also includes getMore batches, because MongoDB doesn't measure them separately.
+- **Min oplog window**: red means less than 1 hour. A secondary that is down for longer than the window needs a full resync.
+- **Last successful backup**: if PMM finds no backup, [create a MongoDB backup](../backup/mongodb-backup/create_mongo_on_demand.md).
+- **Lowest free disk**: PMM estimates the days left from how fast the disk filled up in the last 6 hours. A short burst of writes can make it look worse than it is.
+- **Failover candidate**: PMM picks the healthy secondary with the lowest lag, and doesn't know the member priorities. Check the priorities in your replica set configuration, because MongoDB may elect another member.
+- **Members up**: PMM counts all members, including those that can't vote. If you have non-voting members, the replica set may tolerate fewer failures than the tile shows.
+- **Majority commit lag**, for a sharded cluster: a high value means that secondaries are slow to confirm writes, so writes that wait for a majority take longer.
 
-PMM doesn't count slow operations in metrics, so **Slow ops > 100 ms** shows **Not collected**. To find slow queries, click **Analyze slow queries in QAN**, which opens Query Analytics (QAN) for the cluster's members.
+### Find out why the cluster is slow
+
+To find the cause, compare these readings:
+
+- **Latency:** for a sharded cluster, red means that average read or write latency is above 30 ms on a shard or config server member. Routers aren't included, because their latency also covers the wait for the shards.
+- **Docs examined/returned:** a high number means that queries read many documents to return a few, which often points to a missing index.
+- **Read routing:** shows whether secondaries take a share of the reads or the primary serves them all.
+- **Oplog window vs replication lag:** a window that shrinks while lag stays low usually means that the oplog is too small for the write volume.
+
+To find the queries behind the load, open Query Analytics (QAN) from the **Workload** section. PMM doesn't collect the number of slow operations, so **Slow ops > 100 ms** always shows **Not collected**.
+
+**Ops/s** and the read rates leave out getMore batches, so the oplog reads that secondaries make don't count as load. Read latency does include them, because MongoDB doesn't measure them separately.
 
 ### Review events
 
-The **Events** table lists what happened to the cluster in the last 7 days, newest first. PMM collects events from the following sources:
+To find a change that could explain a problem, check the **Events** table for the last 7 days. When you compare times, keep in mind that:
 
-- Alerts that fire for the cluster or its members
-- Installs that **Operations** ran for the cluster
-- Inventory scans that failed on a member's host, shown as one event per run of consecutive failures, with the reason while the failures continue
-- Members that stopped reporting, at the time they were last seen up
-- `mongod` and `mongos` restarts that inventory scans detected, with the version that runs after the restart
-- The newest completed PBM backup
+- a member that stopped reporting is listed at the time it was last up
+- scans that fail several times in a row on a host are listed as one event
+- restarts are listed only when a scan detects them, so they don't appear if scans are off
+- only the newest completed backup is listed
+
+### Connect to the cluster
+
+To connect with `mongosh` or an application, copy the **Connection string** at the top of the page and add your credentials, which PMM leaves out. For a sharded cluster, it lists the `mongos` routers.
 
 ## Troubleshoot
 

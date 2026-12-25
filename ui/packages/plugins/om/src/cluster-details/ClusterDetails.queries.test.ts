@@ -20,12 +20,22 @@ import {
   anyOf,
   historyQueries,
   liveQueries,
+  shardedLiveQueries,
+  shardedSlowQueries,
+  shardedWorkloadQueries,
   slowQueries,
   toClusterHistory,
   toClusterMetrics,
   toClusterWorkload,
+  toShardedMetrics,
+  toShardedWorkload,
   workloadQueries,
 } from './ClusterDetails.queries';
+
+const shardedQueries = (serviceIds: string[]) => ({
+  ...shardedLiveQueries(serviceIds),
+  ...shardedSlowQueries(serviceIds),
+});
 
 const series = (value: number, labels: Record<string, string> = {}) => ({
   labels,
@@ -61,10 +71,55 @@ describe('cluster queries', () => {
     const readCommands =
       '{__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"s1"}';
     expect(liveQueries(['s1'], []).reads).toBe(
-      `sum by (service_id) (rate(${readCommands}[5m]))`
+      `sum by (service_id) (rate((max by (__name__, service_id, replication_set, type) (${readCommands}))[5m:30s]))`
     );
     expect(workloadQueries(['s1']).reads).toBe(
-      `sum by (service_id) (rate(${readCommands}[1h]))`
+      `sum by (service_id) (rate((max by (__name__, service_id, replication_set, type) (${readCommands}))[1h:30s]))`
+    );
+  });
+
+  it('merges a member’s series across a failover before taking any rate that adds series up', () => {
+    const { ops, asserts } = liveQueries(['s1'], []);
+    const {
+      writes,
+      examined,
+      returned,
+      transactions,
+      aborted,
+      writeConflicts,
+    } = workloadQueries(['s1']);
+    for (const expr of [ops, asserts]) {
+      expect(expr).toMatch(
+        /\(rate\(\(max by \(__name__, service_id, replication_set, type\) \(mongodb_\w+\{.*\}\)\)\[5m:30s\]\)\)$/
+      );
+    }
+    for (const expr of [
+      writes,
+      examined,
+      returned,
+      transactions,
+      aborted,
+      writeConflicts,
+    ]) {
+      expect(expr).toMatch(
+        /^sum\(rate\(\(max by \(__name__, service_id, replication_set, type\) \(mongodb_\w+\{.*\}\)\)\[1h:30s\]\)\)$/
+      );
+    }
+  });
+
+  it('leaves out the whole-cluster write latency for a sharded cluster, which reads it per member', () => {
+    expect(liveQueries(['s1'], [], true)).not.toHaveProperty('writeLatency');
+    expect(liveQueries(['s1'], [], true)).not.toHaveProperty('writeOps');
+    expect(slowQueries(['s1'], true)).not.toHaveProperty(
+      'writeLatencyBaseline'
+    );
+    expect(liveQueries(['s1'], [])).toHaveProperty('writeLatency');
+    expect(slowQueries(['s1'])).toHaveProperty('writeLatencyBaseline');
+  });
+
+  it('reads each member’s latency for a sharded cluster, grouped by service', () => {
+    expect(shardedLiveQueries(['s1']).readLatency).toMatch(
+      /^max by \(service_id\) \(rate\(mongodb_ss_opLatencies_latency/
     );
   });
 
@@ -158,8 +213,8 @@ describe('toClusterMetrics', () => {
         fcv: [series(7)],
         writeLatency: [series(31_000)],
         backups: [
-          series(1, { name: '2026-11-26T10:00:00Z' }),
-          series(1, { name: '2026-11-26T16:30:00Z' }),
+          series(1, { name: '2026-11-26T10:00:00Z', type: 'physical' }),
+          series(1, { name: '2026-11-26T16:30:00Z', type: 'logical' }),
           series(1, { name: 'not-a-time' }),
         ],
         pitr: [series(1)],
@@ -176,6 +231,7 @@ describe('toClusterMetrics', () => {
       writeLatencyMs: 31,
       writeLatencyBaselineMs: 18,
       lastBackupAt: '2026-11-26T16:30:00.000Z',
+      lastBackupType: 'logical',
       pitrEnabled: true,
     });
   });
@@ -273,6 +329,175 @@ describe('toClusterWorkload', () => {
       readLatencyMs: undefined,
       readLatencyBaselineMs: undefined,
       writeConflictsPerSecond: undefined,
+    });
+  });
+});
+
+describe('sharded queries', () => {
+  it('scopes every reading to the cluster’s services', () => {
+    for (const expr of Object.values(shardedQueries(['s1', 's2']))) {
+      expect(expr).toContain('service_id=~"s1|s2"');
+    }
+  });
+
+  it('sizes each shard by its primary’s user data and indexes', () => {
+    const { dataSize, indexSize } = shardedQueries(['s1']);
+    for (const expr of [dataSize, indexSize]) {
+      expect(expr).toMatch(/^sum by \(replication_set\)/);
+      expect(expr).toContain('cl_role="shardsvr",rs_state="1"');
+      expect(expr).toContain('database!~"admin|config|local"');
+    }
+  });
+
+  it('counts each shard’s client commands over the last hour, not its own operations', () => {
+    const { writes, reads } = shardedQueries(['s1']);
+    expect(writes).toBe(
+      'sum by (replication_set) (rate((max by (__name__, service_id, replication_set, type) ({__name__=~"mongodb_ss_metrics_commands_(insert|update|delete|findAndModify|bulkWrite)_total",service_id=~"s1",cl_role="shardsvr"}))[1h:30s]))'
+    );
+    expect(reads).toBe(
+      'sum by (replication_set) (rate((max by (__name__, service_id, replication_set, type) ({__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"s1",cl_role="shardsvr"}))[1h:30s]))'
+    );
+  });
+
+  it('counts migrations on every shard member, so a failover splits no count', () => {
+    const { migrationsCommitted, migrationsAborted } = shardedQueries(['s1']);
+    for (const expr of [migrationsCommitted, migrationsAborted]) {
+      expect(expr).toMatch(
+        /^sum\(increase\(\(max by \(service_id\) \(.+cl_role="shardsvr"}\)\)\[24h:5m]\)\)$/
+      );
+      expect(expr).not.toContain('rs_state');
+    }
+  });
+
+  it('reads the routers’ peak connections and when they peaked over 24 hours', () => {
+    const { routerPeak, routerPeakAt } = shardedQueries(['s1']);
+    expect(routerPeak).toContain('max_over_time(');
+    expect(routerPeakAt).toContain('tmax_over_time(');
+    expect(routerPeakAt).toContain('cl_role="mongos",state="current"}[24h]');
+  });
+
+  it('takes client operations from the routers and write latency from the data members', () => {
+    const { reads, writes, writeLatency } = shardedWorkloadQueries(
+      ['r1'],
+      ['d1', 'd2'],
+      180
+    );
+    expect(reads).toBe(
+      'sum(rate({__name__=~"mongodb_ss_metrics_commands_(find|aggregate|count|distinct)_total",service_id=~"r1"}[180s]))'
+    );
+    expect(writes).toContain(
+      'service_id=~"r1",type=~"insert|update|delete"}[180s]'
+    );
+    expect(writeLatency).toContain(
+      'service_id=~"d1|d2",op_type="writes"}[180s]'
+    );
+    expect(writeLatency).not.toContain('r1');
+  });
+
+  it('leaves out the routers’ or the data members’ readings when there are none', () => {
+    expect(Object.keys(shardedWorkloadQueries([], ['d1'], 180))).toEqual([
+      'writeLatency',
+    ]);
+    expect(Object.keys(shardedWorkloadQueries(['r1'], [], 180))).toEqual([
+      'reads',
+      'writes',
+    ]);
+  });
+});
+
+describe('toShardedMetrics', () => {
+  it('joins each shard’s readings by replica set, adding indexes to the data', () => {
+    const metrics = toShardedMetrics({
+      dataSize: [
+        series(100, { replication_set: 'rs-a' }),
+        series(50, { replication_set: 'rs-b' }),
+      ],
+      indexSize: [series(20, { replication_set: 'rs-a' })],
+      writes: [series(12, { replication_set: 'rs-a' })],
+      reads: [series(3, { replication_set: 'rs-b' })],
+      majorityLag: [series(120, { replication_set: 'configRS' })],
+    });
+
+    expect(metrics.shards).toEqual({
+      'rs-a': {
+        sizeBytes: 120,
+        writesPerSecond: 12,
+        readsPerSecond: undefined,
+        majorityLagMs: undefined,
+      },
+      'rs-b': {
+        sizeBytes: 50,
+        writesPerSecond: undefined,
+        readsPerSecond: 3,
+        majorityLagMs: undefined,
+      },
+      configRS: {
+        sizeBytes: undefined,
+        writesPerSecond: undefined,
+        readsPerSecond: undefined,
+        majorityLagMs: 120,
+      },
+    });
+  });
+
+  it('reads member latencies in milliseconds and the routers’ peaks as times', () => {
+    const metrics = toShardedMetrics({
+      readLatency: [series(2500, { service_id: 's1' })],
+      writeLatency: [series(9000, { service_id: 's2' })],
+      routerPeak: [
+        series(290, { service_id: 'r1' }),
+        series(12, { service_id: 'r2' }),
+      ],
+      routerPeakAt: [series(1_797_507_000, { service_id: 'r1' })],
+    });
+
+    expect(metrics.readLatencyMs).toEqual({ s1: 2.5 });
+    expect(metrics.writeLatencyMs).toEqual({ s2: 9 });
+    expect(metrics.routerPeaks).toEqual({
+      r1: { connections: 290, at: 1_797_507_000_000 },
+    });
+  });
+
+  it('reads the balancer, migrations and flow control, leaving out what is missing', () => {
+    expect(
+      toShardedMetrics({
+        balancerEnabled: [series(1)],
+        migrationsCommitted: [series(17)],
+        migrationsAborted: [series(1)],
+        flowControl: [series(0)],
+      })
+    ).toMatchObject({
+      balancerEnabled: true,
+      migrationsCommitted: 17,
+      migrationsAborted: 1,
+      flowControlLagged: false,
+    });
+    expect(toShardedMetrics({})).toMatchObject({
+      balancerEnabled: undefined,
+      migrationsCommitted: undefined,
+      flowControlLagged: undefined,
+    });
+  });
+});
+
+describe('toShardedWorkload', () => {
+  it('takes each series’ points, write latency in milliseconds', () => {
+    const point = (value: number) => ({ timestamp: 1, value });
+    expect(
+      toShardedWorkload({
+        reads: [{ labels: {}, points: [point(5)] }],
+        writes: [{ labels: {}, points: [point(70)] }],
+        writeLatency: [{ labels: {}, points: [point(9000)] }],
+      })
+    ).toEqual({
+      readsPerSecond: [point(5)],
+      writesPerSecond: [point(70)],
+      writeLatencyMs: [point(9)],
+    });
+    expect(toShardedWorkload({})).toEqual({
+      readsPerSecond: [],
+      writesPerSecond: [],
+      writeLatencyMs: [],
     });
   });
 });

@@ -37,15 +37,17 @@ import {
   useOmInventoryRuns,
   useOmInventoryServices,
 } from '../inventoryHooks';
-import { toClusterRows } from '../topology';
+import { shardRow, toClusterRows } from '../topology';
 import { useOmTopology } from '../topologyHooks';
 import type { OmClusterRow, OmTopologySnapshotEnvelope } from '../types';
+import { clusterPath } from '../constants';
 import { useOmBase } from '../useOmBase';
 import { restartPendingFindings } from './ClusterDetails.attention';
 import { Messages } from './ClusterDetails.messages';
+import { detailsTitle } from './ClusterDetails.utils';
 import { AtAGlance } from './components/at-a-glance';
 import { ClusterHeader } from './components/cluster-header';
-import { ClusterTrends } from './components/cluster-trends';
+import { ClusterTrends, ShardedTrends } from './components/cluster-trends';
 import { EventsTable } from './components/events-table';
 import { MembersTable } from './components/members-table';
 import { NeedsAttention } from './components/needs-attention';
@@ -54,17 +56,22 @@ import {
   useClusterRecommendations,
 } from './useClusterAttention';
 import { useClusterMetrics } from './useClusterMetrics';
+import { useShardedMetrics } from './useShardedMetrics';
 
 const ClusterDetails = ({
   cluster,
   clusters,
   snapshot,
+  parent,
 }: {
   cluster: OmClusterRow;
   clusters: OmClusterRow[];
   snapshot: OmTopologySnapshotEnvelope;
+  /** The sharded cluster, when this page shows one of its replica sets. */
+  parent?: OmClusterRow;
 }) => {
   const metrics = useClusterMetrics(cluster);
+  const sharded = useShardedMetrics(cluster);
   const alerts = useClusterAlerts(cluster);
   const recommendations = useClusterRecommendations(cluster);
   const installs = useOmBootstrapRuns();
@@ -105,42 +112,43 @@ const ClusterDetails = ({
     () => restartPendingFindings(cluster, members),
     [cluster, members]
   );
-  const replicaSetLike = cluster.type !== 'CLUSTER_TYPE_SHARDED';
+  const isSharded = cluster.type === 'CLUSTER_TYPE_SHARDED';
+  const title = detailsTitle(cluster, parent);
 
   return (
     <Stack gap={3} data-testid="om-cluster-details">
       <ClusterHeader
         cluster={cluster}
         clusters={clusters}
+        parent={parent}
+        title={title}
         metrics={metrics.data}
+        aside={<SnapshotBar envelope={snapshot} />}
       />
-      <Stack gap={1}>
-        <SnapshotBar envelope={snapshot} />
-        {metrics.error && (
-          <OmError
-            placement="load"
-            title={Messages.metricsError}
-            messages={[Messages.metricsErrorDetail, metrics.error.message]}
-          />
-        )}
-      </Stack>
+      {metrics.error && (
+        <OmError
+          placement="load"
+          title={Messages.metricsError}
+          messages={[Messages.metricsErrorDetail, metrics.error.message]}
+        />
+      )}
       <Box
         sx={{
           display: 'grid',
           gap: 3,
           gridTemplateColumns: {
             xs: '1fr',
-            xl: replicaSetLike ? 'minmax(0, 3fr) minmax(0, 2fr)' : '1fr',
+            xl: 'minmax(0, 3fr) minmax(0, 2fr)',
           },
         }}
       >
-        {replicaSetLike && (
-          <AtAGlance
-            cluster={cluster}
-            metrics={metrics.data}
-            metricsStatus={metrics.status}
-          />
-        )}
+        <AtAGlance
+          cluster={cluster}
+          title={title}
+          metrics={metrics.data}
+          metricsStatus={metrics.status}
+          sharded={sharded}
+        />
         <NeedsAttention
           alerts={alerts}
           findings={findings}
@@ -152,20 +160,30 @@ const ClusterDetails = ({
         cluster={cluster}
         metrics={metrics.data?.members}
         metricsStatus={metrics.status}
+        shards={sharded.data?.shards}
       />
-      {replicaSetLike && <ClusterTrends cluster={cluster} />}
+      {isSharded ? (
+        <ShardedTrends cluster={cluster} sharded={sharded} />
+      ) : (
+        <ClusterTrends cluster={cluster} />
+      )}
       <EventsTable events={events} />
     </Stack>
   );
 };
 
-/** One cluster, read out of the same snapshot the Fleet list shows. */
+/** One cluster, or one replica set of a sharded cluster, read out of the same snapshot the Fleet list shows. */
 export const ClusterDetailsPage = () => {
-  const { clusterId } = useParams();
+  const { clusterId, replicaSet } = useParams();
   const base = useOmBase();
   const { data, isPending, isError, error } = useOmTopology();
   const clusters = useMemo(() => toClusterRows(data), [data]);
-  const cluster = clusters.find((row) => row.id === clusterId);
+  const found = clusters.find((row) => row.id === clusterId);
+  const cluster = useMemo(
+    () => (found && replicaSet ? shardRow(found, replicaSet) : found),
+    [found, replicaSet]
+  );
+  const parent = replicaSet ? found : undefined;
 
   if (isPending) {
     return <LinearProgress />;
@@ -178,6 +196,20 @@ export const ClusterDetailsPage = () => {
         title={Messages.load.error}
         messages={(error as Error)?.message}
       />
+    );
+  }
+
+  if (parent && !cluster) {
+    return (
+      <EmptyState
+        title={Messages.notFound.shardTitle}
+        action={{
+          label: Messages.notFound.backTo(detailsTitle(parent)),
+          to: clusterPath(base, parent.id),
+        }}
+      >
+        {Messages.notFound.shardBody}
+      </EmptyState>
     );
   }
 
@@ -198,6 +230,7 @@ export const ClusterDetailsPage = () => {
         cluster={cluster}
         clusters={clusters}
         snapshot={data.snapshot}
+        parent={parent}
       />
     </ReadableTheme>
   );
