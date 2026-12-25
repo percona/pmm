@@ -324,7 +324,7 @@ func checkUniqueScheduledTaskID(q *reform.Querier, id string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Scheduled task with ID %q already exists.", id)
+	return status.Errorf(codes.AlreadyExists, "Scheduled task with ID %s already exists.", id)
 }
 
 func checkUniqueScheduledTaskName(q *reform.Querier, name string) error {

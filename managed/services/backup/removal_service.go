@@ -221,7 +221,7 @@ func (s *RemovalService) lockArtifact(artifactID string, lockingStatus models.Ba
 		}
 
 		if len(restoreItems) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "Cannot delete artifact with ID %q: "+
+			return status.Errorf(codes.FailedPrecondition, "Cannot delete artifact with ID %s: "+
 				"artifact is used by currently running restore operation.", artifact.ID)
 		}
 

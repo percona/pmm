@@ -45,7 +45,7 @@ func checkUniqueBackupLocationID(q *reform.Querier, id string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Location with ID %q already exists.", id)
+	return status.Errorf(codes.AlreadyExists, "Location with ID %s already exists.", id)
 }
 
 func checkUniqueBackupLocationName(q *reform.Querier, name string) error {
@@ -75,7 +75,7 @@ func checkFilesystemLocationConfig(c *FilesystemLocationConfig) error {
 
 	canonical := filepath.Clean(c.Path)
 	if canonical != c.Path {
-		return status.Errorf(codes.InvalidArgument, "Specified folder in non-canonical format, canonical would be: %q.", canonical)
+		return status.Errorf(codes.InvalidArgument, "Specified folder in non-canonical format, canonical would be: '%s'.", canonical)
 	}
 
 	if !strings.HasPrefix(c.Path, "/") {

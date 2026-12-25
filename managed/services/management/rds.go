@@ -546,7 +546,7 @@ func (s *ManagementService) addRDS(ctx context.Context, req *managementv1.AddRDS
 			return nil
 
 		default:
-			return status.Errorf(codes.InvalidArgument, "Unsupported Engine type %q.", req.Engine)
+			return status.Errorf(codes.InvalidArgument, "Unsupported Engine type %s.", req.Engine)
 		}
 	})
 
