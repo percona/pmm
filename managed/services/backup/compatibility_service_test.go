@@ -191,9 +191,9 @@ func TestCheckCompatibility(t *testing.T) {
 			default: // just to satisfy linters
 			}
 			mockVersioner := mockVersioner{}
-			mockVersioner.On("GetVersions", agentModel.AgentID, sw).Return(tc.versions, nil).Once()
+			mockVersioner.On("GetVersions", mock.Anything, agentModel.AgentID, sw).Return(tc.versions, nil).Once()
 			cSvc := NewCompatibilityService(nil, &mockVersioner)
-			dbVersion, err := cSvc.checkCompatibility(&models.Service{ServiceType: tc.serviceType}, &agentModel)
+			dbVersion, err := cSvc.checkCompatibility(t.Context(), &models.Service{ServiceType: tc.serviceType}, &agentModel)
 			if tc.expectedError != nil {
 				require.ErrorIs(t, err, tc.expectedError)
 				assert.Empty(t, dbVersion)

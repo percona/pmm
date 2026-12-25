@@ -3,6 +3,8 @@
 package backup
 
 import (
+	context "context"
+
 	mock "github.com/stretchr/testify/mock"
 
 	agents "github.com/percona/pmm/managed/services/agents"
@@ -13,9 +15,9 @@ type mockVersioner struct {
 	mock.Mock
 }
 
-// GetVersions provides a mock function with given fields: pmmAgentID, softwares
-func (_m *mockVersioner) GetVersions(pmmAgentID string, softwares []agents.Software) ([]agents.Version, error) {
-	ret := _m.Called(pmmAgentID, softwares)
+// GetVersions provides a mock function with given fields: ctx, pmmAgentID, softwares
+func (_m *mockVersioner) GetVersions(ctx context.Context, pmmAgentID string, softwares []agents.Software) ([]agents.Version, error) {
+	ret := _m.Called(ctx, pmmAgentID, softwares)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetVersions")
@@ -23,19 +25,19 @@ func (_m *mockVersioner) GetVersions(pmmAgentID string, softwares []agents.Softw
 
 	var r0 []agents.Version
 	var r1 error
-	if rf, ok := ret.Get(0).(func(string, []agents.Software) ([]agents.Version, error)); ok {
-		return rf(pmmAgentID, softwares)
+	if rf, ok := ret.Get(0).(func(context.Context, string, []agents.Software) ([]agents.Version, error)); ok {
+		return rf(ctx, pmmAgentID, softwares)
 	}
-	if rf, ok := ret.Get(0).(func(string, []agents.Software) []agents.Version); ok {
-		r0 = rf(pmmAgentID, softwares)
+	if rf, ok := ret.Get(0).(func(context.Context, string, []agents.Software) []agents.Version); ok {
+		r0 = rf(ctx, pmmAgentID, softwares)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]agents.Version)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(string, []agents.Software) error); ok {
-		r1 = rf(pmmAgentID, softwares)
+	if rf, ok := ret.Get(1).(func(context.Context, string, []agents.Software) error); ok {
+		r1 = rf(ctx, pmmAgentID, softwares)
 	} else {
 		r1 = ret.Error(1)
 	}

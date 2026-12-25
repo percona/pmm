@@ -27,8 +27,9 @@ import (
 // jobsService is a subset of methods of agents.JobsService used by this package.
 // We use it instead of real type for testing and to avoid dependency cycle.
 type jobsService interface {
-	StopJob(jobID string) error
+	StopJob(ctx context.Context, jobID string) error
 	StartMySQLBackupJob(
+		ctx context.Context,
 		jobID string,
 		pmmAgentID string,
 		timeout time.Duration,
@@ -38,6 +39,7 @@ type jobsService interface {
 		folder string,
 	) error
 	StartMySQLRestoreBackupJob(
+		ctx context.Context,
 		jobID string,
 		pmmAgentID string,
 		serviceID string,
@@ -47,6 +49,7 @@ type jobsService interface {
 		folder string,
 	) error
 	StartMongoDBBackupJob(
+		ctx context.Context,
 		service *models.Service,
 		jobID string,
 		pmmAgentID string,
@@ -58,6 +61,7 @@ type jobsService interface {
 		folder string,
 	) error
 	StartMongoDBRestoreBackupJob(
+		ctx context.Context,
 		service *models.Service,
 		jobID string,
 		pmmAgentID string,
@@ -81,12 +85,12 @@ type removalService interface {
 // agentService is a subset of methods of agents.AgentService used by this package.
 // We use it instead of real type for testing and to avoid dependency cycle.
 type agentService interface {
-	PBMSwitchPITR(pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair, enabled bool) error
+	PBMSwitchPITR(ctx context.Context, pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair, enabled bool) error
 }
 
 // versioner contains method for retrieving versions of different software.
 type versioner interface {
-	GetVersions(pmmAgentID string, softwares []agents.Software) ([]agents.Version, error)
+	GetVersions(ctx context.Context, pmmAgentID string, softwares []agents.Software) ([]agents.Version, error)
 }
 
 type compatibilityService interface {

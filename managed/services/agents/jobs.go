@@ -148,12 +148,9 @@ func (s *JobsService) RestartJob(ctx context.Context, jobID string) error { //no
 		return ctx.Err()
 	}
 
-	// The job entry points below take no context yet, so they cannot be given this one.
-	// Threading it through the jobsService interface is a separate change.
 	switch job.Type {
 	case models.MySQLBackupJob:
-		//nolint:contextcheck
-		err := s.StartMySQLBackupJob(job.ID, job.PMMAgentID, job.Timeout, artifact.Name, dbConfig, locationConfig, artifact.Folder)
+		err := s.StartMySQLBackupJob(ctx, job.ID, job.PMMAgentID, job.Timeout, artifact.Name, dbConfig, locationConfig, artifact.Folder)
 		if err != nil {
 			return err
 		}
@@ -163,8 +160,7 @@ func (s *JobsService) RestartJob(ctx context.Context, jobID string) error { //no
 			return err
 		}
 
-		//nolint:contextcheck
-		err = s.StartMongoDBBackupJob(service, job.ID, job.PMMAgentID, job.Timeout, artifact.Name,
+		err = s.StartMongoDBBackupJob(ctx, service, job.ID, job.PMMAgentID, job.Timeout, artifact.Name,
 			job.Data.MongoDBBackup.Mode, job.Data.MongoDBBackup.DataModel, locationConfig, artifact.Folder)
 		if err != nil {
 			return err
@@ -176,7 +172,7 @@ func (s *JobsService) RestartJob(ctx context.Context, jobID string) error { //no
 	return nil
 }
 
-func (s *JobsService) handleJobResult(_ context.Context, l *logrus.Entry, result *agentv1.JobResult) { //nolint:gocognit,cyclop
+func (s *JobsService) handleJobResult(ctx context.Context, l *logrus.Entry, result *agentv1.JobResult) { //nolint:gocognit,cyclop
 	var scheduleID string
 	errTx := s.db.InTransaction(func(t *reform.TX) error { //nolint:contextcheck
 		job, err := models.FindJobByID(t.Querier, result.JobId)
@@ -286,7 +282,7 @@ func (s *JobsService) handleJobResult(_ context.Context, l *logrus.Entry, result
 				s.l.Info("restore successfully completed")
 			case models.PhysicalDataModel:
 				s.l.Info("restore successfully completed, PMM will restart mongod and pbm-agent")
-				err = s.runMongoPostRestore(t.Querier, job.Data.MongoDBRestoreBackup.ServiceID)
+				err = s.runMongoPostRestore(ctx, t.Querier, job.Data.MongoDBRestoreBackup.ServiceID)
 				if err != nil {
 					s.l.WithError(err).Error("failed to restart components after restore from a physical backup")
 
@@ -394,6 +390,7 @@ func (s *JobsService) handleJobProgress(_ context.Context, progress *agentv1.Job
 
 // StartMySQLBackupJob starts mysql backup job on the pmm-agent.
 func (s *JobsService) StartMySQLBackupJob(
+	ctx context.Context,
 	jobID, pmmAgentID string,
 	timeout time.Duration,
 	name string,
@@ -438,7 +435,7 @@ func (s *JobsService) StartMySQLBackupJob(
 		return err
 	}
 
-	resp, err := agent.channel.SendAndWaitResponse(context.TODO(), req)
+	resp, err := agent.channel.SendAndWaitResponse(ctx, req)
 	if err != nil {
 		return err
 	}
@@ -451,6 +448,7 @@ func (s *JobsService) StartMySQLBackupJob(
 
 // StartMongoDBBackupJob starts mongoDB backup job on the pmm-agent.
 func (s *JobsService) StartMongoDBBackupJob(
+	ctx context.Context,
 	service *models.Service,
 	jobID string,
 	pmmAgentID string,
@@ -530,7 +528,7 @@ func (s *JobsService) StartMongoDBBackupJob(
 		return err
 	}
 
-	resp, err := agentInfo.channel.SendAndWaitResponse(context.TODO(), req)
+	resp, err := agentInfo.channel.SendAndWaitResponse(ctx, req)
 	if err != nil {
 		return err
 	}
@@ -543,6 +541,7 @@ func (s *JobsService) StartMongoDBBackupJob(
 
 // StartMySQLRestoreBackupJob starts mysql restore backup job on the pmm-agent.
 func (s *JobsService) StartMySQLRestoreBackupJob(
+	ctx context.Context,
 	jobID string,
 	pmmAgentID string,
 	serviceID string,
@@ -581,7 +580,7 @@ func (s *JobsService) StartMySQLRestoreBackupJob(
 		return err
 	}
 
-	resp, err := agent.channel.SendAndWaitResponse(context.TODO(), req)
+	resp, err := agent.channel.SendAndWaitResponse(ctx, req)
 	if err != nil {
 		return err
 	}
@@ -594,6 +593,7 @@ func (s *JobsService) StartMySQLRestoreBackupJob(
 
 // StartMongoDBRestoreBackupJob starts mongo restore backup job on the pmm-agent.
 func (s *JobsService) StartMongoDBRestoreBackupJob(
+	ctx context.Context,
 	service *models.Service,
 	jobID string,
 	pmmAgentID string,
@@ -682,7 +682,7 @@ func (s *JobsService) StartMongoDBRestoreBackupJob(
 		return err
 	}
 
-	resp, err := agentInfo.channel.SendAndWaitResponse(context.TODO(), req)
+	resp, err := agentInfo.channel.SendAndWaitResponse(ctx, req)
 	if err != nil {
 		return err
 	}
@@ -693,7 +693,10 @@ func (s *JobsService) StartMongoDBRestoreBackupJob(
 	return nil
 }
 
-func (s *JobsService) runMongoPostRestore(querier *reform.Querier, serviceID string) error {
+func (s *JobsService) runMongoPostRestore(ctx context.Context, querier *reform.Querier, serviceID string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxRestartInterval)
+	defer cancel()
+
 	service, err := models.FindServiceByID(querier, serviceID)
 	if err != nil {
 		return err
@@ -732,7 +735,7 @@ func (s *JobsService) runMongoPostRestore(querier *reform.Querier, serviceID str
 	pbmAgentRestarts := make(map[string]struct{})
 
 	for _, pmmAgent := range clusterAgents {
-		err = s.restartSystemService(pmmAgent.AgentID, agentv1.StartActionRequest_RestartSystemServiceParams_SYSTEM_SERVICE_MONGOD)
+		err = s.restartSystemService(ctx, pmmAgent.AgentID, agentv1.StartActionRequest_RestartSystemServiceParams_SYSTEM_SERVICE_MONGOD)
 		if err != nil {
 			return err
 		}
@@ -743,7 +746,7 @@ func (s *JobsService) runMongoPostRestore(querier *reform.Querier, serviceID str
 	// pbm-agents will fail if all members of the mongo replica set are not available,
 	// hence we restart them only if mongod have been started on all the member agents.
 	for _, pmmAgent := range clusterAgents {
-		err = s.restartSystemService(pmmAgent.AgentID, agentv1.StartActionRequest_RestartSystemServiceParams_SYSTEM_SERVICE_PBM_AGENT)
+		err = s.restartSystemService(ctx, pmmAgent.AgentID, agentv1.StartActionRequest_RestartSystemServiceParams_SYSTEM_SERVICE_PBM_AGENT)
 		if err != nil {
 			return err
 		}
@@ -753,7 +756,7 @@ func (s *JobsService) runMongoPostRestore(querier *reform.Querier, serviceID str
 	return nil
 }
 
-func (s *JobsService) restartSystemService(agentID string, service agentv1.StartActionRequest_RestartSystemServiceParams_SystemService) error {
+func (s *JobsService) restartSystemService(ctx context.Context, agentID string, service agentv1.StartActionRequest_RestartSystemServiceParams_SystemService) error {
 	s.l.Infof("sending request to restart %s on %s", service, agentID)
 	action, err := models.CreateActionResult(s.db.Querier, agentID)
 	if err != nil {
@@ -773,7 +776,7 @@ func (s *JobsService) restartSystemService(agentID string, service agentv1.Start
 	if err != nil {
 		return fmt.Errorf("failed to get information about PMM agent %s: %w", agentID, err)
 	}
-	_, err = agent.channel.SendAndWaitResponse(context.TODO(), req)
+	_, err = agent.channel.SendAndWaitResponse(ctx, req)
 	if err != nil {
 		return fmt.Errorf("failed to restart %s on agent %s: %w", service, agentID, err)
 	}
@@ -781,7 +784,7 @@ func (s *JobsService) restartSystemService(agentID string, service agentv1.Start
 }
 
 // StopJob stops job with given id.
-func (s *JobsService) StopJob(jobID string) error {
+func (s *JobsService) StopJob(ctx context.Context, jobID string) error {
 	jobResult, err := models.FindJobByID(s.db.Querier, jobID)
 	if err != nil {
 		return err
@@ -797,7 +800,7 @@ func (s *JobsService) StopJob(jobID string) error {
 		return err
 	}
 
-	_, err = agent.channel.SendAndWaitResponse(context.TODO(), &agentv1.StopJobRequest{JobId: jobID})
+	_, err = agent.channel.SendAndWaitResponse(ctx, &agentv1.StopJobRequest{JobId: jobID})
 
 	return err
 }

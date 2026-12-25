@@ -168,7 +168,7 @@ func GetRequiredBackupSoftwareList(serviceType models.ServiceType) []Software {
 }
 
 // GetVersions retrieves software versions.
-func (s *VersionerService) GetVersions(pmmAgentID string, softwareList []Software) ([]Version, error) {
+func (s *VersionerService) GetVersions(ctx context.Context, pmmAgentID string, softwareList []Software) ([]Version, error) {
 	err := models.PMMAgentSupported(s.r.db.Querier, pmmAgentID,
 		"versions retrieving", pmmAgentMinVersionForSoftwareVersions)
 	if err != nil {
@@ -186,7 +186,7 @@ func (s *VersionerService) GetVersions(pmmAgentID string, softwareList []Softwar
 	}
 
 	request := &agentv1.GetVersionsRequest{Softwares: softwareRequest}
-	response, err := agent.channel.SendAndWaitResponse(context.TODO(), request)
+	response, err := agent.channel.SendAndWaitResponse(ctx, request)
 	if err != nil {
 		return nil, err
 	}
