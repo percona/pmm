@@ -395,6 +395,9 @@ const pmmTest = base.extend<{
   },
   // Its own admin login: the page may be signed in as a Viewer, or not at all.
   operationsStack: async ({ baseURL, playwright }, use, testInfo) => {
+    // Playwright runs afterEach even when the version gate skipped the test, before any login.
+    testInfo.skip(testInfo.status === 'skipped', 'Nothing to clean up');
+
     await using request = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true });
     const api = new Api(request);
     const { settings } = await api.settingsApi.getSettings();
