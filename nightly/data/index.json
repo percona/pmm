@@ -345825,16 +345825,18 @@
         "link": "https://perconadev.atlassian.net/browse/PMM-16118",
         "by": "Investigator routine",
         "at": "2026-12-25T03:07:27Z"
-      }
-    ],
-    "claims": [
+      },
       {
-        "by": "Investigator routine",
-        "at": "2026-12-25T03:00:47Z",
         "suites": [
           "CLI Integration Compatibility"
-        ]
+        ],
+        "verdict": "product bug",
+        "summary": "Client 3.9.0, PSMDB Replica 7.x: PMM-T2318 failed because PMM Server kept showing the MongoDB RTA agent as Starting for 120 s after three quick inventory changes; matches the lost status update in PMM-15835, whose fix #6604 is still open. Diagnosed from the logs, not reproduced again.",
+        "link": "https://perconadev.atlassian.net/browse/PMM-15835",
+        "by": "Investigator routine",
+        "at": "2026-12-25T03:07:58Z"
       }
-    ]
+    ],
+    "claims": []
   }
 ]
