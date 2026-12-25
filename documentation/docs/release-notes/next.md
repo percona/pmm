@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-15383](https://perconadev.atlassian.net/browse/PMM-15383): Operations for MongoDB can now take a logical backup of a managed cluster on demand, list the backups in the cluster's storage, and delete them. See [Back up managed MongoDB clusters](../use/mongodb-operations-backup.md).
+
 ## ✅ Fixed issues
 
 ## 🔶 Known issues

@@ -263,7 +263,9 @@ nav:
             - use/qan/QAN-realtime-analytics-mysql.md
             - use/qan/QAN-realtime-analytics-postgresql.md
 
-      - Operations for MongoDB: use/mongodb-operations.md
+      - Operations for MongoDB:
+          - use/mongodb-operations.md
+          - use/mongodb-operations-backup.md
 
       - Percona Advisors:
           - Run Advisor checks and review results: advisors/advisors.md
