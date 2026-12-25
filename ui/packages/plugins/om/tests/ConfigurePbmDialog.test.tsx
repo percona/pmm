@@ -29,6 +29,7 @@ import { ConfigurePbmDialog } from '../src/components/ConfigurePbmDialog';
 import type {
   OmBackupConfigurePlan,
   OmGetOperationResponse,
+  OmOperationStatus,
   OmOperationStep,
   OmPbmSummary,
 } from '../src/types';
@@ -211,6 +212,12 @@ const failedSummary = {
   },
 };
 
+/** Answers an action with a refusal, as the mutation does. */
+const refuseWith = (mutate: ReturnType<typeof vi.fn>, text: string) =>
+  mutate.mockImplementation((_action, options) =>
+    options?.onError?.(new Error(text))
+  );
+
 const mutation = (mutate: ReturnType<typeof vi.fn>) => ({
   mutate,
   isPending: false,
@@ -239,7 +246,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 const onClose = vi.fn();
@@ -396,13 +403,10 @@ describe('ConfigurePbmDialog', () => {
   });
 
   it('shows a refused approval, reads the operation and the plan again, and offers approval again once read', async () => {
-    confirmMutate.mockImplementation((_action, opts) => opts?.onError?.());
-    useConfirmOperation.mockReturnValue({
-      ...mutation(confirmMutate),
-      isError: true,
-      error: new Error('cluster cluster-1 is busy with operation op-backup'),
-      variables: { operationId: 'op-cfg', version: 3 },
-    });
+    refuseWith(
+      confirmMutate,
+      'cluster cluster-1 is busy with operation op-backup'
+    );
     open('op-cfg');
     approve();
     expect(operationRefetch).toHaveBeenCalledTimes(1);
@@ -420,16 +424,10 @@ describe('ConfigurePbmDialog', () => {
         reread = resolve;
       })
     );
-    confirmMutate.mockImplementation((_action, opts) => opts?.onError?.());
-    const refused = {
-      ...mutation(confirmMutate),
-      isError: true,
-      error: new Error(
-        'reviewed plan is stale; operation returned to checking'
-      ),
-      variables: { operationId: 'op-cfg', version: 3 },
-    };
-    useConfirmOperation.mockReturnValue(refused);
+    refuseWith(
+      confirmMutate,
+      'reviewed plan is stale; operation returned to checking'
+    );
     const { rerender } = open('op-cfg');
     approve();
     expect(operationRefetch).toHaveBeenCalledTimes(1);
@@ -445,7 +443,9 @@ describe('ConfigurePbmDialog', () => {
     expect(screen.getByText('Checking the members…')).toBeInTheDocument();
     expect(approveButton()).toBeNull();
     expect(screen.queryByTestId('om-pbm-configure-diff')).toBeNull();
-    expect(screen.queryByText(/reviewed plan is stale/)).toBeNull();
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not approve the change: reviewed plan is stale; operation returned to checking'
+    );
 
     useOmOperation.mockReturnValue({
       data: operation({ status: 'awaiting_confirmation', version: 5 }),
@@ -463,13 +463,7 @@ describe('ConfigurePbmDialog', () => {
         reread = resolve;
       })
     );
-    confirmMutate.mockImplementation((_action, opts) => opts?.onError?.());
-    useConfirmOperation.mockReturnValue({
-      ...mutation(confirmMutate),
-      isError: true,
-      error: new Error('operation version mismatch'),
-      variables: { operationId: 'op-cfg', version: 3 },
-    });
+    refuseWith(confirmMutate, 'operation version mismatch');
     open('op-cfg');
     approve();
     const cancelChange = screen.getByRole('button', { name: 'Cancel change' });
@@ -488,13 +482,10 @@ describe('ConfigurePbmDialog', () => {
         planRead = resolve;
       })
     );
-    confirmMutate.mockImplementation((_action, opts) => opts?.onError?.());
-    useConfirmOperation.mockReturnValue({
-      ...mutation(confirmMutate),
-      isError: true,
-      error: new Error('cluster cluster-1 is busy with operation op-backup'),
-      variables: { operationId: 'op-cfg', version: 3 },
-    });
+    refuseWith(
+      confirmMutate,
+      'cluster cluster-1 is busy with operation op-backup'
+    );
     open('op-cfg');
     approve();
     // The operation read has settled; the plan read has not.
@@ -526,18 +517,67 @@ describe('ConfigurePbmDialog', () => {
     expect(approveButton()).toBeDisabled();
   });
 
-  it('says a refusal for stale settings once, as the stale plan says it', () => {
+  it('says a refusal for stale settings once, as the stale plan says it', async () => {
+    refuseWith(
+      confirmMutate,
+      'the backup settings changed since this was proposed; cancel it, then configure PBM again'
+    );
+    const { rerender } = open('op-cfg');
+    approve();
+    expect(
+      screen.getByText(/since this was proposed; cancel it/)
+    ).toBeVisible();
+
     useBackupConfigurePlan.mockReturnValue(planQuery({ ...PLAN, stale: true }));
-    useConfirmOperation.mockReturnValue({
-      ...mutation(confirmMutate),
-      isError: true,
-      error: new Error(
-        'the backup settings changed since this was proposed; cancel it, then configure PBM again'
-      ),
-    });
-    open('op-cfg');
-    expect(screen.getByText(STALE_TEXT)).toBeInTheDocument();
+    rerender(dialog('op-cfg'));
+    expect(await screen.findByText(STALE_TEXT)).toBeInTheDocument();
     expect(screen.queryByText(/since this was proposed; cancel it/)).toBeNull();
+  });
+
+  it('keeps a refused approval when the stale plan can no longer be read', async () => {
+    refuseWith(confirmMutate, 'cluster-1 is busy');
+    const { rerender } = open('op-cfg');
+    approve();
+    useBackupConfigurePlan.mockReturnValue({
+      ...planQuery({ ...PLAN, stale: true }),
+      isSuccess: false,
+      isError: true,
+      error: new Error('plan unread'),
+    });
+    rerender(dialog('op-cfg'));
+    expect(await screen.findByText('plan unread')).toBeInTheDocument();
+    expect(screen.queryByText(STALE_TEXT)).toBeNull();
+    expect(screen.getByText('cluster-1 is busy')).toBeInTheDocument();
+  });
+
+  it('keeps the latest refusal while the configure runs, and drops it once that fails', () => {
+    refuseWith(resumeMutate, 'no resume now');
+    refuseWith(abandonMutate, 'the configure changed');
+    const read = (status: OmOperationStatus, version: number) =>
+      useOmOperation.mockReturnValue({
+        data: operation({ status, version }),
+        refetch: operationRefetch,
+      });
+    read('failed', 7);
+    const { rerender } = open('op-cfg');
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not resume the change: no resume now'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm abandon' }));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not abandon the change: the configure changed'
+    );
+
+    read('running', 8);
+    rerender(dialog('op-cfg'));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'the configure changed'
+    );
+    read('failed', 9);
+    rerender(dialog('op-cfg'));
+    expect(screen.queryByTestId('om-error')).toBeNull();
   });
 
   it('waits for the plan before it offers approval', () => {
@@ -1269,18 +1309,24 @@ describe('ConfigurePbmDialog', () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
-    expect(resumeMutate).toHaveBeenCalledWith({
-      operationId: 'op-cfg',
-      version: 7,
-    });
+    expect(resumeMutate).toHaveBeenCalledWith(
+      {
+        operationId: 'op-cfg',
+        version: 7,
+      },
+      expect.anything()
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Abandon' }));
     expect(abandonMutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm abandon' }));
-    expect(abandonMutate).toHaveBeenCalledWith({
-      operationId: 'op-cfg',
-      version: 7,
-    });
+    expect(abandonMutate).toHaveBeenCalledWith(
+      {
+        operationId: 'op-cfg',
+        version: 7,
+      },
+      expect.anything()
+    );
   });
 
   it('names the members the check has not read while it checks', () => {
@@ -1408,10 +1454,13 @@ describe('ConfigurePbmDialog', () => {
     );
     expect(screen.queryByText(/as root through each member/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
-    expect(resumeMutate).toHaveBeenCalledWith({
-      operationId: 'op-cfg',
-      version: 2,
-    });
+    expect(resumeMutate).toHaveBeenCalledWith(
+      {
+        operationId: 'op-cfg',
+        version: 2,
+      },
+      expect.anything()
+    );
   });
 
   it.each([
@@ -1506,20 +1555,13 @@ describe('ConfigurePbmDialog', () => {
   });
 
   it('shows a refused cancel and stays open', () => {
-    cancelMutate.mockImplementation((_action, opts) => {
-      opts?.onError?.();
-      opts?.onSettled?.();
-    });
-    useCancelOperation.mockReturnValue({
-      ...mutation(cancelMutate),
-      isError: true,
-      error: new Error('operation op-cfg changed; read it again'),
-    });
+    refuseWith(cancelMutate, 'operation op-cfg changed; read it again');
     open('op-cfg');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }));
     expect(screen.getByTestId('om-error')).toHaveTextContent(
       'Could not cancel the change: operation op-cfg changed; read it again'
     );
+    expect(operationRefetch).toHaveBeenCalledTimes(1);
     expect(onCancelled).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

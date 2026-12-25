@@ -40,6 +40,7 @@ import {
   useResumeOperation,
   useTriggerUninstallPbm,
 } from '../operationHooks';
+import { useOperationActions } from '../operationActions';
 import { useRefreshPbmAfterOperation } from '../pbmHooks';
 
 /** The dialog that removes the Percona Backup for MongoDB PMM installed, once confirmed, and watches the removal to a result. */
@@ -68,7 +69,7 @@ export const UninstallPbmDialog = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clusterId]);
 
-  const { data: opData } = useOmOperation(operationId);
+  const { data: opData, refetch } = useOmOperation(operationId);
   const operation = opData?.operation;
   const steps = opData?.steps ?? [];
   useRefreshPbmAfterOperation(operation);
@@ -76,6 +77,7 @@ export const UninstallPbmDialog = ({
   const cancel = useCancelOperation();
   const resume = useResumeOperation();
   const abandon = useAbandonOperation();
+  const { act, refused } = useOperationActions(operation);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const [recheckBase, setRecheckBase] = useState<number | null>(null);
 
@@ -106,54 +108,35 @@ export const UninstallPbmDialog = ({
     }
   }, [checking, awaiting, running, terminal, failed, operation, recheckBase]);
 
+  const cancelRefused = refused?.verb === 'cancel';
+
   // Cancel an uninstall that has not started, and stay open once when that is refused, to show it still holds the cluster.
   const dismiss = () => {
-    if (
-      operation &&
-      isOperationBusy(operation) &&
-      !running &&
-      !cancel.isError
-    ) {
-      cancel.mutate(
-        { operationId: operation.id, version: operation.version },
-        { onSuccess: onClose }
-      );
+    if (operation && isOperationBusy(operation) && !running && !cancelRefused) {
+      act('cancel', cancel, {
+        onSuccess: onClose,
+        onRefused: () => void refetch(),
+      });
       return;
     }
     onClose();
   };
 
-  const onConfirm = () => {
-    if (!operation) {
-      return;
-    }
-    confirm.mutate({ operationId: operation.id, version: operation.version });
-  };
+  // A refusal can mean the operation moved on, and it is not polled while it waits for a confirm.
+  const onConfirm = () =>
+    act('confirm', confirm, { onRefused: () => void refetch() });
 
   const onRecheck = () => {
     if (!operation) {
       return;
     }
     setRecheckBase(operation.version);
-    resume.mutate(
-      { operationId: operation.id, version: operation.version },
-      { onError: () => setRecheckBase(null) }
-    );
+    act('resume', resume, { onRefused: () => setRecheckBase(null) });
   };
 
-  const onResume = () => {
-    if (!operation) {
-      return;
-    }
-    resume.mutate({ operationId: operation.id, version: operation.version });
-  };
+  const onResume = () => act('resume', resume);
 
-  const onAbandon = () => {
-    if (!operation) {
-      return;
-    }
-    abandon.mutate({ operationId: operation.id, version: operation.version });
-  };
+  const onAbandon = () => act('abandon', abandon);
 
   const busy =
     confirm.isPending ||
@@ -187,14 +170,6 @@ export const UninstallPbmDialog = ({
               : `The uninstall is ${status?.replace('_', ' ')}.`}
             {failed && operation && <PbmFailureCause operation={operation} />}
           </Alert>
-        )}
-
-        {failed && (resume.isError || abandon.isError) && (
-          <OmError
-            placement="item"
-            title="Could not recover the uninstall"
-            messages={(resume.error ?? abandon.error)?.message ?? ''}
-          />
         )}
 
         {elevationBlocked && !rechecking && (
@@ -255,26 +230,19 @@ export const UninstallPbmDialog = ({
               Without it, {name} cannot be backed up or restored until PBM is
               installed again. Backups already in storage are not deleted.
             </Alert>
-            {confirm.isError && (
-              <OmError
-                placement="item"
-                title="Could not confirm"
-                messages={confirm.error.message}
-              />
-            )}
           </Stack>
         )}
-        {cancel.isError && !terminal && (
+        {refused && (
           <OmError
             placement="item"
-            title="Could not cancel the uninstall"
-            messages={cancel.error.message}
+            title={`Could not ${refused.verb} the uninstall`}
+            messages={refused.message}
           />
         )}
       </DialogContent>
       <DialogActions>
         <Button onClick={dismiss} disabled={busy}>
-          {terminal || cancel.isError ? 'Close' : 'Cancel'}
+          {terminal || cancelRefused ? 'Close' : 'Cancel'}
         </Button>
         {awaiting && (
           <Button

@@ -106,15 +106,15 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
   'plugins/om/src/components/UninstallDialog.tsx':
     'in-dialog OmError rendering the trigger and confirm mutation errors',
   'plugins/om/src/components/InstallPbmDialog.tsx':
-    'in-dialog OmError rendering the trigger, resume and abandon mutation errors',
+    'in-dialog OmError rendering the trigger mutation error and the refusal useOperationActions keeps',
   'plugins/om/src/components/UninstallPbmDialog.tsx':
-    'in-dialog OmError rendering the trigger, confirm, cancel, resume and abandon mutation errors',
+    'in-dialog OmError rendering the trigger mutation error and the refusal useOperationActions keeps',
   'plugins/om/src/components/BackupSettingsDialog.tsx':
     'in-dialog OmError rendering the settings and storage mutation errors',
   'plugins/om/src/components/ConfigurePbmDialog.tsx':
-    'in-dialog OmError rendering the trigger, confirm, cancel, resume and abandon mutation errors',
+    'in-dialog OmError rendering the trigger mutation error and the refusal useOperationActions keeps',
   'plugins/om/src/operationActions.ts':
-    'returns the refused cancel, confirm, resume or abandon, which BackupOperation.tsx renders as an in-dialog OmError',
+    'returns the refused cancel, confirm, resume or abandon, which BackupOperation.tsx and the Install, Uninstall and ConfigurePbmDialog render as an in-dialog OmError',
   'plugins/om/src/components/RunBackupDialog.tsx':
     'in-dialog OmError rendering the trigger mutation error; BackupOperation.tsx renders the rest',
   'plugins/om/src/components/DeleteBackupDialog.tsx':

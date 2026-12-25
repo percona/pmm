@@ -84,6 +84,7 @@ const confirmMutate = vi.fn();
 const cancelMutate = vi.fn();
 const resumeMutate = vi.fn();
 const abandonMutate = vi.fn();
+const refetch = vi.fn();
 
 const operation = (
   overrides: Partial<OmGetOperationResponse['operation']> = {},
@@ -137,6 +138,12 @@ const summary: OmPbmSummary = {
   })),
 };
 
+/** Answers an action with a refusal, as the mutation does. */
+const refuseWith = (mutate: ReturnType<typeof vi.fn>, text: string) =>
+  mutate.mockImplementation((_action, options) =>
+    options?.onError?.(new Error(text))
+  );
+
 const mutation = (mutate: ReturnType<typeof vi.fn>) => ({
   mutate,
   isPending: false,
@@ -149,7 +156,7 @@ beforeEach(() => {
     opts?.onSuccess?.({ operation_id: 'op-1' })
   );
   useTriggerUninstallPbm.mockReturnValue(mutation(triggerMutate));
-  useOmOperation.mockReturnValue({ data: operation() });
+  useOmOperation.mockReturnValue({ data: operation(), refetch });
   useConfirmOperation.mockReturnValue(mutation(confirmMutate));
   useCancelOperation.mockReturnValue(mutation(cancelMutate));
   useResumeOperation.mockReturnValue(mutation(resumeMutate));
@@ -160,19 +167,22 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 const onClose = vi.fn();
 
-const open = () =>
-  render(
-    <UninstallPbmDialog
-      clusterId="cluster-1"
-      clusterName="rs-prod"
-      onClose={onClose}
-    />
-  );
+const dialog = () => (
+  <UninstallPbmDialog
+    clusterId="cluster-1"
+    clusterName="rs-prod"
+    onClose={onClose}
+  />
+);
+const open = () => render(dialog());
+
+const read = (overrides: Partial<OmGetOperationResponse['operation']>) =>
+  useOmOperation.mockReturnValue({ data: operation(overrides), refetch });
 
 describe('UninstallPbmDialog', () => {
   it('triggers the uninstall once on open', () => {
@@ -190,10 +200,13 @@ describe('UninstallPbmDialog', () => {
       screen.getByText(/Backups already in storage are not deleted/i)
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Uninstall PBM' }));
-    expect(confirmMutate).toHaveBeenCalledWith({
-      operationId: 'op-1',
-      version: 4,
-    });
+    expect(confirmMutate).toHaveBeenCalledWith(
+      {
+        operationId: 'op-1',
+        version: 4,
+      },
+      expect.anything()
+    );
   });
 
   it('shows progress while it runs and offers no confirm', () => {
@@ -230,10 +243,13 @@ describe('UninstallPbmDialog', () => {
     useOmOperation.mockReturnValue({ data: operation({ status: 'failed' }) });
     open();
     fireEvent.click(screen.getByRole('button', { name: /^Resume$/i }));
-    expect(resumeMutate).toHaveBeenCalledWith({
-      operationId: 'op-1',
-      version: 4,
-    });
+    expect(resumeMutate).toHaveBeenCalledWith(
+      {
+        operationId: 'op-1',
+        version: 4,
+      },
+      expect.anything()
+    );
   });
 
   it('names the member and the cause a failed step reported', () => {
@@ -350,35 +366,77 @@ describe('UninstallPbmDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('stays open when the cancel is refused, then closes', () => {
-    cancelMutate.mockImplementationOnce((_request, options) => {
-      options.onError?.();
-      options.onSettled?.();
-    });
-    const { rerender } = open();
+  it('stays open when the cancel is refused and reads the uninstall again, then closes', () => {
+    refuseWith(cancelMutate, 'The operation has changed.');
+    open();
     fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
     expect(onClose).not.toHaveBeenCalled();
-
-    useCancelOperation.mockReturnValue({
-      ...mutation(cancelMutate),
-      isError: true,
-      error: new Error('The operation has changed.'),
-    });
-    rerender(
-      <UninstallPbmDialog
-        clusterId="cluster-1"
-        clusterName="rs-prod"
-        onClose={onClose}
-      />
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not cancel the uninstall: The operation has changed.'
     );
-    expect(
-      screen.getByText(/Could not cancel the uninstall/)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/The operation has changed\./)).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
     expect(cancelMutate).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the uninstall again after a refused confirm, so a retry sends its new version', () => {
+    refuseWith(confirmMutate, 'version mismatch');
+    const { rerender } = open();
+    const uninstall = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Uninstall PBM' }));
+    uninstall();
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not confirm the uninstall: version mismatch'
+    );
+
+    read({ version: 5 });
+    rerender(dialog());
+    expect(screen.getByTestId('om-error')).toBeInTheDocument();
+    uninstall();
+    expect(confirmMutate).toHaveBeenLastCalledWith(
+      { operationId: 'op-1', version: 5 },
+      expect.anything()
+    );
+  });
+
+  it('drops a refused cancel once the uninstall is confirmed', () => {
+    refuseWith(cancelMutate, 'not now');
+    const { rerender } = open();
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    expect(screen.getByText('not now')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall PBM' }));
+    read({ status: 'running', version: 5 });
+    rerender(dialog());
+    expect(screen.queryByText('not now')).toBeNull();
+  });
+
+  it('keeps the latest refusal while the uninstall runs, and drops it once that fails', () => {
+    refuseWith(resumeMutate, 'no resume now');
+    refuseWith(abandonMutate, 'the uninstall changed');
+    read({ status: 'failed' });
+    const { rerender } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not resume the uninstall: no resume now'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm abandon' }));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'Could not abandon the uninstall: the uninstall changed'
+    );
+
+    read({ status: 'running', version: 5 });
+    rerender(dialog());
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'the uninstall changed'
+    );
+    read({ status: 'failed', version: 6 });
+    rerender(dialog());
+    expect(screen.queryByTestId('om-error')).toBeNull();
   });
 
   it('does not cancel a running uninstall on dismiss', () => {
