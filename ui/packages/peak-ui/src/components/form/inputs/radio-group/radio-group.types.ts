@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   RadioGroupProps as MuiRadioGroupProps,
   RadioProps,
@@ -30,7 +31,7 @@ export type RadioGroupProps<T extends FieldValues = FieldValues> = {
   /** Form field the picked value is stored under; each radio's test id comes from its option's `value`. */
   name: FieldPath<T>;
   /** Heading shown above the options; without it only the radios render. */
-  label?: string;
+  label?: ReactNode;
   /** Settings for the heading rendered by `LabeledContent`, such as a caption. */
   labelProps?: LabeledContentProps;
   /** MUI RadioGroup props; pass `{ row: false }` to stack the options vertically. */

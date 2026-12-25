@@ -17,6 +17,7 @@ const MIGRATED_GRAFANA_PATHS = [
   '/graph/add-instance',
   '/graph/advisors',
   '/graph/pmm-database-checks',
+  '/graph/pmm-dump',
 ];
 
 export const isMigratedPage = (src: string) =>

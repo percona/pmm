@@ -35,6 +35,15 @@ const withStoreValue = (
     : compose(slot as SlotPropsWithChange);
 };
 
+// A htmlInput slot replaces the TextField's inputProps in MUI, so the input's own handlers are composed into it.
+const withHtmlInput = (slot: unknown, base: Record<string, unknown>) =>
+  typeof slot === 'function'
+    ? (ownerState: unknown) => ({
+        ...base,
+        ...(slot as (state: unknown) => object)(ownerState),
+      })
+    : { ...base, ...(slot as object | undefined) };
+
 const TextInput = <T extends FieldValues = FieldValues>({
   control,
   name,
@@ -70,6 +79,26 @@ const TextInput = <T extends FieldValues = FieldValues>({
           fieldOnChange(isValue ? transformed : event);
         };
 
+        const htmlInputProps = {
+          'data-testid': `text-input-${kebabize(name)}`,
+          onWheel: (e: React.WheelEvent<HTMLInputElement>) => {
+            (e.target as HTMLElement).blur();
+          },
+          onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
+            if (textFieldProps?.onBlur) {
+              const modifiedEvent = {
+                ...event,
+                target: {
+                  ...event.target,
+                  value: textFieldProps.onBlur(event),
+                },
+              };
+              fieldOnChange(modifiedEvent);
+            }
+          },
+          ...restFieldProps?.inputProps,
+        };
+
         return (
           <TextField
             label={label}
@@ -84,6 +113,7 @@ const TextInput = <T extends FieldValues = FieldValues>({
                 slotProps?.input ?? restFieldProps.InputProps,
                 storeValue
               ),
+              htmlInput: withHtmlInput(slotProps?.htmlInput, htmlInputProps),
               select: withStoreValue(
                 slotProps?.select ?? restFieldProps.SelectProps,
                 storeValue
@@ -94,25 +124,6 @@ const TextInput = <T extends FieldValues = FieldValues>({
             error={!!error}
             InputLabelProps={{
               shrink: true,
-            }}
-            inputProps={{
-              'data-testid': `text-input-${kebabize(name)}`,
-              onWheel: (e) => {
-                (e.target as HTMLElement).blur();
-              },
-              onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
-                if (textFieldProps?.onBlur) {
-                  const modifiedEvent = {
-                    ...event,
-                    target: {
-                      ...event.target,
-                      value: textFieldProps.onBlur(event),
-                    },
-                  };
-                  fieldOnChange(modifiedEvent);
-                }
-              },
-              ...restFieldProps?.inputProps,
             }}
             helperText={error ? error.message : restFieldProps?.helperText}
             FormHelperTextProps={{

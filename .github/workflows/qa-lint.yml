@@ -1,0 +1,56 @@
+---
+name: "QA lint"
+
+on:
+  pull_request:
+    paths:
+      - testing/**
+      - .github/workflows/qa-*
+  push:
+    branches:
+      - main
+    paths:
+      - testing/**
+      - .github/workflows/qa-*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # persist-credentials: false because this job runs code out of the PR it
+      # is checking -- lint-changed.sh, the installers it sources, and `npm ci`
+      # all execute PR-controlled content. The default leaves GITHUB_TOKEN
+      # readable in .git/config for that code, and nothing here pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # npm ci rather than letting the dispatcher's ensure_node_modules fall
+      # back to npm install: CI should install exactly what the lockfile says.
+      - name: Install workspace dependencies
+        run: |
+          set -euo pipefail
+          for ws in e2e cli; do (cd "testing/$ws" && npm ci); done
+
+      # One call, because testing/scripts/lint/lint-changed.sh already owns the
+      # which-linter-for-which-file mapping and the PreToolUse commit gate calls
+      # the same script. Re-listing the linters here is how CI and the local
+      # gate drift apart. The dispatcher runs every group before returning, so a
+      # run still reports all failures at once, and it prints a `==> <linter>`
+      # header per group so the log stays readable.
+      - name: Lint (all tracked QA files)
+        run: git ls-files -z testing '.github/workflows/qa-*' | xargs -0 bash testing/scripts/lint/lint-changed.sh

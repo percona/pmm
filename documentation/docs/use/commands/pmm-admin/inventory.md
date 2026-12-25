@@ -9,6 +9,9 @@ To manage inventory in the UI, go to [**Inventory**](../../dashboard-inventory.m
 - [`pmm-admin inventory list agents|nodes|services`](#pmm-admin-inventory-list)
 :   Shows registered agents, nodes, or services
 
+- [`pmm-admin inventory add node remote-rds`](#pmm-admin-inventory-add-node-remote-rds)
+:   Registers an Amazon RDS DB instance as a node, so an `rds_exporter` can collect its CloudWatch metrics.
+
 - [`pmm-admin inventory add agent rta-mongodb-agent`](#pmm-admin-inventory-add-agent-rta-mongodb-agent)
 :   Starts Real-Time Analytics (RTA) on a MongoDB service.
 
@@ -46,6 +49,60 @@ pmm-admin inventory list services
 
     ```bash
     pmm-admin inventory list services
+    ```
+
+## pmm-admin inventory add node remote-rds
+
+Registers an Amazon RDS DB instance as a `remote_rds` node. An `rds_exporter` attaches to this node to collect CloudWatch metrics for the instance.
+
+### Syntax
+
+```bash
+pmm-admin inventory add node remote-rds --instance-id=STRING [<name>] [flags]
+```
+
+### Arguments
+
+| Argument | Description |
+|----------|-------------|
+| `<name>` | (Optional) Node name as it appears in PMM. Defaults to the DB instance identifier. |
+
+### Flags
+
+- `--instance-id`
+:   **Required.** The AWS DB instance identifier, as shown in the **DB identifier** column of the RDS console. Use the identifier, such as `my-database`, not the endpoint hostname. PMM rejects a value that contains dots.
+
+- `--address`
+:   Endpoint hostname PMM connects to for database-level metrics.
+
+- `--region`
+:   AWS region the instance runs in, for example `eu-north-1`.
+
+- `--az`
+:   AWS availability zone, for example `eu-north-1c`.
+
+- `--node-model`
+:   Instance class, for example `db.t4g.micro`.
+
+- `--custom-labels`
+:   Custom user-assigned labels in `key=value,key=value` format.
+
+### Examples
+
+- Register an RDS instance and start collecting its CloudWatch metrics with an assumed IAM role:
+
+    ```bash
+    # 1. Register the instance as a node
+    pmm-admin inventory add node remote-rds my-database \
+        --instance-id=my-database \
+        --address=my-database.abc123.eu-north-1.rds.amazonaws.com \
+        --region=eu-north-1 \
+        --az=eu-north-1c
+
+    # 2. Attach the exporter to the node ID returned above
+    pmm-admin inventory add agent rds-exporter \
+        --aws-role-arn=arn:aws:iam::123456789012:role/PmmRdsMonitoring \
+        <pmm-agent-id> <node-id>
     ```
 
 ## pmm-admin inventory add agent rta-mongodb-agent
@@ -345,7 +402,7 @@ Use the following flags to change how an agent connects to the database and what
     | `--tls-ca-file` | All | Path to the TLS CA certificate file. |
     | `--tls-cert-file` | All | Path to the TLS certificate file. |
     | `--tls-key-file` | All | Path to the TLS key file. |
-    | `--disable-collectors` | `postgres-exporter` | Comma-separated list of collectors to turn off. |
+    | `--disable-collectors` | `postgres-exporter` | Comma-separated list of collectors to turn off. To turn on collectors that are off by default, use [`pmm-admin update postgresql --enable-collectors`](update.md). |
     | `--expose-exporter` | `postgres-exporter` | Expose the exporter on all network interfaces of the host, not only on localhost. |
     | `--push-metrics` | `postgres-exporter` | Push metrics to PMM Server with vmagent instead of having PMM Server pull them. Don't turn this on for agents that run on PMM Server's own pmm-agent (`pmm-server`), because their metrics stop arriving. |
     | `--auto-discovery-limit` | `postgres-exporter` | If the instance has more databases than this, the exporter stops discovering databases automatically. |
