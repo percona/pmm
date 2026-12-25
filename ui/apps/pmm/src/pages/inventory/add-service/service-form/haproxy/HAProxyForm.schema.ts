@@ -2,16 +2,22 @@ import { z } from 'zod';
 import {
   commonOptionsSchema,
   labelsSchema,
+  optionalNodeSchema,
   portText,
-  requiredText,
+  requireWhen,
 } from '../ServiceForm.schema';
 
-export const haproxySchema = z.object({
-  serviceName: z.string(),
-  address: requiredText,
-  port: portText,
-  username: z.string(),
-  password: z.string(),
-  ...labelsSchema.shape,
-  ...commonOptionsSchema.shape,
-});
+// On a picked node the hostname is not used, so the service name cannot default to it.
+export const haproxySchema = z
+  .object({
+    serviceName: z.string(),
+    address: z.string(),
+    port: portText,
+    username: z.string(),
+    password: z.string(),
+    ...optionalNodeSchema.shape,
+    ...labelsSchema.shape,
+    ...commonOptionsSchema.shape,
+  })
+  .superRefine(requireWhen((values) => !values.nodeId, 'address'))
+  .superRefine(requireWhen((values) => !!values.nodeId, 'serviceName'));
