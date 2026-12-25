@@ -4183,6 +4183,17 @@
       "link": "https://github.com/percona/pmm/pull/6670",
       "by": "Investigator routine",
       "at": "2026-12-25T03:06:56Z"
+    },
+    {
+      "suites": [
+        "CLI Integration",
+        "Integrations"
+      ],
+      "verdict": "product bug",
+      "summary": "PSMDB Replica 6.x (CLI, and OL8 GSSAPI) and 8.x (OL9 GSSAPI): after a PBM logical restore one member has no restore series (PMM-T2842 on 6.x; PMM-T2845, PMM-T2828 and PMM-T2832 on 8.x, where its exporter logs Unauthorized); matches PMM-16118, whose fix percona/mongodb_exporter#1441 is still open. Diagnosed from the logs, not reproduced again.",
+      "link": "https://perconadev.atlassian.net/browse/PMM-16118",
+      "by": "Investigator routine",
+      "at": "2026-12-25T03:07:27Z"
     }
   ],
   "claims": [
@@ -4190,21 +4201,7 @@
       "by": "Investigator routine",
       "at": "2026-12-25T03:00:47Z",
       "suites": [
-        "CLI Integration"
-      ]
-    },
-    {
-      "by": "Investigator routine",
-      "at": "2026-12-25T03:00:47Z",
-      "suites": [
         "CLI Integration Compatibility"
-      ]
-    },
-    {
-      "by": "Investigator routine",
-      "at": "2026-12-25T03:00:47Z",
-      "suites": [
-        "Integrations"
       ]
     }
   ]
