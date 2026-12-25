@@ -46,10 +46,10 @@ func Verify(l *logrus.Entry, file string, signatures, publicKeys []string) error
 		for _, key := range publicKeys {
 			err = check.Verify([]byte(file), key, sign)
 			if err == nil {
-				l.Debugf("Key '%s' matches signature '%s'.", key, sign)
+				l.Debugf("Key %s matches signature %s.", key, sign)
 				return nil
 			}
-			l.Debugf("Key '%s' doesn't match signature '%s': %s.", key, sign, err)
+			l.Debugf("Key %s doesn't match signature %s: %s.", key, sign, err)
 		}
 	}
 

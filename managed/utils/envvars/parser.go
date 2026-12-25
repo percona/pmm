@@ -90,7 +90,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		}
 
 		k, v := strings.ToUpper(p[0]), strings.ToLower(p[1])
-		logrus.Tracef("ParseEnvVars: k='%s' v='%s'", k, redactSecretEnvVar(k, v))
+		logrus.Tracef("ParseEnvVars: k=%s v='%s'", k, redactSecretEnvVar(k, v))
 
 		var err error
 		switch k {
@@ -154,21 +154,21 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PMM_ENABLE_UPDATES":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableUpdates = &b
 		case "PMM_ENABLE_TELEMETRY":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableTelemetry = &b
 		case pkgenv.EnableInternalPgQAN:
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableInternalPgQAN = &b
@@ -199,14 +199,14 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PMM_ENABLE_VM_CACHE":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableVMCache = &b
 		case "PMM_ENABLE_ALERTING":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableAlerting = &b
@@ -214,7 +214,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PMM_ENABLE_AZURE_DISCOVER":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableAzurediscover = &b
@@ -222,7 +222,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PMM_ENABLE_BACKUP_MANAGEMENT":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableBackupManagement = &b
@@ -238,7 +238,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PMM_ENABLE_NOMAD":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k))
+				errs = append(errs, fmt.Errorf("invalid value '%s' for environment variable %s", v, k))
 				continue
 			}
 			envSettings.EnableNomad = &b
@@ -273,7 +273,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case pkgenv.EnableAccessControl:
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				err = fmt.Errorf("invalid value '%s' for environment variable '%s'", v, k)
+				err = fmt.Errorf("invalid value '%s' for environment variable %s", v, k)
 				errs = append(errs, err)
 				continue
 			}

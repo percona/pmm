@@ -560,11 +560,11 @@ func (s *Service) checkArtifactModePreconditions(ctx context.Context, artifactID
 	}
 
 	if artifact.Status != models.SuccessBackupStatus {
-		return fmt.Errorf("artifact '%s' in status: '%s': %w", artifactID, artifact.Status, ErrArtifactNotReady)
+		return fmt.Errorf("artifact %s in status: %s: %w", artifactID, artifact.Status, ErrArtifactNotReady)
 	}
 
 	if artifact.IsShardedCluster {
-		return fmt.Errorf("artifact '%s' was made for a sharded cluster and cannot be restored from UI; for more information refer to "+
+		return fmt.Errorf("artifact %s was made for a sharded cluster and cannot be restored from UI; for more information refer to "+
 			"https://docs.percona.com/percona-monitoring-and-management/get-started/backup/backup_mongo.html: %w", artifactID, ErrIncompatibleService)
 	}
 

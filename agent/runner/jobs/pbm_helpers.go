@@ -337,7 +337,7 @@ func pollDescribeOnce(ctx context.Context, cfg *describePoller) (bool, error) {
 			return false, statusErr
 		}
 
-		cfg.l.Debugf("failed to get pbm status while waiting for %s '%s': %v", cfg.operation, cfg.name, statusErr)
+		cfg.l.Debugf("failed to get pbm status while waiting for %s %s: %v", cfg.operation, cfg.name, statusErr)
 		if cfg.retryDescribeErr(describeErr) {
 			return false, nil
 		}
@@ -394,7 +394,7 @@ func (cfg *describePoller) warnRunningDescribe(describeErr error) {
 		return
 	}
 	cfg.lastRunningWarn = time.Now()
-	cfg.l.Warnf("%s '%s' is still running but %s keeps failing: %v",
+	cfg.l.Warnf("%s %s is still running but %s keeps failing: %v",
 		cfg.operation, cfg.name, cfg.describeCmd(), describeErr)
 }
 
@@ -407,17 +407,17 @@ func (cfg *describePoller) lastWarnAt() time.Time {
 
 func (cfg *describePoller) logRunningDescribeErr(describeErr error) {
 	if retryTransient(describeErr, cfg, true) {
-		cfg.l.Debugf("%s transient error while %s '%s' is still running: %v",
+		cfg.l.Debugf("%s transient error while %s %s is still running: %v",
 			cfg.describeCmd(), cfg.operation, cfg.name, describeErr)
 		return
 	}
-	cfg.l.Debugf("%s error while %s '%s' is still running: %v",
+	cfg.l.Debugf("%s error while %s %s is still running: %v",
 		cfg.describeCmd(), cfg.operation, cfg.name, describeErr)
 }
 
 func (cfg *describePoller) retryDescribeErr(describeErr error) bool {
 	if retryTransient(describeErr, cfg, false) {
-		cfg.l.Debugf("%s transient error while waiting for %s '%s' completion metadata: %v",
+		cfg.l.Debugf("%s transient error while waiting for %s %s completion metadata: %v",
 			cfg.describeCmd(), cfg.operation, cfg.name, describeErr)
 		return true
 	}

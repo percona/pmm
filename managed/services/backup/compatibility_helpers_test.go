@@ -538,7 +538,7 @@ func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 				models.SoftwareName("pbm"):     "1.8.0",
 			},
 			err:       ErrIncompatiblePBM,
-			errString: "installed pbm version '1.8.0', min required pbm version '2.0.1': incompatible pbm",
+			errString: "installed pbm version 1.8.0, min required pbm version 2.0.1: incompatible pbm",
 		},
 		{
 			name: "malformed pbm version",
@@ -555,7 +555,7 @@ func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 				models.SoftwareName("pbm"):     "",
 			},
 			err:       ErrIncompatibleService,
-			errString: "software 'pbm' is not installed: incompatible service",
+			errString: "software pbm is not installed: incompatible service",
 		},
 		{
 			name: "mongod not installed",
@@ -564,7 +564,7 @@ func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 				models.SoftwareName("pbm"):     "2.0.1",
 			},
 			err:       ErrIncompatibleService,
-			errString: "software 'mongodb' is not installed: incompatible service",
+			errString: "software mongodb is not installed: incompatible service",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

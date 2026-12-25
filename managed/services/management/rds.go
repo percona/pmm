@@ -213,7 +213,7 @@ func (s *ManagementService) DiscoverRDS(ctx context.Context, req *managementv1.D
 				// This happens when the database is in "Creating" state.
 				// At this point there is no endpoint available.
 				if db.Endpoint == nil {
-					l.Debugf("Instance '%s' not ready yet. Please wait until the database is fully created in AWS.", *db.DBInstanceIdentifier)
+					l.Debugf("Instance %s not ready yet. Please wait until the database is fully created in AWS.", *db.DBInstanceIdentifier)
 					continue
 				}
 

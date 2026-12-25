@@ -679,7 +679,7 @@ func convertParamDefinitions(l *logrus.Entry, params models.AlertExprParamsDefin
 			res = append(res, pd)
 
 		case models.Bool, models.String:
-			l.Warnf("Skipping unsupported parameter type '%s'.", p.Type)
+			l.Warnf("Skipping unsupported parameter type %s.", p.Type)
 		}
 
 		// do not add `default:` to make exhaustive linter do its job

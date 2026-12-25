@@ -125,7 +125,7 @@ func (r *Template) validateMultipleExpressionSteps() error {
 
 	datasource, ok := refs[r.Condition]
 	if !ok {
-		return fmt.Errorf("template condition '%s' does not match any query or expression ref_id", r.Condition)
+		return fmt.Errorf("template condition %s does not match any query or expression ref_id", r.Condition)
 	}
 	if datasource == ClickHouse {
 		return fmt.Errorf("template condition %s is a ClickHouse query; add a reduce expression over it and use that instead", r.Condition)
@@ -218,7 +218,7 @@ func validateQueries(queries []TemplateQuery, refs map[string]Datasource) error 
 			return fmt.Errorf("template query %s: %w", query.RefID, err)
 		}
 		if _, ok := refs[query.RefID]; ok {
-			return fmt.Errorf("duplicate template query ref_id '%s'", query.RefID)
+			return fmt.Errorf("duplicate template query ref_id %s", query.RefID)
 		}
 		refs[query.RefID] = query.Datasource
 	}
@@ -255,10 +255,10 @@ func validateExpressions(expressions []TemplateExpression, refs map[string]Datas
 				return fmt.Errorf("template expression %s must reduce a single step, e.g. `$A`", expression.RefID)
 			}
 		default:
-			return fmt.Errorf("template expression %s has unsupported type '%s'", expression.RefID, expression.Type)
+			return fmt.Errorf("template expression %s has unsupported type %s", expression.RefID, expression.Type)
 		}
 		if _, ok := refs[expression.RefID]; ok {
-			return fmt.Errorf("duplicate template expression ref_id '%s'", expression.RefID)
+			return fmt.Errorf("duplicate template expression ref_id %s", expression.RefID)
 		}
 		refs[expression.RefID] = ""
 	}

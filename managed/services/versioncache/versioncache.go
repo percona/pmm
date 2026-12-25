@@ -154,7 +154,7 @@ func (s *Service) updateVersionsForNextService() (time.Duration, error) {
 
 	softwareList := serviceForUpdate.BackupSoftwareList
 	if len(softwareList) == 0 {
-		return minCheckInterval, fmt.Errorf("no required software found for service type '%s': %w", serviceForUpdate.ServiceType, ErrInvalidArgument)
+		return minCheckInterval, fmt.Errorf("no required software found for service type %s: %w", serviceForUpdate.ServiceType, ErrInvalidArgument)
 	}
 
 	versions, err := s.v.GetVersions(serviceForUpdate.PMMAgentID, softwareList)
@@ -171,7 +171,7 @@ func (s *Service) updateVersionsForNextService() (time.Duration, error) {
 		name := software.Name()
 
 		if versions[i].Error != "" {
-			s.l.Warnf("failed to get version of '%s' software: %s", name, versions[i].Error)
+			s.l.Warnf("failed to get version of %s software: %s", name, versions[i].Error)
 			continue
 		}
 		if versions[i].Version == "" {

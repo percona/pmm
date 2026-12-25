@@ -578,7 +578,7 @@ func TestRDSExporter(t *testing.T) {
 			},
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, "pmm agent '%s' has no version info", pmmAgentID)
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, "pmm agent %s has no version info", pmmAgentID)
 		if !assert.Nil(t, res) {
 			pmmapitests.RemoveAgents(t, res.Payload.RDSExporter.AgentID)
 		}

@@ -296,7 +296,7 @@ func AddScrapeConfigs(l *logrus.Entry, cfg *config.Config, q *reform.Querier, //
 		}
 
 		if err != nil {
-			l.Warnf("Failed to add %s '%s', skipping: %s.", agent.AgentType, agent.AgentID, err)
+			l.Warnf("Failed to add %s %s, skipping: %s.", agent.AgentType, agent.AgentID, err)
 		}
 		cfg.ScrapeConfigs = append(cfg.ScrapeConfigs, scfgs...)
 	}

@@ -111,7 +111,7 @@ func (r *roster) clear(pmmAgentID string) {
 		delete(r.m, groupID)
 	}
 
-	r.l.Debugf("clear: '%s'", pmmAgentID)
+	r.l.Debugf("clear: %s", pmmAgentID)
 }
 
 // findRDSExportersByCredentials returns the enabled RDS exporter IDs on a pmm-agent whose AWS
