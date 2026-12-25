@@ -426,7 +426,7 @@ type GetBackupConfigurePlanOKBody struct {
 	// Whether PMM applied backup settings to this cluster before.
 	ConfiguredBefore bool `json:"configured_before,omitempty"`
 
-	// Each configuration key whose value changes, and each storage key.
+	// Each configuration key whose value changes, or may change while the current one is not known, and each storage key.
 	Changes []*GetBackupConfigurePlanOKBodyChangesItems0 `json:"changes"`
 
 	// What applying the change does, one sentence each.
@@ -437,6 +437,9 @@ type GetBackupConfigurePlanOKBody struct {
 
 	// Whether the backup settings changed after the change was proposed, so confirming it is refused.
 	Stale bool `json:"stale,omitempty"`
+
+	// Whether PMM does not know which configuration the backup agent has.
+	CurrentUnknown bool `json:"current_unknown,omitempty"`
 }
 
 // Validate validates this get backup configure plan OK body
@@ -549,7 +552,7 @@ type GetBackupConfigurePlanOKBodyChangesItems0 struct {
 	// The configuration key, dotted, such as storage.s3.bucket.
 	Path string `json:"path,omitempty"`
 
-	// The value PMM applied before, as JSON text; empty when it was not set.
+	// The value PMM applied before, as JSON text; empty when not set or not known.
 	OldValue string `json:"old_value,omitempty"`
 
 	// The value the change applies, as JSON text; empty when the change removes the key.

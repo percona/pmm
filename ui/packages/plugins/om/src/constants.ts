@@ -281,6 +281,9 @@ const PBM_CONFIGURE_FAILED_CHIP: Record<PbmConfigureFailure, PbmConfigureChip> =
 /** The reason a checking or applied configure names members PMM has not read. */
 export const PBM_REASON_MEMBERS_UNREAD = 'members_unread';
 
+/** The reason settings wait to be applied while PMM does not know which ones PBM has. */
+export const PBM_REASON_CONFIG_UNKNOWN = 'config_unknown';
+
 /** The chip a configure state adds, by its reason when it failed; for applied, only while some members are unread; none for none or a state the UI does not know. */
 export const pbmConfigureChip = (
   configure: OmPbmConfigureState

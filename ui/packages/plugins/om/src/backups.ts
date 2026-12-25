@@ -24,7 +24,11 @@ import {
   storageValue,
   BACKUP_STORAGE_KEY,
 } from './backupSettings';
-import { ownValue, pbmConfigureAbandonOnly } from './constants';
+import {
+  PBM_REASON_CONFIG_UNKNOWN,
+  ownValue,
+  pbmConfigureAbandonOnly,
+} from './constants';
 import type {
   OmBackup,
   OmBackupStatus,
@@ -429,6 +433,9 @@ export function backupRefusal(input: BackupGateInput): string {
         summary.configure.detail ? `: ${summary.configure.detail}` : ''
       }.`;
     default:
+      if (summary.configure?.reason === PBM_REASON_CONFIG_UNKNOWN) {
+        return 'PMM does not know which backup settings PBM on this cluster has. Apply them again first.';
+      }
       return "This cluster's backup settings are not applied to PBM yet. Apply them first.";
   }
   if (summary.state !== 'read' || !summary.read_at || summary.stale) {

@@ -19,6 +19,7 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { clusterBlockedHosts, ElevationFix } from './ElevationFix';
 import {
   ownValue,
+  PBM_REASON_CONFIG_UNKNOWN,
   PBM_REASON_MEMBERS_UNREAD,
   pbmConfigureAbandonOnly,
 } from '../constants';
@@ -201,6 +202,16 @@ const configureNotice = (
       : undefined;
   }
   const notice = ownValue(CONFIGURE_NOTICE, configure.state);
+  if (
+    notice &&
+    configure.state === 'pending_apply' &&
+    configure.reason === PBM_REASON_CONFIG_UNKNOWN
+  ) {
+    return {
+      ...notice,
+      text: 'PBM on this cluster may not have these settings.',
+    };
+  }
   if (
     notice &&
     configure.state === 'failed' &&

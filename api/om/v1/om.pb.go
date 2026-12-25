@@ -9595,7 +9595,7 @@ type BackupConfigureChange struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The configuration key, dotted, such as storage.s3.bucket.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// The value PMM applied before, as JSON text; empty when it was not set.
+	// The value PMM applied before, as JSON text; empty when not set or not known.
 	OldValue string `protobuf:"bytes,2,opt,name=old_value,json=oldValue,proto3" json:"old_value,omitempty"`
 	// The value the change applies, as JSON text; empty when the change removes the key.
 	NewValue string `protobuf:"bytes,3,opt,name=new_value,json=newValue,proto3" json:"new_value,omitempty"`
@@ -9672,16 +9672,18 @@ type GetBackupConfigurePlanResponse struct {
 	ClusterId string `protobuf:"bytes,2,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
 	// Whether PMM applied backup settings to this cluster before.
 	ConfiguredBefore bool `protobuf:"varint,3,opt,name=configured_before,json=configuredBefore,proto3" json:"configured_before,omitempty"`
-	// Each configuration key whose value changes, and each storage key.
+	// Each configuration key whose value changes, or may change while the current one is not known, and each storage key.
 	Changes []*BackupConfigureChange `protobuf:"bytes,4,rep,name=changes,proto3" json:"changes,omitempty"`
 	// What applying the change does, one sentence each.
 	Impact []string `protobuf:"bytes,5,rep,name=impact,proto3" json:"impact,omitempty"`
 	// The backup agent release the configuration is built for.
 	PbmVersion string `protobuf:"bytes,6,opt,name=pbm_version,json=pbmVersion,proto3" json:"pbm_version,omitempty"`
 	// Whether the backup settings changed after the change was proposed, so confirming it is refused.
-	Stale         bool `protobuf:"varint,7,opt,name=stale,proto3" json:"stale,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Stale bool `protobuf:"varint,7,opt,name=stale,proto3" json:"stale,omitempty"`
+	// Whether PMM does not know which configuration the backup agent has.
+	CurrentUnknown bool `protobuf:"varint,8,opt,name=current_unknown,json=currentUnknown,proto3" json:"current_unknown,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetBackupConfigurePlanResponse) Reset() {
@@ -9759,6 +9761,13 @@ func (x *GetBackupConfigurePlanResponse) GetPbmVersion() string {
 func (x *GetBackupConfigurePlanResponse) GetStale() bool {
 	if x != nil {
 		return x.Stale
+	}
+	return false
+}
+
+func (x *GetBackupConfigurePlanResponse) GetCurrentUnknown() bool {
+	if x != nil {
+		return x.CurrentUnknown
 	}
 	return false
 }
@@ -12160,7 +12169,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
 	"\told_value\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\boldValue\x12!\n" +
 	"\tnew_value\x18\x03 \x01(\tB\x04\x88\xb5\x18\x01R\bnewValue\x12!\n" +
-	"\fsecret_state\x18\x04 \x01(\tR\vsecretState\"\x96\x02\n" +
+	"\fsecret_state\x18\x04 \x01(\tR\vsecretState\"\xbf\x02\n" +
 	"\x1eGetBackupConfigurePlanResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
 	"\n" +
@@ -12170,7 +12179,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x06impact\x18\x05 \x03(\tR\x06impact\x12\x1f\n" +
 	"\vpbm_version\x18\x06 \x01(\tR\n" +
 	"pbmVersion\x12\x14\n" +
-	"\x05stale\x18\a \x01(\bR\x05stale\"s\n" +
+	"\x05stale\x18\a \x01(\bR\x05stale\x12'\n" +
+	"\x0fcurrent_unknown\x18\b \x01(\bR\x0ecurrentUnknown\"s\n" +
 	"\tOmProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +

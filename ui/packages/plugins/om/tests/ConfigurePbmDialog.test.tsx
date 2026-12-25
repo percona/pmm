@@ -136,6 +136,7 @@ const PLAN: OmBackupConfigurePlan = {
   operation_id: 'op-cfg',
   cluster_id: 'cluster-1',
   configured_before: true,
+  current_unknown: false,
   changes: [
     {
       path: 'storage.s3.bucket',
@@ -333,6 +334,48 @@ describe('ConfigurePbmDialog', () => {
       expect.anything()
     );
   });
+
+  it.each([true, false])(
+    'shows what PBM has now as not known, configured before: %s',
+    (configuredBefore) => {
+      useBackupConfigurePlan.mockReturnValue(
+        planQuery({
+          ...PLAN,
+          configured_before: configuredBefore,
+          current_unknown: true,
+          changes: [
+            {
+              path: 'storage.s3.bucket',
+              old_value: '',
+              new_value: '"new-bucket"',
+              secret_state: '',
+            },
+            {
+              path: 'storage.s3.endpointUrl',
+              old_value: '',
+              new_value: '',
+              secret_state: '',
+            },
+          ],
+        })
+      );
+      open('op-cfg');
+      const rows = within(screen.getByTestId('om-pbm-configure-diff'))
+        .getAllByRole('row')
+        .map((row) => row.textContent);
+      expect(rows).toEqual([
+        'SettingNowAfter',
+        'BucketNot knownnew-bucket',
+        'EndpointNot knownRemoved',
+      ]);
+      expect(
+        screen.getByText(/PMM does not know which settings PBM has now/)
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('PMM has not configured PBM on this cluster before.')
+      ).toBeNull();
+    }
+  );
 
   it('never shows a storage key value, even one a plan carries', () => {
     useBackupConfigurePlan.mockReturnValue(

@@ -16703,6 +16703,8 @@ func (m *GetBackupConfigurePlanResponse) validate(all bool) error {
 
 	// no validation rules for Stale
 
+	// no validation rules for CurrentUnknown
+
 	if len(errors) > 0 {
 		return GetBackupConfigurePlanResponseMultiError(errors)
 	}

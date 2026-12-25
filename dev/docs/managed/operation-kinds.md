@@ -390,16 +390,23 @@ document with keys named by secret id, its version and its observable digest. Th
   document's non-secret keys and the secret ids, never a key. **`OnTerminal`** deletes the
   keys still pending. The accepted state drops `backup.config` when PMM stops owning the
   backup agent.
+- **What PBM has** is known only from a configure that succeeded. One that failed later and was
+  abandoned may have changed PBM, so until the next success the state is `pending_apply`, `RunBackup`
+  refuses, and the plan returns `current_unknown` with every key as newly set, and as removed each key
+  that the last applied configuration or one PBM may have holds and the new one lacks. It counts by the
+  rule that keeps its storage path reserved (`configureMayHaveReached`), unless it applied the same
+  version.
 - **The configure state** (`PbmSummary.configure`): `checking`, `awaiting_approval` and
   `applying` while an operation is open, `failed` when the last one failed, `applied` when
-  the settings give what PMM last applied, `pending_apply` when they give something else,
-  and `cannot_apply` when they give nothing PMM can render. A `reason` code and a `detail`
-  text say why:
+  the settings give what PMM last applied, `pending_apply` when they give something else or
+  when PMM does not know what PBM has, and `cannot_apply` when they give nothing PMM can
+  render. A `reason` code and a `detail` text say why:
 
   | State | Reasons |
   |-------|---------|
   | `checking` | `members_unread`: members with no check reading since the check began, resumed or returned to `checking`, within 5 min, once a check scan begun since has ended; with none read for 2 min, those members whether or not a scan ended |
   | `applied` | `members_unread`: members the configure could not read and no scan has read since |
+  | `pending_apply` | `config_unknown`: a configure since the last succeeded one may have reached PBM and never succeeded, with other settings than the applied ones |
   | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable`, `storage_path_shared` |
   | `failed`, readiness check | `agent_cannot_elevate`, `agent_sudo_limited`, `agent_no_new_privileges`, `pbm_agent_missing`, `pbm_version_mismatch`, `pbm_key_file_too_open` |
   | `failed`, `pbm_verify` | `agents_not_ready`, `agent_stale`, `agent_unconnected`, `agent_version`, `agents_missing`, `storage_members_unchecked`, `storage_agent_unmatched`, `no_connection`, `no_tmpfs`, `no_mongosh`, `agents_unread`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |

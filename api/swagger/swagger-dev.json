@@ -36116,7 +36116,7 @@
                   "x-order": 2
                 },
                 "changes": {
-                  "description": "Each configuration key whose value changes, and each storage key.",
+                  "description": "Each configuration key whose value changes, or may change while the current one is not known, and each storage key.",
                   "type": "array",
                   "items": {
                     "description": "BackupConfigureChange is one backup agent configuration key a configure operation changes.",
@@ -36128,7 +36128,7 @@
                         "x-order": 0
                       },
                       "old_value": {
-                        "description": "The value PMM applied before, as JSON text; empty when it was not set.",
+                        "description": "The value PMM applied before, as JSON text; empty when not set or not known.",
                         "type": "string",
                         "x-order": 1
                       },
@@ -36163,6 +36163,11 @@
                   "description": "Whether the backup settings changed after the change was proposed, so confirming it is refused.",
                   "type": "boolean",
                   "x-order": 6
+                },
+                "current_unknown": {
+                  "description": "Whether PMM does not know which configuration the backup agent has.",
+                  "type": "boolean",
+                  "x-order": 7
                 }
               }
             }

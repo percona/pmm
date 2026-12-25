@@ -186,6 +186,9 @@ func (s *Service) refuseUnreadyBackup(ctx context.Context, clusterID string) err
 		return status.Errorf(codes.FailedPrecondition,
 			"the backup settings of cluster %s cannot be applied: %s", clusterID, configure.Detail)
 	default:
+		if configure.Reason == pbmReasonConfigUnknown {
+			return status.Errorf(codes.FailedPrecondition, "cluster %s cannot be backed up: %s", clusterID, configure.Detail)
+		}
 		return status.Errorf(codes.FailedPrecondition,
 			"the backup settings of cluster %s are not applied to PBM yet; apply them first", clusterID)
 	}

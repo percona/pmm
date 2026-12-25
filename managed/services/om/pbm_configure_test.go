@@ -19,6 +19,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1094,6 +1095,237 @@ func TestPbmConfigureState(t *testing.T) {
 	assert.Equal(t, pbmConfigureCannotApply, got.State)
 	assert.Equal(t, backupTypedKeysClosed, got.Reason)
 	assert.Equal(t, "the backup storage of cluster "+f.clusterID+" is not complete: typed storage keys are not available yet", got.Detail)
+}
+
+// movedStorage is hostStorageProto in another bucket.
+func movedStorage() *omv1.BackupStorage {
+	storage := cloneStorage(hostStorageProto)
+	storage.S3.Bucket = "moved"
+	return storage
+}
+
+// setStorage writes the cluster's storage setting without a configure.
+func (f configureFixture) setStorage(t *testing.T, storage *omv1.BackupStorage) {
+	t.Helper()
+	applyBackupSettings(t, f.svc.db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID),
+		map[string]string{backupStorageKey: storageJSON(t, storage)})
+}
+
+// abandoned runs a configure of the storage that is abandoned after its apply step ended with ref, nil when none ran.
+func (f configureFixture) abandoned(t *testing.T, storage *omv1.BackupStorage, ref *pbmStepRef) {
+	t.Helper()
+	f.setStorage(t, storage)
+	resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	require.NoError(t, err)
+	op, _, err := getOperation(f.svc.db.Querier, resp.OperationId)
+	require.NoError(t, err)
+	require.NoError(t, f.confirm(t, op))
+	if ref != nil {
+		insertStepResult(t, f.svc.db, op, pbmConfigApplyStep, models.OmStepFailed, *ref)
+	}
+	_, err = f.svc.db.Exec("UPDATE om_operations SET status = 'abandoned', finished_at = now() WHERE id = $1", op.ID)
+	require.NoError(t, err)
+}
+
+// configureStateOf returns the cluster's configure state, with no member read.
+func (f configureFixture) configureStateOf(t *testing.T) *omv1.PbmConfigureState {
+	t.Helper()
+	state, err := pbmConfigureState(t.Context(), f.svc.db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, nil)
+	require.NoError(t, err)
+	return state
+}
+
+func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
+	const unknownText = "an earlier change of the backup settings did not finish but may have reached PBM, so PMM does not know " +
+		"which settings PBM has; apply the backup settings again"
+	assertUnknown := func(t *testing.T, f configureFixture) {
+		t.Helper()
+		state := f.configureStateOf(t)
+		assert.Equal(t, "pending_apply", state.State)
+		assert.Equal(t, "config_unknown", state.Reason)
+		assert.Equal(t, unknownText, state.Detail)
+	}
+
+	for name, tc := range map[string]struct {
+		storage *omv1.BackupStorage
+		ref     *pbmStepRef
+		unknown bool
+	}{
+		"an apply PBM may have got":            {storage: movedStorage(), ref: &pbmStepRef{MayHaveReached: true}, unknown: true},
+		"an accepted apply":                    {storage: movedStorage(), ref: &pbmStepRef{SubmissionID: "sub-1"}, unknown: true},
+		"a lost send, then a refused one":      {storage: movedStorage(), ref: &pbmStepRef{SendLost: true, Reason: "privilege"}, unknown: true},
+		"a refused send":                       {storage: movedStorage(), ref: &pbmStepRef{Reason: "privilege"}},
+		"a send that never left PMM":           {storage: movedStorage(), ref: &pbmStepRef{}},
+		"no apply":                             {storage: movedStorage()},
+		"an apply of the settings PBM has now": {storage: hostStorageProto, ref: &pbmStepRef{SubmissionID: "sub-1", MayHaveReached: true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+			f.setStorage(t, hostStorageProto)
+			f.applied(t)
+			f.abandoned(t, tc.storage, tc.ref)
+			f.setStorage(t, hostStorageProto)
+			if tc.unknown {
+				assertUnknown(t, f)
+				return
+			}
+			state := f.configureStateOf(t)
+			assert.Equal(t, "applied", state.State)
+			assert.Empty(t, state.Reason)
+		})
+	}
+
+	t.Run("only a configure that succeeds settles it", func(t *testing.T) {
+		f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+		f.setStorage(t, hostStorageProto)
+		f.applied(t)
+		f.abandoned(t, movedStorage(), &pbmStepRef{MayHaveReached: true})
+		assertUnknown(t, f)
+		f.abandoned(t, hostStorageProto, nil)
+		assertUnknown(t, f)
+		f.applied(t)
+		state := f.configureStateOf(t)
+		assert.Equal(t, "applied", state.State)
+		assert.Empty(t, state.Reason)
+	})
+
+	for name, unsettled := range map[string]bool{"a pending doubt": true, "no doubt": false} {
+		t.Run(name+" outlives an uninstall and an install", func(t *testing.T) {
+			f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+			f.setStorage(t, hostStorageProto)
+			f.applied(t)
+			if unsettled {
+				f.abandoned(t, movedStorage(), &pbmStepRef{MayHaveReached: true})
+				f.setStorage(t, hostStorageProto)
+			}
+			for _, owner := range []string{"", backupOwnerOperations} {
+				require.NoError(t, f.svc.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+					return setBackupOwner(tx, f.clusterID, owner, f.creatorID(t, f.svc.db))
+				}))
+			}
+			state := f.configureStateOf(t)
+			assert.Equal(t, "pending_apply", state.State)
+			assert.Equal(t, unsettled, state.Reason == "config_unknown")
+			f.applied(t)
+			assert.Equal(t, "applied", f.configureStateOf(t).State)
+		})
+	}
+
+	t.Run("another cluster's configure does not count", func(t *testing.T) {
+		db := lockTestDB(t)
+		f := newConfigureFixture(t, db, defaultPBMVersion)
+		f.setStorage(t, hostStorageProto)
+		f.applied(t)
+		f.abandoned(t, movedStorage(), &pbmStepRef{MayHaveReached: true})
+		configs, err := unsettledConfigs(db.Querier, uuid.NewString(), nil, nil)
+		require.NoError(t, err)
+		assert.Empty(t, configs)
+	})
+
+	t.Run("a database error and a broken record", func(t *testing.T) {
+		_, err := unsettledConfigs(closedOmDB(t).Querier, uuid.NewString(), nil, nil)
+		require.EqualError(t, err, "failed to read the configures that may have reached PBM: sql: database is closed")
+
+		db := lockTestDB(t)
+		f := newConfigureFixture(t, db, defaultPBMVersion)
+		f.setStorage(t, hostStorageProto)
+		f.abandoned(t, movedStorage(), &pbmStepRef{MayHaveReached: true})
+		_, err = db.Exec("UPDATE om_operations SET params = jsonb_set(params, '{configure,desired}', '1') WHERE kind = $1", pbmConfigureKind)
+		require.NoError(t, err)
+		_, err = unsettledConfigs(db.Querier, f.clusterID, nil, nil)
+		require.EqualError(t, err, "failed to decode a configure that may have reached PBM: "+
+			"json: cannot unmarshal number into Go value of type models.AcceptedBackupConfig")
+	})
+}
+
+func TestGetBackupConfigurePlanAfterAnAbandonedApply(t *testing.T) {
+	db := lockTestDB(t)
+	f := newConfigureFixture(t, db, defaultPBMVersion)
+	f.setStorage(t, hostStorageProto)
+	f.applied(t)
+	f.abandoned(t, movedStorage(), &pbmStepRef{MayHaveReached: true})
+	f.setStorage(t, hostStorageProto)
+	resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	require.NoError(t, err)
+
+	plan, err := f.svc.GetBackupConfigurePlan(t.Context(), &omv1.GetBackupConfigurePlanRequest{OperationId: resp.OperationId})
+	require.NoError(t, err)
+	assert.True(t, plan.CurrentUnknown)
+	assert.True(t, plan.ConfiguredBefore)
+	assert.Contains(t, plan.Impact, pbmImpactLocation, "the backups in the storage PBM may have stay there")
+	changes := map[string]*omv1.BackupConfigureChange{}
+	for _, change := range plan.Changes {
+		assert.Empty(t, change.OldValue)
+		changes[change.Path] = change
+	}
+	require.Contains(t, changes, "storage.s3.bucket")
+	assert.JSONEq(t, string(encodeJSON(hostStorageProto.S3.Bucket)), changes["storage.s3.bucket"].GetNewValue())
+
+	require.Contains(t, changes, "storage.type")
+}
+
+func TestPbmConfigChangesWithTheAppliedConfigurationUnknown(t *testing.T) {
+	config := func(s3 map[string]any, secrets map[string]string) models.AcceptedBackupConfig {
+		return models.AcceptedBackupConfig{
+			Document: map[string]any{"storage": map[string]any{"type": "s3", "s3": s3}}, SecretIDs: secrets,
+		}
+	}
+	const keyID, sessionToken = "storage.s3.credentials.access-key-id", "storage.s3.credentials.session-token"
+	desired := config(map[string]any{"bucket": "new"}, map[string]string{keyID: "id-3"})
+	possible := []models.AcceptedBackupConfig{
+		config(map[string]any{"bucket": "moved", "endpointUrl": "http://minio:9000"}, map[string]string{keyID: "id-2", sessionToken: "id-4"}),
+		config(map[string]any{"bucket": "old", "endpointUrl": "http://minio:9000", "region": "us-east-1"}, map[string]string{keyID: "id-1"}),
+	}
+	assert.Equal(t, []*omv1.BackupConfigureChange{
+		{Path: "storage.s3.bucket", NewValue: `"new"`},
+		{Path: keyID, SecretState: "set"},
+		{Path: sessionToken, SecretState: "removed"},
+		{Path: "storage.s3.endpointUrl"},
+		{Path: "storage.s3.region"},
+		{Path: "storage.type", NewValue: `"s3"`},
+	}, pbmConfigChanges(nil, possible, desired), "what either configuration has and the change does not is removed, with no old value")
+}
+
+func TestGetBackupConfigurePlanNamesWhatAnUnknownConfigurationLoses(t *testing.T) {
+	for name, tc := range map[string]struct{ applied, abandoned *omv1.BackupStorage }{
+		"of the last applied one": {applied: fsStorageProto, abandoned: movedStorage()},
+		"of the one PBM may have": {applied: hostStorageProto, abandoned: fsStorageProto},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+			f.setStorage(t, tc.applied)
+			f.applied(t)
+			f.abandoned(t, tc.abandoned, &pbmStepRef{MayHaveReached: true})
+			f.setStorage(t, hostStorageProto)
+			resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+			require.NoError(t, err)
+			plan, err := f.svc.GetBackupConfigurePlan(t.Context(), &omv1.GetBackupConfigurePlanRequest{OperationId: resp.OperationId})
+			require.NoError(t, err)
+			i := slices.IndexFunc(plan.Changes, func(change *omv1.BackupConfigureChange) bool { return change.Path == "storage.filesystem.path" })
+			require.GreaterOrEqual(t, i, 0)
+			assert.Empty(t, plan.Changes[i].OldValue)
+			assert.Empty(t, plan.Changes[i].NewValue)
+		})
+	}
+}
+
+func TestGetBackupConfigurePlanLeavesItsOwnApplyOut(t *testing.T) {
+	db := lockTestDB(t)
+	f := newConfigureFixture(t, db, defaultPBMVersion)
+	f.setStorage(t, hostStorageProto)
+	f.applied(t)
+	f.setStorage(t, movedStorage())
+	resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	require.NoError(t, err)
+	op, _, err := getOperation(db.Querier, resp.OperationId)
+	require.NoError(t, err)
+	insertStepResult(t, db, op, pbmConfigApplyStep, models.OmStepRunning, pbmStepRef{SubmissionID: "sub-1"})
+	plan, err := f.svc.GetBackupConfigurePlan(t.Context(), &omv1.GetBackupConfigurePlanRequest{OperationId: op.ID})
+	require.NoError(t, err)
+	assert.False(t, plan.CurrentUnknown)
+	require.Len(t, plan.Changes, 1)
+	assert.Equal(t, "storage.s3.bucket", plan.Changes[0].Path)
+	assert.JSONEq(t, string(encodeJSON(hostStorageProto.S3.Bucket)), plan.Changes[0].OldValue)
 }
 
 func TestListClusterPbmSummariesCarriesTheConfigureState(t *testing.T) {

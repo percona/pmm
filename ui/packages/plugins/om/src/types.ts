@@ -1083,6 +1083,8 @@ export interface OmBackupConfigurePlan {
   pbm_version: string;
   /** The backup settings changed after the change was proposed, so confirming it is refused. */
   stale: boolean;
+  /** PMM does not know what PBM has, so the changes list every key the change sets, without an old value. */
+  current_unknown: boolean;
 }
 
 /**
@@ -1328,6 +1330,7 @@ export type OmPbmConfigureStateName =
 /** Why a cluster's configure state is what it is, as PbmConfigureState.reason names it. */
 export type OmPbmConfigureReason =
   | 'members_unread'
+  | 'config_unknown'
   | 'storage_not_set'
   | 'credentials_not_set'
   | 'typed_keys_closed'

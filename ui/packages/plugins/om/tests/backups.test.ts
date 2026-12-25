@@ -91,6 +91,17 @@ describe('backupRefusal', () => {
       /not applied to PBM yet/,
     ],
     [
+      'PMM does not know which settings PBM has',
+      gate({
+        configure: {
+          state: 'pending_apply',
+          operation_id: '',
+          reason: 'config_unknown',
+        },
+      }),
+      /does not know which backup settings PBM on this cluster has/,
+    ],
+    [
       'the settings give no configuration',
       gate({
         configure: {

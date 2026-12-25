@@ -156,6 +156,15 @@ func TestRunBackup(t *testing.T) {
 			},
 			text: "the backup settings of cluster {id} are not applied to PBM yet; apply them first",
 		},
+		"the settings PMM applied last once another configure may have reached PBM": {
+			change: func(t *testing.T, f configureFixture, _ map[string]any) {
+				t.Helper()
+				f.abandoned(t, movedStorage(), &pbmStepRef{SubmissionID: "sub-1"})
+				f.setStorage(t, hostStorageProto)
+			},
+			text: "cluster {id} cannot be backed up: an earlier change of the backup settings did not finish but may have reached PBM, " +
+				"so PMM does not know which settings PBM has; apply the backup settings again",
+		},
 		"a release older than PMM works with": {
 			change: func(t *testing.T, f configureFixture, _ map[string]any) {
 				t.Helper()

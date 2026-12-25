@@ -1909,7 +1909,7 @@ message GetBackupConfigurePlanRequest {
 message BackupConfigureChange {
   // The configuration key, dotted, such as storage.s3.bucket.
   string path = 1;
-  // The value PMM applied before, as JSON text; empty when it was not set.
+  // The value PMM applied before, as JSON text; empty when not set or not known.
   string old_value = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // The value the change applies, as JSON text; empty when the change removes the key.
   string new_value = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
@@ -1925,7 +1925,7 @@ message GetBackupConfigurePlanResponse {
   string cluster_id = 2;
   // Whether PMM applied backup settings to this cluster before.
   bool configured_before = 3;
-  // Each configuration key whose value changes, and each storage key.
+  // Each configuration key whose value changes, or may change while the current one is not known, and each storage key.
   repeated BackupConfigureChange changes = 4;
   // What applying the change does, one sentence each.
   repeated string impact = 5;
@@ -1933,6 +1933,8 @@ message GetBackupConfigurePlanResponse {
   string pbm_version = 6;
   // Whether the backup settings changed after the change was proposed, so confirming it is refused.
   bool stale = 7;
+  // Whether PMM does not know which configuration the backup agent has.
+  bool current_unknown = 8;
 }
 
 // OmProject is a configuration-grouping project for managed clusters.

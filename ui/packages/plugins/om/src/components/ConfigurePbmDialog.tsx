@@ -92,6 +92,9 @@ const STALE_TEXT =
 /** Who cancels a configure left awaiting approval past its window. */
 const APPROVAL_WINDOW = 'approval_window';
 
+const CURRENT_UNKNOWN_TEXT =
+  'PMM does not know which settings PBM has now, as an earlier change that did not finish may have reached it.';
+
 const CONFIGURE_FAILED_TEXT = 'Configuring PBM did not finish.';
 
 /** Said of a configure that failed before any apply was sent, so PBM keeps the configuration it had. */
@@ -164,7 +167,11 @@ const BackupConfigureDiff = ({ plan }: { plan: OmBackupConfigurePlan }) => {
             <TableCell title={change.path}>
               {PBM_KEY_LABEL[change.path] ?? change.path}
             </TableCell>
-            <TableCell>{planValue(change.old_value, 'Not set')}</TableCell>
+            <TableCell>
+              {plan.current_unknown
+                ? 'Not known'
+                : planValue(change.old_value, 'Not set')}
+            </TableCell>
             <TableCell>{planValue(change.new_value, 'Removed')}</TableCell>
           </TableRow>
         ))}
@@ -213,7 +220,10 @@ const ConfigurePlanReview = ({
         for MongoDB on <strong>{name}</strong>. Until then, nothing changes.
       </Typography>
       {plan.data.stale && <Alert severity="warning">{STALE_TEXT}</Alert>}
-      {!plan.data.configured_before && (
+      {plan.data.current_unknown && (
+        <Alert severity="warning">{CURRENT_UNKNOWN_TEXT}</Alert>
+      )}
+      {!plan.data.configured_before && !plan.data.current_unknown && (
         <Typography variant="body2" color="text.secondary">
           PMM has not configured PBM on this cluster before.
         </Typography>
