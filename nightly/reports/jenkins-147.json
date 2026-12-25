@@ -4163,6 +4163,16 @@
       "link": "https://github.com/percona/pmm/pull/6672",
       "by": "Investigator routine",
       "at": "2026-12-25T03:05:55Z"
+    },
+    {
+      "suites": [
+        "E2E Tests"
+      ],
+      "verdict": "test bug",
+      "summary": "RTA tests (amd64 and arm64): the same 9 MySQL tests as in jenkins-146 fail because mysql2 3.27.0 refuses to fetch the server RSA key without TLS; the fix, #6671, is approved but not merged.",
+      "link": "https://github.com/percona/pmm/pull/6671",
+      "by": "Investigator routine",
+      "at": "2026-12-25T03:06:25Z"
     }
   ],
   "claims": [
@@ -4178,13 +4188,6 @@
       "at": "2026-12-25T03:00:47Z",
       "suites": [
         "CLI Integration Compatibility"
-      ]
-    },
-    {
-      "by": "Investigator routine",
-      "at": "2026-12-25T03:00:47Z",
-      "suites": [
-        "E2E Tests"
       ]
     },
     {
