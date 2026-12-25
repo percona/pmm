@@ -220,7 +220,7 @@ func TestMongoDBExporter(t *testing.T) {
 			},
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID \"pmm-service-id\" not found.")
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID pmm-service-id not found.")
 	})
 
 	t.Run("NotExistPMMAgentID", func(t *testing.T) {

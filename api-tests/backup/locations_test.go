@@ -446,7 +446,7 @@ func TestChangeLocation(t *testing.T) {
 			Context:    pmmapitests.Context,
 		})
 
-		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, `Location with name "%s" already exists.`, updateBody.Name)
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, `Location with name '%s' already exists.`, updateBody.Name)
 	})
 }
 

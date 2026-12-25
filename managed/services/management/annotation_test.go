@@ -95,7 +95,7 @@ func TestAnnotations(t *testing.T) {
 			Text:         "Some text",
 			ServiceNames: []string{"no-service"},
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name "no-service" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name 'no-service' not found.`), err)
 	})
 
 	t.Run("Non-existing node", func(t *testing.T) {
@@ -106,7 +106,7 @@ func TestAnnotations(t *testing.T) {
 			Text:     "Some text",
 			NodeName: "no-node",
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with name "no-node" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with name 'no-node' not found.`), err)
 	})
 
 	t.Run("Existing service", func(t *testing.T) {
@@ -159,7 +159,7 @@ func TestAnnotations(t *testing.T) {
 			NodeName:     "no-node",
 			ServiceNames: []string{"no-service"},
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name "no-service" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name 'no-service' not found.`), err)
 	})
 
 	t.Run("Empty service and empty node", func(t *testing.T) {
@@ -195,7 +195,7 @@ func TestAnnotations(t *testing.T) {
 			ServiceNames: []string{"service-test"},
 			NodeName:     "node-test",
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with name "node-test" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with name 'node-test' not found.`), err)
 	})
 
 	t.Run("Existing service and existing node", func(t *testing.T) {
@@ -272,6 +272,6 @@ func TestAnnotations(t *testing.T) {
 			Text:         "Some text",
 			ServiceNames: []string{"service-test", "no-service"},
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name "no-service" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name 'no-service' not found.`), err)
 	})
 }
