@@ -58,7 +58,7 @@ func TestLabels(t *testing.T) {
 
 		var b []byte
 		err := setLabels(map[string]string{"1": "bar"}, &b)
-		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, `Invalid label name 1.`), err)
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, `Invalid label name '1'.`), err)
 	})
 
 	t.Run("Reserved", func(t *testing.T) {
@@ -66,7 +66,7 @@ func TestLabels(t *testing.T) {
 
 		var b []byte
 		err := setLabels(map[string]string{"__1": "bar"}, &b)
-		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, `Invalid label name __1.`), err)
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, `Invalid label name '__1'.`), err)
 	})
 }
 
