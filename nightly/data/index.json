@@ -345804,6 +345804,16 @@
         "link": "https://github.com/percona/pmm/pull/6671",
         "by": "Investigator routine",
         "at": "2026-12-25T03:06:25Z"
+      },
+      {
+        "suites": [
+          "E2E Tests"
+        ],
+        "verdict": "setup bug",
+        "summary": "MongoDB Search (mongot) job, cancelled at its 60-minute limit before any test ran: \"Install playwright\" took 57 minutes, 56 of them downloading 161 MB of Ubuntu packages at 48 kB/s; #6670 cuts that download to 18.7 MB and is approved but not merged.",
+        "link": "https://github.com/percona/pmm/pull/6670",
+        "by": "Investigator routine",
+        "at": "2026-12-25T03:06:56Z"
       }
     ],
     "claims": [
