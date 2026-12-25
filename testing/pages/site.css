@@ -1,0 +1,48 @@
+/* Shared by every page of the PMM Reports site: palette, font and the top bar.
+   A page links it and keeps only its own content styles, so the bar never moves between pages. */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --sunken: #eef1f5;
+  --ink: #151a23; --ink-2: #4a5566; --ink-3: #697586;
+  --line: #dde2ea; --line-strong: #c3cad6;
+  --pass: #137a3a; --pass-bg: #e3f4e9; --fail: #c0262d; --fail-bg: #fbe7e8;
+  --warn: #93600a; --warn-bg: #fbf0da; --idle: #697586; --idle-bg: #eef1f5;
+  --accent: #2447d6;
+  --shadow: 0 1px 2px rgba(21, 26, 35, .06), 0 4px 12px rgba(21, 26, 35, .05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1218; --surface: #161b23; --sunken: #1c222c;
+    --ink: #e8ecf2; --ink-2: #b1bac8; --ink-3: #8c97a8;
+    --line: #262e3a; --line-strong: #364152;
+    --pass: #4cc47a; --pass-bg: #16301f; --fail: #ff6b6f; --fail-bg: #3a1a1c;
+    --warn: #e8b04a; --warn-bg: #362a12; --idle: #8c97a8; --idle-bg: #1c222c;
+    --accent: #7c95ff;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .25);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1218; --surface: #161b23; --sunken: #1c222c;
+  --ink: #e8ecf2; --ink-2: #b1bac8; --ink-3: #8c97a8;
+  --line: #262e3a; --line-strong: #364152;
+  --pass: #4cc47a; --pass-bg: #16301f; --fail: #ff6b6f; --fail-bg: #3a1a1c;
+  --warn: #e8b04a; --warn-bg: #362a12; --idle: #8c97a8; --idle-bg: #1c222c;
+  --accent: #7c95ff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .25);
+}
+
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/1.5 "IBM Plex Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+header.top { border-bottom: 1px solid var(--line); background: var(--surface); font: 400 14px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+header.top .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 24px; height: 56px; box-sizing: border-box; }
+@media (max-width: 640px) { header.top .wrap { flex-wrap: wrap; height: auto; min-height: 56px; row-gap: 0; } }
+header.top .brand { font-weight: 600; letter-spacing: -.01em; text-decoration: none; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+header.top .brand .dot { width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+header.top nav.tabs { display: flex; gap: 16px; align-self: stretch; margin: 0; }
+header.top nav.tabs a { display: flex; align-items: center; color: var(--ink-2); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+header.top nav.tabs a:hover { color: var(--ink); }
+header.top nav.tabs .sep { width: 1px; margin: 16px 0; background: var(--line-strong); }
+@media (max-width: 640px) { header.top nav.tabs { flex: 1 1 100%; min-width: 0; gap: 12px; overflow-x: auto; scrollbar-width: none; } header.top nav.tabs a { white-space: nowrap; min-height: 40px; } }
+header.top nav.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+header.top a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }

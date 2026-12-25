@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PMM Releases</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --sunken: #eef1f5;
+    --ink: #151a23; --ink-2: #4a5566; --ink-3: #697586;
+    --line: #dde2ea; --line-strong: #c3cad6;
+    --pass: #137a3a; --pass-bg: #e3f4e9; --fail: #c0262d; --fail-bg: #fbe7e8;
+    --warn: #93600a; --warn-bg: #fbf0da; --idle: #697586; --idle-bg: #eef1f5;
+    --run: #2447d6; --run-bg: #e6ebfd;
+    --accent: #2447d6;
+    --shadow: 0 1px 2px rgba(21, 26, 35, .06), 0 4px 12px rgba(21, 26, 35, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1218; --surface: #161b23; --sunken: #1c222c;
+      --ink: #e8ecf2; --ink-2: #b1bac8; --ink-3: #8c97a8;
+      --line: #262e3a; --line-strong: #364152;
+      --pass: #4cc47a; --pass-bg: #16301f; --fail: #ff6b6f; --fail-bg: #3a1a1c;
+      --warn: #e8b04a; --warn-bg: #362a12; --idle: #8c97a8; --idle-bg: #1c222c;
+      --run: #7c95ff; --run-bg: #1c2547;
+      --accent: #7c95ff;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1218; --surface: #161b23; --sunken: #1c222c;
+    --ink: #e8ecf2; --ink-2: #b1bac8; --ink-3: #8c97a8;
+    --line: #262e3a; --line-strong: #364152;
+    --pass: #4cc47a; --pass-bg: #16301f; --fail: #ff6b6f; --fail-bg: #3a1a1c;
+    --warn: #e8b04a; --warn-bg: #362a12; --idle: #8c97a8; --idle-bg: #1c222c;
+    --run: #7c95ff; --run-bg: #1c2547;
+    --accent: #7c95ff;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .25);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/1.5 "IBM Plex Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  main.wrap { padding: 32px 16px 64px; }
+  h1 { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; margin: 0; }
+  .lede { color: var(--ink-2); margin: 6px 0 20px; max-width: 75ch; }
+  .intro { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .keydates { display: grid; grid-template-columns: repeat(3, auto); gap: 6px 18px; align-items: baseline; margin: 4px 0 20px;
+    padding: 12px 16px; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); }
+  .keydates .h { color: var(--ink-3); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .keydates span { white-space: nowrap; }
+  .keydates .none { color: var(--ink-3); }
+  .keydates[hidden] { display: none; }
+  .versions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+  .versions a { font: 500 13px "IBM Plex Mono", monospace; text-decoration: none; color: var(--ink-2); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
+  .versions a[aria-current="true"] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
+  .rtop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+  .rtop h2 { font-size: 20px; margin: 0; font-weight: 600; }
+  .meta { color: var(--ink-3); font-size: 13px; }
+  .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--sunken); margin: 16px 0 12px; }
+  .bar span { display: block; height: 100%; }
+  .counts { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink-2); }
+  .counts b { font-weight: 600; color: var(--ink); margin-right: 4px; }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+  h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 10px; }
+  .attn { display: flex; flex-direction: column; gap: 8px; }
+  .attn .row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .empty { color: var(--ink-3); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 0 10px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.phase td { background: var(--sunken); color: var(--ink-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; padding: 6px 10px; }
+  td.n { font-family: "IBM Plex Mono", monospace; color: var(--ink-3); width: 44px; }
+  td.when { white-space: nowrap; color: var(--ink-2); width: 120px; }
+  td.owner { color: var(--ink-2); width: 110px; }
+  .note { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+  .mmeta { display: none; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
+  .badge { display: inline-block; font: 500 12px "IBM Plex Mono", monospace; padding: 1px 8px; border-radius: 4px; white-space: nowrap; }
+  .s-done { color: var(--pass); background: var(--pass-bg); }
+  .s-failed { color: var(--fail); background: var(--fail-bg); }
+  .s-waiting { color: var(--warn); background: var(--warn-bg); }
+  .s-running { color: var(--run); background: var(--run-bg); }
+  .s-pending, .s-skipped { color: var(--idle); background: var(--idle-bg); }
+  .s-skipped { text-decoration: line-through; }
+  @media (max-width: 700px) {
+    .panel { padding: 16px; }
+    .intro { flex-direction: column; gap: 0; }
+    .keydates { margin-top: -8px; }
+    .attn .row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    table, tbody { display: block; }
+    thead { display: none; }
+    tbody tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px;
+      padding: 10px 0; border-bottom: 1px solid var(--line); }
+    tbody tr td { border: 0; padding: 0; width: auto; }
+    td.step { grid-column: 2; grid-row: 1; overflow-wrap: anywhere; }
+    td.st { grid-column: 3; grid-row: 1; justify-self: end; }
+    td.owner, td.when { display: none; }
+    .mmeta { display: block; }
+    tbody tr.phase { display: block; padding: 0; border: 0; }
+    tbody tr.phase td { display: block; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>PMM Reports</a>
+  <nav class="tabs" aria-label="Reports"><a href="../nightly/">Nightly</a><a href="../tests/">Tests</a><a href="../performance/">Performance</a><a href="../migration/">Migration</a><span class="sep" aria-hidden="true"></span><a href="./" aria-current="page">Releases</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro"><div>
+  <h1>PMM Releases</h1>
+  <p class="lede">Every step of a release and its state, published by the release-orchestrator agent on each run. A failed step names what failed, so anyone can finish it by hand. The history of this page is the git log of <code>gh-pages</code>.</p>
+  </div><div class="keydates" id="keydates" hidden></div></div>
+  <div class="versions" id="versions" role="navigation" aria-label="Releases"></div>
+  <div id="view"></div>
+</main>
+<script>
+const STATES = [["done", "Done", "--pass"], ["failed", "Failed", "--fail"], ["running", "Running", "--run"],
+  ["waiting", "Waiting on a person", "--warn"], ["pending", "Not due yet", "--line-strong"], ["skipped", "Skipped", "--idle-bg"]];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https:\/\//.test(u || "") ? u : "";
+const when = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" :
+  d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const day = iso => { if (!iso) return ""; const d = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso); return isNaN(d) ? "" :
+  d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }); };
+function keyDates(r) {
+  const rc = (r.steps || []).find(s => s.n === "14" && s.state === "done");
+  const ga = (r.steps || []).find(s => s.n === "29" && s.state === "done");
+  const build = (rc?.link || "").match(/\/(\d+)\/?$/)?.[1];
+  const plan = r.dates || {}, last = day(rc?.at), first = day(plan.rc_cut) || last;
+  const tag = d => d && d === last && build ? `${d} · #${build}` : d;
+  return [["RC", day(plan.rc), tag(first)], ["RC rebuild", "", last !== first ? tag(last) : ""], ["GA", day(plan.ga), day(ga?.at)]]
+    .filter(([, planned, done]) => planned || done);
+}
+const badge = s => `<span class="badge s-${esc(s)}">${esc(s)}</span>`;
+const stepName = st => safeUrl(st.link) ? `<a href="${esc(st.link)}" target="_blank" rel="noopener">${esc(st.name)}</a>` : esc(st.name);
+
+function render(reports) {
+  const vEl = document.getElementById("versions"), view = document.getElementById("view");
+  if (!reports) { view.innerHTML = `<div class="panel empty">Could not load the release reports. Reload the page.</div>`; return; }
+  if (!reports.length) { view.innerHTML = `<div class="panel empty">No release has been published yet.</div>`; return; }
+  const want = new URLSearchParams(location.search).get("v");
+  const r = reports.find(x => x.version === want) || reports[reports.length - 1];
+  vEl.innerHTML = reports.slice().reverse().map(x =>
+    `<a href="?v=${esc(x.version)}" aria-current="${x.version === r.version}">${esc(x.version)}</a>`).join("");
+  const steps = r.steps || [], count = {};
+  steps.forEach(s => count[s.state] = (count[s.state] || 0) + 1);
+  const total = steps.length || 1;
+  const bar = STATES.filter(([k]) => count[k]).map(([k, , c]) =>
+    `<span style="width:${100 * count[k] / total}%;background:var(${c})" title="${count[k]} ${k}"></span>`).join("");
+  const counts = STATES.filter(([k]) => count[k]).map(([k, label, c]) =>
+    `<span><i class="sw" style="background:var(${c})"></i><b>${count[k]}</b>${label}</span>`).join("");
+  const kd = keyDates(r), kdEl = document.getElementById("keydates");
+  kdEl.hidden = !kd.length;
+  const cell = v => v ? `<span>${esc(v)}</span>` : `<span class="none">–</span>`;
+  kdEl.innerHTML = `<span></span><span class="h">Planned</span><span class="h">Done</span>` +
+    kd.map(([label, planned, done]) => `<span class="h">${label}</span>${cell(planned)}${cell(done)}`).join("");
+  const ordered = [...new Set(steps.map(s => s.phase))].flatMap(p => steps.filter(s => s.phase === p));
+  const pos = new Map(ordered.map((s, i) => [s, i + 1]));
+  const attn = ordered.filter(s => s.state === "failed" || s.state === "waiting");
+  const attnHtml = attn.length ? `<div class="attn">${attn.map(s => `<div class="row"><div>${badge(s.state)}</div>
+    <div><b>${pos.get(s)}</b> ${stepName(s)} <span class="meta">· ${esc(s.owner)}</span>${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}</div></div>`).join("")}</div>`
+    : `<div class="empty">Nothing failed and nothing waits on a person.</div>`;
+  let phase = null, rows = "";
+  ordered.forEach(s => {
+    if (s.phase !== phase) { phase = s.phase; rows += `<tr class="phase"><td colspan="5">${esc(phase)}</td></tr>`; }
+    rows += `<tr><td class="n">${pos.get(s)}</td><td class="step">${stepName(s)}${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}<div class="mmeta">${[esc(s.owner), esc(when(s.at))].filter(Boolean).join(" · ")}</div></td>
+      <td class="owner">${esc(s.owner)}</td><td class="st">${badge(s.state)}</td><td class="when">${esc(when(s.at))}</td></tr>`;
+  });
+  const thread = safeUrl(r.thread) ? ` · <a href="${esc(r.thread)}" target="_blank" rel="noopener">release thread</a>` : "";
+  view.innerHTML = `
+    <div class="panel">
+      <div class="rtop"><h2>PMM ${esc(r.version)}</h2><div class="meta">Updated ${esc(when(r.updated))}${thread}</div></div>
+      <div class="bar" role="img" aria-label="${steps.length} steps">${bar}</div>
+      <div class="counts">${counts}</div>
+    </div>
+    <div class="panel"><h3>Needs attention</h3>${attnHtml}</div>
+    <div class="panel"><table>
+      <thead><tr><th>#</th><th>Step</th><th class="owner">Owner</th><th>State</th><th class="when">When</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  document.title = `PMM ${r.version} · Releases`;
+}
+
+fetch("data/index.json", { cache: "no-store" })
+  .then(r => r.status === 404 ? [] : r.ok ? r.json() : null)
+  .catch(() => null)
+  .then(render);
+</script>
+</body>
+</html>
