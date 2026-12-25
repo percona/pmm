@@ -309,6 +309,11 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 		cause.detail = &detail
 		return cause
 	}
+	if *op.ErrorCode == pbmReasonVersionTooOld {
+		detail := pbmReasonDetail(pbmStepRef{Reason: pbmReasonVersionTooOld}, op.Kind, params)
+		cause.detail = &detail
+		return cause
+	}
 	if *op.ErrorCode == reasonOperationTimedOut && op.Kind == backupRunKind {
 		cause.detail = backupTimeoutFailure(q, l, op)
 		return cause
@@ -390,7 +395,7 @@ func pbmKnownReason(reason string) bool {
 	_, ok := pbmReasonTexts[reason]
 	return ok || slices.Contains(pbmFsCheckReasons, reason) || slices.Contains([]string{
 		pbmReasonAgentStale, pbmReasonAgentUnconnected, pbmReasonAgentVersion, pbmReasonAgentsMissing,
-		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable,
+		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable, pbmReasonVersionTooOld,
 	}, reason)
 }
 
@@ -433,6 +438,9 @@ func pbmReasonDetail(ref pbmStepRef, kind string, params pbmParams) string {
 		return fmt.Sprintf("%s has not reported in the last %d s", agent, pbmAgentMaxHeartbeatAge)
 	case pbmReasonAgentUnconnected:
 		return agent + " reports a failed connection check"
+	case pbmReasonVersionTooOld:
+		return fmt.Sprintf("this install is for PBM %s, but the oldest release PMM installs is %s; abandon it, then install PBM again",
+			params.PbmVersion, pbmOldestRestorable)
 	case pbmReasonAgentVersion:
 		return agent + " does not run PBM " + params.PbmVersion
 	case pbmReasonAgentsMissing:
@@ -742,6 +750,9 @@ func (e *pbmStepExecutor) runMemberStep(
 			return "", nil, err
 		}
 		return result, encoded, nil
+	}
+	if install && !pbmInstallable(params.PbmVersion) {
+		return pbmStepResult(StepResultFailed, pbmStepRef{Reason: pbmReasonVersionTooOld})
 	}
 	req := extensionsPbmHostStepRequest{
 		StepKind: pbmHostStepUninstall,

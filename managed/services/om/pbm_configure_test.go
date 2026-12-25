@@ -674,7 +674,7 @@ func TestPbmConfigureStaleConfirmIsJudgedAgain(t *testing.T) {
 			status: models.OmOperationFailed, code: pbmReasonAgentMissing,
 		},
 		"a member's package build changes within the release": {
-			change: func(facts map[string]any) { facts[factPbmHostPackageVersion] = "2.17.0-2.jammy" },
+			change: func(facts map[string]any) { facts[factPbmHostPackageVersion] = defaultPBMVersion + "-2.jammy" },
 			status: models.OmOperationAwaitingConfirmation,
 		},
 	} {
@@ -688,7 +688,7 @@ func TestPbmConfigureStaleConfirmIsJudgedAgain(t *testing.T) {
 			for _, memberID := range f.memberIDs {
 				reader.facts[memberID] = map[string]any{
 					factAgentElevation: elevationRoot, factPbmHostInstalled: true,
-					factPbmHostUnitActive: pbmUnitActive, factPbmHostPackageVersion: "2.17.0-1.jammy",
+					factPbmHostUnitActive: pbmUnitActive, factPbmHostPackageVersion: defaultPBMVersion + "-1.jammy",
 				}
 				reader.at[memberID] = time.Now()
 			}
@@ -1741,6 +1741,17 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 			assert.Equal(t, text, *detail)
 			assert.Nil(t, host)
 		}
+	})
+
+	t.Run("an install of a release PMM does not install", func(t *testing.T) {
+		db := lockTestDB(t)
+		f := newConfigureFixture(t, db, defaultPBMVersion)
+		op := insertPbmOp(t, db, f.pbmCluster, pbmInstallKind, models.OmOperationFailed)
+		op.Params, op.ErrorCode = []byte(`{"pbm_version": "2.17.0"}`), new(pbmReasonVersionTooOld)
+		detail, _ := pbmFailure(db.Querier, f.svc.l, op)
+		require.NotNil(t, detail)
+		assert.Equal(t, "this install is for PBM 2.17.0, but the oldest release PMM installs is 2.18.0; "+
+			"abandon it, then install PBM again", *detail)
 	})
 
 	t.Run("a storage key file check that failed names its member", func(t *testing.T) {

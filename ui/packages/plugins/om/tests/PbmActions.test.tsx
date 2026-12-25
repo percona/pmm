@@ -170,6 +170,14 @@ describe('pbmActionsOf', () => {
     ]);
   });
 
+  it('only shows an install that cannot be resumed', () => {
+    expect(
+      pbmActionsOf(summary({ installed_by_operations: true }), [
+        op({ status: 'failed', failure_reason: 'pbm_version_too_old' }),
+      ])
+    ).toEqual([{ action: 'install', label: 'Show PBM install', reopen: true }]);
+  });
+
   it('shows an open uninstall', () => {
     expect(
       pbmActionsOf(summary({ installed_by_operations: true }), [

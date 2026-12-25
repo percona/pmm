@@ -196,6 +196,9 @@ describe('deleteRefusal', () => {
 
 describe('wayOutOf', () => {
   it.each([
+    ['pbm.install', 'pbm_version_too_old', 'abandon'],
+    ['pbm.install', 'pbm_agent_present', 'resume'],
+    ['pbm.uninstall', 'pbm_version_too_old', 'resume'],
     ['backup.run', 'backup_failed', 'dismiss'],
     ['backup.run', 'backup_cancelled', 'dismiss'],
     ['backup.run', 'start_ambiguous', 'abandon'],

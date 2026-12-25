@@ -155,7 +155,7 @@ func TestInstallPbmIsIdempotent(t *testing.T) {
 	db := lockTestDB(t)
 	fixture := newPbmCluster(t, db)
 	svc, _ := pbmTriggerService(t, db, pbmHostBody)
-	version := "2.16.0"
+	version := "2.19.0"
 
 	first, err := svc.InstallPbm(callerContext(t), &omv1.InstallPbmRequest{ClusterId: fixture.clusterID, PbmVersion: &version})
 	require.NoError(t, err)
@@ -165,7 +165,7 @@ func TestInstallPbmIsIdempotent(t *testing.T) {
 
 	op, _, err := getOperation(db.Querier, first.OperationId)
 	require.NoError(t, err)
-	assert.Equal(t, "2.16.0", pbmParamsOf(op).PbmVersion)
+	assert.Equal(t, "2.19.0", pbmParamsOf(op).PbmVersion)
 	var secrets int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM om_secrets WHERE purpose = $1", pbmSecretPurpose).Scan(&secrets))
 	assert.Equal(t, 1, secrets)
@@ -368,7 +368,19 @@ func TestInstallPbmRefusals(t *testing.T) {
 
 		_, err := svc.InstallPbm(callerContext(t), &omv1.InstallPbmRequest{ClusterId: fixture.clusterID})
 		assertStatus(t, err, codes.FailedPrecondition,
-			"PMM already installed Percona Backup for MongoDB on cluster "+fixture.clusterID+"; uninstall it before installing again")
+			"PMM already installed Percona Backup for MongoDB on cluster "+fixture.clusterID+"; to install it again, uninstall it first, then install it "+
+				"and configure it once more; the backup settings and the backups are kept")
+	})
+
+	t.Run("a release older than PMM restores with, even while an install is open", func(t *testing.T) {
+		db := lockTestDB(t)
+		fixture := newPbmCluster(t, db)
+		svc, stub := pbmTriggerService(t, db, pbmHostBody)
+		insertPbmOp(t, db, fixture, pbmInstallKind, models.OmOperationFailed)
+
+		_, err := svc.InstallPbm(callerContext(t), &omv1.InstallPbmRequest{ClusterId: fixture.clusterID, PbmVersion: new("2.17.0")})
+		assertStatus(t, err, codes.InvalidArgument, "PBM 2.17.0 is older than 2.18.0, the oldest release PMM installs")
+		assert.Empty(t, stub.calls)
 	})
 
 	t.Run("an open uninstall", func(t *testing.T) {

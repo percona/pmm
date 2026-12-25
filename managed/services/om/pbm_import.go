@@ -24,9 +24,6 @@ import (
 	omv1 "github.com/percona/pmm/api/om/v1"
 )
 
-// pbmRecommendedVersion is the backup-agent version below which a member draws an upgrade advisory.
-const pbmRecommendedVersion = "2.17.0"
-
 // applyPbmImportFacts folds a candidate member's backup-agent host facts into its import-report entry.
 func applyPbmImportFacts(member *omv1.ImportReportMember, facts map[string]any) {
 	member.PbmInstalled = factBool(facts, factPbmHostInstalled)
@@ -96,10 +93,9 @@ func pbmReadinessAdvisories(members []importMember, factsByHost map[string]map[s
 	return advisories
 }
 
-// pbmVersionAdvisories flags backup-agent versions that differ across members or fall below the
-// recommended version.
+// pbmVersionAdvisories flags backup-agent versions that differ across members or are older than PMM restores with.
 func pbmVersionAdvisories(installed []pbmMemberFacts) []string {
-	recommended, _ := goversion.NewVersion(pbmRecommendedVersion)
+	recommended := goversion.Must(goversion.NewVersion(pbmOldestRestorable))
 	advisories := make([]string, 0, len(installed))
 	seen := map[string]struct{}{}
 	for _, member := range installed {
@@ -109,8 +105,8 @@ func pbmVersionAdvisories(installed []pbmMemberFacts) []string {
 		}
 		seen[raw] = struct{}{}
 		parsed, err := goversion.NewVersion(raw)
-		if err == nil && recommended != nil && parsed.LessThan(recommended) {
-			advisories = append(advisories, fmt.Sprintf("Member %s runs backup agent %s, older than the recommended %s.", member.host, raw, pbmRecommendedVersion))
+		if err == nil && parsed.Core().LessThan(recommended) {
+			advisories = append(advisories, fmt.Sprintf("Member %s runs backup agent %s, older than the recommended %s.", member.host, raw, pbmOldestRestorable))
 		}
 	}
 	if len(seen) > 1 {

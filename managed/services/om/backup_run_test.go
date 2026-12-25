@@ -33,7 +33,13 @@ import (
 // readyFixture is a cluster PMM installed PBM on and applied a storage to, with backups enabled and PBM's state read now.
 func readyFixture(t *testing.T, db *reform.DB) (configureFixture, map[string]any) {
 	t.Helper()
-	f := newConfigureFixture(t, db, defaultPBMVersion)
+	return readyFixtureOn(t, db, defaultPBMVersion)
+}
+
+// readyFixtureOn is readyFixture with PBM installed at the release.
+func readyFixtureOn(t *testing.T, db *reform.DB, version string) (configureFixture, map[string]any) {
+	t.Helper()
+	f := newConfigureFixture(t, db, version)
 	applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID), map[string]string{
 		backupStorageKey: storageJSON(t, hostStorageProto), backupEnabledKey: "true",
 	})
@@ -53,6 +59,19 @@ func (f configureFixture) runBackup(t *testing.T) (string, error) {
 }
 
 func TestRunBackup(t *testing.T) {
+	for version, oplogSpan := range map[string]string{"2.17.0": "1440", "2.18.0": ""} {
+		t.Run("runs on a cluster PMM configured with PBM "+version, func(t *testing.T) {
+			db := lockTestDB(t)
+			f, _ := readyFixtureOn(t, db, version)
+			assert.Equal(t, oplogSpan, pbmLeafJSON(acceptedConfig(t, db, f.clusterID).Document, "backup.oplogSpanMin"))
+			operationID, err := f.runBackup(t)
+			require.NoError(t, err)
+			op, _, err := getOperation(db.Querier, operationID)
+			require.NoError(t, err)
+			assert.Equal(t, version, pbmParamsOf(op).PbmVersion)
+		})
+	}
+
 	t.Run("seals the members, the release and the applied storage path, and returns the open backup", func(t *testing.T) {
 		db := lockTestDB(t)
 		f, _ := readyFixture(t, db)

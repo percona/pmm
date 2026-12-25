@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,13 +48,14 @@ func (s *Service) InstallPbm(ctx context.Context, req *omv1.InstallPbmRequest) (
 	if clusterID == "" {
 		return nil, status.Error(codes.InvalidArgument, "cluster_id is required")
 	}
+	version := cmp.Or(req.GetPbmVersion(), defaultPBMVersion)
+	if !pbmInstallable(version) {
+		return nil, status.Errorf(codes.InvalidArgument,
+			"PBM %s is older than %s, the oldest release PMM installs", version, pbmOldestRestorable)
+	}
 	existing, err := s.openPbmTrigger(ctx, clusterID, pbmInstallKind)
 	if err != nil || existing != "" {
 		return &omv1.InstallPbmResponse{OperationId: existing}, err
-	}
-	version := req.GetPbmVersion()
-	if version == "" {
-		version = defaultPBMVersion
 	}
 	targets, err := s.pbmTargets(ctx, clusterID, false)
 	if err != nil {
@@ -70,7 +72,8 @@ func (s *Service) InstallPbm(ctx context.Context, req *omv1.InstallPbmRequest) (
 		}
 		if owner == backupOwnerOperations {
 			return status.Errorf(codes.FailedPrecondition,
-				"PMM already installed Percona Backup for MongoDB on cluster %s; uninstall it before installing again", clusterID)
+				"PMM already installed Percona Backup for MongoDB on cluster %s; to install it again, uninstall it first, then "+
+					"install it and configure it once more; the backup settings and the backups are kept", clusterID)
 		}
 		err = sealPbmMembers(tx, params, targets, nil)
 		if err != nil {

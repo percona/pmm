@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	goversion "github.com/hashicorp/go-version"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -28,7 +29,7 @@ import (
 // pbmTestParams is a sealed plan with two members that take a host step and one that does not.
 func pbmTestParams() pbmParams {
 	return pbmParams{
-		ClusterID: "c-1", ReplicaSetID: "rs-1", ReplicaSetName: "rs0",
+		ClusterID: "c-1", ReplicaSetID: "rs-1", ReplicaSetName: "rs0", PbmVersion: defaultPBMVersion,
 		Members: []pbmMember{
 			{MemberID: "m-1", Host: "mongo-1", ServiceID: "s-1", HostStep: true},
 			{MemberID: "m-2", Host: "mongo-2", ServiceID: "s-2", HostStep: true},
@@ -104,6 +105,18 @@ func TestPbmKinds(t *testing.T) {
 	})
 }
 
+func TestPbmReleases(t *testing.T) {
+	assert.Equal(t, pbmOldestRestorable, defaultPBMVersion, "PMM installs the oldest release it restores with")
+	assert.False(t, goversion.Must(goversion.NewVersion(pbmOldestRestorable)).LessThan(goversion.Must(goversion.NewVersion(pbmOldestConfigured))),
+		"PMM configures every release it installs")
+
+	for release, want := range map[string]bool{
+		"2.18.0": true, "2.18.1": true, "2.20.0": true, "3.0.0": true, "2.17.9": false, "2.9.0": false, "": false,
+	} {
+		assert.Equal(t, want, pbmInstallable(release), release)
+	}
+}
+
 func TestPbmInstallCheckSet(t *testing.T) {
 	set := pbmInstallCheckSet(pbmTestParams())
 	require.Len(t, set.Facts, 2)
@@ -128,6 +141,13 @@ func TestPbmInstallCheckSet(t *testing.T) {
 		facts["m-2"][factAgentElevation] = elevationSudoLimited
 		result := runBlockingRules(set, CheckContext{SubjectFacts: facts})
 		assert.Equal(t, RuleResult{Blocked: true, Reason: elevationReasonSudoLimited, Path: "m-2"}, result)
+	})
+
+	t.Run("blocks a release older than PMM installs before anything else", func(t *testing.T) {
+		params := pbmTestParams()
+		params.PbmVersion = "2.17.0"
+		result := runBlockingRules(pbmInstallCheckSet(params), CheckContext{})
+		assert.Equal(t, RuleResult{Blocked: true, Reason: "pbm_version_too_old"}, result)
 	})
 
 	t.Run("a missing elevation fails closed", func(t *testing.T) {

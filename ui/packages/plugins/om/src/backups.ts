@@ -192,6 +192,10 @@ export function storageText(settings: OmSetting[] | undefined): string {
 /** What a failed backup-agent operation leaves to do: resume or abandon it, only abandon it, or dismiss one PBM has ended. */
 export type WayOut = 'resume' | 'abandon' | 'dismiss';
 
+const INSTALL_WAY_OUT: Partial<Record<string, WayOut>> = {
+  pbm_version_too_old: 'abandon',
+};
+
 const RUN_WAY_OUT: Partial<Record<string, WayOut>> = {
   backup_failed: 'dismiss',
   backup_cancelled: 'dismiss',
@@ -207,6 +211,8 @@ const DELETE_WAY_OUT: Partial<Record<string, WayOut>> = {
 export const wayOutOf = (op: OmOperation): WayOut => {
   const reason = op.failure_reason ?? '';
   switch (op.kind) {
+    case PBM_INSTALL:
+      return ownValue(INSTALL_WAY_OUT, reason) ?? 'resume';
     case BACKUP_RUN:
       return ownValue(RUN_WAY_OUT, reason) ?? 'resume';
     case BACKUP_DELETE:

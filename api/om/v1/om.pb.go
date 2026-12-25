@@ -5325,7 +5325,7 @@ type InstallPbmRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The managed replica-set cluster to install Percona Backup for MongoDB on.
 	ClusterId string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
-	// The Percona Backup for MongoDB release to install, as "2.17.0"; unset installs the release PMM ships.
+	// The Percona Backup for MongoDB release to install, as "2.18.0", the oldest PMM installs; unset installs the release PMM ships.
 	PbmVersion    *string `protobuf:"bytes,2,opt,name=pbm_version,json=pbmVersion,proto3,oneof" json:"pbm_version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

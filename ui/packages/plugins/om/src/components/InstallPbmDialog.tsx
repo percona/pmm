@@ -36,6 +36,7 @@ import {
   PbmFailureCause,
 } from './PbmNotices';
 import { PbmProgress } from './PbmProgress';
+import { wayOutOf } from '../backups';
 import {
   useAbandonOperation,
   useOmOperation,
@@ -121,6 +122,8 @@ export const InstallPbmDialog = ({
   const elevationBlocked = failed && ELEVATION_ERROR_CODES.includes(errorCode);
   const agentPresent = failed && errorCode === PBM_AGENT_PRESENT;
   const blocked = elevationBlocked || agentPresent;
+  const abandonOnly =
+    failed && !!operation && wayOutOf(operation) === 'abandon';
 
   // A re-check resumes the blocked install so its check runs again; one progress state spans the
   // resume and the scan it waits for.
@@ -146,9 +149,8 @@ export const InstallPbmDialog = ({
 
   const onAbandon = () => act('abandon', abandon);
 
-  const atRest = succeeded
-    ? unencryptedPbmMembers(pbmByClusterId(summaries.data).get(clusterId))
-    : [];
+  const summary = pbmByClusterId(summaries.data).get(clusterId);
+  const atRest = succeeded ? unencryptedPbmMembers(summary) : [];
   const asking = !reopen && !operationId && !trigger.isPending;
   const busy = trigger.isPending || resume.isPending || abandon.isPending;
   const name = clusterName ?? 'this cluster';
@@ -188,6 +190,12 @@ export const InstallPbmDialog = ({
               Percona Backup for MongoDB is installed on {name} and every agent
               reports healthy.
             </Alert>
+            {summary?.configure?.state === 'pending_apply' && (
+              <Typography variant="body2">
+                Next, configure PBM: until then, it does not have this
+                cluster&apos;s backup settings.
+              </Typography>
+            )}
             <PbmAtRestWarning members={atRest} />
           </Stack>
         )}
@@ -195,7 +203,9 @@ export const InstallPbmDialog = ({
         {terminal && !succeeded && !blocked && (
           <Alert severity={failed ? 'error' : 'info'}>
             {failed
-              ? 'The install did not finish. Resume to run it again, or abandon it and uninstall PBM to remove what it put on the members.'
+              ? abandonOnly
+                ? 'The install did not finish and cannot be resumed.'
+                : 'The install did not finish. Resume to run it again, or abandon it and uninstall PBM to remove what it put on the members.'
               : `The install is ${status?.replace('_', ' ')}.`}
             {failed && operation && <PbmFailureCause operation={operation} />}
           </Alert>
@@ -287,7 +297,7 @@ export const InstallPbmDialog = ({
         )}
         {failed && !rechecking && (
           <>
-            {!blocked && (
+            {!blocked && !abandonOnly && (
               <Button
                 variant="contained"
                 disabled={busy}

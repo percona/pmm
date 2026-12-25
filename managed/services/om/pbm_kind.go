@@ -19,6 +19,8 @@ import (
 	"encoding/json"
 	"time"
 
+	goversion "github.com/hashicorp/go-version"
+
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -32,8 +34,11 @@ const (
 // pbmKinds are the kinds that work through a cluster's Percona Backup for MongoDB, of which one is open at a time.
 var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind}
 
+// pbmOldestRestorable is the oldest PBM release PMM restores with, so it installs no older one.
+const pbmOldestRestorable = "2.18.0"
+
 // defaultPBMVersion is the Percona Backup for MongoDB release an install sets up when the caller names none.
-const defaultPBMVersion = "2.17.0"
+const defaultPBMVersion = pbmOldestRestorable
 
 // pbmDeadline bounds a backup-agent operation's checking and running; an uninstall's restarts when confirmed.
 const pbmDeadline = 30 * time.Minute
@@ -61,6 +66,9 @@ const (
 
 // pbmReasonAgentPresent is the error code an install blocks with when a member runs a backup agent PMM did not install.
 const pbmReasonAgentPresent = "pbm_agent_present"
+
+// pbmReasonVersionTooOld is why an install recorded for a release older than PMM installs goes no further.
+const pbmReasonVersionTooOld = "pbm_version_too_old"
 
 // Error codes a configure blocks with when a target member's backup agent is not PMM's running release, or its storage
 // key file can be read by others than root.
@@ -225,15 +233,32 @@ func pbmMemberSteps(params pbmParams, step string) []StepPlan {
 	return plans
 }
 
-// pbmInstallCheckSet blocks an install when a target member's agent cannot become root or already runs a backup agent.
+// pbmInstallCheckSet blocks an install of a release older than PMM installs, or when a target member's agent cannot become
+// root or already runs a backup agent.
 func pbmInstallCheckSet(params pbmParams) CheckSet {
 	return CheckSet{
 		Facts: []CheckFact{
 			{Name: factAgentElevation, MaxAge: pbmFactMaxAge},
 			{Name: factPbmHostInstalled, MaxAge: pbmFactMaxAge},
 		},
-		Rules: []BlockingRule{pbmElevationRule(params), pbmAgentAbsentRule(params)},
+		Rules: []BlockingRule{pbmReleaseRule(params), pbmElevationRule(params), pbmAgentAbsentRule(params)},
 	}
+}
+
+// pbmReleaseRule blocks an install of a release PMM does not install.
+func pbmReleaseRule(params pbmParams) BlockingRule {
+	return func(CheckContext) RuleResult {
+		if pbmInstallable(params.PbmVersion) {
+			return RuleResult{}
+		}
+		return RuleResult{Blocked: true, Reason: pbmReasonVersionTooOld}
+	}
+}
+
+// pbmInstallable reports whether PMM installs a PBM release: the oldest one it restores with, or newer.
+func pbmInstallable(release string) bool {
+	version, err := goversion.NewVersion(release)
+	return err == nil && !version.LessThan(goversion.Must(goversion.NewVersion(pbmOldestRestorable)))
 }
 
 // pbmUninstallCheckSet blocks an uninstall when a target member's agent cannot become root; a plan with no

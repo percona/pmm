@@ -189,7 +189,7 @@ InstallPbmBody InstallPbmRequest asks to install Percona Backup for MongoDB on o
 swagger:model InstallPbmBody
 */
 type InstallPbmBody struct {
-	// The Percona Backup for MongoDB release to install, as "2.17.0"; unset installs the release PMM ships.
+	// The Percona Backup for MongoDB release to install, as "2.18.0", the oldest PMM installs; unset installs the release PMM ships.
 	PbmVersion *string `json:"pbm_version,omitempty"`
 }
 

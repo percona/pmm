@@ -56,7 +56,7 @@ func TestPbmImportAdvisoriesEmptyWhenNoAgentAnywhere(t *testing.T) {
 func TestPbmImportAdvisoriesFlagsMissingAgent(t *testing.T) {
 	members := []importMember{{Host: "h1"}, {Host: "h2"}}
 	factsByHost := map[string]map[string]any{
-		"h1": {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: "2.17.0"},
+		"h1": {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: defaultPBMVersion},
 		"h2": {factPbmHostInstalled: false},
 	}
 	advisories := pbmImportAdvisories(members, factsByHost)
@@ -68,7 +68,7 @@ func TestPbmImportAdvisoriesFlagsMissingAgent(t *testing.T) {
 func TestPbmImportAdvisoriesFlagsInactiveService(t *testing.T) {
 	members := []importMember{{Host: "h1"}}
 	factsByHost := map[string]map[string]any{
-		"h1": {factPbmHostInstalled: true, factPbmHostUnitActive: "failed", factPbmHostPackageVersion: "2.17.0"},
+		"h1": {factPbmHostInstalled: true, factPbmHostUnitActive: "failed", factPbmHostPackageVersion: defaultPBMVersion},
 	}
 	advisories := pbmImportAdvisories(members, factsByHost)
 	require.Len(t, advisories, 1)
@@ -78,13 +78,13 @@ func TestPbmImportAdvisoriesFlagsInactiveService(t *testing.T) {
 func TestPbmImportAdvisoriesFlagsVersionSkewAndOldVersion(t *testing.T) {
 	members := []importMember{{Host: "h1"}, {Host: "h2"}}
 	factsByHost := map[string]map[string]any{
-		"h1": {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: "2.16.0"},
-		"h2": {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: "2.17.0"},
+		"h1": {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: "2.17.0"},
+		"h2": {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: "2.18.0-1.jammy"},
 	}
-	advisories := pbmImportAdvisories(members, factsByHost)
-	joined := assertJoin(advisories)
-	assert.Contains(t, joined, "older than the recommended 2.17.0")
-	assert.Contains(t, joined, "different backup agent versions")
+	assert.Equal(t, []string{
+		"Member h1 runs backup agent 2.17.0, older than the recommended " + defaultPBMVersion + ".",
+		"Members run different backup agent versions: [2.17.0 2.18.0-1.jammy].",
+	}, pbmImportAdvisories(members, factsByHost))
 }
 
 func TestPbmImportAdvisoriesFlagsConnectionStringRisks(t *testing.T) {
@@ -93,7 +93,7 @@ func TestPbmImportAdvisoriesFlagsConnectionStringRisks(t *testing.T) {
 		"h1": {
 			factPbmHostInstalled:        true,
 			factPbmHostUnitActive:       "active",
-			factPbmHostPackageVersion:   "2.17.0",
+			factPbmHostPackageVersion:   defaultPBMVersion,
 			factPbmHostURINamesDatabase: true,
 			factPbmHostURIOnCommandLine: true,
 		},
@@ -110,7 +110,7 @@ func TestPbmImportAdvisoriesSkipsArbiters(t *testing.T) {
 		{Host: "arb", IsArbiter: true},
 	}
 	factsByHost := map[string]map[string]any{
-		"h1":  {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: "2.17.0"},
+		"h1":  {factPbmHostInstalled: true, factPbmHostUnitActive: "active", factPbmHostPackageVersion: defaultPBMVersion},
 		"arb": {factPbmHostInstalled: false},
 	}
 	assert.Nil(t, pbmImportAdvisories(members, factsByHost), "an arbiter without a backup agent is not a gap")

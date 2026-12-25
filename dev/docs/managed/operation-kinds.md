@@ -234,6 +234,17 @@ document with keys named by secret id, its version and its observable digest. Th
   refuses with a `FailedPrecondition` when the version differs, leaving the operation awaiting
   confirmation; otherwise it writes the proposal as one `settings_change` by the operation and
   promotes the pending keys, in the start gate's transaction.
+- **The PBM release**: `pbmOldestRestorable` is the oldest release PMM restores with. An install's
+  default and the import report's recommendation are that constant, and `InstallPbm` refuses an
+  older release. An install recorded for an older one fails with `pbm_version_too_old`, in its
+  readiness check or before the next member step it would send, and never changes its release; a
+  new install brings the members it left to the default. That covers a host that may still be
+  installing because the answer to a send was lost: the step is refused, not sent again, and the
+  items recorded before the send make the member the new install's. A step known to be accepted is
+  followed to its end, and an install whose members are all installed finishes on its release.
+  Backups and configures work from `pbmOldestConfigured` on, by the release of the cluster's last
+  install. A cluster on 2.17 gets 2.18.0 by an uninstall, an install and a configure, in that order;
+  the backup settings and the backups are kept, and `RunBackup` refuses until the configure succeeds.
 - **The approval window**: the kind sets `ApprovalWindow` to 24 hours. Reaching
   `awaiting_confirmation` stamps `deadline_at` that far ahead; a Confirm after it is refused,
   and the runner cancels the operation (`cancelled_by = approval_window`), so `OnTerminal`

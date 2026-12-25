@@ -57,7 +57,7 @@ func TestListOperations(t *testing.T) {
 func TestInstallPbm(t *testing.T) {
 	t.Parallel()
 
-	version := "2.17.0"
+	version := "2.18.0"
 	params := &omservice.InstallPbmParams{
 		ClusterID: "00000000-0000-0000-0000-000000000000",
 		Body:      omservice.InstallPbmBody{PbmVersion: &version},

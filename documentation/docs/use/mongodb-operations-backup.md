@@ -13,7 +13,7 @@ Any signed-in PMM user can see a cluster's backups. To take or delete a backup, 
 
 Before you take the first backup, use the **Backup** column on the **Clusters** tab to make sure that:
 
-- PMM installed PBM on the cluster. If it didn't, open the actions menu in the column and click **Install PBM**.
+- PMM installed PBM on the cluster. If it didn't, open the actions menu in the column and click **Install PBM**. PMM installs PBM 2.18.0.
 - **Back up this cluster** is on in the cluster's **Backup settings**, and a storage is set there.
 - The storage settings are applied to PBM. If they aren't, click **Configure PBM** in the actions menu, review the change, and click **Approve and apply**.
 

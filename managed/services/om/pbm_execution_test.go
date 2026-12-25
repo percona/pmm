@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"testing"
 	"time"
 
@@ -487,8 +488,18 @@ func TestPbmExecutorErrors(t *testing.T) {
 	})
 }
 
+// newOldPbmInstall is a running install recorded for a release older than PMM installs.
+func newOldPbmInstall(t *testing.T, db *reform.DB) pbmRun {
+	t.Helper()
+	run := newPbmRun(t, db, pbmInstallKind)
+	params := pbmParamsOf(run.op)
+	params.PbmVersion = "2.17.0"
+	run.op.Params = encodeJSON(params)
+	return run
+}
+
 func TestPbmInstallMemberStep(t *testing.T) {
-	installParams := extensionsPbmHostStepParams{OS: "ubuntu", PbmVersion: "2.17.0", MongodPort: 27018}
+	installParams := extensionsPbmHostStepParams{OS: "ubuntu", PbmVersion: defaultPBMVersion, MongodPort: 27018}
 
 	t.Run("plans the package and drop-in, then submits the install with the password as the secret", func(t *testing.T) {
 		db := lockTestDB(t)
@@ -508,6 +519,49 @@ func TestPbmInstallMemberStep(t *testing.T) {
 			member + "/package/percona-backup-mongodb":                                  models.OmOwnedPlanned,
 			member + "/unit_dropin//etc/systemd/system/pbm-agent.service.d/50-pmm.conf": models.OmOwnedPlanned,
 		}, itemStates(t, db, run.clusterID))
+	})
+
+	t.Run("sends no install of a release PMM does not install, and says how to go on", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newOldPbmInstall(t, db)
+		plan := run.runPlan(1, pbmInstallStep)
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, run.step(t, db, plan, nil))
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.JSONEq(t, `{"reason": "pbm_version_too_old"}`, string(resultJSON))
+		assert.Empty(t, itemStates(t, db, run.clusterID))
+	})
+
+	t.Run("follows an install of such a release that was sent to its end", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newOldPbmInstall(t, db)
+		plan := run.runPlan(0, pbmInstallStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk}, nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("sends no such install again when the answer was lost, and keeps the items it may have made", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newOldPbmInstall(t, db)
+		member := run.memberIDs[0]
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return recordPbmItems(tx, run.op, pbmParamsOf(run.op), models.OmOwnedPlanned, pbmMemberItems(member))
+		}))
+		planned := itemStates(t, db, run.clusterID)
+		require.NotEmpty(t, planned)
+		plan := run.runPlan(0, pbmInstallStep)
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, run.step(t, db, plan, nil))
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.JSONEq(t, `{"reason": "pbm_version_too_old"}`, string(resultJSON))
+		assert.Equal(t, planned, itemStates(t, db, run.clusterID), "a new install takes these over")
 	})
 
 	t.Run("sends no elevation it has not measured", func(t *testing.T) {
@@ -853,6 +907,23 @@ func TestPbmVerifyStep(t *testing.T) {
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
 		run.backup.On("observeHostStep", mock.Anything, "sub-1").
 			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: healthy}}, nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("verifies an install of a release older than PMM installs", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newOldPbmInstall(t, db)
+		plan := run.runPlan(-1, pbmVerifyStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
+		old := slices.Clone(healthy)
+		for i := range old {
+			old[i].Version = "2.17.0"
+		}
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: old}}, nil).Once()
 
 		result, _, err := run.executor.Run(t.Context(), plan, key)
 		require.NoError(t, err)
@@ -1632,6 +1703,14 @@ func TestPbmFailure(t *testing.T) {
 		assert.Equal(t, new("node-a"), operation.ErrorMemberHost)
 	})
 
+	t.Run("carries the reason a member step sent no install of an old release", func(t *testing.T) {
+		db, query := expectStep(t)
+		query.WillReturnRows(step("member", "member-1", `{"reason": "pbm_version_too_old"}`))
+
+		operation := operationToProto(db.Querier, l, failed(pbmInstallKind, "failed"))
+		assert.Equal(t, new("pbm_version_too_old"), operation.FailureReason)
+	})
+
 	t.Run("names no member for a replica set step", func(t *testing.T) {
 		db, query := expectStep(t)
 		query.WillReturnRows(step("replica_set", "rs-1", `{"reason": "agents_missing", "reported": 1, "expected": 2}`))
@@ -1763,6 +1842,11 @@ func TestPbmReasonDetail(t *testing.T) {
 		{pbmStepRef{Reason: pbmReasonAgentStale, Agent: "node-b:27018"}, pbmInstallKind, "the backup agent on node-b:27018 has not reported in the last 60 s"},
 		{pbmStepRef{Reason: pbmReasonAgentUnconnected}, pbmInstallKind, "a backup agent reports a failed connection check"},
 		{pbmStepRef{Reason: pbmReasonAgentVersion, Agent: "node-b:27018"}, pbmInstallKind, "the backup agent on node-b:27018 does not run PBM 2.17.0"},
+		{
+			pbmStepRef{Reason: pbmReasonVersionTooOld},
+			pbmInstallKind,
+			"this install is for PBM 2.17.0, but the oldest release PMM installs is 2.18.0; abandon it, then install PBM again",
+		},
 		{pbmStepRef{Reason: pbmReasonAgentsMissing, Reported: 0, Expected: 3}, pbmInstallKind, "0 of 3 backup agents reported"},
 		{pbmStepRef{Reason: pbmReasonNoAgentConnected}, pbmInstallKind, "no member's pmm-agent is connected"},
 		{pbmStepRef{Reason: hostStepRefusalTargetUnavailable}, pbmInstallKind, "pmm-agent is not connected"},
