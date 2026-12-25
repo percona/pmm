@@ -1245,8 +1245,9 @@ func (a Agent) TemplateDelimiters(svc *Service) *DelimiterPair {
 	))
 }
 
-// HashPassword func to calculate password hash. Public and overridable for testing purposes.
-var HashPassword = func(password, salt string) (string, error) {
+var defaultPasswordHashCache = newPasswordHashCache(defaultPasswordHashCacheCapacity)
+
+func computePasswordHash(password, salt string) (string, error) {
 	buf, err := bcrypt.GenerateFromPasswordAndSalt([]byte(password), bcrypt.DefaultCost, []byte(salt))
 	if err != nil {
 		return "", err
@@ -1254,10 +1255,17 @@ var HashPassword = func(password, salt string) (string, error) {
 	return string(buf), nil
 }
 
+// HashPassword func to calculate password hash. Public and overridable for testing purposes.
+var HashPassword = func(password, salt string) (string, error) {
+	return defaultPasswordHashCache.getOrCompute(password, salt, computePasswordHash)
+}
+
 // https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md
 const webConfigTemplate = `basic_auth_users:
     pmm: {{ . }}
 `
+
+var webConfigTmpl = template.Must(template.New("webConfig").Parse(webConfigTemplate))
 
 // BuildWebConfigFile builds prometheus-compatible basic auth configuration.
 func (a *Agent) BuildWebConfigFile() (string, error) {
@@ -1271,11 +1279,7 @@ func (a *Agent) BuildWebConfigFile() (string, error) {
 	}
 
 	var configBuffer bytes.Buffer
-	tmpl, err := template.New("webConfig").Parse(webConfigTemplate)
-	if err != nil {
-		return "", fmt.Errorf("failed to parse webconfig template: %w", err)
-	}
-	err = tmpl.Execute(&configBuffer, hashedPassword)
+	err = webConfigTmpl.Execute(&configBuffer, hashedPassword)
 	if err != nil {
 		return "", fmt.Errorf("failed to execute webconfig template: %w", err)
 	}
