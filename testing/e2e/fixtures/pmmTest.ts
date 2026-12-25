@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test';
+import { test as base, expect, TestInfo } from '@playwright/test';
 import Dashboard from '@pages/dashboards/dashboards.page';
 import UrlHelper from '@helpers/url.helper';
 import GrafanaHelper from '@helpers/grafana.helper';
@@ -52,6 +52,7 @@ import DataSourcesPage from '@pages/dataSources.page';
 import LoginPage from '@pages/login.page';
 import ChangePasswordPage from '@pages/changePassword.page';
 import ServerApi from '@api/server.api';
+import OperationsApi from '@api/operations.api';
 import SearchDashboardsPage from '@pages/searchDashboards.page';
 import ServiceAccountsPage from '@pages/serviceAccounts.page';
 import UsersPage from '@pages/users.page';
@@ -71,6 +72,22 @@ import AdvisorInsightsPage from '@pages/advisors/advisorInsights.page';
 import AdvisorRunsPage from '@pages/advisors/advisorRuns.page';
 import AdvisorSchedulerPage from '@pages/advisors/advisorScheduler.page';
 import TestState from '@helpers/upgradeState.helper';
+import OperationsAutomationsPage from '@pages/operations/automations.page';
+import OperationsFleetPage from '@pages/operations/fleet.page';
+import OperationsInstallPage from '@pages/operations/install.page';
+import OperationsNodesPage from '@pages/operations/nodes.page';
+import OperationsSettingsPage from '@pages/operations/settings.page';
+import { OperationsFaultNode, OperationsNode, OperationsStack } from '@interfaces/operations';
+import { operationsNodeLabels } from '@api/operations.api';
+
+const emptyTargetNeeded = `Needs an empty node labelled ${operationsNodeLabels.installTarget}=install in PMM`;
+
+// A failed test whose retry skips counts as passed, so only a first attempt may skip.
+export const skipUnless = (testInfo: TestInfo, met: boolean, reason: string) => {
+  if (testInfo.retry > 0) expect(met, reason).toBe(true);
+
+  testInfo.skip(!met, reason);
+};
 
 const pmmTest = base.extend<{
   accessControlHelper: AccessControlHelper;
@@ -129,6 +146,17 @@ const pmmTest = base.extend<{
   portalRemoval: PortalRemoval;
   queryAnalytics: QueryAnalytics;
   nodesPage: NodesPage;
+  operationsApi: OperationsApi;
+  operationsAutomationsPage: OperationsAutomationsPage;
+  operationsFaultNodes: OperationsFaultNode[];
+  operationsFleetPage: OperationsFleetPage;
+  operationsInstallPage: OperationsInstallPage;
+  operationsInstallTarget: OperationsNode;
+  operationsMixedOsTargets: OperationsNode[];
+  operationsSpareTarget: OperationsNode;
+  operationsStack: OperationsStack;
+  operationsNodesPage: OperationsNodesPage;
+  operationsSettingsPage: OperationsSettingsPage;
   realTimeAnalyticsPage: RealTimeAnalyticsPage;
   remoteDatabasesHelper: RemoteDatabasesHelper;
   serverAdminSettingsPage: ServerAdminSettingsPage;
@@ -277,6 +305,79 @@ const pmmTest = base.extend<{
     await mySqlDbHelper.close();
   },
   nodesPage: async ({ page }, use) => await use(new NodesPage(page)),
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- so a test or hook calling it skips when Operations is off
+  operationsApi: async ({ operationsStack, page }, use) => await use(new OperationsApi(page.request)),
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- so a test using it skips when Operations is off
+  operationsAutomationsPage: async ({ operationsStack, page }, use) =>
+    await use(new OperationsAutomationsPage(page)),
+  operationsFaultNodes: async ({ operationsStack }, use, testInfo) => {
+    skipUnless(
+      testInfo,
+      operationsStack.faultNodes.length > 0,
+      `Needs fault nodes, labelled ${operationsNodeLabels.fault} in PMM`,
+    );
+
+    await use(operationsStack.faultNodes);
+  },
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- so a test using it skips when Operations is off
+  operationsFleetPage: async ({ operationsStack, page }, use) => await use(new OperationsFleetPage(page)),
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- so a test using it skips when Operations is off
+  operationsInstallPage: async ({ operationsStack, page }, use) => await use(new OperationsInstallPage(page)),
+  operationsInstallTarget: async ({ operationsStack }, use, testInfo) => {
+    const [target] = operationsStack.installTargets.filter(({ empty }) => empty);
+
+    skipUnless(testInfo, !!target, emptyTargetNeeded);
+    await use(target);
+  },
+  operationsMixedOsTargets: async ({ operationsStack }, use, testInfo) => {
+    const empty = operationsStack.installTargets.filter((target) => target.empty && target.os);
+    const firstOfEachOs = empty.filter(
+      (target, index) => empty.findIndex(({ os }) => os === target.os) === index,
+    );
+    const targets = [...firstOfEachOs, ...empty.filter((target) => !firstOfEachOs.includes(target))].slice(
+      0,
+      3,
+    );
+
+    skipUnless(
+      testInfo,
+      firstOfEachOs.length >= 2 && targets.length >= 3,
+      `Needs three empty nodes labelled ${operationsNodeLabels.installTarget}=install in PMM, of two operating systems`,
+    );
+    await use(targets);
+  },
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- so a test using it skips when Operations is off
+  operationsNodesPage: async ({ operationsStack, page }, use) => await use(new OperationsNodesPage(page)),
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- so a test using it skips when Operations is off
+  operationsSettingsPage: async ({ operationsStack, page }, use) =>
+    await use(new OperationsSettingsPage(page)),
+  // The last empty install target; the same node as operationsInstallTarget when the stack has only one.
+  operationsSpareTarget: async ({ operationsStack }, use, testInfo) => {
+    const [target] = operationsStack.installTargets.filter(({ empty }) => empty).slice(-1);
+
+    skipUnless(testInfo, !!target, emptyTargetNeeded);
+    await use(target);
+  },
+  // Its own admin login: the page may be signed in as a Viewer, or not at all.
+  operationsStack: async ({ baseURL, playwright }, use, testInfo) => {
+    await using request = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true });
+    const api = new Api(request);
+    const { settings } = await api.settingsApi.getSettings();
+
+    skipUnless(testInfo, settings.om_enabled === true, 'Needs Operations for MongoDB on in PMM');
+
+    const login = await request.post('graph/login', {
+      data: { password: process.env.ADMIN_PASSWORD || 'admin', user: 'admin' },
+    });
+
+    expect(login.status(), 'the admin login for reading the Operations stack').toEqual(200);
+
+    const { services } = await api.inventoryApi.getServices();
+    const nodes = await api.inventoryApi.getAllNodes();
+    const membersSelf = await api.prometheusApi.instantQuery('mongodb_members_self');
+
+    await use(await new OperationsApi(request).stack(nodes, services, membersSelf));
+  },
   pageNotFoundPage: async ({ page }, use) => await use(new PageNotFoundPage(page)),
   pcsmHelper: async ({ cliHelper }, use) => await use(new PcsmHelper(cliHelper)),
   pluginsPage: async ({ page }, use) => await use(new PluginsPage(page)),
