@@ -18,7 +18,9 @@ package om
 import (
 	"context"
 	"fmt"
+	"time"
 
+	"github.com/sirupsen/logrus"
 	"google.golang.org/protobuf/encoding/protojson"
 	"gopkg.in/reform.v1"
 
@@ -35,6 +37,10 @@ const (
 	installAuthMembership = "keyfile"
 )
 
+// arbiterConfirmWait is how long after a cluster became managed its first accepted state waits for monitored
+// arbiters whose role no scan or metric reports.
+const arbiterConfirmWait = 30 * time.Minute
+
 // reconcileAcceptedStates writes the first accepted state for every managed cluster that has none yet,
 // from its members' managed-scan facts; a cluster whose facts are not in yet is left for a later tick.
 func (s *ScanScheduler) reconcileAcceptedStates(ctx context.Context) {
@@ -46,17 +52,18 @@ func (s *ScanScheduler) reconcileAcceptedStates(ctx context.Context) {
 		s.l.WithError(err).Warn("failed to list clusters needing an accepted state")
 		return
 	}
-	for clusterID, operationID := range clusters {
+	for _, cluster := range clusters {
 		if ctx.Err() != nil {
 			return
 		}
-		s.writeAcceptedState(ctx, clusterID, operationID)
+		s.writeAcceptedState(ctx, cluster)
 	}
 }
 
 // writeAcceptedState builds one cluster's accepted state from the scan and appends it as version one,
 // re-checking under the row lock so a concurrent tick writes it once.
-func (s *ScanScheduler) writeAcceptedState(ctx context.Context, clusterID, operationID string) {
+func (s *ScanScheduler) writeAcceptedState(ctx context.Context, cluster *models.OmCluster) {
+	clusterID, operationID := cluster.ID, cluster.CreatedBy
 	rows, err := s.db.SelectAllFrom(models.OmClusterMemberTable, "WHERE cluster_id = $1 AND removed_at IS NULL ORDER BY id", clusterID)
 	if err != nil {
 		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read members for the accepted state")
@@ -65,6 +72,13 @@ func (s *ScanScheduler) writeAcceptedState(ctx context.Context, clusterID, opera
 	members := make([]*models.OmClusterMember, len(rows))
 	for i, row := range rows {
 		members[i] = row.(*models.OmClusterMember) //nolint:forcetypeassert
+	}
+
+	// The state is written once and leaves arbiters out, so a role that a reading contradicts holds it back, and
+	// a role without a reading does for a time.
+	unconfirmed, contradicted := s.unconfirmedArbiters(ctx, members)
+	if contradicted || len(unconfirmed) > 0 && time.Since(cluster.UpdatedAt) < arbiterConfirmWait {
+		return
 	}
 
 	var params installParams
@@ -85,6 +99,7 @@ func (s *ScanScheduler) writeAcceptedState(ctx context.Context, clusterID, opera
 		return
 	}
 
+	written := false
 	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		var current *int32
 		scanErr := tx.QueryRow("SELECT state_version FROM om_clusters WHERE id = $1 FOR UPDATE", clusterID).Scan(&current)
@@ -95,10 +110,20 @@ func (s *ScanScheduler) writeAcceptedState(ctx context.Context, clusterID, opera
 			return nil
 		}
 		_, appendErr := models.AppendClusterState(tx, clusterID, models.AcceptedStateSchemaVersion, document, operationID)
+		written = appendErr == nil
 		return appendErr
 	})
 	if err != nil {
 		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to append the accepted state")
+		return
+	}
+	if written && len(unconfirmed) > 0 {
+		hosts := make([]string, len(unconfirmed))
+		for i, member := range unconfirmed {
+			hosts[i] = member.Host
+		}
+		s.l.WithFields(logrus.Fields{"cluster_id": clusterID, "members": hosts}).
+			Warn("wrote the accepted state without members marked as arbiters that no scan or metric confirms")
 	}
 }
 
@@ -185,6 +210,42 @@ func buildInstallAcceptedState(
 	return state, true
 }
 
+// unconfirmedArbiters returns the monitored members marked as arbiters whose role neither the managed scan
+// nor, for a member the scan could not read, the exporter confirms, and whether one of them reports another role.
+func (s *ScanScheduler) unconfirmedArbiters(ctx context.Context, members []*models.OmClusterMember) ([]*models.OmClusterMember, bool) {
+	var unconfirmed []*models.OmClusterMember
+	contradicted := false
+	for _, member := range members {
+		if !member.IsArbiter || member.ServiceID == nil {
+			continue
+		}
+		facts, _, err := s.reader.Observation(ctx, subjectKindMember, member.ID, scanProfileManaged)
+		if err != nil {
+			facts = nil
+		}
+		arbiter, reported := reportedArbiter(facts)
+		if !reported {
+			arbiter, reported = s.metricsReportArbiter(ctx, *member.ServiceID)
+		}
+		if !arbiter {
+			unconfirmed = append(unconfirmed, member)
+			contradicted = contradicted || reported
+		}
+	}
+	return unconfirmed, contradicted
+}
+
+// metricsReportArbiter returns whether the exporter's newest reading names the service's process an arbiter, and
+// whether there is a reading.
+func (s *ScanScheduler) metricsReportArbiter(ctx context.Context, serviceID string) (bool, bool) {
+	facts, err := s.metrics.ServiceMetricsFacts(ctx, []string{serviceID})
+	if err != nil {
+		return false, false
+	}
+	role := factString(facts[serviceID], fieldNodeType)
+	return role == nodeTypeArbiter, role != ""
+}
+
 // memberConfigFromParams returns a member's requested replica settings, or nil when the node has no
 // entry and MongoDB's defaults apply.
 func memberConfigFromParams(params installParams, member *models.OmClusterMember) *omv1.BootstrapMemberConfig {
@@ -230,18 +291,16 @@ func applyMemberConfig(member *models.AcceptedMember, cfg *omv1.BootstrapMemberC
 	}
 }
 
-// clustersNeedingAcceptedState returns the managed clusters with no accepted state yet, mapped to the
-// operation that installed them, which the appended state is attributed to.
-func clustersNeedingAcceptedState(q *reform.Querier) (map[string]string, error) {
+// clustersNeedingAcceptedState returns the managed clusters with no accepted state yet.
+func clustersNeedingAcceptedState(q *reform.Querier) ([]*models.OmCluster, error) {
 	rows, err := q.SelectAllFrom(models.OmClusterTable,
 		"WHERE status = $1 AND removed_at IS NULL AND state_version IS NULL", string(models.OmClusterManaged))
 	if err != nil {
 		return nil, fmt.Errorf("failed to select clusters needing an accepted state: %w", err)
 	}
-	out := make(map[string]string, len(rows))
-	for _, row := range rows {
-		cluster := row.(*models.OmCluster) //nolint:forcetypeassert
-		out[cluster.ID] = cluster.CreatedBy
+	out := make([]*models.OmCluster, len(rows))
+	for i, row := range rows {
+		out[i] = row.(*models.OmCluster) //nolint:forcetypeassert
 	}
 	return out, nil
 }

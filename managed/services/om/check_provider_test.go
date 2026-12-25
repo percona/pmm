@@ -68,6 +68,23 @@ func TestCheckInputsAggregatesAndPasses(t *testing.T) {
 	assert.False(t, runBlockingRules(set, CheckContext{Facts: facts, SubjectFacts: subjectFacts}).Blocked)
 }
 
+func TestCheckInputsDropsFactsFromBeforeTheRescanRequest(t *testing.T) {
+	now := time.Now()
+	reader := &fakeFactReader{
+		facts: map[string]map[string]any{"node-a": nodeFacts(), "node-b": nodeFacts()},
+		at:    map[string]time.Time{"node-a": now, "node-b": now.Add(-2 * time.Minute)},
+	}
+	provider := &factCheckProvider{reader: reader, now: func() time.Time { return now }}
+	op := installOp(t, "node-a", "node-b")
+	op.RescanRequestedAt = new(now.Add(-time.Minute))
+
+	_, facts, _, subjectFacts, err := provider.CheckInputs(t.Context(), op, InstallKind())
+	require.NoError(t, err)
+	assert.NotEmpty(t, subjectFacts["node-a"])
+	assert.Empty(t, subjectFacts["node-b"], "a reading from before the request is missing")
+	assert.Empty(t, facts, "a fact one node lacks is missing for the operation")
+}
+
 func TestCheckInputsBuildsCheckSetWithTheOperation(t *testing.T) {
 	reader := &fakeFactReader{
 		facts: map[string]map[string]any{"node-a": nodeFacts()},

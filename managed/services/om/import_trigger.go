@@ -124,6 +124,8 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 			Principal:      []byte(`{"actor":"operator"}`),
 			Params:         initial,
 			ErrorFields:    []byte("{}"),
+			// The check facts are kept by host, so those of an earlier import may describe another mongod.
+			RescanRequestedAt: new(time.Now()),
 		}
 		insertErr := tx.Insert(op)
 		if insertErr != nil {

@@ -110,6 +110,37 @@ func TestRequestScanPostsOperationRequest(t *testing.T) {
 	assert.NotNil(t, gotBody.Subjects, "subjects must be a list on the wire, never null: SEP rejects null with a 422")
 }
 
+func TestRequestScanAsksAgainOnceTheRunEnded(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status string
+		keys   int
+	}{
+		"running": {scanRunRunning, 1},
+		"success": {"success", 2},
+		"failed":  {"failed", 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := lockTestDB(t)
+			op := insertClusterlessOperation(t, db)
+			var keys []string
+			requester := scanRequesterFor(t, db, func(w http.ResponseWriter, r *http.Request) {
+				var body scanRequest
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+				keys = append(keys, body.IdempotencyKey)
+				w.WriteHeader(http.StatusAccepted)
+				assert.NoError(t, json.NewEncoder(w).Encode(scanRun{Status: tc.status}))
+			})
+
+			require.NoError(t, requester.RequestScan(op.ID, scanProfileImportCheck, op.ID+":3"))
+			require.Len(t, keys, tc.keys)
+			assert.Equal(t, op.ID+":3", keys[0])
+			if tc.keys == 2 {
+				assert.Regexp(t, "^"+op.ID+`:3/\d+$`, keys[1], "an ended run does not rerun, so the key is a new one")
+			}
+		})
+	}
+}
+
 func TestRequestScanPostsInstallNodeSubjects(t *testing.T) {
 	db := lockTestDB(t)
 	params, err := json.Marshal(installParams{

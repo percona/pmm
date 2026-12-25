@@ -61,6 +61,10 @@ func (p *factCheckProvider) CheckInputs(
 		if err != nil {
 			return CheckSet{}, nil, nil, nil, err
 		}
+		// A reading from before the operation's rescan request counts as missing, so nothing is planned on it.
+		if op.RescanRequestedAt != nil && collectedAt.Before(*op.RescanRequestedAt) {
+			facts = nil
+		}
 		perSubject = append(perSubject, facts)
 		subjectAges = append(subjectAges, now.Sub(collectedAt))
 		subjectFacts[subject.Key] = facts

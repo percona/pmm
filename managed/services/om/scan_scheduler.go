@@ -130,8 +130,9 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 		}
 	}
 	s.pruneReservations(clusterIDs)
-	s.reconcileAcceptedStates(ctx)
+	// The accepted state is written once and leaves arbiters out, so the roles are corrected before it.
 	s.reconcileMemberArbiters(ctx)
+	s.reconcileAcceptedStates(ctx)
 }
 
 // pbmReaderFor picks a member to read a cluster's backup state through, or "" when no read is due or no
@@ -259,7 +260,7 @@ func (s *ScanScheduler) reconcileClusterArbiters(ctx context.Context, clusterID 
 		if obsErr != nil || len(facts) == 0 {
 			continue
 		}
-		arbiter, ok := facts["database.is_arbiter"].(bool)
+		arbiter, ok := reportedArbiter(facts)
 		if !ok || arbiter == member.IsArbiter {
 			continue
 		}
@@ -268,6 +269,13 @@ func (s *ScanScheduler) reconcileClusterArbiters(ctx context.Context, clusterID 
 			s.l.WithField("member_id", member.ID).WithError(execErr).Warn("failed to record a member's arbiter role")
 		}
 	}
+}
+
+// reportedArbiter returns the arbiter role a member's managed-scan facts report, and whether they report one.
+func reportedArbiter(facts map[string]any) (bool, bool) {
+	arbiter, ok := facts["database.is_arbiter"].(bool)
+	// Only an arbiter reports the role, so a member that names its replica set without it holds data.
+	return arbiter, ok || factString(facts, "database.set_name") != ""
 }
 
 // managedClusterIDs returns the ids of the live managed clusters a managed scan runs for.
