@@ -375,9 +375,7 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	if risks != nil {
-		notices = append(notices, risks.findings()...)
-	}
+	notices = append(notices, risks.findings()...)
 	resp := &omv1.GetRestoreResponse{
 		OperationId: restore.OperationID, ClusterId: restore.ClusterID, BackupId: restore.BackupID, BackupName: restore.BackupName,
 		State: restoreStates[restore.State], PbmName: restore.PbmName, PbmStatus: progress.Status, ConfirmPhrase: op.ConfirmPhrase,

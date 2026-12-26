@@ -469,23 +469,24 @@ func (e *pbmStepExecutor) restoredContents(params pbmParams, reading *restoreRea
 	if err != nil {
 		return nil, err
 	}
-	if contents.Namespaces == nil {
-		text := "PMM has no record of what the backup holds"
-		if reading.Backup != nil && reading.Backup.Contents != nil {
-			reading.add(false, restoreFindingNoManifest, text+"; only the names PBM lists were compared, not options and indexes")
-			return reading.Backup.Contents, nil
-		}
-		reading.add(false, restoreFindingNoManifest, text+", so it cannot tell what a restore brings back")
-		return nil, nil //nolint:nilnil
-	}
 	risks, err := risksOf(manifest)
 	if err != nil {
 		return nil, err
 	}
-	reading.Findings = append(reading.Findings, risks.findings()...)
-	for _, code := range contents.ChangesAfter {
-		reading.add(false, code, restoreChangesAfterTexts[code])
+	const noManifest = "PMM has no record of what the backup holds"
+	switch {
+	case contents.Namespaces != nil:
+		for _, code := range contents.ChangesAfter {
+			reading.add(false, code, restoreChangesAfterTexts[code])
+		}
+	case reading.Backup != nil && reading.Backup.Contents != nil:
+		reading.add(false, restoreFindingNoManifest, noManifest+"; only the names PBM lists were compared, not options and indexes")
+		contents = reading.Backup.Contents
+	default:
+		reading.add(false, restoreFindingNoManifest, noManifest+", so it cannot tell what a restore brings back")
+		contents = nil
 	}
+	reading.Findings = append(reading.Findings, risks.findings()...)
 	return contents, nil
 }
 

@@ -6947,12 +6947,14 @@ func (x *GetBackupRisksRequest) GetBackupId() string {
 // GetBackupRisksResponse names the collections that make a backup doubtful.
 type GetBackupRisksResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Whether PMM knows both lists; an empty list means none only when it does.
-	Known bool `protobuf:"varint,1,opt,name=known,proto3" json:"known,omitempty"`
+	// Whether PMM knows namespaces_at_risk; only then does an empty list mean none.
+	NamespacesAtRiskKnown bool `protobuf:"varint,1,opt,name=namespaces_at_risk_known,json=namespacesAtRiskKnown,proto3" json:"namespaces_at_risk_known,omitempty"`
 	// The collections of which the backup may lack data.
 	NamespacesAtRisk []string `protobuf:"bytes,2,rep,name=namespaces_at_risk,json=namespacesAtRisk,proto3" json:"namespaces_at_risk,omitempty"`
+	// Whether PMM knows restore_may_stop; only then does an empty list mean none.
+	RestoreMayStopKnown bool `protobuf:"varint,3,opt,name=restore_may_stop_known,json=restoreMayStopKnown,proto3" json:"restore_may_stop_known,omitempty"`
 	// The collections that can stop a restore after the current data is deleted.
-	RestoreMayStop []string `protobuf:"bytes,3,rep,name=restore_may_stop,json=restoreMayStop,proto3" json:"restore_may_stop,omitempty"`
+	RestoreMayStop []string `protobuf:"bytes,4,rep,name=restore_may_stop,json=restoreMayStop,proto3" json:"restore_may_stop,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -6987,9 +6989,9 @@ func (*GetBackupRisksResponse) Descriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{81}
 }
 
-func (x *GetBackupRisksResponse) GetKnown() bool {
+func (x *GetBackupRisksResponse) GetNamespacesAtRiskKnown() bool {
 	if x != nil {
-		return x.Known
+		return x.NamespacesAtRiskKnown
 	}
 	return false
 }
@@ -6999,6 +7001,13 @@ func (x *GetBackupRisksResponse) GetNamespacesAtRisk() []string {
 		return x.NamespacesAtRisk
 	}
 	return nil
+}
+
+func (x *GetBackupRisksResponse) GetRestoreMayStopKnown() bool {
+	if x != nil {
+		return x.RestoreMayStopKnown
+	}
+	return false
 }
 
 func (x *GetBackupRisksResponse) GetRestoreMayStop() []string {
@@ -13637,11 +13646,12 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\f_finished_atB\r\n" +
 	"\v_updated_at\"=\n" +
 	"\x15GetBackupRisksRequest\x12$\n" +
-	"\tbackup_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\bbackupId\"\x86\x01\n" +
-	"\x16GetBackupRisksResponse\x12\x14\n" +
-	"\x05known\x18\x01 \x01(\bR\x05known\x12,\n" +
-	"\x12namespaces_at_risk\x18\x02 \x03(\tR\x10namespacesAtRisk\x12(\n" +
-	"\x10restore_may_stop\x18\x03 \x03(\tR\x0erestoreMayStop\"D\n" +
+	"\tbackup_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\bbackupId\"\xde\x01\n" +
+	"\x16GetBackupRisksResponse\x127\n" +
+	"\x18namespaces_at_risk_known\x18\x01 \x01(\bR\x15namespacesAtRiskKnown\x12,\n" +
+	"\x12namespaces_at_risk\x18\x02 \x03(\tR\x10namespacesAtRisk\x123\n" +
+	"\x16restore_may_stop_known\x18\x03 \x01(\bR\x13restoreMayStopKnown\x12(\n" +
+	"\x10restore_may_stop\x18\x04 \x03(\tR\x0erestoreMayStop\"D\n" +
 	"\x16GetRestoreCheckRequest\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"T\n" +
 	"\x0eRestoreFinding\x12\x12\n" +

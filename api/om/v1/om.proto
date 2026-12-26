@@ -1374,12 +1374,14 @@ message GetBackupRisksRequest {
 
 // GetBackupRisksResponse names the collections that make a backup doubtful.
 message GetBackupRisksResponse {
-  // Whether PMM knows both lists; an empty list means none only when it does.
-  bool known = 1;
+  // Whether PMM knows namespaces_at_risk; only then does an empty list mean none.
+  bool namespaces_at_risk_known = 1;
   // The collections of which the backup may lack data.
   repeated string namespaces_at_risk = 2;
+  // Whether PMM knows restore_may_stop; only then does an empty list mean none.
+  bool restore_may_stop_known = 3;
   // The collections that can stop a restore after the current data is deleted.
-  repeated string restore_may_stop = 3;
+  repeated string restore_may_stop = 4;
 }
 
 // GetRestoreCheckRequest asks for the report of a restore check.

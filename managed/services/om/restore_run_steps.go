@@ -1302,13 +1302,7 @@ func (r *restoreRun) tryLogins(ctx context.Context) (StepResultKind, error) {
 	case !r.answered(*user, found):
 		return r.askAgain(pbmReasonClusterUnreadable)
 	case *found.LoggedIn:
-		// Only one of the passwords PMM has for a user is the right one.
-		for _, other := range users {
-			if other.name == user.name {
-				r.forgetLogin(other)
-			}
-		}
-		r.p.LoggedIn = append(r.p.LoggedIn, user.ids...)
+		r.keepLogin(users, *user)
 	case !r.p.Inherited:
 		r.forgetLogin(*user)
 	}
@@ -1319,24 +1313,25 @@ func (r *restoreRun) tryLogins(ctx context.Context) (StepResultKind, error) {
 // restoreUsers creates or changes on the primary one user after the other who cannot log in, and leaves the monitoring users
 // alone who could not before the restore either.
 func (r *restoreRun) restoreUsers(ctx context.Context) (StepResultKind, error) {
-	users, leftOut, err := r.restoredUsers(r.params)
+	users, elsewhere, err := r.restoredUsers(r.params)
 	if err != nil {
 		return "", err
 	}
 	var brought []string
+	var rejected []restoredUser
 	users = slices.DeleteFunc(users, func(user restoredUser) bool {
 		if r.bringsBack(user) && !slices.Contains(brought, user.name) {
 			brought = append(brought, user.name)
 			return false
 		}
-		leftOut = append(leftOut, user)
+		rejected = append(rejected, user)
 		return true
 	})
+	// A user that came back with another password is not left out, but its namesake in another database is.
+	rejected = slices.DeleteFunc(rejected, func(user restoredUser) bool { return slices.Contains(brought, user.name) })
 	r.p.LeftOut = nil
-	for _, user := range leftOut {
-		if !slices.Contains(brought, user.name) {
-			r.p.LeftOut = append(r.p.LeftOut, user.ids[0])
-		}
+	for _, user := range slices.Concat(elsewhere, rejected) {
+		r.p.LeftOut = append(r.p.LeftOut, user.ids[0])
 	}
 	user := r.currentUser(users)
 	if user == nil {
@@ -1371,6 +1366,21 @@ func (r *restoreRun) restoreUsers(ctx context.Context) (StepResultKind, error) {
 // bringsBack reports whether a restore brings a user back: PMM's own, and one that could log in before.
 func (r *restoreRun) bringsBack(user restoredUser) bool {
 	return !user.monitors() || slices.ContainsFunc(user.ids, func(id string) bool { return slices.Contains(r.p.LoggedIn, id) })
+}
+
+// keepLogin records that a user could log in, with the only one of its passwords that is right.
+func (r *restoreRun) keepLogin(users []restoredUser, user restoredUser) {
+	for _, other := range users {
+		if other.name != user.name {
+			continue
+		}
+		// After a restore that dropped data the backup's password works, not the one from before it.
+		if r.p.Inherited && other.password != user.password && r.bringsBack(other) {
+			return
+		}
+		r.forgetLogin(other)
+	}
+	r.p.LoggedIn = append(r.p.LoggedIn, user.ids...)
 }
 
 // forgetLogin takes a user off those that could log in.
@@ -1509,7 +1519,11 @@ func (r *restoreRun) verify(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", err
 	}
-	if risks != nil && risks.AtRisk != nil && len(*risks.AtRisk) > 0 {
+	switch {
+	case risks.AtRisk == nil:
+		r.p.warn(restoreFindingRenamesUnknown, "PMM could not tell whether collections were renamed while the backup ran, so it could not "+
+			"confirm that their data is complete")
+	case len(*risks.AtRisk) > 0:
 		r.p.warn(restoreWarningUnconfirmed, fmt.Sprintf("the data of %s could not be confirmed, as collections were renamed while the "+
 			"backup ran; check that it is complete", pbmNamedHosts(*risks.AtRisk)))
 	}
@@ -1543,6 +1557,7 @@ const (
 // restoreVerifyWarnings are the warnings a repeated comparison replaces.
 var restoreVerifyWarnings = []string{
 	restoreWarningClients, restoreWarningAccounts, restoreWarningUncertain, restoreWarningIncomplete, restoreWarningUnconfirmed,
+	restoreFindingRenamesUnknown,
 }
 
 // leaveOutOwn takes the users and roles that PMM itself keeps there out of both sides.

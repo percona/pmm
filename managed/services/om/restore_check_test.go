@@ -1056,7 +1056,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		reading := restoreReading{}
 		reading.add(true, restoreFindingNoPrimary, "no primary")
 		report := compare(t, run, reading)
-		assert.Equal(t, []string{"!no_primary", "storage_unchecked", "no_manifest"}, codesOf(report))
+		assert.Equal(t, []string{"!no_primary", "storage_unchecked", "no_manifest", "renames_unknown", "restore_may_stop_unknown"}, codesOf(report))
 		assert.Nil(t, report.Comparison)
 		assert.False(t, report.Restorable)
 	})
@@ -1108,10 +1108,16 @@ func TestRestoreCompareStep(t *testing.T) {
 				"choose another backup",
 		},
 		"renames that are not known": {
-			change: func(manifest *models.OmBackupManifest) { manifest.NamespacesAtRisk, manifest.RestoreMayStop = nil, nil },
+			change: func(manifest *models.OmBackupManifest) { manifest.NamespacesAtRisk = nil },
 			code:   "renames_unknown",
-			text: "PMM could not tell whether collections were renamed or dropped while the backup ran; if they were, the backup may lack data " +
-				"of them, or the restore can fail after the current data is deleted",
+			text: "PMM could not tell whether collections were renamed while the backup ran; if they were, the backup may lack data " +
+				"of them",
+		},
+		"what can stop the restore is not known": {
+			change: func(manifest *models.OmBackupManifest) { manifest.RestoreMayStop = nil },
+			code:   "restore_may_stop_unknown",
+			text: "PMM could not tell whether a collection that was renamed or dropped while the backup ran can stop the restore; if one can, " +
+				"the restore fails after the current data is deleted",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1250,7 +1256,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		report := compare(t, run, read(t))
-		assert.Equal(t, []string{"no_manifest"}, codesOf(report))
+		assert.Equal(t, []string{"no_manifest", "renames_unknown", "restore_may_stop_unknown"}, codesOf(report))
 		assert.Equal(t, "PMM has no record of what the backup holds, so it cannot tell what a restore brings back", report.Findings[0].Text)
 		assert.Len(t, report.Comparison.DatabasesDropped, 2)
 		assert.Equal(t, "backup_contents_unknown", report.Comparison.NotCompared[0].Code)
@@ -1327,7 +1333,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		reading := restoreReading{Inventory: testInventory(t)}
 		reading.addDescribed(described, testBackupName)
 		report := compare(t, run, reading)
-		assert.Equal(t, []string{"no_manifest", "truncated"}, codesOf(report))
+		assert.Equal(t, []string{"no_manifest", "renames_unknown", "restore_may_stop_unknown", "truncated"}, codesOf(report))
 		assert.Equal(t, "shop.gone", report.Comparison.NamespacesMissing.Items[0].Name)
 		assert.Equal(t, int32(3), report.Comparison.NamespacesExtra.Total)
 	})
@@ -1348,7 +1354,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		run.applyTestStorage(t)
 		_, err := run.db.Exec("DELETE FROM om_backups")
 		require.NoError(t, err)
-		assert.Equal(t, []string{"no_manifest"}, codesOf(compare(t, run, read(t))))
+		assert.Equal(t, []string{"no_manifest", "renames_unknown", "restore_may_stop_unknown"}, codesOf(compare(t, run, read(t))))
 	})
 
 	differs := "PBM on the cluster uses another storage than PMM applied, so a restore could read another backup; apply the backup settings " +

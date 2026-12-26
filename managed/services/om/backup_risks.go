@@ -34,6 +34,7 @@ const (
 	restoreFindingAtRisk         = backupWarningAtRisk
 	restoreFindingMayStop        = backupWarningMayStop
 	restoreFindingRenamesUnknown = "renames_unknown"
+	restoreFindingMayStopUnknown = "restore_may_stop_unknown"
 )
 
 // backupRisks are the namespaces that make a backup doubtful, each list nil when it is not known.
@@ -44,22 +45,22 @@ type backupRisks struct {
 	MayStop *[]string
 }
 
-// findBackupRisks returns what the manifest of a backup says of its risks, or nil when there is no manifest.
-func findBackupRisks(q *reform.Querier, backupID string) (*backupRisks, error) {
+// findBackupRisks returns what the manifest of a backup says of its risks; without a manifest they are not known.
+func findBackupRisks(q *reform.Querier, backupID string) (backupRisks, error) {
 	manifest := &models.OmBackupManifest{}
 	err := q.FindByPrimaryKeyTo(manifest, backupID)
 	if errors.Is(err, reform.ErrNoRows) {
-		return nil, nil //nolint:nilnil
+		return backupRisks{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the manifest of backup %s: %w", backupID, err)
+		return backupRisks{}, fmt.Errorf("failed to read the manifest of backup %s: %w", backupID, err)
 	}
 	return risksOf(manifest)
 }
 
 // risksOf decodes the risks a manifest names.
-func risksOf(manifest *models.OmBackupManifest) (*backupRisks, error) {
-	risks := &backupRisks{}
+func risksOf(manifest *models.OmBackupManifest) (backupRisks, error) {
+	var risks backupRisks
 	for _, list := range []struct {
 		encoded []byte
 		into    **[]string
@@ -69,7 +70,7 @@ func risksOf(manifest *models.OmBackupManifest) (*backupRisks, error) {
 		}
 		err := json.Unmarshal(list.encoded, list.into)
 		if err != nil {
-			return nil, fmt.Errorf("failed to decode the risks of backup %s: %w", manifest.BackupID, err)
+			return backupRisks{}, fmt.Errorf("failed to decode the risks of backup %s: %w", manifest.BackupID, err)
 		}
 	}
 	return risks, nil
@@ -78,11 +79,8 @@ func risksOf(manifest *models.OmBackupManifest) (*backupRisks, error) {
 // recordedRisks returns the risks a manifest step read, and for a list it could not tell the one an earlier read did.
 func recordedRisks(tx *reform.TX, backupID string, found *pbmHostStepResult) (backupRisks, error) {
 	risks := backupRisks{AtRisk: found.NamespacesAtRisk, MayStop: found.RestoreMayStop}
-	if risks.known() {
-		return risks, nil
-	}
 	earlier, err := findBackupRisks(tx.Querier, backupID)
-	if err != nil || earlier == nil {
+	if err != nil {
 		return risks, err
 	}
 	if risks.AtRisk == nil {
@@ -94,26 +92,24 @@ func recordedRisks(tx *reform.TX, backupID string, found *pbmHostStepResult) (ba
 	return risks, nil
 }
 
-// known reports whether both lists are known.
-func (r backupRisks) known() bool {
-	return r.AtRisk != nil && r.MayStop != nil
-}
-
 // findings returns what to know of the risks before a restore; they name namespaces, so they are for admins only.
 func (r backupRisks) findings() []restoreFinding {
 	var findings []restoreFinding
-	if r.AtRisk != nil && len(*r.AtRisk) > 0 {
+	switch {
+	case r.AtRisk == nil:
+		findings = append(findings, restoreFinding{Code: restoreFindingRenamesUnknown, Text: "PMM could not tell whether collections were " +
+			"renamed while the backup ran; if they were, the backup may lack data of them"})
+	case len(*r.AtRisk) > 0:
 		findings = append(findings, restoreFinding{Code: restoreFindingAtRisk, Text: fmt.Sprintf("collections were renamed while the backup "+
 			"ran, so it may lack data of %s; prefer another backup, or take a new one", pbmNamedHosts(*r.AtRisk))})
 	}
-	if r.MayStop != nil && len(*r.MayStop) > 0 {
+	switch {
+	case r.MayStop == nil:
+		findings = append(findings, restoreFinding{Code: restoreFindingMayStopUnknown, Text: "PMM could not tell whether a collection that was " +
+			"renamed or dropped while the backup ran can stop the restore; if one can, the restore fails after the current data is deleted"})
+	case len(*r.MayStop) > 0:
 		findings = append(findings, restoreFinding{Code: restoreFindingMayStop, Text: fmt.Sprintf("collections were renamed or dropped while "+
 			"the backup ran (%s), so the restore can fail after the current data is deleted; choose another backup", pbmNamedHosts(*r.MayStop))})
-	}
-	if !r.known() {
-		findings = append(findings, restoreFinding{Code: restoreFindingRenamesUnknown, Text: "PMM could not tell whether collections were " +
-			"renamed or dropped while the backup ran; if they were, the backup may lack data of them, or the restore can fail after the current " +
-			"data is deleted"})
 	}
 	return findings
 }
@@ -129,11 +125,7 @@ func (s *Service) GetBackupRisks(ctx context.Context, req *omv1.GetBackupRisksRe
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	resp := &omv1.GetBackupRisksResponse{}
-	if risks == nil {
-		return resp, nil
-	}
-	resp.Known = risks.known()
+	resp := &omv1.GetBackupRisksResponse{NamespacesAtRiskKnown: risks.AtRisk != nil, RestoreMayStopKnown: risks.MayStop != nil}
 	if risks.AtRisk != nil {
 		resp.NamespacesAtRisk = *risks.AtRisk
 	}

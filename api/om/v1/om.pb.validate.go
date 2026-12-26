@@ -11215,7 +11215,9 @@ func (m *GetBackupRisksResponse) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for Known
+	// no validation rules for NamespacesAtRiskKnown
+
+	// no validation rules for RestoreMayStopKnown
 
 	if len(errors) > 0 {
 		return GetBackupRisksResponseMultiError(errors)

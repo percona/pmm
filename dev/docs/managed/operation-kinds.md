@@ -561,7 +561,7 @@ else is a finding with a code, a text and whether it blocks a restore:
 | | Codes |
 |-|-------|
 | Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `reading_incomplete` |
-| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `restores_nothing_newer` |
+| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `restores_nothing_newer` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
   does not. Another major version only warns, unless PMM does not know whether both sides are at the
@@ -617,9 +617,9 @@ need no lists.
 
 Of a collection that is renamed while a backup runs, the backup may lack data. The host step names such collections in
 `namespaces_at_risk`, and in `restore_may_stop` the renamed or dropped ones that can make a restore fail after the current data is
-deleted. The manifest keeps both, and null, as in older manifests, means not known. A later read that cannot tell keeps what an
-earlier one found. The check and the notices of `GetRestore` name them and refuse nothing; a manifest that does not know them
-gives `renames_unknown`. Viewers see only the backup's warning codes; `GetBackupRisks` gives the names to admins.
+deleted. The manifest keeps both, each for itself, and null, as in older manifests, means not known. A later read that cannot tell keeps what an
+earlier one found. The check and the notices of `GetRestore` name them and refuse nothing; a list that is not known
+gives `renames_unknown` or `restore_may_stop_unknown`, and a backup without a manifest gives both. Neither is a warning of the backup. Viewers see only the backup's warning codes; `GetBackupRisks` gives the names to admins.
 
 A restore keeps the collections of the `admin` database that the backup lacks (`namespaces_kept`),
 so they do not count for the result. An index key whose field order the host step cannot tell
@@ -703,7 +703,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   others are named in the warning `monitoring_user_left_out`. Only an answer of the primary counts, and one for the very user
   that was asked for; a login that could not be tried says nothing and is tried again. The restore's row keeps the ids of the
   agents, whose users `GetRestore` names. While the cluster is only partly restored, a new restore takes over who could log in
-  before the one that left it so. When PMM has more than one password for a user, it tries each and brings back the one that worked.
+  before the one that left it so. When PMM has more than one password for a user, it tries each and brings back the one that worked. One
+  taken over from an earlier restore wins over the backup's password, which that restore may have made work again.
   - The password written is the one PMM has then, so one changed in PMM while the restore ran becomes the user's.
   - A user that somebody removed from MongoDB on purpose, while the restore ran or after an earlier one that failed, comes back
     as long as PMM still monitors with it.
@@ -715,7 +716,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   nothing by itself. None of them explains a namespace that the backup holds and the cluster lacks: a restore brings back all of
   the backup, whatever changed later. `backup_not_read` explains everything, as the names are not the backup's then. When every
   difference is explained, the restore succeeds with the warning `comparison_uncertain`, which counts them. When the manifest has
-  names in `namespaces_at_risk`, the warning `data_not_confirmed` names them, however well the names of the cluster match.
+  names in `namespaces_at_risk`, the warning `data_not_confirmed` names them, however well the names of the cluster match; when
+  the list is not known, the warning is `renames_unknown`.
 - **`restore_guard_off`** turns monitoring on and lifts the block if it is PMM's.
 
 **Commands that wait.** PBM keeps the commands it was sent, and an agent takes one that is at most a minute older than its own

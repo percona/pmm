@@ -35257,8 +35257,8 @@
               "description": "GetBackupRisksResponse names the collections that make a backup doubtful.",
               "type": "object",
               "properties": {
-                "known": {
-                  "description": "Whether PMM knows both lists; an empty list means none only when it does.",
+                "namespaces_at_risk_known": {
+                  "description": "Whether PMM knows namespaces_at_risk; only then does an empty list mean none.",
                   "type": "boolean",
                   "x-order": 0
                 },
@@ -35270,13 +35270,18 @@
                   },
                   "x-order": 1
                 },
+                "restore_may_stop_known": {
+                  "description": "Whether PMM knows restore_may_stop; only then does an empty list mean none.",
+                  "type": "boolean",
+                  "x-order": 2
+                },
                 "restore_may_stop": {
                   "description": "The collections that can stop a restore after the current data is deleted.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   },
-                  "x-order": 2
+                  "x-order": 3
                 }
               }
             }

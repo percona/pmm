@@ -417,11 +417,14 @@ GetBackupRisksOKBody GetBackupRisksResponse names the collections that make a ba
 swagger:model GetBackupRisksOKBody
 */
 type GetBackupRisksOKBody struct {
-	// Whether PMM knows both lists; an empty list means none only when it does.
-	Known bool `json:"known,omitempty"`
+	// Whether PMM knows namespaces_at_risk; only then does an empty list mean none.
+	NamespacesAtRiskKnown bool `json:"namespaces_at_risk_known,omitempty"`
 
 	// The collections of which the backup may lack data.
 	NamespacesAtRisk []string `json:"namespaces_at_risk"`
+
+	// Whether PMM knows restore_may_stop; only then does an empty list mean none.
+	RestoreMayStopKnown bool `json:"restore_may_stop_known,omitempty"`
 
 	// The collections that can stop a restore after the current data is deleted.
 	RestoreMayStop []string `json:"restore_may_stop"`

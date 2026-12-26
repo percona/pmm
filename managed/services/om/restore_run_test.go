@@ -1392,6 +1392,18 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		}
 	})
 
+	t.Run("a user of another database is left out though its namesake came back", func(t *testing.T) {
+		r := newRestoreRun(t)
+		other, err := models.FindAgentByID(r.db.Querier, r.monitorWith(t, "pmm_monitor", "other-secret"))
+		require.NoError(t, err)
+		other.MongoDBOptions.AuthenticationDatabase = "shop"
+		require.NoError(t, models.UpdateAgent(r.db.Querier, other))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{automationUsername, "pmm_monitor"}, written(r))
+		assert.Equal(t, []string{other.AgentID}, r.progress(t).LeftOut)
+		assert.Equal(t, leftOut("pmm_monitor"), leftOutText(t, r))
+	})
+
 	t.Run("a login counts only from the primary", func(t *testing.T) {
 		r := newRestoreRun(t)
 		answers := 0
@@ -1476,6 +1488,71 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		require.NoError(t, r.db.QueryRow("SELECT string_agg(coalesce(result::text, ''), '') FROM om_operation_steps WHERE operation_id = $1",
 			r.op.ID).Scan(&results))
 		assert.NotContains(t, results, "shop.")
+	})
+
+	t.Run("renames that are not known are shown before it and it ends with a warning", func(t *testing.T) {
+		for name, statement := range map[string]string{
+			"a manifest without the lists": "UPDATE om_backup_manifests SET namespaces_at_risk = NULL, restore_may_stop = NULL",
+			"no manifest":                  "DELETE FROM om_backup_manifests",
+		} {
+			t.Run(name, func(t *testing.T) {
+				r := newRestoreRun(t)
+				_, err := r.db.Exec(statement)
+				require.NoError(t, err)
+				resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+				require.NoError(t, err)
+				require.Len(t, resp.Notices, 4)
+				assert.Equal(t, "renames_unknown", resp.Notices[2].Code)
+				assert.Equal(t, "restore_may_stop_unknown", resp.Notices[3].Code)
+				r.drive(t, models.OmOperationSucceeded)
+				warnings := r.progress(t).Warnings
+				require.Contains(t, warningCodes(warnings), "renames_unknown")
+				assert.Equal(t, "PMM could not tell whether collections were renamed while the backup ran, so it could not confirm that their data "+
+					"is complete", warnings[1].Text)
+			})
+		}
+	})
+
+	t.Run("only what can stop it is not known, which it does not warn of afterwards", func(t *testing.T) {
+		r := newRestoreRun(t)
+		_, err := r.db.Exec("UPDATE om_backup_manifests SET restore_may_stop = NULL")
+		require.NoError(t, err)
+		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+		require.NoError(t, err)
+		require.Len(t, resp.Notices, 3)
+		assert.Equal(t, "restore_may_stop_unknown", resp.Notices[2].Code)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
+	})
+
+	t.Run("risks that cannot be read are an error", func(t *testing.T) {
+		r := newRestoreRun(t)
+		backupID := pbmParamsOf(r.op).Check.BackupID
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		_, err := findBackupRisks(r.db.WithContext(ctx), backupID)
+		require.EqualError(t, err, "failed to read the manifest of backup "+backupID+": context canceled")
+		_, err = r.db.Exec(`UPDATE om_backup_manifests SET restore_may_stop = '{}'`)
+		require.NoError(t, err)
+		_, err = r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+		assertStatus(t, err, codes.Internal, "failed to decode the risks of backup "+backupID+
+			": json: cannot unmarshal object into Go value of type []string")
+	})
+
+	t.Run("a resume keeps the warning of names at risk", func(t *testing.T) {
+		r := newRestoreRun(t)
+		_, err := r.db.Exec(`UPDATE om_backup_manifests SET namespaces_at_risk = '["shop.a"]'`)
+		require.NoError(t, err)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		whole := r.sim.inventory
+		r.sim.inventory = testInventory(t)
+		r.sim.inventory.Namespaces = r.sim.inventory.Namespaces[1:]
+		r.sim.inventory.NamespaceCount--
+		r.drive(t, models.OmOperationFailed)
+		r.sim.inventory = whole
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{restoreWarningAccounts, restoreWarningUnconfirmed}, warningCodes(r.progress(t).Warnings))
 	})
 
 	t.Run("a missing namespace fails it even when its data was at risk", func(t *testing.T) {
@@ -1886,6 +1963,42 @@ func TestRestoreAgain(t *testing.T) {
 		r.another(t)
 		r.drive(t, models.OmOperationSucceeded)
 		assert.False(t, r.progress(t).Inherited, "one that succeeded leaves nothing to take over")
+	})
+
+	t.Run("warns of names at risk as well", func(t *testing.T) {
+		r, _ := failedOnce(t)
+		_, err := r.db.Exec(`UPDATE om_backup_manifests SET namespaces_at_risk = '["shop.a"]'`)
+		require.NoError(t, err)
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Contains(t, warningCodes(r.progress(t).Warnings), restoreWarningUnconfirmed)
+	})
+
+	t.Run("brings back the password from before the first, not the backup's", func(t *testing.T) {
+		r := newRestoreRun(t)
+		current := r.monitorWith(t, "pmm_monitor", "current-secret")
+		right := "current-secret"
+		r.sim.answer[pbmHostStepUserLogin] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			return simLogin(req, *req.Secret == right, true)
+		}
+		script := r.sim.script
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreError, DataDropped: true}}
+		r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, []string{current}, r.progress(t).LoggedIn)
+		// The first restore brought back the password of the backup.
+		right = "monitor-secret"
+		r.sim.script, r.sim.name = script, ""
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.True(t, r.progress(t).Inherited)
+		assert.Equal(t, []string{current}, r.progress(t).LoggedIn)
+		var secrets []string
+		for _, req := range r.sim.requests {
+			if req.StepKind == pbmHostStepUsersUpsert && req.Params.Username == "pmm_monitor" {
+				secrets = append(secrets, *req.Secret)
+			}
+		}
+		assert.Equal(t, []string{"current-secret"}, secrets)
 	})
 
 	t.Run("does not count a login from before one whose cluster was repaired since", func(t *testing.T) {

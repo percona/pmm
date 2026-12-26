@@ -1377,10 +1377,17 @@ func TestBackupManifestStep(t *testing.T) {
 		_, err := (&Service{db: run.db}).GetBackupRisks(t.Context(), &omv1.GetBackupRisksRequest{BackupId: "none"})
 		assertStatus(t, err, codes.NotFound, "backup none was not found")
 
+		none, err := (&Service{db: run.db}).GetBackupRisks(t.Context(), &omv1.GetBackupRisksRequest{BackupId: backup.ID})
+		require.NoError(t, err)
+		assert.False(t, none.NamespacesAtRiskKnown || none.RestoreMayStopKnown, "a backup without a manifest is not known either")
+
 		resp := record("", []string{"start_adopted"})
-		assert.False(t, resp.Known, "a manifest without the lists tells nothing")
+		assert.False(t, resp.NamespacesAtRiskKnown || resp.RestoreMayStopKnown, "a manifest without the lists tells nothing")
+		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":null`, []string{"start_adopted"})
+		assert.True(t, resp.NamespacesAtRiskKnown)
+		assert.False(t, resp.RestoreMayStopKnown, "each list is known for itself")
 		resp = record(`,"namespaces_at_risk":["shop.a"],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "namespaces_at_risk", "restore_may_stop"})
-		assert.True(t, resp.Known)
+		assert.True(t, resp.NamespacesAtRiskKnown && resp.RestoreMayStopKnown)
 		assert.Equal(t, []string{"shop.a"}, resp.NamespacesAtRisk)
 		assert.Equal(t, []string{"shop.b"}, resp.RestoreMayStop)
 		resp = record(`,"namespaces_at_risk":null,"restore_may_stop":null`, []string{"start_adopted", "namespaces_at_risk", "restore_may_stop"})
@@ -1389,7 +1396,7 @@ func TestBackupManifestStep(t *testing.T) {
 		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "restore_may_stop"})
 		assert.Empty(t, resp.NamespacesAtRisk)
 		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":[]`, []string{"start_adopted"})
-		assert.True(t, resp.Known)
+		assert.True(t, resp.NamespacesAtRiskKnown && resp.RestoreMayStopKnown)
 		assert.Empty(t, resp.NamespacesAtRisk)
 	})
 
