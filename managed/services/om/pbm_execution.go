@@ -62,6 +62,7 @@ const (
 	pbmHostStepRestoreWithdraw = "pbm_restore_withdraw"
 	pbmHostStepAgentRestart    = "pbm_agent_restart"
 	pbmHostStepUsersUpsert     = "users_upsert"
+	pbmHostStepUserLogin       = "user_login"
 )
 
 // pbmAnyMemberSteps are the host steps any member with a connected pmm-agent can run.
@@ -167,7 +168,7 @@ type extensionsPbmHostStepParams struct {
 	SettledCommands []string `json:"settled_commands,omitempty"`
 	// SendBefore is the time from which on a restore's start sends nothing, by the clock of the host it runs on.
 	SendBefore int64 `json:"send_before,omitempty"`
-	// Username is the user a users_upsert step writes, whose password is the request's secret.
+	// Username is the user a users_upsert step writes or a user_login step tries, whose password is the request's secret.
 	Username  string               `json:"username,omitempty"`
 	Roles     []extensionsRoleSpec `json:"roles,omitempty"`
 	RolesMode string               `json:"roles_mode,omitempty"`
@@ -218,6 +219,9 @@ type pbmHostStepResult struct {
 	// RestoreState is what a restore_state step read, and AgentProcess what an agent step found or started.
 	RestoreState *restoreState `json:"-"`
 	AgentProcess *agentProcess `json:"-"`
+
+	// LoggedIn says whether MongoDB let the user of a user_login step in.
+	LoggedIn *bool `json:"logged_in,omitempty"`
 }
 
 // UnmarshalJSON decodes a result by the step kind it names.

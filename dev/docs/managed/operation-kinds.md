@@ -662,7 +662,7 @@ rules, as pure functions) and `restore_monitoring.go`.
 
 - **`restore_inventory`**, **`restore_preflight`**, **`restore_ready`** repeat the check on live readings. A finding that
   blocks, or a database that is not in the plan, ends the restore before it changes anything.
-- **`restore_guard_on`** blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The row
+- **`restore_guard_on`** tries the login of every monitoring user (`user_login`), then blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The row
   in `om_write_blocks` is committed before the block is switched on. A block that is on without a row is someone else's
   and stays; where MongoDB cannot block writes, the restore goes on with a warning.
 - **`restore_start`** sends the restore. The state `sending` is committed first, and one idempotency key covers the
@@ -678,7 +678,10 @@ rules, as pure functions) and `restore_monitoring.go`.
   readings in a row, the agent that held its lock is restarted, and only then is the restore `lost`. When that restart is not
   possible, the restore is `unfenced`: it may go on, and a resume tries again. `restore_incomplete` is raised
   as soon as the record says that data was dropped.
-- **`restore_users`** brings back PMM's automation user and the monitoring users, whose passwords went back to the backup's.
+- **`restore_users`** brings back PMM's automation user, whose password went back to the backup's. A monitoring user who can
+  still log in stays as it is, and one who no longer can is written again only when the login worked before the restore. The
+  others are named in the warning `monitoring_user_left_out`. A login that could not be tried says nothing and is tried again.
+  A new restore takes over from the failed one it replaces who could log in before that one dropped data.
 - **`restore_verify`** compares the cluster with the manifest, without PMM's own users. A difference fails the restore, unless
   the manifest may not be what the backup holds in just that kind. `structure_changes_after` and `_unknown` explain namespaces,
   options and indexes; `account_changes_after` and `_unknown` explain users and roles; `ddl_during_backup` and `ddl_unknown` explain

@@ -455,11 +455,16 @@ type restoreProgress struct {
 	// Failure is the reason to fail with once PMM's users are back.
 	Failure string `json:"failure,omitempty"`
 
-	User        int               `json:"user,omitempty"`
-	UserFails   int               `json:"user_fails,omitempty"`
-	FindPrimary bool              `json:"find_primary,omitempty"`
-	Clients     []inventoryClient `json:"clients,omitempty"`
-	Warnings    []restoreFinding  `json:"warnings,omitempty"`
+	User        int  `json:"user,omitempty"`
+	UserFails   int  `json:"user_fails,omitempty"`
+	FindPrimary bool `json:"find_primary,omitempty"`
+	// LoggedIn are the monitoring users who could log in before a restore, and Refused says that the current one cannot after it.
+	LoggedIn []string `json:"logged_in,omitempty"`
+	Refused  bool     `json:"refused,omitempty"`
+	// Inherited says that LoggedIn also names those who could before an earlier restore, which may have taken their login.
+	Inherited bool              `json:"inherited,omitempty"`
+	Clients   []inventoryClient `json:"clients,omitempty"`
+	Warnings  []restoreFinding  `json:"warnings,omitempty"`
 }
 
 // restoreProgressOf decodes what a restore's steps kept.

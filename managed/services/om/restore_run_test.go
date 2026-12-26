@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,6 +53,10 @@ type restoreSim struct {
 	behind time.Duration
 	// foreign is how many backup agents of other users run on each host.
 	foreign int
+	// keepsLogins says that users can log in after the restore as before, and written are those a step wrote.
+	keepsLogins bool
+	restored    bool
+	written     []string
 	// agentsSince is when the backup agents run since, by the hosts' clocks.
 	agentsSince int64
 
@@ -131,6 +136,7 @@ func (s *restoreSim) act(req extensionsPbmHostStepRequest) *extensionsPbmHostSte
 			return simEnds(hostStepObserveFailed, restoreReasonTooLate, nil)
 		}
 		s.send(req.Params.Name)
+		s.restored = true
 		result.Name = s.name
 	case pbmHostStepRestoreWithdraw:
 		s.state.Commands = slices.DeleteFunc(s.state.Commands, func(command restoreCommand) bool { return command.Name == req.Params.Name })
@@ -140,6 +146,10 @@ func (s *restoreSim) act(req extensionsPbmHostStepRequest) *extensionsPbmHostSte
 		}
 		result.AgentProcess = &agentProcess{Running: true, StartedAt: new(s.agentsSince), ReadAt: time.Now().Unix(), ForeignProcesses: s.foreign}
 	case pbmHostStepUsersUpsert:
+		s.written = append(s.written, req.Params.Username)
+	case pbmHostStepUserLogin:
+		// A restore takes every login until the user is written again.
+		result.LoggedIn = new(s.keepsLogins || !s.restored || slices.Contains(s.written, req.Params.Username))
 	default:
 		return simEnds(hostStepObserveFailed, "unknown_step", nil)
 	}
@@ -1118,6 +1128,60 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
 	})
 
+	written := func(r *restoreRunTest) []string {
+		var users []string
+		for _, req := range r.sim.requests {
+			if req.StepKind == pbmHostStepUsersUpsert {
+				users = append(users, req.Params.Username)
+			}
+		}
+		return users
+	}
+
+	t.Run("a monitoring user who can still log in is left as it is", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.keepsLogins = true
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{automationUsername}, written(r))
+		assert.Equal(t, 2, r.sim.count(pbmHostStepUserLogin), "once before the restore and once after it")
+		assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
+	})
+
+	t.Run("a monitoring user who could not log in before is not brought back", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepUserLogin] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			refused := &pbmHostStepResult{LoggedIn: new(false)}
+			refused.Kind = pbmHostStepUserLogin
+			return simEnds(hostStepObserveOk, "", refused)
+		}
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{automationUsername}, written(r))
+		assert.Contains(t, r.progress(t).Warnings, restoreFinding{Code: "monitoring_user_left_out", Text: "PMM did not bring back these monitoring " +
+			"users, who could not log in with the password PMM has before the restore or have none in the admin database: pmm_monitor; check " +
+			"that they can log in"})
+	})
+
+	t.Run("a login that cannot be tried says nothing, and changes nothing", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepUserLogin] = simFails(pbmReasonClusterUnreadable)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "cluster_unreadable", failed.GetFailureReason())
+		assert.Equal(t, "PMM could not reach the primary, so the restore was not started; nothing was changed. Resume to try again",
+			failed.GetErrorDetail())
+		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock))
+		delete(r.sim.answer, pbmHostStepUserLogin)
+		require.NoError(t, r.resume(t))
+		r.driveTo(t, restoreUsersStep, phaseUsers)
+		r.sim.answer[pbmHostStepUserLogin] = simFails(pbmReasonClusterUnreadable)
+		failed = r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "users_not_restored", failed.GetFailureReason())
+		assert.Equal(t, []string{automationUsername}, written(r))
+		delete(r.sim.answer, pbmHostStepUserLogin)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Contains(t, written(r), "pmm_monitor")
+	})
+
 	// restored makes the cluster lack a user the backup has once the restore is done.
 	restored := func(t *testing.T, change func(*models.OmBackupManifest)) *restoreRunTest {
 		t.Helper()
@@ -1433,6 +1497,36 @@ func TestRestoreAgain(t *testing.T) {
 		assert.True(t, operationFailedResolved(t, r.db, r.clusterID))
 	})
 
+	t.Run("brings back who could log in before the failed one", func(t *testing.T) {
+		r := newRestoreRun(t)
+		script := r.sim.script
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreError, DataDropped: true}}
+		r.sim.answer[pbmHostStepUsersUpsert] = simFails(restoreReasonUsersNotRestored)
+		r.drive(t, models.OmOperationFailed)
+		delete(r.sim.answer, pbmHostStepUsersUpsert)
+		r.sim.script, r.sim.name = script, ""
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{"pmm_monitor"}, r.progress(t).LoggedIn)
+		assert.Contains(t, r.sim.written, "pmm_monitor")
+	})
+
+	t.Run("does not count a login from before one that dropped nothing", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+		r.drive(t, models.OmOperationFailed)
+		delete(r.sim.answer, pbmHostStepRestoreStart)
+		r.sim.answer[pbmHostStepUserLogin] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			refused := &pbmHostStepResult{LoggedIn: new(false)}
+			refused.Kind = pbmHostStepUserLogin
+			return simEnds(hostStepObserveOk, "", refused)
+		}
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Empty(t, r.progress(t).LoggedIn)
+		assert.Equal(t, []string{automationUsername}, r.sim.written)
+	})
+
 	t.Run("the failed one stays as it is until the new one starts", func(t *testing.T) {
 		r, first := failedOnce(t)
 		old := statusOf(t, r, first)
@@ -1496,4 +1590,28 @@ func TestRestoreAgain(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, RestoreCheckKind().LockSet(op))
 	})
+}
+
+func TestStorableUser(t *testing.T) {
+	for name, tc := range map[string]struct {
+		user     restoredUser
+		storable bool
+	}{
+		"plain":                         {user: restoredUser{name: "pmm", password: "p"}, storable: true},
+		"the longest":                   {user: restoredUser{name: strings.Repeat("ż", 512), password: strings.Repeat("ż", 1024)}, storable: true},
+		"a name too long":               {user: restoredUser{name: strings.Repeat("n", 513), password: "p"}},
+		"a password too long":           {user: restoredUser{name: "pmm", password: strings.Repeat("p", 1025)}},
+		"no name":                       {user: restoredUser{password: "p"}},
+		"no password":                   {user: restoredUser{name: "pmm"}},
+		"a control character":           {user: restoredUser{name: "pmm", password: "p\x1f"}},
+		"a delete character":            {user: restoredUser{name: "pmm", password: "p\x7f"}},
+		"the first upper control":       {user: restoredUser{name: "pmm", password: "p\u0080"}},
+		"the last upper control":        {user: restoredUser{name: "pmm", password: "p\u009f"}},
+		"after the upper controls":      {user: restoredUser{name: "pmm", password: "p\u00a0"}, storable: true},
+		"a name with an upper control":  {user: restoredUser{name: "pmm\u0080", password: "p"}, storable: true},
+		"a name with a control":         {user: restoredUser{name: "pmm\n", password: "p"}},
+		"bytes that are not characters": {user: restoredUser{name: "pmm", password: "p\xff"}},
+	} {
+		t.Run(name, func(t *testing.T) { assert.Equal(t, tc.storable, storableUser(tc.user)) })
+	}
 }

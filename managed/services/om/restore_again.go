@@ -91,6 +91,10 @@ func restoreRunBeforeLocks(tx *reform.TX, op *models.OmOperation) error {
 		return err
 	}
 	for _, id := range replaced {
+		err = takeOverLogins(tx, id, op.ID)
+		if err != nil {
+			return err
+		}
 		_, err = tx.Exec("UPDATE om_operations SET status = $1, superseded_by = $2, version = version + 1 WHERE id = $3",
 			models.OmOperationAbandoned, op.ID, id)
 		if err != nil {
@@ -112,6 +116,37 @@ func restoreRunBeforeLocks(tx *reform.TX, op *models.OmOperation) error {
 		return fmt.Errorf("failed to take over the write block of cluster %s: %w", clusterID, err)
 	}
 	return takeOverMonitoring(tx, clusterID, op.ID)
+}
+
+// takeOverLogins passes on who could log in before a restore that began to drop data, as that one can have taken the logins that
+// the next one is to bring back.
+func takeOverLogins(tx *reform.TX, from, to string) error {
+	replaced, err := findRestore(tx.Querier, from)
+	if err != nil {
+		return err
+	}
+	before, err := restoreProgressOf(replaced)
+	if err != nil {
+		return err
+	}
+	if len(before.LoggedIn) == 0 || (!replaced.DataDropped && !before.Inherited) {
+		return nil
+	}
+	restore, err := findRestore(tx.Querier, to)
+	if err != nil {
+		return err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return err
+	}
+	progress.LoggedIn, progress.Inherited = before.LoggedIn, true
+	restore.Progress = encodeJSON(progress)
+	err = tx.Update(restore)
+	if err != nil {
+		return fmt.Errorf("failed to take over the logins of restore %s: %w", from, err)
+	}
+	return nil
 }
 
 // takeOverMonitoring moves the monitoring agents that earlier restores of the cluster turned off to the new one.

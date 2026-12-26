@@ -21,6 +21,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -43,14 +45,20 @@ const (
 	rolesAdd     = "add"
 )
 
-// restoreMaxPassword is the longest password MongoDB takes for a user.
-const restoreMaxPassword = 1024
+// The longest name and password, in characters, of a user that om_backup writes or tries.
+const (
+	restoreMaxUsername = 512
+	restoreMaxPassword = 1024
+)
 
 // restoredUser is a user PMM logs in as, brought back after a restore.
 type restoredUser struct {
 	name, password, rolesMode string
 	roles                     []extensionsRoleSpec
 }
+
+// monitors reports whether the user is one of the monitoring, not PMM's own.
+func (u restoredUser) monitors() bool { return u.rolesMode == rolesAdd }
 
 // membersMonitoring returns the monitoring agents of the members' services that log in to MongoDB.
 func membersMonitoring(q *reform.Querier, params pbmParams) ([]*models.Agent, error) {
@@ -69,14 +77,14 @@ func membersMonitoring(q *reform.Querier, params pbmParams) ([]*models.Agent, er
 	return found, nil
 }
 
-// restoredUsers returns PMM's automation user, then the monitoring users of the members, and whether one was left out because
-// it is not a user with a password in the admin database.
-func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, bool, error) {
+// restoredUsers returns PMM's automation user, then the monitoring users of the members, and the names of those left out because
+// they are not users with a password in the admin database.
+func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []string, error) {
 	var users []restoredUser
 	if params.AutomationSecretID != "" {
 		password, err := e.automationPassword(params)
 		if err != nil {
-			return nil, false, err
+			return nil, nil, err
 		}
 		users = append(users, restoredUser{
 			name: params.AutomationUsername, password: password, roles: automationUserRoles, rolesMode: rolesReplace,
@@ -84,9 +92,9 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, bool,
 	}
 	agents, err := membersMonitoring(e.db.Querier, params)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, err
 	}
-	leftOut := false
+	var leftOut []string
 	for _, agent := range agents {
 		user := restoredUser{name: agent.Username.Reveal(), password: agent.Password.Reveal(), roles: monitoringUserRoles, rolesMode: rolesAdd}
 		known := slices.ContainsFunc(users, func(other restoredUser) bool { return other.name == user.name })
@@ -96,7 +104,9 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, bool,
 		options := agent.MongoDBOptions
 		if (options.AuthenticationMechanism != "" && !strings.HasPrefix(options.AuthenticationMechanism, "SCRAM-")) ||
 			(options.AuthenticationDatabase != "" && options.AuthenticationDatabase != "admin") || !storableUser(user) {
-			leftOut = true
+			if !slices.Contains(leftOut, user.name) {
+				leftOut = append(leftOut, user.name)
+			}
 			continue
 		}
 		users = append(users, user)
@@ -104,11 +114,13 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, bool,
 	return users, leftOut, nil
 }
 
-// storableUser reports whether MongoDB takes the name and the password.
+// storableUser reports whether om_backup takes the name and the password.
 func storableUser(user restoredUser) bool {
-	control := func(r rune) bool { return r < ' ' || r == 0x7f }
-	return user.name != "" && user.password != "" && len(user.password) <= restoreMaxPassword &&
-		!strings.ContainsFunc(user.name, control) && !strings.ContainsFunc(user.password, control)
+	fits := func(text string, longest int, control func(rune) bool) bool {
+		return text != "" && utf8.ValidString(text) && utf8.RuneCountInString(text) <= longest && !strings.ContainsFunc(text, control)
+	}
+	return fits(user.name, restoreMaxUsername, func(r rune) bool { return r < ' ' || r == 0x7f }) &&
+		fits(user.password, restoreMaxPassword, unicode.IsControl)
 }
 
 // monitoringOff turns the members' monitoring agents that log in to MongoDB off, keeps which ones on the restore, and returns the
