@@ -706,6 +706,7 @@ export const PBM_STEP_LABEL: Record<string, string> = {
   restore_users: "Bringing back PMM's users",
   restore_verify: 'Comparing the cluster with the backup',
   restore_guard_off: 'Allowing writes again',
+  allow_writes: 'Allowing writes',
 };
 
 /** An uninstall step's position in {@link UNINSTALL_STEP_LABEL}; a step it does not know sorts last. */

@@ -192,8 +192,8 @@ export const resetServer = () => {
         : new Response(
             JSON.stringify(
               method === 'GET'
-                ? answer(path, url.searchParams)
-                : server.onWrite(`${method} ${path}`, body)
+                ? await answer(path, url.searchParams)
+                : await server.onWrite(`${method} ${path}`, body)
             ),
             { status: 200 }
           );

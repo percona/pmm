@@ -947,6 +947,8 @@ export interface OmOperation {
   error_member_host?: string | null;
   /** The code of why a failed backup-agent operation failed. */
   failure_reason?: string | null;
+  /** The operation that replaced this abandoned one. */
+  superseded_by?: string | null;
 }
 
 /** One dispatch within an operation, from `GET /v1/om/operations/{id}`. */
@@ -1364,6 +1366,26 @@ export interface OmRestoreReport {
   last_write?: string | null;
 }
 
+/** How far a restore got, as far as PMM can tell. */
+export type OmRestoreState =
+  | 'RESTORE_STATE_UNSPECIFIED'
+  | 'RESTORE_STATE_PLANNED'
+  | 'RESTORE_STATE_SENDING'
+  | 'RESTORE_STATE_RUNNING'
+  | 'RESTORE_STATE_DONE'
+  | 'RESTORE_STATE_FAILED'
+  | 'RESTORE_STATE_LOST'
+  | 'RESTORE_STATE_UNFENCED'
+  | 'RESTORE_STATE_NOT_STARTED'
+  | 'RESTORE_STATE_UNKNOWN';
+
+/** Whether PMM's own write block is on, off, or was to go on without PMM having seen it on. */
+export type OmWriteBlockState =
+  | 'WRITE_BLOCK_STATE_UNSPECIFIED'
+  | 'WRITE_BLOCK_STATE_ON'
+  | 'WRITE_BLOCK_STATE_OFF'
+  | 'WRITE_BLOCK_STATE_UNKNOWN';
+
 /** A restore, from `GET /v1/om/restores/{id}`. */
 export interface OmRestore {
   operation_id: string;
@@ -1374,10 +1396,52 @@ export interface OmRestore {
   confirm_phrase?: string | null;
   databases?: OmRestoreDatabase[] | null;
   notices?: OmRestoreFinding[] | null;
+  state: OmRestoreState;
+  /** What it found on its way. */
+  warnings?: OmRestoreFinding[] | null;
+  /** The clients seen connected while it ran. */
+  clients?: OmRestoreClient[] | null;
+  /** Whether it began to drop data, so that the cluster is only partly restored unless it finished. */
+  data_dropped: boolean;
+  /** Whether PMM has lost sight of it, while it may go on. */
+  silent: boolean;
+  /** The host of the member it waits for. */
+  waits_for: string;
+  /** The namespace its error names. */
+  error_namespace: string;
+  /** How the cluster differs from the backup afterwards; unset until compared. */
+  comparison?: OmRestoreComparison | null;
+  updated_at?: string | null;
   /** Whether it may still be writing or may still start. */
   may_be_writing: boolean;
+  /** Whether a new restore may replace this failed one. */
+  can_restore_again: boolean;
+  /** Whether PMM blocks the writes of applications on the cluster now. */
+  write_block: OmWriteBlockState;
+  /** Whether a resume is taken now. */
+  can_resume: boolean;
+  /** Whether an abandon that does not say would lift PMM's write block now. */
+  abandon_allows_writes: boolean;
+  /** Why such an abandon would keep the block, empty when it would not. */
+  write_block_stays_reason: string;
   /** The check it was started from. */
   check_operation_id: string;
+}
+
+/** An abandoned operation, and what became of a restore's write block. */
+export interface OmAbandonOperationResponse {
+  operation: OmOperation;
+  /** The operation that lifts the block, empty when none does. */
+  allow_writes_operation_id?: string;
+  /** Whether the block stays until somebody allows writes. */
+  write_block_kept?: boolean;
+}
+
+/** The lift of a write block, or the open one, from `POST /v1/om/clusters/{id}:allowWrites`. */
+export interface OmAllowWritesResponse {
+  operation_id: string;
+  /** Whether a restore may still be writing. */
+  restore_may_be_writing: boolean;
 }
 
 /** A restore check or a restore, or the open one, from its trigger. */
@@ -1434,6 +1498,8 @@ export interface OmPbmSummary {
   partly_restored_since?: string | null;
   /** Since when PMM blocks the writes of applications after a restore. */
   writes_blocked_since?: string | null;
+  /** What to type to mark a partly restored cluster as repaired. */
+  mark_repaired_phrase?: string | null;
 }
 
 /** The configure states the UI names; a state it does not know adds no chip or notice. */

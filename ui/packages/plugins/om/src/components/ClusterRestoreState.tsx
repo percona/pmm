@@ -15,11 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { Alert, Chip, Stack, Tooltip, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import { useAuth } from '@pmm-extensions/api';
 import { CommandField } from './CommandField';
 import { OmError } from './OmError';
-import { RESTORE_RUN, openPbmOperation } from '../backups';
+import { ALLOW_WRITES, RESTORE_RUN, openPbmOperation } from '../backups';
 import { exactTime } from '../format';
 import { useOmOperations } from '../operationHooks';
 import type { OmOperation, OmPbmSummary } from '../types';
@@ -37,6 +45,20 @@ const RESTORING: readonly OmOperation['status'][] = [
 
 const isRestoring = (open: OmOperation | undefined): boolean =>
   open?.kind === RESTORE_RUN && RESTORING.includes(open.status);
+
+/** Whether a lift of the write block goes on by itself. */
+const isLifting = (open: OmOperation | undefined): boolean =>
+  open?.kind === ALLOW_WRITES && open.status !== 'awaiting_confirmation';
+
+/** Why a partly restored cluster cannot be marked as repaired now, else empty. */
+const repairRefusalOf = (open: OmOperation | undefined): string => {
+  if (open?.kind !== RESTORE_RUN) {
+    return '';
+  }
+  return open.status === 'failed'
+    ? 'Abandon the failed restore first.'
+    : 'A restore of this cluster is open.';
+};
 
 /** What a restore did to a cluster, as chips for its row; none for a cluster without one. */
 export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
@@ -100,13 +122,20 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
 export const ClusterRestoreNotices = ({
   summary,
   open,
+  onRestore,
+  onMarkRepaired,
+  onAllowWrites,
 }: {
   summary: OmPbmSummary | undefined;
   open: OmOperation | undefined;
+  onRestore: () => void;
+  onMarkRepaired: () => void;
+  onAllowWrites: () => void;
 }) => {
   const { canMutate } = useAuth();
   const partlySince = summary?.partly_restored_since;
   const blockedSince = summary?.writes_blocked_since;
+  const repairRefusal = repairRefusalOf(open);
   return (
     <>
       {partlySince && (
@@ -114,10 +143,42 @@ export const ClusterRestoreNotices = ({
           placement="load"
           title={`Partly restored since ${exactTime(partlySince)}: do not use this cluster`}
           messages="Backups are refused until a restore succeeds."
+          action={
+            canMutate && (
+              <Stack direction="row" sx={{ gap: 0.5 }}>
+                <Button color="inherit" size="small" onClick={onRestore}>
+                  Restore a backup
+                </Button>
+                <Tooltip title={repairRefusal}>
+                  <Box component="span">
+                    <Button
+                      color="inherit"
+                      size="small"
+                      disabled={repairRefusal !== ''}
+                      onClick={onMarkRepaired}
+                    >
+                      Mark as repaired
+                    </Button>
+                  </Box>
+                </Tooltip>
+              </Stack>
+            )
+          }
         />
       )}
       {blockedSince && !isRestoring(open) && (
-        <Alert severity="warning" data-testid="om-writes-blocked-notice">
+        <Alert
+          severity="warning"
+          data-testid="om-writes-blocked-notice"
+          action={
+            canMutate &&
+            !isLifting(open) && (
+              <Button color="inherit" size="small" onClick={onAllowWrites}>
+                Allow writes
+              </Button>
+            )
+          }
+        >
           Applications cannot write to this cluster. PMM blocked writes for a
           restore on {exactTime(blockedSince)}.
           {canMutate && (

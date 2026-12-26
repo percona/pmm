@@ -37,10 +37,12 @@ import { Table } from '@percona/peak-ui';
 import type { MRT_ColumnDef, MRT_PaginationState } from 'material-react-table';
 import { useAuth } from '@pmm-extensions/api';
 import { formatTimestamp } from '@pmm-extensions/framework';
+import { AllowWritesDialog } from './AllowWritesDialog';
 import { BackupRisksDialog } from './BackupRisksDialog';
 import { ClusterRestoreNotices } from './ClusterRestoreState';
 import { DeleteBackupDialog } from './DeleteBackupDialog';
 import { EmptyState } from './EmptyState';
+import { MarkRepairedDialog } from './MarkRepairedDialog';
 import { OmError } from './OmError';
 import {
   PbmActionDialog,
@@ -371,16 +373,21 @@ type Acting =
   | { action: 'delete'; backup: OmBackup }
   | { action: 'risks'; backup: OmBackup }
   | { action: 'restore'; backup: OmBackup }
+  | { action: 'allow_writes' }
+  | { action: 'mark_repaired' }
   | { action: 'open'; item: OfferedAction };
 
 /** A managed cluster's backups for every role, with Back up now and each backup's delete for an admin. */
 export const BackupsDialog = ({
   clusterId,
   clusterName,
+  choosing: openChoosing = false,
   onClose,
 }: {
   clusterId: string;
   clusterName: string | null;
+  /** Whether it opens for the choice of a backup to restore. */
+  choosing?: boolean;
   onClose: () => void;
 }) => {
   const { canMutate } = useAuth();
@@ -389,6 +396,7 @@ export const BackupsDialog = ({
     pageSize: PAGE_SIZES[0],
   });
   const [acting, setActing] = useState<Acting | null>(null);
+  const [choosing, setChoosing] = useState(openChoosing);
   const list = useClusterBackups(clusterId, page);
   const summaries = useClusterPbmSummaries();
   const settings = useOmSettings(
@@ -412,10 +420,20 @@ export const BackupsDialog = ({
   );
   const back = () => setActing(null);
   const target = { clusterId, clusterName, onClose: back };
+  const chooseBackup = () => {
+    setChoosing(true);
+    back();
+  };
 
   // Everybody may see how far a restore is.
   if (acting?.action === 'open' && acting.item.action === 'restore') {
-    return <PbmActionDialog {...target} item={acting.item} />;
+    return (
+      <PbmActionDialog
+        {...target}
+        item={acting.item}
+        onChooseBackup={chooseBackup}
+      />
+    );
   }
   if (acting && canMutate) {
     switch (acting.action) {
@@ -430,11 +448,34 @@ export const BackupsDialog = ({
           />
         );
       case 'restore':
-        return <RestoreDialog {...target} backup={acting.backup} />;
+        return (
+          <RestoreDialog
+            {...target}
+            backup={acting.backup}
+            onChooseBackup={chooseBackup}
+          />
+        );
+      case 'allow_writes':
+        return <AllowWritesDialog {...target} />;
+      case 'mark_repaired':
+        return (
+          <MarkRepairedDialog
+            {...target}
+            phrase={summary?.mark_repaired_phrase ?? ''}
+            writesBlocked={!!summary?.writes_blocked_since}
+            onAllowWrites={() => setActing({ action: 'allow_writes' })}
+          />
+        );
       case 'risks':
         return <BackupRisksDialog backup={acting.backup} onClose={back} />;
       case 'open':
-        return <PbmActionDialog {...target} item={acting.item} />;
+        return (
+          <PbmActionDialog
+            {...target}
+            item={acting.item}
+            onChooseBackup={chooseBackup}
+          />
+        );
     }
   }
 
@@ -448,7 +489,13 @@ export const BackupsDialog = ({
       <DialogTitle>Backups of {clusterName ?? 'cluster'}</DialogTitle>
       <DialogContent dividers>
         <Stack sx={{ gap: 1.5 }}>
-          <ClusterRestoreNotices summary={summary} open={open} />
+          <ClusterRestoreNotices
+            summary={summary}
+            open={open}
+            onRestore={chooseBackup}
+            onMarkRepaired={() => setActing({ action: 'mark_repaired' })}
+            onAllowWrites={() => setActing({ action: 'allow_writes' })}
+          />
           {openText && (
             <Alert
               severity={openText.severity}
@@ -469,6 +516,12 @@ export const BackupsDialog = ({
             >
               {openText.text}
               {canMutate && ` ${openText.hint}`}
+            </Alert>
+          )}
+          {canMutate && choosing && (
+            <Alert severity="info" data-testid="om-choose-backup">
+              Choose the backup to restore, in the menu of its row. The same one
+              is possible.
             </Alert>
           )}
           <BackupsTable

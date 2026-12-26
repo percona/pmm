@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ClusterRestoreChips,
@@ -75,12 +75,24 @@ describe('ClusterRestoreChips', () => {
 });
 
 describe('ClusterRestoreNotices', () => {
+  const actions = {
+    onRestore: vi.fn(),
+    onMarkRepaired: vi.fn(),
+    onAllowWrites: vi.fn(),
+  };
+  const names = () =>
+    screen.queryAllByRole('button').map((item) => item.textContent);
+
   const notices = (
     summary: object,
     open: ReturnType<typeof anOperation> | undefined = undefined
   ) =>
     renderWithClient(
-      <ClusterRestoreNotices summary={aSummary(summary)} open={open} />
+      <ClusterRestoreNotices
+        {...actions}
+        summary={aSummary(summary)}
+        open={open}
+      />
     );
 
   it('shows nothing for a cluster no restore left behind', () => {
@@ -106,9 +118,38 @@ describe('ClusterRestoreNotices', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('offers what helps, and to mark as repaired only without an open restore', () => {
+    const { unmount } = notices({ ...PARTLY, ...BLOCKED });
+    for (const [name, action] of [
+      ['Restore a backup', actions.onRestore],
+      ['Mark as repaired', actions.onMarkRepaired],
+      ['Allow writes', actions.onAllowWrites],
+    ] as const) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(action).toHaveBeenCalledTimes(1);
+    }
+    unmount();
+    notices(PARTLY, restore('failed'));
+    expect(
+      screen.getByLabelText('Abandon the failed restore first.')
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Mark as repaired' })
+    ).toBeDisabled();
+  });
+
+  it.each([
+    ['running', false],
+    ['awaiting_confirmation', true],
+  ] as const)('offers a lift again while one is %s: %s', (status, offered) => {
+    notices(BLOCKED, anOperation({ kind: 'cluster.allow_writes', status }));
+    expect(names().includes('Allow writes')).toBe(offered);
+  });
+
   it('gives a viewer the state and no command', () => {
     asReadOnlyReader();
     notices({ ...PARTLY, ...BLOCKED });
+    expect(names()).toEqual([]);
     expect(screen.getByTestId('om-writes-blocked-notice')).toBeVisible();
     expect(screen.queryByRole('textbox')).toBeNull();
   });

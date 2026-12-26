@@ -37,6 +37,7 @@ import {
   resetServer,
   server,
 } from './backupServer';
+import { aRestore } from './restoreFixtures';
 
 beforeEach(resetServer);
 afterEach(() => {
@@ -196,6 +197,51 @@ describe('BackupsDialog', () => {
       await screen.findByRole('dialog', { name: 'Restore orders' })
     ).toBeVisible();
     expect(server.reads.join()).not.toContain('/restores');
+  });
+
+  it('leads from a failed restore back to the choice of a backup', async () => {
+    server.backups = [aBackup()];
+    server.operations = [
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.answers['/restores/res-1'] = aRestore({
+      state: 'RESTORE_STATE_FAILED',
+      can_restore_again: true,
+    });
+    open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show restore' })
+    );
+    const again = await screen.findByRole('button', { name: 'Restore again' });
+    await waitFor(() => expect(again).toBeEnabled());
+    fireEvent.click(again);
+    expect(await screen.findByTestId('om-choose-backup')).toHaveTextContent(
+      /The same one is possible/
+    );
+    await rowOf();
+  });
+
+  it('opens the ways out of a partly restored cluster', async () => {
+    server.summaries = [
+      aSummary({
+        partly_restored_since: '2026-12-24T10:10:00Z',
+        writes_blocked_since: '2026-12-24T10:00:00Z',
+        mark_repaired_phrase: 'REPAIRED orders 1',
+      }),
+    ];
+    const { unmount } = open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as repaired' })
+    );
+    expect(screen.getByPlaceholderText('REPAIRED orders 1')).toBeVisible();
+    unmount();
+    open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Allow writes' })
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Allow writes on orders' })
+    ).toBeVisible();
   });
 
   it('holds back a restore while a failed one may still write', async () => {

@@ -16,19 +16,27 @@
  */
 
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { useAuth } from '@pmm-extensions/api';
 import { request } from './api';
 import { BACKUP_KEYS, useInvalidateBackups } from './backupHooks';
 import { useOperationActions } from './operationActions';
 import {
   isOperationProgressing,
+  useAbandonOperation,
   useCancelOperation,
   useConfirmOperation,
   useOmOperation,
+  useResumeOperation,
 } from './operationHooks';
 import { useRefreshPbmAfterOperation } from './pbmHooks';
 import type {
+  OmAllowWritesResponse,
   OmBackupRisks,
   OmOperation,
   OmRestore,
@@ -39,6 +47,9 @@ import type {
 const BACKUP_RISKS_KEY = ['om:backup-risks'];
 const RESTORE_CHECKS_KEY = ['om:restore-checks'];
 const RESTORES_KEY = ['om:restores'];
+
+/** What a restore, or a lift of its write block, changes once it settles. */
+export const RESTORE_KEYS: readonly QueryKey[] = [...BACKUP_KEYS, RESTORES_KEY];
 
 /** Cadence of a restore's own read while it runs (ms); its steps are read more often. */
 const RESTORE_POLL_MS = 5000;
@@ -161,6 +172,39 @@ export function useRunRestore() {
   });
 }
 
+/** Ask to lift the write block PMM left on a cluster, from `POST /v1/om/clusters/{id}:allowWrites`; it waits for a confirmation. */
+export function useAllowWrites() {
+  const invalidate = useInvalidateRestores();
+  return useMutation<OmAllowWritesResponse, Error, string>({
+    mutationFn: (clusterId) =>
+      request<OmAllowWritesResponse>(
+        `/clusters/${encodeURIComponent(clusterId)}:allowWrites`,
+        { method: 'POST', body: '{}' }
+      ),
+    onSettled: invalidate,
+  });
+}
+
+/** Say that a partly restored cluster was repaired in another way, from `POST /v1/om/clusters/{id}:markRepaired`. */
+export function useMarkRepaired() {
+  const invalidate = useInvalidateRestores();
+  return useMutation<
+    OmRestoreTriggerResponse,
+    Error,
+    { clusterId: string; confirmPhrase: string }
+  >({
+    mutationFn: ({ clusterId, confirmPhrase }) =>
+      request<OmRestoreTriggerResponse>(
+        `/clusters/${encodeURIComponent(clusterId)}:markRepaired`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ confirm_phrase: confirmPhrase }),
+        }
+      ),
+    onSettled: invalidate,
+  });
+}
+
 /** Follows a restore through what others do to it, with the actions of an admin and the latest refusal. */
 export function useRestoreOperation(operationId: string) {
   const read = useOmOperation(operationId, {
@@ -168,14 +212,18 @@ export function useRestoreOperation(operationId: string) {
     pollFailed: true,
   });
   const operation = read.data?.operation;
-  useRefreshPbmAfterOperation(operation, BACKUP_KEYS);
+  useRefreshPbmAfterOperation(operation, RESTORE_KEYS);
   const restore = useRestore(operationId, operation);
   const confirm = useConfirmOperation();
   const cancel = useCancelOperation();
+  const resume = useResumeOperation();
+  const abandon = useAbandonOperation();
   const { act, refused } = useOperationActions(operation);
 
   const version = operation?.version;
-  const sentNow = (action: typeof confirm) =>
+  const sentNow = (
+    action: Pick<typeof confirm, 'variables' | 'isPending' | 'isSuccess'>
+  ) =>
     action.variables?.version === version &&
     (action.isPending || action.isSuccess);
   // A refusal often means that the operation has moved on.
@@ -189,12 +237,19 @@ export function useRestoreOperation(operationId: string) {
     restore,
     refused,
     // Until the operation is read again, one just acted on shows a state it has left.
-    busy: !read.isFetchedAfterMount || sentNow(confirm) || sentNow(cancel),
+    busy:
+      !read.isFetchedAfterMount ||
+      [confirm, cancel, resume, abandon].some(sentNow),
+    /** What an abandon sent from here did with the write block. */
+    abandoned: abandon.data,
     onConfirm: (confirmPhrase: string) =>
       act('confirm', confirm, { onRefused, extra: { confirmPhrase } }),
     onCancel: (done: () => void) =>
       act('cancel', cancel, { onSuccess: done, onRefused }),
+    onResume: () => act('resume', resume, { onRefused }),
+    onAbandon: (
+      extra: { confirmPhrase?: string; allowWrites?: boolean },
+      done: () => void
+    ) => act('abandon', abandon, { extra, onSuccess: done, onRefused }),
   };
 }
-
-export type FollowedRestore = ReturnType<typeof useRestoreOperation>;

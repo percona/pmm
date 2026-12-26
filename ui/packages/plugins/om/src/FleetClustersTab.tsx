@@ -62,7 +62,7 @@ import { Age } from './components/Age';
 import { BackupBadge } from './components/BackupBadge';
 import { ClusterRestoreChips } from './components/ClusterRestoreState';
 import { PbmActions } from './components/PbmActions';
-import { BackupsButton } from './components/BackupsDialog';
+import { BackupsButton, BackupsDialog } from './components/BackupsDialog';
 import { BackupSettingsButton } from './components/BackupSettingsDialog';
 import { RowDialogHost } from './components/RowDialogHost';
 import { PbmAtRestIcon } from './components/PbmNotices';
@@ -389,6 +389,14 @@ function useColumns(
                   <PbmActions
                     summary={summary}
                     clusterName={original.cluster_name ?? null}
+                    renderBackups={(onClose) => (
+                      <BackupsDialog
+                        clusterId={summary.cluster_id}
+                        clusterName={original.cluster_name ?? null}
+                        choosing
+                        onClose={onClose}
+                      />
+                    )}
                   />
                 </Stack>
               </Stack>

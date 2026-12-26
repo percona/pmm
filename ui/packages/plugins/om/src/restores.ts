@@ -15,12 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { ALLOW_WRITES, RESTORE_RUN } from './backups';
+import { ownValue } from './constants';
 import { exactTime } from './format';
 import type {
   OmBackup,
+  OmOperation,
+  OmRestore,
   OmRestoreComparison,
   OmRestoreFinding,
   OmRestoreReport,
+  OmRestoreState,
+  OmWriteBlockState,
 } from './types';
 
 /** How long the server takes a check as a base for a restore (ms). */
@@ -93,3 +99,262 @@ export const restorePoint = (
   backup: Pick<OmBackup, 'restore_to' | 'name'> | null | undefined,
   name = ''
 ): string => exactTime(backup?.restore_to) || backup?.name || name;
+
+export type RestoreActionName =
+  | 'resume'
+  | 'restore_again'
+  | 'allow_writes'
+  | 'abandon';
+
+/** One thing an admin can do about a failed restore. */
+export interface RestoreAction {
+  name: RestoreActionName;
+  label: string;
+  /** What it does, in words. */
+  text: string;
+  /** Why it is held back for a moment, else empty. */
+  refusal: string;
+}
+
+/** What a failed restore did to the cluster, and what an admin can do about it. */
+export interface RestoreOutcome {
+  data: string;
+  /** Whether the cluster must not be used as it is. */
+  dataDoubtful: boolean;
+  writes: string;
+  /** The first two actions, the best one first. */
+  actions: RestoreAction[];
+  /** The others that the server takes. */
+  more: RestoreAction[];
+}
+
+const WRITES_UNKNOWN = 'PMM does not know whether applications can write.';
+
+/** Whether applications can write, in words; only PMM's own block is known. */
+export function writesText(block: OmWriteBlockState | undefined): string {
+  switch (block) {
+    case 'WRITE_BLOCK_STATE_ON':
+      return 'Applications cannot write to this cluster. PMM blocks their writes.';
+    case 'WRITE_BLOCK_STATE_OFF':
+      return 'PMM does not block writes on this cluster.';
+    default:
+      return WRITES_UNKNOWN;
+  }
+}
+
+const PARTLY_RESTORED = 'Partly restored: do not use this cluster.';
+
+/** What became of the data, where PBM did not finish the restore. */
+const dataText = (restore: OmRestore, partlyRestored: boolean): string => {
+  if (restore.data_dropped) {
+    return restore.may_be_writing
+      ? `${PARTLY_RESTORED} The restore may still be writing.`
+      : PARTLY_RESTORED;
+  }
+  if (restore.may_be_writing) {
+    return 'PMM does not know whether the data was changed. The restore may still run.';
+  }
+  return partlyRestored
+    ? 'This restore did not change the data. The cluster is still partly restored from an earlier restore.'
+    : 'This restore did not change the data.';
+};
+
+const ENDED: OmRestoreState[] = ['RESTORE_STATE_FAILED', 'RESTORE_STATE_LOST'];
+
+/** The states after which there is nothing left to resume. */
+const OVER: OmRestoreState[] = [...ENDED, 'RESTORE_STATE_NOT_STARTED'];
+
+/** The two actions to lead with, by how far the restore got. */
+const leadingActions = (
+  restore: OmRestore,
+  reason: string
+): RestoreActionName[] => {
+  if (ENDED.includes(restore.state)) {
+    return ['restore_again', restore.data_dropped ? 'allow_writes' : 'abandon'];
+  }
+  if (restore.state === 'RESTORE_STATE_NOT_STARTED') {
+    return ['restore_again', 'abandon'];
+  }
+  if (
+    restore.state === 'RESTORE_STATE_DONE' &&
+    reason === 'restore_check_failed'
+  ) {
+    return ['restore_again', 'resume'];
+  }
+  // A resume finds the same new database again.
+  return reason === 'databases_changed' ? ['abandon'] : ['resume', 'abandon'];
+};
+
+const ALL_ACTIONS: RestoreActionName[] = [
+  'resume',
+  'restore_again',
+  'allow_writes',
+  'abandon',
+];
+
+/** Why an action has to wait for other work on the cluster, else empty. */
+const waitsFor = (
+  name: RestoreActionName,
+  operation: OmOperation,
+  other: OmOperation | undefined
+): string => {
+  if (!other) {
+    return '';
+  }
+  if (other.kind === ALLOW_WRITES) {
+    if (name === 'abandon') {
+      return '';
+    }
+    if (other.status !== 'awaiting_confirmation') {
+      return 'PMM is allowing writes again. Try again in a moment.';
+    }
+    return name === 'allow_writes'
+      ? ''
+      : 'Allowing writes again awaits confirmation. Confirm or cancel it first.';
+  }
+  const failed = other.status === 'failed';
+  if (
+    (name === 'abandon' && !operation.started_at) ||
+    (failed && (name === 'allow_writes' || !operation.started_at))
+  ) {
+    return '';
+  }
+  return other.kind === RESTORE_RUN
+    ? 'Another restore of this cluster is open.'
+    : 'PMM is working on this cluster. Try again in a moment.';
+};
+
+/** What a failed restore did and what comes next; what the server would refuse for good is left out. */
+export function restoreOutcome(
+  operation: OmOperation,
+  restore: OmRestore,
+  {
+    partlyRestored = false,
+    other,
+  }: {
+    /** Whether the cluster is marked as only partly restored. */
+    partlyRestored?: boolean;
+    /** Other open work on the cluster, such as a lift of the write block or a newer restore. */
+    other?: OmOperation;
+  } = {}
+): RestoreOutcome {
+  const reason = operation.failure_reason ?? '';
+  const finished = restore.state === 'RESTORE_STATE_DONE';
+  const text: Record<
+    RestoreActionName,
+    Pick<RestoreAction, 'label' | 'text'>
+  > = {
+    resume: {
+      label:
+        finished && reason === 'restore_check_failed'
+          ? 'Compare again'
+          : 'Resume',
+      text:
+        restore.state === 'RESTORE_STATE_PLANNED'
+          ? 'PMM checks again and then starts the restore.'
+          : 'PMM goes on where it stopped. It does not send the restore a second time.',
+    },
+    restore_again: {
+      label: 'Restore again',
+      text: 'Choose this or another backup. A new check and a new confirmation follow.',
+    },
+    allow_writes: {
+      label: 'Allow writes',
+      text: 'Applications can write again. This does not repair the data.',
+    },
+    abandon: {
+      label: 'Abandon',
+      text: 'PMM stops working on this restore. It does not repair or undo anything.',
+    },
+  };
+  const action = (name: RestoreActionName): RestoreAction => ({
+    name,
+    ...text[name],
+    refusal: waitsFor(name, operation, other),
+  });
+  const taken: Record<RestoreActionName, boolean> = {
+    // The server refuses a resume while other work is open, which ends.
+    resume:
+      restore.can_resume ||
+      (action('resume').refusal !== '' && !OVER.includes(restore.state)),
+    restore_again: restore.can_restore_again,
+    allow_writes: restore.write_block !== 'WRITE_BLOCK_STATE_OFF',
+    abandon: true,
+  };
+  const leading = leadingActions(restore, reason).filter((name) => taken[name]);
+  return {
+    data: finished
+      ? 'PBM finished the restore, but PMM could not complete the work after it. The cluster counts as partly restored until that work succeeds.'
+      : dataText(restore, partlyRestored),
+    dataDoubtful:
+      finished ||
+      restore.data_dropped ||
+      restore.may_be_writing ||
+      partlyRestored,
+    writes: writesText(restore.write_block),
+    actions: leading.map(action),
+    more: ALL_ACTIONS.filter(
+      (name) => taken[name] && !leading.includes(name)
+    ).map(action),
+  };
+}
+
+const BLOCK_STAYS: Partial<Record<string, string>> = {
+  data_may_have_changed: 'The data may have changed.',
+  block_kept:
+    'The write block was kept on, by a person or since an earlier restore.',
+  earlier_restore_may_run: 'An earlier abandoned restore may still be writing.',
+};
+
+/** Why writes stay blocked after an abandon, or empty for a reason this UI does not know. */
+export const blockStaysText = (reason: string): string =>
+  ownValue(BLOCK_STAYS, reason) ?? '';
+
+/** The databases of a later report that a restore was not told to drop. */
+export const newDatabases = (
+  restore: OmRestore,
+  report: OmRestoreReport | undefined
+): string[] => {
+  const agreed = new Set(restore.databases?.map(({ name }) => name));
+  return (report?.comparison?.databases_dropped ?? [])
+    .map(({ name }) => name)
+    .filter((name) => !agreed.has(name));
+};
+
+const ACCOUNTS_NOT_COMPARED = 'accounts_not_compared';
+const FIRST_WARNINGS = ['data_not_confirmed', 'renames_unknown'];
+
+/** What to check after a restore, the most doubtful first; that accounts were not compared is no reason to doubt it. */
+export const doneWarnings = (restore: OmRestore): OmRestoreFinding[] => {
+  const warnings = (restore.warnings ?? []).filter(
+    ({ code }) => code !== ACCOUNTS_NOT_COMPARED
+  );
+  const first = ({ code }: OmRestoreFinding) => FIRST_WARNINGS.includes(code);
+  return [
+    ...warnings.filter(first),
+    ...warnings.filter((warning) => !first(warning)),
+  ];
+};
+
+/** How long PMM may look for a restore it sent before the reader is told (ms). */
+const SENDING_LONG_MS = 2 * 60 * 1000;
+
+/** What PMM does not know for sure about a running restore, else empty. */
+export function unsureText(
+  restore: OmRestore,
+  sentAt: string | null | undefined,
+  now: number
+): string {
+  if (restore.waits_for) {
+    return `The restore waits for ${restore.waits_for}. It goes on when that member is back.`;
+  }
+  if (restore.silent) {
+    const seen = exactTime(restore.updated_at);
+    return `PMM has lost sight of the restore. It may still be running. PMM keeps looking${seen && `; last looked ${seen}`}.`;
+  }
+  return restore.state === 'RESTORE_STATE_SENDING' &&
+    sentAt &&
+    now - Date.parse(sentAt) > SENDING_LONG_MS
+    ? 'PMM does not know yet whether PBM started the restore. It is looking for it and does not send it twice.'
+    : '';
+}

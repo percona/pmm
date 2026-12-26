@@ -1,0 +1,207 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AllowWritesDialog } from '../src/components/AllowWritesDialog';
+import { MarkRepairedDialog } from '../src/components/MarkRepairedDialog';
+import type { OmOperation } from '../src/types';
+import {
+  CLUSTER,
+  anOperation,
+  newClient,
+  renderWithClient,
+  resetServer,
+  server,
+} from './backupServer';
+
+beforeEach(resetServer);
+afterEach(() => vi.unstubAllGlobals());
+
+const TRIGGER = `POST /clusters/${CLUSTER}:allowWrites`;
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name }));
+
+const lift = (overrides: Partial<OmOperation> = {}) =>
+  anOperation({
+    id: 'lift',
+    kind: 'cluster.allow_writes',
+    status: 'awaiting_confirmation',
+    version: 2,
+    ...overrides,
+  });
+
+const open = (operation = lift(), answer = {}) => {
+  server.onWrite = (write) => {
+    if (write.endsWith(':allowWrites')) {
+      server.operations = [operation];
+    }
+    return { operation_id: 'lift', restore_may_be_writing: false, ...answer };
+  };
+  const onClose = vi.fn();
+  render(
+    <StrictMode>
+      <QueryClientProvider client={newClient()}>
+        <AllowWritesDialog
+          clusterId={CLUSTER}
+          clusterName="orders"
+          onClose={onClose}
+        />
+      </QueryClientProvider>
+    </StrictMode>
+  );
+  return onClose;
+};
+
+describe('AllowWritesDialog', () => {
+  it('asks once, and lifts the block once an admin confirms', async () => {
+    open();
+    expect(
+      await screen.findByText(/This does not repair the data/)
+    ).toBeVisible();
+    expect(screen.queryByText(/may still be writing/)).toBeNull();
+    expect(server.writes).toEqual([TRIGGER]);
+    press('Allow writes');
+    await waitFor(() =>
+      expect(server.writes).toEqual([TRIGGER, 'POST /operations/lift:confirm'])
+    );
+    expect(server.bodies.at(-1)).toEqual({ version: 2 });
+  });
+
+  it('warns while the restore may still be writing', async () => {
+    open(lift(), { restore_may_be_writing: true });
+    expect(await screen.findByText(/may still be writing/)).toBeVisible();
+  });
+
+  it('cancels when it is closed unconfirmed', async () => {
+    const onClose = open();
+    await screen.findByRole('button', { name: 'Allow writes' });
+    press('Close');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(server.writes).toEqual([TRIGGER, 'POST /operations/lift:cancel'])
+    );
+  });
+
+  it('cancels also when it is closed before the answer', async () => {
+    const onClose = open();
+    const answers = server.onWrite;
+    let release = () => {};
+    server.onWrite = async (write, body) => {
+      if (write === TRIGGER) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return answers(write, body);
+    };
+    await waitFor(() => expect(server.writes).toEqual([TRIGGER]));
+    expect(screen.queryByRole('button', { name: 'Allow writes' })).toBeNull();
+    press('Close');
+    expect(onClose).not.toHaveBeenCalled();
+    release();
+    await waitFor(() =>
+      expect(server.writes).toEqual([TRIGGER, 'POST /operations/lift:cancel'])
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([['running'], ['succeeded']] as const)(
+    'cancels nothing when it is closed while %s',
+    async (status) => {
+      const onClose = open(lift({ status }));
+      await waitFor(() => expect(server.reads).toContain('/operations/lift'));
+      press('Close');
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(server.writes).toEqual([TRIGGER]);
+    }
+  );
+
+  it("shows the server's text when it fails, and tries again", async () => {
+    open(
+      lift({ status: 'abandoned', error_detail: 'run db.adminCommand(...)' })
+    );
+    expect(
+      await screen.findByTestId('om-allow-writes-failed')
+    ).toHaveTextContent('run db.adminCommand(...)');
+    press('Try again');
+    await waitFor(() => expect(server.writes).toEqual([TRIGGER, TRIGGER]));
+  });
+
+  it('says why it was refused', async () => {
+    server.failing[`/clusters/${CLUSTER}:allowWrites`] = 'a backup runs';
+    const onClose = open();
+    expect(await screen.findByText('a backup runs')).toBeVisible();
+    press('Close');
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(server.writes).toEqual([TRIGGER]);
+  });
+});
+
+describe('MarkRepairedDialog', () => {
+  const PHRASE = 'REPAIRED orders 1a2b3c4d';
+  const mark = (writesBlocked = false) => {
+    const onAllowWrites = vi.fn();
+    renderWithClient(
+      <MarkRepairedDialog
+        clusterId={CLUSTER}
+        clusterName="orders"
+        phrase={PHRASE}
+        writesBlocked={writesBlocked}
+        onAllowWrites={onAllowWrites}
+        onClose={vi.fn()}
+      />
+    );
+    return onAllowWrites;
+  };
+  const type = (value: string) =>
+    fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+
+  it('needs the phrase', async () => {
+    mark();
+    const submit = screen.getByRole('button', { name: 'Mark as repaired' });
+    expect(submit).toBeDisabled();
+    type(`${PHRASE} `);
+    expect(submit).toBeDisabled();
+    type(PHRASE);
+    fireEvent.click(submit);
+    expect(await screen.findByText(/is marked as repaired/)).toBeVisible();
+    expect(server.writes).toEqual([`POST /clusters/${CLUSTER}:markRepaired`]);
+    expect(server.bodies).toEqual([{ confirm_phrase: PHRASE }]);
+    expect(screen.queryByRole('button', { name: 'Allow writes' })).toBeNull();
+  });
+
+  it('goes on to allow writes while they are blocked', async () => {
+    const onAllowWrites = mark(true);
+    type(PHRASE);
+    press('Mark as repaired');
+    expect(await screen.findByText(/still cannot write/)).toBeVisible();
+    press('Allow writes');
+    expect(onAllowWrites).toHaveBeenCalled();
+  });
+
+  it('shows a refusal and keeps the phrase', async () => {
+    server.failing[`/clusters/${CLUSTER}:markRepaired`] = 'a restore is open';
+    mark();
+    type(PHRASE);
+    press('Mark as repaired');
+    expect(await screen.findByText('a restore is open')).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue(PHRASE);
+  });
+});

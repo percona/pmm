@@ -183,7 +183,7 @@ export const RestoreRisks = ({
   );
 };
 
-const ClientsTable = ({ clients }: { clients: OmRestoreClient[] }) => (
+export const ClientsTable = ({ clients }: { clients: OmRestoreClient[] }) => (
   <TableContainer>
     <Table size="small" aria-label="Connected applications">
       <TableHead>
@@ -270,6 +270,21 @@ const DIFFERENCES: Partial<Record<DifferenceKind, string>> = {
   roles_returning: 'Roles that come back',
 };
 
+/** The same kinds in the words for a cluster that was restored. */
+const DIFFERENCES_AFTER: Partial<Record<DifferenceKind, string>> = {
+  namespaces_extra: 'Collections that the backup does not have',
+  namespaces_missing: 'Collections that are missing',
+  namespaces_kept: 'Collections of the admin database that stayed',
+  options_differ: 'Collections whose type or options differ',
+  indexes_extra: 'Indexes that the backup does not have',
+  indexes_missing: 'Indexes that are missing',
+  indexes_differ: 'Indexes that differ',
+  users_removed: 'Users that the backup does not have',
+  users_returning: 'Users that are missing',
+  roles_removed: 'Roles that the backup does not have',
+  roles_returning: 'Roles that are missing',
+};
+
 const RESULT_TEXT: Record<OmRestoreComparisonResult, string> = {
   RESTORE_COMPARISON_RESULT_UNSPECIFIED:
     'PMM could not compare the cluster with the backup.',
@@ -312,9 +327,13 @@ const DifferenceList = ({ found }: { found: OmRestoreDifferences }) => {
 /** How the cluster and the backup differ, by kind and with counts, and what was not compared, both closed at first. */
 export const RestoreDifferencesView = ({
   comparison,
+  after = false,
 }: {
   comparison: OmRestoreComparison;
+  /** Whether it was compared after the restore. */
+  after?: boolean;
 }) => {
+  const titles = after ? DIFFERENCES_AFTER : DIFFERENCES;
   const kinds = (Object.keys(DIFFERENCES) as DifferenceKind[]).filter(
     (kind) => comparison[kind]?.total
   );
@@ -344,7 +363,7 @@ export const RestoreDifferencesView = ({
                 return (
                   <RestorePart
                     key={kind}
-                    title={`${DIFFERENCES[kind]} (${found.total})`}
+                    title={`${titles[kind]} (${found.total})`}
                   >
                     <DifferenceList found={found} />
                   </RestorePart>

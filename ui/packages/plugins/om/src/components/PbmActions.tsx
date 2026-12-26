@@ -14,6 +14,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
+import type { ReactNode } from 'react';
 import { Box, MenuItem, Tooltip } from '@mui/material';
 import { useAuth } from '@pmm-extensions/api';
 import { RowOverflowMenu } from './RowOverflowMenu';
@@ -152,11 +153,14 @@ export const PbmActionDialog = ({
   item,
   clusterId,
   clusterName,
+  onChooseBackup,
   onClose,
 }: {
   item: OfferedAction;
   clusterId: string;
   clusterName: string | null;
+  /** Lets the reader choose a backup for another restore. */
+  onChooseBackup?: () => void;
   onClose: () => void;
 }) => {
   if (item.action === 'install') {
@@ -209,6 +213,7 @@ export const PbmActionDialog = ({
         clusterId={clusterId}
         clusterName={clusterName}
         {...shown}
+        onChooseBackup={onChooseBackup}
         onClose={onClose}
       />
     );
@@ -269,9 +274,12 @@ const BackUpNowItem = ({
 export const PbmActions = ({
   summary,
   clusterName,
+  renderBackups,
 }: {
   summary: OmPbmSummary;
   clusterName: string | null;
+  /** The cluster's backups, opened to choose one to restore. */
+  renderBackups?: (onClose: () => void) => ReactNode;
 }) => {
   const { canMutate } = useAuth();
   const operations = useOmOperations();
@@ -303,6 +311,10 @@ export const PbmActions = ({
                 item={item}
                 clusterId={summary.cluster_id}
                 clusterName={clusterName}
+                onChooseBackup={
+                  renderBackups &&
+                  (() => dialog.open(renderBackups(dialog.close)))
+                }
                 onClose={dialog.close}
               />
             );

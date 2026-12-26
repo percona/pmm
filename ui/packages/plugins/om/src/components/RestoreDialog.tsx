@@ -28,15 +28,24 @@ import {
   DialogTitle,
   FormControlLabel,
   LinearProgress,
+  MenuItem,
   Stack,
   Tooltip,
   Typography,
 } from '@mui/material';
 import { useAuth } from '@pmm-extensions/api';
+import { AbandonRestore } from './AbandonRestore';
+import { AllowWritesDialog } from './AllowWritesDialog';
 import { ConfirmPhraseField } from './ConfirmPhraseField';
 import { OmError } from './OmError';
 import { PbmFailureCause } from './PbmNotices';
 import { PbmProgress } from './PbmProgress';
+import {
+  RestoreAbandoned,
+  RestoreDone,
+  RestoreFailure,
+  RestoreRunning,
+} from './RestoreFollow';
 import {
   RestoreClients,
   RestoreDatabases,
@@ -45,25 +54,39 @@ import {
   RestoreReport,
   RestoreRisks,
 } from './RestoreReport';
+import { RowOverflowMenu } from './RowOverflowMenu';
 import { OmApiError } from '../api';
 import { useClusterBackups } from '../backupHooks';
+import { RESTORE_RUN, openPbmOperation } from '../backups';
 import { exactTime } from '../format';
-import { isOperationProgressing, useOmOperation } from '../operationHooks';
+import {
+  isOperationProgressing,
+  useOmOperation,
+  useOmOperations,
+} from '../operationHooks';
+import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
 import {
   useCheckRestore,
   useRestoreOperation,
   useRestoreReport,
   useRunRestore,
-  type FollowedRestore,
 } from '../restoreHooks';
 import {
   clientsRead,
   isCheckTooOld,
   isRiskFinding,
+  restoreOutcome,
   restorePoint,
+  type RestoreActionName,
+  type RestoreOutcome,
 } from '../restores';
 import { useNow } from '../useNow';
-import type { OmBackup, OmRestore, OmRestoreReport } from '../types';
+import type {
+  OmBackup,
+  OmOperation,
+  OmRestore,
+  OmRestoreReport,
+} from '../types';
 
 const TOO_OLD = 'This check is older than an hour. Check again.';
 
@@ -388,39 +411,80 @@ const RestoreConfirmation = ({
   );
 };
 
-/** How a restore that is past its confirmation goes on or ended. */
-const RestoreFollow = ({
-  followed,
-  clusterId,
+/** The two best things to do about a failed restore, the others behind a menu. */
+const OutcomeActions = ({
+  outcome,
+  busy,
+  onAction,
 }: {
-  followed: FollowedRestore;
-  clusterId: string;
-}) => {
-  const { operation, steps } = followed;
-  if (!operation) {
-    return null;
-  }
-  return (
-    <Stack sx={{ gap: 1.5 }}>
-      {isOperationProgressing(operation) && (
-        <Typography variant="body2">
-          This cannot be cancelled. You can close this dialog; PMM goes on.
-          Monitoring of this cluster is off meanwhile.
-        </Typography>
-      )}
-      {operation.status === 'succeeded' && (
-        <Alert severity="success">The restore is done.</Alert>
-      )}
-      {operation.status === 'failed' && (
-        <Alert severity="warning">
-          The restore did not finish.
-          <PbmFailureCause operation={operation} />
-        </Alert>
-      )}
-      <PbmProgress clusterId={clusterId} operation={operation} steps={steps} />
-    </Stack>
-  );
-};
+  outcome: RestoreOutcome;
+  busy: boolean;
+  onAction: (name: RestoreActionName) => void;
+}) => (
+  <>
+    {outcome.more.length > 0 && (
+      <RowOverflowMenu label="More actions for this restore">
+        {(close) =>
+          outcome.more.map(({ name, label, refusal }) => (
+            <Tooltip key={name} title={refusal}>
+              <Box component="span">
+                <MenuItem
+                  disabled={busy || refusal !== ''}
+                  onClick={() => {
+                    close();
+                    onAction(name);
+                  }}
+                >
+                  {label}
+                </MenuItem>
+              </Box>
+            </Tooltip>
+          ))
+        }
+      </RowOverflowMenu>
+    )}
+    {outcome.actions
+      .map(({ name, label, refusal }, index) => (
+        <Tooltip key={name} title={refusal}>
+          <Box component="span">
+            <Button
+              variant={index === 0 ? 'contained' : 'text'}
+              disabled={busy || refusal !== ''}
+              onClick={() => onAction(name)}
+            >
+              {label}
+            </Button>
+          </Box>
+        </Tooltip>
+      ))
+      .reverse()}
+  </>
+);
+
+/** Another open restore of the cluster, which holds this one up or waits for it. */
+const OtherRestore = ({
+  operation,
+  other,
+  onShow,
+}: {
+  operation: OmOperation;
+  other: OmOperation;
+  onShow: (operationId: string) => void;
+}) => (
+  <Alert
+    severity="info"
+    data-testid="om-restore-other"
+    action={
+      <Button color="inherit" size="small" onClick={() => onShow(other.id)}>
+        Show
+      </Button>
+    }
+  >
+    {other.created_at > operation.created_at
+      ? 'A newer restore of this cluster is open. This one cannot be resumed or abandoned until that one has started or is gone.'
+      : 'An earlier restore of this cluster did not finish.'}
+  </Alert>
+);
 
 /** A restore from its last check of the members to its end; only its confirmation changes the cluster. */
 const RestoreOperationDialog = ({
@@ -428,15 +492,22 @@ const RestoreOperationDialog = ({
   clusterName,
   backup,
   operationId,
+  onShow,
+  onChooseBackup,
   onClose,
 }: {
   clusterId: string;
   clusterName: string | null;
   backup: OmBackup | null;
   operationId: string;
+  onShow: (operationId: string) => void;
+  onChooseBackup: () => void;
   onClose: () => void;
 }) => {
   const { canMutate } = useAuth();
+  const [view, setView] = useState<'abandon' | 'allow_writes' | null>(null);
+  const operations = useOmOperations();
+  const summaries = useClusterPbmSummaries();
   const followed = useRestoreOperation(operationId);
   const { operation, busy, refused } = followed;
   const { restore, current, error: restoreError } = followed.restore;
@@ -453,6 +524,21 @@ const RestoreOperationDialog = ({
   const checking = status === 'checking';
   const awaiting = status === 'awaiting_confirmation';
   const cancelled = status === 'cancelled';
+  const failed = status === 'failed';
+  const point = restore ? restorePoint(from, name) : '';
+  const partlyRestored = !!pbmByClusterId(summaries.data).get(clusterId)
+    ?.partly_restored_since;
+  const other = openPbmOperation(
+    operations.data?.filter((op) => op.id !== operationId),
+    clusterId
+  );
+  // How it ended is known only once it is read as it stands now.
+  const ended = current ? restore : undefined;
+  const readingEnd = canMutate && !ended && !restoreError;
+  const outcome =
+    canMutate && operation && ended
+      ? restoreOutcome(operation, ended, { partlyRestored, other })
+      : undefined;
   // What it drops and the phrase are those of the version that is confirmed.
   const confirmable = awaiting && canMutate && current ? restore : undefined;
 
@@ -471,6 +557,35 @@ const RestoreOperationDialog = ({
     ...(needsTick && !consent.accepted ? ['the tick'] : []),
   ];
 
+  const onAction = (action: RestoreActionName) => {
+    switch (action) {
+      case 'resume':
+        return followed.onResume();
+      case 'restore_again':
+        return onChooseBackup();
+      default:
+        return setView(action);
+    }
+  };
+  const refusal = refused && (
+    <OmError
+      placement="item"
+      title={`Could not ${refused.verb} the restore`}
+      messages={refused.message}
+    />
+  );
+
+  if (view === 'allow_writes') {
+    return (
+      <AllowWritesDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
+        onClose={() => setView(null)}
+      />
+    );
+  }
+  const abandoning = view === 'abandon' && failed && ended;
+
   return (
     <RestoreShell
       clusterName={clusterName}
@@ -486,6 +601,13 @@ const RestoreOperationDialog = ({
               >
                 Cancel restore
               </Button>
+            )}
+            {failed && outcome && !abandoning && (
+              <OutcomeActions
+                outcome={outcome}
+                busy={busy}
+                onAction={onAction}
+              />
             )}
             {confirmable && (
               <Tooltip
@@ -554,7 +676,7 @@ const RestoreOperationDialog = ({
           clusterName={clusterName}
           restore={confirmable}
           report={report}
-          point={restorePoint(from, name)}
+          point={point}
           deadline={exactTime(operation?.deadline_at)}
           consent={consent}
           needsTick={needsTick && !report.isPending}
@@ -568,16 +690,55 @@ const RestoreOperationDialog = ({
             : 'The restore was cancelled. Nothing was changed.'}
         </Alert>
       )}
-      {!checking && !awaiting && !cancelled && (
-        <RestoreFollow followed={followed} clusterId={clusterId} />
-      )}
-      {refused && (
-        <OmError
-          placement="item"
-          title={`Could not ${refused.verb} the restore`}
-          messages={refused.message}
+      {operation && isOperationProgressing(operation) && !checking && (
+        <RestoreRunning
+          clusterId={clusterId}
+          operation={operation}
+          steps={followed.steps}
+          restore={restore}
         />
       )}
+      {(status === 'succeeded' || failed) && readingEnd && (
+        <Reading what="Reading how the restore ended" />
+      )}
+      {status === 'succeeded' && !readingEnd && (
+        <RestoreDone restore={ended} point={point} />
+      )}
+      {operation && failed && other?.kind === RESTORE_RUN && (
+        <OtherRestore operation={operation} other={other} onShow={onShow} />
+      )}
+      {operation && failed && !readingEnd && !abandoning && (
+        <RestoreFailure
+          clusterId={clusterId}
+          operation={operation}
+          steps={followed.steps}
+          restore={ended}
+          outcome={outcome}
+        />
+      )}
+      {abandoning && (
+        <AbandonRestore
+          restore={abandoning}
+          partlyRestored={abandoning.data_dropped || partlyRestored}
+          busy={busy}
+          error={refusal}
+          onBack={() => setView(null)}
+          onAbandon={(choice) =>
+            followed.onAbandon(choice, () => setView(null))
+          }
+        />
+      )}
+      {operation && status === 'abandoned' && (
+        <RestoreAbandoned
+          operation={operation}
+          liftId={followed.abandoned?.allow_writes_operation_id}
+          restore={ended}
+          outcome={outcome}
+          onAllowWrites={canMutate ? () => setView('allow_writes') : undefined}
+          onShow={onShow}
+        />
+      )}
+      {!abandoning && refusal}
       {!canMutate && operation && (
         <Typography variant="body2" color="text.secondary">
           {ADMIN_ONLY_TEXT}
@@ -594,6 +755,7 @@ export const RestoreDialog = ({
   backup = null,
   checkId = null,
   operationId: openId = null,
+  onChooseBackup,
   onClose,
 }: {
   clusterId: string;
@@ -603,15 +765,20 @@ export const RestoreDialog = ({
   checkId?: string | null;
   /** The restore to show. */
   operationId?: string | null;
+  /** Lets the reader choose a backup for another restore. */
+  onChooseBackup?: () => void;
   onClose: () => void;
 }) => {
   const [operationId, setOperationId] = useState(openId);
   return operationId ? (
     <RestoreOperationDialog
+      key={operationId}
       clusterId={clusterId}
       clusterName={clusterName}
-      backup={backup}
+      backup={operationId === openId || !openId ? backup : null}
       operationId={operationId}
+      onShow={setOperationId}
+      onChooseBackup={onChooseBackup ?? onClose}
       onClose={onClose}
     />
   ) : (

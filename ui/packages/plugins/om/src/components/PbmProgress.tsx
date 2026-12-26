@@ -73,6 +73,7 @@ export const PBM_STEP_ROWS: Record<string, StepMatrixRow[]> = {
     { step: 'restore_verify', perMember: false },
     { step: 'restore_guard_off', perMember: false },
   ],
+  'cluster.allow_writes': [{ step: 'allow_writes', perMember: false }],
 };
 
 /** Steps only some plans run, a filesystem configure's shared-directory check: the operation says which once it runs one. */
