@@ -689,7 +689,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   blocks, or a database that is not in the plan, ends the restore before it changes anything.
 - **`restore_guard_on`** tries the login of every monitoring user (`user_login`), then blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The row
   in `om_write_blocks` is committed before the block is switched on. A block that is on without a row is someone else's
-  and stays; where MongoDB cannot block writes, the restore goes on with a warning.
+  and stays; where MongoDB cannot block writes, the restore goes on with a warning. A switch
+  without a good answer may have worked, so its failure says that writes may be blocked, and the row stays until a lift.
 - **`restore_start`** sends the restore. The state `sending` is committed first, and one idempotency key covers the
   send, so it leaves PMM once. A start can reach its host many minutes late, so the last reading before it runs on the same
   host, the primary's, and returns that host's time; five minutes after it the host refuses to send (`start_too_late`,

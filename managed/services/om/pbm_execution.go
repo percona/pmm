@@ -355,6 +355,9 @@ type pbmStepRef struct {
 	Listed bool `json:"listed,omitempty"`
 	// Automation says that the write_block step logs in as PMM's automation user.
 	Automation bool `json:"automation,omitempty"`
+	// MayBlock says that a switch of the write block may have worked, and BlockStays that only a person lifts it then.
+	MayBlock   bool `json:"may_block,omitempty"`
+	BlockStays bool `json:"block_stays,omitempty"`
 	// Dropped says that a failed restore had begun to drop data, and ErrorCode is PBM's error of it.
 	Dropped   bool   `json:"dropped,omitempty"`
 	ErrorCode string `json:"error_code,omitempty"`

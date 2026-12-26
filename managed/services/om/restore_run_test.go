@@ -770,6 +770,59 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		assert.Equal(t, 2, r.sim.count(pbmHostStepRestoreStart), "a refused start and the one that restored")
 	})
 
+	for name, tc := range map[string]struct {
+		fails  string
+		partly bool
+		text   string
+		mode   int
+	}{
+		"a switch of the write block that may have worked says so": {
+			fails: writeBlockOn, mode: 2,
+			text: "but writes may be blocked; PMM allows them again by itself. Restore again, or abandon this restore",
+		},
+		"one on a partly restored cluster says that the block stays": {
+			fails: writeBlockOn, partly: true, mode: 2,
+			text: "but writes may be blocked; they stay so until somebody allows writes. Restore again, or abandon this restore",
+		},
+		"a write block that could not be read changed nothing": {
+			fails: writeBlockRead, mode: writeBlockModeOff, text: "nothing was changed. Restore again, or abandon this restore",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			if tc.partly {
+				require.NoError(t, raiseOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete, time.Now()))
+			}
+			r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+				if req.Params.Action != tc.fails {
+					return nil
+				}
+				if tc.fails == writeBlockOn {
+					r.sim.mode = 2
+				}
+				return simEnds(hostStepObserveFailed, pbmReasonClusterUnreadable, nil)
+			}
+			r.driveTo(t, restoreGuardOnStep, phaseUsers)
+			failed := r.failsLate(t)
+			assert.Equal(t, "cluster_unreadable", failed.GetFailureReason())
+			separator := ", "
+			if tc.fails == writeBlockRead {
+				separator = "; "
+			}
+			assert.Equal(t, "PMM could not reach the primary, so the restore was not started"+separator+tc.text, failed.GetErrorDetail())
+			assert.Equal(t, tc.mode, r.sim.mode)
+			block, err := findWriteBlock(r.db.Querier, r.clusterID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.fails == writeBlockOn, block != nil)
+
+			scheduler := &ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name()), stateUpdater: r.updater}
+			scheduler.reconcileRestores(t.Context())
+			lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.fails == writeBlockOn && !tc.partly, lift != "")
+		})
+	}
+
 	t.Run("looks for the primary again when it moved", func(t *testing.T) {
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {

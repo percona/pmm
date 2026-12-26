@@ -461,6 +461,11 @@ func (r *restoreRun) guardOn(ctx context.Context) (StepResultKind, error) {
 		}
 		return StepResultTimedOut, nil
 	case phaseSwitch:
+		stays, err := writeBlockStays(r.db.Querier, r.row)
+		if err != nil {
+			return "", err
+		}
+		r.ref.MayBlock, r.ref.BlockStays = true, stays != ""
 		kind, found, err := r.writeBlock(ctx, r.key+"/"+r.p.Phase, r.epoch, r.params, &r.ref, writeBlockOn)
 		if err != nil || found == nil {
 			return kind, err
@@ -1778,7 +1783,14 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 		if text == "" {
 			return ""
 		}
-		if step == restoreGuardOnStep {
+		switch {
+		case step == restoreGuardOnStep && ref.MayBlock:
+			lifts := "PMM allows them again by itself"
+			if ref.BlockStays {
+				lifts = "they stay so until somebody allows writes"
+			}
+			return text + ", so the restore was not started, but writes may be blocked; " + lifts + ". Restore again, or abandon this restore"
+		case step == restoreGuardOnStep:
 			return text + ", so the restore was not started; nothing was changed. Restore again, or abandon this restore"
 		}
 		return text + "; the data was restored, but applications may not be able to write. Resume to try again"
