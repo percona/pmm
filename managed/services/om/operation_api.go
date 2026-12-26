@@ -169,7 +169,7 @@ func (s *Service) AbandonOperation(ctx context.Context, req *omv1.AbandonOperati
 	if op.Kind == restoreRunKind {
 		kind.OnTerminal = func(tx *reform.TX, op *models.OmOperation) error {
 			var err error
-			lift, kept, err = settleAbandonedBlock(tx, op, req.AllowWrites)
+			lift, kept, err = settleAbandonedRestore(tx, op, req.AllowWrites)
 			return err
 		}
 	}

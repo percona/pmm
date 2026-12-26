@@ -139,11 +139,12 @@ func buildPbmSummary(
 			summary.Running = nil
 		}
 	}
-	summary.PartlyRestoredSince, err = clusterAttentionSince(q, clusterID, AttentionRestoreIncomplete)
+	partly, err := findClusterAttention(q, clusterID, AttentionRestoreIncomplete)
 	if err != nil {
 		return nil, pbmMemberReads{}, err
 	}
-	if summary.PartlyRestoredSince != nil {
+	if partly != nil && partly.until == nil {
+		summary.PartlyRestoredSince, summary.PartlyRestoredUncertain = timestamppb.New(partly.since), partly.uncertain
 		phrase, err := markRepairedPhrase(q, clusterID)
 		if err != nil {
 			return nil, pbmMemberReads{}, err

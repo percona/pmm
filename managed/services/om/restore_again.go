@@ -94,15 +94,19 @@ func replaceableRestores(tx *reform.TX, clusterID, operationID string) ([]string
 	return ids, nil
 }
 
+// unsettledRestoreStates are the states of a restore that may still run or start.
+var unsettledRestoreStates = []string{
+	string(models.OmRestoreSending), string(models.OmRestoreRunning), string(models.OmRestoreUnfenced), string(models.OmRestoreUnknown),
+}
+
 // abandonedUnsettled returns the cluster's latest abandoned restore that may still run or start, or empty; a restore that was
 // done since then saw that nothing of the kind was left.
 func abandonedUnsettled(q *reform.Querier, clusterID string) (string, error) {
 	var id string
 	err := q.QueryRow("SELECT r.operation_id FROM om_restores r JOIN om_operations o ON o.id = r.operation_id WHERE r.cluster_id = $1 "+
 		"AND o.status = 'abandoned' AND r.state = ANY($2) AND NOT EXISTS (SELECT 1 FROM om_restores d WHERE d.cluster_id = r.cluster_id "+
-		"AND d.state = $3 AND d.finished_at > r.updated_at) ORDER BY o.created_at DESC LIMIT 1", clusterID, pq.Array([]string{
-		string(models.OmRestoreSending), string(models.OmRestoreRunning), string(models.OmRestoreUnfenced), string(models.OmRestoreUnknown),
-	}), string(models.OmRestoreDone)).Scan(&id)
+		"AND d.state = $3 AND d.finished_at > r.updated_at) ORDER BY o.created_at DESC LIMIT 1", clusterID, pq.Array(unsettledRestoreStates),
+		string(models.OmRestoreDone)).Scan(&id)
 	if err != nil && !errors.Is(err, reform.ErrNoRows) {
 		return "", fmt.Errorf("failed to look for an abandoned restore of cluster %s: %w", clusterID, err)
 	}
@@ -194,14 +198,9 @@ func takeOverLogins(tx *reform.TX, clusterID, operationID string) error {
 	if err != nil || partly == nil {
 		return err
 	}
-	var from string
-	err = tx.QueryRow("SELECT operation_id FROM om_restores WHERE cluster_id = $1 AND data_dropped AND operation_id <> $2 "+
-		"ORDER BY started_at DESC NULLS LAST LIMIT 1", clusterID, operationID).Scan(&from)
-	if errors.Is(err, reform.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("failed to look for the restore that cluster %s is left with: %w", clusterID, err)
+	from, err := partlyRestoredBy(tx.Querier, clusterID, operationID)
+	if err != nil || from == "" {
+		return err
 	}
 	earlier, err := findRestore(tx.Querier, from)
 	if err != nil {

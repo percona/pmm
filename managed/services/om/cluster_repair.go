@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -40,21 +41,35 @@ const markRepairedKind = "cluster.mark_repaired"
 type clusterAttention struct {
 	since time.Time
 	until *time.Time
+	// uncertain says that PMM did not see what the attention is about, only that it cannot rule it out.
+	uncertain bool
 }
 
 // clusterAttentionDetail is what is kept with such an attention, whose row outlives what it was first raised for.
 type clusterAttentionDetail struct {
-	Since time.Time `json:"since"`
+	Since     time.Time `json:"since"`
+	Uncertain bool      `json:"uncertain,omitempty"`
 }
 
-// raiseOnCluster raises an attention on a whole cluster, and leaves one that is up as it is.
+// raiseOnCluster raises an attention on a whole cluster, and leaves one that is up as it is, but makes an uncertain one certain.
 func raiseOnCluster(q *reform.Querier, clusterID, reason string, since time.Time) error {
+	return raiseOnClusterWith(q, clusterID, reason, clusterAttentionDetail{Since: since.UTC()})
+}
+
+// raiseOnClusterWith raises an attention on a whole cluster with its detail; one that is up keeps its time.
+func raiseOnClusterWith(q *reform.Querier, clusterID, reason string, detail clusterAttentionDetail) error {
 	raised, err := findClusterAttention(q, clusterID, reason)
-	if err != nil || (raised != nil && raised.until == nil) {
+	if err != nil {
 		return err
 	}
+	if raised != nil && raised.until == nil {
+		if detail.Uncertain || !raised.uncertain {
+			return nil
+		}
+		detail.Since = raised.since.UTC()
+	}
 	_, err = q.Exec("SELECT om_attention_upsert($1::uuid, $2, 'cluster', $1::uuid, '', $3::jsonb, '{}'::jsonb, clock_timestamp())",
-		clusterID, reason, encodeJSON(clusterAttentionDetail{Since: since.UTC()}))
+		clusterID, reason, encodeJSON(detail))
 	if err != nil {
 		return fmt.Errorf("failed to raise %s on cluster %s: %w", reason, clusterID, err)
 	}
@@ -94,6 +109,7 @@ func findClusterAttention(q *reform.Querier, clusterID, reason string) (*cluster
 	if !kept.Since.IsZero() {
 		found.since = kept.Since
 	}
+	found.uncertain = kept.Uncertain
 	return found, nil
 }
 
@@ -113,25 +129,54 @@ func (a *clusterAttention) covers(at time.Time) bool {
 
 // refusePartlyRestored refuses to back up a cluster that a restore left half done, as such a backup looks like any other.
 func refusePartlyRestored(q *reform.Querier, clusterID string) error {
-	since, err := clusterAttentionSince(q, clusterID, AttentionRestoreIncomplete)
+	raised, err := findClusterAttention(q, clusterID, AttentionRestoreIncomplete)
 	if err != nil {
 		return status.Error(codes.Internal, err.Error())
 	}
-	if since == nil {
+	if raised == nil || raised.until != nil {
 		return nil
 	}
-	return status.Error(codes.FailedPrecondition,
-		"The cluster is only partly restored. Restore a backup, or mark it as repaired")
+	is := "is"
+	if raised.uncertain {
+		is = "may be"
+	}
+	return status.Errorf(codes.FailedPrecondition,
+		"The cluster %s only partly restored. Restore a backup, or mark it as repaired", is)
+}
+
+// markAbandonedRestore marks the cluster of a restore that a person gives up while it may still run or start as partly restored,
+// as nothing tells how it ends.
+func markAbandonedRestore(q *reform.Querier, op *models.OmOperation, restore *models.OmRestore) error {
+	if restore.Settled() || op.StartedAt == nil {
+		return nil
+	}
+	return raiseOnClusterWith(q, restore.ClusterID, AttentionRestoreIncomplete,
+		clusterAttentionDetail{Since: op.StartedAt.UTC(), Uncertain: true})
+}
+
+// partlyRestoredBy returns the cluster's latest restore, but one, that can have left it partly restored, or empty.
+func partlyRestoredBy(q *reform.Querier, clusterID, operationID string) (string, error) {
+	var id string
+	err := q.QueryRow("SELECT r.operation_id FROM om_restores r JOIN om_operations o ON o.id = r.operation_id WHERE r.cluster_id = $1 "+
+		"AND r.operation_id::text <> $2 AND (r.data_dropped OR (o.status = 'abandoned' AND r.state = ANY($3))) ORDER BY o.created_at DESC LIMIT 1",
+		clusterID, operationID, pq.Array(unsettledRestoreStates)).Scan(&id)
+	if err != nil && !errors.Is(err, reform.ErrNoRows) {
+		return "", fmt.Errorf("failed to look for the restore that left cluster %s half done: %w", clusterID, err)
+	}
+	return id, nil
 }
 
 // markRepairedPhrase is what an admin types to mark a cluster as repaired: its name and the short id of the restore that left it
 // half done.
 func markRepairedPhrase(q *reform.Querier, clusterID string) (string, error) {
-	var name, restore string
-	err := q.QueryRow("SELECT c.name, COALESCE((SELECT operation_id::text FROM om_restores r WHERE r.cluster_id = c.id AND r.data_dropped "+
-		"ORDER BY r.started_at DESC NULLS LAST LIMIT 1), '') FROM om_clusters c WHERE c.id = $1", clusterID).Scan(&name, &restore)
+	var name string
+	err := q.QueryRow("SELECT name FROM om_clusters WHERE id = $1", clusterID).Scan(&name)
 	if err != nil {
-		return "", fmt.Errorf("failed to look for the restore that left cluster %s half done: %w", clusterID, err)
+		return "", fmt.Errorf("failed to read the name of cluster %s: %w", clusterID, err)
+	}
+	restore, err := partlyRestoredBy(q, clusterID, "")
+	if err != nil {
+		return "", err
 	}
 	return strings.TrimSpace(fmt.Sprintf("REPAIRED %s %.8s", name, restore)), nil
 }

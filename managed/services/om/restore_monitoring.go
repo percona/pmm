@@ -365,11 +365,7 @@ const (
 // writeBlockStays returns why only a person may lift the write block of a restore that ended, or empty when PMM may, as the
 // cluster's data surely did not change.
 func writeBlockStays(q *reform.Querier, restore *models.OmRestore) (string, error) {
-	partly, err := clusterAttentionSince(q, restore.ClusterID, AttentionRestoreIncomplete)
-	if err != nil {
-		return "", err
-	}
-	if partly != nil || !restore.Untouched() {
+	if !restore.Untouched() {
 		return blockStaysDataChanged, nil
 	}
 	unsettled, err := abandonedUnsettled(q, restore.ClusterID)
@@ -379,6 +375,13 @@ func writeBlockStays(q *reform.Querier, restore *models.OmRestore) (string, erro
 	if unsettled != "" {
 		return blockStaysEarlierRuns, nil
 	}
+	partly, err := clusterAttentionSince(q, restore.ClusterID, AttentionRestoreIncomplete)
+	if err != nil {
+		return "", err
+	}
+	if partly != nil {
+		return blockStaysDataChanged, nil
+	}
 	progress, err := restoreProgressOf(restore)
 	if err != nil || !progress.KeepBlock {
 		return "", err
@@ -386,13 +389,23 @@ func writeBlockStays(q *reform.Querier, restore *models.OmRestore) (string, erro
 	return blockStaysKept, nil
 }
 
-// settleAbandonedBlock lifts the write block of a restore that a person gives up, or keeps it until somebody allows writes, and
-// returns the lift and whether the block stays; without a wish it lifts only what guards data that surely did not change.
-func settleAbandonedBlock(tx *reform.TX, op *models.OmOperation, allow *bool) (string, bool, error) {
+// settleAbandonedRestore marks the cluster as partly restored when a restore that a person gives up may still run, and settles
+// its write block as settleAbandonedBlock does.
+func settleAbandonedRestore(tx *reform.TX, op *models.OmOperation, allow *bool) (string, bool, error) {
 	restore, err := findRestore(tx.Querier, op.ID)
 	if err != nil {
 		return "", false, err
 	}
+	err = markAbandonedRestore(tx.Querier, op, restore)
+	if err != nil {
+		return "", false, err
+	}
+	return settleAbandonedBlock(tx, op, restore, allow)
+}
+
+// settleAbandonedBlock lifts the write block of a restore that a person gives up, or keeps it until somebody allows writes, and
+// returns the lift and whether the block stays; without a wish it lifts only what guards data that surely did not change.
+func settleAbandonedBlock(tx *reform.TX, op *models.OmOperation, restore *models.OmRestore, allow *bool) (string, bool, error) {
 	if allow == nil {
 		stays, err := writeBlockStays(tx.Querier, restore)
 		if err != nil {

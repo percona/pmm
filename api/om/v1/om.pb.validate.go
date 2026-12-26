@@ -14742,6 +14742,8 @@ func (m *PbmSummary) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for PartlyRestoredUncertain
+
 	if m.ReadAt != nil {
 		if all {
 			switch v := interface{}(m.GetReadAt()).(type) {

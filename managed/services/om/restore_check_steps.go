@@ -450,7 +450,7 @@ func (e *pbmStepExecutor) restoredContents(params pbmParams, reading *restoreRea
 			"a restore does not bring them back")
 	}
 	if slices.Contains(warnings, backupWarningPartlyRestored) {
-		reading.add(false, backupWarningPartlyRestored, "the backup was taken while the cluster was only partly restored, so its data may "+
+		reading.add(false, backupWarningPartlyRestored, "the backup was taken while the cluster was, or may have been, only partly restored, so its data may "+
 			"not be whole; prefer another backup")
 	}
 	switch {

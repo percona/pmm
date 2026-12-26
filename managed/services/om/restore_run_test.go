@@ -1970,6 +1970,8 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 			}
 			assert.Equal(t, "abandoned", resp.Operation.Status)
 			assert.Equal(t, !tc.lifts, resp.WriteBlockKept)
+			restore := r.restore(t)
+			assert.Equal(t, tc.earlier || restore.DataDropped || !restore.Settled(), attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
 			// A cluster marked as repaired does not make PMM lift a block that a person kept.
 			require.NoError(t, clearOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete))
 			(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).reconcileRestores(t.Context())
@@ -1979,6 +1981,62 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 			assert.Equal(t, tc.lifts, lift != "")
 		})
 	}
+
+	for state, marked := range map[models.OmRestoreState]bool{
+		models.OmRestorePlanned: false, models.OmRestoreSending: true, models.OmRestoreRunning: true, models.OmRestoreDone: false,
+		models.OmRestoreFailed: false, models.OmRestoreLost: false, models.OmRestoreUnfenced: true, models.OmRestoreNotStarted: false,
+		models.OmRestoreUnknown: true,
+	} {
+		t.Run("one that is "+string(state)+" and dropped nothing that PMM saw", func(t *testing.T) {
+			r := newRestoreRun(t)
+			refused(r)
+			r.drive(t, models.OmOperationFailed)
+			_, err := r.db.Exec("UPDATE om_restores SET state = $1", string(state))
+			require.NoError(t, err)
+			_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+				OperationId: r.op.ID, Version: r.operation(t).Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+			})
+			require.NoError(t, err)
+			mark, err := findClusterAttention(r.db.Querier, r.clusterID, AttentionRestoreIncomplete)
+			require.NoError(t, err)
+			if !marked {
+				assert.Nil(t, mark)
+				return
+			}
+			require.NotNil(t, mark)
+			assert.True(t, mark.uncertain)
+			assert.Nil(t, mark.until)
+			assert.True(t, mark.since.Equal(r.operation(t).StartedAt.AsTime()), "a backup taken since the restore began may not be whole")
+			phrase, err := markRepairedPhrase(r.db.Querier, r.clusterID)
+			require.NoError(t, err)
+			assert.Contains(t, phrase, r.op.ID[:8])
+
+			delete(r.sim.answer, pbmHostStepRestoreStart)
+			r.another(t)
+			r.driveTo(t, restoreUsersStep, phaseUsers)
+			mark, err = findClusterAttention(r.db.Querier, r.clusterID, AttentionRestoreIncomplete)
+			require.NoError(t, err)
+			assert.False(t, mark.uncertain, "PMM saw the next one delete data")
+			assert.True(t, r.progress(t).Inherited, "the abandoned one can have taken the logins")
+			r.drive(t, models.OmOperationSucceeded)
+			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		})
+	}
+
+	t.Run("the mark is not made when the abandon is refused", func(t *testing.T) {
+		r := newRestoreRun(t)
+		refused(r)
+		r.drive(t, models.OmOperationFailed)
+		lift, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
+		require.NoError(t, err)
+		_, err = r.db.Exec("UPDATE om_restores SET state = 'unknown'")
+		require.NoError(t, err)
+		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: r.operation(t).Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+		})
+		assertStatus(t, err, codes.FailedPrecondition, "cluster "+r.clusterID+" is busy with cluster.allow_writes operation "+lift.OperationId)
+		assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+	})
 
 	t.Run("without a block there is nothing to keep or to lift", func(t *testing.T) {
 		r := newRestoreRun(t)
@@ -2380,7 +2438,7 @@ func TestRestoreAgain(t *testing.T) {
 		require.NoError(t, err)
 		refusal := `pq: new row for relation "om_restores" violates check constraint "test_no_keep" (23514)`
 		err = r.db.InTransaction(func(tx *reform.TX) error {
-			_, _, err := settleAbandonedBlock(tx, r.op, nil)
+			_, _, err := settleAbandonedRestore(tx, r.op, nil)
 			return err
 		})
 		require.EqualError(t, err, "failed to record that the write block of restore "+first+" stays: "+refusal)

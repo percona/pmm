@@ -735,8 +735,9 @@ running restore goes on after a restart of pmm-managed whatever its state. It ca
 opens a `cluster.allow_writes` that nobody has to confirm; with false the block stays until somebody allows writes. Unset, it lifts
 the block only when the cluster's data surely did not change: the restore ended without dropping any, or never started, no
 earlier one left the cluster partly restored, no abandoned one may still write, and the block was not kept before. The answer
-says which: `allow_writes_operation_id` or `write_block_kept`. The scan scheduler turns monitoring on again however the restore
-ended, and opens the same lift for a restore that was not started, under the same conditions.
+says which: `allow_writes_operation_id` or `write_block_kept`. An abandon of a restore that may
+still run or start (`sending`, `running`, `unfenced`, `unknown`) raises `restore_incomplete` in the same transaction, also when PMM
+saw no data dropped. The scan scheduler turns monitoring on again however the restore ended, and opens the same lift for a restore that was not started, under the same conditions.
 
 `GetRestore` says what is left to do: `can_resume`, by the rules that `ResumeOperation` refuses with, `can_restore_again`, and
 `write_block`, which is `UNKNOWN` for a block that PMM was to switch on and never saw on. For a failed restore with PMM's block,
@@ -779,7 +780,8 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   row, as the switch can reach the host late. When a restore switches the block on again after a switch without an answer, the
   row stays after a lift too, with `on_since` unset, until the earlier switch cannot arrive any more. A mode that was not read
   removes nothing, and raises `writes_blocked` for a block PMM saw on.
-- **`restore_incomplete`** marks a cluster that a restore left half done. `backup.run` is refused meanwhile, and a
+- **`restore_incomplete`** marks a cluster that a restore left half done, or may have: when a restore that may still run or start was
+  abandoned before PMM saw it drop data, `PbmSummary.partly_restored_uncertain` is true, until a later one drops data. `backup.run` is refused meanwhile, and a
   backup that a scan finds and that started meanwhile gets the warning `cluster_partly_restored`. A later restore
   that succeeds clears it, or `MarkClusterRepaired` with the phrase `REPAIRED <cluster name> <first 8 characters of
   the failed restore's id>`, which `PbmSummary.mark_repaired_phrase` gives and which records a

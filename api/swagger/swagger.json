@@ -35857,6 +35857,11 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 18
+                      },
+                      "partly_restored_uncertain": {
+                        "description": "Whether PMM did not see that restore delete data, so that the cluster may still be whole.",
+                        "type": "boolean",
+                        "x-order": 19
                       }
                     }
                   },

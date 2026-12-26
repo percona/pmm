@@ -1752,6 +1752,8 @@ message PbmSummary {
   optional google.protobuf.Timestamp writes_blocked_since = 18;
   // What to type to mark a partly restored cluster as repaired; unset for any other cluster.
   optional string mark_repaired_phrase = 19;
+  // Whether PMM did not see that restore delete data, so that the cluster may still be whole.
+  bool partly_restored_uncertain = 20;
 }
 
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.

@@ -579,6 +579,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// What to type to mark a partly restored cluster as repaired; unset for any other cluster.
 	MarkRepairedPhrase *string `json:"mark_repaired_phrase,omitempty"`
 
+	// Whether PMM did not see that restore delete data, so that the cluster may still be whole.
+	PartlyRestoredUncertain bool `json:"partly_restored_uncertain,omitempty"`
+
 	// configure
 	Configure *ListClusterPbmSummariesOKBodySummariesItems0Configure `json:"configure,omitempty"`
 

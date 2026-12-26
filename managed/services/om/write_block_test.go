@@ -325,6 +325,30 @@ func TestPartlyRestoredCluster(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("says when PMM only cannot rule it out", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyFixture(t, db)
+		summary := func() *omv1.PbmSummary {
+			resp, err := f.svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{ClusterId: &f.clusterID})
+			require.NoError(t, err)
+			return resp.Summaries[0]
+		}
+		first := time.Now().UTC().Add(-time.Hour)
+		uncertain := clusterAttentionDetail{Since: first, Uncertain: true}
+		require.NoError(t, raiseOnClusterWith(db.Querier, f.clusterID, AttentionRestoreIncomplete, uncertain))
+		assert.True(t, summary().PartlyRestoredUncertain)
+		_, err := f.runBackup(t)
+		assertStatus(t, err, codes.FailedPrecondition, "The cluster may be only partly restored. Restore a backup, or mark it as repaired")
+
+		require.NoError(t, raiseOnCluster(db.Querier, f.clusterID, AttentionRestoreIncomplete, time.Now()))
+		assert.False(t, summary().PartlyRestoredUncertain)
+		assert.Equal(t, first, summary().PartlyRestoredSince.AsTime())
+		require.NoError(t, raiseOnClusterWith(db.Querier, f.clusterID, AttentionRestoreIncomplete, uncertain))
+		assert.False(t, summary().PartlyRestoredUncertain, "what PMM saw stays certain")
+		require.NoError(t, clearOnCluster(db.Querier, f.clusterID, AttentionRestoreIncomplete))
+		assert.False(t, summary().PartlyRestoredUncertain)
+	})
+
 	t.Run("shows since when, anew each time", func(t *testing.T) {
 		db := lockTestDB(t)
 		f, _ := readyFixture(t, db)
