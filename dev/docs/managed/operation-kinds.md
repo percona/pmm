@@ -595,10 +595,18 @@ A manifest from before users and roles were recorded is a part that is not known
 A restore replays the changes made while the backup ran. So a namespace created then belongs to the
 backup, though of it only the name is known (`some_options_and_indexes`), and one dropped or renamed
 away then does not. One of which the host step cannot tell is never a difference and is named in
-`namespaces_unsettled`, a part that is not known. A manifest without these three lists is compared
-by the namespaces in the backup's files alone. A restore keeps the collections of the `admin`
-database that the backup lacks (`namespaces_kept`), so they do not count for the result. An index
-key whose field order the host step cannot tell (`index_key_order`) is not known either.
+`namespaces_unsettled`, a part that is not known.
+
+The host step gives no such lists when it could not read the changes, when a list was cut, or when
+it does not know whether the backup is selective, and older manifests have none. The namespaces in
+the backup's files are then compared as they are, and `namespaces_during_unknown` says that this is
+a part that is not known, so the result is never `MATCHES_COMPARED`. An extra namespace of the
+cluster may then be one that the backup brings back. Names read from the cluster after the backup
+need no lists.
+
+A restore keeps the collections of the `admin` database that the backup lacks (`namespaces_kept`),
+so they do not count for the result. An index key whose field order the host step cannot tell
+(`index_key_order`) is not known either.
 
 The manifest is read right after the backup ended, so it can show a later state than the backup
 holds. The host step counts the changes of collections and indexes, and of users and roles, between

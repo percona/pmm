@@ -279,6 +279,7 @@ func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
 		passed    time.Duration
 		connected map[string]bool
 		follower  bool
+		leaseLost bool
 		checks    CheckProvider
 	}
 	for name, tc := range map[string]struct {
@@ -309,6 +310,9 @@ func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
 		},
 		"those a leader saw before it was a follower": {
 			steps: []step{{connected: none}, {passed: 50 * time.Second, connected: both, follower: true}, {passed: 50 * time.Second, connected: none}},
+		},
+		"those of before a tick that could not renew the lease": {
+			steps: []step{{connected: none}, {passed: 50 * time.Second, connected: both, leaseLost: true}, {passed: 50 * time.Second, connected: none}},
 		},
 		"those of before a tick that waited for no scan": {
 			steps: []step{
@@ -353,7 +357,12 @@ func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
 				if next.checks != nil {
 					runner.checks = next.checks
 				}
-				runner.Tick(t.Context())
+				ctx, cancel := context.WithCancel(t.Context())
+				if next.leaseLost {
+					cancel()
+				}
+				runner.Tick(ctx)
+				cancel()
 				resp, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: run.op.ID})
 				require.NoError(t, err)
 				op = resp.Operation

@@ -376,7 +376,13 @@ func failedRead(ref *pbmStepRef, kind StepResultKind, patience time.Duration, no
 	}
 	if patience == 0 {
 		final := slices.Contains(backupFinalReasons, ref.Reason) || (ref.Reason == restoreFindingNoPrimary && lacksPrimary(ref))
-		if kind == StepResultBlocked || final || ref.FailedReads >= backupMaxFailedReads {
+		if kind == StepResultBlocked || final {
+			return kind
+		}
+		if ref.FailedReads >= backupMaxFailedReads {
+			if len(ref.NoPrimary) > 0 {
+				ref.Reason = restoreFindingNoPrimary
+			}
 			return kind
 		}
 		return StepResultTimedOut

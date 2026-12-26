@@ -52,6 +52,7 @@ const (
 	compareAccountDetails    = "account_details"
 	compareNamesFromCluster  = "names_from_cluster"
 	compareUnsettled         = "namespaces_unsettled"
+	compareDuringUnknown     = "namespaces_during_unknown"
 )
 
 // compareNeverCodes are what PMM never compares though both sides have it, which leaves no part of either unread.
@@ -95,8 +96,8 @@ type backupContents struct {
 	// Users and Roles are nil when they were not recorded.
 	Users *[]string `json:"users"`
 	Roles *[]string `json:"roles"`
-	// During names the namespaces that came or went while the backup ran, none when that is not known.
-	During namespacesDuring `json:"during"`
+	// During names the namespaces that came or went while the backup ran, nil when that is not known.
+	During *namespacesDuring `json:"during"`
 }
 
 // namespacesDuring are the namespaces that came or went while a backup ran, which a restore replays.
@@ -111,6 +112,9 @@ type namespacesDuring struct {
 
 // restored returns by name the namespaces a restore is to leave; of one created while the backup ran only the name is known.
 func (b backupContents) restored() map[string]backupNamespace {
+	if b.During == nil {
+		return namespacesByName(b.Namespaces)
+	}
 	byName := make(map[string]backupNamespace, len(b.Namespaces)+len(b.During.Created))
 	for _, name := range b.During.Created {
 		byName[name] = backupNamespace{Namespace: name}
@@ -258,6 +262,8 @@ func compareWithBackup(backup *backupContents, cluster clusterInventory) backupC
 		out.skip(compareBackupNotRead)
 	case backup.FromCluster:
 		out.skip(compareNamesFromCluster)
+	case backup.During == nil:
+		out.skip(compareDuringUnknown)
 	}
 	if backup.DDL != "" {
 		out.skip(backup.DDL)
@@ -311,19 +317,19 @@ func (c *backupComparison) skip(code string, names ...namespaceIndex) {
 // compareNamespaces compares the names of the namespaces, then the options and indexes of those both sides have.
 func (c *backupComparison) compareNamespaces(backup backupContents, cluster clusterInventory) {
 	held, live := backup.restored(), namespacesByName(cluster.Namespaces)
-	unsettled := make([]namespaceIndex, 0, len(backup.During.Unsettled))
-	for _, name := range backup.During.Unsettled {
-		delete(live, name)
-		unsettled = append(unsettled, namespaceIndex{Namespace: name})
+	var unsettled []string
+	if backup.During != nil {
+		unsettled = backup.During.Unsettled
 	}
-	if len(unsettled) > 0 {
-		c.skip(compareUnsettled, unsettled...)
+	for _, name := range unsettled {
+		delete(live, name)
+		c.skip(compareUnsettled, namespaceIndex{Namespace: name})
 	}
 	clusterCut := cluster.NamespacesTruncated || len(cluster.Namespaces) < int(cluster.NamespaceCount)
 	if backup.NamesCut {
 		c.skip(compareBackupNamesCut)
 	} else {
-		c.findExtra(held, live, backup.During.Unsettled, cluster.Databases)
+		c.findExtra(held, live, unsettled, cluster.Databases)
 	}
 	if cluster.ChangedDuringRead > 0 {
 		c.skip(compareClusterChanged)

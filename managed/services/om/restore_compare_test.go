@@ -47,7 +47,7 @@ func comparedPair(t *testing.T) (*backupContents, *clusterInventory) {
 	t.Helper()
 	backup := &backupContents{
 		Namespaces: decodeNamespaces(t, comparedNamespaces),
-		Users:      &[]string{"admin.pmm", "shop.app.rw"}, Roles: &[]string{"shop.clerk"},
+		Users:      &[]string{"admin.pmm", "shop.app.rw"}, Roles: &[]string{"shop.clerk"}, During: &namespacesDuring{},
 	}
 	cluster := &clusterInventory{
 		Databases:     []inventoryDatabase{{Name: "shop"}, {Name: "zażółć"}},
@@ -99,7 +99,7 @@ func TestCompareWithBackup(t *testing.T) {
 	})
 
 	t.Run("an empty backup and an empty cluster are equal", func(t *testing.T) {
-		result := compareWithBackup(&backupContents{Users: &[]string{}, Roles: &[]string{}}, clusterInventory{})
+		result := compareWithBackup(&backupContents{Users: &[]string{}, Roles: &[]string{}, During: &namespacesDuring{}}, clusterInventory{})
 		assert.Equal(t, backupComparison{NotCompared: open("account_details")}, result)
 		assert.Equal(t, comparisonMatchesCompared, result.result())
 	})
@@ -402,7 +402,7 @@ func TestCompareWithBackup(t *testing.T) {
 		},
 		"a collection created while the backup ran belongs to it, and only its name is known": {
 			change: func(backup *backupContents, cluster *clusterInventory) {
-				backup.During = namespacesDuring{Created: []string{"during.a"}}
+				backup.During = &namespacesDuring{Created: []string{"during.a"}}
 				addDatabase(cluster, "during", "during.a")
 			},
 			want: backupComparison{
@@ -413,7 +413,7 @@ func TestCompareWithBackup(t *testing.T) {
 		},
 		"a collection created while the backup ran that the cluster lost comes back": {
 			change: func(backup *backupContents, _ *clusterInventory) {
-				backup.During = namespacesDuring{Created: []string{"during.a"}}
+				backup.During = &namespacesDuring{Created: []string{"during.a"}}
 			},
 			want:    backupComparison{DatabasesDropped: dropped, NamespacesMissing: []string{"during.a"}},
 			differs: true,
@@ -421,7 +421,7 @@ func TestCompareWithBackup(t *testing.T) {
 		"a collection dropped while the backup ran does not come back": {
 			change: func(backup *backupContents, _ *clusterInventory) {
 				backup.Namespaces = append(backup.Namespaces, view("old.a"))
-				backup.During = namespacesDuring{Removed: []string{"old.a"}}
+				backup.During = &namespacesDuring{Removed: []string{"old.a"}}
 			},
 			want:   backupComparison{DatabasesDropped: dropped},
 			result: comparisonMatchesCompared,
@@ -429,7 +429,7 @@ func TestCompareWithBackup(t *testing.T) {
 		"a collection dropped while the backup ran that the cluster has again is dropped for good": {
 			change: func(backup *backupContents, cluster *clusterInventory) {
 				backup.Namespaces = append(backup.Namespaces, view("old.a"))
-				backup.During = namespacesDuring{Removed: []string{"old.a"}}
+				backup.During = &namespacesDuring{Removed: []string{"old.a"}}
 				addDatabase(cluster, "old", "old.a")
 			},
 			want: backupComparison{
@@ -439,7 +439,7 @@ func TestCompareWithBackup(t *testing.T) {
 		},
 		"a rename while the backup ran": {
 			change: func(backup *backupContents, cluster *clusterInventory) {
-				backup.During = namespacesDuring{Created: []string{"shop.sales"}, Removed: []string{"shop.orders"}}
+				backup.During = &namespacesDuring{Created: []string{"shop.sales"}, Removed: []string{"shop.orders"}}
 				orders(t, cluster.Namespaces).Namespace = "shop.sales"
 			},
 			want: backupComparison{
@@ -451,14 +451,14 @@ func TestCompareWithBackup(t *testing.T) {
 		"an unsettled collection only the backup's files have is no difference": {
 			change: func(backup *backupContents, _ *clusterInventory) {
 				backup.Namespaces = append(backup.Namespaces, view("edge.a"))
-				backup.During = namespacesDuring{Unsettled: []string{"edge.a"}}
+				backup.During = &namespacesDuring{Unsettled: []string{"edge.a"}}
 			},
 			want:   backupComparison{DatabasesDropped: dropped, NotCompared: unsettled},
 			result: comparisonIncomplete,
 		},
 		"an unsettled collection only the cluster has is no difference, nor is its database": {
 			change: func(backup *backupContents, cluster *clusterInventory) {
-				backup.During = namespacesDuring{Unsettled: []string{"edge.a"}}
+				backup.During = &namespacesDuring{Unsettled: []string{"edge.a"}}
 				addDatabase(cluster, "edge", "edge.a")
 			},
 			want:   backupComparison{DatabasesDropped: append(slices.Clone(dropped), "edge"), NotCompared: unsettled},
@@ -467,7 +467,7 @@ func TestCompareWithBackup(t *testing.T) {
 		"an unsettled collection both sides have is not compared": {
 			change: func(backup *backupContents, cluster *clusterInventory) {
 				backup.Namespaces = append(backup.Namespaces, view("edge.a"))
-				backup.During = namespacesDuring{Unsettled: []string{"edge.a"}}
+				backup.During = &namespacesDuring{Unsettled: []string{"edge.a"}}
 				addDatabase(cluster, "edge", "edge.a")
 				cluster.Namespaces[len(cluster.Namespaces)-1].Type = "collection"
 			},

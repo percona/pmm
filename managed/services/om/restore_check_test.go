@@ -612,6 +612,35 @@ func inventoryResult(inventory *clusterInventory) *pbmHostStepResult {
 	return result
 }
 
+func TestFailedReadsWithoutAPrimary(t *testing.T) {
+	const unreadable = "inventory_unreadable"
+	for name, tc := range map[string]struct {
+		reasons []string
+		want    string
+	}{
+		"one member that says so counts once the reads are used up": {
+			reasons: []string{unreadable, "no_primary", unreadable, unreadable, unreadable}, want: "no_primary",
+		},
+		"no member says so": {reasons: []string{unreadable, unreadable, unreadable, unreadable, unreadable}, want: unreadable},
+		"a reason that reading again does not change goes first": {
+			reasons: []string{"no_primary", "inventory_timed_out"}, want: "inventory_timed_out",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ref := &pbmStepRef{Targets: []int{0, 1, 2, 3, 4}}
+			for i, reason := range tc.reasons {
+				ref.MemberIndex, ref.Reason = ref.Targets[i], reason
+				want := StepResultTimedOut
+				if i == len(tc.reasons)-1 {
+					want = StepResultFailed
+				}
+				require.Equal(t, want, failedRead(ref, StepResultFailed, 0, time.Now()), "read %d", i)
+			}
+			assert.Equal(t, tc.want, ref.Reason)
+		})
+	}
+}
+
 func TestRestoreInventoryStep(t *testing.T) {
 	t.Run("keeps the reading out of the step's reference", func(t *testing.T) {
 		run := newRestoreCheck(t)
@@ -710,6 +739,17 @@ func TestRestoreInventoryStep(t *testing.T) {
 		assert.Equal(t, noPrimary, run.readingOf(t).Findings)
 	})
 
+	t.Run("the only data-bearing member is asked twice", func(t *testing.T) {
+		run := newRestoreCheck(t)
+		params := pbmParamsOf(run.op)
+		params.Members = params.Members[:1]
+		run.op.Params = encodeJSON(params)
+		asked, kind := answers(t, run, run.begin(t, restoreInventoryStep), "no_primary", "no_primary")
+		require.Equal(t, StepResultOk, kind)
+		assert.Equal(t, []int{0, 0}, asked)
+		assert.Equal(t, noPrimary, run.readingOf(t).Findings)
+	})
+
 	t.Run("an answer without a list is not an empty cluster", func(t *testing.T) {
 		run := newRestoreCheck(t)
 		key := run.begin(t, restoreInventoryStep)
@@ -798,6 +838,7 @@ func (r backupRun) recordTestManifest(t *testing.T, change func(*models.OmBackup
 		BackupID: backup.ID, NamespacesSource: models.OmBackupNamespacesArchive, Manifest: []byte(comparedNamespaces), NamespaceCount: 4,
 		Users: []byte(`["admin.pmm", "shop.app.rw"]`), Roles: []byte(`["shop.clerk"]`),
 		StructureChangesAfter: new(int32(0)), AccountChangesAfter: new(int32(0)),
+		ChangedDuring: []byte(`{"created":[],"removed":[],"unsettled":[]}`),
 	}
 	if change != nil {
 		change(manifest)
@@ -1182,30 +1223,56 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	for name, tc := range map[string]struct {
-		source models.OmBackupNamespacesSource
-		during string
-		extra  int32
-		result omv1.RestoreComparisonResult
+		source  models.OmBackupNamespacesSource
+		during  string
+		kept    bool
+		extra   int32
+		result  omv1.RestoreComparisonResult
+		unknown bool
 	}{
-		"a collection created while the backup ran is not one a restore drops for good": {models.OmBackupNamespacesArchive, `{"created":["shop.new"],"removed":[],"unsettled":[]}`, 0, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_INCOMPLETE},
-		"a manifest that does not tell is compared by the files' names":                 {models.OmBackupNamespacesArchive, ``, 1, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_DIFFERS},
-		"the cluster's own names are complete already":                                  {models.OmBackupNamespacesLive, `{"created":["shop.new"],"removed":[],"unsettled":[]}`, 1, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_DIFFERS},
+		"a collection created while the backup ran is not one a restore drops for good": {
+			source: models.OmBackupNamespacesArchive, during: `{"created":["shop.new"],"removed":[],"unsettled":[]}`,
+			result: omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_INCOMPLETE,
+		},
+		"a manifest that does not tell what came and went says so beside a difference": {
+			source: models.OmBackupNamespacesArchive, extra: 1, unknown: true,
+			result: omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_DIFFERS,
+		},
+		"a manifest that does not tell what came and went proves no match": {
+			source: models.OmBackupNamespacesArchive, kept: true, unknown: true,
+			result: omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_INCOMPLETE,
+		},
+		"the cluster's own names are complete already": {
+			source: models.OmBackupNamespacesLive, during: `{"created":["shop.new"],"removed":[],"unsettled":[]}`, extra: 1,
+			result: omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_DIFFERS,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, func(manifest *models.OmBackupManifest) {
 				manifest.NamespacesSource = tc.source
+				manifest.ChangedDuring = nil
 				if tc.during != "" {
 					manifest.ChangedDuring = []byte(tc.during)
 				}
 			})
 			reading := read(t)
-			reading.Inventory.Namespaces = append(reading.Inventory.Namespaces, backupNamespace{Namespace: "shop.new"})
-			reading.Inventory.NamespaceCount++
+			if !tc.kept {
+				reading.Inventory.Namespaces = append(reading.Inventory.Namespaces, backupNamespace{Namespace: "shop.new"})
+				reading.Inventory.NamespaceCount++
+			}
 			report := compare(t, run, reading)
 			assert.Equal(t, tc.extra, report.Comparison.NamespacesExtra.GetTotal())
 			assert.Equal(t, tc.result, report.Comparison.Result)
+			i := slices.IndexFunc(report.Comparison.NotCompared, func(n *omv1.RestoreNotCompared) bool { return n.Code == "namespaces_during_unknown" })
+			require.Equal(t, tc.unknown, i >= 0)
+			if tc.unknown {
+				assert.True(t, report.Comparison.NotCompared[i].Unknown)
+				assert.Equal(t, "PMM does not know which namespaces were created or removed while the backup ran; a restore brings back one "+
+					"created then, so an extra one of the cluster may not be lost, and does not leave one removed then",
+					report.Comparison.NotCompared[i].Text)
+			}
 		})
 	}
 
@@ -1360,7 +1427,7 @@ func TestEveryCodeNotComparedHasAText(t *testing.T) {
 		compareRolesNotRecorded, compareClusterUsersCut, compareClusterRolesCut, compareDDLDuringBackup, compareDDLUnknown,
 		compareClusterChanged, compareOtherOptions, compareOtherNotRecorded, compareKeyOrder,
 		compareStructureChanged, compareStructureUnknown, compareAccountsChanged, compareAccountsUnknown, compareAccountDetails,
-		compareNamesFromCluster, compareUnsettled,
+		compareNamesFromCluster, compareUnsettled, compareDuringUnknown,
 	} {
 		assert.NotEmpty(t, restoreNotComparedTexts[code], code)
 	}

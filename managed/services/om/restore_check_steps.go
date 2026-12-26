@@ -88,14 +88,16 @@ var restoreNotComparedTexts = map[string]string{
 	compareDatabasesCut:      "the cluster has more databases than PMM reads, and a restore drops those that are not listed too",
 	compareOptionsAndIndexes: "only the names of namespaces were compared, not their options and indexes",
 	compareSomeOptions:       "the options and indexes of some namespaces are not known, so only their names were compared",
-	compareUnsettled:         "some namespaces changed just as the backup ended, so PMM cannot tell whether a restore leaves them",
-	compareCollations:        "whether there is a collation was compared, not which one",
-	comparePartialFilters:    "the fields of partial index filters were compared, not the filters",
-	compareValidators:        "whether there is a validator was compared, not the validator",
-	compareViews:             "the names of views were compared, not what they show",
-	compareUsersNotRecorded:  "the users in the backup are not recorded; a restore replaces the cluster's users with them",
-	compareRolesNotRecorded:  "the roles in the backup are not recorded; a restore replaces the cluster's roles with them",
-	compareClusterUsersCut:   "the cluster has more users than PMM reads, so PMM cannot tell which ones of the backup it lacks",
+	compareUnsettled:         "PMM cannot tell from the changes made while the backup ran whether a restore leaves some namespaces",
+	compareDuringUnknown: "PMM does not know which namespaces were created or removed while the backup ran; a restore brings back one created " +
+		"then, so an extra one of the cluster may not be lost, and does not leave one removed then",
+	compareCollations:       "whether there is a collation was compared, not which one",
+	comparePartialFilters:   "the fields of partial index filters were compared, not the filters",
+	compareValidators:       "whether there is a validator was compared, not the validator",
+	compareViews:            "the names of views were compared, not what they show",
+	compareUsersNotRecorded: "the users in the backup are not recorded; a restore replaces the cluster's users with them",
+	compareRolesNotRecorded: "the roles in the backup are not recorded; a restore replaces the cluster's roles with them",
+	compareClusterUsersCut:  "the cluster has more users than PMM reads, so PMM cannot tell which ones of the backup it lacks",
 	compareDDLDuringBackup: "collections or indexes were changed while the backup ran, so a restore may bring back something else than " +
 		"its record says",
 	compareDDLUnknown: "PMM could not tell whether collections or indexes were changed while the backup ran, so its record may not " +
@@ -503,7 +505,7 @@ func manifestContents(manifest *models.OmBackupManifest, warnings []string, sele
 	}
 	if live {
 		// The cluster's names already have what came and went.
-		contents.During = namespacesDuring{}
+		contents.During = nil
 	}
 	// The warning is of the names the cluster had, which say nothing of a list read from the backup's files.
 	contents.NamesCut = len(contents.Namespaces) < int(manifest.NamespaceCount) ||
