@@ -9,7 +9,13 @@ export default class OperationsAutomationsPage extends BasePage {
   private readonly expandedRow = this.page
     .locator(tableDataRows)
     .filter({ has: this.page.getByRole('cell', { exact: true, name: 'Collapse' }) });
-  readonly steps = { installPackages: 'Installing packages', removePackages: 'Removing packages' };
+  readonly steps = {
+    installPackages: 'Installing packages',
+    removeData: 'Removing data directories',
+    removePackages: 'Removing packages',
+    stopService: 'Stopping mongod',
+    verifyMongod: 'Verifying mongod',
+  };
   builders = {
     abortButton: (replicaSetName: string) =>
       this.builders.installPanel(replicaSetName).getByRole('button', { exact: true, name: 'Abort' }),
