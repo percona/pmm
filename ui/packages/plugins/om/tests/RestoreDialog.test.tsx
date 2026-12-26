@@ -152,6 +152,18 @@ describe('the check before a restore', () => {
     await waitFor(() => expect(server.writes).toHaveLength(2));
   });
 
+  it('says that it lost sight of a running check', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    checkAnswers('running');
+    server.steps = [aStep('restore_inventory', 'running')];
+    dialog({ backup: aBackup() });
+    await screen.findByText('Reading the cluster');
+    server.failing[`/operations/${CHECK}`] = 'no answer';
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(await screen.findByText('no answer')).toBeVisible();
+    expect(screen.getByText('Reading the cluster')).toBeVisible();
+  });
+
   it('says why a check could not start', async () => {
     server.failing['/backups/b-1:checkRestore'] = 'the cluster is busy';
     dialog({ backup: aBackup() });

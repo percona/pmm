@@ -57,7 +57,7 @@ import {
 import { RowOverflowMenu } from './RowOverflowMenu';
 import { OmApiError } from '../api';
 import { useClusterBackups } from '../backupHooks';
-import { RESTORE_RUN, openPbmOperation } from '../backups';
+import { ALLOW_WRITES, RESTORE_RUN, openPbmOperation } from '../backups';
 import { exactTime } from '../format';
 import {
   isOperationProgressing,
@@ -262,7 +262,7 @@ const RestoreCheckDialog = ({
           messages={trigger.error.message}
         />
       )}
-      {read.isError && !checking && (
+      {read.isError && (
         <OmError
           placement="item"
           title="Could not read the check"
@@ -702,7 +702,7 @@ const RestoreOperationDialog = ({
         <Reading what="Reading how the restore ended" />
       )}
       {status === 'succeeded' && !readingEnd && (
-        <RestoreDone restore={ended} point={point} />
+        <RestoreDone restore={ended} admin={canMutate} point={point} />
       )}
       {operation && failed && other?.kind === RESTORE_RUN && (
         <OtherRestore operation={operation} other={other} onShow={onShow} />
@@ -731,7 +731,11 @@ const RestoreOperationDialog = ({
       {operation && status === 'abandoned' && (
         <RestoreAbandoned
           operation={operation}
-          liftId={followed.abandoned?.allow_writes_operation_id}
+          liftId={
+            other?.kind === ALLOW_WRITES
+              ? other.id
+              : followed.abandoned?.allow_writes_operation_id
+          }
           restore={ended}
           outcome={outcome}
           onAllowWrites={canMutate ? () => setView('allow_writes') : undefined}

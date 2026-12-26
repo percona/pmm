@@ -86,12 +86,14 @@ export function useRestoreReport(checkId: string | null) {
 /** A restore as it stood at a version of its operation, from `GET /v1/om/restores/{id}`, which answers admins only. */
 export function useRestore(
   operationId: string | null,
-  operation: OmOperation | undefined
+  operation: OmOperation | undefined,
+  /** Who reads it: readers that know different versions of the operation would refetch a shared read in turns. */
+  reader: 'dialog' | 'list' = 'dialog'
 ) {
   const { canMutate } = useAuth();
   const version = operation?.version;
   const read = useQuery<{ restore: OmRestore; version: number | undefined }>({
-    queryKey: [...RESTORES_KEY, operationId],
+    queryKey: [...RESTORES_KEY, operationId, reader],
     enabled: canMutate && Boolean(operationId),
     queryFn: async () => ({
       version,
@@ -99,14 +101,19 @@ export function useRestore(
         `/restores/${encodeURIComponent(operationId ?? '')}`
       ),
     }),
-    refetchInterval: () => {
+    refetchInterval: (query) => {
       if (!operation) {
         return false;
       }
       if (isOperationProgressing(operation)) {
         return RESTORE_POLL_MS;
       }
-      return operation.status === 'failed' ? RESTORE_IDLE_MS : false;
+      // Somebody may still allow writes after a restore was given up.
+      const blocked =
+        operation.status === 'abandoned' &&
+        !operation.superseded_by &&
+        query.state.data?.restore.write_block !== 'WRITE_BLOCK_STATE_OFF';
+      return operation.status === 'failed' || blocked ? RESTORE_IDLE_MS : false;
     },
     refetchIntervalInBackground: true,
   });

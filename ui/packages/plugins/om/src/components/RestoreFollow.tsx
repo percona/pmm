@@ -109,26 +109,50 @@ export const RestoreRunning = ({
   );
 };
 
+/** The first line of a restore that is done; plainly done only when what to check is known to be nothing. */
+const doneHead = (
+  restore: OmRestore | undefined,
+  hasWarnings: boolean,
+  admin: boolean
+): { severity: 'success' | 'info' | 'warning'; text: string } => {
+  if (!admin) {
+    return {
+      severity: 'info',
+      text: 'The restore is done. An admin can see what to check.',
+    };
+  }
+  if (!restore) {
+    return {
+      severity: 'warning',
+      text: 'The restore is done, but PMM could not read what to check.',
+    };
+  }
+  return hasWarnings
+    ? {
+        severity: 'warning',
+        text: 'The restore is done, but check the points below.',
+      }
+    : { severity: 'success', text: 'The restore is done.' };
+};
+
 /** A restore that ended well, with what to check afterwards. */
 export const RestoreDone = ({
   restore,
+  admin,
   point,
 }: {
-  /** Unset for a reader who is no admin. */
+  /** The restore as it ended; unset when it was not read. */
   restore: OmRestore | undefined;
+  admin: boolean;
   /** The time it brought the data back to, where it is known. */
   point: string;
 }) => {
   const warnings = restore ? doneWarnings(restore) : [];
+  const { severity, text } = doneHead(restore, warnings.length > 0, admin);
   return (
     <Stack sx={{ gap: 2 }}>
-      <Alert
-        severity={warnings.length > 0 ? 'warning' : 'success'}
-        data-testid="om-restore-done"
-      >
-        {warnings.length > 0
-          ? 'The restore is done, but check the points below.'
-          : 'The restore is done.'}
+      <Alert severity={severity} data-testid="om-restore-done">
+        {text}
         {point && ` The cluster is back at ${point}.`}
       </Alert>
       <Alert severity="warning" data-testid="om-restore-users">
@@ -253,15 +277,58 @@ export const RestoreFailure = ({
 );
 
 /** Follows a lift of the write block that somebody else, or PMM, started. */
-export const LiftFollow = ({ operationId }: { operationId: string }) => {
-  const read = useOmOperation(operationId);
+const LiftFollow = ({
+  operationId,
+  onAllowWrites,
+}: {
+  operationId: string;
+  onAllowWrites?: () => void;
+}) => {
+  const read = useOmOperation(operationId, { pollAwaiting: true });
   const operation = read.data?.operation;
+  const allowWrites = onAllowWrites && (
+    <Button color="inherit" size="small" onClick={onAllowWrites}>
+      Allow writes
+    </Button>
+  );
+  if (read.isError) {
+    return (
+      <OmError
+        placement="item"
+        title="Could not read whether PMM allows writes again"
+        messages={read.error.message}
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => void read.refetch()}
+          >
+            Try again
+          </Button>
+        }
+      />
+    );
+  }
+  if (operation?.status === 'awaiting_confirmation') {
+    return (
+      <Alert severity="info" action={allowWrites}>
+        Allowing writes again awaits confirmation.
+      </Alert>
+    );
+  }
   if (operation?.status === 'succeeded') {
     return <Alert severity="success">PMM allowed writes again.</Alert>;
   }
+  if (operation?.status === 'cancelled') {
+    return (
+      <Alert severity="warning" action={allowWrites}>
+        Allowing writes again was cancelled.
+      </Alert>
+    );
+  }
   if (operation?.status === 'abandoned' || operation?.status === 'failed') {
     return (
-      <Alert severity="warning">
+      <Alert severity="warning" action={allowWrites}>
         PMM could not allow writes again. Applications may still be unable to
         write.
         <PbmFailureCause operation={operation} />
@@ -281,7 +348,7 @@ export const RestoreAbandoned = ({
   onShow,
 }: {
   operation: OmOperation;
-  /** The lift of the write block that the abandon started. */
+  /** The lift of the write block that the abandon started, or the open one. */
   liftId: string | undefined;
   /** Unset for a reader who is no admin. */
   restore: OmRestore | undefined;
@@ -328,7 +395,9 @@ export const RestoreAbandoned = ({
       ) : (
         <Alert severity="info">The restore is abandoned.</Alert>
       )}
-      {liftId && <LiftFollow operationId={liftId} />}
+      {liftId && (
+        <LiftFollow operationId={liftId} onAllowWrites={onAllowWrites} />
+      )}
       {outcome && (
         <RestorePart title="The data" testId="om-restore-data">
           <Typography variant="body2">{outcome.data}</Typography>

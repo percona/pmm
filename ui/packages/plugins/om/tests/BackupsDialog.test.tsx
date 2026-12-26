@@ -199,6 +199,33 @@ describe('BackupsDialog', () => {
     expect(server.reads.join()).not.toContain('/restores');
   });
 
+  it('does not read a restore against its own dialog', async () => {
+    server.operations = [
+      anOperation({
+        id: 'res-1',
+        kind: 'restore.run',
+        status: 'failed',
+        version: 7,
+      }),
+    ];
+    server.answers['/restores/res-1'] = aRestore();
+    open();
+    const show = await screen.findByRole('button', { name: 'Show restore' });
+    await waitFor(() => expect(server.reads).toContain('/restores/res-1'));
+    // The dialog reads the operation itself, and is ahead of a list that cannot be read.
+    server.failing['/operations'] = 'no answer';
+    server.operations = [{ ...server.operations[0], version: 8 }];
+    fireEvent.click(show);
+    await screen.findByTestId('om-restore-data');
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
+    const count = () =>
+      server.reads.filter((path) => path === '/restores/res-1').length;
+    await pause();
+    const settled = count();
+    await pause();
+    expect(count()).toBe(settled);
+  });
+
   it('leads from a failed restore back to the choice of a backup', async () => {
     server.backups = [aBackup()];
     server.operations = [

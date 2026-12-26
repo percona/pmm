@@ -416,7 +416,8 @@ export const BackupsDialog = ({
   };
   const { restore: failedRestore } = useRestore(
     open && isFailedRestore(open) ? open.id : null,
-    open
+    open,
+    'list'
   );
   const back = () => setActing(null);
   const target = { clusterId, clusterName, onClose: back };

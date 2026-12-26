@@ -188,6 +188,26 @@ describe('a finished restore', () => {
     expect(await screen.findByText('look here')).toBeVisible();
   });
 
+  it('is not plainly done for an admin who cannot see what to check', async () => {
+    server.failing[`/restores/${RESTORE}`] = 'no answer';
+    show({ status: 'succeeded' });
+    const done = await screen.findByTestId('om-restore-done');
+    expect(done).toHaveTextContent(
+      'The restore is done, but PMM could not read what to check.'
+    );
+    expect(done).toHaveClass('MuiAlert-colorWarning');
+  });
+
+  it('leaves what to check to an admin when a viewer looks', async () => {
+    asReadOnlyReader();
+    show({ status: 'succeeded' });
+    const done = await screen.findByTestId('om-restore-done');
+    expect(done).toHaveTextContent(
+      'The restore is done. An admin can see what to check.'
+    );
+    expect(done).toHaveClass('MuiAlert-colorInfo');
+  });
+
   it('lists what to check, and does not claim that applications can write', async () => {
     show(
       { status: 'succeeded' },
@@ -450,11 +470,13 @@ describe('an abandon', () => {
     await openAbandon({ ...WRITING, confirm_phrase: '' });
     server.onWrite = () => {
       server.operations = [
-        anOperation({ id: 'lift', kind: 'cluster.allow_writes' }),
         { ...server.operations[0], status: 'abandoned', version: 8 },
+        ...('allow_writes_operation_id' in answer
+          ? [anOperation({ id: 'lift', kind: 'cluster.allow_writes' })]
+          : []),
       ];
       server.answers[`/restores/${RESTORE}`] = aRestore({ write_block });
-      return { operation: server.operations[1], ...answer };
+      return { operation: server.operations[0], ...answer };
     };
     press('Abandon restore');
     expect(await screen.findByText(/The restore is abandoned/)).toBeVisible();
@@ -483,6 +505,56 @@ describe('an abandon', () => {
     await abandonWith({}, 'WRITE_BLOCK_STATE_OFF');
     await screen.findByTestId('om-restore-data');
     expect(screen.queryByText(/write/)).toBeNull();
+  });
+
+  it('shows the lift of somebody else, and sees when writes are allowed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    show({ status: 'abandoned' }, { write_block: 'WRITE_BLOCK_STATE_ON' });
+    expect(
+      await screen.findByText(/Applications still cannot write/)
+    ).toBeVisible();
+    const lift = anOperation({ id: 'lift', kind: 'cluster.allow_writes' });
+    server.operations = [lift, ...server.operations];
+    await act(() => vi.advanceTimersByTimeAsync(31000));
+    expect(
+      await screen.findByText('PMM is allowing writes again.')
+    ).toBeVisible();
+    expect(screen.queryByText(/still cannot write/)).toBeNull();
+    server.operations = [
+      { ...lift, status: 'succeeded' },
+      server.operations[1],
+    ];
+    server.answers[`/restores/${RESTORE}`] = aRestore();
+    await act(() => vi.advanceTimersByTimeAsync(31000));
+    expect(screen.queryByText(/still cannot write/)).toBeNull();
+    expect(button('Allow writes')).toBeNull();
+  });
+
+  it('offers to allow writes after a lift that failed', async () => {
+    await abandonWith(
+      { allow_writes_operation_id: 'lift' },
+      'WRITE_BLOCK_STATE_ON'
+    );
+    server.operations = [
+      server.operations[0],
+      { ...server.operations[1], status: 'abandoned', error_detail: 'why' },
+    ];
+    expect(
+      await screen.findByText(/could not allow writes again/, undefined, {
+        timeout: 5000,
+      })
+    ).toHaveTextContent('why');
+    expect(button('Allow writes')).toBeEnabled();
+  });
+
+  it('says when it cannot read the lift', async () => {
+    server.failing['/operations/lift'] = 'no answer';
+    await abandonWith(
+      { allow_writes_operation_id: 'lift' },
+      'WRITE_BLOCK_STATE_ON'
+    );
+    expect(await screen.findByText('no answer')).toBeVisible();
+    expect(screen.queryByText('PMM is allowing writes again.')).toBeNull();
   });
 
   it('leads to the restore that replaced it', async () => {
