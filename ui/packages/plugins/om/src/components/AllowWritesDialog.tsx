@@ -37,11 +37,19 @@ import {
   useCancelOperation,
   useConfirmOperation,
   useOmOperation,
+  useOmOperations,
 } from '../operationHooks';
 import { useRefreshPbmAfterOperation } from '../pbmHooks';
 import { RESTORE_KEYS, useAllowWrites } from '../restoreHooks';
+import type { OmOperationStatus } from '../types';
 
-/** Lifts PMM's write block of a cluster; closing it before that is confirmed cancels it, as it holds up other work. */
+/** The statuses in which a lift has done nothing yet and can be cancelled. */
+const CANCELLABLE: readonly OmOperationStatus[] = [
+  'checking',
+  'awaiting_confirmation',
+];
+
+/** Lifts PMM's write block of a cluster; closing it unconfirmed cancels a lift that it asked for itself, as that holds up other work. */
 export const AllowWritesDialog = ({
   clusterId,
   clusterName,
@@ -51,26 +59,39 @@ export const AllowWritesDialog = ({
   clusterName: string | null;
   onClose: () => void;
 }) => {
+  const operations = useOmOperations();
   const trigger = useAllowWrites();
-  const [operationId, setOperationId] = useState<string | null>(null);
-  const read = useOmOperation(operationId, { pollAwaiting: true });
+  const [asked, setAsked] = useState<{ id: string; own: boolean } | null>(null);
+  const read = useOmOperation(asked?.id ?? null, { pollAwaiting: true });
   const operation = read.data?.operation;
   useRefreshPbmAfterOperation(operation, RESTORE_KEYS);
   const confirm = useConfirmOperation();
   const cancel = useCancelOperation();
   const { act, refused } = useOperationActions(operation);
-  const [leaving, setLeaving] = useState(false);
+  // Closing waits for the answer of the server, to cancel what was asked for.
+  const [leaving, setLeaving] = useState<'close' | 'cancel' | null>(null);
   const left = useRef(false);
+  const cancelledAt = useRef<number | null>(null);
 
-  const start = () => {
-    setOperationId(null);
+  const start = async () => {
+    setAsked(null);
+    trigger.reset();
+    // The server returns an open lift as if it were new, so look for one first.
+    const known = await operations.refetch();
+    if (left.current) {
+      return;
+    }
     trigger.mutate(clusterId, {
-      onSuccess: (response) => setOperationId(response.operation_id),
+      onSuccess: ({ operation_id: id }) =>
+        setAsked({
+          id,
+          own: known.isSuccess && !known.data.some((op) => op.id === id),
+        }),
     });
   };
   useEffect(() => {
     // Strict mode mounts twice, and a mutation sent by the first mount never answers the second.
-    const timer = setTimeout(start);
+    const timer = setTimeout(() => void start());
     return () => clearTimeout(timer);
     // The lift is asked for once for each opening of the dialog.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,24 +99,60 @@ export const AllowWritesDialog = ({
 
   const awaiting = operation?.status === 'awaiting_confirmation';
   const confirmed =
-    confirm.variables?.version === operation?.version &&
+    operation !== undefined &&
+    confirm.variables?.operationId === operation.id &&
+    confirm.variables.version === operation.version &&
     (confirm.isPending || confirm.isSuccess);
   const unread =
     trigger.isPending ||
     (trigger.isSuccess && !operation && !read.isError) ||
     operation?.status === 'checking';
+  const cancels = asked !== null && (asked.own || leaving === 'cancel');
 
-  // The lift is known only once its trigger has answered and it was read.
   useEffect(() => {
-    if (!leaving || unread || left.current) {
+    if (!leaving || left.current || trigger.isPending) {
       return;
     }
-    left.current = true;
-    if (operation && awaiting && !confirmed) {
-      cancel.mutate({ operationId: operation.id, version: operation.version });
+    const leave = () => {
+      if (!left.current) {
+        left.current = true;
+        onClose();
+      }
+    };
+    if (!cancels) {
+      leave();
+      return;
     }
-    onClose();
-  }, [leaving, unread, operation, awaiting, confirmed, cancel, onClose]);
+    if (!operation || cancelledAt.current === operation.version) {
+      return;
+    }
+    if (confirmed || !CANCELLABLE.includes(operation.status)) {
+      leave();
+      return;
+    }
+    cancelledAt.current = operation.version;
+    cancel.mutate(
+      { operationId: operation.id, version: operation.version },
+      { onSuccess: leave, onError: () => void read.refetch() }
+    );
+  }, [
+    leaving,
+    trigger.isPending,
+    cancels,
+    operation,
+    confirmed,
+    cancel,
+    read,
+    onClose,
+  ]);
+
+  const notCancelled =
+    leaving !== null &&
+    cancels &&
+    !cancel.isPending &&
+    !read.isFetching &&
+    (operation ? cancel.isError : read.isError);
+  const other = asked !== null && !asked.own;
 
   const failed =
     !!operation && isOperationTerminal(operation) && !awaiting
@@ -105,7 +162,7 @@ export const AllowWritesDialog = ({
     !!operation && !awaiting && isOperationProgressing(operation) && !unread;
 
   return (
-    <Dialog open onClose={() => setLeaving(true)} maxWidth="sm" fullWidth>
+    <Dialog open onClose={() => setLeaving('close')} maxWidth="sm" fullWidth>
       <DialogTitle>Allow writes on {clusterName ?? 'cluster'}</DialogTitle>
       <DialogContent dividers>
         <Stack sx={{ gap: 2 }}>
@@ -119,6 +176,13 @@ export const AllowWritesDialog = ({
               messages={trigger.error.message}
             />
           )}
+          {notCancelled && (
+            <OmError
+              placement="load"
+              title="PMM could not cancel it"
+              messages="It may still wait for a confirmation. It ends by itself when nobody confirms it."
+            />
+          )}
           {read.isError && (
             <OmError
               placement="item"
@@ -128,6 +192,12 @@ export const AllowWritesDialog = ({
           )}
           {awaiting && (
             <>
+              {other && (
+                <Alert severity="info">
+                  Somebody already asked for this. Closing this leaves it
+                  waiting for a confirmation.
+                </Alert>
+              )}
               <Typography variant="body2">
                 Applications can write again. This does not repair the data.
               </Typography>
@@ -170,18 +240,43 @@ export const AllowWritesDialog = ({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button disabled={leaving} onClick={() => setLeaving(true)}>
-          Close
-        </Button>
-        {(trigger.isError || failed || operation?.status === 'cancelled') && (
-          <Button disabled={leaving} onClick={start}>
-            Try again
+        {notCancelled ? (
+          <>
+            <Button onClick={onClose}>Close anyway</Button>
+            <Button
+              onClick={() => {
+                cancelledAt.current = null;
+                cancel.reset();
+                void read.refetch();
+              }}
+            >
+              Try again
+            </Button>
+          </>
+        ) : (
+          <Button
+            disabled={leaving !== null}
+            onClick={() => setLeaving('close')}
+          >
+            Close
           </Button>
         )}
+        {awaiting && other && (
+          <Button
+            disabled={leaving !== null || confirmed}
+            onClick={() => setLeaving('cancel')}
+          >
+            Cancel it
+          </Button>
+        )}
+        {!leaving &&
+          (trigger.isError || failed || operation?.status === 'cancelled') && (
+            <Button onClick={() => void start()}>Try again</Button>
+          )}
         {awaiting && (
           <Button
             variant="contained"
-            disabled={leaving || confirmed}
+            disabled={leaving !== null || confirmed}
             onClick={() =>
               act('confirm', confirm, {
                 onRefused: () => void read.refetch(),

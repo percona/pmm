@@ -144,6 +144,81 @@ describe('AllowWritesDialog', () => {
     await waitFor(() => expect(server.writes).toEqual([TRIGGER, TRIGGER]));
   });
 
+  it('can confirm the next lift after one that failed', async () => {
+    open();
+    await screen.findByRole('button', { name: 'Allow writes' });
+    let lifts = 1;
+    server.onWrite = (write) => {
+      if (write.endsWith(':confirm')) {
+        server.operations = [lift({ status: 'abandoned', version: 4 })];
+        return {};
+      }
+      lifts += 1;
+      server.operations = [lift({ id: `lift-${lifts}` })];
+      return { operation_id: `lift-${lifts}`, restore_may_be_writing: false };
+    };
+    press('Allow writes');
+    await screen.findByTestId('om-allow-writes-failed');
+    press('Try again');
+    const again = await screen.findByRole('button', { name: 'Allow writes' });
+    await waitFor(() => expect(again).toBeEnabled());
+    press('Close');
+    await waitFor(() =>
+      expect(server.writes.at(-1)).toBe('POST /operations/lift-2:cancel')
+    );
+  });
+
+  it('leaves a lift that somebody else asked for, unless told to cancel it', async () => {
+    server.operations = [lift()];
+    const onClose = open();
+    expect(
+      await screen.findByText(/Closing this leaves it waiting/)
+    ).toBeVisible();
+    press('Close');
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(server.writes).toEqual([TRIGGER]);
+  });
+
+  it('cancels a lift that somebody else asked for on request', async () => {
+    server.operations = [lift()];
+    const onClose = open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel it' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(server.writes).toEqual([TRIGGER, 'POST /operations/lift:cancel']);
+  });
+
+  it('says so when it cannot cancel, and tries again', async () => {
+    server.failing['/operations/lift'] = 'no answer';
+    const onClose = open();
+    await screen.findByText('no answer');
+    press('Close');
+    expect(await screen.findByText(/may still wait/)).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+    delete server.failing['/operations/lift'];
+    press('Try again');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(server.writes).toEqual([TRIGGER, 'POST /operations/lift:cancel']);
+  });
+
+  it('can always be left', async () => {
+    server.failing['/operations/lift'] = 'no answer';
+    const onClose = open();
+    await screen.findByText('no answer');
+    press('Close');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Close anyway' })
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels one that is still being checked without waiting for it', async () => {
+    const onClose = open(lift({ status: 'checking' }));
+    await waitFor(() => expect(server.reads).toContain('/operations/lift'));
+    press('Close');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(server.writes).toEqual([TRIGGER, 'POST /operations/lift:cancel']);
+  });
+
   it('says why it was refused', async () => {
     server.failing[`/clusters/${CLUSTER}:allowWrites`] = 'a backup runs';
     const onClose = open();
