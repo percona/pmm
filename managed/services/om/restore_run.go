@@ -142,9 +142,10 @@ func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action Resol
 
 // recordResumed records that a person resumed a restore, after which it is not sent any more.
 func recordResumed(tx *reform.TX, operationID string) error {
-	restore, err := findRestore(tx.Querier, operationID)
+	restore := &models.OmRestore{}
+	err := tx.SelectOneTo(restore, "WHERE operation_id = $1 FOR UPDATE", operationID)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to read restore %s: %w", operationID, err)
 	}
 	progress, err := restoreProgressOf(restore)
 	if err != nil {
