@@ -143,7 +143,7 @@ export function writesText(block: OmWriteBlockState | undefined): string {
   }
 }
 
-const PARTLY_RESTORED = 'Partly restored: do not use this cluster.';
+export const PARTLY_RESTORED = 'Partly restored: do not use this cluster.';
 
 /** What became of the data, where PBM did not finish the restore. */
 const dataText = (restore: OmRestore, partlyRestored: boolean): string => {
@@ -261,7 +261,9 @@ export function restoreOutcome(
     },
     allow_writes: {
       label: 'Allow writes',
-      text: 'Applications can write again. This does not repair the data.',
+      text: `Applications can write again. This does not repair the data.${
+        restore.may_be_writing ? ' The restore may still be writing.' : ''
+      }`,
     },
     abandon: {
       label: 'Abandon',
@@ -298,6 +300,31 @@ export function restoreOutcome(
       (name) => taken[name] && !leading.includes(name)
     ).map(action),
   };
+}
+
+/** How a failed restore ended, in a sentence; without the restore only that it failed is known. */
+export function failedHead(restore: OmRestore | undefined): string {
+  if (!restore) {
+    return 'The restore failed.';
+  }
+  if (restore.state === 'RESTORE_STATE_DONE') {
+    return 'The restore itself finished, but the work after it did not.';
+  }
+  return restore.may_be_writing
+    ? 'PMM does not know whether the restore finished.'
+    : 'The restore did not finish.';
+}
+
+/** What applications would write into when writes are allowed after a restore, or empty for data as it was. */
+export function writesRisk(restore: OmRestore): string {
+  if (restore.data_dropped) {
+    return `Applications would write into data that is only partly restored${
+      restore.may_be_writing ? ', and the restore may still be writing' : ''
+    }.`;
+  }
+  return restore.may_be_writing
+    ? 'The restore may still be writing while applications write.'
+    : '';
 }
 
 const BLOCK_STAYS: Partial<Record<string, string>> = {

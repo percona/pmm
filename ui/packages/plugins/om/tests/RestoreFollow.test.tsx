@@ -287,6 +287,48 @@ describe('a failed restore', () => {
     expect(server.writes).toEqual([]);
   });
 
+  it.each([
+    [
+      'may still run',
+      { state: 'RESTORE_STATE_UNKNOWN', may_be_writing: true },
+      'PMM does not know whether the restore finished.',
+    ],
+    [
+      'finished before the work after it failed',
+      { state: 'RESTORE_STATE_DONE', data_dropped: true },
+      'The restore itself finished, but the work after it did not.',
+    ],
+    ['ended', { state: 'RESTORE_STATE_FAILED' }, 'The restore did not finish.'],
+  ] as const)('says first that it %s', async (_what, restore, text) => {
+    show({ status: 'failed' }, { ...WRITING, ...restore });
+    const said = await screen.findByTestId('om-restore-failure');
+    expect(said.querySelector('p')).toHaveTextContent(text);
+  });
+
+  it('warns that it may still be writing beside Allow writes', async () => {
+    show(
+      { status: 'failed' },
+      { ...WRITING, state: 'RESTORE_STATE_UNKNOWN', may_be_writing: true }
+    );
+    expect(await screen.findByTestId('om-restore-actions')).toHaveTextContent(
+      /does not repair the data\. The restore may still be writing\./
+    );
+  });
+
+  it('tells a viewer that the cluster is partly restored', async () => {
+    asReadOnlyReader();
+    server.summaries = [
+      aSummary({ partly_restored_since: '2026-12-24T10:10:00Z' }),
+    ];
+    show({ status: 'failed' }, WRITING);
+    expect(await screen.findByTestId('om-restore-data')).toHaveTextContent(
+      'Partly restored: do not use this cluster.'
+    );
+    expect(screen.getByTestId('om-restore-failure')).toHaveTextContent(
+      'The restore failed.'
+    );
+  });
+
   it('resumes', async () => {
     show(
       { status: 'failed', failure_reason: 'start_unknown' },
@@ -446,6 +488,28 @@ describe('an abandon', () => {
     );
     typePhrase();
     expect(await send()).toMatchObject({ allow_writes: false });
+  });
+
+  it.each([
+    ['may still write', { may_be_writing: true }, /may still be writing/],
+    ['dropped data', { data_dropped: true }, /only partly restored/],
+    [
+      'did both',
+      { may_be_writing: true, data_dropped: true },
+      /only partly restored, and the restore may still be writing/,
+    ],
+  ])('warns about allowed writes when it %s', async (_what, restore, text) => {
+    await openAbandon({ ...WRITING, ...restore });
+    expect(screen.queryByTestId('om-restore-writes-risk')).toBeNull();
+    fireEvent.click(box()!);
+    expect(screen.getByTestId('om-restore-writes-risk')).toHaveTextContent(
+      text
+    );
+  });
+
+  it('does not warn about allowed writes when the data is unchanged', async () => {
+    await openAbandon({ ...WRITING, abandon_allows_writes: true });
+    expect(screen.queryByTestId('om-restore-writes-risk')).toBeNull();
   });
 
   it('asks nothing about writes when PMM blocks none, nor a phrase when none is set', async () => {

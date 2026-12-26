@@ -33,6 +33,7 @@ import { useOmOperation } from '../operationHooks';
 import { useRestoreReport } from '../restoreHooks';
 import {
   doneWarnings,
+  failedHead,
   newDatabases,
   unsureText,
   type RestoreOutcome,
@@ -240,7 +241,7 @@ export const RestoreFailure = ({
 }) => (
   <Stack sx={{ gap: 2 }}>
     <RestorePart title="What happened" testId="om-restore-failure">
-      <Typography variant="body2">The restore did not finish.</Typography>
+      <Typography variant="body2">{failedHead(restore)}</Typography>
       <PbmFailureCause operation={operation} />
       {restore?.error_namespace && (
         <Typography variant="body2">

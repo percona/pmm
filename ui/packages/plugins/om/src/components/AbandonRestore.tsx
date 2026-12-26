@@ -26,7 +26,7 @@ import {
   Typography,
 } from '@mui/material';
 import { ConfirmPhraseField } from './ConfirmPhraseField';
-import { blockStaysText } from '../restores';
+import { blockStaysText, writesRisk } from '../restores';
 import type { OmRestore } from '../types';
 
 /** What an abandon of a restore is sent with. */
@@ -58,6 +58,7 @@ export const AbandonRestore = ({
   const blocked = restore.write_block !== 'WRITE_BLOCK_STATE_OFF';
   const allowWrites = chosen ?? restore.abandon_allows_writes;
   const stays = blockStaysText(restore.write_block_stays_reason);
+  const risk = writesRisk(restore);
   const wanted = restore.confirm_phrase;
   return (
     <Stack sx={{ gap: 2 }} data-testid="om-restore-abandon">
@@ -78,6 +79,11 @@ export const AbandonRestore = ({
             }
             label="Allow applications to write again"
           />
+          {allowWrites && risk && (
+            <Alert severity="warning" data-testid="om-restore-writes-risk">
+              {risk}
+            </Alert>
+          )}
           {!allowWrites && (
             <Typography variant="body2">
               Writes stay blocked until somebody allows them.

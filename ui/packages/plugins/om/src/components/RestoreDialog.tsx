@@ -73,6 +73,7 @@ import {
   useRunRestore,
 } from '../restoreHooks';
 import {
+  PARTLY_RESTORED,
   clientsRead,
   isCheckTooOld,
   isRiskFinding,
@@ -714,6 +715,15 @@ const RestoreOperationDialog = ({
       {operation && failed && other?.kind === RESTORE_RUN && (
         <OtherRestore operation={operation} other={other} onShow={onShow} />
       )}
+      {/* The mark on the cluster is all that can be told without the restore itself. */}
+      {(failed || status === 'abandoned') &&
+        !readingEnd &&
+        !ended &&
+        partlyRestored && (
+          <RestorePart title="The data" testId="om-restore-data">
+            <OmError placement="load" messages={PARTLY_RESTORED} />
+          </RestorePart>
+        )}
       {operation && failed && !readingEnd && !abandoning && (
         <RestoreFailure
           clusterId={clusterId}
