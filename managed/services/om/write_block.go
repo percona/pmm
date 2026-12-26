@@ -202,6 +202,17 @@ func findWriteBlock(q *reform.Querier, clusterID string) (*models.OmWriteBlock, 
 	return block, nil
 }
 
+// writeBlockState returns what PMM knows of its write block on a cluster, nil for none.
+func writeBlockState(block *models.OmWriteBlock) omv1.WriteBlockState {
+	switch {
+	case block == nil:
+		return omv1.WriteBlockState_WRITE_BLOCK_STATE_OFF
+	case block.OnSince == nil:
+		return omv1.WriteBlockState_WRITE_BLOCK_STATE_UNKNOWN
+	}
+	return omv1.WriteBlockState_WRITE_BLOCK_STATE_ON
+}
+
 // refuseWriteBlocked refuses to give up a cluster on which PMM still blocks writes, as only PMM knows that it is its own.
 func refuseWriteBlocked(tx *reform.TX, clusterID string) error {
 	block, err := findWriteBlock(tx.Querier, clusterID)

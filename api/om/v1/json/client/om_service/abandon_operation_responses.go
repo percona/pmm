@@ -197,7 +197,7 @@ type AbandonOperationBody struct {
 	// kind that seals none ignores it.
 	ConfirmPhrase *string `json:"confirm_phrase,omitempty"`
 
-	// Whether to lift the write block of an abandoned restore, true when unset; other kinds ignore it.
+	// Whether to lift an abandoned restore's write block; unset lifts it only when the cluster's data surely did not change.
 	AllowWrites *bool `json:"allow_writes,omitempty"`
 }
 
@@ -462,6 +462,12 @@ AbandonOperationOKBody AbandonOperationResponse returns the operation as it now 
 swagger:model AbandonOperationOKBody
 */
 type AbandonOperationOKBody struct {
+	// The operation that lifts the write block of an abandoned restore, empty when none does.
+	AllowWritesOperationID string `json:"allow_writes_operation_id,omitempty"`
+
+	// Whether PMM's write block stays on the cluster until somebody allows writes.
+	WriteBlockKept bool `json:"write_block_kept,omitempty"`
+
 	// operation
 	Operation *AbandonOperationOKBodyOperation `json:"operation,omitempty"`
 }

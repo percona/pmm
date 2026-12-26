@@ -485,6 +485,20 @@ type GetRestoreOKBody struct {
 	// Whether a new restore may replace this failed one.
 	CanRestoreAgain bool `json:"can_restore_again,omitempty"`
 
+	// The check the restore was started from; a later check of the backup replaces its report.
+	CheckOperationID string `json:"check_operation_id,omitempty"`
+
+	// WriteBlockState is whether PMM blocks the writes of applications on a cluster, as far as PMM can tell.
+	//
+	//  - WRITE_BLOCK_STATE_ON: PMM switched the block on and has not seen it off.
+	//  - WRITE_BLOCK_STATE_OFF: PMM has no block there; one that somebody else switched on does not count.
+	//  - WRITE_BLOCK_STATE_UNKNOWN: PMM was to switch the block on and has not seen whether it is.
+	// Enum: ["WRITE_BLOCK_STATE_UNSPECIFIED","WRITE_BLOCK_STATE_ON","WRITE_BLOCK_STATE_OFF","WRITE_BLOCK_STATE_UNKNOWN"]
+	WriteBlock *string `json:"write_block,omitempty"`
+
+	// Whether ResumeOperation takes this restore now.
+	CanResume bool `json:"can_resume,omitempty"`
+
 	// comparison
 	Comparison *GetRestoreOKBodyComparison `json:"comparison,omitempty"`
 }
@@ -522,6 +536,10 @@ func (o *GetRestoreOKBody) Validate(formats strfmt.Registry) error {
 	}
 
 	if err := o.validateUpdatedAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateWriteBlock(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -751,6 +769,54 @@ func (o *GetRestoreOKBody) validateUpdatedAt(formats strfmt.Registry) error {
 	}
 
 	if err := validate.FormatOf("getRestoreOk"+"."+"updated_at", "body", "date-time", o.UpdatedAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+var getRestoreOkBodyTypeWriteBlockPropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["WRITE_BLOCK_STATE_UNSPECIFIED","WRITE_BLOCK_STATE_ON","WRITE_BLOCK_STATE_OFF","WRITE_BLOCK_STATE_UNKNOWN"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		getRestoreOkBodyTypeWriteBlockPropEnum = append(getRestoreOkBodyTypeWriteBlockPropEnum, v)
+	}
+}
+
+const (
+
+	// GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEUNSPECIFIED captures enum value "WRITE_BLOCK_STATE_UNSPECIFIED"
+	GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEUNSPECIFIED string = "WRITE_BLOCK_STATE_UNSPECIFIED"
+
+	// GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEON captures enum value "WRITE_BLOCK_STATE_ON"
+	GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEON string = "WRITE_BLOCK_STATE_ON"
+
+	// GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEOFF captures enum value "WRITE_BLOCK_STATE_OFF"
+	GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEOFF string = "WRITE_BLOCK_STATE_OFF"
+
+	// GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEUNKNOWN captures enum value "WRITE_BLOCK_STATE_UNKNOWN"
+	GetRestoreOKBodyWriteBlockWRITEBLOCKSTATEUNKNOWN string = "WRITE_BLOCK_STATE_UNKNOWN"
+)
+
+// prop value enum
+func (o *GetRestoreOKBody) validateWriteBlockEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, getRestoreOkBodyTypeWriteBlockPropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *GetRestoreOKBody) validateWriteBlock(formats strfmt.Registry) error {
+	if swag.IsZero(o.WriteBlock) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateWriteBlockEnum("getRestoreOk"+"."+"write_block", "body", *o.WriteBlock); err != nil {
 		return err
 	}
 

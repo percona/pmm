@@ -288,7 +288,7 @@ func (r *restoreRunTest) monitorWith(t *testing.T, username, password string) st
 func (r *restoreRunTest) plan(t *testing.T, op *models.OmOperation) {
 	t.Helper()
 	params := pbmParamsOf(op)
-	params.Restore = &restoreRunParams{Databases: r.sim.inventory.Databases}
+	params.Restore = &restoreRunParams{CheckID: uuid.NewString(), Databases: r.sim.inventory.Databases}
 	op.Params = encodeJSON(params)
 	_, err := r.db.Exec("UPDATE om_operations SET kind = $1, status = 'checking', started_at = NULL, params = $2 WHERE id = $3",
 		restoreRunKind, op.Params, op.ID)
@@ -1049,13 +1049,17 @@ func TestRestoreRunThatFails(t *testing.T) {
 		failed = r.operation(t)
 		_, err = r.svc.CancelOperation(t.Context(), &omv1.CancelOperationRequest{OperationId: r.op.ID, Version: failed.Version})
 		assertStatus(t, err, codes.FailedPrecondition, "restore "+r.op.ID+" has begun; abandon it instead")
-		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+		abandoned, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
 			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
 		})
 		require.NoError(t, err)
+		assert.Empty(t, abandoned.AllowWritesOperationId)
+		assert.True(t, abandoned.WriteBlockKept)
+		scheduler.reconcileRestores(t.Context())
 		lift, err = openAllowWrites(r.db.Querier, r.clusterID)
 		require.NoError(t, err)
-		assert.NotEmpty(t, lift, "abandoning allows writes unless told not to")
+		assert.Empty(t, lift, "abandoning keeps the block unless told otherwise")
+		assert.True(t, r.blocked(t))
 	})
 
 	t.Run("abandoned right after a lift that failed opens another one", func(t *testing.T) {
@@ -1065,13 +1069,15 @@ func TestRestoreRunThatFails(t *testing.T) {
 		tried := *r.op
 		tried.ID, tried.Kind, tried.Status, tried.FinishedAt = uuid.NewString(), allowWritesKind, models.OmOperationAbandoned, new(models.Now())
 		require.NoError(t, r.db.Insert(&tried))
-		_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
-			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
+		abandoned, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(true),
 		})
 		require.NoError(t, err)
 		lift, err := openAllowWrites(r.db.Querier, r.clusterID)
 		require.NoError(t, err)
-		assert.NotEmpty(t, lift)
+		require.NotEmpty(t, lift)
+		assert.Equal(t, lift, abandoned.AllowWritesOperationId)
+		assert.False(t, abandoned.WriteBlockKept)
 	})
 
 	t.Run("abandoned while a lift is open leaves it to that one", func(t *testing.T) {
@@ -1080,15 +1086,18 @@ func TestRestoreRunThatFails(t *testing.T) {
 		failed := r.drive(t, models.OmOperationFailed)
 		lift, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
 		require.NoError(t, err)
-		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
-			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
-		})
-		assertStatus(t, err, codes.FailedPrecondition, "cluster "+r.clusterID+" is busy with cluster.allow_writes operation "+lift.OperationId)
-		assert.Equal(t, "failed", r.operation(t).Status)
-		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
-			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
+		for _, allow := range []*bool{nil, new(false)} {
+			_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+				OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: allow,
+			})
+			assertStatus(t, err, codes.FailedPrecondition, "cluster "+r.clusterID+" is busy with cluster.allow_writes operation "+lift.OperationId)
+			assert.Equal(t, "failed", r.operation(t).Status)
+		}
+		abandoned, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(true),
 		})
 		require.NoError(t, err)
+		assert.Equal(t, lift.OperationId, abandoned.AllowWritesOperationId)
 		open, err := openAllowWrites(r.db.Querier, r.clusterID)
 		require.NoError(t, err)
 		assert.Equal(t, lift.OperationId, open)
@@ -1833,6 +1842,131 @@ func TestRunRestore(t *testing.T) {
 		checkID := checked(t, db, f, other.ID, time.Now().UTC(), report(nil))
 		_, err := run(t, f, backup.ID, checkID)
 		assertStatus(t, err, codes.NotFound, "restore check "+checkID+" of the backup was not found")
+	})
+}
+
+func TestAbandonRestoreWriteBlock(t *testing.T) {
+	refused := func(r *restoreRunTest) { r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy) }
+	endsWith := func(records ...restoreRecord) func(*restoreRunTest) {
+		return func(r *restoreRunTest) { r.sim.script = records }
+	}
+	for name, tc := range map[string]struct {
+		fail  func(r *restoreRunTest)
+		state models.OmRestoreState
+		// earlier says that a restore before this one left the cluster partly restored.
+		earlier bool
+		allow   *bool
+		lifts   bool
+	}{
+		"not sent":                            {fail: refused, state: models.OmRestorePlanned, lifts: true},
+		"not sent, told to keep":              {fail: refused, state: models.OmRestorePlanned, allow: new(false)},
+		"not sent, after one that dropped":    {fail: refused, state: models.OmRestorePlanned, earlier: true},
+		"failed before it dropped":            {fail: endsWith(restoreRecord{Status: pbmRestoreError}), state: models.OmRestoreFailed, lifts: true},
+		"failed before it dropped, after one": {fail: endsWith(restoreRecord{Status: pbmRestoreError}), state: models.OmRestoreFailed, earlier: true},
+		"failed after it dropped": {
+			fail: endsWith(restoreRecord{Status: pbmRestoreError, DataDropped: true}), state: models.OmRestoreFailed,
+		},
+		"failed after it dropped, told to lift": {
+			fail: endsWith(restoreRecord{Status: pbmRestoreError, DataDropped: true}), state: models.OmRestoreFailed, allow: new(true), lifts: true,
+		},
+		"may go on, though it had not dropped": {
+			fail: func(r *restoreRunTest) {
+				r.sim.script = []restoreRecord{{Status: "running"}, {Status: "running", HeartbeatAt: new(int64(1))}}
+				r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
+			},
+			state: models.OmRestoreUnfenced,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			if tc.earlier {
+				require.NoError(t, raiseOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete, time.Now()))
+			}
+			tc.fail(r)
+			failed := r.drive(t, models.OmOperationFailed)
+			require.Equal(t, tc.state, r.restore(t).State)
+			require.True(t, r.blocked(t))
+
+			resp, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+				OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: tc.allow,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, "abandoned", resp.Operation.Status)
+			assert.Equal(t, !tc.lifts, resp.WriteBlockKept)
+			// A cluster marked as repaired does not make PMM lift a block that a person kept.
+			require.NoError(t, clearOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete))
+			(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).reconcileRestores(t.Context())
+			lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+			require.NoError(t, err)
+			assert.Equal(t, lift, resp.AllowWritesOperationId)
+			assert.Equal(t, tc.lifts, lift != "")
+		})
+	}
+
+	t.Run("without a block there is nothing to keep or to lift", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.mode = 2
+		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
+		failed := r.drive(t, models.OmOperationFailed)
+		resp, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
+		})
+		require.NoError(t, err)
+		assert.Empty(t, resp.AllowWritesOperationId)
+		assert.False(t, resp.WriteBlockKept)
+	})
+}
+
+func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
+	get := func(t *testing.T, r *restoreRunTest) *omv1.GetRestoreResponse {
+		t.Helper()
+		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+		require.NoError(t, err)
+		return resp
+	}
+
+	t.Run("names its check and follows the write block", func(t *testing.T) {
+		r := newRestoreRun(t)
+		resp := get(t, r)
+		assert.Equal(t, pbmParamsOf(r.op).Restore.CheckID, resp.CheckOperationId)
+		assert.Equal(t, omv1.WriteBlockState_WRITE_BLOCK_STATE_OFF, resp.WriteBlock)
+		assert.False(t, resp.CanResume)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		assert.Equal(t, omv1.WriteBlockState_WRITE_BLOCK_STATE_ON, get(t, r).WriteBlock)
+		_, err := r.db.Exec("UPDATE om_write_blocks SET on_since = NULL")
+		require.NoError(t, err)
+		assert.Equal(t, omv1.WriteBlockState_WRITE_BLOCK_STATE_UNKNOWN, get(t, r).WriteBlock)
+	})
+
+	for _, state := range []models.OmRestoreState{
+		models.OmRestorePlanned, models.OmRestoreSending, models.OmRestoreRunning, models.OmRestoreDone, models.OmRestoreFailed,
+		models.OmRestoreLost, models.OmRestoreUnfenced, models.OmRestoreNotStarted, models.OmRestoreUnknown,
+	} {
+		t.Run("says of one that is "+string(state)+" what a resume answers", func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+			r.drive(t, models.OmOperationFailed)
+			_, err := r.db.Exec("UPDATE om_restores SET state = $1", string(state))
+			require.NoError(t, err)
+			can := get(t, r).CanResume
+			err = r.resume(t)
+			if can {
+				require.NoError(t, err)
+				assert.False(t, get(t, r).CanResume, "it runs again")
+				return
+			}
+			assertStatus(t, err, codes.FailedPrecondition, "restore "+r.op.ID+" ended and cannot go on; restore again, or abandon it")
+		})
+	}
+
+	t.Run("cannot be resumed while a lift of the block is open", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+		r.drive(t, models.OmOperationFailed)
+		assert.True(t, get(t, r).CanResume)
+		_, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
+		require.NoError(t, err)
+		assert.False(t, get(t, r).CanResume)
 	})
 }
 

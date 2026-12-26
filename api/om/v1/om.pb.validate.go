@@ -10899,6 +10899,12 @@ func (m *GetRestoreResponse) validate(all bool) error {
 
 	// no validation rules for CanRestoreAgain
 
+	// no validation rules for CheckOperationId
+
+	// no validation rules for WriteBlock
+
+	// no validation rules for CanResume
+
 	if m.PbmName != nil {
 		// no validation rules for PbmName
 	}
@@ -23529,6 +23535,10 @@ func (m *AbandonOperationResponse) validate(all bool) error {
 			}
 		}
 	}
+
+	// no validation rules for AllowWritesOperationId
+
+	// no validation rules for WriteBlockKept
 
 	if len(errors) > 0 {
 		return AbandonOperationResponseMultiError(errors)

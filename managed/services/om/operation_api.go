@@ -135,12 +135,9 @@ func (s *Service) ResumeOperation(ctx context.Context, req *omv1.ResumeOperation
 	if err != nil {
 		return nil, operationReadError(err)
 	}
-	kind, err := s.kindFor(op)
+	kind, err := s.resumableKind(op)
 	if err != nil {
 		return nil, err
-	}
-	if !kind.Resumable {
-		return nil, status.Errorf(codes.FailedPrecondition, "operation kind '%s' cannot be resumed", op.Kind)
 	}
 	moved, err := resumeOperation(ctx, s.db, op, req.GetVersion(), kind)
 	if err != nil {
@@ -167,10 +164,13 @@ func (s *Service) AbandonOperation(ctx context.Context, req *omv1.AbandonOperati
 		return nil, err
 	}
 	kind, _ := s.operationRegistry.Kind(op.Kind)
+	var lift string
+	var kept bool
 	if op.Kind == restoreRunKind {
-		kind.OnTerminal = refuseOpenLift
-		if req.AllowWrites == nil || *req.AllowWrites {
-			kind.OnTerminal = func(tx *reform.TX, op *models.OmOperation) error { return liftWriteBlock(tx, op, true) }
+		kind.OnTerminal = func(tx *reform.TX, op *models.OmOperation) error {
+			var err error
+			lift, kept, err = settleAbandonedBlock(tx, op, req.AllowWrites)
+			return err
 		}
 	}
 	moved, err := abandonOperation(ctx, s.db, op, req.GetVersion(), kind)
@@ -184,7 +184,7 @@ func (s *Service) AbandonOperation(ctx context.Context, req *omv1.AbandonOperati
 	if err != nil {
 		return nil, err
 	}
-	return &omv1.AbandonOperationResponse{Operation: refreshed}, nil
+	return &omv1.AbandonOperationResponse{Operation: refreshed, AllowWritesOperationId: lift, WriteBlockKept: kept}, nil
 }
 
 // reloadOperation re-reads an operation after an action and maps it to its proto form.
@@ -201,6 +201,18 @@ func (s *Service) kindFor(op *models.OmOperation) (OperationKind, error) {
 	kind, ok := s.operationRegistry.Kind(op.Kind)
 	if !ok {
 		return OperationKind{}, status.Errorf(codes.FailedPrecondition, "operation kind '%s' is not registered", op.Kind)
+	}
+	return kind, nil
+}
+
+// resumableKind resolves an operation's kind and refuses one whose operations cannot be resumed.
+func (s *Service) resumableKind(op *models.OmOperation) (OperationKind, error) {
+	kind, err := s.kindFor(op)
+	if err != nil {
+		return OperationKind{}, err
+	}
+	if !kind.Resumable {
+		return OperationKind{}, status.Errorf(codes.FailedPrecondition, "operation kind '%s' cannot be resumed", op.Kind)
 	}
 	return kind, nil
 }

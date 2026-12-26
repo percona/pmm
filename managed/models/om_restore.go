@@ -81,6 +81,11 @@ func (r *OmRestore) Settled() bool {
 	return false
 }
 
+// Untouched reports whether a restore is over and surely left the cluster's data as it was.
+func (r *OmRestore) Untouched() bool {
+	return r.Settled() && r.State != OmRestoreDone && !r.DataDropped
+}
+
 // BeforeInsert implements reform.BeforeInserter.
 func (r *OmRestore) BeforeInsert() error {
 	r.UpdatedAt = Now()

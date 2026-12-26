@@ -41306,7 +41306,7 @@
                   "x-order": 1
                 },
                 "allow_writes": {
-                  "description": "Whether to lift the write block of an abandoned restore, true when unset; other kinds ignore it.",
+                  "description": "Whether to lift an abandoned restore's write block; unset lifts it only when the cluster's data surely did not change.",
                   "type": "boolean",
                   "x-nullable": true,
                   "x-order": 2
@@ -41490,6 +41490,16 @@
                     }
                   },
                   "x-order": 0
+                },
+                "allow_writes_operation_id": {
+                  "description": "The operation that lifts the write block of an abandoned restore, empty when none does.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "write_block_kept": {
+                  "description": "Whether PMM's write block stays on the cluster until somebody allows writes.",
+                  "type": "boolean",
+                  "x-order": 2
                 }
               }
             }
@@ -44671,6 +44681,28 @@
                   "description": "Whether a new restore may replace this failed one.",
                   "type": "boolean",
                   "x-order": 21
+                },
+                "check_operation_id": {
+                  "description": "The check the restore was started from; a later check of the backup replaces its report.",
+                  "type": "string",
+                  "x-order": 22
+                },
+                "write_block": {
+                  "description": "WriteBlockState is whether PMM blocks the writes of applications on a cluster, as far as PMM can tell.\n\n - WRITE_BLOCK_STATE_ON: PMM switched the block on and has not seen it off.\n - WRITE_BLOCK_STATE_OFF: PMM has no block there; one that somebody else switched on does not count.\n - WRITE_BLOCK_STATE_UNKNOWN: PMM was to switch the block on and has not seen whether it is.",
+                  "type": "string",
+                  "default": "WRITE_BLOCK_STATE_UNSPECIFIED",
+                  "enum": [
+                    "WRITE_BLOCK_STATE_UNSPECIFIED",
+                    "WRITE_BLOCK_STATE_ON",
+                    "WRITE_BLOCK_STATE_OFF",
+                    "WRITE_BLOCK_STATE_UNKNOWN"
+                  ],
+                  "x-order": 23
+                },
+                "can_resume": {
+                  "description": "Whether ResumeOperation takes this restore now.",
+                  "type": "boolean",
+                  "x-order": 24
                 }
               }
             }

@@ -301,14 +301,19 @@ func (s *ScanScheduler) reconcileRestore(ctx context.Context, operationID, clust
 				return fmt.Errorf("failed to record that monitoring is on: %w", err)
 			}
 		}
-		if restore.State != models.OmRestorePlanned && restore.State != models.OmRestoreNotStarted {
+		progress, err := restoreProgressOf(restore)
+		if err != nil {
+			return err
+		}
+		if progress.KeepBlock || (restore.State != models.OmRestorePlanned && restore.State != models.OmRestoreNotStarted) {
 			return nil
 		}
 		partly, err := clusterAttentionSince(tx.Querier, clusterID, AttentionRestoreIncomplete)
 		if err != nil || partly != nil {
 			return err
 		}
-		return liftWriteBlock(tx, op, false)
+		_, err = liftWriteBlock(tx, op, false)
+		return err
 	})
 	if err != nil {
 		return err
@@ -317,24 +322,27 @@ func (s *ScanScheduler) reconcileRestore(ctx context.Context, operationID, clust
 	return nil
 }
 
-// liftWriteBlock opens a lift, which nobody has to confirm, of the write block of a restore that ended, unless PMM has none;
-// other open work but a lift refuses one a person asked for, and any puts off one of PMM's own, as does a recent lift.
-func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) error {
+// liftWriteBlock opens a lift, which nobody has to confirm, of the write block of a restore that ended and returns it, or the open
+// one; other open work refuses one a person asked for and puts off one of PMM's own, as does a recent lift.
+func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) (string, error) {
 	params := pbmParamsOf(restore)
 	block, err := findWriteBlock(tx.Querier, params.ClusterID)
 	if err != nil || block == nil || block.OperationID != restore.ID {
-		return err
+		return "", err
 	}
 	open, err := openPbmWorkBut(tx, params.ClusterID, restore.ID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	other := slices.IndexFunc(open, func(work openPbmWork) bool { return work.kind != allowWritesKind })
 	if other >= 0 && asked {
-		return busyClusterError(params.ClusterID, open[other].kind+" operation", open[other].id, open[other].status)
+		return "", busyClusterError(params.ClusterID, open[other].kind+" operation", open[other].id, open[other].status)
+	}
+	if other >= 0 {
+		return "", nil
 	}
 	if len(open) > 0 {
-		return nil
+		return open[0].id, nil
 	}
 	if !asked {
 		var tried bool
@@ -342,12 +350,50 @@ func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) erro
 			"AND (finished_at > now() - make_interval(secs => $3) OR ($4 AND status = 'succeeded' AND finished_at > $5)))",
 			params.ClusterID, allowWritesKind, allowWritesRetryAfter.Seconds(), block.OnSince == nil, block.IntendedAt).Scan(&tried)
 		if err != nil {
-			return fmt.Errorf("failed to look for a lift of the write block of cluster %s: %w", params.ClusterID, err)
+			return "", fmt.Errorf("failed to look for a lift of the write block of cluster %s: %w", params.ClusterID, err)
 		}
 		if tried {
-			return nil
+			return "", nil
 		}
 	}
-	_, err = recordPbmOperation(tx, allowWritesKind, models.OmTriggerPolicy, params, pbmDeadline)
-	return err
+	return recordPbmOperation(tx, allowWritesKind, models.OmTriggerPolicy, params, pbmDeadline)
+}
+
+// settleAbandonedBlock lifts the write block of a restore that a person gives up, or keeps it until somebody allows writes, and
+// returns the lift and whether the block stays; without a wish it lifts only what guards data that surely did not change.
+func settleAbandonedBlock(tx *reform.TX, op *models.OmOperation, allow *bool) (string, bool, error) {
+	restore, err := findRestore(tx.Querier, op.ID)
+	if err != nil {
+		return "", false, err
+	}
+	if allow == nil {
+		partly, err := clusterAttentionSince(tx.Querier, restore.ClusterID, AttentionRestoreIncomplete)
+		if err != nil {
+			return "", false, err
+		}
+		allow = new(partly == nil && restore.Untouched())
+	}
+	block, err := findWriteBlock(tx.Querier, restore.ClusterID)
+	if err != nil {
+		return "", false, err
+	}
+	if *allow {
+		lift, err := liftWriteBlock(tx, op, true)
+		return lift, lift == "" && block != nil, err
+	}
+	err = refuseOpenLift(tx, op)
+	if err != nil || block == nil {
+		return "", false, err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return "", false, err
+	}
+	progress.KeepBlock = true
+	restore.Progress = encodeJSON(progress)
+	err = tx.Update(restore)
+	if err != nil {
+		return "", false, fmt.Errorf("failed to record that the write block of restore %s stays: %w", op.ID, err)
+	}
+	return "", true, nil
 }

@@ -17,6 +17,7 @@ package om
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -144,19 +145,20 @@ func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action Resol
 		}
 		return nil
 	}
-	clusterID := pbmParamsOf(op).ClusterID
-	err := lockBackupRecords(tx, clusterID)
+	err := lockBackupRecords(tx, pbmParamsOf(op).ClusterID)
 	if err != nil {
 		return err
 	}
 	err = refuseOtherWork(tx, op, action)
-	if err != nil {
+	if err != nil || action != ResolveResume {
 		return err
 	}
-	if action != ResolveResume {
-		return nil
-	}
-	restore, err := findRestore(tx.Querier, op.ID)
+	return refuseEndedRestore(tx.Querier, op)
+}
+
+// refuseEndedRestore refuses to resume a restore that PBM has ended, as it would have to be sent again.
+func refuseEndedRestore(q *reform.Querier, op *models.OmOperation) error {
+	restore, err := findRestore(q, op.ID)
 	if err != nil {
 		return err
 	}
@@ -167,6 +169,27 @@ func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action Resol
 		models.OmRestoreUnknown:
 	}
 	return nil
+}
+
+// canResume reports whether ResumeOperation takes a restore, by the rules that it refuses one with.
+func (s *Service) canResume(ctx context.Context, op *models.OmOperation) (bool, error) {
+	if op.Status != models.OmOperationFailed {
+		return false, nil
+	}
+	_, err := s.resumableKind(op)
+	if err == nil {
+		err = s.db.InTransactionContext(ctx, &sql.TxOptions{ReadOnly: true}, func(tx *reform.TX) error {
+			err := refuseOtherWork(tx, op, ResolveResume)
+			if err != nil {
+				return err
+			}
+			return refuseEndedRestore(tx.Querier, op)
+		})
+	}
+	if status.Code(err) == codes.FailedPrecondition {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // restoreRunOnSucceeded settles that the cluster was only partly restored and drops what the restore read.
@@ -384,8 +407,18 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
 		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),
 	}
+	block, err := findWriteBlock(q, restore.ClusterID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	resp.WriteBlock = writeBlockState(block)
+	resp.CanResume, err = s.canResume(ctx, op)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	params := pbmParamsOf(op)
 	if params.Restore != nil {
+		resp.CheckOperationId = params.Restore.CheckID
 		for _, database := range params.Restore.Databases {
 			resp.Databases = append(resp.Databases, &omv1.RestoreDatabase{Name: database.Name, SizeBytes: database.Size})
 		}
@@ -487,7 +520,9 @@ type restoreProgress struct {
 	// LeftOut are agents whose users were not brought back.
 	LeftOut []string `json:"left_out,omitempty"`
 	// Inherited says that LoggedIn also names those who could before an earlier restore, which may have taken their login.
-	Inherited bool              `json:"inherited,omitempty"`
+	Inherited bool `json:"inherited,omitempty"`
+	// KeepBlock says that the restore was abandoned with its write block left on, which only a person lifts then.
+	KeepBlock bool              `json:"keep_block,omitempty"`
 	Clients   []inventoryClient `json:"clients,omitempty"`
 	Warnings  []restoreFinding  `json:"warnings,omitempty"`
 }

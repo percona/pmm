@@ -729,9 +729,15 @@ Otherwise the restore ends with `restore_waiting`.
 
 **After a failure** the operation keeps its locks and the write block. A resume repeats a restore that was not sent from its
 first step, watches one that may still run, and repeats only what comes after one that is done; one that is `failed`, `lost` or
-`not_started` cannot be resumed. It cannot be cancelled once it began. `AbandonOperation` ends it and, unless `allow_writes` is
-false, opens a `cluster.allow_writes` that nobody has to confirm. The scan scheduler turns monitoring on
-again however the restore ended, and opens the same lift for a restore that changed nothing.
+`not_started` cannot be resumed. It cannot be cancelled once it began. `AbandonOperation` ends it. With `allow_writes` true it
+opens a `cluster.allow_writes` that nobody has to confirm; with false the block stays until somebody allows writes. Unset, it lifts
+the block only when the cluster's data surely did not change: the restore ended without dropping any, or never started, and no
+earlier one left the cluster partly restored. The answer says which: `allow_writes_operation_id` or `write_block_kept`. The scan
+scheduler turns monitoring on again however the restore ended, and opens the same lift for a restore that was not started, unless
+it was abandoned with the block kept.
+
+`GetRestore` says what is left to do: `can_resume`, by the rules that `ResumeOperation` refuses with, `can_restore_again`, and
+`write_block`, which is `UNKNOWN` for a block that PMM was to switch on and never saw on.
 
 **Restore again.** A failed restore whose state says that it neither runs nor can start any more does not refuse a new
 `restore.check` or `restore.run`, of the same backup or another. It keeps its locks meanwhile, so such a check takes none. When the
