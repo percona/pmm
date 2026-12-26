@@ -116,18 +116,18 @@ var restoreUncertainCodes = []string{
 type restoreRun struct {
 	*pbmStepExecutor
 
-	stepID, key string
-	epoch       int64
-	params      pbmParams
-	ref         pbmStepRef
-	row         *models.OmRestore
-	p           *restoreProgress
+	key    string
+	epoch  int64
+	params pbmParams
+	ref    pbmStepRef
+	row    *models.OmRestore
+	p      *restoreProgress
 }
 
 // runRestoreRunStep runs one of the steps that only a restore has, and stores its progress before its result, so that a step
 // that is run again goes on where it was and fails for the same reason.
 func (e *pbmStepExecutor) runRestoreRunStep(
-	ctx context.Context, step, stepID, idempotencyKey string, epoch int64, params pbmParams, ref pbmStepRef,
+	ctx context.Context, step, idempotencyKey string, epoch int64, params pbmParams,
 ) (StepResultKind, []byte, error) {
 	if params.Check == nil || params.Restore == nil {
 		return "", nil, fmt.Errorf("%s %s: no sealed backup", e.op.Kind, e.op.ID)
@@ -140,11 +140,12 @@ func (e *pbmStepExecutor) runRestoreRunStep(
 	if err != nil {
 		return "", nil, err
 	}
-	r := &restoreRun{pbmStepExecutor: e, stepID: stepID, key: idempotencyKey, epoch: epoch, params: params, ref: ref, row: row, p: progress}
-	r.ref.Backup = params.Check.Name
+	r := &restoreRun{pbmStepExecutor: e, key: idempotencyKey, epoch: epoch, params: params, ref: progress.Ref, row: row, p: progress}
 	if r.p.Attempt != idempotencyKey {
+		r.ref = pbmStepRef{}
 		r.begin(step)
 	}
+	r.ref.Backup = params.Check.Name
 	kind := StepResultFailed
 	if r.p.Verdict == "" {
 		kind, err = r.run(ctx, step)
@@ -159,7 +160,7 @@ func (e *pbmStepExecutor) runRestoreRunStep(
 		// The restore's state has moved on already, so the step must not be judged anew.
 		r.p.Verdict = r.ref.Reason
 	}
-	err = r.save(e.db.Querier)
+	err = r.fenced(ctx, r.save)
 	if err != nil {
 		return "", nil, err
 	}
@@ -218,14 +219,34 @@ func (r *restoreRun) run(ctx context.Context, step string) (StepResultKind, erro
 	return "", fmt.Errorf("%s %s: unknown step %s", r.op.Kind, r.op.ID, step)
 }
 
-// save stores the restore's record with its progress.
-func (r *restoreRun) save(q *reform.Querier) error {
+// fenced runs a transaction that commits only while this PMM leads, by the epoch it leads in.
+func (r *restoreRun) fenced(ctx context.Context, fn func(tx *reform.TX) error) error {
+	epoch, ok := leaderEpochOf(ctx)
+	if !ok {
+		return fmt.Errorf("%s %s: no leader epoch to store the progress under", r.op.Kind, r.op.ID)
+	}
+	return r.inTransaction(ctx, func(tx *reform.TX) error {
+		var leads int
+		err := tx.QueryRow("SELECT 1 FROM om_leader_lease WHERE epoch = $1 FOR SHARE", epoch).Scan(&leads)
+		if errors.Is(err, reform.ErrNoRows) {
+			return fmt.Errorf("%s %s: another PMM leads", r.op.Kind, r.op.ID)
+		}
+		if err != nil {
+			return fmt.Errorf("%s %s: failed to read the leader epoch: %w", r.op.Kind, r.op.ID, err)
+		}
+		return fn(tx)
+	})
+}
+
+// save stores the restore's record with its progress and the step's reference, which count only together.
+func (r *restoreRun) save(tx *reform.TX) error {
+	r.p.Ref = r.ref
 	encoded, err := json.Marshal(r.p)
 	if err != nil {
 		return fmt.Errorf("%s %s: failed to encode the progress: %w", r.op.Kind, r.op.ID, err)
 	}
 	r.row.Progress = encoded
-	err = q.Update(r.row)
+	err = tx.Update(r.row)
 	if err != nil {
 		return fmt.Errorf("%s %s: failed to store the progress: %w", r.op.Kind, r.op.ID, err)
 	}
@@ -258,7 +279,7 @@ func (r *restoreRun) fail(reason string) (StepResultKind, error) {
 
 // describeFailure adds what the text of a failure needs to the step's reference, which viewers read: no namespace or client.
 func (r *restoreRun) describeFailure() {
-	r.ref.Dropped, r.ref.ErrorCode = r.row.DataDropped, r.p.ErrorCode
+	r.ref.Dropped, r.ref.ErrorCode, r.ref.Nodes = r.row.DataDropped, r.p.ErrorCode, nil
 	if r.row.State != models.OmRestoreUnfenced {
 		return
 	}
@@ -401,6 +422,7 @@ func (r *restoreRun) ready(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s %s: failed to store the report: %w", r.op.Kind, r.op.ID, err)
 	}
+	r.ref.Names = nil
 	for _, finding := range report.Findings {
 		if finding.Blocking {
 			r.ref.Names = append(r.ref.Names, finding.Code)
@@ -454,7 +476,7 @@ func (r *restoreRun) guardOn(ctx context.Context) (StepResultKind, error) {
 // so that a block is known as PMM's whatever happens to the answer.
 func (r *restoreRun) planWriteBlock(ctx context.Context, found writeBlockResult) (bool, error) {
 	on := false
-	err := r.inTransaction(ctx, func(tx *reform.TX) error {
+	err := r.fenced(ctx, func(tx *reform.TX) error {
 		err := lockBackupRecords(tx, r.params.ClusterID)
 		if err != nil {
 			return err
@@ -491,13 +513,13 @@ func (r *restoreRun) planWriteBlock(ctx context.Context, found writeBlockResult)
 // pauseMonitoring turns the monitoring that logs in to the cluster off.
 func (r *restoreRun) pauseMonitoring(ctx context.Context) error {
 	var tell []string
-	err := r.inTransaction(ctx, func(tx *reform.TX) error {
+	err := r.fenced(ctx, func(tx *reform.TX) error {
 		var err error
 		tell, err = monitoringOff(tx, r.params, r.row)
 		if err != nil {
 			return err
 		}
-		return r.save(tx.Querier)
+		return r.save(tx)
 	})
 	if err != nil {
 		return err
@@ -630,13 +652,7 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 		}
 		r.p.SentSettled = settled
 	}
-	err := r.inTransaction(ctx, func(tx *reform.TX) error {
-		err := r.save(tx.Querier)
-		if err != nil {
-			return err
-		}
-		return r.recordStepRef(tx.Querier, r.stepID, r.ref)
-	})
+	err := r.fenced(ctx, r.save)
 	if err != nil {
 		return "", err
 	}
@@ -650,7 +666,7 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 		_, unsent := errors.AsType[*unsentError](err)
 		if unsent {
 			r.unsubmitted()
-			err = errors.Join(err, r.save(r.db.Querier))
+			err = errors.Join(err, r.fenced(ctx, r.save))
 		}
 		return "", err
 	}
@@ -1001,7 +1017,7 @@ func (r *restoreRun) noteRecord(ctx context.Context, state *restoreState, record
 		return nil
 	}
 	r.row.DataDropped = true
-	err := r.inTransaction(ctx, func(tx *reform.TX) error {
+	err := r.fenced(ctx, func(tx *reform.TX) error {
 		err := lockBackupRecords(tx, r.params.ClusterID)
 		if err != nil {
 			return err
@@ -1010,7 +1026,7 @@ func (r *restoreRun) noteRecord(ctx context.Context, state *restoreState, record
 		if err != nil {
 			return err
 		}
-		return r.save(tx.Querier)
+		return r.save(tx)
 	})
 	if err != nil {
 		return fmt.Errorf("%s %s: failed to mark the cluster as partly restored: %w", r.op.Kind, r.op.ID, err)
@@ -1304,13 +1320,13 @@ func (c *backupComparison) counts() []string {
 func (r *restoreRun) guardOff(ctx context.Context) (StepResultKind, error) {
 	if r.p.Phase == phaseAgents {
 		var tell []string
-		err := r.inTransaction(ctx, func(tx *reform.TX) error {
+		err := r.fenced(ctx, func(tx *reform.TX) error {
 			var err error
 			tell, err = monitoringOn(tx, r.row)
 			if err != nil {
 				return err
 			}
-			return r.save(tx.Querier)
+			return r.save(tx)
 		})
 		if err != nil {
 			return "", err
@@ -1330,7 +1346,7 @@ func (r *restoreRun) guardOff(ctx context.Context) (StepResultKind, error) {
 	if err != nil || found == nil {
 		return kind, err
 	}
-	err = r.inTransaction(ctx, func(tx *reform.TX) error { return forgetWriteBlock(tx, r.params.ClusterID) })
+	err = r.fenced(ctx, func(tx *reform.TX) error { return forgetWriteBlock(tx, r.params.ClusterID) })
 	if err != nil {
 		return "", err
 	}

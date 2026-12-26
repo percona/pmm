@@ -336,12 +336,8 @@ func (r *restoreRunTest) progress(t *testing.T) *restoreProgress {
 // passes lets time pass for the restore: its reads are due and its waits are that much older.
 func (r *restoreRunTest) passes(t *testing.T, d time.Duration) {
 	t.Helper()
-	_, err := r.db.Exec("UPDATE om_operation_steps SET result = result - 'read_at' WHERE operation_id = $1 AND status NOT IN ('succeeded', 'failed')", r.op.ID)
-	require.NoError(t, err)
-	if d == 0 {
-		return
-	}
 	restore, progress := r.restore(t), r.progress(t)
+	progress.Ref.ReadAt = nil
 	for _, at := range []**time.Time{&progress.PhaseSince, &progress.SentAt, &progress.StatusSince} {
 		if *at != nil {
 			*at = new((*at).Add(-d))
@@ -442,6 +438,115 @@ func TestRestoreRunGoesWell(t *testing.T) {
 			assert.False(t, resp.MayBeWriting)
 		})
 	}
+}
+
+// stopsAfterSave makes PMM stop once after each new place a restore saved, before the runner stores the step's result.
+type stopsAfterSave struct {
+	pbmExecutorOf
+
+	stopped map[string]bool
+}
+
+func (s stopsAfterSave) Executor(op *models.OmOperation, _ OperationKind) (StepExecutor, error) {
+	executor := *s.executor
+	executor.op = op
+	return stoppingExecutor{pbmStepExecutor: &executor, stopped: s.stopped}, nil
+}
+
+type stoppingExecutor struct {
+	*pbmStepExecutor
+
+	stopped map[string]bool
+}
+
+func (s stoppingExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey string) (StepResultKind, []byte, error) {
+	kind, result, err := s.pbmStepExecutor.Run(ctx, plan, idempotencyKey)
+	if err != nil {
+		return kind, result, err
+	}
+	restore, err := findRestore(s.db.Querier, s.op.ID)
+	if err != nil {
+		return "", nil, err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return "", nil, err
+	}
+	place := fmt.Sprintf("%s %s %d %s", plan.Step, progress.Phase, progress.Member, progress.Ref.SubmissionID)
+	if progress.Attempt == idempotencyKey && !s.stopped[place] {
+		s.stopped[place] = true
+		return "", nil, errors.New("PMM stopped")
+	}
+	return kind, result, nil
+}
+
+func TestRestoreRunStops(t *testing.T) {
+	// stops is a restore during which PMM stops after every save.
+	stops := func(t *testing.T) *restoreRunTest {
+		t.Helper()
+		r := newRestoreRun(t)
+		r.runner.executors = stopsAfterSave{pbmExecutorOf: pbmExecutorOf{r.executor}, stopped: map[string]bool{}}
+		return r
+	}
+	targets := func(r *restoreRunTest, kind, action string) []string {
+		var targets []string
+		for _, req := range r.sim.requests {
+			if req.StepKind == kind && req.Params.Action == action {
+				targets = append(targets, req.Target+req.Params.Username)
+			}
+		}
+		return targets
+	}
+	both := []string{"exec-0", "exec-1"}
+
+	t.Run("each step reaches each member once when it goes well", func(t *testing.T) {
+		r := stops(t)
+		r.sim.send("2026-12-01T00:00:00Z")
+		r.sim.name, r.sim.agentsSince = "", time.Now().Unix()+3600
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, both, targets(r, pbmHostStepAgentRestart, agentActionRead))
+		assert.Equal(t, []string{"exec-0"}, targets(r, pbmHostStepRestoreStart, ""))
+		assert.Equal(t, []string{"exec-0" + automationUsername, "exec-0pmm_monitor"}, targets(r, pbmHostStepUsersUpsert, ""))
+		assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		assert.False(t, r.blocked(t))
+	})
+
+	t.Run("every agent is restarted before a dead one counts as lost", func(t *testing.T) {
+		r := stops(t)
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_lost", failed.GetFailureReason())
+		assert.Equal(t, both, targets(r, pbmHostStepAgentRestart, agentActionRestart))
+		assert.Equal(t, 2, r.sim.count(pbmHostStepUsersUpsert))
+	})
+
+	t.Run("every agent is restarted before one that was withdrawn counts as not started", func(t *testing.T) {
+		r := stops(t)
+		r.sim.script = nil
+		r.driveTo(t, restoreStartStep, phaseConfirm)
+		failed := r.failsLate(t)
+		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
+		assert.Equal(t, both, targets(r, pbmHostStepAgentRestart, agentActionRestart))
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreWithdraw))
+	})
+
+	t.Run("a PMM that no longer leads stores nothing", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		r.runner.Tick(t.Context())
+		r.passes(t, 0)
+		before := r.restore(t).Progress
+		r.sim.answer[pbmHostStepRestoreState] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			_, err := r.db.Exec("UPDATE om_leader_lease SET epoch = epoch + 1, holder = 'another'")
+			assert.NoError(t, err)
+			return nil
+		}
+		r.runner.Tick(t.Context())
+		assert.JSONEq(t, string(before), string(r.restore(t).Progress))
+		delete(r.sim.answer, pbmHostStepRestoreState)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
 }
 
 func TestRestoreRunBeforeTheSend(t *testing.T) {

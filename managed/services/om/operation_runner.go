@@ -358,6 +358,20 @@ func (r *Runner) driveOneChecking(ctx context.Context, op *models.OmOperation) {
 	log.WithField("outcome", string(outcome)).Debug("drove checking operation")
 }
 
+// leaderEpochKey is the context key of the epoch the Runner leads in.
+type leaderEpochKey struct{}
+
+// withLeaderEpoch tells a step's executor the epoch the Runner leads in, which is later than the step's after a takeover.
+func withLeaderEpoch(ctx context.Context, epoch int64) context.Context {
+	return context.WithValue(ctx, leaderEpochKey{}, epoch)
+}
+
+// leaderEpochOf returns the epoch the Runner leads in, and whether there is one.
+func leaderEpochOf(ctx context.Context) (int64, bool) {
+	epoch, ok := ctx.Value(leaderEpochKey{}).(int64)
+	return epoch, ok
+}
+
 // driveRunning advances every running operation, dispatching its steps in order until one blocks.
 func (r *Runner) driveRunning(ctx context.Context, epoch int64) {
 	ops, err := r.operationsIn(ctx, models.OmOperationRunning)
@@ -387,6 +401,7 @@ func (r *Runner) driveOneRunning(ctx context.Context, op *models.OmOperation, ep
 		log.WithError(err).Warn("failed to resolve step executor")
 		return
 	}
+	ctx = withLeaderEpoch(ctx, epoch)
 	budget := len(kind.Steps(op)) + 1
 	for range budget {
 		if ctx.Err() != nil {
@@ -455,6 +470,7 @@ func (r *Runner) reprobeInFlightSteps(ctx context.Context, op *models.OmOperatio
 	if err != nil {
 		return err
 	}
+	ctx = withLeaderEpoch(ctx, epoch)
 	pending := nonTerminalStepByPlan(steps)
 	for _, plan := range kind.Steps(op) {
 		step, ok := pending[plan.stepKey()]

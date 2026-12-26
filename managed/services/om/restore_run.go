@@ -402,9 +402,11 @@ func restoreClients(clients []inventoryClient) []*omv1.RestoreClient {
 	return out
 }
 
-// restoreProgress is what a restore's steps keep between their runs and across a resume, beside the step's own reference: it
-// names clients and namespaces, which only admins read.
+// restoreProgress is what a restore's steps keep between their runs and across a resume; it names clients and namespaces,
+// which only admins read.
 type restoreProgress struct {
+	// Ref is the step's reference as of this progress; the copy on the step is only shown, as it is stored later.
+	Ref pbmStepRef `json:"ref"`
 	// Attempt is the step's attempt the phase belongs to, and Verdict the reason it failed with.
 	Attempt    string     `json:"attempt,omitempty"`
 	Phase      string     `json:"phase,omitempty"`
