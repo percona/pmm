@@ -26,7 +26,12 @@ import {
   Typography,
 } from '@mui/material';
 import { ConfirmPhraseField } from './ConfirmPhraseField';
-import { blockStaysText, writesRisk } from '../restores';
+import {
+  RESTART_AGENTS,
+  blockStaysText,
+  writesRisk,
+  type PartlyRestored,
+} from '../restores';
 import type { OmRestore } from '../types';
 
 /** What an abandon of a restore is sent with. */
@@ -45,8 +50,8 @@ export const AbandonRestore = ({
   onAbandon,
 }: {
   restore: OmRestore;
-  /** Whether the cluster stays marked as partly restored. */
-  partlyRestored: boolean;
+  /** How the cluster stays marked. */
+  partlyRestored: PartlyRestored;
   busy: boolean;
   error: ReactNode;
   onBack: () => void;
@@ -64,10 +69,17 @@ export const AbandonRestore = ({
     <Stack sx={{ gap: 2 }} data-testid="om-restore-abandon">
       <Alert severity="warning">
         PMM stops working on this restore. It does not repair or undo anything.
-        {partlyRestored &&
+        {partlyRestored === true &&
           ' The cluster stays marked as partly restored, and backups stay refused.'}
-        {restore.may_be_writing && ' The restore may go on without PMM.'}
+        {partlyRestored !== true &&
+          (partlyRestored || restore.may_be_writing) &&
+          ' The cluster may be only partly restored, so PMM marks it and refuses backups until a restore succeeds or somebody marks it as repaired.'}
       </Alert>
+      {restore.may_be_writing && (
+        <Alert severity="warning" data-testid="om-restore-restart-agents">
+          The restore may go on without PMM. {RESTART_AGENTS}
+        </Alert>
+      )}
       {blocked && (
         <Box>
           <FormControlLabel

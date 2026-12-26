@@ -41,6 +41,7 @@ import {
 } from '../operationHooks';
 import { useRefreshPbmAfterOperation } from '../pbmHooks';
 import { RESTORE_KEYS, useAllowWrites } from '../restoreHooks';
+import { RESTART_AGENTS } from '../restores';
 import type { OmOperationStatus } from '../types';
 
 /** The statuses in which a lift has done nothing yet and can be cancelled. */
@@ -212,7 +213,7 @@ export const AllowWritesDialog = ({
               {trigger.data?.restore_may_be_writing && (
                 <Alert severity="warning">
                   The restore may still be writing. Applications would write
-                  into it.
+                  into it. {RESTART_AGENTS}
                 </Alert>
               )}
             </>

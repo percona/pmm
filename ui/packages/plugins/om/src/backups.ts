@@ -162,7 +162,7 @@ const BACKUP_WARNING: Partial<Record<string, Omit<BackupWarning, 'code'>>> = {
   },
   cluster_partly_restored: {
     severity: 'warning',
-    text: 'This backup was taken while the cluster was only partly restored. Do not rely on it',
+    text: 'This backup was taken while the cluster was, or may have been, only partly restored. Do not rely on it',
   },
   start_adopted: {
     severity: 'info',
@@ -469,8 +469,6 @@ const openWorkRefusal = ({
 };
 
 const NOT_INSTALLED = 'PMM has not installed PBM on this cluster.';
-const PARTLY_RESTORED =
-  'The cluster is only partly restored. Restore a backup, or mark it as repaired.';
 const MISSING = "PBM does not list this backup in the cluster's storage.";
 const NO_STORAGE = 'PBM on this cluster has no backup storage applied yet.';
 
@@ -490,7 +488,9 @@ export function backupRefusal(input: BackupGateInput): string {
     }
   }
   if (summary?.partly_restored_since) {
-    return PARTLY_RESTORED;
+    return `The cluster ${
+      summary.partly_restored_uncertain ? 'may be' : 'is'
+    } only partly restored. Restore a backup, or mark it as repaired.`;
   }
   const open = openWorkRefusal(input);
   if (open || !summary) {

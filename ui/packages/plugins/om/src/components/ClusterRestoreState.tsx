@@ -30,6 +30,7 @@ import { OmError } from './OmError';
 import { ALLOW_WRITES, isFailedRestore, openRestoreOf } from '../backups';
 import { exactTime } from '../format';
 import { useOmOperations } from '../operationHooks';
+import { RESTART_AGENTS, partlyRestoredOf } from '../restores';
 import type { OmOperation, OmPbmSummary } from '../types';
 
 /** Lifts a write block without PMM, as pmm-managed names it. */
@@ -79,7 +80,11 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
             tabIndex={0}
             size="small"
             color="error"
-            label="Partly restored"
+            label={
+              partlyRestoredOf(summary) === 'maybe'
+                ? 'May be partly restored'
+                : 'Partly restored'
+            }
             data-testid="om-partly-restored"
           />
         </Tooltip>
@@ -140,13 +145,19 @@ export const ClusterRestoreNotices = ({
   const partlySince = summary?.partly_restored_since;
   const blockedSince = summary?.writes_blocked_since;
   const repairRefusal = repairRefusalOf(openRestore);
+  const uncertain = partlyRestoredOf(summary) === 'maybe';
   return (
     <>
       {partlySince && (
         <OmError
           placement="load"
-          title={`Partly restored since ${exactTime(partlySince)}: do not use this cluster`}
-          messages="Backups are refused until a restore succeeds."
+          title={`${uncertain ? 'May be only partly' : 'Partly'} restored since ${exactTime(partlySince)}: do not use this cluster`}
+          messages={[
+            'Backups are refused until a restore succeeds or an admin marks the cluster as repaired.',
+            ...(uncertain
+              ? [`An abandoned restore may still run. ${RESTART_AGENTS}`]
+              : []),
+          ]}
           action={
             canMutate && (
               <Stack direction="row" sx={{ gap: 0.5 }}>

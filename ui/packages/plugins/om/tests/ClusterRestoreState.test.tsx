@@ -34,6 +34,7 @@ beforeEach(resetServer);
 afterEach(() => vi.unstubAllGlobals());
 
 const PARTLY = { partly_restored_since: '2026-12-24T10:10:00Z' };
+const MAYBE_PARTLY = { ...PARTLY, partly_restored_uncertain: true };
 const BLOCKED = { writes_blocked_since: '2026-12-24T10:00:00Z' };
 const restore = (status: 'failed' | 'running' | 'awaiting_confirmation') =>
   anOperation({ kind: 'restore.run', status });
@@ -61,6 +62,7 @@ describe('ClusterRestoreChips', () => {
   it.each([
     ['no restore', {}, [], []],
     ['a partly restored cluster', PARTLY, [], ['Partly restored']],
+    ['one that may be', MAYBE_PARTLY, [], ['May be partly restored']],
     ['blocked writes', BLOCKED, [], ['Writes blocked']],
     [
       'both and a failed restore',
@@ -138,6 +140,16 @@ describe('ClusterRestoreNotices', () => {
     expect(
       screen.getByDisplayValue(/setUserWriteBlockMode: 1, global: false/)
     ).toBeVisible();
+  });
+
+  it('says what to do about an abandoned restore that may still run', () => {
+    const { unmount } = notices(PARTLY);
+    expect(screen.getByTestId('om-error')).not.toHaveTextContent(/pbm-agent/);
+    unmount();
+    notices(MAYBE_PARTLY);
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      /^May be only partly restored since .*An abandoned restore may still run\. Restart pbm-agent on every member/
+    );
   });
 
   it('does not call writes blocked while a restore runs', () => {

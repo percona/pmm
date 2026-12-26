@@ -22,6 +22,7 @@ import type {
   OmBackup,
   OmBackupRisks,
   OmOperation,
+  OmPbmSummary,
   OmRestore,
   OmRestoreComparison,
   OmRestoreFinding,
@@ -143,21 +144,68 @@ export function writesText(block: OmWriteBlockState | undefined): string {
   }
 }
 
-export const PARTLY_RESTORED = 'Partly restored: do not use this cluster.';
+/** Whether a cluster is marked as only partly restored; maybe where PMM did not see the restore delete data. */
+export type PartlyRestored = boolean | 'maybe';
+
+/** How a cluster is marked, or undefined where that was not read. */
+export const partlyRestoredOf = (
+  summary: OmPbmSummary | undefined
+): PartlyRestored | undefined => {
+  if (!summary?.partly_restored_since) {
+    return summary && false;
+  }
+  return summary.partly_restored_uncertain ? 'maybe' : true;
+};
+
+const PARTLY_RESTORED = 'Partly restored: do not use this cluster.';
+
+export const partlyRestoredText = (partlyRestored: PartlyRestored): string =>
+  partlyRestored === 'maybe'
+    ? 'This cluster may be only partly restored: do not use it.'
+    : PARTLY_RESTORED;
+
+/** What ends a restore that goes on without PMM, for a person to do. */
+export const RESTART_AGENTS =
+  'Restart pbm-agent on every member that holds data right away, and before writes are allowed. On a member that is down, do it as soon as it is back. This stops a restore that still runs, so the cluster can be left only partly restored.';
+
+const REPAIRED_SINCE = 'The cluster was marked as repaired afterwards.';
 
 /** What became of the data, where PBM did not finish the restore. */
-const dataText = (restore: OmRestore, partlyRestored: boolean): string => {
+const dataText = (
+  restore: OmRestore,
+  partlyRestored: PartlyRestored | undefined,
+  repairedSince: boolean
+): string => {
   if (restore.data_dropped) {
-    return restore.may_be_writing
-      ? `${PARTLY_RESTORED} The restore may still be writing.`
-      : PARTLY_RESTORED;
+    return [
+      repairedSince
+        ? `This restore deleted data and did not finish. ${REPAIRED_SINCE}`
+        : PARTLY_RESTORED,
+      ...(restore.may_be_writing ? ['The restore may still be writing.'] : []),
+    ].join(' ');
   }
   if (restore.may_be_writing) {
-    return 'PMM does not know whether the data was changed. The restore may still run.';
+    return `${
+      partlyRestored ? `${partlyRestoredText(partlyRestored)} ` : ''
+    }PMM does not know whether the data was changed. The restore may still run.`;
   }
   return partlyRestored
-    ? 'This restore did not change the data. The cluster is still partly restored from an earlier restore.'
+    ? `This restore did not change the data. The cluster ${
+        partlyRestored === 'maybe' ? 'may still be only' : 'is still'
+      } partly restored from an earlier restore.`
     : 'This restore did not change the data.';
+};
+
+/** What became of the data, where PBM finished the restore but the work after it failed. */
+const finishedText = (abandoned: boolean, repairedSince: boolean): string => {
+  if (repairedSince) {
+    return `PBM finished the restore, but PMM did not complete the work after it. ${REPAIRED_SINCE}`;
+  }
+  return `PBM finished the restore, but PMM could not complete the work after it. The cluster counts as partly restored until ${
+    abandoned
+      ? 'a restore succeeds or somebody marks it as repaired'
+      : 'that work succeeds'
+  }.`;
 };
 
 const ENDED: OmRestoreState[] = ['RESTORE_STATE_FAILED', 'RESTORE_STATE_LOST'];
@@ -234,17 +282,20 @@ export function restoreOutcome(
   operation: OmOperation,
   restore: OmRestore,
   {
-    partlyRestored = false,
+    partlyRestored,
     other,
   }: {
-    /** Whether the cluster is marked as only partly restored. */
-    partlyRestored?: boolean;
+    /** How the cluster is marked now; unset where that was not read. */
+    partlyRestored?: PartlyRestored;
     /** Other open work on the cluster, such as a lift of the write block or a newer restore. */
     other?: OmOperation;
   } = {}
 ): RestoreOutcome {
   const reason = operation.failure_reason ?? '';
   const finished = restore.state === 'RESTORE_STATE_DONE';
+  const abandoned = operation.status === 'abandoned';
+  const leftPartly = finished || restore.data_dropped;
+  const repairedSince = abandoned && leftPartly && partlyRestored === false;
   const text: Record<
     RestoreActionName,
     Pick<RestoreAction, 'label' | 'text'>
@@ -288,13 +339,12 @@ export function restoreOutcome(
   const leading = leadingActions(restore, reason).filter((name) => taken[name]);
   return {
     data: finished
-      ? 'PBM finished the restore, but PMM could not complete the work after it. The cluster counts as partly restored until that work succeeds.'
-      : dataText(restore, partlyRestored),
+      ? finishedText(abandoned, repairedSince)
+      : dataText(restore, partlyRestored, repairedSince),
     dataDoubtful:
-      finished ||
-      restore.data_dropped ||
+      (leftPartly && !repairedSince) ||
       restore.may_be_writing ||
-      partlyRestored,
+      !!partlyRestored,
     writes: writesText(restore.write_block),
     actions: leading.map(action),
     more: ALL_ACTIONS.filter(
@@ -322,13 +372,15 @@ export function failedHead(restore: OmRestore | undefined): string {
 /** What applications would write into when writes are allowed after a restore, or empty for data as it was. */
 export function writesRisk(
   restore: OmRestore,
-  partlyRestored: boolean
+  partlyRestored: PartlyRestored
 ): string {
   if (restore.state === 'RESTORE_STATE_DONE') {
     return 'Applications would write into a cluster that counts as partly restored.';
   }
   if (restore.data_dropped || partlyRestored) {
-    return `Applications would write into data that is only partly restored${
+    return `Applications would write into data that ${
+      restore.data_dropped || partlyRestored === true ? 'is' : 'may be'
+    } only partly restored${
       restore.data_dropped ? '' : ' from an earlier restore'
     }${
       restore.may_be_writing ? ', and the restore may still be writing' : ''

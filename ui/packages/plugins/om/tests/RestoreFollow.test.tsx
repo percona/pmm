@@ -456,18 +456,46 @@ describe('an abandon', () => {
     [
       'a restore that may go on',
       { may_be_writing: true },
-      /anything\. The restore may go on without PMM\.$/,
+      /anything\. The cluster may be only partly restored, so PMM marks it and refuses backups until a restore succeeds or somebody marks it as repaired\.$/,
     ],
     [
       'dropped data and a restore that may go on',
       { data_dropped: true, may_be_writing: true },
-      /partly restored.*may go on without PMM\.$/,
+      /stays marked as partly restored, and backups stay refused\.$/,
     ],
   ])('says what it leaves with %s', async (_what, restore, text) => {
     await openAbandon(restore);
     expect(
       screen.getByTestId('om-restore-abandon').querySelector('.MuiAlert-root')
     ).toHaveTextContent(text);
+    if ('may_be_writing' in restore) {
+      expect(screen.getByTestId('om-restore-restart-agents')).toHaveTextContent(
+        /^The restore may go on without PMM\. Restart pbm-agent on every member that holds data right away, and before writes are allowed\./
+      );
+    } else {
+      expect(screen.queryByTestId('om-restore-restart-agents')).toBeNull();
+    }
+  });
+
+  it('keeps saying to restart pbm-agent once it was abandoned', async () => {
+    server.summaries = [
+      aSummary({
+        partly_restored_since: '2026-12-24T10:10:00Z',
+        partly_restored_uncertain: true,
+      }),
+    ];
+    show(
+      { status: 'abandoned' },
+      { state: 'RESTORE_STATE_UNKNOWN', may_be_writing: true }
+    );
+    expect(
+      await screen.findByTestId('om-restore-restart-agents')
+    ).toHaveTextContent(/^Restart pbm-agent on every member/);
+    await waitFor(() =>
+      expect(screen.getByTestId('om-restore-data')).toHaveTextContent(
+        /This cluster may be only partly restored: do not use it\./
+      )
+    );
   });
 
   it('starts the box as the server would decide, and sends it', async () => {

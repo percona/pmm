@@ -73,10 +73,11 @@ import {
   useRunRestore,
 } from '../restoreHooks';
 import {
-  PARTLY_RESTORED,
   clientsRead,
   isCheckTooOld,
   isRiskFinding,
+  partlyRestoredOf,
+  partlyRestoredText,
   restoreOutcome,
   restorePoint,
   type RestoreActionName,
@@ -529,8 +530,9 @@ const RestoreOperationDialog = ({
   const cancelled = status === 'cancelled';
   const failed = status === 'failed';
   const point = restore ? restorePoint(from, name) : '';
-  const partlyRestored = !!pbmByClusterId(summaries.data).get(clusterId)
-    ?.partly_restored_since;
+  const partlyRestored = partlyRestoredOf(
+    pbmByClusterId(summaries.data).get(clusterId)
+  );
   const other = openPbmOperation(
     operations.data?.filter((op) => op.id !== operationId),
     clusterId
@@ -726,7 +728,10 @@ const RestoreOperationDialog = ({
         !ended &&
         partlyRestored && (
           <RestorePart title="The data" testId="om-restore-data">
-            <OmError placement="load" messages={PARTLY_RESTORED} />
+            <OmError
+              placement="load"
+              messages={partlyRestoredText(partlyRestored)}
+            />
           </RestorePart>
         )}
       {operation && failed && !readingEnd && !abandoning && (
@@ -741,7 +746,7 @@ const RestoreOperationDialog = ({
       {abandoning && (
         <AbandonRestore
           restore={abandoning}
-          partlyRestored={abandoning.data_dropped || partlyRestored}
+          partlyRestored={abandoning.data_dropped || (partlyRestored ?? false)}
           busy={busy}
           error={refusal}
           onBack={() => setView(null)}

@@ -202,6 +202,61 @@ describe('restoreOutcome', () => {
     }
   );
 
+  const MAYBE = 'This cluster may be only partly restored: do not use it.';
+  it.each([
+    [
+      {},
+      'maybe',
+      'This restore did not change the data. The cluster may still be only partly restored from an earlier restore.',
+    ],
+    [
+      { may_be_writing: true },
+      'maybe',
+      `${MAYBE} PMM does not know whether the data was changed. The restore may still run.`,
+    ],
+    [
+      { data_dropped: true },
+      undefined,
+      'Partly restored: do not use this cluster.',
+    ],
+    [
+      { data_dropped: true, may_be_writing: true },
+      false,
+      'This restore deleted data and did not finish. The cluster was marked as repaired afterwards. The restore may still be writing.',
+    ],
+    [
+      { state: 'RESTORE_STATE_DONE', data_dropped: true },
+      true,
+      'PBM finished the restore, but PMM could not complete the work after it. The cluster counts as partly restored until a restore succeeds or somebody marks it as repaired.',
+    ],
+  ] as const)(
+    'says what an abandoned restore left, %o with the mark %s',
+    (restore, partlyRestored, data) => {
+      const outcome = restoreOutcome(
+        failed('restore_failed', { status: 'abandoned' }),
+        aRestore(restore),
+        { partlyRestored }
+      );
+      expect(outcome.data).toBe(data);
+      expect(outcome.dataDoubtful).toBe(true);
+    }
+  );
+
+  it('does not doubt a cluster that was marked as repaired', () => {
+    for (const state of [
+      'RESTORE_STATE_FAILED',
+      'RESTORE_STATE_DONE',
+    ] as const) {
+      const { data, dataDoubtful } = restoreOutcome(
+        failed('restore_failed', { status: 'abandoned' }),
+        aRestore({ state, data_dropped: true }),
+        { partlyRestored: false }
+      );
+      expect(data).toMatch(/The cluster was marked as repaired afterwards\.$/);
+      expect(dataDoubtful).toBe(false);
+    }
+  });
+
   it('does not call a finished restore unfinished', () => {
     const { data, dataDoubtful } = restoreOutcome(
       failed('users_not_restored'),

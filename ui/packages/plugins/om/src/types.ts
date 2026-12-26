@@ -1496,6 +1496,8 @@ export interface OmPbmSummary {
   configure?: OmPbmConfigureState | null;
   /** Since when a restore has left the cluster only partly restored. */
   partly_restored_since?: string | null;
+  /** Whether PMM did not see that restore delete data, so that the cluster may still be whole. */
+  partly_restored_uncertain?: boolean;
   /** Since when PMM blocks the writes of applications after a restore. */
   writes_blocked_since?: string | null;
   /** What to type to mark a partly restored cluster as repaired. */

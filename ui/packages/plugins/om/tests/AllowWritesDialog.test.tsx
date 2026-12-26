@@ -86,7 +86,9 @@ describe('AllowWritesDialog', () => {
 
   it('warns while the restore may still be writing', async () => {
     open(lift(), { restore_may_be_writing: true });
-    expect(await screen.findByText(/may still be writing/)).toBeVisible();
+    expect(
+      await screen.findByText(/may still be writing.*Restart pbm-agent/)
+    ).toBeVisible();
   });
 
   it('cancels when it is closed unconfirmed', async () => {

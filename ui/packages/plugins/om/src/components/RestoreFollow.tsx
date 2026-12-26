@@ -32,6 +32,7 @@ import { formatRunElapsed } from '../format';
 import { useOmOperation } from '../operationHooks';
 import { useRestoreReport } from '../restoreHooks';
 import {
+  RESTART_AGENTS,
   doneWarnings,
   failedHead,
   newDatabases,
@@ -208,16 +209,20 @@ const NotStartedDetail = ({
   ) : null;
 };
 
+const RestoreData = ({ outcome }: { outcome: RestoreOutcome }) => (
+  <RestorePart title="The data" testId="om-restore-data">
+    {outcome.dataDoubtful ? (
+      <OmError placement="load" messages={outcome.data} />
+    ) : (
+      <Typography variant="body2">{outcome.data}</Typography>
+    )}
+  </RestorePart>
+);
+
 /** The state of the data and of writes after a restore that did not end well. */
 export const RestoreAftermath = ({ outcome }: { outcome: RestoreOutcome }) => (
   <>
-    <RestorePart title="The data" testId="om-restore-data">
-      {outcome.dataDoubtful ? (
-        <OmError placement="load" messages={outcome.data} />
-      ) : (
-        <Typography variant="body2">{outcome.data}</Typography>
-      )}
-    </RestorePart>
+    <RestoreData outcome={outcome} />
     <RestorePart title="Writes" testId="om-restore-writes">
       <Typography variant="body2">{outcome.writes}</Typography>
     </RestorePart>
@@ -413,11 +418,12 @@ export const RestoreAbandoned = ({
           onAllowWrites={onAllowWrites}
         />
       )}
-      {outcome && (
-        <RestorePart title="The data" testId="om-restore-data">
-          <Typography variant="body2">{outcome.data}</Typography>
-        </RestorePart>
+      {restore?.may_be_writing && (
+        <Alert severity="warning" data-testid="om-restore-restart-agents">
+          {RESTART_AGENTS}
+        </Alert>
       )}
+      {outcome && <RestoreData outcome={outcome} />}
     </Stack>
   );
 };

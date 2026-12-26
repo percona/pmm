@@ -168,6 +168,13 @@ describe('backupRefusal of a partly restored cluster', () => {
     ).toBe(
       'The cluster is only partly restored. Restore a backup, or mark it as repaired.'
     );
+    expect(
+      backupRefusal(
+        gate({ ...summary, partly_restored_uncertain: true }, BACKUP_ON, [])
+      )
+    ).toBe(
+      'The cluster may be only partly restored. Restore a backup, or mark it as repaired.'
+    );
   });
 });
 
