@@ -18,10 +18,14 @@ package om
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -30,7 +34,18 @@ import (
 // defaultScanInterval is the managed-scan cadence when WithInterval does not override it.
 const defaultScanInterval = 30 * time.Second
 
-// clusterScanRequester requests a scan of one managed cluster; inventoryScanRequester implements it.
+// refusedRetryInterval is how soon the clusters whose scan was refused are asked for again.
+const refusedRetryInterval = 5 * time.Second
+
+// overdueIntervals and overdueIntervalsPerCluster are how many scan intervals a cluster's scan may be refused for
+// before it is logged as overdue, the larger of the two: the clusters take turns, so each waits for all the others.
+const (
+	overdueIntervals           = 20
+	overdueIntervalsPerCluster = 2
+)
+
+// clusterScanRequester requests a scan of one managed cluster, or fails with codes.Aborted when the scan
+// has to yield to open ones; inventoryScanRequester implements it.
 type clusterScanRequester interface {
 	RequestClusterScan(ctx context.Context, clusterID, profile, idempotencyKey, pbmReader string) error
 }
@@ -41,6 +56,16 @@ type metricsFactReader interface {
 	ServiceMetricsFacts(ctx context.Context, serviceIDs []string) (map[string]map[string]any, error)
 }
 
+// scanTurn is where one cluster stands in the order its scans are asked for.
+type scanTurn struct {
+	// accepted is when a scan of the cluster was last accepted, zero when none was.
+	accepted time.Time
+	// refusedSince is when its scan was first refused after that, zero when it was not.
+	refusedSince time.Time
+	// overdue is set once the wait since refusedSince is logged.
+	overdue bool
+}
+
 // ScanScheduler asks PMM Extensions, on the leader and on a fixed cadence, to scan every managed
 // cluster under the managed profile; the monitored sweep keeps its own path and is untouched.
 type ScanScheduler struct {
@@ -49,6 +74,8 @@ type ScanScheduler struct {
 	scans    clusterScanRequester
 	ha       haChecker
 	interval time.Duration
+	retry    time.Duration
+	now      func() time.Time
 	reader   factObservationReader
 	metrics  metricsFactReader
 
@@ -56,11 +83,27 @@ type ScanScheduler struct {
 	// than the next pbmReadInterval; guarded by pbmReservedMu.
 	pbmReserved   map[string]time.Time
 	pbmReservedMu sync.Mutex
+
+	// The fields below belong to the loop that calls Tick and retryRefused.
+
+	// turns holds each managed cluster's turn, for the order Tick asks in.
+	turns map[string]scanTurn
+	// overdueAfter is how long a cluster's scan may be refused for before it is logged as overdue.
+	overdueAfter time.Duration
+	// refused lists the clusters still waiting for a scan in the current window, in the order to ask for them.
+	refused []string
+	// window is the start of the cadence window Tick last opened, which every request in it is keyed to.
+	window int64
+	// chosenReaders keeps the backup readers chosen in the current window, so a retry does not choose again.
+	chosenReaders map[string]string
 }
 
 // NewScanScheduler builds a scheduler that requests managed scans on a default thirty-second cadence.
 func NewScanScheduler(db *reform.DB, l *logrus.Entry, scans clusterScanRequester) *ScanScheduler {
-	return &ScanScheduler{db: db, l: l, scans: scans, interval: defaultScanInterval, pbmReserved: map[string]time.Time{}}
+	return &ScanScheduler{
+		db: db, l: l, scans: scans, interval: defaultScanInterval, retry: refusedRetryInterval, now: time.Now,
+		pbmReserved: map[string]time.Time{}, turns: map[string]scanTurn{}, chosenReaders: map[string]string{},
+	}
 }
 
 // WithLeader gates ticks on an HA leadership check; without one the scheduler treats itself as leader.
@@ -89,24 +132,33 @@ func (s *ScanScheduler) WithMetricsReader(metrics metricsFactReader) *ScanSchedu
 	return s
 }
 
-// Run requests managed scans on the configured cadence until the context is cancelled.
+// Run requests managed scans on the configured cadence, and the refused ones sooner, until the context is cancelled.
 func (s *ScanScheduler) Run(ctx context.Context) {
 	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
 	for {
+		// A nil channel never fires, so nothing is retried while no scan is refused.
+		var retry <-chan time.Time
+		if len(s.refused) > 0 {
+			retry = time.After(s.retry)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			s.Tick(ctx)
+		case <-retry:
+			s.retryRefused(ctx)
 		}
 	}
 }
 
-// Tick requests one managed scan per managed cluster, keyed to this cadence window so a repeat folds
-// into one fulfilment; it is exported so a test can drive one pass without the ticker.
+// Tick requests one managed scan per managed cluster, the longest unscanned first and keyed to this
+// cadence window so a repeat folds into one; it is exported so a test can drive one pass.
 func (s *ScanScheduler) Tick(ctx context.Context) {
+	s.refused = nil
 	if s.ha != nil && !s.ha.IsLeader() {
+		clear(s.turns)
 		return
 	}
 	clusterIDs, err := managedClusterIDs(s.db.Querier)
@@ -114,24 +166,82 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 		s.l.WithError(err).Warn("failed to list managed clusters")
 		return
 	}
-	window := time.Now().Truncate(s.interval).Unix()
+	s.overdueAfter = time.Duration(max(overdueIntervals, overdueIntervalsPerCluster*len(clusterIDs))) * s.interval
+	s.window = s.now().Truncate(s.interval).Unix()
+	clear(s.chosenReaders)
+	maps.DeleteFunc(s.turns, func(clusterID string, _ scanTurn) bool { return !slices.Contains(clusterIDs, clusterID) })
+	// PMM Extensions caps the open scans, so a fixed order would leave the last clusters unscanned.
+	slices.SortStableFunc(clusterIDs, func(a, b string) int { return s.turns[a].accepted.Compare(s.turns[b].accepted) })
 	for _, clusterID := range clusterIDs {
 		if ctx.Err() != nil {
 			return
 		}
-		key := fmt.Sprintf("%s:%s:%d", clusterID, scanProfileManaged, window)
-		pbmReader := s.pbmReaderFor(ctx, clusterID)
-		err := s.scans.RequestClusterScan(ctx, clusterID, scanProfileManaged, key, pbmReader)
-		if err != nil {
-			if pbmReader != "" {
-				s.releaseReservation(clusterID)
-			}
-			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to request managed scan")
+		if s.requestScan(ctx, clusterID) {
+			s.refused = append(s.refused, clusterID)
 		}
 	}
 	s.pruneReservations(clusterIDs)
 	s.reconcileAcceptedStates(ctx)
 	s.reconcileMemberArbiters(ctx)
+}
+
+// retryRefused asks again for the refused scans, the longest unscanned first, up to the second one refused again, which
+// goes last, so clusters whose own scans are still open do not hold up the others.
+func (s *ScanScheduler) retryRefused(ctx context.Context) {
+	waiting := s.refused
+	s.refused = nil
+	if s.ha != nil && !s.ha.IsLeader() {
+		clear(s.turns)
+		return
+	}
+	clusterIDs, err := managedClusterIDs(s.db.Querier)
+	if err != nil {
+		s.l.WithError(err).Warn("failed to list managed clusters")
+		return
+	}
+	for i, clusterID := range waiting {
+		if ctx.Err() != nil {
+			return
+		}
+		if !slices.Contains(clusterIDs, clusterID) || !s.requestScan(ctx, clusterID) {
+			continue
+		}
+		if len(s.refused) > 0 {
+			s.refused = slices.Concat(s.refused, waiting[i+1:], []string{clusterID})
+			return
+		}
+		s.refused = []string{clusterID}
+	}
+}
+
+// requestScan asks for one cluster's scan in the current window and reports whether it was refused for the open ones.
+func (s *ScanScheduler) requestScan(ctx context.Context, clusterID string) bool {
+	key := fmt.Sprintf("%s:%s:%d", clusterID, scanProfileManaged, s.window)
+	pbmReader := s.pbmReaderFor(ctx, clusterID)
+	err := s.scans.RequestClusterScan(ctx, clusterID, scanProfileManaged, key, pbmReader)
+	if err == nil {
+		s.turns[clusterID] = scanTurn{accepted: s.now()}
+		return false
+	}
+	if pbmReader != "" {
+		s.releaseReservation(clusterID)
+	}
+	l := s.l.WithField("cluster_id", clusterID).WithError(err)
+	if status.Code(err) != codes.Aborted {
+		l.Warn("failed to request managed scan")
+		return false
+	}
+	l.Debug("managed scan yields to the open ones")
+	turn := s.turns[clusterID]
+	if turn.refusedSince.IsZero() {
+		turn.refusedSince = s.now()
+	}
+	if !turn.overdue && s.now().Sub(turn.refusedSince) >= s.overdueAfter {
+		turn.overdue = true
+		l.WithField("refused_since", turn.refusedSince).Warn("managed cluster has waited long for a scan; its facts are out of date")
+	}
+	s.turns[clusterID] = turn
+	return true
 }
 
 // pbmReaderFor picks a member to read a cluster's backup state through, or "" when no read is due or no
@@ -147,7 +257,11 @@ func (s *ScanScheduler) pbmReaderFor(ctx context.Context, clusterID string) stri
 	if !due {
 		return ""
 	}
-	reader := s.choosePbmReader(ctx, clusterID)
+	reader, chosen := s.chosenReaders[clusterID]
+	if !chosen {
+		reader = s.choosePbmReader(ctx, clusterID)
+		s.chosenReaders[clusterID] = reader
+	}
 	if reader == "" {
 		return ""
 	}
@@ -158,7 +272,7 @@ func (s *ScanScheduler) pbmReaderFor(ctx context.Context, clusterID string) stri
 }
 
 // releaseReservation drops a cluster's backup-read reservation, so a failed scan request retries the
-// read on the next tick instead of waiting out the interval.
+// read on the next request instead of waiting out the interval.
 func (s *ScanScheduler) releaseReservation(clusterID string) {
 	s.pbmReservedMu.Lock()
 	delete(s.pbmReserved, clusterID)

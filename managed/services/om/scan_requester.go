@@ -58,6 +58,8 @@ type scanRequest struct {
 	OperationID    string        `json:"operation_id,omitempty"`
 	ClusterID      string        `json:"cluster_id,omitempty"`
 	Subjects       []scanSubject `json:"subjects"`
+	// SkipIfOpen has the scan refused instead of queued while open scans hold its place.
+	SkipIfOpen bool `json:"skip_if_open,omitempty"`
 }
 
 // inventoryScanRequester requests scans from PMM Extensions' om_inventory app, fulfilling the driver's
@@ -180,7 +182,7 @@ func (r *inventoryScanRequester) importSubjects(operationID string) ([]scanSubje
 }
 
 // RequestClusterScan asks om_inventory for a scan of one cluster's members, keyed so repeats in a
-// window fold into one; a non-empty pbmReader adds a cluster subject read through that member.
+// window fold into one and refused behind open scans; a pbmReader adds a cluster subject read through it.
 func (r *inventoryScanRequester) RequestClusterScan(ctx context.Context, clusterID, profile, idempotencyKey, pbmReader string) error {
 	subjects, err := r.memberSubjects(clusterID)
 	if err != nil {
@@ -191,7 +193,7 @@ func (r *inventoryScanRequester) RequestClusterScan(ctx context.Context, cluster
 		subjects = append([]scanSubject{cluster}, subjects...)
 	}
 	return r.post(ctx, scanRequest{
-		Profile: profile, IdempotencyKey: idempotencyKey, ClusterID: clusterID, Subjects: subjects,
+		Profile: profile, IdempotencyKey: idempotencyKey, ClusterID: clusterID, SkipIfOpen: true, Subjects: subjects,
 	})
 }
 

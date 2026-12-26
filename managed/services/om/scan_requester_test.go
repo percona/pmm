@@ -105,6 +105,7 @@ func TestRequestScanPostsOperationRequest(t *testing.T) {
 	assert.Equal(t, scanProfileImportCheck, gotBody.Profile)
 	assert.Equal(t, op.ID+":3", gotBody.IdempotencyKey)
 	assert.Equal(t, op.ID, gotBody.OperationID)
+	assert.False(t, gotBody.SkipIfOpen, "an operation waits for its scan, so it never yields")
 	assert.Empty(t, gotBody.ClusterID)
 	assert.Empty(t, gotBody.Subjects)
 	assert.NotNil(t, gotBody.Subjects, "subjects must be a list on the wire, never null: SEP rejects null with a 422")
@@ -160,6 +161,7 @@ func TestRequestClusterScanPostsMemberSubjects(t *testing.T) {
 	assert.Equal(t, scanProfileManaged, gotBody.Profile)
 	assert.Equal(t, clusterID, gotBody.ClusterID)
 	assert.Empty(t, gotBody.OperationID)
+	assert.True(t, gotBody.SkipIfOpen, "a cadence scan yields to the open ones")
 	require.Len(t, gotBody.Subjects, 2)
 	keys := []string{gotBody.Subjects[0].SubjectKey, gotBody.Subjects[1].SubjectKey}
 	assert.ElementsMatch(t, []string{memberA, memberB}, keys)
