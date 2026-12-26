@@ -5,9 +5,14 @@ import { GetNode, GetService, ServiceType } from '@interfaces/inventory';
 import { OperationsCluster, OperationsMemberRole, OperationsStack } from '@interfaces/operations';
 import { PrometheusSample } from '@interfaces/prometheus';
 
+interface BootstrapStep {
+  name: string;
+  status: string;
+}
+
 interface BootstrapRun {
   cancel_requested?: boolean;
-  hosts?: { finalize_steps?: { name: string; status: string }[] }[];
+  hosts?: { finalize_steps?: BootstrapStep[]; steps?: BootstrapStep[] }[];
   replica_set_name: string;
   run_id: string;
   status: string;
@@ -173,6 +178,16 @@ export default class OperationsApi {
     expect(setting, `the setting ${key}`).toBeDefined();
 
     return setting as InventorySetting;
+  };
+
+  install = async (replicaSetName: string) => {
+    const run = (await this.installs(replicaSetName)).find(
+      (candidate) => candidate.replica_set_name === replicaSetName,
+    );
+
+    expect(run, `the install of ${replicaSetName}`).toBeDefined();
+
+    return run as BootstrapRun;
   };
 
   installs = async (replicaSetPrefix: string) => {

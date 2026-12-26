@@ -1,5 +1,12 @@
 import { OperationsInstallShape } from '@interfaces/operations';
 
+interface OperationsAbortPoint {
+  interrupts: string;
+  label: 'installPackages' | 'verifyMongod';
+  mongod?: string;
+  steps: Record<string, string>;
+}
+
 interface OperationsInstallFormRefusal {
   error: string;
   input: 'adminPassword' | 'adminPasswordConfirmation' | 'adminUsername' | 'replicaSetName';
@@ -35,4 +42,26 @@ export const operationsInstallFormRefusals: OperationsInstallFormRefusal[] = [
 export const operationsInstallShapes: Record<string, OperationsInstallShape> = {
   'one member': { members: 1, port: 27_017 },
   'three Rocky Linux members on a custom port': { members: 3, os: 'rocky', port: 27_019 },
+};
+
+// Where an abort catches an install: the step it interrupts, as the API and the page show it, and the node's mongod.
+export const operationsAbortPoints: Record<string, OperationsAbortPoint> = {
+  'once mongod runs': {
+    interrupts: 'verify',
+    label: 'verifyMongod',
+    mongod: 'active',
+    steps: { start_service: 'succeeded', verify: 'running' },
+  },
+  'while it installs packages': {
+    interrupts: 'install_package',
+    label: 'installPackages',
+    steps: { install_package: 'running' },
+  },
+};
+
+export const operationsInstallOses = ['rocky', 'ubuntu'];
+
+export const operationsKeyFileRefusal = {
+  error: '/etc/mongod.key already exists',
+  failsAt: 'Checking the node',
 };
