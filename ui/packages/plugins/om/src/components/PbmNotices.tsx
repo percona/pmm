@@ -16,6 +16,7 @@
  */
 import { Alert, Button, Stack, Tooltip, Typography } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { DbText } from './DbText';
 import { clusterBlockedHosts, ElevationFix } from './ElevationFix';
 import {
   ownValue,
@@ -93,7 +94,7 @@ export const PbmFailureCause = ({ operation }: { operation: OmOperation }) =>
       ) : (
         'Cause: '
       )}
-      {operation.error_detail}
+      <DbText value={operation.error_detail} />
     </Typography>
   ) : null;
 

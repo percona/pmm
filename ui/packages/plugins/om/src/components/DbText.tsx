@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Box, Button, Stack } from '@mui/material';
 import { dbTextParts } from '../dbText';
 
@@ -27,38 +27,44 @@ export const DbText = ({
   value: string;
   /** Whether the whole text is one name, shown in monospace. */
   name?: boolean;
-}) => (
-  <Box
-    component="bdi"
-    sx={{
-      overflowWrap: 'anywhere',
-      whiteSpace: name ? 'pre-wrap' : undefined,
-      fontFamily: name ? 'monospace' : undefined,
-    }}
-  >
-    {dbTextParts(value).map(({ text, hidden }, index) =>
-      hidden ? (
-        <Box
-          key={index}
-          component="span"
-          data-testid="om-hidden-character"
-          sx={{
-            border: 1,
-            borderRadius: 0.5,
-            fontFamily: 'monospace',
-            fontSize: '0.75em',
-            mx: 0.25,
-            px: 0.25,
-          }}
-        >
-          {text}
-        </Box>
-      ) : (
-        text
-      )
-    )}
-  </Box>
-);
+}) => {
+  const parts = dbTextParts(value);
+  if (!name && !parts.some(({ hidden }) => hidden)) {
+    return value;
+  }
+  return (
+    <Box
+      component="bdi"
+      sx={{
+        overflowWrap: 'anywhere',
+        whiteSpace: name ? 'pre-wrap' : undefined,
+        fontFamily: name ? 'monospace' : undefined,
+      }}
+    >
+      {parts.map(({ text, hidden }, index) =>
+        hidden ? (
+          <Box
+            key={index}
+            component="span"
+            data-testid="om-hidden-character"
+            sx={{
+              border: 1,
+              borderRadius: 0.5,
+              fontFamily: 'monospace',
+              fontSize: '0.75em',
+              mx: 0.25,
+              px: 0.25,
+            }}
+          >
+            {text}
+          </Box>
+        ) : (
+          text
+        )
+      )}
+    </Box>
+  );
+};
 
 const SHORT_LIST = 20;
 
@@ -66,19 +72,23 @@ const SHORT_LIST = 20;
 export const DbNameList = ({
   names,
   total = names.length,
+  detail,
 }: {
   names: string[];
   /** How many there are, when the server sent the first only. */
   total?: number;
+  /** What follows the name at an index. */
+  detail?: (index: number) => ReactNode;
 }) => {
   const [all, setAll] = useState(false);
   const shown = all ? names : names.slice(0, SHORT_LIST);
   return (
     <Stack sx={{ alignItems: 'flex-start' }}>
       <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-        {shown.map((name) => (
-          <li key={name}>
+        {shown.map((name, index) => (
+          <li key={index}>
             <DbText value={name} name />
+            {detail?.(index)}
           </li>
         ))}
       </Box>

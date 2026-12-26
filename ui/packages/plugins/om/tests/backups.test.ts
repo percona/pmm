@@ -25,6 +25,7 @@ import {
   isBackupStalled,
   openPbmOperation,
   openWorkText,
+  restoreRefusal,
   storageText,
   wayOutOf,
 } from '../src/backups';
@@ -38,6 +39,7 @@ import {
   anOperation,
   setting,
 } from './backupServer';
+import { aRestore } from './restoreFixtures';
 
 const gate = (
   summary: Partial<OmPbmSummary> = {},
@@ -166,6 +168,58 @@ describe('backupRefusal of a partly restored cluster', () => {
     ).toBe(
       'The cluster is only partly restored. Restore a backup, or mark it as repaired.'
     );
+  });
+});
+
+describe('restoreRefusal', () => {
+  const refusal = (
+    backup: Parameters<typeof aBackup>[0] = {},
+    input = gate(),
+    failedRestore?: ReturnType<typeof aRestore>
+  ) => restoreRefusal(aBackup(backup), { ...input, failedRestore });
+  const busy = (kind: string, status: 'running' | 'failed' = 'running') =>
+    gate({}, BACKUP_ON, [anOperation({ kind, status })]);
+
+  it.each([
+    ["PBM is not PMM's", {}, gate({ backup_owner: '' }), /not installed PBM/],
+    [
+      'it is missing',
+      { status: 'BACKUP_STATUS_MISSING' },
+      gate(),
+      /does not list this backup/,
+    ],
+    [
+      'it did not finish',
+      { status: 'BACKUP_STATUS_FAILED' },
+      gate(),
+      'Only a finished backup can be restored.',
+    ],
+    ['it is physical', { type: 'physical' }, gate(), /full logical backups/],
+    ['it is selective', { warnings: ['selective'] }, gate(), /full logical/],
+    ['a backup runs', {}, busy('backup.run'), /is backing up this cluster/],
+    ['a restore runs', {}, busy('restore.run'), /is restoring this cluster/],
+    ['a delete failed', {}, busy('backup.delete', 'failed'), /did not finish/],
+  ] as const)('refuses when %s', (_when, backup, input, text) => {
+    expect(
+      refusal({ ...backup } as Parameters<typeof aBackup>[0], input)
+    ).toMatch(text);
+  });
+
+  it('refuses while a failed restore may still write, and only then', () => {
+    const failedRestore = busy('restore.run', 'failed');
+    expect(refusal({}, failedRestore, aRestore({ may_be_writing: true }))).toBe(
+      'An earlier restore may still be running. Resume or abandon it first.'
+    );
+    expect(refusal({}, failedRestore, aRestore())).toBe('');
+    expect(refusal({}, failedRestore)).toBe('');
+  });
+
+  it('does not mind backup switched off, a partly restored cluster or an open check', () => {
+    expect(refusal({}, gate({}, [setting('backup.allowed', false)]))).toBe('');
+    expect(
+      refusal({}, gate({ partly_restored_since: '2026-12-24T10:00:00Z' }))
+    ).toBe('');
+    expect(refusal({}, busy('restore.check'))).toBe('');
   });
 });
 

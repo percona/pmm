@@ -328,6 +328,17 @@ describe('pbmActionsOf', () => {
     }
   );
 
+  it.each([
+    ['restore.check', 'restore_check', 'Show restore check'],
+    ['restore.run', 'restore', 'Show restore'],
+  ])('shows an open %s by its id, also a failed one', (kind, action, label) => {
+    for (const status of ['running', 'failed'] as const) {
+      expect(
+        pbmActionsOf(summary(installed('applied')), [op({ kind, status })])
+      ).toEqual([{ action, label, reopen: true, operationId: 'op-1' }]);
+    }
+  });
+
   it('ignores another cluster operations', () => {
     expect(pbmActionsOf(summary(), [op({ cluster_id: 'cluster-2' })])).toEqual([
       INSTALL,

@@ -1,0 +1,627 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
+  LinearProgress,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import { useAuth } from '@pmm-extensions/api';
+import { ConfirmPhraseField } from './ConfirmPhraseField';
+import { OmError } from './OmError';
+import { PbmFailureCause } from './PbmNotices';
+import { PbmProgress } from './PbmProgress';
+import {
+  RestoreClients,
+  RestoreDatabases,
+  RestoreFindings,
+  RestorePart,
+  RestoreReport,
+  RestoreRisks,
+} from './RestoreReport';
+import { OmApiError } from '../api';
+import { useClusterBackups } from '../backupHooks';
+import { exactTime } from '../format';
+import { isOperationProgressing, useOmOperation } from '../operationHooks';
+import {
+  useCheckRestore,
+  useRestoreOperation,
+  useRestoreReport,
+  useRunRestore,
+  type FollowedRestore,
+} from '../restoreHooks';
+import {
+  clientsRead,
+  isCheckTooOld,
+  isRiskFinding,
+  restorePoint,
+} from '../restores';
+import { useNow } from '../useNow';
+import type { OmBackup, OmRestore, OmRestoreReport } from '../types';
+
+const TOO_OLD = 'This check is older than an hour. Check again.';
+
+/** Who cancels a restore that nobody confirmed in time. */
+const APPROVAL_WINDOW = 'approval_window';
+
+const ADMIN_ONLY_TEXT =
+  'Only admins see which databases, users and applications a restore concerns.';
+
+const Reading = ({ what }: { what: string }) => (
+  <Stack alignItems="center" sx={{ py: 3 }}>
+    <CircularProgress aria-label={what} />
+  </Stack>
+);
+
+const TryAgain = ({ onClick }: { onClick: () => void }) => (
+  <Button color="inherit" size="small" onClick={onClick}>
+    Try again
+  </Button>
+);
+
+const RestoreShell = ({
+  clusterName,
+  from,
+  onClose,
+  actions,
+  children,
+}: {
+  clusterName: string | null;
+  /** The backup it is from, where it is known. */
+  from: string;
+  onClose: () => void;
+  actions: ReactNode;
+  children: ReactNode;
+}) => (
+  <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+    <DialogTitle>Restore {clusterName ?? 'cluster'}</DialogTitle>
+    <DialogContent dividers>
+      <Stack sx={{ gap: 2 }}>
+        {from && (
+          <Typography variant="body2">From the backup of {from}</Typography>
+        )}
+        {children}
+      </Stack>
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>Close</Button>
+      {actions}
+    </DialogActions>
+  </Dialog>
+);
+
+const fromText = (point: string, name: string): string =>
+  point && name && point !== name ? `${point} (${name})` : point || name;
+
+/** Starts a restore from a report until the report is too old for one. */
+const ContinueButton = ({
+  report,
+  pending,
+  onContinue,
+}: {
+  report: OmRestoreReport;
+  pending: boolean;
+  onContinue: () => void;
+}) => {
+  const tooOld = isCheckTooOld(report, useNow(true));
+  return (
+    <>
+      {tooOld && (
+        <Typography
+          id="om-restore-too-old"
+          variant="body2"
+          color="text.secondary"
+        >
+          {TOO_OLD}
+        </Typography>
+      )}
+      <Button
+        variant="contained"
+        disabled={tooOld || pending}
+        aria-describedby={tooOld ? 'om-restore-too-old' : undefined}
+        onClick={onContinue}
+      >
+        {pending ? 'Continuing…' : 'Continue'}
+      </Button>
+    </>
+  );
+};
+
+/** Checks what a restore of a backup would change, shows the report, and hands over to the restore it starts. */
+const RestoreCheckDialog = ({
+  clusterId,
+  clusterName,
+  backup,
+  checkId: openId,
+  onStarted,
+  onClose,
+}: {
+  clusterId: string;
+  clusterName: string | null;
+  backup: OmBackup | null;
+  checkId: string | null;
+  onStarted: (operationId: string) => void;
+  onClose: () => void;
+}) => {
+  const [checkId, setCheckId] = useState(openId);
+  const trigger = useCheckRestore();
+  const start = useRunRestore();
+  const read = useOmOperation(checkId);
+  const operation = read.data?.operation;
+  const done = operation?.status === 'succeeded';
+  const report = useRestoreReport(done ? checkId : null);
+  const backupId = backup?.backup_id ?? report.data?.backup_id;
+
+  const check = (id: string) =>
+    trigger.mutate(id, {
+      onSuccess: (response) => {
+        start.reset();
+        setCheckId(response.operation_id);
+      },
+    });
+
+  useEffect(() => {
+    if (!backup || openId) {
+      return undefined;
+    }
+    // Strict mode mounts twice, and a mutation sent by the first mount never answers the second.
+    const timer = setTimeout(() => check(backup.backup_id));
+    return () => clearTimeout(timer);
+    // The check starts once for each opening of the dialog.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const checking =
+    trigger.isPending ||
+    (trigger.isIdle && !checkId) ||
+    (!!operation && isOperationProgressing(operation));
+  const failed = !!operation && !checking && !done;
+  const shown = !checking && done ? report.data : undefined;
+
+  return (
+    <RestoreShell
+      clusterName={clusterName}
+      from={fromText(
+        exactTime(shown?.restore_to ?? backup?.restore_to),
+        shown?.backup_name ?? backup?.name ?? ''
+      )}
+      onClose={onClose}
+      actions={
+        <>
+          {backupId && !checking && (
+            <Button onClick={() => check(backupId)}>Check again</Button>
+          )}
+          {shown?.restorable && checkId && (
+            <ContinueButton
+              report={shown}
+              pending={start.isPending}
+              onContinue={() =>
+                start.mutate(
+                  { backupId: shown.backup_id, checkId },
+                  { onSuccess: (response) => onStarted(response.operation_id) }
+                )
+              }
+            />
+          )}
+        </>
+      }
+    >
+      {trigger.isError && (
+        <OmError
+          placement="item"
+          title="Could not check the backup"
+          messages={trigger.error.message}
+        />
+      )}
+      {read.isError && !checking && (
+        <OmError
+          placement="item"
+          title="Could not read the check"
+          messages={read.error.message}
+          action={<TryAgain onClick={() => void read.refetch()} />}
+        />
+      )}
+      {checking && (
+        <Stack sx={{ gap: 1 }}>
+          <Typography variant="body2">
+            PMM compares the backup with the cluster. Nothing is changed.
+          </Typography>
+          {!trigger.isPending && operation ? (
+            <PbmProgress
+              clusterId={clusterId}
+              operation={operation}
+              steps={read.data?.steps ?? []}
+            />
+          ) : (
+            <LinearProgress aria-label="Starting the check" />
+          )}
+        </Stack>
+      )}
+      {failed && (
+        <Alert severity="warning" data-testid="om-restore-check-failed">
+          PMM could not finish the check. Nothing was changed.
+          <PbmFailureCause operation={operation} />
+        </Alert>
+      )}
+      {!checking && checkId && read.isPending && (
+        <Reading what="Reading the check" />
+      )}
+      {!checking && done && report.isPending && (
+        <Reading what="Reading the report" />
+      )}
+      {!checking && done && report.isError && !report.data && (
+        <OmError
+          placement="load"
+          title="Could not read the report of the check"
+          messages={report.error.message}
+          action={<TryAgain onClick={() => void report.refetch()} />}
+        />
+      )}
+      {start.isError && (
+        <OmError
+          placement="item"
+          title="Could not start the restore"
+          messages={start.error.message}
+        />
+      )}
+      {shown && <RestoreReport report={shown} />}
+    </RestoreShell>
+  );
+};
+
+/** What an admin gave to release a restore, void once the operation moves on. */
+interface Consent {
+  version: number;
+  phrase: string;
+  accepted: boolean;
+}
+
+/** Everything a restore changes, for the admin who releases it. */
+const RestoreConfirmation = ({
+  clusterName,
+  restore,
+  report,
+  point,
+  deadline,
+  consent,
+  needsTick,
+  onConsent,
+}: {
+  clusterName: string | null;
+  restore: OmRestore;
+  report: ReturnType<typeof useRestoreReport>;
+  /** The time it brings the data back to. */
+  point: string;
+  deadline: string;
+  consent: Consent;
+  needsTick: boolean;
+  onConsent: (consent: Consent) => void;
+}) => {
+  const notices = restore.notices ?? [];
+  const gone =
+    report.error instanceof OmApiError && report.error.status === 404;
+  return (
+    <Stack sx={{ gap: 2 }}>
+      <OmError
+        placement="load"
+        title={`This deletes all data of ${clusterName ?? 'the cluster'} and replaces it with the backup of ${point}.`}
+      />
+      <RestoreDatabases
+        databases={restore.databases ?? []}
+        comparison={report.data?.comparison}
+      />
+      <RestoreFindings
+        findings={notices.filter((notice) => !isRiskFinding(notice))}
+        testId="om-restore-notices"
+      />
+      <RestoreRisks backupId={restore.backup_id} findings={notices} />
+      {report.data ? (
+        <RestoreClients report={report.data} />
+      ) : (
+        <RestorePart title="Connected applications" testId="om-restore-clients">
+          {report.isPending ? (
+            <LinearProgress aria-label="Reading the connected applications" />
+          ) : (
+            <Typography variant="body2">
+              {gone
+                ? "PMM no longer has the check's list."
+                : "PMM could not read the check's list."}
+            </Typography>
+          )}
+        </RestorePart>
+      )}
+      {needsTick && (
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={consent.accepted}
+              onChange={(event) =>
+                onConsent({ ...consent, accepted: event.target.checked })
+              }
+            />
+          }
+          label="I stopped these applications, or I accept that what they write can be lost or stay in the cluster."
+        />
+      )}
+      <Typography variant="body2">
+        PMM blocks writes of applications during the restore. Users with the
+        root role can still write.
+      </Typography>
+      {restore.confirm_phrase && (
+        <ConfirmPhraseField
+          phrase={restore.confirm_phrase}
+          value={consent.phrase}
+          onChange={(phrase) => onConsent({ ...consent, phrase })}
+        />
+      )}
+      <Typography variant="body2">
+        Once it starts, it cannot be cancelled.
+        {deadline && ` Confirm before ${deadline}.`}
+      </Typography>
+    </Stack>
+  );
+};
+
+/** How a restore that is past its confirmation goes on or ended. */
+const RestoreFollow = ({
+  followed,
+  clusterId,
+}: {
+  followed: FollowedRestore;
+  clusterId: string;
+}) => {
+  const { operation, steps } = followed;
+  if (!operation) {
+    return null;
+  }
+  return (
+    <Stack sx={{ gap: 1.5 }}>
+      {isOperationProgressing(operation) && (
+        <Typography variant="body2">
+          This cannot be cancelled. You can close this dialog; PMM goes on.
+          Monitoring of this cluster is off meanwhile.
+        </Typography>
+      )}
+      {operation.status === 'succeeded' && (
+        <Alert severity="success">The restore is done.</Alert>
+      )}
+      {operation.status === 'failed' && (
+        <Alert severity="warning">
+          The restore did not finish.
+          <PbmFailureCause operation={operation} />
+        </Alert>
+      )}
+      <PbmProgress clusterId={clusterId} operation={operation} steps={steps} />
+    </Stack>
+  );
+};
+
+/** A restore from its last check of the members to its end; only its confirmation changes the cluster. */
+const RestoreOperationDialog = ({
+  clusterId,
+  clusterName,
+  backup,
+  operationId,
+  onClose,
+}: {
+  clusterId: string;
+  clusterName: string | null;
+  backup: OmBackup | null;
+  operationId: string;
+  onClose: () => void;
+}) => {
+  const { canMutate } = useAuth();
+  const followed = useRestoreOperation(operationId);
+  const { operation, busy, refused } = followed;
+  const { restore, current, error: restoreError } = followed.restore;
+  const report = useRestoreReport(restore?.check_operation_id || null);
+  const listed = useClusterBackups(clusterId, null, {
+    enabled: !backup && !!restore,
+  });
+  const from =
+    backup ??
+    listed.data?.backups?.find((item) => item.backup_id === restore?.backup_id);
+  const name = restore?.backup_name ?? backup?.name ?? '';
+
+  const status = operation?.status;
+  const checking = status === 'checking';
+  const awaiting = status === 'awaiting_confirmation';
+  const cancelled = status === 'cancelled';
+  // What it drops and the phrase are those of the version that is confirmed.
+  const confirmable = awaiting && canMutate && current ? restore : undefined;
+
+  const version = operation?.version ?? 0;
+  const [given, setGiven] = useState<Consent | null>(null);
+  const consent =
+    given?.version === version
+      ? given
+      : { version, phrase: '', accepted: false };
+  const needsTick =
+    !report.data ||
+    !clientsRead(report.data) ||
+    report.data.client_connections > 0;
+  const missing = [
+    ...(consent.phrase === confirmable?.confirm_phrase ? [] : ['the phrase']),
+    ...(needsTick && !consent.accepted ? ['the tick'] : []),
+  ];
+
+  return (
+    <RestoreShell
+      clusterName={clusterName}
+      from={restore ? fromText(exactTime(from?.restore_to), name) : ''}
+      onClose={onClose}
+      actions={
+        canMutate && (
+          <>
+            {(checking || awaiting) && (
+              <Button
+                disabled={busy}
+                onClick={() => followed.onCancel(onClose)}
+              >
+                Cancel restore
+              </Button>
+            )}
+            {confirmable && (
+              <Tooltip
+                title={
+                  missing.length > 0 ? `It needs ${missing.join(' and ')}.` : ''
+                }
+              >
+                <Box component="span">
+                  <Button
+                    variant="contained"
+                    color="error"
+                    disabled={
+                      busy ||
+                      report.isPending ||
+                      !confirmable.confirm_phrase ||
+                      missing.length > 0
+                    }
+                    onClick={() => followed.onConfirm(consent.phrase)}
+                  >
+                    Restore
+                  </Button>
+                </Box>
+              </Tooltip>
+            )}
+          </>
+        )
+      }
+    >
+      {followed.readError && (
+        <OmError
+          placement="item"
+          title="Could not read the operation"
+          messages={followed.readError}
+          action={<TryAgain onClick={followed.readAgain} />}
+        />
+      )}
+      {restoreError && (
+        <OmError
+          placement="item"
+          title="Could not read the restore"
+          messages={restoreError}
+          action={<TryAgain onClick={followed.restore.readAgain} />}
+        />
+      )}
+      {!operation && !followed.readError && (
+        <Reading what="Reading the restore" />
+      )}
+      {checking && (
+        <Stack sx={{ gap: 1 }}>
+          <Typography variant="body2">
+            PMM checks every member. Nothing is changed.
+          </Typography>
+          <LinearProgress aria-label="Checking the members" />
+        </Stack>
+      )}
+      {awaiting && !canMutate && (
+        <Alert severity="info">
+          A restore of this cluster awaits confirmation. Nothing is changed.
+        </Alert>
+      )}
+      {awaiting && canMutate && !confirmable && !restoreError && (
+        <Reading what="Reading the restore" />
+      )}
+      {confirmable && (
+        <RestoreConfirmation
+          clusterName={clusterName}
+          restore={confirmable}
+          report={report}
+          point={restorePoint(from, name)}
+          deadline={exactTime(operation?.deadline_at)}
+          consent={consent}
+          needsTick={needsTick && !report.isPending}
+          onConsent={setGiven}
+        />
+      )}
+      {cancelled && (
+        <Alert severity="info">
+          {operation?.cancelled_by === APPROVAL_WINDOW
+            ? 'Nobody confirmed the restore in time. Nothing was changed.'
+            : 'The restore was cancelled. Nothing was changed.'}
+        </Alert>
+      )}
+      {!checking && !awaiting && !cancelled && (
+        <RestoreFollow followed={followed} clusterId={clusterId} />
+      )}
+      {refused && (
+        <OmError
+          placement="item"
+          title={`Could not ${refused.verb} the restore`}
+          messages={refused.message}
+        />
+      )}
+      {!canMutate && operation && (
+        <Typography variant="body2" color="text.secondary">
+          {ADMIN_ONLY_TEXT}
+        </Typography>
+      )}
+    </RestoreShell>
+  );
+};
+
+/** The one dialog of a restore: it checks the backup given, or shows the check or the restore given, and follows it to its end. */
+export const RestoreDialog = ({
+  clusterId,
+  clusterName,
+  backup = null,
+  checkId = null,
+  operationId: openId = null,
+  onClose,
+}: {
+  clusterId: string;
+  clusterName: string | null;
+  backup?: OmBackup | null;
+  /** The open check to show. */
+  checkId?: string | null;
+  /** The restore to show. */
+  operationId?: string | null;
+  onClose: () => void;
+}) => {
+  const [operationId, setOperationId] = useState(openId);
+  return operationId ? (
+    <RestoreOperationDialog
+      clusterId={clusterId}
+      clusterName={clusterName}
+      backup={backup}
+      operationId={operationId}
+      onClose={onClose}
+    />
+  ) : (
+    <RestoreCheckDialog
+      clusterId={clusterId}
+      clusterName={clusterName}
+      backup={backup}
+      checkId={checkId}
+      onStarted={setOperationId}
+      onClose={onClose}
+    />
+  );
+};

@@ -22,6 +22,7 @@ import { ConfigurePbmDialog } from './ConfigurePbmDialog';
 import { InstallPbmDialog } from './InstallPbmDialog';
 import { UninstallPbmDialog } from './UninstallPbmDialog';
 import { DeleteBackupDialog } from './DeleteBackupDialog';
+import { RestoreDialog } from './RestoreDialog';
 import { RunBackupDialog } from './RunBackupDialog';
 import {
   ALLOW_WRITES,
@@ -42,9 +43,6 @@ import { isOperationBusy, useOmOperations } from '../operationHooks';
 import { useOmSettings } from '../settingsHooks';
 import type { OmOperation, OmPbmSummary } from '../types';
 
-/** The open kinds that no action here shows. */
-const RESTORE_KINDS = [RESTORE_CHECK, RESTORE_RUN, ALLOW_WRITES];
-
 const BUSY_TITLE = 'This cluster already has an operation in progress.';
 
 type PbmAction =
@@ -52,14 +50,16 @@ type PbmAction =
   | 'uninstall'
   | 'configure'
   | 'backup'
-  | 'delete_backup';
+  | 'delete_backup'
+  | 'restore_check'
+  | 'restore';
 
 /** The action a cluster offers; reopen when it shows the open operation rather than starting one. */
 export interface OfferedAction {
   action: PbmAction;
   label: string;
   reopen: boolean;
-  /** The open configure, backup or delete a reopen shows. */
+  /** The open configure, backup, delete or restore a reopen shows. */
   operationId?: string;
 }
 
@@ -69,8 +69,19 @@ export const pbmActionsOf = (
   operations: OmOperation[]
 ): OfferedAction[] => {
   const open = openPbmOperation(operations, summary.cluster_id);
-  if (open && RESTORE_KINDS.includes(open.kind)) {
+  if (open?.kind === ALLOW_WRITES) {
     return [];
+  }
+  if (open?.kind === RESTORE_CHECK || open?.kind === RESTORE_RUN) {
+    const checking = open.kind === RESTORE_CHECK;
+    return [
+      {
+        action: checking ? 'restore_check' : 'restore',
+        label: checking ? 'Show restore check' : 'Show restore',
+        reopen: true,
+        operationId: open.id,
+      },
+    ];
   }
   if (open) {
     const abandonOnly =
@@ -184,6 +195,20 @@ export const PbmActionDialog = ({
         clusterId={clusterId}
         clusterName={clusterName}
         operationId={item.operationId}
+        onClose={onClose}
+      />
+    );
+  }
+  if (item.action === 'restore_check' || item.action === 'restore') {
+    const shown =
+      item.action === 'restore'
+        ? { operationId: item.operationId }
+        : { checkId: item.operationId };
+    return (
+      <RestoreDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
+        {...shown}
         onClose={onClose}
       />
     );

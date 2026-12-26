@@ -47,6 +47,7 @@ import {
   pbmActionsOf,
   type OfferedAction,
 } from './PbmActions';
+import { RestoreDialog } from './RestoreDialog';
 import { RowOverflowMenu } from './RowOverflowMenu';
 import { RunBackupDialog } from './RunBackupDialog';
 import { useRowDialog } from './RowDialogHost';
@@ -64,15 +65,18 @@ import {
   hasCollectionsAtRisk,
   isBackupIncomplete,
   isBackupStalled,
+  isFailedRestore,
   isFoundBackup,
   openPbmOperation,
   openWorkText,
+  restoreRefusal,
   type BackupGateInput,
   type BackupWarning,
 } from '../backups';
 import { formatBytes, formatRunDuration, formatRunElapsed } from '../format';
 import { isOperationProgressing, useOmOperations } from '../operationHooks';
 import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
+import { useRestore } from '../restoreHooks';
 import { useOmSettings } from '../settingsHooks';
 import { useNow } from '../useNow';
 import type { OmBackup, OmOperation, OmPbmSummary } from '../types';
@@ -366,6 +370,7 @@ type Acting =
   | { action: 'backup' }
   | { action: 'delete'; backup: OmBackup }
   | { action: 'risks'; backup: OmBackup }
+  | { action: 'restore'; backup: OmBackup }
   | { action: 'open'; item: OfferedAction };
 
 /** A managed cluster's backups for every role, with Back up now and each backup's delete for an admin. */
@@ -401,9 +406,17 @@ export const BackupsDialog = ({
     operations: operations.data,
     clusterId,
   };
+  const { restore: failedRestore } = useRestore(
+    open && isFailedRestore(open) ? open.id : null,
+    open
+  );
   const back = () => setActing(null);
   const target = { clusterId, clusterName, onClose: back };
 
+  // Everybody may see how far a restore is.
+  if (acting?.action === 'open' && acting.item.action === 'restore') {
+    return <PbmActionDialog {...target} item={acting.item} />;
+  }
   if (acting && canMutate) {
     switch (acting.action) {
       case 'backup':
@@ -416,6 +429,8 @@ export const BackupsDialog = ({
             operationId={acting.backup.open_operation_id || null}
           />
         );
+      case 'restore':
+        return <RestoreDialog {...target} backup={acting.backup} />;
       case 'risks':
         return <BackupRisksDialog backup={acting.backup} onClose={back} />;
       case 'open':
@@ -439,7 +454,7 @@ export const BackupsDialog = ({
               severity={openText.severity}
               data-testid="om-backup-open-operation"
               action={
-                canMutate && openItem ? (
+                openItem && (canMutate || openItem.action === 'restore') ? (
                   <Button
                     color="inherit"
                     size="small"
@@ -471,7 +486,24 @@ export const BackupsDialog = ({
                         const reason = backup.open_operation_id
                           ? ''
                           : deleteRefusal(backup, gate);
+                        const restoreReason = restoreRefusal(backup, {
+                          ...gate,
+                          failedRestore,
+                        });
                         return [
+                          <Tooltip key="restore" title={restoreReason}>
+                            <Box component="span">
+                              <MenuItem
+                                disabled={restoreReason !== ''}
+                                onClick={() => {
+                                  setActing({ action: 'restore', backup });
+                                  close();
+                                }}
+                              >
+                                Restore
+                              </MenuItem>
+                            </Box>
+                          </Tooltip>,
                           hasCollectionsAtRisk(backup) && (
                             <MenuItem
                               key="risks"

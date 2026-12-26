@@ -56,7 +56,7 @@ const deleteItem = async () => {
   fireEvent.click(
     await screen.findByRole('button', { name: `Actions for backup ${NAME}` })
   );
-  return screen.findByRole('menuitem');
+  return screen.findByRole('menuitem', { name: /delete/i });
 };
 
 describe('BackupsDialog', () => {
@@ -166,6 +166,56 @@ describe('BackupsDialog', () => {
       within(row).getByRole('img', { name: /lacks collections/ })
     ).toBeVisible();
     expect(await deleteItem()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('opens a restore of a backup, and shows an open one to everybody', async () => {
+    server.backups = [aBackup()];
+    server.onWrite = () => ({ operation_id: 'chk-1' });
+    const { unmount } = open();
+    await rowOf();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Restore' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Restore orders' })
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(server.writes).toEqual(['POST /backups/b-1:checkRestore'])
+    );
+    unmount();
+
+    asReadOnlyReader();
+    server.reads = [];
+    server.operations = [anOperation({ kind: 'restore.run' })];
+    open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show restore' })
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Restore orders' })
+    ).toBeVisible();
+    expect(server.reads.join()).not.toContain('/restores');
+  });
+
+  it('holds back a restore while a failed one may still write', async () => {
+    server.backups = [aBackup()];
+    server.operations = [
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.answers['/restores/res-1'] = { may_be_writing: true };
+    open();
+    await rowOf();
+    await waitFor(() => expect(server.reads).toContain('/restores/res-1'));
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: 'Restore' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      )
+    );
   });
 
   it('names the collections at risk to an admin only', async () => {

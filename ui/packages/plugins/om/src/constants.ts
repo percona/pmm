@@ -696,6 +696,16 @@ export const PBM_STEP_LABEL: Record<string, string> = {
   backup_delete_check: 'Checking the backup in PBM',
   backup_delete: 'Deleting the backup',
   backup_delete_verify: 'Checking that the backup is gone',
+  restore_inventory: 'Reading the cluster',
+  restore_preflight: 'Reading the backup in PBM',
+  restore_compare: 'Comparing the backup with the cluster',
+  restore_ready: 'Checking that nothing has changed',
+  restore_guard_on: 'Blocking writes of applications',
+  restore_start: 'Starting the restore',
+  restore_observe: 'Waiting for PBM to finish the restore',
+  restore_users: "Bringing back PMM's users",
+  restore_verify: 'Comparing the cluster with the backup',
+  restore_guard_off: 'Allowing writes again',
 };
 
 /** An uninstall step's position in {@link UNINSTALL_STEP_LABEL}; a step it does not know sorts last. */

@@ -17,6 +17,7 @@
 
 import { useRef, useState } from 'react';
 import type {
+  OperationAction,
   useAbandonOperation,
   useCancelOperation,
   useConfirmOperation,
@@ -91,7 +92,13 @@ export const useOperationActions = (operation: OmOperation | undefined) => {
     {
       onSuccess,
       onRefused,
-    }: { onSuccess?: () => void; onRefused?: () => void } = {}
+      extra,
+    }: {
+      onSuccess?: () => void;
+      onRefused?: () => void;
+      /** What the action carries beside the operation and its version. */
+      extra?: Omit<OperationAction, 'operationId' | 'version'>;
+    } = {}
   ) => {
     if (!operation) {
       return;
@@ -100,7 +107,7 @@ export const useOperationActions = (operation: OmOperation | undefined) => {
     const thisAct = latestAct.current;
     setRefusal(null);
     mutation.mutate(
-      { operationId: operation.id, version: operation.version },
+      { ...extra, operationId: operation.id, version: operation.version },
       {
         onSuccess,
         onError: (error) => {

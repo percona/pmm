@@ -15,12 +15,36 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@pmm-extensions/api';
 import { request } from './api';
-import type { OmBackupRisks } from './types';
+import { BACKUP_KEYS, useInvalidateBackups } from './backupHooks';
+import { useOperationActions } from './operationActions';
+import {
+  isOperationProgressing,
+  useCancelOperation,
+  useConfirmOperation,
+  useOmOperation,
+} from './operationHooks';
+import { useRefreshPbmAfterOperation } from './pbmHooks';
+import type {
+  OmBackupRisks,
+  OmOperation,
+  OmRestore,
+  OmRestoreReport,
+  OmRestoreTriggerResponse,
+} from './types';
 
 const BACKUP_RISKS_KEY = ['om:backup-risks'];
+const RESTORE_CHECKS_KEY = ['om:restore-checks'];
+const RESTORES_KEY = ['om:restores'];
+
+/** Cadence of a restore's own read while it runs (ms); its steps are read more often. */
+const RESTORE_POLL_MS = 5000;
+
+/** Cadence of a restore's own read while it waits on people (ms). */
+const RESTORE_IDLE_MS = 10000;
 
 /** The collections that make a backup doubtful, from `GET /v1/om/backupRisks/{id}`, which answers admins only. */
 export function useBackupRisks(backupId: string | null) {
@@ -34,3 +58,143 @@ export function useBackupRisks(backupId: string | null) {
       ),
   });
 }
+
+/** The report of a finished restore check, from `GET /v1/om/restoreChecks/{id}`, which answers admins only. */
+export function useRestoreReport(checkId: string | null) {
+  const { canMutate } = useAuth();
+  return useQuery<OmRestoreReport>({
+    queryKey: [...RESTORE_CHECKS_KEY, checkId],
+    enabled: canMutate && Boolean(checkId),
+    queryFn: () =>
+      request<OmRestoreReport>(
+        `/restoreChecks/${encodeURIComponent(checkId ?? '')}`
+      ),
+  });
+}
+
+/** A restore as it stood at a version of its operation, from `GET /v1/om/restores/{id}`, which answers admins only. */
+export function useRestore(
+  operationId: string | null,
+  operation: OmOperation | undefined
+) {
+  const { canMutate } = useAuth();
+  const version = operation?.version;
+  const read = useQuery<{ restore: OmRestore; version: number | undefined }>({
+    queryKey: [...RESTORES_KEY, operationId],
+    enabled: canMutate && Boolean(operationId),
+    queryFn: async () => ({
+      version,
+      restore: await request<OmRestore>(
+        `/restores/${encodeURIComponent(operationId ?? '')}`
+      ),
+    }),
+    refetchInterval: () => {
+      if (!operation) {
+        return false;
+      }
+      if (isOperationProgressing(operation)) {
+        return RESTORE_POLL_MS;
+      }
+      return operation.status === 'failed' ? RESTORE_IDLE_MS : false;
+    },
+    refetchIntervalInBackground: true,
+  });
+  const { refetch } = read;
+  const behind =
+    read.data !== undefined &&
+    version !== undefined &&
+    read.data.version !== version;
+  useEffect(() => {
+    if (behind) {
+      void refetch();
+    }
+  }, [behind, version, refetch]);
+  return {
+    restore: read.data?.restore,
+    /** Whether it was read at the version the operation has now. */
+    current: read.data !== undefined && !behind,
+    error: read.error?.message ?? '',
+    readAgain: () => void refetch(),
+  };
+}
+
+/** Re-read what a restore's triggers change, or what a refusal shows to have changed. */
+function useInvalidateRestores() {
+  const queryClient = useQueryClient();
+  const invalidateBackups = useInvalidateBackups();
+  return () => {
+    invalidateBackups();
+    void queryClient.invalidateQueries({ queryKey: RESTORES_KEY });
+  };
+}
+
+/** Check what a restore of a backup would change, from `POST /v1/om/backups/{id}:checkRestore`; returns the open check if there is one. */
+export function useCheckRestore() {
+  const invalidate = useInvalidateRestores();
+  return useMutation<OmRestoreTriggerResponse, Error, string>({
+    mutationFn: (backupId) =>
+      request<OmRestoreTriggerResponse>(
+        `/backups/${encodeURIComponent(backupId)}:checkRestore`,
+        { method: 'POST', body: '{}' }
+      ),
+    onSettled: invalidate,
+  });
+}
+
+/** Start a restore of a checked backup, from `POST /v1/om/backups/{id}:restore`; it changes nothing until it is confirmed. */
+export function useRunRestore() {
+  const invalidate = useInvalidateRestores();
+  return useMutation<
+    OmRestoreTriggerResponse,
+    Error,
+    { backupId: string; checkId: string }
+  >({
+    mutationFn: ({ backupId, checkId }) =>
+      request<OmRestoreTriggerResponse>(
+        `/backups/${encodeURIComponent(backupId)}:restore`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ check_operation_id: checkId }),
+        }
+      ),
+    onSettled: invalidate,
+  });
+}
+
+/** Follows a restore through what others do to it, with the actions of an admin and the latest refusal. */
+export function useRestoreOperation(operationId: string) {
+  const read = useOmOperation(operationId, {
+    pollAwaiting: true,
+    pollFailed: true,
+  });
+  const operation = read.data?.operation;
+  useRefreshPbmAfterOperation(operation, BACKUP_KEYS);
+  const restore = useRestore(operationId, operation);
+  const confirm = useConfirmOperation();
+  const cancel = useCancelOperation();
+  const { act, refused } = useOperationActions(operation);
+
+  const version = operation?.version;
+  const sentNow = (action: typeof confirm) =>
+    action.variables?.version === version &&
+    (action.isPending || action.isSuccess);
+  // A refusal often means that the operation has moved on.
+  const onRefused = () => void read.refetch();
+
+  return {
+    operation,
+    steps: read.data?.steps ?? [],
+    readError: read.error?.message ?? '',
+    readAgain: () => void read.refetch(),
+    restore,
+    refused,
+    // Until the operation is read again, one just acted on shows a state it has left.
+    busy: !read.isFetchedAfterMount || sentNow(confirm) || sentNow(cancel),
+    onConfirm: (confirmPhrase: string) =>
+      act('confirm', confirm, { onRefused, extra: { confirmPhrase } }),
+    onCancel: (done: () => void) =>
+      act('cancel', cancel, { onSuccess: done, onRefused }),
+  };
+}
+
+export type FollowedRestore = ReturnType<typeof useRestoreOperation>;

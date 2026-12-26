@@ -475,7 +475,7 @@ export function useBackupConfigurePlan(
 }
 
 /** An operation action fenced by the version the caller read, with an optional confirm phrase. */
-interface OperationAction {
+export interface OperationAction {
   operationId: string;
   version: number;
   confirmPhrase?: string;

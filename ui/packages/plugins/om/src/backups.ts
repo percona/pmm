@@ -36,6 +36,7 @@ import type {
   OmOperationStep,
   OmPbmAgent,
   OmPbmSummary,
+  OmRestore,
   OmSetting,
 } from './types';
 
@@ -460,6 +461,7 @@ const openWorkRefusal = ({
 const NOT_INSTALLED = 'PMM has not installed PBM on this cluster.';
 const PARTLY_RESTORED =
   'The cluster is only partly restored. Restore a backup, or mark it as repaired.';
+const MISSING = "PBM does not list this backup in the cluster's storage.";
 const NO_STORAGE = 'PBM on this cluster has no backup storage applied yet.';
 
 /** Why the cluster cannot be backed up now, as the server would refuse it, or empty when it can. */
@@ -511,6 +513,40 @@ export function backupRefusal(input: BackupGateInput): string {
     : '';
 }
 
+/** Whether an operation is a restore that failed, which another restore may repair. */
+export const isFailedRestore = (op: OmOperation | undefined): boolean =>
+  op?.kind === RESTORE_RUN && op.status === 'failed';
+
+/** Why a backup cannot be restored now, as the server would refuse it, or empty when it can; backup switched off does not matter. */
+export function restoreRefusal(
+  backup: OmBackup,
+  input: BackupGateInput & {
+    /** The cluster's failed restore, once it is read. */
+    failedRestore: OmRestore | undefined;
+  }
+): string {
+  if (input.summary && input.summary.backup_owner !== BACKUP_OWNER_OPERATIONS) {
+    return NOT_INSTALLED;
+  }
+  if (backup.status === 'BACKUP_STATUS_MISSING') {
+    return MISSING;
+  }
+  if (backup.status !== 'BACKUP_STATUS_DONE') {
+    return 'Only a finished backup can be restored.';
+  }
+  if (backup.type !== 'logical' || backup.warnings?.includes('selective')) {
+    return 'PMM restores full logical backups only.';
+  }
+  const open = openPbmOperation(input.operations, input.clusterId);
+  if (isFailedRestore(open)) {
+    return input.failedRestore?.may_be_writing
+      ? 'An earlier restore may still be running. Resume or abandon it first.'
+      : '';
+  }
+  // The open check of this backup is taken up again, and the server refuses another backup.
+  return open?.kind === RESTORE_CHECK ? '' : openWorkRefusal(input);
+}
+
 /** Why a backup cannot be deleted now, as the server would refuse it, or empty when it can. */
 export function deleteRefusal(
   backup: OmBackup,
@@ -534,7 +570,7 @@ export function deleteRefusal(
     return NO_STORAGE;
   }
   if (backup.status === 'BACKUP_STATUS_MISSING') {
-    return "PBM does not list this backup in the cluster's storage.";
+    return MISSING;
   }
   if (backup.type === 'incremental') {
     return 'PBM deletes an incremental backup together with every backup that builds on it, so PMM does not delete it.';

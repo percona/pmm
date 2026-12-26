@@ -1279,6 +1279,112 @@ export interface OmBackupRisks {
   restore_may_stop?: string[] | null;
 }
 
+/** One thing to know before a restore, or that it found on its way. */
+export interface OmRestoreFinding {
+  code: string;
+  blocking: boolean;
+  text: string;
+}
+
+export interface OmRestoreDatabase {
+  name: string;
+  /** An int64, which the gateway sends as a string. */
+  size_bytes?: string | null;
+}
+
+/** One name that a backup and its cluster do not share, or in which they differ. */
+export interface OmRestoreDifference {
+  name: string;
+  index: string;
+  fields?: string[] | null;
+}
+
+/** One kind of difference: its first items, and how many there are. */
+export interface OmRestoreDifferences {
+  items?: OmRestoreDifference[] | null;
+  total: number;
+}
+
+export interface OmRestoreNotCompared {
+  code: string;
+  text: string;
+  /** Whether a part of the backup or the cluster was not known. */
+  unknown: boolean;
+  items?: OmRestoreDifferences | null;
+}
+
+export type OmRestoreComparisonResult =
+  | 'RESTORE_COMPARISON_RESULT_UNSPECIFIED'
+  | 'RESTORE_COMPARISON_RESULT_DIFFERS'
+  | 'RESTORE_COMPARISON_RESULT_INCOMPLETE'
+  | 'RESTORE_COMPARISON_RESULT_MATCHES_COMPARED';
+
+/** How a cluster differs from a backup; none of it looks at documents. */
+export interface OmRestoreComparison {
+  result: OmRestoreComparisonResult;
+  databases_dropped?: OmRestoreDatabase[] | null;
+  databases_not_in_backup?: OmRestoreDifferences | null;
+  namespaces_missing?: OmRestoreDifferences | null;
+  namespaces_extra?: OmRestoreDifferences | null;
+  namespaces_kept?: OmRestoreDifferences | null;
+  options_differ?: OmRestoreDifferences | null;
+  indexes_missing?: OmRestoreDifferences | null;
+  indexes_extra?: OmRestoreDifferences | null;
+  indexes_differ?: OmRestoreDifferences | null;
+  users_removed?: OmRestoreDifferences | null;
+  users_returning?: OmRestoreDifferences | null;
+  roles_removed?: OmRestoreDifferences | null;
+  roles_returning?: OmRestoreDifferences | null;
+  not_compared?: OmRestoreNotCompared[] | null;
+}
+
+/** The connections one application holds to the primary as one user. */
+export interface OmRestoreClient {
+  application: string;
+  user: string;
+  connections: number;
+  active: number;
+}
+
+/** What a restore check found, from `GET /v1/om/restoreChecks/{id}`. */
+export interface OmRestoreReport {
+  operation_id: string;
+  backup_id: string;
+  cluster_id: string;
+  backup_name: string;
+  captured_at: string;
+  restorable: boolean;
+  findings?: OmRestoreFinding[] | null;
+  /** Unset when the cluster could not be read. */
+  comparison?: OmRestoreComparison | null;
+  clients?: OmRestoreClient[] | null;
+  client_connections: number;
+  clients_truncated: boolean;
+  restore_to?: string | null;
+  last_write?: string | null;
+}
+
+/** A restore, from `GET /v1/om/restores/{id}`. */
+export interface OmRestore {
+  operation_id: string;
+  cluster_id: string;
+  backup_id: string;
+  backup_name: string;
+  /** What to type to confirm or abandon it; unset until it awaits a confirmation. */
+  confirm_phrase?: string | null;
+  databases?: OmRestoreDatabase[] | null;
+  notices?: OmRestoreFinding[] | null;
+  /** Whether it may still be writing or may still start. */
+  may_be_writing: boolean;
+  /** The check it was started from. */
+  check_operation_id: string;
+}
+
+/** A restore check or a restore, or the open one, from its trigger. */
+export interface OmRestoreTriggerResponse {
+  operation_id: string;
+}
+
 export interface OmPbmMemberHost {
   member_id: string;
   host: string;
