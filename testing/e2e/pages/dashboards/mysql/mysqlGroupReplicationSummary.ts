@@ -21,6 +21,17 @@ export default class MysqlGroupReplicationSummary implements DashboardInterface 
     { name: 'Transactions in the Queue for Checking', type: 'timeSeries' },
     { name: 'Detected Conflicts', type: 'timeSeries' },
   ];
-  noDataMetrics: string[] = [];
+  // The MySQL 9.7+ row stays empty on older servers, such as the PS 8.4 group the setup starts.
+  noDataMetrics: string[] = [
+    'Throttled Transactions',
+    'Time Throttled',
+    'Throttled Sessions',
+    'Channel Lag',
+    'System Memory Used',
+    'Resource Manager Threshold Hits',
+    'Resource Manager Evictions',
+    'Primary Elections',
+    'Last Election Backlog',
+  ];
   metricsWithData = this.metrics.filter((metric) => !this.noDataMetrics.includes(metric.name));
 }
