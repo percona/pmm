@@ -67,6 +67,9 @@ const (
 	pbmReasonClusterUnreadable  = "cluster_unreadable"
 )
 
+// writeBlockSettleFor is how long after a restore ended its switch of the write block can still reach the host.
+const writeBlockSettleFor = 20 * time.Minute
+
 // writeBlockByHand lifts a write block without PMM.
 const writeBlockByHand = "db.adminCommand({ setUserWriteBlockMode: 1, global: false })"
 
@@ -305,9 +308,6 @@ func (s *ScanScheduler) reconcileWriteBlock(ctx context.Context, clusterID strin
 	}
 	mode, known := facts[factPbmClusterWriteBlockMode].(float64)
 	at, read := factTime(facts, factPbmClusterAttemptedAt)
-	if !known || !read {
-		return nil
-	}
 	return s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		err := lockBackupRecords(tx, clusterID)
 		if err != nil {
@@ -317,25 +317,54 @@ func (s *ScanScheduler) reconcileWriteBlock(ctx context.Context, clusterID strin
 		if err != nil || block == nil {
 			return err
 		}
-		since := block.IntendedAt
-		if block.OnSince != nil {
-			since = *block.OnSince
-		}
-		if !at.After(since) {
-			return nil
-		}
 		var running bool
 		err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations WHERE cluster_id = $1 AND kind = $2 AND status = 'running')",
 			clusterID, restoreRunKind).Scan(&running)
 		if err != nil {
 			return fmt.Errorf("failed to look for a running restore: %w", err)
 		}
+		if running {
+			return nil
+		}
+		if !known || !read {
+			if block.OnSince == nil {
+				return nil
+			}
+			// PMM switched it on, and nothing says that it is off.
+			return raiseOnCluster(tx.Querier, clusterID, AttentionWritesBlocked, *block.OnSince)
+		}
+		if block.OnSince == nil {
+			return settleIntendedBlock(tx, block, at, mode != writeBlockModeOff)
+		}
 		switch {
-		case running:
+		case !at.After(*block.OnSince):
 			return nil
 		case mode == writeBlockModeOff:
 			return forgetWriteBlock(tx, clusterID)
 		}
-		return raiseOnCluster(tx.Querier, clusterID, AttentionWritesBlocked, since)
+		return raiseOnCluster(tx.Querier, clusterID, AttentionWritesBlocked, *block.OnSince)
 	})
+}
+
+// settleIntendedBlock settles a write block that PMM meant to switch on and has not seen on, from a read at a time.
+func settleIntendedBlock(tx *reform.TX, block *models.OmWriteBlock, at time.Time, on bool) error {
+	if !at.After(block.IntendedAt) {
+		return nil
+	}
+	if on {
+		block.OnSince = &at
+		err := tx.Update(block)
+		if err != nil {
+			return fmt.Errorf("failed to record the write block of cluster %s: %w", block.ClusterID, err)
+		}
+		return raiseOnCluster(tx.Querier, block.ClusterID, AttentionWritesBlocked, at)
+	}
+	restore, _, err := getOperation(tx.Querier, block.OperationID)
+	if err != nil {
+		return err
+	}
+	if restore.FinishedAt == nil || !at.After(restore.FinishedAt.Add(writeBlockSettleFor)) {
+		return nil
+	}
+	return forgetWriteBlock(tx, block.ClusterID)
 }

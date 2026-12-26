@@ -168,7 +168,7 @@ func (s *Service) AbandonOperation(ctx context.Context, req *omv1.AbandonOperati
 	}
 	kind, _ := s.operationRegistry.Kind(op.Kind)
 	if op.Kind == restoreRunKind && (req.AllowWrites == nil || *req.AllowWrites) {
-		kind.OnTerminal = liftWriteBlock
+		kind.OnTerminal = func(tx *reform.TX, op *models.OmOperation) error { return liftWriteBlock(tx, op, true) }
 	}
 	moved, err := abandonOperation(ctx, s.db, op, req.GetVersion(), kind)
 	if err != nil {

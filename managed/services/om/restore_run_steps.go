@@ -459,14 +459,31 @@ func (r *restoreRun) guardOn(ctx context.Context) (StepResultKind, error) {
 		if err != nil || found == nil {
 			return kind, err
 		}
-		_, err = r.db.Exec("UPDATE om_write_blocks SET on_since = $1 WHERE cluster_id = $2", models.Now(), r.params.ClusterID)
+		err = r.recordWriteBlock(ctx)
 		if err != nil {
-			return "", fmt.Errorf("%s %s: failed to record the write block: %w", r.op.Kind, r.op.ID, err)
+			return "", err
 		}
 		r.enter(phaseAgents)
 		return StepResultTimedOut, nil
 	}
 	return StepResultOk, r.pauseMonitoring(ctx)
+}
+
+// recordWriteBlock records that PMM's write block is on, whether its row is still there or not, as only the row tells that the
+// block is PMM's.
+func (r *restoreRun) recordWriteBlock(ctx context.Context) error {
+	err := r.fenced(ctx, func(tx *reform.TX) error {
+		err := lockBackupRecords(tx, r.params.ClusterID)
+		if err != nil {
+			return err
+		}
+		now := models.Now()
+		return tx.Save(&models.OmWriteBlock{ClusterID: r.params.ClusterID, OperationID: r.op.ID, IntendedAt: now, OnSince: &now})
+	})
+	if err != nil {
+		return fmt.Errorf("%s %s: failed to record the write block: %w", r.op.Kind, r.op.ID, err)
+	}
+	return nil
 }
 
 // planWriteBlock decides from the mode it found whether PMM switches the write block on, and commits that it will before it does,

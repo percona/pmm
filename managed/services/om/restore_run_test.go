@@ -585,6 +585,26 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		assert.Contains(t, warningCodes(r.progress(t).Warnings), writeBlockReasonUnavailable)
 	})
 
+	t.Run("knows its block though its row is gone", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Params.Action == writeBlockOn {
+				_, err := r.db.Exec("DELETE FROM om_write_blocks")
+				assert.NoError(t, err)
+			}
+			return nil
+		}
+		r.driveTo(t, restoreStartStep, phaseRead)
+		block, err := findWriteBlock(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		require.NotNil(t, block)
+		assert.Equal(t, r.op.ID, block.OperationID)
+		assert.NotNil(t, block.OnSince)
+		assert.WithinDuration(t, time.Now(), block.IntendedAt, time.Minute)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, writeBlockModeOff, r.sim.mode)
+	})
+
 	t.Run("leaves a block that is not PMM's alone", func(t *testing.T) {
 		r := newRestoreRun(t)
 		r.sim.mode = 2
@@ -966,6 +986,22 @@ func TestRestoreRunThatFails(t *testing.T) {
 		lift, err = openAllowWrites(r.db.Querier, r.clusterID)
 		require.NoError(t, err)
 		assert.NotEmpty(t, lift, "abandoning allows writes unless told not to")
+	})
+
+	t.Run("abandoned right after a lift that failed opens another one", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
+		failed := r.drive(t, models.OmOperationFailed)
+		tried := *r.op
+		tried.ID, tried.Kind, tried.Status, tried.FinishedAt = uuid.NewString(), allowWritesKind, models.OmOperationAbandoned, new(models.Now())
+		require.NoError(t, r.db.Insert(&tried))
+		_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
+		})
+		require.NoError(t, err)
+		lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		assert.NotEmpty(t, lift)
 	})
 
 	t.Run("abandoned with the block left on", func(t *testing.T) {

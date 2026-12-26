@@ -22,7 +22,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/lib/pq"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
@@ -263,7 +262,7 @@ func (s *ScanScheduler) reconcileRestore(ctx context.Context, operationID, clust
 		if err != nil || partly != nil {
 			return err
 		}
-		return liftWriteBlock(tx, op)
+		return liftWriteBlock(tx, op, false)
 	})
 	if err != nil {
 		return err
@@ -272,24 +271,34 @@ func (s *ScanScheduler) reconcileRestore(ctx context.Context, operationID, clust
 	return nil
 }
 
-// liftWriteBlock opens a lift, which nobody has to confirm, of the write block of a restore that ended, unless PMM has none,
-// other work is open on the cluster or a lift failed a short while ago.
-func liftWriteBlock(tx *reform.TX, restore *models.OmOperation) error {
+// liftWriteBlock opens a lift, which nobody has to confirm, of the write block of a restore that ended, unless PMM has none;
+// other open work refuses one a person asked for, and puts off any other, as does a lift a short while ago.
+func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) error {
 	params := pbmParamsOf(restore)
 	block, err := findWriteBlock(tx.Querier, params.ClusterID)
 	if err != nil || block == nil || block.OperationID != restore.ID {
 		return err
 	}
-	var held bool
-	err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations WHERE cluster_id = $1 AND id <> $2 AND "+
-		"((kind = $3 AND finished_at > now() - make_interval(secs => $4)) OR (kind = ANY($5) "+
-		"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned'))))", params.ClusterID, restore.ID, allowWritesKind,
-		allowWritesRetryAfter.Seconds(), pq.Array(pbmKinds)).Scan(&held)
+	open, err := openPbmWorkBut(tx, params.ClusterID, restore.ID)
 	if err != nil {
-		return fmt.Errorf("failed to look for other work on cluster %s: %w", params.ClusterID, err)
+		return err
 	}
-	if held {
+	if len(open) > 0 && asked {
+		return busyClusterError(params.ClusterID, open[0].kind+" operation", open[0].id, open[0].status)
+	}
+	if len(open) > 0 {
 		return nil
+	}
+	if !asked {
+		var tried bool
+		err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations WHERE cluster_id = $1 AND kind = $2 "+
+			"AND finished_at > now() - make_interval(secs => $3))", params.ClusterID, allowWritesKind, allowWritesRetryAfter.Seconds()).Scan(&tried)
+		if err != nil {
+			return fmt.Errorf("failed to look for a lift of the write block of cluster %s: %w", params.ClusterID, err)
+		}
+		if tried {
+			return nil
+		}
 	}
 	_, err = recordPbmOperation(tx, allowWritesKind, models.OmTriggerPolicy, params, pbmDeadline)
 	return err

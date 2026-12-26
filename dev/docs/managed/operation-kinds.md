@@ -727,7 +727,9 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   starts confirms, and is cancelled after an hour without a confirmation. A failed one ends by itself.
 - **`writes_blocked`** is raised while the row is there, no restore runs and a scan reads the block as on. A scan
   that began after PMM last changed the block and reads it as off removes the row, as a person can lift it with
-  `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. A mode that was not read changes nothing.
+  `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. Of a block that PMM meant to switch on and never saw on
+  (`on_since` unset), only a scan from 20 minutes after its restore ended removes the row, as the switch can reach the
+  host late. A mode that was not read removes nothing, and raises `writes_blocked` for a block PMM saw on.
 - **`restore_incomplete`** marks a cluster that a restore left half done. `backup.run` is refused meanwhile, and a
   backup that a scan finds and that started meanwhile gets the warning `cluster_partly_restored`. A later restore
   that succeeds clears it, or `MarkClusterRepaired` with the phrase `REPAIRED <cluster name>`, which records a

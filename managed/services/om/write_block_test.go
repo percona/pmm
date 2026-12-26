@@ -189,12 +189,21 @@ func TestReconcileWriteBlocks(t *testing.T) {
 		mode    any
 		read    time.Time
 		restore models.OmOperationStatus
-		kept    bool
-		raised  bool
+		// unseen says that PMM meant to switch the block on and never saw it on, and ended how long ago its restore ended.
+		unseen bool
+		ended  time.Duration
+		kept   bool
+		raised bool
 	}{
 		"raises the attention for a block that is on":        {mode: float64(2), read: now, restore: models.OmOperationFailed, kept: true, raised: true},
 		"forgets a block a person lifted":                    {mode: float64(1), read: now, restore: models.OmOperationAbandoned},
-		"concludes nothing from a mode it could not read":    {mode: nil, read: now, restore: models.OmOperationFailed, kept: true},
+		"shows a block of PMM's whose mode it cannot read":   {mode: nil, read: now, restore: models.OmOperationFailed, kept: true, raised: true},
+		"hides one it never saw on and cannot read":          {mode: nil, read: now, restore: models.OmOperationFailed, unseen: true, kept: true},
+		"shows one it finds on that it never saw on":         {mode: float64(2), read: now, restore: models.OmOperationFailed, unseen: true, kept: true, raised: true},
+		"keeps one never seen on while a restore runs":       {mode: float64(1), read: now, restore: models.OmOperationRunning, unseen: true, kept: true},
+		"keeps one that a late switch can still turn on":     {mode: float64(1), read: now, restore: models.OmOperationFailed, unseen: true, ended: 19 * time.Minute, kept: true},
+		"forgets one that no switch can turn on any more":    {mode: float64(1), read: now, restore: models.OmOperationFailed, unseen: true, ended: 21 * time.Minute},
+		"keeps one whose restore has no end":                 {mode: float64(1), read: now, restore: models.OmOperationChecking, unseen: true, kept: true},
 		"concludes nothing from a read older than the block": {mode: float64(1), read: now.Add(-time.Hour), restore: models.OmOperationFailed, kept: true},
 		"leaves the block of a running restore":              {mode: float64(2), read: now, restore: models.OmOperationRunning, kept: true},
 		"keeps a running restore's block when it reads none": {mode: float64(1), read: now, restore: models.OmOperationRunning, kept: true},
@@ -204,6 +213,14 @@ func TestReconcileWriteBlocks(t *testing.T) {
 			restore := insertPbmOp(t, scan.db, scan.pbmCluster, restoreRunKind, tc.restore)
 			since := now.Add(-time.Minute)
 			blockWrites(t, scan.db, scan.clusterID, restore.ID, since)
+			if tc.ended > 0 {
+				_, err := scan.db.Exec("UPDATE om_operations SET finished_at = $1 WHERE id = $2", now.Add(-tc.ended), restore.ID)
+				require.NoError(t, err)
+			}
+			if tc.unseen {
+				_, err := scan.db.Exec("UPDATE om_write_blocks SET on_since = NULL, intended_at = $1", now.Add(-time.Hour))
+				require.NoError(t, err)
+			}
 			scan.read(t, now, nil, map[string]any{
 				factPbmClusterWriteBlockMode: tc.mode, factPbmClusterAttemptedAt: tc.read.Format(time.RFC3339Nano),
 			})
@@ -213,8 +230,12 @@ func TestReconcileWriteBlocks(t *testing.T) {
 			raised, err := clusterAttentionSince(scan.db.Querier, scan.clusterID, AttentionWritesBlocked)
 			require.NoError(t, err)
 			require.Equal(t, tc.raised, raised != nil)
-			if tc.raised {
+			if tc.raised && !tc.unseen {
 				assert.Equal(t, since, raised.AsTime())
+			}
+			if tc.raised && tc.unseen {
+				assert.Equal(t, now, raised.AsTime())
+				assert.Equal(t, now, *block.OnSince)
 			}
 		})
 	}
