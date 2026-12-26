@@ -52,6 +52,8 @@ const pbmLockRestore = "restore"
 // restoreState is what a restore_state step read from the primary: PBM's restore commands, records and locks, and MongoDB's
 // cluster time after them, the one clock their heartbeats compare with.
 type restoreState struct {
+	// ReadAt is the time by the clock of the host the step ran on, before it read anything.
+	ReadAt            int64            `json:"read_at"`
 	Member            string           `json:"member"`
 	ReplicaSet        string           `json:"replica_set"`
 	ClusterTime       int64            `json:"cluster_time"`
@@ -95,7 +97,7 @@ type restoreLock struct {
 
 // readable reports whether a reading has every list a conclusion counts on; one that is absent is not an empty one.
 func (s *restoreState) readable() bool {
-	return s != nil && s.Member != "" && s.ClusterTime > 0 && s.Commands != nil && s.Records != nil && s.Locks != nil
+	return s != nil && s.ReadAt > 0 && s.Member != "" && s.ClusterTime > 0 && s.Commands != nil && s.Records != nil && s.Locks != nil
 }
 
 // record returns PBM's record of a restore, or nil.
@@ -236,7 +238,9 @@ type agentProcess struct {
 	Running        bool   `json:"running"`
 	StartedAt      *int64 `json:"started_at"`
 	OtherProcesses int    `json:"other_processes"`
-	ReadAt         int64  `json:"read_at"`
+	// ForeignProcesses are those of users who neither run the unit nor are root.
+	ForeignProcesses int   `json:"foreign_processes"`
+	ReadAt           int64 `json:"read_at"`
 }
 
 // mayTake reports whether the member's agent, or one started later, may still take a command; nil is a member not read.
@@ -281,6 +285,16 @@ func ownCommands(state *restoreState, backup string, seen []string, from, until 
 		own = append(own, command)
 	}
 	return own
+}
+
+// newSince reports whether PBM has a restore command, record or lock that an earlier reading did not show.
+func (s *restoreState) newSince(commands, records []string) bool {
+	return s.CommandsTruncated ||
+		slices.ContainsFunc(s.Commands, func(command restoreCommand) bool { return !slices.Contains(commands, command.ID) }) ||
+		slices.ContainsFunc(s.Records, func(record restoreRecord) bool { return !slices.Contains(records, record.Name) }) ||
+		slices.ContainsFunc(s.Locks, func(lock restoreLock) bool {
+			return lock.Type == pbmLockRestore && !slices.Contains(commands, lock.ID)
+		})
 }
 
 // memberDown returns the host of a data-bearing member the primary cannot use, or empty when there is none.

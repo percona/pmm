@@ -47,8 +47,10 @@ const (
 	restoreConfirmFor = 2 * time.Minute
 	// An agent that took a command before its restart shows within this time.
 	restoreSettleFor = 30 * time.Second
-	// A lost start is looked for this long, past the time om_backup gives it on the host.
-	restoreLookupFor = 5 * time.Minute
+	// The host sends no restore later than this after its clock was read.
+	restoreSendWithin = 5 * time.Minute
+	// A lost start is looked for this long after that reading: until the host stops to send, plus the time the step may run.
+	restoreLookupFor = 10 * time.Minute
 	// A start is sent again, under its first key, only while PMM Extensions surely remembers the key.
 	restoreResendFor = 10 * time.Minute
 	restoreQuietFor  = 10 * time.Minute
@@ -62,6 +64,7 @@ const (
 // Phases of a restore's steps.
 const (
 	phaseRead     = "read"
+	phaseClock    = "clock"
 	phaseSwitch   = "switch"
 	phaseAgents   = "agents"
 	phaseSend     = "send"
@@ -91,6 +94,7 @@ const (
 	restoreReasonCheckFailed      = "restore_check_failed"
 	restoreReasonUsersNotRestored = "users_not_restored"
 	restoreReasonNotRecorded      = "start_not_recorded"
+	restoreReasonTooLate          = "start_too_late"
 	restoreReasonUnconfirmed      = "start_unconfirmed"
 	restoreReasonStarted          = "restore_started"
 	restoreReasonNoWithdraw       = "withdraw_unsupported"
@@ -102,7 +106,7 @@ const (
 var restoreUnsentReasons = []string{
 	restoreReasonNotPrimary, restoreFindingNoPrimary, pbmReasonLoginFailed, pbmReasonClusterUnreadable, pbmReasonNoConnection, "no_mongosh",
 	"no_tmpfs", restoreReasonAgentNotReady, restoreReasonWaiting, pbmReasonPbmBusy, pbmReasonNotConfigured, backupReasonMissing,
-	restoreReasonRefused, restoreReasonNotRecorded,
+	restoreReasonRefused, restoreReasonNotRecorded, restoreReasonTooLate,
 }
 
 // restoreUncertainCodes are what a comparison leaves open that can make a cluster restored as it should be differ from PMM's
@@ -300,13 +304,13 @@ func (r *restoreRun) send(
 	return r.readBackup(ctx, key, r.epoch, r.params, &r.ref, req, interval, 0)
 }
 
-// readState reads PBM's restores from the primary, and keeps which member that is.
-func (r *restoreRun) readState(ctx context.Context, interval time.Duration) (StepResultKind, *restoreState, error) {
+// readState reads PBM's restores from the primary, through one of the members given or any, and keeps which member that is.
+func (r *restoreRun) readState(ctx context.Context, interval time.Duration, targets ...int) (StepResultKind, *restoreState, error) {
 	req := extensionsPbmHostStepRequest{StepKind: pbmHostStepRestoreState}
 	if r.row.PbmName != nil {
 		req.Params.Name = *r.row.PbmName
 	}
-	kind, found, err := r.send(ctx, req, interval)
+	kind, found, err := r.send(ctx, req, interval, targets...)
 	if err != nil || found == nil {
 		return kind, nil, err
 	}
@@ -538,6 +542,8 @@ func (r *restoreRun) start(ctx context.Context) (StepResultKind, error) {
 		return r.startRead(ctx)
 	case phaseAgents:
 		return r.startAgents(ctx)
+	case phaseClock:
+		return r.startClock(ctx)
 	case phaseSend:
 		return r.startSend(ctx)
 	case phaseLookup:
@@ -552,7 +558,7 @@ func (r *restoreRun) start(ctx context.Context) (StepResultKind, error) {
 	return r.startSettle(ctx)
 }
 
-// startRead reads what PBM has before the send, so that a command that is there later is known as new.
+// startRead finds the primary, and the commands that an agent may still take.
 func (r *restoreRun) startRead(ctx context.Context) (StepResultKind, error) {
 	kind, state, err := r.readState(ctx, restoreConfirmEvery)
 	if err != nil || state == nil {
@@ -564,16 +570,13 @@ func (r *restoreRun) startRead(ctx context.Context) (StepResultKind, error) {
 	if r.memberIndex(state.Member) < 0 {
 		return r.fail(restoreReasonNotPrimary)
 	}
-	r.p.Seen, r.p.Settled = nil, nil
+	r.p.Settled = nil
 	recorded, err := r.recordedCommands()
 	if err != nil {
 		return "", err
 	}
-	for _, command := range state.Commands {
-		r.p.Seen = append(r.p.Seen, command.ID)
-	}
 	if len(state.waiting(recorded)) == 0 {
-		r.enter(phaseSend)
+		r.enter(phaseClock)
 		return StepResultTimedOut, nil
 	}
 	r.p.Agents = nil
@@ -591,7 +594,50 @@ func (r *restoreRun) startAgents(ctx context.Context) (StepResultKind, error) {
 		return r.fail(restoreReasonWaiting)
 	}
 	r.p.Settled = settled
+	r.enter(phaseClock)
+	return StepResultTimedOut, nil
+}
+
+// startClock reads the restores again, on the host the start will run on: its clock says until when it may send, and a command
+// that is there later is known as new.
+func (r *restoreRun) startClock(ctx context.Context) (StepResultKind, error) {
+	host := r.p.Primary
+	kind, state, err := r.readState(ctx, restoreConfirmEvery, host)
+	if err != nil || state == nil {
+		return kind, err
+	}
+	if r.memberIndex(state.Member) != host {
+		return r.readAgain(restoreReasonNotPrimary)
+	}
+	if state.busy() {
+		return r.fail(pbmReasonPbmBusy)
+	}
+	settled, err := r.settledIDs()
+	if err != nil {
+		return "", err
+	}
+	if len(state.waiting(settled)) > 0 {
+		return r.fail(restoreReasonWaiting)
+	}
+	r.p.Seen, r.p.SeenRecords, r.p.ReadLate = nil, nil, false
+	for _, command := range state.Commands {
+		r.p.Seen = append(r.p.Seen, command.ID)
+	}
+	for _, record := range state.Records {
+		r.p.SeenRecords = append(r.p.SeenRecords, record.Name)
+	}
+	r.p.SendBefore, r.p.ReadyAt = state.ReadAt+int64(restoreSendWithin.Seconds()), new(time.Now().UTC())
 	r.enter(phaseSend)
+	return StepResultTimedOut, nil
+}
+
+// readAgain goes back to finding the primary, a few times at most.
+func (r *restoreRun) readAgain(reason string) (StepResultKind, error) {
+	if r.p.Retries >= restoreMaxRetries {
+		return r.fail(reason)
+	}
+	r.p.Retries++
+	r.enter(phaseRead)
 	return StepResultTimedOut, nil
 }
 
@@ -608,6 +654,7 @@ func (r *restoreRun) settle(ctx context.Context) ([]string, []restoreCommand, St
 		var agent *agentProcess
 		if found != nil {
 			agent = found.AgentProcess
+			r.noteForeign(r.p.Member, agent)
 		}
 		r.p.Agents = append(r.p.Agents, agent)
 		r.next()
@@ -628,6 +675,15 @@ func (r *restoreRun) settle(ctx context.Context) ([]string, []restoreCommand, St
 	return append(settled, r.p.Settled...), waiting, StepResultOk, nil
 }
 
+// noteForeign warns of pbm-agent processes that PMM neither counts nor restarts.
+func (r *restoreRun) noteForeign(member int, agent *agentProcess) {
+	if agent == nil || agent.ForeignProcesses == 0 {
+		return
+	}
+	r.p.warn(restoreWarningForeignAgents, fmt.Sprintf("pbm-agent also runs on %s as a user PMM does not manage, and PMM does not restart that one; if it "+
+		"belongs to this cluster, stop it, as it can take a restore", r.params.Members[member].Host))
+}
+
 // startSend sends the restore under one key, after it committed that it may have been sent.
 func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 	if r.ref.SubmissionID != "" {
@@ -637,9 +693,15 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 		r.enter(phaseLookup)
 		return StepResultTimedOut, nil
 	}
+	if r.p.Submits == 0 && since(r.p.ReadyAt) >= restoreSendWithin {
+		// Nothing was sent, and the host would refuse to by its clock.
+		r.p.Send++
+		r.enter(phaseRead)
+		return StepResultTimedOut, nil
+	}
 	if r.row.State == models.OmRestorePlanned {
 		r.row.State, r.p.SentAt = models.OmRestoreSending, new(time.Now().UTC())
-		r.p.From, r.p.Until, r.p.SurelyEnded, r.p.Unconfirmed = nil, nil, false, false
+		r.p.From, r.p.Until = nil, nil
 	}
 	r.p.Submits++
 	if r.p.Submits == 1 {
@@ -660,7 +722,7 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 	sending.Targets, sending.Dispatch = []int{r.p.Primary}, 0
 	kind, err := r.submitBackupStep(ctx, fmt.Sprintf("%s/%s/%d", r.op.ID, restoreStartStep, r.p.Send), r.epoch, r.params, &sending,
 		extensionsPbmHostStepRequest{StepKind: pbmHostStepRestoreStart, Params: extensionsPbmHostStepParams{
-			Name: r.params.Check.Name, SettledCommands: r.p.SentSettled,
+			Name: r.params.Check.Name, SettledCommands: r.p.SentSettled, SendBefore: r.p.SendBefore,
 		}})
 	if err != nil {
 		_, unsent := errors.AsType[*unsentError](err)
@@ -709,14 +771,14 @@ func (r *restoreRun) startAnswer(ctx context.Context) (StepResultKind, error) {
 	if obs.Result != nil && obs.Result.Kind == pbmHostStepRestoreStart {
 		name = obs.Result.Name
 	}
-	if name == "" && slices.Contains(restoreUnsentReasons, reason) {
-		return r.notSent(reason)
-	}
-	if reason == restoreReasonUnconfirmed {
-		// The host may have refused to send twice, so the times can be of a run that sent nothing.
-		r.p.Unconfirmed = true
-	} else {
-		r.p.From, r.p.Until, r.p.SurelyEnded = obs.CommandStartedAt, obs.CommandEndedAt, obs.CommandEndedAt != nil
+	if r.p.Submits == 1 {
+		if name == "" && slices.Contains(restoreUnsentReasons, reason) {
+			return r.notSent(reason)
+		}
+		if reason != restoreReasonUnconfirmed {
+			// Else the host refused to send twice, and the times can be of the run that sent nothing.
+			r.p.From, r.p.Until = obs.CommandStartedAt, obs.CommandEndedAt
+		}
 	}
 	if name == "" {
 		r.enter(phaseLookup)
@@ -727,19 +789,18 @@ func (r *restoreRun) startAnswer(ctx context.Context) (StepResultKind, error) {
 	return StepResultTimedOut, nil
 }
 
-// notSent goes back to before the send, and looks for the primary again when it had moved.
+// notSent goes back to before the send, and starts over when only the primary or the time was wrong.
 func (r *restoreRun) notSent(reason string) (StepResultKind, error) {
 	r.row.State, r.p.SentAt, r.p.Submits = models.OmRestorePlanned, nil, 0
 	r.p.Send++
-	if reason == restoreReasonNotPrimary && r.p.Retries < restoreMaxRetries {
-		r.p.Retries++
-		r.enter(phaseRead)
-		return StepResultTimedOut, nil
+	if reason == restoreReasonNotPrimary || reason == restoreReasonTooLate {
+		return r.readAgain(reason)
 	}
 	return r.fail(reason)
 }
 
-// startLookup looks for the command of a start whose answer was lost.
+// startLookup looks for the command of a start whose answer was lost, and concludes that there is none only from a reading that
+// began after the host can have sent it.
 func (r *restoreRun) startLookup(ctx context.Context) (StepResultKind, error) {
 	kind, state, err := r.readState(ctx, restoreConfirmEvery)
 	if err != nil {
@@ -757,17 +818,18 @@ func (r *restoreRun) startLookup(ctx context.Context) (StepResultKind, error) {
 		r.row.PbmName = &own[0].Name
 		r.enter(phaseConfirm)
 		return StepResultTimedOut, nil
-	case r.p.SurelyEnded:
-		r.row.State = models.OmRestoreNotStarted
-		return r.fail(restoreReasonNotStarted)
-	case since(r.p.SentAt) < restoreLookupFor:
+	case r.p.ReadyAt == nil:
+		return r.startUnknown()
+	case since(r.p.ReadyAt) < restoreLookupFor:
 		return StepResultTimedOut, nil
-	case r.p.Unconfirmed:
-		// The host answered, and whichever run it was has ended.
-		r.row.State = models.OmRestoreNotStarted
-		return r.fail(restoreReasonNotStarted)
+	case !r.p.ReadLate:
+		r.p.ReadLate = true
+		return StepResultTimedOut, nil
+	case state.newSince(r.p.Seen, r.p.SeenRecords):
+		return r.startUnknown()
 	}
-	return r.startUnknown()
+	r.row.State = models.OmRestoreNotStarted
+	return r.fail(restoreReasonNotStarted)
 }
 
 // unknownOnFailure turns a read that failed for good into a start PMM cannot tell of.
@@ -863,6 +925,7 @@ func (r *restoreRun) startRestart(ctx context.Context) (StepResultKind, error) {
 		return "", err
 	}
 	if found != nil {
+		r.noteForeign(r.p.Member, found.AgentProcess)
 		r.next()
 		return StepResultTimedOut, nil
 	}
@@ -1067,6 +1130,7 @@ func (r *restoreRun) fence(ctx context.Context) (StepResultKind, error) {
 	}
 	switch {
 	case found != nil:
+		r.noteForeign(r.p.Fence[r.p.Member], found.AgentProcess)
 		r.next()
 		return StepResultTimedOut, nil
 	case r.ref.SubmissionID == "" && r.ref.Reason == restoreReasonBusyElsewhere:
@@ -1252,6 +1316,9 @@ func (r *restoreRun) verify(ctx context.Context) (StepResultKind, error) {
 	return StepResultOk, nil
 }
 
+// restoreWarningForeignAgents warns of a backup agent that is not PMM's.
+const restoreWarningForeignAgents = "foreign_pbm_agents"
+
 // Warnings that come of the comparison after a restore.
 const (
 	restoreWarningClients    = "clients_during_restore"
@@ -1373,6 +1440,7 @@ var restoreNothingSentReasons = map[string]string{
 		"pbm-agent on every member settles it",
 	pbmReasonPbmBusy:         "PBM is running another operation on the cluster",
 	restoreReasonNotRecorded: "the host could not note the start on its disk, which may be full or read-only",
+	restoreReasonTooLate:     "the start reached the host too late every time, by that host's clock",
 	restoreReasonRefused:     "PBM refused to start the restore",
 }
 

@@ -48,6 +48,10 @@ type restoreSim struct {
 	answer map[string]func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation
 	// lose fails the first send of every step after it acted, as when PMM stops before it stored the answer.
 	lose bool
+	// behind is how far the hosts' clocks are behind PMM's.
+	behind time.Duration
+	// foreign is how many backup agents of other users run on each host.
+	foreign int
 	// agentsSince is when the backup agents run since, by the hosts' clocks.
 	agentsSince int64
 
@@ -72,6 +76,10 @@ func simFails(reason string) func(extensionsPbmHostStepRequest) *extensionsPbmHo
 }
 
 func (s *restoreSim) dispatchHostStep(_ context.Context, req extensionsPbmHostStepRequest) (*extensionsHostStepResponse, error) {
+	first := slices.IndexFunc(s.requests, func(other extensionsPbmHostStepRequest) bool { return other.IdempotencyKey == req.IdempotencyKey })
+	if first >= 0 && string(encodeJSON(s.requests[first].Params)) != string(encodeJSON(req.Params)) {
+		return nil, errors.New("another request has this key")
+	}
 	if s.outcomes[req.IdempotencyKey] == nil {
 		s.requests = append(s.requests, req)
 		s.outcomes[req.IdempotencyKey] = s.act(req)
@@ -119,6 +127,9 @@ func (s *restoreSim) act(req extensionsPbmHostStepRequest) *extensionsPbmHostSte
 	case pbmHostStepRestoreState:
 		result.RestoreState = s.read()
 	case pbmHostStepRestoreStart:
+		if s.clock() >= req.Params.SendBefore {
+			return simEnds(hostStepObserveFailed, restoreReasonTooLate, nil)
+		}
 		s.send(req.Params.Name)
 		result.Name = s.name
 	case pbmHostStepRestoreWithdraw:
@@ -127,7 +138,7 @@ func (s *restoreSim) act(req extensionsPbmHostStepRequest) *extensionsPbmHostSte
 		if req.Params.Action == agentActionRestart {
 			s.agentsSince = time.Now().Unix() + 1000
 		}
-		result.AgentProcess = &agentProcess{Running: true, StartedAt: new(s.agentsSince), ReadAt: time.Now().Unix()}
+		result.AgentProcess = &agentProcess{Running: true, StartedAt: new(s.agentsSince), ReadAt: time.Now().Unix(), ForeignProcesses: s.foreign}
 	case pbmHostStepUsersUpsert:
 	default:
 		return simEnds(hostStepObserveFailed, "unknown_step", nil)
@@ -144,6 +155,9 @@ func (s *restoreSim) send(backup string) {
 		ID: fmt.Sprintf("command-%d", number), Name: s.name, Backup: backup, SentAt: time.Now().Unix(),
 	}}, s.state.Commands...)
 }
+
+// clock returns the time by the hosts' clocks.
+func (s *restoreSim) clock() int64 { return time.Now().Add(-s.behind).Unix() }
 
 // read moves PBM's record on and returns the state, a minute later by cluster time.
 func (s *restoreSim) read() *restoreState {
@@ -162,6 +176,7 @@ func (s *restoreSim) read() *restoreState {
 		s.state.Records = slices.DeleteFunc(s.state.Records, func(other restoreRecord) bool { return other.Name == s.name })
 		s.state.Records = append(s.state.Records, record)
 	}
+	s.state.ReadAt = s.clock()
 	state := s.state
 	state.Commands, state.Records, state.Locks = slices.Clone(state.Commands), slices.Clone(state.Records), slices.Clone(state.Locks)
 	return &state
@@ -338,7 +353,7 @@ func (r *restoreRunTest) passes(t *testing.T, d time.Duration) {
 	t.Helper()
 	restore, progress := r.restore(t), r.progress(t)
 	progress.Ref.ReadAt = nil
-	for _, at := range []**time.Time{&progress.PhaseSince, &progress.SentAt, &progress.StatusSince} {
+	for _, at := range []**time.Time{&progress.PhaseSince, &progress.SentAt, &progress.ReadyAt, &progress.StatusSince} {
 		if *at != nil {
 			*at = new((*at).Add(-d))
 		}
@@ -721,18 +736,138 @@ func TestRestoreRunLostStart(t *testing.T) {
 		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
 	})
 
-	t.Run("a lost job leaves it unknown", func(t *testing.T) {
+	t.Run("a lost job was not started once a reading after the host's deadline shows nothing", func(t *testing.T) {
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonStepLost)
 		r.driveTo(t, restoreStartStep, phaseLookup)
-		failed := r.failsLate(t)
-		assert.Equal(t, "start_unknown", failed.GetFailureReason())
-		restore := r.restore(t)
-		assert.Equal(t, models.OmRestoreUnknown, restore.State)
-		assert.False(t, restore.Settled())
-		require.NoError(t, r.resume(t))
-		r.failsLate(t)
+		r.passes(t, 9*time.Minute)
+		for range 6 {
+			r.runner.Tick(t.Context())
+			r.passes(t, 0)
+		}
+		assert.False(t, r.progress(t).ReadLate, "the host can still send it")
+		r.passes(t, time.Minute)
+		reads := r.sim.count(pbmHostStepRestoreState)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
+		assert.GreaterOrEqual(t, r.sim.count(pbmHostStepRestoreState), reads+1, "a reading that began before does not count")
 		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	for name, sign := range map[string]func(*restoreSim){
+		"command": func(s *restoreSim) { s.send("2026-12-01T00:00:00Z") },
+		"record": func(s *restoreSim) {
+			s.state.Records = append(s.state.Records, restoreRecord{Name: "2026-12-26T10:31:09.178024080Z", Status: pbmRestoreError})
+		},
+		"lock": func(s *restoreSim) {
+			s.state.Locks = append(s.state.Locks, restoreLock{ID: "command-9", Type: pbmLockRestore})
+		},
+	} {
+		t.Run("a lost job stays unknown while a new "+name+" is there", func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+				sign(r.sim)
+				r.sim.name = ""
+				return simEnds(hostStepObserveFailed, pbmReasonStepLost, nil)
+			}
+			r.driveTo(t, restoreStartStep, phaseLookup)
+			failed := r.failsLate(t)
+			assert.Equal(t, "start_unknown", failed.GetFailureReason())
+			restore := r.restore(t)
+			assert.Equal(t, models.OmRestoreUnknown, restore.State)
+			assert.False(t, restore.Settled())
+			require.NoError(t, r.resume(t))
+			r.failsLate(t)
+			assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+		})
+	}
+
+	t.Run("a refusal after a lost answer does not count, as another run may have sent it", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.lose = true
+		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+		r.driveTo(t, restoreStartStep, phaseLookup)
+		assert.Equal(t, models.OmRestoreSending, r.restore(t).State)
+		assert.Equal(t, 2, r.progress(t).Submits)
+		failed := r.failsLate(t)
+		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	starts := func(r *restoreRunTest) []extensionsPbmHostStepRequest {
+		return slices.DeleteFunc(slices.Clone(r.sim.requests), func(req extensionsPbmHostStepRequest) bool {
+			return req.StepKind != pbmHostStepRestoreStart
+		})
+	}
+
+	t.Run("the time to send it before is of the host's clock, and is the same for a repeat", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.lose, r.sim.behind = true, time.Hour
+		before := r.sim.clock()
+		r.drive(t, models.OmOperationSucceeded)
+		sent := starts(r)
+		require.Len(t, sent, 1)
+		assert.InDelta(t, before+300, sent[0].Params.SendBefore, 60)
+	})
+
+	t.Run("one that reached the host too late is sent anew with another time", func(t *testing.T) {
+		r := newRestoreRun(t)
+		late := true
+		r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if !late {
+				return nil
+			}
+			late, r.sim.behind = false, -time.Hour
+			return simEnds(hostStepObserveFailed, restoreReasonTooLate, nil)
+		}
+		r.drive(t, models.OmOperationSucceeded)
+		sent := starts(r)
+		require.Len(t, sent, 2)
+		assert.NotEqual(t, sent[0].IdempotencyKey, sent[1].IdempotencyKey)
+		assert.Greater(t, sent[1].Params.SendBefore, sent[0].Params.SendBefore+3000)
+	})
+
+	t.Run("one that is always too late was not started", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepRestoreStart] = simFails(restoreReasonTooLate)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "start_too_late", failed.GetFailureReason())
+		assert.Equal(t, "the start reached the host too late every time, by that host's clock, so the restore was not started; nothing was "+
+			"restored. Resume once that is solved", failed.GetErrorDetail())
+		assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
+		assert.Equal(t, 1+restoreMaxRetries, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("the clock is read again when it is too old to send", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreStartStep, phaseSend)
+		r.passes(t, 5*time.Minute)
+		r.runner.Tick(t.Context())
+		assert.Equal(t, phaseRead, r.progress(t).Phase)
+		assert.Empty(t, starts(r))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Len(t, starts(r), 1)
+	})
+
+	t.Run("the host whose clock was read is the one that gets the start", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreStartStep, phaseClock)
+		r.sim.state.Member = "node-b:27018"
+		r.drive(t, models.OmOperationSucceeded)
+		sent := starts(r)
+		require.Len(t, sent, 1)
+		assert.Equal(t, "exec-1", sent[0].Target)
+		last := slices.IndexFunc(r.sim.requests, func(req extensionsPbmHostStepRequest) bool { return req.StepKind == pbmHostStepRestoreStart })
+		assert.Equal(t, "exec-1", r.sim.requests[last-1].Target)
+	})
+
+	t.Run("warns of a backup agent of another user", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script, r.sim.foreign = nil, 1
+		r.driveTo(t, restoreStartStep, phaseConfirm)
+		r.failsLate(t)
+		assert.Contains(t, r.progress(t).Warnings, restoreFinding{Code: "foreign_pbm_agents", Text: "pbm-agent also runs on node-a as a user " +
+			"PMM does not manage, and PMM does not restart that one; if it belongs to this cluster, stop it, as it can take a restore"})
 	})
 
 	t.Run("a command no agent takes is withdrawn before the agents are restarted", func(t *testing.T) {
@@ -1020,7 +1155,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 func TestJudgeRestore(t *testing.T) {
 	const now = int64(1796900000)
 	state := func(record *restoreRecord, locks ...restoreLock) *restoreState {
-		s := &restoreState{Member: "node-a:27018", ClusterTime: now, Commands: []restoreCommand{}, Records: []restoreRecord{}, Locks: locks}
+		s := &restoreState{ReadAt: now, Member: "node-a:27018", ClusterTime: now, Commands: []restoreCommand{}, Records: []restoreRecord{}, Locks: locks}
 		if locks == nil {
 			s.Locks = []restoreLock{}
 		}
@@ -1050,7 +1185,7 @@ func TestJudgeRestore(t *testing.T) {
 		"no heartbeat at all":           {state: state(&restoreRecord{Status: "running"}), before: 2, verdict: restoreVerdictSilent},
 		"an old record with a new lock": {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 900)}, restoreLock{ID: "id-1", HeartbeatAt: new(now - 5)}), before: 2, verdict: restoreVerdictRunning},
 		"a record without its id": {state: &restoreState{
-			Member: "node-a:27018", ClusterTime: now, Commands: []restoreCommand{{ID: "id-1", Name: "r"}},
+			ReadAt: now, Member: "node-a:27018", ClusterTime: now, Commands: []restoreCommand{{ID: "id-1", Name: "r"}},
 			Records: []restoreRecord{{Name: "r", Status: "running", HeartbeatAt: new(now - 900)}}, Locks: []restoreLock{{ID: "id-1", HeartbeatAt: new(now - 5)}},
 		}, before: 2, verdict: restoreVerdictRunning},
 		"another one's lock": {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 900)}, restoreLock{ID: "id-2", HeartbeatAt: new(now - 5)}), before: 2, verdict: restoreVerdictDead, after: 3},

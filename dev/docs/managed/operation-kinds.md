@@ -656,8 +656,8 @@ has 24 hours from then. `backup.allowed` and `backup.enabled` do not matter. `Ge
 what it drops, how it stands and what it found; what viewers read of the operation names no database, user or client.
 
 `om_restores` holds one row per restore: its `state`, PBM's name for it, the monitoring agents it turned off, and what
-the steps keep between their runs. Every step stores its progress before its result, so a pmm-managed that
-stops at any point goes on where it was. Code: `restore_run.go`, `restore_run_steps.go`, `restore_state.go` (the
+the steps keep between their runs. Every run of a step stores its progress and its reference in one write before its
+result, in a transaction that checks the leader epoch, so a pmm-managed that stops at any point goes on where it was. Code: `restore_run.go`, `restore_run_steps.go`, `restore_state.go` (the
 rules, as pure functions) and `restore_monitoring.go`.
 
 - **`restore_inventory`**, **`restore_preflight`**, **`restore_ready`** repeat the check on live readings. A finding that
@@ -666,8 +666,12 @@ rules, as pure functions) and `restore_monitoring.go`.
   in `om_write_blocks` is committed before the block is switched on. A block that is on without a row is someone else's
   and stays; where MongoDB cannot block writes, the restore goes on with a warning.
 - **`restore_start`** sends the restore. The state `sending` is committed first, and one idempotency key covers the
-  send, so it leaves PMM once. The host's answer is not a start: only PBM's record of the restore is. A lost or
-  unconfirmed answer is looked up among PBM's commands and never sent again. When no record shows up within two minutes, PMM
+  send, so it leaves PMM once. A start can reach its host many minutes late, so the last reading before it runs on the same
+  host, the primary's, and returns that host's time; five minutes after it the host refuses to send (`start_too_late`,
+  after which PMM reads and sends anew, three times at most). The host's answer is not a start: only PBM's record of the
+  restore is. A lost or unconfirmed answer is looked up among PBM's commands and never sent again, and so is a refusal
+  when the start left PMM more than once. It counts as not started only when a reading that began ten minutes after the
+  host's time was read shows no new command, record or lock; otherwise it is `start_unknown`. When no record shows up within two minutes, PMM
   deletes its command, then restarts every backup agent, then looks once more: only then has the restore surely not started.
 - **`restore_observe`** reads the record every 15 seconds. Ages compare with MongoDB's cluster time only. A primary that
   cannot be read says nothing of the restore. After 30 seconds without a heartbeat the restore is `silent`; after 300, in three

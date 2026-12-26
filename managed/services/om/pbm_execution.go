@@ -165,6 +165,8 @@ type extensionsPbmHostStepParams struct {
 	Login  *writeBlockLogin `json:"login,omitempty"`
 	// SettledCommands are the restore commands that wait in PBM and that no agent can take any more.
 	SettledCommands []string `json:"settled_commands,omitempty"`
+	// SendBefore is the time from which on a restore's start sends nothing, by the clock of the host it runs on.
+	SendBefore int64 `json:"send_before,omitempty"`
 	// Username is the user a users_upsert step writes, whose password is the request's secret.
 	Username  string               `json:"username,omitempty"`
 	Roles     []extensionsRoleSpec `json:"roles,omitempty"`

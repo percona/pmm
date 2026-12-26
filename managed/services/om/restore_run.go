@@ -416,10 +416,17 @@ type restoreProgress struct {
 	Member  int `json:"member,omitempty"`
 	Primary int `json:"primary,omitempty"`
 
-	// Seen are the commands that were there before PMM sent its own, and Settled those of them no agent can take.
-	Seen    []string        `json:"seen,omitempty"`
-	Settled []string        `json:"settled,omitempty"`
-	Agents  []*agentProcess `json:"agents,omitempty"`
+	// Seen are the commands that were there before PMM sent its own, SeenRecords the names of the records, and Settled the
+	// commands no agent can take.
+	Seen        []string        `json:"seen,omitempty"`
+	SeenRecords []string        `json:"seen_records,omitempty"`
+	Settled     []string        `json:"settled,omitempty"`
+	Agents      []*agentProcess `json:"agents,omitempty"`
+	// SendBefore is when the host stops to send the current start, by its own clock, and ReadyAt when PMM had that time.
+	SendBefore int64      `json:"send_before,omitempty"`
+	ReadyAt    *time.Time `json:"ready_at,omitempty"`
+	// ReadLate says that a lookup's next reading begins after the last moment the host can have sent the start.
+	ReadLate bool `json:"read_late,omitempty"`
 	// Send numbers the sends that surely differ, SentAt is when the current one began, and Submits how often it left PMM.
 	Send    int        `json:"send,omitempty"`
 	SentAt  *time.Time `json:"sent_at,omitempty"`
@@ -427,12 +434,9 @@ type restoreProgress struct {
 	// SentSettled are the settled commands of the current send, as a repeat under its key must say the same.
 	SentSettled []string `json:"sent_settled,omitempty"`
 	Retries     int      `json:"retries,omitempty"`
-	// From and Until are when the host ran the start, by its clock; SurelyEnded says that it did not run on.
-	From        *int64 `json:"from,omitempty"`
-	Until       *int64 `json:"until,omitempty"`
-	SurelyEnded bool   `json:"surely_ended,omitempty"`
-	// Unconfirmed says that the host answered without knowing whether the restore was sent.
-	Unconfirmed bool `json:"unconfirmed,omitempty"`
+	// From and Until are when the host ran the only submission of the start, by its clock.
+	From  *int64 `json:"from,omitempty"`
+	Until *int64 `json:"until,omitempty"`
 	// Undeletable says that this MongoDB cannot take PMM's command back.
 	Undeletable bool `json:"undeletable,omitempty"`
 	// OwnCommand is the id of that command.
