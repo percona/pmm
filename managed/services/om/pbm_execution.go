@@ -56,12 +56,18 @@ const (
 	pbmHostStepDeleteBackup   = "pbm_delete_backup"
 	pbmHostStepInventory      = "cluster_inventory"
 	pbmHostStepWriteBlock     = "write_block"
+
+	pbmHostStepRestoreStart    = "pbm_restore_start"
+	pbmHostStepRestoreState    = "restore_state"
+	pbmHostStepRestoreWithdraw = "pbm_restore_withdraw"
+	pbmHostStepAgentRestart    = "pbm_agent_restart"
+	pbmHostStepUsersUpsert     = "users_upsert"
 )
 
 // pbmAnyMemberSteps are the host steps any member with a connected pmm-agent can run.
 var pbmAnyMemberSteps = []string{
 	pbmHostStepAgents, pbmHostStepStatus, pbmHostStepBackupStart, pbmHostStepDescribeBackup, pbmHostStepManifest,
-	pbmHostStepDeleteBackup, pbmHostStepInventory, pbmHostStepWriteBlock,
+	pbmHostStepDeleteBackup, pbmHostStepInventory, pbmHostStepWriteBlock, pbmHostStepRestoreState, pbmHostStepRestoreWithdraw,
 }
 
 // hostStepRefusalTargetUnavailable is the refusal reason om_backup gives when the member's pmm-agent is not connected.
@@ -154,9 +160,15 @@ type extensionsPbmHostStepParams struct {
 	LastWriteTS   int64  `json:"last_write_ts,omitempty"`
 	// WithNamespaces asks a describe step for the names the backup's files hold too.
 	WithNamespaces bool `json:"with_namespaces,omitempty"`
-	// Action is what a write_block step does, and Login who it logs in as instead of the agent's user.
+	// Action is what a write_block or an agent step does, and Login who the former logs in as instead of the agent's user.
 	Action string           `json:"action,omitempty"`
 	Login  *writeBlockLogin `json:"login,omitempty"`
+	// SettledCommands are the restore commands that wait in PBM and that no agent can take any more.
+	SettledCommands []string `json:"settled_commands,omitempty"`
+	// Username is the user a users_upsert step writes, whose password is the request's secret.
+	Username  string               `json:"username,omitempty"`
+	Roles     []extensionsRoleSpec `json:"roles,omitempty"`
+	RolesMode string               `json:"roles_mode,omitempty"`
 }
 
 // extensionsPbmHostStepRequest submits one backup-agent host step; the secret is the agent user's password to an
@@ -201,6 +213,9 @@ type pbmHostStepResult struct {
 	Inventory *clusterInventory `json:"-"`
 	// WriteBlock is what a write_block step found and left.
 	WriteBlock *writeBlockResult `json:"-"`
+	// RestoreState is what a restore_state step read, and AgentProcess what an agent step found or started.
+	RestoreState *restoreState `json:"-"`
+	AgentProcess *agentProcess `json:"-"`
 }
 
 // UnmarshalJSON decodes a result by the step kind it names.
@@ -219,6 +234,12 @@ func (r *pbmHostStepResult) UnmarshalJSON(data []byte) error {
 	case pbmHostStepWriteBlock:
 		r.Kind, r.WriteBlock = tag.Kind, &writeBlockResult{}
 		return json.Unmarshal(data, r.WriteBlock)
+	case pbmHostStepRestoreState:
+		r.Kind, r.RestoreState = tag.Kind, &restoreState{}
+		return json.Unmarshal(data, r.RestoreState)
+	case pbmHostStepAgentRestart:
+		r.Kind, r.AgentProcess = tag.Kind, &agentProcess{}
+		return json.Unmarshal(data, r.AgentProcess)
 	}
 	type plain pbmHostStepResult
 	return json.Unmarshal(data, (*plain)(r))
@@ -325,6 +346,9 @@ type pbmStepRef struct {
 	Listed bool `json:"listed,omitempty"`
 	// Automation says that the write_block step logs in as PMM's automation user.
 	Automation bool `json:"automation,omitempty"`
+	// Dropped says that a failed restore had begun to drop data, and ErrorCode is PBM's error of it.
+	Dropped   bool   `json:"dropped,omitempty"`
+	ErrorCode string `json:"error_code,omitempty"`
 }
 
 // pbmFailureCause is why a backup-agent operation failed: the code its text is for, the text and the member's host.
@@ -355,6 +379,10 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 	}
 	if *op.ErrorCode == reasonOperationTimedOut && op.Kind == backupRunKind {
 		cause.detail = backupTimeoutFailure(q, l, op)
+		return cause
+	}
+	if *op.ErrorCode == reasonOperationTimedOut && op.Kind == restoreRunKind {
+		cause.detail = restoreTimeoutDetail(q, op.ID)
 		return cause
 	}
 	if *op.ErrorCode == reasonOperationTimedOut {
@@ -407,7 +435,7 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 var pbmEndedKinds = []string{restoreCheckKind, allowWritesKind}
 
 // pbmAgentKinds are the kinds whose readiness check reads the state of the backup agents PMM installed.
-var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind}
+var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind, restoreRunKind}
 
 // pbmConfigureCheckReasons are the readiness blocks of those kinds that pmm-managed has a text for.
 var pbmConfigureCheckReasons = []string{
@@ -541,16 +569,17 @@ func reasonCode(reason *string) string {
 
 // pbmStepExecutor runs the backup-agent kinds' steps: the user steps through om_dbops, the host steps through om_backup.
 type pbmStepExecutor struct {
-	db       *reform.DB
-	settings *models.OmSettingsRegistry
-	dbops    serviceUserRunner
-	backup   pbmHostStepRunner
-	scans    backupStateScanner
-	reader   factObservationReader
-	metrics  metricsFactReader
-	random   io.Reader
-	op       *models.OmOperation
-	l        *logrus.Entry
+	db           *reform.DB
+	settings     *models.OmSettingsRegistry
+	dbops        serviceUserRunner
+	backup       pbmHostStepRunner
+	scans        backupStateScanner
+	reader       factObservationReader
+	metrics      metricsFactReader
+	random       io.Reader
+	op           *models.OmOperation
+	l            *logrus.Entry
+	stateUpdater agentStateUpdater
 }
 
 // Run dispatches the step on its first probe and reconciles the dispatch on each later one.
@@ -605,6 +634,8 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return e.runRestoreInventoryStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case restoreCompareStep:
 		return e.runRestoreCompareStep(ctx, params, ref)
+	case restoreReadyStep, restoreGuardOnStep, restoreStartStep, restoreObserveStep, restoreUsersStep, restoreVerifyStep, restoreGuardOffStep:
+		return e.runRestoreRunStep(ctx, plan.Step, step.ID, idempotencyKey, step.Epoch, params, ref)
 	case allowWritesStep:
 		return e.runAllowWritesStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case backupDeleteCheckStep:

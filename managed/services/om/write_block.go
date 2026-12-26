@@ -43,6 +43,9 @@ const allowWritesStep = "allow_writes"
 // allowWritesApprovalWindow is how long the lift waits for its confirmation, as the restore cannot be ended meanwhile.
 const allowWritesApprovalWindow = time.Hour
 
+// allowWritesRetryAfter is how long PMM waits after a lift before it opens another one by itself.
+const allowWritesRetryAfter = 5 * time.Minute
+
 // restoreRunProfile is the scan profile of a restore, whose reading of a member's elevation the lift uses too.
 const restoreRunProfile = restoreRunKind + "_check"
 
@@ -110,13 +113,10 @@ func AllowWritesKind() OperationKind {
 func (s *Service) AllowWrites(ctx context.Context, req *omv1.AllowWritesRequest) (*omv1.AllowWritesResponse, error) {
 	clusterID := req.GetClusterId()
 	var operationID string
+	mayBeWriting := false
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		_, err := findPbmCluster(tx, clusterID)
 		if err != nil {
-			return err
-		}
-		operationID, err = openAllowWrites(tx.Querier, clusterID)
-		if err != nil || operationID != "" {
 			return err
 		}
 		block, err := findWriteBlock(tx.Querier, clusterID)
@@ -126,21 +126,30 @@ func (s *Service) AllowWrites(ctx context.Context, req *omv1.AllowWritesRequest)
 		if block == nil {
 			return status.Errorf(codes.FailedPrecondition, "PMM does not block writes on cluster %s", clusterID)
 		}
-		err = refuseAllowWrites(tx, clusterID)
-		if err != nil {
-			return err
-		}
 		restore, _, err := getOperation(tx.Querier, block.OperationID)
 		if err != nil {
 			return operationReadError(err)
 		}
-		operationID, err = recordPbmOperation(tx, allowWritesKind, pbmParamsOf(restore), pbmDeadline)
+		record, err := findRestore(tx.Querier, block.OperationID)
+		if err != nil {
+			return status.Error(codes.Internal, err.Error())
+		}
+		mayBeWriting = !record.Settled()
+		operationID, err = openAllowWrites(tx.Querier, clusterID)
+		if err != nil || operationID != "" {
+			return err
+		}
+		err = refuseAllowWrites(tx, clusterID)
+		if err != nil {
+			return err
+		}
+		operationID, err = recordPbmOperation(tx, allowWritesKind, models.OmTriggerUser, pbmParamsOf(restore), pbmDeadline)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &omv1.AllowWritesResponse{OperationId: operationID}, nil
+	return &omv1.AllowWritesResponse{OperationId: operationID, RestoreMayBeWriting: mayBeWriting}, nil
 }
 
 // openAllowWrites returns the cluster's open lift of a write block, or empty when there is none.

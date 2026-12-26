@@ -74,6 +74,8 @@ const (
 	OmService_DeleteBackup_FullMethodName                  = "/om.v1.OmService/DeleteBackup"
 	OmService_CheckRestore_FullMethodName                  = "/om.v1.OmService/CheckRestore"
 	OmService_GetRestoreCheck_FullMethodName               = "/om.v1.OmService/GetRestoreCheck"
+	OmService_RunRestore_FullMethodName                    = "/om.v1.OmService/RunRestore"
+	OmService_GetRestore_FullMethodName                    = "/om.v1.OmService/GetRestore"
 	OmService_AllowWrites_FullMethodName                   = "/om.v1.OmService/AllowWrites"
 	OmService_MarkClusterRepaired_FullMethodName           = "/om.v1.OmService/MarkClusterRepaired"
 )
@@ -230,6 +232,10 @@ type OmServiceClient interface {
 	CheckRestore(ctx context.Context, in *CheckRestoreRequest, opts ...grpc.CallOption) (*CheckRestoreResponse, error)
 	// GetRestoreCheck returns the report of a restore check.
 	GetRestoreCheck(ctx context.Context, in *GetRestoreCheckRequest, opts ...grpc.CallOption) (*GetRestoreCheckResponse, error)
+	// RunRestore replaces a cluster's data with a backup's, once confirmed.
+	RunRestore(ctx context.Context, in *RunRestoreRequest, opts ...grpc.CallOption) (*RunRestoreResponse, error)
+	// GetRestore returns one restore.
+	GetRestore(ctx context.Context, in *GetRestoreRequest, opts ...grpc.CallOption) (*GetRestoreResponse, error)
 	// AllowWrites lifts the write block PMM left on a cluster after a restore.
 	AllowWrites(ctx context.Context, in *AllowWritesRequest, opts ...grpc.CallOption) (*AllowWritesResponse, error)
 	// MarkClusterRepaired allows backups again on a partly restored cluster that was repaired in another way.
@@ -784,6 +790,26 @@ func (c *omServiceClient) GetRestoreCheck(ctx context.Context, in *GetRestoreChe
 	return out, nil
 }
 
+func (c *omServiceClient) RunRestore(ctx context.Context, in *RunRestoreRequest, opts ...grpc.CallOption) (*RunRestoreResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunRestoreResponse)
+	err := c.cc.Invoke(ctx, OmService_RunRestore_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetRestore(ctx context.Context, in *GetRestoreRequest, opts ...grpc.CallOption) (*GetRestoreResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRestoreResponse)
+	err := c.cc.Invoke(ctx, OmService_GetRestore_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) AllowWrites(ctx context.Context, in *AllowWritesRequest, opts ...grpc.CallOption) (*AllowWritesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AllowWritesResponse)
@@ -956,6 +982,10 @@ type OmServiceServer interface {
 	CheckRestore(context.Context, *CheckRestoreRequest) (*CheckRestoreResponse, error)
 	// GetRestoreCheck returns the report of a restore check.
 	GetRestoreCheck(context.Context, *GetRestoreCheckRequest) (*GetRestoreCheckResponse, error)
+	// RunRestore replaces a cluster's data with a backup's, once confirmed.
+	RunRestore(context.Context, *RunRestoreRequest) (*RunRestoreResponse, error)
+	// GetRestore returns one restore.
+	GetRestore(context.Context, *GetRestoreRequest) (*GetRestoreResponse, error)
 	// AllowWrites lifts the write block PMM left on a cluster after a restore.
 	AllowWrites(context.Context, *AllowWritesRequest) (*AllowWritesResponse, error)
 	// MarkClusterRepaired allows backups again on a partly restored cluster that was repaired in another way.
@@ -1184,6 +1214,14 @@ func (UnimplementedOmServiceServer) CheckRestore(context.Context, *CheckRestoreR
 
 func (UnimplementedOmServiceServer) GetRestoreCheck(context.Context, *GetRestoreCheckRequest) (*GetRestoreCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetRestoreCheck not implemented")
+}
+
+func (UnimplementedOmServiceServer) RunRestore(context.Context, *RunRestoreRequest) (*RunRestoreResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunRestore not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetRestore(context.Context, *GetRestoreRequest) (*GetRestoreResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRestore not implemented")
 }
 
 func (UnimplementedOmServiceServer) AllowWrites(context.Context, *AllowWritesRequest) (*AllowWritesResponse, error) {
@@ -2186,6 +2224,42 @@ func _OmService_GetRestoreCheck_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_RunRestore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunRestoreRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).RunRestore(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_RunRestore_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).RunRestore(ctx, req.(*RunRestoreRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetRestore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRestoreRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetRestore(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetRestore_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetRestore(ctx, req.(*GetRestoreRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_AllowWrites_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AllowWritesRequest)
 	if err := dec(in); err != nil {
@@ -2444,6 +2518,14 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetRestoreCheck",
 			Handler:    _OmService_GetRestoreCheck_Handler,
+		},
+		{
+			MethodName: "RunRestore",
+			Handler:    _OmService_RunRestore_Handler,
+		},
+		{
+			MethodName: "GetRestore",
+			Handler:    _OmService_GetRestore_Handler,
 		},
 		{
 			MethodName: "AllowWrites",

@@ -427,7 +427,7 @@ func insertPbmConfigure(
 	credentials *backupStorageCredentials,
 ) (string, error) {
 	params.Configure = &pbmConfigureParams{Proposal: proposal}
-	operationID, err := recordPbmOperation(tx, pbmConfigureKind, params, pbmDeadline)
+	operationID, err := recordPbmOperation(tx, pbmConfigureKind, models.OmTriggerUser, params, pbmDeadline)
 	if err != nil {
 		return "", err
 	}

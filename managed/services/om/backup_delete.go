@@ -198,7 +198,7 @@ func (s *Service) DeleteBackup(ctx context.Context, req *omv1.DeleteBackupReques
 			return err
 		}
 		params.Delete = &backupDeleteParams{BackupID: backup.ID, Name: backup.Name}
-		operationID, err = recordPbmOperation(tx, backupDeleteKind, params, pbmDeadline)
+		operationID, err = recordPbmOperation(tx, backupDeleteKind, models.OmTriggerUser, params, pbmDeadline)
 		if err != nil {
 			return err
 		}

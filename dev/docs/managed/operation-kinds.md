@@ -55,7 +55,7 @@ reg.Register(om.OperationKind{
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
 with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
 `pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`, `restore.check`,
-`cluster.allow_writes`.
+`restore.run`, `cluster.allow_writes`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -109,7 +109,7 @@ returns a `RuleResult` that either passes or names what it blocks (`Blocked`, `R
 The first real check set, install readiness, is E0-S1.
 
 A kind may record its operation with `rescan_requested_at` set, as the backup-agent kinds
-(`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`, `restore.check`) do: the driver then judges the check
+(`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`, `restore.check`, `restore.run`) do: the driver then judges the check
 only on a reading collected after that time, so a new operation never passes or fails on
 facts an earlier check read, and each fact's `MaxAge` at Confirm counts from that reading.
 A repeated trigger that returns the open operation leaves it as it stands, with no new
@@ -160,6 +160,7 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
 | `pbm.install` / `pbm.uninstall` / `pbm.configure` / `backup.run` / `backup.delete` / `restore.check` | the cluster's **`pbm_op`** resource only: they work through the backup agent and do not change MongoDB |
+| `restore.run` | the **cluster** and its **`pbm_op`** resource, both exclusive: nothing else may touch the cluster while its data is replaced |
 | `cluster.allow_writes` | none, as a failed restore holds the cluster's locks: its trigger locks the restore's row instead |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
@@ -197,7 +198,7 @@ every bump invalidates a confirm the operator raised.
 
 ## Hooks
 
-Four in-transaction hooks (`OperationHook`, `operation_kind.go`) and `ReopenOnResume` let a
+Four in-transaction hooks (`OperationHook`, `operation_kind.go`), `BeforeResolve` and `ReopenOnResume` let a
 kind act without patching the driver. Each **must be idempotent** (recovery re-runs
 transactions):
 
@@ -220,6 +221,10 @@ transactions):
   like any step; the succeeded attempt keeps its record. A planned attempt stamped by an
   earlier leader is left `planned` and the next attempt goes out instead. A `planned` attempt
   holds no cancel back.
+- **`BeforeResolve`** runs at the start of the transaction of a person's resume, abandon or cancel, before the
+  operation moves. A gRPC `status` error refuses the action and is its answer. `restore.run` locks the cluster's
+  row here, refuses a resume of a restore that ended, and both a resume and an abandon while its write block is
+  being lifted.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
   administrator-secret expiry cancel), `rolled_back` and `abandoned` (a `failed` operation
@@ -638,6 +643,61 @@ write.
 | `restore_inventory` | `inventory_unreadable`, `inventory_timed_out` |
 | any step that reads | those of any step of `backup.run` |
 
+### `restore.run`: replace a cluster's data with a backup's
+
+`RunRestore` takes PMM's id of a backup and a finished `restore.check` of it, at most an hour old and without a
+blocking finding, and is admin-only. The databases that the check showed as dropped are sealed in the plan. The
+operation is confirmed with the phrase `RESTORE <cluster name> <first 8 characters of its id>`, within an hour, and
+has 24 hours from then. `backup.allowed` and `backup.enabled` do not matter. `GetRestore`, admin-only too, shows
+what it drops, how it stands and what it found; what viewers read of the operation names no database, user or client.
+
+`om_restores` holds one row per restore: its `state`, PBM's name for it, the monitoring agents it turned off, and what
+the steps keep between their runs. Every step stores its progress before its result, so a pmm-managed that
+stops at any point goes on where it was. Code: `restore_run.go`, `restore_run_steps.go`, `restore_state.go` (the
+rules, as pure functions) and `restore_monitoring.go`.
+
+- **`restore_inventory`**, **`restore_preflight`**, **`restore_ready`** repeat the check on live readings. A finding that
+  blocks, or a database that is not in the plan, ends the restore before it changes anything.
+- **`restore_guard_on`** blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The row
+  in `om_write_blocks` is committed before the block is switched on. A block that is on without a row is someone else's
+  and stays; where MongoDB cannot block writes, the restore goes on with a warning.
+- **`restore_start`** sends the restore. The state `sending` is committed first, and one idempotency key covers the
+  send, so it leaves PMM once. The host's answer is not a start: only PBM's record of the restore is. A lost or
+  unconfirmed answer is looked up among PBM's commands and never sent again. When no record shows up within two minutes, PMM
+  deletes its command, then restarts every backup agent, then looks once more: only then has the restore surely not started.
+- **`restore_observe`** reads the record every 15 seconds. Ages compare with MongoDB's cluster time only. A primary that
+  cannot be read says nothing of the restore. After 30 seconds without a heartbeat the restore is `silent`; after 300, in three
+  readings in a row, the agent that held its lock is restarted, and only then is the restore `lost`. When that restart is not
+  possible, the restore is `unfenced`: it may go on, and a resume tries again. `restore_incomplete` is raised
+  as soon as the record says that data was dropped.
+- **`restore_users`** brings back PMM's automation user and the monitoring users, whose passwords went back to the backup's.
+- **`restore_verify`** compares the cluster with the manifest, without PMM's own users. A difference fails the restore, unless
+  the manifest may not be what the backup holds: changes after or during the backup, or not known. Then the restore succeeds with
+  the warning `comparison_uncertain`.
+- **`restore_guard_off`** turns monitoring on and lifts the block if it is PMM's.
+
+**Commands that wait.** PBM keeps the commands it was sent, and an agent takes one that is at most a minute older than its own
+process. A resync, which ends every `pbm.configure`, deletes the records of restores and leaves their commands. So
+`om_restore_commands` keeps, per cluster and beyond the operation, the ids of the commands that a reading showed with a
+record; they are settled, and are passed to each step that refuses because of waiting commands. An id is dropped once its command
+is gone from PBM. A command without a record that is not among them is settled only when every member's agent started later.
+Otherwise the restore ends with `restore_waiting`.
+
+**After a failure** the operation keeps its locks and the write block. A resume repeats a restore that was not sent from its
+first step, watches one that may still run, and repeats only what comes after one that is done; one that is `failed`, `lost` or
+`not_started` cannot be resumed. It cannot be cancelled once it began. `AbandonOperation` ends it and, unless `allow_writes` is
+false, opens a `cluster.allow_writes` that nobody has to confirm. The scan scheduler turns monitoring on
+again however the restore ended, and opens the same lift for a restore that changed nothing.
+
+| Failed in | Reasons |
+|-----------|---------|
+| `restore_ready` | `restore_not_ready`, `databases_changed` |
+| `restore_guard_on`, `restore_guard_off` | those of `allow_writes` |
+| `restore_start` | `restore_waiting`, `pbm_busy`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
+| `restore_observe` | `restore_failed`, `restore_lost`, `restore_waiting`, `pbm_busy` |
+| `restore_users` | `users_not_restored` |
+| `restore_verify` | `restore_check_failed` |
+
 ### `cluster.allow_writes` and a partly restored cluster
 
 `om_write_blocks` holds a row for each cluster on which PMM itself blocks the writes of applications for a
@@ -645,8 +705,8 @@ restore, written before the block goes on. Without a row PMM never lifts a block
 
 - **`cluster.allow_writes`** (`write_block.go`) lifts the block in one step, `allow_writes`, as the backup agent's
   user, or as PMM's automation user when that one cannot. It takes its plan from the operation the row names.
-  It is refused while anything but a failed `restore.run` works on the cluster, and one is open at a time. It
-  confirms, and is cancelled after an hour without a confirmation. A failed one ends by itself.
+  It is refused while anything but a failed `restore.run` works on the cluster, and one is open at a time. One that a person
+  starts confirms, and is cancelled after an hour without a confirmation. A failed one ends by itself.
 - **`writes_blocked`** is raised while the row is there, no restore runs and a scan reads the block as on. A scan
   that began after PMM last changed the block and reads it as off removes the row, as a person can lift it with
   `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. A mode that was not read changes nothing.
@@ -799,7 +859,7 @@ the same idempotency key** and reuses that attempt's pending secret; it never op
   its first dispatch. The epoch only rises, and only while the step is in flight;
   a driver holding an older epoch than a step's does not re-probe it. This touches every kind
   that re-sends a step under its stored epoch: `uninstall`, `pbm.install`, `pbm.uninstall`,
-  `pbm.configure`, `backup.run`, `backup.delete` and `restore.check`.
+  `pbm.configure`, `backup.run`, `backup.delete`, `restore.check` and `restore.run`.
 
 Leadership itself is the existing HA leader check (the `Runner`'s `WithLeader` gate); the
 lease row is only the fencing epoch the winner advances.

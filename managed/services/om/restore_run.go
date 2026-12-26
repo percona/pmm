@@ -1,0 +1,479 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+	"gopkg.in/reform.v1"
+
+	omv1 "github.com/percona/pmm/api/om/v1"
+	"github.com/percona/pmm/managed/models"
+)
+
+// Steps of a restore after those it shares with a check, each on the replica set.
+const (
+	restoreReadyStep    = "restore_ready"
+	restoreGuardOnStep  = "restore_guard_on"
+	restoreStartStep    = "restore_start"
+	restoreObserveStep  = "restore_observe"
+	restoreUsersStep    = "restore_users"
+	restoreVerifyStep   = "restore_verify"
+	restoreGuardOffStep = "restore_guard_off"
+)
+
+// restoreDeadline is how long a confirmed restore may take; PBM may go on after it.
+const restoreDeadline = 24 * time.Hour
+
+// restoreApprovalWindow is how long a restore waits for its confirmation, as what it shows ages.
+const restoreApprovalWindow = time.Hour
+
+// restoreCheckMaxAge is the oldest check a restore is started from.
+const restoreCheckMaxAge = time.Hour
+
+// restoreRunParams is what the admin agrees to: the databases a restore drops, by the check they were shown in.
+type restoreRunParams struct {
+	CheckID   string              `json:"check_id"`
+	Databases []inventoryDatabase `json:"databases"`
+}
+
+// RestoreRunKind returns the kind that restores a backup to its cluster under the cluster's lock; one that fails keeps its
+// locks until it is resumed or an admin ends it, as the cluster may be only partly restored.
+func RestoreRunKind() OperationKind {
+	return OperationKind{
+		Kind:           restoreRunKind,
+		Resumable:      true,
+		Deadline:       restoreDeadline,
+		ApprovalWindow: restoreApprovalWindow,
+		Attention:      AttentionPolicy{ExemptAll: true},
+		AuthMethods:    []string{"admin"},
+		ConfirmsFor:    func(models.OmOperationTrigger) bool { return true },
+		ConfirmPhrase:  restorePhrase,
+		LockSet: func(op *models.OmOperation) []LockResource {
+			return append([]LockResource{{Kind: "cluster", ID: pbmParamsOf(op).ClusterID, Mode: models.OmLockExclusive}}, pbmLockSet(op)...)
+		},
+		Steps:          restoreRunSteps,
+		CheckSet:       func(op *models.OmOperation) CheckSet { return pbmConfigureCheckSet(pbmParamsOf(op)) },
+		Subjects:       pbmSubjects,
+		AgentNodes:     pbmAgentNodes,
+		OnEnterRunning: restoreRunOnEnterRunning,
+		ReopenOnResume: restoreRunReopen,
+		BeforeResolve:  restoreRunBeforeResolve,
+		OnSucceeded:    restoreRunOnSucceeded,
+	}
+}
+
+// restorePhrase is what an admin types to confirm a restore and to abandon one.
+func restorePhrase(op *models.OmOperation) string {
+	return fmt.Sprintf("RESTORE %s %.8s", pbmParamsOf(op).ClusterName, op.ID)
+}
+
+// restoreRunSteps repeats the check, guards the cluster, restores it, and lets PMM and the applications in again.
+func restoreRunSteps(op *models.OmOperation) []StepPlan {
+	params := pbmParamsOf(op)
+	steps := []string{
+		restoreInventoryStep, restorePreflightStep, restoreReadyStep, restoreGuardOnStep, restoreStartStep, restoreObserveStep,
+		restoreUsersStep, restoreVerifyStep, restoreGuardOffStep,
+	}
+	plans := make([]StepPlan, 0, len(steps))
+	for _, step := range steps {
+		plans = append(plans, pbmRunStep(params, step))
+	}
+	return plans
+}
+
+// restoreRunOnEnterRunning gives the restore its whole time, and settles the attention on a write block it needs.
+func restoreRunOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
+	err := restartDeadline(tx, op.ID, restoreDeadline)
+	if err != nil {
+		return err
+	}
+	return clearOnCluster(tx.Querier, pbmParamsOf(op).ClusterID, AttentionWritesBlocked)
+}
+
+// restoreRunReopen names the steps to repeat on a resume before the restore was sent, as what they read is old.
+func restoreRunReopen(q *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
+	restore, err := findRestore(q, op.ID)
+	if err != nil {
+		return nil, err
+	}
+	if restore.State != models.OmRestorePlanned {
+		return nil, nil
+	}
+	_, err = q.Exec("UPDATE om_restore_checks SET reading = NULL, report = NULL WHERE operation_id = $1", op.ID)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: failed to drop its reading: %w", op.Kind, op.ID, err)
+	}
+	params := pbmParamsOf(op)
+	var keys []StepKey
+	for _, step := range []string{restoreInventoryStep, restorePreflightStep, restoreReadyStep, restoreGuardOnStep} {
+		keys = append(keys, pbmRunStep(params, step).stepKey())
+	}
+	return keys, nil
+}
+
+// restoreRunBeforeResolve holds the cluster's row while a person decides on a restore, and refuses while PMM's write block is
+// being lifted, and a resume of a restore that PBM has ended.
+func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action ResolveAction) error {
+	if action == ResolveCancel {
+		if op.Status == models.OmOperationFailed && op.StartedAt != nil {
+			return status.Errorf(codes.FailedPrecondition, "restore %s has begun; abandon it instead", op.ID)
+		}
+		return nil
+	}
+	clusterID := pbmParamsOf(op).ClusterID
+	err := lockBackupRecords(tx, clusterID)
+	if err != nil {
+		return err
+	}
+	lift, err := openAllowWrites(tx.Querier, clusterID)
+	if err != nil {
+		return err
+	}
+	if lift != "" {
+		return status.Errorf(codes.FailedPrecondition, "cluster %s is busy with %s operation %s", clusterID, allowWritesKind, lift)
+	}
+	if action != ResolveResume {
+		return nil
+	}
+	restore, err := findRestore(tx.Querier, op.ID)
+	if err != nil {
+		return err
+	}
+	switch restore.State {
+	case models.OmRestoreFailed, models.OmRestoreLost, models.OmRestoreNotStarted:
+		return status.Errorf(codes.FailedPrecondition, "restore %s ended and cannot go on; restore again, or abandon it", op.ID)
+	case models.OmRestorePlanned, models.OmRestoreSending, models.OmRestoreRunning, models.OmRestoreDone, models.OmRestoreUnfenced,
+		models.OmRestoreUnknown:
+	}
+	return nil
+}
+
+// restoreRunOnSucceeded settles that the cluster was only partly restored and drops what the restore read.
+func restoreRunOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
+	err := clearOnCluster(tx.Querier, pbmParamsOf(op).ClusterID, AttentionRestoreIncomplete)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec("UPDATE om_restore_checks SET reading = NULL WHERE operation_id = $1", op.ID)
+	if err != nil {
+		return fmt.Errorf("%s %s: failed to drop its reading: %w", op.Kind, op.ID, err)
+	}
+	return nil
+}
+
+// findRestore returns an operation's restore.
+func findRestore(q *reform.Querier, operationID string) (*models.OmRestore, error) {
+	restore := &models.OmRestore{}
+	err := q.FindByPrimaryKeyTo(restore, operationID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read restore %s: %w", operationID, err)
+	}
+	return restore, nil
+}
+
+// RunRestore records an operation that, once confirmed, replaces a cluster's data with a backup's; it is admin-only.
+func (s *Service) RunRestore(ctx context.Context, req *omv1.RunRestoreRequest) (*omv1.RunRestoreResponse, error) {
+	var clusterID string
+	var refusal error
+	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		cluster, backup, _, err := findRestorable(tx, req.GetBackupId())
+		if err != nil {
+			return err
+		}
+		clusterID = cluster.ID
+		refusal = refuseUnrestorable(tx, backup)
+		if refusal == nil {
+			_, refusal = checkedDatabases(tx.Querier, backup.ID, req.GetCheckOperationId())
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if refusal != nil {
+		return nil, enactError(refusal)
+	}
+	err = s.refuseUnreadyRestore(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	targets, err := s.pbmTargets(ctx, clusterID, true)
+	if err != nil {
+		return nil, err
+	}
+	var operationID string
+	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		cluster, backup, _, err := findRestorable(tx, req.GetBackupId())
+		if err != nil {
+			return err
+		}
+		err = refuseUnrestorable(tx, backup)
+		if err != nil {
+			return err
+		}
+		databases, err := checkedDatabases(tx.Querier, backup.ID, req.GetCheckOperationId())
+		if err != nil {
+			return err
+		}
+		params, err := sealRestore(tx, cluster, targets)
+		if err != nil {
+			return err
+		}
+		params.Check = &restoreCheckParams{BackupID: backup.ID, Name: backup.Name}
+		params.Restore = &restoreRunParams{CheckID: req.GetCheckOperationId(), Databases: databases}
+		operationID, err = recordPbmOperation(tx, restoreRunKind, models.OmTriggerUser, params, pbmDeadline)
+		if err != nil {
+			return err
+		}
+		err = tx.Insert(&models.OmRestore{
+			OperationID: operationID, ClusterID: cluster.ID, BackupID: backup.ID, BackupName: backup.Name, State: models.OmRestorePlanned,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to record the restore: %w", err)
+		}
+		return tx.Insert(&models.OmRestoreCheck{OperationID: operationID, BackupID: backup.ID, ClusterID: cluster.ID})
+	})
+	if err != nil {
+		return nil, enactError(err)
+	}
+	return &omv1.RunRestoreResponse{OperationId: operationID}, nil
+}
+
+// sealRestore returns the plan of a restore on every data-bearing member, each of which must run PMM's backup agent, as one
+// that does not could not be restarted.
+func sealRestore(tx *reform.TX, cluster *models.OmCluster, targets map[string]pbmTarget) (pbmParams, error) {
+	params, err := sealPbmAgents(tx, cluster, targets, restoreNotOursError())
+	if err != nil {
+		return params, err
+	}
+	for _, member := range params.Members {
+		if !member.HostStep {
+			return params, status.Errorf(codes.FailedPrecondition,
+				"member %s has no backup agent installed by PMM; install PBM again from PMM", member.Host)
+		}
+	}
+	params.AutomationUsername, params.AutomationSecretID, _, err = clusterAutomationUser(tx, cluster.ID)
+	return params, err
+}
+
+// checkedDatabases returns the databases that a recent check showed a restore of the backup to drop, and refuses a check that is
+// not this backup's, has not ended, is old or found something that blocks a restore.
+func checkedDatabases(q *reform.Querier, backupID, checkID string) ([]inventoryDatabase, error) {
+	notFound := status.Errorf(codes.NotFound, "restore check %s of the backup was not found", checkID)
+	if !models.IsUUID(checkID) {
+		return nil, notFound
+	}
+	check := &models.OmRestoreCheck{}
+	err := q.FindByPrimaryKeyTo(check, checkID)
+	if errors.Is(err, reform.ErrNoRows) || (err == nil && check.BackupID != backupID) {
+		return nil, notFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the restore check: %w", err)
+	}
+	if check.Report == nil {
+		return nil, status.Errorf(codes.FailedPrecondition, "restore check %s has not finished", checkID)
+	}
+	report := &omv1.GetRestoreCheckResponse{}
+	err = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(check.Report, report)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode the restore check: %w", err)
+	}
+	if !report.Restorable || report.Comparison == nil {
+		return nil, status.Errorf(codes.FailedPrecondition, "restore check %s found something that blocks a restore", checkID)
+	}
+	if time.Since(check.CapturedAt) > restoreCheckMaxAge {
+		return nil, status.Errorf(codes.FailedPrecondition, "restore check %s is older than %g hours; check again", checkID, restoreCheckMaxAge.Hours())
+	}
+	databases := make([]inventoryDatabase, 0, len(report.Comparison.DatabasesDropped))
+	for _, database := range report.Comparison.DatabasesDropped {
+		databases = append(databases, inventoryDatabase{Name: database.Name, Size: database.SizeBytes})
+	}
+	return databases, nil
+}
+
+// restoreNotices are what an admin is told before every restore.
+var restoreNotices = []restoreFinding{
+	{Code: "stop_applications", Text: "Stop every application that uses this cluster before you go on. PBM does not stop them. Anything they " +
+		"write during the restore can stay in the cluster, and PMM cannot always detect it."},
+	{Code: "users_go_back", Text: "All users and roles go back to the time of the backup. Users created since then are removed. Users " +
+		"deleted since then can log in again. Passwords changed since then are the old ones again. This includes the cluster's admin " +
+		"user. Check them before applications start."},
+}
+
+// restoreStates maps the states of a restore to the API's.
+var restoreStates = map[models.OmRestoreState]omv1.RestoreState{
+	models.OmRestorePlanned:    omv1.RestoreState_RESTORE_STATE_PLANNED,
+	models.OmRestoreSending:    omv1.RestoreState_RESTORE_STATE_SENDING,
+	models.OmRestoreRunning:    omv1.RestoreState_RESTORE_STATE_RUNNING,
+	models.OmRestoreDone:       omv1.RestoreState_RESTORE_STATE_DONE,
+	models.OmRestoreFailed:     omv1.RestoreState_RESTORE_STATE_FAILED,
+	models.OmRestoreLost:       omv1.RestoreState_RESTORE_STATE_LOST,
+	models.OmRestoreUnfenced:   omv1.RestoreState_RESTORE_STATE_UNFENCED,
+	models.OmRestoreNotStarted: omv1.RestoreState_RESTORE_STATE_NOT_STARTED,
+	models.OmRestoreUnknown:    omv1.RestoreState_RESTORE_STATE_UNKNOWN,
+}
+
+// GetRestore returns what a restore drops, how it stands and what it found; it is admin-only, since it names databases, users
+// and clients.
+func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (*omv1.GetRestoreResponse, error) {
+	operationID := req.GetOperationId()
+	notFound := status.Errorf(codes.NotFound, "restore %s was not found", operationID)
+	if !models.IsUUID(operationID) {
+		return nil, notFound
+	}
+	q := s.db.WithContext(ctx)
+	restore, err := findRestore(q, operationID)
+	if errors.Is(err, reform.ErrNoRows) {
+		return nil, notFound
+	}
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	op, _, err := getOperation(q, operationID)
+	if err != nil {
+		return nil, operationReadError(err)
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	resp := &omv1.GetRestoreResponse{
+		OperationId: restore.OperationID, ClusterId: restore.ClusterID, BackupId: restore.BackupID, BackupName: restore.BackupName,
+		State: restoreStates[restore.State], PbmName: restore.PbmName, PbmStatus: progress.Status, ConfirmPhrase: op.ConfirmPhrase,
+		Notices: restoreFindings(restoreNotices), Warnings: restoreFindings(progress.Warnings), Clients: restoreClients(progress.Clients),
+		DataDropped: restore.DataDropped, Silent: progress.Silent, WaitsFor: progress.WaitsFor, ErrorNamespace: progress.ErrorNamespace,
+		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
+		MayBeWriting: !restore.Settled(),
+	}
+	params := pbmParamsOf(op)
+	if params.Restore != nil {
+		for _, database := range params.Restore.Databases {
+			resp.Databases = append(resp.Databases, &omv1.RestoreDatabase{Name: database.Name, SizeBytes: database.Size})
+		}
+	}
+	if restore.Comparison != nil {
+		resp.Comparison = &omv1.RestoreComparison{}
+		err = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(restore.Comparison, resp.Comparison)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to decode the comparison of the restore: %s", err)
+		}
+	}
+	return resp, nil
+}
+
+// restoreFindings returns findings as the API shows them.
+func restoreFindings(findings []restoreFinding) []*omv1.RestoreFinding {
+	out := make([]*omv1.RestoreFinding, 0, len(findings))
+	for _, finding := range findings {
+		out = append(out, &omv1.RestoreFinding{Code: finding.Code, Blocking: finding.Blocking, Text: finding.Text})
+	}
+	return out
+}
+
+// restoreClients returns connected clients as the API shows them.
+func restoreClients(clients []inventoryClient) []*omv1.RestoreClient {
+	out := make([]*omv1.RestoreClient, 0, len(clients))
+	for _, client := range clients {
+		out = append(out, &omv1.RestoreClient{
+			Application: client.Application, User: client.User, Connections: client.Connections, Active: client.Active,
+		})
+	}
+	return out
+}
+
+// restoreProgress is what a restore's steps keep between their runs and across a resume, beside the step's own reference: it
+// names clients and namespaces, which only admins read.
+type restoreProgress struct {
+	// Attempt is the step's attempt the phase belongs to, and Verdict the reason it failed with.
+	Attempt    string     `json:"attempt,omitempty"`
+	Phase      string     `json:"phase,omitempty"`
+	PhaseSince *time.Time `json:"phase_since,omitempty"`
+	Verdict    string     `json:"verdict,omitempty"`
+	// Member is the member a phase that visits each one is at, and Primary the one last seen as primary.
+	Member  int `json:"member,omitempty"`
+	Primary int `json:"primary,omitempty"`
+
+	// Seen are the commands that were there before PMM sent its own, and Settled those of them no agent can take.
+	Seen    []string        `json:"seen,omitempty"`
+	Settled []string        `json:"settled,omitempty"`
+	Agents  []*agentProcess `json:"agents,omitempty"`
+	// Send numbers the sends that surely differ, SentAt is when the current one began, and Submits how often it left PMM.
+	Send    int        `json:"send,omitempty"`
+	SentAt  *time.Time `json:"sent_at,omitempty"`
+	Submits int        `json:"submits,omitempty"`
+	// SentSettled are the settled commands of the current send, as a repeat under its key must say the same.
+	SentSettled []string `json:"sent_settled,omitempty"`
+	Retries     int      `json:"retries,omitempty"`
+	// From and Until are when the host ran the start, by its clock; SurelyEnded says that it did not run on.
+	From        *int64 `json:"from,omitempty"`
+	Until       *int64 `json:"until,omitempty"`
+	SurelyEnded bool   `json:"surely_ended,omitempty"`
+	// Unconfirmed says that the host answered without knowing whether the restore was sent.
+	Unconfirmed bool `json:"unconfirmed,omitempty"`
+	// Undeletable says that this MongoDB cannot take PMM's command back.
+	Undeletable bool `json:"undeletable,omitempty"`
+	// OwnCommand is the id of that command.
+	OwnCommand string `json:"own_command,omitempty"`
+
+	Status      string     `json:"status,omitempty"`
+	StatusSince *time.Time `json:"status_since,omitempty"`
+	Silent      bool       `json:"silent,omitempty"`
+	WaitsFor    string     `json:"waits_for,omitempty"`
+	ClusterTime int64      `json:"cluster_time,omitempty"`
+	DeadReads   int        `json:"dead_reads,omitempty"`
+	// Fence are the members whose agents are restarted before the restore counts as over.
+	Fence          []int  `json:"fence,omitempty"`
+	ErrorCode      string `json:"error_code,omitempty"`
+	ErrorNamespace string `json:"error_namespace,omitempty"`
+	// Failure is the reason to fail with once PMM's users are back.
+	Failure string `json:"failure,omitempty"`
+
+	User        int               `json:"user,omitempty"`
+	UserFails   int               `json:"user_fails,omitempty"`
+	FindPrimary bool              `json:"find_primary,omitempty"`
+	Clients     []inventoryClient `json:"clients,omitempty"`
+	Warnings    []restoreFinding  `json:"warnings,omitempty"`
+}
+
+// restoreProgressOf decodes what a restore's steps kept.
+func restoreProgressOf(restore *models.OmRestore) (*restoreProgress, error) {
+	progress := &restoreProgress{}
+	if restore.Progress == nil {
+		return progress, nil
+	}
+	err := json.Unmarshal(restore.Progress, progress)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode the progress of restore %s: %w", restore.OperationID, err)
+	}
+	return progress, nil
+}
+
+// warn keeps a warning unless one of its code is there.
+func (p *restoreProgress) warn(code, text string) {
+	if !slices.ContainsFunc(p.Warnings, func(finding restoreFinding) bool { return finding.Code == code }) {
+		p.Warnings = append(p.Warnings, restoreFinding{Code: code, Text: text})
+	}
+}

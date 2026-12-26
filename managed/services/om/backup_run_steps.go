@@ -126,12 +126,12 @@ var backupReasonTexts = map[string]map[string]string{
 		backupReasonManifestUnreadable: "the backup finished, but its namespaces and indexes could not be read",
 	},
 	restorePreflightStep: {
-		pbmReasonPbmUnread: "PBM's answer could not be read; check pbm-agent on the members, then run the check again",
+		pbmReasonPbmUnread: "PBM's answer could not be read; check pbm-agent on the members, then try again",
 	},
 	restoreInventoryStep: {
 		restoreReasonInventoryUnreadable: "PMM could not reach the primary, log in to it or read all of it; check that the primary " +
-			"answers, then run the check again",
-		restoreReasonInventoryTimedOut: "reading what the primary has took too long, as on one under load; run the check again later",
+			"answers, then try again",
+		restoreReasonInventoryTimedOut: "reading what the primary has took too long, as on one under load; try again later",
 	},
 	allowWritesStep: {
 		writeBlockReasonFailed: "MongoDB did not lift the write block; try again, or run " + writeBlockByHand + " on the primary as a " +
@@ -429,6 +429,10 @@ func backupResultFits(result *pbmHostStepResult, stepKind string) bool {
 		return result.Inventory.readable()
 	case stepKind == pbmHostStepWriteBlock:
 		return result.WriteBlock != nil
+	case stepKind == pbmHostStepRestoreState:
+		return result.RestoreState.readable()
+	case stepKind == pbmHostStepAgentRestart:
+		return result.AgentProcess != nil && result.AgentProcess.ReadAt > 0
 	}
 	return true
 }
@@ -1067,6 +1071,10 @@ func (e *pbmStepExecutor) dumpedFirst(ctx context.Context, params pbmParams, nod
 // backupReasonDetail returns pmm-managed's text for a backup step's reason, or empty when only the texts every
 // backup-agent step shares may have one.
 func backupReasonDetail(step string, ref pbmStepRef) string {
+	restoreDetail := restoreReasonDetail(step, ref)
+	if restoreDetail != "" {
+		return restoreDetail
+	}
 	texts, ok := backupReasonTexts[step]
 	if !ok {
 		return ""

@@ -2065,6 +2065,30 @@ END $$`,
   on_since TIMESTAMPTZ
 )`,
 	},
+	{
+		// Operations for MongoDB: the restores of backups and how far each got.
+		`CREATE TABLE om_restores (
+  operation_id UUID PRIMARY KEY REFERENCES om_operations (id),
+  cluster_id UUID NOT NULL REFERENCES om_clusters (id),
+  backup_id UUID NOT NULL,
+  backup_name TEXT NOT NULL,
+  state TEXT NOT NULL CONSTRAINT om_restores_state_check CHECK (state IN ('planned', 'sending', 'running', 'done', 'failed', 'lost',
+    'unfenced', 'not_started', 'unknown')),
+  pbm_name TEXT,
+  data_dropped BOOLEAN NOT NULL,
+  agents_off JSONB,
+  progress JSONB,
+  comparison JSONB,
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL
+)`,
+		`CREATE INDEX om_restores_cluster_idx ON om_restores (cluster_id)`,
+		`CREATE TABLE om_restore_commands (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  recorded JSONB NOT NULL
+)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

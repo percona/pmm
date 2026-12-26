@@ -201,17 +201,18 @@ func (e *installStepExecutor) recordInstalledManifest(run *extensionsBootstrapRu
 // installStepExecutorProvider hands the install step executor to an install operation, the uninstall
 // executor to an uninstall operation, and the pending stub to any other kind.
 type installStepExecutorProvider struct {
-	db        *reform.DB
-	settings  *models.OmSettingsRegistry
-	bootstrap *bootstrapClient
-	dbops     *dbopsClient
-	backup    *backupClient
-	scans     backupStateScanner
-	forgetter serviceForgetter
-	nudger    inventoryNudger
-	reader    factObservationReader
-	metrics   metricsFactReader
-	l         *logrus.Entry
+	db           *reform.DB
+	settings     *models.OmSettingsRegistry
+	bootstrap    *bootstrapClient
+	dbops        *dbopsClient
+	backup       *backupClient
+	scans        backupStateScanner
+	forgetter    serviceForgetter
+	nudger       inventoryNudger
+	reader       factObservationReader
+	metrics      metricsFactReader
+	l            *logrus.Entry
+	stateUpdater agentStateUpdater
 }
 
 // Executor returns the executor for its operation's kind, else the pending stub.
@@ -231,7 +232,7 @@ func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind Opera
 	if slices.Contains(pbmKinds, kind.Kind) {
 		return &pbmStepExecutor{
 			db: p.db, settings: p.settings, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader,
-			metrics: p.metrics, random: rand.Reader, op: op, l: p.l,
+			metrics: p.metrics, random: rand.Reader, stateUpdater: p.stateUpdater, op: op, l: p.l,
 		}, nil
 	}
 	return pendingStepExecutor{}, nil

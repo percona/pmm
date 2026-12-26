@@ -94,11 +94,19 @@ func restoreCheckOnTerminal(tx *reform.TX, op *models.OmOperation) error {
 	return nil
 }
 
-// deleteClusterRestoreChecks drops every restore check of a cluster.
+// deleteClusterRestoreChecks drops every restore check and restore of a cluster but one that still has monitoring to turn on.
 func deleteClusterRestoreChecks(tx *reform.TX, clusterID string) error {
 	_, err := tx.Exec("DELETE FROM om_restore_checks WHERE cluster_id = $1", clusterID)
 	if err != nil {
 		return fmt.Errorf("failed to delete the restore checks of cluster %s: %w", clusterID, err)
+	}
+	_, err = tx.Exec("DELETE FROM om_restores WHERE cluster_id = $1 AND agents_off IS NULL", clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to delete the restores of cluster %s: %w", clusterID, err)
+	}
+	_, err = tx.Exec("DELETE FROM om_restore_commands WHERE cluster_id = $1", clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to delete the restore commands of cluster %s: %w", clusterID, err)
 	}
 	return nil
 }
@@ -106,6 +114,7 @@ func deleteClusterRestoreChecks(tx *reform.TX, clusterID string) error {
 // dropOrphanedRestoreChecks drops the reports of a cluster's backups that PMM lists no more.
 func dropOrphanedRestoreChecks(tx *reform.TX, clusterID string) error {
 	_, err := tx.Exec("DELETE FROM om_restore_checks c WHERE c.cluster_id = $1 AND c.report IS NOT NULL "+
+		"AND c.operation_id NOT IN (SELECT operation_id FROM om_restores) "+
 		"AND NOT EXISTS (SELECT 1 FROM om_backups b WHERE b.id = c.backup_id AND b.status <> $2)", clusterID, models.OmBackupDeleted)
 	if err != nil {
 		return fmt.Errorf("failed to drop the restore checks of the backups cluster %s no longer has: %w", clusterID, err)
@@ -165,11 +174,12 @@ func (s *Service) CheckRestore(ctx context.Context, req *omv1.CheckRestoreReques
 			return err
 		}
 		params.Check = &restoreCheckParams{BackupID: backup.ID, Name: backup.Name}
-		operationID, err = recordPbmOperation(tx, restoreCheckKind, params, pbmDeadline)
+		operationID, err = recordPbmOperation(tx, restoreCheckKind, models.OmTriggerUser, params, pbmDeadline)
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec("DELETE FROM om_restore_checks WHERE backup_id = $1 AND report IS NOT NULL", backup.ID)
+		_, err = tx.Exec("DELETE FROM om_restore_checks WHERE backup_id = $1 AND report IS NOT NULL "+
+			"AND operation_id NOT IN (SELECT operation_id FROM om_restores)", backup.ID)
 		if err != nil {
 			return fmt.Errorf("failed to drop the older restore checks of backup %s: %w", backup.Name, err)
 		}

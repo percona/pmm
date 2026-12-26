@@ -127,7 +127,7 @@ func (s *Service) RunBackup(ctx context.Context, req *omv1.RunBackupRequest) (*o
 			return enactError(err)
 		}
 		params.Run = &backupRunParams{Type: backupTypeLogical, Prefix: prefix}
-		operationID, err = recordPbmOperation(tx, backupRunKind, params, backupRunDeadline)
+		operationID, err = recordPbmOperation(tx, backupRunKind, models.OmTriggerUser, params, backupRunDeadline)
 		return err
 	})
 	if err != nil {

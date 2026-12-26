@@ -32,7 +32,7 @@ const (
 )
 
 // pbmKinds are the kinds that work through a cluster's Percona Backup for MongoDB, of which one is open at a time.
-var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind, allowWritesKind}
+var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind, restoreRunKind, allowWritesKind}
 
 // pbmOldestRestorable is the oldest PBM release PMM restores with, so it installs no older one.
 const pbmOldestRestorable = "2.18.0"
@@ -121,6 +121,8 @@ type pbmParams struct {
 	Delete *backupDeleteParams `json:"delete,omitempty"`
 	// Check is the backup a restore check compares.
 	Check *restoreCheckParams `json:"check,omitempty"`
+	// Restore is what a restore of that backup was agreed to drop.
+	Restore *restoreRunParams `json:"restore,omitempty"`
 }
 
 // pbmParamsOf reads a backup-agent operation's params, returning an empty value when they are unset or malformed.

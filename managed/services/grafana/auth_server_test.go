@@ -307,6 +307,8 @@ func TestResolveRule(t *testing.T) {
 		// A restore check runs on the cluster's hosts, and its report names users, databases and clients, so both are admin.
 		{http.MethodPost, "/v1/om/backups/backup-1:checkRestore", admin},
 		{http.MethodGet, "/v1/om/restoreChecks/op-1", admin},
+		{http.MethodPost, "/v1/om/backups/backup-1:restore", admin},
+		{http.MethodGet, "/v1/om/restores/op-1", admin},
 		// Lifting a write block and the word that a cluster is repaired change what others may do to it, so both are admin.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:allowWrites", admin},
 		{http.MethodPost, "/v1/om/clusters/cluster-1:markRepaired", admin},
@@ -336,6 +338,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/DeleteBackup", admin},
 		{http.MethodPost, "/om.v1.OmService/CheckRestore", admin},
 		{http.MethodPost, "/om.v1.OmService/GetRestoreCheck", admin},
+		{http.MethodPost, "/om.v1.OmService/RunRestore", admin},
+		{http.MethodPost, "/om.v1.OmService/GetRestore", admin},
 		{http.MethodPost, "/om.v1.OmService/AllowWrites", admin},
 		{http.MethodPost, "/om.v1.OmService/MarkClusterRepaired", admin},
 

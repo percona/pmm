@@ -38,10 +38,13 @@ func writesAre(before, after int, canSwitch bool) *pbmHostStepResult {
 	return result
 }
 
-// blockWrites records PMM's write block on a cluster for a restore.
+// blockWrites records PMM's write block on a cluster for a restore, one that failed unless it is recorded otherwise.
 func blockWrites(t *testing.T, db *reform.DB, clusterID, operationID string, since time.Time) {
 	t.Helper()
 	require.NoError(t, db.Insert(&models.OmWriteBlock{ClusterID: clusterID, OperationID: operationID, IntendedAt: since, OnSince: &since}))
+	_, err := db.Exec("INSERT INTO om_restores (operation_id, cluster_id, backup_id, backup_name, state, data_dropped, updated_at) "+
+		"VALUES ($1, $2, $1, 'backup', 'failed', TRUE, now()) ON CONFLICT DO NOTHING", operationID, clusterID)
+	require.NoError(t, err)
 }
 
 // attentionUp reports whether an attention on the whole cluster is up.

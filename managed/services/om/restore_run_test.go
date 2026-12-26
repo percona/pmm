@@ -1,0 +1,1083 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/protobuf/encoding/protojson"
+	"gopkg.in/reform.v1"
+
+	omv1 "github.com/percona/pmm/api/om/v1"
+	"github.com/percona/pmm/managed/models"
+)
+
+// restoreSim plays the hosts, PBM and MongoDB for a restore: a step acts once per key and answers a repeat the same.
+type restoreSim struct {
+	state     restoreState
+	mode      int
+	canSwitch bool
+	inventory *clusterInventory
+	// script is what PBM's record of the restore becomes, one per reading once it was sent; the last one stays.
+	script []restoreRecord
+	// answer overrides the outcome of a step kind; one that returns nil lets the step act.
+	answer map[string]func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation
+	// lose fails the first send of every step after it acted, as when PMM stops before it stored the answer.
+	lose bool
+	// agentsSince is when the backup agents run since, by the hosts' clocks.
+	agentsSince int64
+
+	lost     map[string]bool
+	outcomes map[string]*extensionsPbmHostStepObservation
+	requests []extensionsPbmHostStepRequest
+	name     string
+}
+
+func simEnds(status, reason string, result *pbmHostStepResult) *extensionsPbmHostStepObservation {
+	obs := &extensionsPbmHostStepObservation{Status: status, Result: result}
+	if reason != "" {
+		obs.Reason = &reason
+	}
+	return obs
+}
+
+func simFails(reason string) func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+	return func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+		return simEnds(hostStepObserveFailed, reason, nil)
+	}
+}
+
+func (s *restoreSim) dispatchHostStep(_ context.Context, req extensionsPbmHostStepRequest) (*extensionsHostStepResponse, error) {
+	if s.outcomes[req.IdempotencyKey] == nil {
+		s.requests = append(s.requests, req)
+		s.outcomes[req.IdempotencyKey] = s.act(req)
+	}
+	if s.lose && !s.lost[req.IdempotencyKey] {
+		s.lost[req.IdempotencyKey] = true
+		return nil, errConnectionReset
+	}
+	return accepted(req.IdempotencyKey), nil
+}
+
+func (s *restoreSim) observeHostStep(_ context.Context, submissionID string) (*extensionsPbmHostStepObservation, error) {
+	obs := s.outcomes[submissionID]
+	if obs == nil {
+		return nil, errors.New("unknown submission " + submissionID)
+	}
+	return obs, nil
+}
+
+func (s *restoreSim) act(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+	answer := s.answer[req.StepKind]
+	if answer != nil {
+		obs := answer(req)
+		if obs != nil {
+			return obs
+		}
+	}
+	result := &pbmHostStepResult{}
+	switch req.StepKind {
+	case pbmHostStepStatus:
+		result = listing(testBackupName)
+	case pbmHostStepDescribeBackup:
+		result = describedBackup()
+	case pbmHostStepInventory:
+		result = inventoryResult(s.inventory)
+	case pbmHostStepWriteBlock:
+		before := s.mode
+		switch req.Params.Action {
+		case writeBlockOn:
+			s.mode = 2
+		case writeBlockOff:
+			s.mode = writeBlockModeOff
+		}
+		result = writesAre(before, s.mode, s.canSwitch)
+	case pbmHostStepRestoreState:
+		result.RestoreState = s.read()
+	case pbmHostStepRestoreStart:
+		s.send(req.Params.Name)
+		result.Name = s.name
+	case pbmHostStepRestoreWithdraw:
+		s.state.Commands = slices.DeleteFunc(s.state.Commands, func(command restoreCommand) bool { return command.Name == req.Params.Name })
+	case pbmHostStepAgentRestart:
+		if req.Params.Action == agentActionRestart {
+			s.agentsSince = time.Now().Unix() + 1000
+		}
+		result.AgentProcess = &agentProcess{Running: true, StartedAt: new(s.agentsSince), ReadAt: time.Now().Unix()}
+	case pbmHostStepUsersUpsert:
+	default:
+		return simEnds(hostStepObserveFailed, "unknown_step", nil)
+	}
+	result.Kind = req.StepKind
+	return simEnds(hostStepObserveOk, "", result)
+}
+
+// send puts a restore command in PBM.
+func (s *restoreSim) send(backup string) {
+	number := len(s.state.Commands) + 1
+	s.name = fmt.Sprintf("2026-12-26T10:31:%02d.178024080Z", number)
+	s.state.Commands = append([]restoreCommand{{
+		ID: fmt.Sprintf("command-%d", number), Name: s.name, Backup: backup, SentAt: time.Now().Unix(),
+	}}, s.state.Commands...)
+}
+
+// read moves PBM's record on and returns the state, a minute later by cluster time.
+func (s *restoreSim) read() *restoreState {
+	s.state.ClusterTime += 60
+	i := slices.IndexFunc(s.state.Commands, func(command restoreCommand) bool { return s.name != "" && command.Name == s.name })
+	if i >= 0 && len(s.script) > 0 {
+		record := s.script[0]
+		if len(s.script) > 1 {
+			s.script = s.script[1:]
+		}
+		record.ID, record.Name, record.Backup = s.state.Commands[i].ID, s.name, s.state.Commands[i].Backup
+		if record.HeartbeatAt == nil {
+			record.HeartbeatAt = new(s.state.ClusterTime)
+		}
+		s.state.Commands[i].HasRecord = true
+		s.state.Records = slices.DeleteFunc(s.state.Records, func(other restoreRecord) bool { return other.Name == s.name })
+		s.state.Records = append(s.state.Records, record)
+	}
+	state := s.state
+	state.Commands, state.Records, state.Locks = slices.Clone(state.Commands), slices.Clone(state.Records), slices.Clone(state.Locks)
+	return &state
+}
+
+// resync does what PBM's resync does to the restores: their records go and their commands stay.
+func (s *restoreSim) resync() {
+	s.state.Records = []restoreRecord{}
+	for i := range s.state.Commands {
+		s.state.Commands[i].HasRecord = false
+	}
+}
+
+// count returns how many different steps of a kind reached a host, by action when one is given.
+func (s *restoreSim) count(kind string, action ...string) int {
+	n := 0
+	for _, req := range s.requests {
+		if req.StepKind == kind && (len(action) == 0 || req.Params.Action == action[0]) {
+			n++
+		}
+	}
+	return n
+}
+
+// restoreRunTest is a restore that a test drives through the runner.
+type restoreRunTest struct {
+	backupRun
+
+	sim     *restoreSim
+	runner  *Runner
+	svc     *Service
+	updater *fakeStateUpdater
+	// agentID is a monitoring agent of the first member that logs in to MongoDB.
+	agentID string
+}
+
+// newRestoreRun is a restore at its beginning, on hosts where it goes well.
+func newRestoreRun(t *testing.T) *restoreRunTest {
+	t.Helper()
+	run := newRestoreCheckOn(t, lockTestDB(t))
+	run.applyTestStorage(t)
+	run.recordTestManifest(t, nil)
+	r := &restoreRunTest{backupRun: run, updater: &fakeStateUpdater{}, sim: &restoreSim{
+		state: restoreState{
+			Member: "node-a:27018", ReplicaSet: "rs0", ClusterTime: 1796900000, Commands: []restoreCommand{}, Records: []restoreRecord{},
+			Locks: []restoreLock{}, Members: testInventory(t).Members, Clients: []inventoryClient{},
+		},
+		mode: writeBlockModeOff, canSwitch: true, inventory: testInventory(t),
+		script:   []restoreRecord{{Status: "starting"}, {Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}},
+		answer:   map[string]func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation{},
+		lost:     map[string]bool{},
+		outcomes: map[string]*extensionsPbmHostStepObservation{}, agentsSince: time.Now().Unix() - 3600,
+	}}
+	pmmAgent, err := models.CreatePMMAgent(run.db.Querier, run.nodeIDs[0], nil)
+	require.NoError(t, err)
+	agent, err := models.CreateAgent(run.db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
+		PMMAgentID: pmmAgent.AgentID, ServiceID: pbmParamsOf(run.op).Members[0].ServiceID, Username: "pmm_monitor", Password: "monitor-secret",
+	})
+	require.NoError(t, err)
+	r.agentID = agent.AgentID
+	r.executor.backup, r.executor.stateUpdater = r.sim, r.updater
+	registry := NewOperationRegistry()
+	for _, kind := range []OperationKind{RestoreRunKind(), AllowWritesKind()} {
+		require.NoError(t, registry.Register(kind))
+	}
+	r.runner = NewRunner(r.db, r.executor.l, registry, fakeCheckProvider{}, pbmExecutorOf{r.executor}, &fakeScanRequester{}, nil)
+	r.svc = &Service{db: r.db, operationRegistry: registry, l: r.executor.l}
+	r.plan(t, r.op)
+	return r
+}
+
+// plan turns an operation into a restore of the test's backup that waits for its checks.
+func (r *restoreRunTest) plan(t *testing.T, op *models.OmOperation) {
+	t.Helper()
+	params := pbmParamsOf(op)
+	params.Restore = &restoreRunParams{Databases: r.sim.inventory.Databases}
+	op.Params = encodeJSON(params)
+	_, err := r.db.Exec("UPDATE om_operations SET kind = $1, status = 'checking', started_at = NULL, params = $2 WHERE id = $3",
+		restoreRunKind, op.Params, op.ID)
+	require.NoError(t, err)
+	require.NoError(t, r.db.Insert(&models.OmRestore{
+		OperationID: op.ID, ClusterID: r.clusterID, BackupID: params.Check.BackupID, BackupName: params.Check.Name, State: models.OmRestorePlanned,
+	}))
+	r.op = op
+}
+
+// another plans one more restore of the same backup, after the first ended.
+func (r *restoreRunTest) another(t *testing.T) {
+	t.Helper()
+	op := *r.op
+	op.ID, op.Version, op.Status = uuid.NewString(), 1, models.OmOperationChecking
+	require.NoError(t, r.db.Insert(&op))
+	require.NoError(t, r.db.Insert(&models.OmRestoreCheck{OperationID: op.ID, BackupID: pbmParamsOf(&op).Check.BackupID, ClusterID: r.clusterID}))
+	r.plan(t, &op)
+}
+
+// drive ticks the operation until it has the status, and confirms it on the way.
+func (r *restoreRunTest) drive(t *testing.T, want models.OmOperationStatus) *omv1.Operation {
+	t.Helper()
+	for range 150 {
+		r.runner.Tick(t.Context())
+		op := r.operation(t)
+		if op.Status == string(want) {
+			return op
+		}
+		switch models.OmOperationStatus(op.Status) {
+		case models.OmOperationAwaitingConfirmation:
+			_, err := r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
+				OperationId: op.Id, Version: op.Version, ConfirmPhrase: r.phrase(t),
+			})
+			require.NoError(t, err)
+		case models.OmOperationFailed, models.OmOperationSucceeded:
+			require.Fail(t, "the restore ended as "+op.Status, "%s: %s", op.GetFailureReason(), op.GetErrorDetail())
+		default:
+		}
+		r.passes(t, 0)
+	}
+	require.Fail(t, "the restore did not become "+string(want), "%s", encodeJSON(r.progress(t)))
+	return nil
+}
+
+// driveTo ticks the operation until its step has the phase.
+func (r *restoreRunTest) driveTo(t *testing.T, step, phase string) {
+	t.Helper()
+	for range 100 {
+		var current string
+		err := r.db.QueryRow("SELECT step FROM om_operation_steps WHERE operation_id = $1 AND status NOT IN ('succeeded', 'failed')", r.op.ID).Scan(&current)
+		if err == nil && current == step && r.progress(t).Phase == phase {
+			return
+		}
+		r.runner.Tick(t.Context())
+		op := r.operation(t)
+		if op.Status == string(models.OmOperationAwaitingConfirmation) {
+			_, err = r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
+				OperationId: op.Id, Version: op.Version, ConfirmPhrase: r.phrase(t),
+			})
+			require.NoError(t, err)
+		}
+		r.passes(t, 0)
+	}
+	require.Fail(t, "the restore did not reach "+step+" "+phase, "%s", encodeJSON(r.progress(t)))
+}
+
+func (r *restoreRunTest) operation(t *testing.T) *omv1.Operation {
+	t.Helper()
+	resp, err := r.svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: r.op.ID})
+	require.NoError(t, err)
+	return resp.Operation
+}
+
+func (r *restoreRunTest) phrase(t *testing.T) *string {
+	t.Helper()
+	op, _, err := getOperation(r.db.Querier, r.op.ID)
+	require.NoError(t, err)
+	return op.ConfirmPhrase
+}
+
+func (r *restoreRunTest) restore(t *testing.T) *models.OmRestore {
+	t.Helper()
+	restore, err := findRestore(r.db.Querier, r.op.ID)
+	require.NoError(t, err)
+	return restore
+}
+
+func (r *restoreRunTest) progress(t *testing.T) *restoreProgress {
+	t.Helper()
+	progress, err := restoreProgressOf(r.restore(t))
+	require.NoError(t, err)
+	return progress
+}
+
+// passes lets time pass for the restore: its reads are due and its waits are that much older.
+func (r *restoreRunTest) passes(t *testing.T, d time.Duration) {
+	t.Helper()
+	_, err := r.db.Exec("UPDATE om_operation_steps SET result = result - 'read_at' WHERE operation_id = $1 AND status NOT IN ('succeeded', 'failed')", r.op.ID)
+	require.NoError(t, err)
+	if d == 0 {
+		return
+	}
+	restore, progress := r.restore(t), r.progress(t)
+	for _, at := range []**time.Time{&progress.PhaseSince, &progress.SentAt, &progress.StatusSince} {
+		if *at != nil {
+			*at = new((*at).Add(-d))
+		}
+	}
+	restore.Progress = encodeJSON(progress)
+	require.NoError(t, r.db.Update(restore))
+}
+
+// failsLate ticks the operation until it failed, with minutes between the ticks.
+func (r *restoreRunTest) failsLate(t *testing.T) *omv1.Operation {
+	t.Helper()
+	for range 60 {
+		op := r.operation(t)
+		if op.Status == string(models.OmOperationFailed) {
+			return op
+		}
+		r.passes(t, 6*time.Minute)
+		r.runner.Tick(t.Context())
+	}
+	require.Fail(t, "the restore did not fail", "%s", encodeJSON(r.progress(t)))
+	return nil
+}
+
+func (r *restoreRunTest) resume(t *testing.T) error {
+	t.Helper()
+	_, err := r.svc.ResumeOperation(t.Context(), &omv1.ResumeOperationRequest{OperationId: r.op.ID, Version: r.operation(t).Version})
+	return err
+}
+
+func (r *restoreRunTest) agentIsOff(t *testing.T) bool {
+	t.Helper()
+	agent, err := models.FindAgentByID(r.db.Querier, r.agentID)
+	require.NoError(t, err)
+	return agent.Disabled
+}
+
+func (r *restoreRunTest) blocked(t *testing.T) bool {
+	t.Helper()
+	block, err := findWriteBlock(r.db.Querier, r.clusterID)
+	require.NoError(t, err)
+	return block != nil
+}
+
+func warningCodes(findings []restoreFinding) []string {
+	codes := make([]string, 0, len(findings))
+	for _, finding := range findings {
+		codes = append(codes, finding.Code)
+	}
+	return codes
+}
+
+func TestRestoreRunGoesWell(t *testing.T) {
+	for name, lose := range map[string]bool{"in one go": false, "although PMM stops after every send": true} {
+		t.Run("restores once and lets everyone in again "+name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.lose = lose
+			r.driveTo(t, restoreObserveStep, phaseWatch)
+			assert.True(t, r.blocked(t))
+			assert.Equal(t, 2, r.sim.mode)
+			assert.True(t, r.agentIsOff(t))
+
+			done := r.drive(t, models.OmOperationSucceeded)
+			assert.Nil(t, done.FailureReason)
+			assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart), "the restore is sent once")
+			assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+			assert.Equal(t, writeBlockModeOff, r.sim.mode)
+			assert.False(t, r.blocked(t))
+			assert.False(t, r.agentIsOff(t))
+			assert.NotEmpty(t, r.updater.requested)
+			assert.Equal(t, 0, heldLocks(t, r.db, r.op.ID))
+			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+			restore := r.restore(t)
+			assert.Equal(t, models.OmRestoreDone, restore.State)
+			assert.True(t, restore.DataDropped)
+			assert.Nil(t, restore.AgentsOff)
+			assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
+
+			var users []string
+			for _, req := range r.sim.requests {
+				if req.StepKind == pbmHostStepUsersUpsert {
+					users = append(users, req.Params.Username+" "+req.Params.RolesMode)
+					assert.Equal(t, "exec-0", req.Target)
+				}
+			}
+			assert.Equal(t, []string{automationUsername + " replace", "pmm_monitor add"}, users)
+			var stored string
+			require.NoError(t, r.db.QueryRow("SELECT string_agg(coalesce(s.result::text, ''), '') || (SELECT string_agg(progress::text, '') FROM om_restores) "+
+				"FROM om_operation_steps s WHERE operation_id = $1", r.op.ID).Scan(&stored))
+			assert.NotContains(t, stored, "monitor-secret")
+
+			resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+			require.NoError(t, err)
+			assert.Equal(t, omv1.RestoreState_RESTORE_STATE_DONE, resp.State)
+			assert.Equal(t, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_MATCHES_COMPARED, resp.Comparison.Result)
+			assert.Len(t, resp.Notices, 2)
+			assert.Len(t, resp.Databases, 2)
+			assert.False(t, resp.MayBeWriting)
+		})
+	}
+}
+
+func TestRestoreRunBeforeTheSend(t *testing.T) {
+	t.Run("a database nobody agreed to drop ends it before anything changes", func(t *testing.T) {
+		r := newRestoreRun(t)
+		params := pbmParamsOf(r.op)
+		params.Restore.Databases = params.Restore.Databases[:1]
+		_, err := r.db.Exec("UPDATE om_operations SET params = $1 WHERE id = $2", encodeJSON(params), r.op.ID)
+		require.NoError(t, err)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "databases_changed", failed.GetFailureReason())
+		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock))
+		assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
+	})
+
+	t.Run("goes on without a block where MongoDB cannot block writes", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.canSwitch = false
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		assert.Contains(t, warningCodes(r.progress(t).Warnings), writeBlockReasonUnavailable)
+	})
+
+	t.Run("leaves a block that is not PMM's alone", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.mode = 2
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock, writeBlockOff))
+		assert.Equal(t, 2, r.sim.mode)
+		assert.Contains(t, warningCodes(r.progress(t).Warnings), "write_block_not_ours")
+	})
+
+	t.Run("a refused start changes nothing, and PMM lets everyone in again by itself", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "pbm_busy", failed.GetFailureReason())
+		assert.Equal(t, "PBM is running another operation on the cluster, so the restore was not started; nothing was restored. Resume once that "+
+			"is solved", failed.GetErrorDetail())
+		assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
+		assert.True(t, r.blocked(t))
+
+		scheduler := &ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name()), stateUpdater: r.updater}
+		scheduler.reconcileRestores(t.Context())
+		assert.False(t, r.agentIsOff(t))
+		lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		require.NotEmpty(t, lift)
+		assertStatus(t, r.resume(t), codes.FailedPrecondition, "cluster "+r.clusterID+" is busy with cluster.allow_writes operation "+lift)
+		scheduler.reconcileRestores(t.Context())
+		for range 10 {
+			r.runner.Tick(t.Context())
+		}
+		assert.False(t, r.blocked(t))
+		assert.Equal(t, writeBlockModeOff, r.sim.mode)
+
+		delete(r.sim.answer, pbmHostStepRestoreStart)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 2, r.sim.count(pbmHostStepRestoreStart), "a refused start and the one that restored")
+	})
+
+	t.Run("looks for the primary again when it moved", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepRestoreStart] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Target == "exec-1" {
+				return nil
+			}
+			r.sim.state.Member = "node-b:27018"
+			return simEnds(hostStepObserveFailed, restoreReasonNotPrimary, nil)
+		}
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 2, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("a command that an agent may still take blocks it", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.send("2026-12-01T00:00:00Z")
+		r.sim.name = ""
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_waiting", failed.GetFailureReason())
+		assert.Equal(t, "a restore waits in PBM that was sent outside PMM or whose record is gone, and it may still run; restarting pbm-agent on "+
+			"every member settles it, so the restore was not started; nothing was restored. Resume once that is solved", failed.GetErrorDetail())
+		assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+
+		r.sim.agentsSince = time.Now().Unix() + 3600
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		for _, req := range r.sim.requests {
+			if req.StepKind == pbmHostStepRestoreStart {
+				assert.Equal(t, []string{"command-1"}, req.Params.SettledCommands)
+			}
+		}
+	})
+}
+
+func TestRestoreRunAfterAResync(t *testing.T) {
+	r := newRestoreRun(t)
+	r.sim.lose = true
+	r.drive(t, models.OmOperationSucceeded)
+	// Applying the backup settings ends with a resync.
+	r.sim.resync()
+	r.sim.name = ""
+	r.another(t)
+	r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}}
+	r.drive(t, models.OmOperationSucceeded)
+	assert.Equal(t, 2, r.sim.count(pbmHostStepRestoreStart))
+	assert.Zero(t, r.sim.count(pbmHostStepAgentRestart), "a command PMM saw recorded asks no agent")
+	for _, req := range r.sim.requests {
+		if req.StepKind == pbmHostStepRestoreStart && len(req.Params.SettledCommands) > 0 {
+			assert.Equal(t, []string{"command-1"}, req.Params.SettledCommands)
+		}
+	}
+	recorded := &models.OmRestoreCommands{}
+	require.NoError(t, r.db.FindByPrimaryKeyTo(recorded, r.clusterID))
+	assert.JSONEq(t, `["command-2", "command-1"]`, string(recorded.Recorded))
+
+	// A command that is gone from PBM is forgotten.
+	r.sim.state.Commands = []restoreCommand{}
+	r.another(t)
+	r.drive(t, models.OmOperationSucceeded)
+	require.NoError(t, r.db.Reload(recorded))
+	assert.JSONEq(t, `["command-1"]`, string(recorded.Recorded))
+}
+
+func TestRestoreRunLostStart(t *testing.T) {
+	// unconfirmed answers a start as the host does when it cannot tell, after it sent or did not send.
+	unconfirmed := func(r *restoreRunTest, sends int) {
+		r.sim.answer[pbmHostStepRestoreStart] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			for range sends {
+				r.sim.send(req.Params.Name)
+			}
+			obs := simEnds(hostStepObserveFailed, restoreReasonUnconfirmed, nil)
+			// The times are of a repeat, long after the send.
+			obs.CommandStartedAt, obs.CommandEndedAt = new(time.Now().Unix()+500), new(time.Now().Unix()+501)
+			return obs
+		}
+	}
+
+	t.Run("takes over the one command that is new", func(t *testing.T) {
+		r := newRestoreRun(t)
+		unconfirmed(r, 1)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("more than one is ambiguous, and nothing is deleted or sent", func(t *testing.T) {
+		r := newRestoreRun(t)
+		unconfirmed(r, 2)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "start_ambiguous", failed.GetFailureReason())
+		assert.Equal(t, models.OmRestoreUnknown, r.restore(t).State)
+		assert.Zero(t, r.sim.count(pbmHostStepRestoreWithdraw))
+		require.NoError(t, r.resume(t))
+		r.failsLate(t)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("none within the time a start can take was not started", func(t *testing.T) {
+		r := newRestoreRun(t)
+		unconfirmed(r, 0)
+		r.driveTo(t, restoreStartStep, phaseLookup)
+		for range 4 {
+			r.runner.Tick(t.Context())
+			r.passes(t, 0)
+		}
+		assert.Equal(t, string(models.OmOperationRunning), r.operation(t).Status, "a start can still show")
+		failed := r.failsLate(t)
+		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
+		assertStatus(t, r.resume(t), codes.FailedPrecondition, "restore "+r.op.ID+" ended and cannot go on; restore again, or abandon it")
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("a lost job leaves it unknown", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonStepLost)
+		r.driveTo(t, restoreStartStep, phaseLookup)
+		failed := r.failsLate(t)
+		assert.Equal(t, "start_unknown", failed.GetFailureReason())
+		restore := r.restore(t)
+		assert.Equal(t, models.OmRestoreUnknown, restore.State)
+		assert.False(t, restore.Settled())
+		require.NoError(t, r.resume(t))
+		r.failsLate(t)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("a command no agent takes is withdrawn before the agents are restarted", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = nil
+		r.driveTo(t, restoreStartStep, phaseConfirm)
+		failed := r.failsLate(t)
+		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
+		assert.Equal(t, "PBM did not start the restore. Nothing was changed.", failed.GetErrorDetail())
+		var kinds []string
+		for _, req := range r.sim.requests {
+			if req.StepKind == pbmHostStepRestoreWithdraw || req.Params.Action == agentActionRestart {
+				kinds = append(kinds, req.StepKind+" "+req.Target)
+			}
+		}
+		assert.Equal(t, []string{"pbm_restore_withdraw", "pbm_agent_restart exec-0", "pbm_agent_restart exec-1"},
+			append([]string{kinds[0][:len("pbm_restore_withdraw")]}, kinds[1:]...))
+	})
+
+	t.Run("a command that cannot be deleted is settled by the restarts", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = nil
+		r.sim.answer[pbmHostStepRestoreWithdraw] = simFails(restoreReasonNoWithdraw)
+		r.driveTo(t, restoreStartStep, phaseConfirm)
+		failed := r.failsLate(t)
+		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
+		last := r.sim.requests[len(r.sim.requests)-2]
+		assert.Equal(t, []string{"command-1"}, last.Params.SettledCommands)
+	})
+
+	t.Run("a restore that starts while it is withdrawn goes on", func(t *testing.T) {
+		r := newRestoreRun(t)
+		script := r.sim.script
+		r.sim.script = nil
+		r.sim.answer[pbmHostStepRestoreWithdraw] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			r.sim.script = script
+			return simEnds(hostStepObserveFailed, restoreReasonStarted, nil)
+		}
+		r.driveTo(t, restoreStartStep, phaseConfirm)
+		r.passes(t, 3*time.Minute)
+		r.drive(t, models.OmOperationSucceeded)
+	})
+
+	t.Run("an agent that cannot be restarted leaves it unknown", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = nil
+		r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
+		r.driveTo(t, restoreStartStep, phaseConfirm)
+		failed := r.failsLate(t)
+		assert.Equal(t, "start_unknown", failed.GetFailureReason())
+	})
+}
+
+func TestRestoreRunThatFails(t *testing.T) {
+	t.Run("before it dropped data", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = []restoreRecord{{Status: "starting"}, {Status: pbmRestoreError, ErrorCode: new("backup_unreadable")}}
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_failed", failed.GetFailureReason())
+		assert.Equal(t, "PBM could not read the backup's files. PBM had not begun to drop data. Restore again, or abandon this restore",
+			failed.GetErrorDetail())
+		assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		assert.Zero(t, r.sim.count(pbmHostStepUsersUpsert))
+	})
+
+	t.Run("after it dropped data brings PMM's users back and keeps the block until someone allows writes", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {
+			Status: pbmRestoreError, DataDropped: true, ErrorCode: new("namespace_failed"), ErrorNamespace: new("shop.orders"),
+		}}
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_failed", failed.GetFailureReason())
+		assert.Equal(t, "The restore stopped on an error in one namespace, which the restore's report names. The restore failed and the cluster is "+
+			"only partly restored. Restore this or another backup to repair it", failed.GetErrorDetail())
+		assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		assert.Equal(t, 2, r.sim.count(pbmHostStepUsersUpsert))
+		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+		require.NoError(t, err)
+		assert.Equal(t, "shop.orders", resp.ErrorNamespace)
+
+		scheduler := &ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}
+		scheduler.reconcileRestores(t.Context())
+		assert.False(t, r.agentIsOff(t))
+		lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		assert.Empty(t, lift, "PMM does not lift the block of a cluster that is only partly restored")
+		assert.True(t, r.blocked(t))
+
+		failed = r.operation(t)
+		_, err = r.svc.CancelOperation(t.Context(), &omv1.CancelOperationRequest{OperationId: r.op.ID, Version: failed.Version})
+		assertStatus(t, err, codes.FailedPrecondition, "restore "+r.op.ID+" has begun; abandon it instead")
+		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
+		})
+		require.NoError(t, err)
+		lift, err = openAllowWrites(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		assert.NotEmpty(t, lift, "abandoning allows writes unless told not to")
+	})
+
+	t.Run("abandoned with the block left on", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
+		failed := r.drive(t, models.OmOperationFailed)
+		_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+		})
+		require.NoError(t, err)
+		lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		assert.Empty(t, lift)
+		assert.True(t, r.blocked(t))
+	})
+
+	t.Run("a dead one is lost only after its agent was restarted", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.state.Locks = []restoreLock{}
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_lost", failed.GetFailureReason())
+		assert.Equal(t, "The restore stopped without an end and the cluster is only partly restored. Restore this or another backup to repair it",
+			failed.GetErrorDetail())
+		assert.Equal(t, models.OmRestoreLost, r.restore(t).State)
+		assert.Equal(t, 2, r.sim.count(pbmHostStepAgentRestart, agentActionRestart), "every agent when no lock names one")
+	})
+
+	t.Run("a dead one's lock names the one agent to restart", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.state.Locks = []restoreLock{{ID: "command-1", Type: pbmLockRestore, Node: "node-b:27018", HeartbeatAt: new(int64(1))}}
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
+		r.drive(t, models.OmOperationFailed)
+		var restarted []string
+		for _, req := range r.sim.requests {
+			if req.Params.Action == agentActionRestart {
+				restarted = append(restarted, req.Target)
+			}
+		}
+		assert.Equal(t, []string{"exec-1"}, restarted)
+	})
+
+	t.Run("a dead one whose host is gone may go on, and a resume tries again", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
+		r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_lost", failed.GetFailureReason())
+		assert.Contains(t, failed.GetErrorDetail(), "so the restore may go on. Resume once the host is back")
+		assert.Equal(t, models.OmRestoreUnfenced, r.restore(t).State)
+		delete(r.sim.answer, pbmHostStepAgentRestart)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, models.OmRestoreLost, r.restore(t).State)
+	})
+
+	t.Run("one that hangs names the member it waits for", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}}
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		r.sim.state.Members[1].Healthy = false
+		watch := func(after time.Duration) {
+			for range 2 {
+				r.passes(t, after)
+				r.runner.Tick(t.Context())
+			}
+		}
+		watch(0)
+		assert.Equal(t, "running", r.progress(t).Status)
+		assert.Empty(t, r.progress(t).WaitsFor, "not before it hangs")
+		watch(11 * time.Minute)
+		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+		require.NoError(t, err)
+		assert.Equal(t, "node-b:27018", resp.WaitsFor)
+		assert.True(t, resp.MayBeWriting)
+	})
+
+	t.Run("one that was not sent leaves the block on while an earlier one left the cluster partly restored", func(t *testing.T) {
+		r := newRestoreRun(t)
+		require.NoError(t, raiseOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete, time.Now()))
+		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+		r.drive(t, models.OmOperationFailed)
+		(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).reconcileRestores(t.Context())
+		lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		assert.Empty(t, lift)
+		assert.False(t, r.agentIsOff(t))
+	})
+
+	t.Run("a primary that cannot be read ends nothing", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		r.sim.answer[pbmHostStepRestoreState] = simFails(pbmReasonClusterUnreadable)
+		for range 40 {
+			r.runner.Tick(t.Context())
+			r.passes(t, 0)
+		}
+		assert.Equal(t, string(models.OmOperationRunning), r.operation(t).Status)
+		delete(r.sim.answer, pbmHostStepRestoreState)
+		r.drive(t, models.OmOperationSucceeded)
+	})
+}
+
+func TestRestoreRunAfterTheRestore(t *testing.T) {
+	t.Run("only the users are repeated when they fail", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepUsersUpsert] = simFails(restoreReasonUsersNotRestored)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "users_not_restored", failed.GetFailureReason())
+		assert.Equal(t, "The data was restored, but PMM cannot log in to the cluster yet. Resume to try again", failed.GetErrorDetail())
+		delete(r.sim.answer, pbmHostStepUsersUpsert)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	// restored makes the cluster lack a user the backup has once the restore is done.
+	restored := func(t *testing.T, change func(*models.OmBackupManifest)) *restoreRunTest {
+		t.Helper()
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		r.sim.inventory = testInventory(t)
+		r.sim.inventory.Namespaces = r.sim.inventory.Namespaces[1:]
+		r.sim.inventory.NamespaceCount--
+		if change != nil {
+			_, err := r.db.Exec("DELETE FROM om_backup_manifests")
+			require.NoError(t, err)
+			r.recordTestManifest(t, change)
+		}
+		return r
+	}
+
+	t.Run("a real difference fails it and names nothing", func(t *testing.T) {
+		r := restored(t, nil)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_check_failed", failed.GetFailureReason())
+		assert.Regexp(t, "^PBM finished, but the cluster does not match the backup: 1 missing namespace", failed.GetErrorDetail())
+		assert.NotContains(t, failed.GetErrorDetail(), "shop")
+		assert.NotNil(t, r.restore(t).Comparison)
+		assert.True(t, r.blocked(t))
+	})
+
+	for name, change := range map[string]func(*models.OmBackupManifest){
+		"the structure changed after the backup":         func(m *models.OmBackupManifest) { m.StructureChangesAfter = new(int32(1)) },
+		"it is not known whether the structure did":      func(m *models.OmBackupManifest) { m.StructureChangesAfter = nil },
+		"the accounts changed after the backup":          func(m *models.OmBackupManifest) { m.AccountChangesAfter = new(int32(2)) },
+		"it is not known whether the accounts did":       func(m *models.OmBackupManifest) { m.AccountChangesAfter = nil },
+		"it is not known what changed during the backup": func(m *models.OmBackupManifest) { m.ChangedDuring = nil },
+	} {
+		t.Run("a difference is only a warning when "+name, func(t *testing.T) {
+			r := restored(t, change)
+			r.drive(t, models.OmOperationSucceeded)
+			assert.Contains(t, warningCodes(r.progress(t).Warnings), restoreWarningUncertain)
+			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		})
+	}
+
+	t.Run("a block that MongoDB does not lift fails it, and a resume lifts it", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Params.Action == writeBlockOff {
+				return simEnds(hostStepObserveFailed, writeBlockReasonFailed, nil)
+			}
+			return nil
+		}
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "write_block_failed", failed.GetFailureReason())
+		assert.True(t, r.blocked(t))
+		delete(r.sim.answer, pbmHostStepWriteBlock)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, r.blocked(t))
+	})
+
+	t.Run("another restore that can still run fails it", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		name := r.sim.name
+		r.sim.send("2026-12-01T00:00:00Z")
+		r.sim.name = name
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_waiting", failed.GetFailureReason())
+		assert.Equal(t, models.OmRestoreDone, r.restore(t).State)
+	})
+}
+
+func TestJudgeRestore(t *testing.T) {
+	const now = int64(1796900000)
+	state := func(record *restoreRecord, locks ...restoreLock) *restoreState {
+		s := &restoreState{Member: "node-a:27018", ClusterTime: now, Commands: []restoreCommand{}, Records: []restoreRecord{}, Locks: locks}
+		if locks == nil {
+			s.Locks = []restoreLock{}
+		}
+		if record != nil {
+			record.ID, record.Name = "id-1", "r"
+			s.Records = append(s.Records, *record)
+		}
+		return s
+	}
+	for name, tc := range map[string]struct {
+		state   *restoreState
+		before  int
+		verdict restoreVerdict
+		after   int
+	}{
+		"nothing read":                  {before: 2, verdict: restoreVerdictUnknown},
+		"no record":                     {state: state(nil), before: 2, verdict: restoreVerdictUnknown},
+		"done":                          {state: state(&restoreRecord{Status: "done"}), verdict: restoreVerdictDone},
+		"an error":                      {state: state(&restoreRecord{Status: "error"}), verdict: restoreVerdictFailed},
+		"partly done":                   {state: state(&restoreRecord{Status: "partlyDone"}), verdict: restoreVerdictFailed},
+		"canceled":                      {state: state(&restoreRecord{Status: "canceled"}), verdict: restoreVerdictFailed},
+		"30 seconds old":                {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 30)}), before: 2, verdict: restoreVerdictRunning},
+		"31 seconds old":                {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 31)}), before: 2, verdict: restoreVerdictSilent},
+		"300 seconds old":               {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 300)}), before: 2, verdict: restoreVerdictSilent},
+		"301 seconds old, first":        {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 301)}), verdict: restoreVerdictSilent, after: 1},
+		"301 seconds old, third":        {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 301)}), before: 2, verdict: restoreVerdictDead, after: 3},
+		"no heartbeat at all":           {state: state(&restoreRecord{Status: "running"}), before: 2, verdict: restoreVerdictSilent},
+		"an old record with a new lock": {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 900)}, restoreLock{ID: "id-1", HeartbeatAt: new(now - 5)}), before: 2, verdict: restoreVerdictRunning},
+		"a record without its id": {state: &restoreState{
+			Member: "node-a:27018", ClusterTime: now, Commands: []restoreCommand{{ID: "id-1", Name: "r"}},
+			Records: []restoreRecord{{Name: "r", Status: "running", HeartbeatAt: new(now - 900)}}, Locks: []restoreLock{{ID: "id-1", HeartbeatAt: new(now - 5)}},
+		}, before: 2, verdict: restoreVerdictRunning},
+		"another one's lock": {state: state(&restoreRecord{Status: "running", HeartbeatAt: new(now - 900)}, restoreLock{ID: "id-2", HeartbeatAt: new(now - 5)}), before: 2, verdict: restoreVerdictDead, after: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			verdict, after := judgeRestore(tc.state, "r", tc.before)
+			assert.Equal(t, tc.verdict, verdict)
+			assert.Equal(t, tc.after, after)
+		})
+	}
+}
+
+func TestSettledCommands(t *testing.T) {
+	waiting := []restoreCommand{{ID: "a", SentAt: 1000}, {ID: "b", SentAt: 2000}}
+	agent := func(started int64) *agentProcess {
+		return &agentProcess{Running: true, StartedAt: &started, ReadAt: 5000}
+	}
+	for name, tc := range map[string]struct {
+		agents  []*agentProcess
+		settled []string
+	}{
+		"every agent is younger":                    {agents: []*agentProcess{agent(2061), agent(3000)}, settled: []string{"a", "b"}},
+		"one agent started 60 seconds after one":    {agents: []*agentProcess{agent(2060), agent(3000)}, settled: []string{"a"}},
+		"one agent is older":                        {agents: []*agentProcess{agent(900), agent(3000)}},
+		"a member was not read":                     {agents: []*agentProcess{nil, agent(3000)}},
+		"a stopped agent starts after the reading":  {agents: []*agentProcess{{ReadAt: 5000}, agent(3000)}, settled: []string{"a", "b"}},
+		"another agent runs on a member":            {agents: []*agentProcess{{Running: true, StartedAt: new(int64(3000)), OtherProcesses: 1, ReadAt: 5000}}},
+		"an agent whose start is not known":         {agents: []*agentProcess{{Running: true, ReadAt: 5000}}},
+		"no member at all says nothing of an agent": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			settled, open := settledCommands(waiting, tc.agents)
+			assert.Equal(t, tc.settled, settled)
+			assert.Len(t, open, len(waiting)-len(settled))
+		})
+	}
+}
+
+func TestRecordedCommands(t *testing.T) {
+	state := &restoreState{Commands: []restoreCommand{{ID: "c", HasRecord: true}, {ID: "b"}, {ID: "x"}}}
+	assert.Equal(t, []string{"c", "b"}, state.recorded([]string{"b", "a"}), "a is gone from PBM, and x was never recorded")
+	state.CommandsTruncated = true
+	assert.Equal(t, []string{"c", "b", "a"}, state.recorded([]string{"b", "a"}))
+	assert.Equal(t, []restoreCommand{{ID: "x"}}, state.waiting([]string{"b"}))
+}
+
+func TestRestoreStateResultDecodes(t *testing.T) {
+	var result pbmHostStepResult
+	require.NoError(t, json.Unmarshal([]byte(`{"kind": "restore_state", "member": "node-a:27018", "cluster_time": 5, "commands": [], "records": []}`), &result))
+	assert.False(t, result.RestoreState.readable(), "locks that were not sent are not no locks")
+	require.NoError(t, json.Unmarshal([]byte(`{"kind": "pbm_agent_restart", "running": false, "started_at": null, "read_at": 7}`), &result))
+	assert.Equal(t, &agentProcess{ReadAt: 7}, result.AgentProcess)
+}
+
+func TestRunRestore(t *testing.T) {
+	const current = "2.18.0"
+	report := func(change func(*omv1.GetRestoreCheckResponse)) *omv1.GetRestoreCheckResponse {
+		r := &omv1.GetRestoreCheckResponse{Restorable: true, Comparison: &omv1.RestoreComparison{
+			DatabasesDropped: []*omv1.RestoreDatabase{{Name: "shop", SizeBytes: new(int64(7))}},
+		}}
+		if change != nil {
+			change(r)
+		}
+		return r
+	}
+	// checked records a finished check of the backup.
+	checked := func(t *testing.T, db *reform.DB, f configureFixture, backupID string, at time.Time, r *omv1.GetRestoreCheckResponse) string {
+		t.Helper()
+		id := insertReport(t, db, f.clusterID, backupID)
+		encoded, err := protojson.Marshal(r)
+		require.NoError(t, err)
+		_, err = db.Exec("UPDATE om_restore_checks SET report = $1, captured_at = $2 WHERE operation_id = $3", encoded, at, id)
+		require.NoError(t, err)
+		return id
+	}
+	run := func(t *testing.T, f configureFixture, backupID, checkID string) (string, error) {
+		t.Helper()
+		resp, err := f.svc.RunRestore(callerContext(t), &omv1.RunRestoreRequest{BackupId: backupID, CheckOperationId: checkID})
+		return resp.GetOperationId(), err
+	}
+
+	t.Run("seals what the check showed, and needs a typed confirmation and both locks", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyRestore(t, db, current, current)
+		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(), map[string]string{backupAllowedKey: "false"})
+		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
+		checkID := checked(t, db, f, backup.ID, time.Now().UTC(), report(nil))
+		operationID, err := run(t, f, backup.ID, checkID)
+		require.NoError(t, err)
+		op, _, err := getOperation(db.Querier, operationID)
+		require.NoError(t, err)
+		params := pbmParamsOf(op)
+		assert.Equal(t, &restoreRunParams{CheckID: checkID, Databases: []inventoryDatabase{{Name: "shop", Size: new(int64(7))}}}, params.Restore)
+		assert.NotEmpty(t, params.AutomationSecretID)
+		kind := RestoreRunKind()
+		assert.Equal(t, fmt.Sprintf("RESTORE %s %s", params.ClusterName, operationID[:8]), kind.ConfirmPhrase(op))
+		assert.True(t, kind.Confirms(models.OmTriggerUser))
+		assert.Equal(t, []LockResource{
+			{Kind: "cluster", ID: f.clusterID, Mode: models.OmLockExclusive}, {Kind: "pbm_op", ID: f.clusterID, Mode: models.OmLockExclusive},
+		}, kind.LockSet(op))
+		resp, err := f.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: operationID})
+		require.NoError(t, err)
+		assert.Equal(t, omv1.RestoreState_RESTORE_STATE_PLANNED, resp.State)
+		_, err = run(t, f, backup.ID, checkID)
+		assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is busy with restore.run operation "+operationID)
+	})
+
+	for name, tc := range map[string]struct {
+		change func(*omv1.GetRestoreCheckResponse)
+		age    time.Duration
+		text   string
+	}{
+		"an old check":           {age: 61 * time.Minute, text: "restore check %s is older than 1 hours; check again"},
+		"a check that blocks it": {change: func(r *omv1.GetRestoreCheckResponse) { r.Restorable = false }, text: "restore check %s found something that blocks a restore"},
+	} {
+		t.Run("refuses "+name, func(t *testing.T) {
+			db := lockTestDB(t)
+			f, _ := readyRestore(t, db, current, current)
+			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
+			checkID := checked(t, db, f, backup.ID, time.Now().UTC().Add(-tc.age), report(tc.change))
+			_, err := run(t, f, backup.ID, checkID)
+			assertStatus(t, err, codes.FailedPrecondition, fmt.Sprintf(tc.text, checkID))
+		})
+	}
+
+	t.Run("refuses the check of another backup", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyRestore(t, db, current, current)
+		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
+		other := insertSeenBackup(t, db, f.clusterID, "2026-12-10T13:47:28Z", nil)
+		checkID := checked(t, db, f, other.ID, time.Now().UTC(), report(nil))
+		_, err := run(t, f, backup.ID, checkID)
+		assertStatus(t, err, codes.NotFound, "restore check "+checkID+" of the backup was not found")
+	})
+}

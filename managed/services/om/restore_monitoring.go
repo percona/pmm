@@ -1,0 +1,296 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/lib/pq"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// restoreAgentTypes are the monitoring agents that log in to MongoDB, whose connections a restore logs out for good.
+var restoreAgentTypes = []models.AgentType{
+	models.MongoDBExporterType, models.QANMongoDBProfilerAgentType, models.QANMongoDBMongologAgentType, models.RTAMongoDBAgentType,
+}
+
+// monitoringUserRoles are what the monitoring user of a member's service needs at least.
+var monitoringUserRoles = []extensionsRoleSpec{{Role: "clusterMonitor", DB: "admin"}, {Role: "read", DB: "local"}}
+
+// What a users_upsert step does with the roles an existing user has.
+const (
+	rolesReplace = "replace"
+	rolesAdd     = "add"
+)
+
+// restoreMaxPassword is the longest password MongoDB takes for a user.
+const restoreMaxPassword = 1024
+
+// restoredUser is a user PMM logs in as, brought back after a restore.
+type restoredUser struct {
+	name, password, rolesMode string
+	roles                     []extensionsRoleSpec
+}
+
+// membersMonitoring returns the monitoring agents of the members' services that log in to MongoDB.
+func membersMonitoring(q *reform.Querier, params pbmParams) ([]*models.Agent, error) {
+	var found []*models.Agent
+	for _, member := range params.Members {
+		agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: member.ServiceID})
+		if err != nil {
+			return nil, fmt.Errorf("failed to list the monitoring agents of member %s: %w", member.Host, err)
+		}
+		for _, agent := range agents {
+			if slices.Contains(restoreAgentTypes, agent.AgentType) {
+				found = append(found, agent)
+			}
+		}
+	}
+	return found, nil
+}
+
+// restoredUsers returns PMM's automation user, then the monitoring users of the members, and whether one was left out because
+// it is not a user with a password in the admin database.
+func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, bool, error) {
+	var users []restoredUser
+	if params.AutomationSecretID != "" {
+		password, err := e.automationPassword(params)
+		if err != nil {
+			return nil, false, err
+		}
+		users = append(users, restoredUser{
+			name: params.AutomationUsername, password: password, roles: automationUserRoles, rolesMode: rolesReplace,
+		})
+	}
+	agents, err := membersMonitoring(e.db.Querier, params)
+	if err != nil {
+		return nil, false, err
+	}
+	leftOut := false
+	for _, agent := range agents {
+		user := restoredUser{name: agent.Username.Reveal(), password: agent.Password.Reveal(), roles: monitoringUserRoles, rolesMode: rolesAdd}
+		known := slices.ContainsFunc(users, func(other restoredUser) bool { return other.name == user.name })
+		if known || "admin."+user.name == pbmUserKey {
+			continue
+		}
+		options := agent.MongoDBOptions
+		if (options.AuthenticationMechanism != "" && !strings.HasPrefix(options.AuthenticationMechanism, "SCRAM-")) ||
+			(options.AuthenticationDatabase != "" && options.AuthenticationDatabase != "admin") || !storableUser(user) {
+			leftOut = true
+			continue
+		}
+		users = append(users, user)
+	}
+	return users, leftOut, nil
+}
+
+// storableUser reports whether MongoDB takes the name and the password.
+func storableUser(user restoredUser) bool {
+	control := func(r rune) bool { return r < ' ' || r == 0x7f }
+	return user.name != "" && user.password != "" && len(user.password) <= restoreMaxPassword &&
+		!strings.ContainsFunc(user.name, control) && !strings.ContainsFunc(user.password, control)
+}
+
+// monitoringOff turns the members' monitoring agents that log in to MongoDB off, keeps which ones on the restore, and returns the
+// pmm-agents to tell.
+func monitoringOff(tx *reform.TX, params pbmParams, restore *models.OmRestore) ([]string, error) {
+	off, err := agentsOff(restore)
+	if err != nil {
+		return nil, err
+	}
+	agents, err := membersMonitoring(tx.Querier, params)
+	if err != nil {
+		return nil, err
+	}
+	var tell []string
+	for _, agent := range agents {
+		if agent.Disabled && !slices.Contains(off, agent.AgentID) {
+			continue
+		}
+		// An agent that is off already may not have been told, as PMM may have stopped in between.
+		tell = appendPmmAgent(tell, agent)
+		if agent.Disabled {
+			continue
+		}
+		agent.Disabled = true
+		err = models.UpdateAgent(tx.Querier, agent)
+		if err != nil {
+			return nil, fmt.Errorf("failed to turn a monitoring agent off: %w", err)
+		}
+		off = append(off, agent.AgentID)
+	}
+	restore.AgentsOff = encodeJSON(off)
+	return tell, nil
+}
+
+// monitoringOn turns on the agents a restore turned off, and returns the pmm-agents to tell.
+func monitoringOn(tx *reform.TX, restore *models.OmRestore) ([]string, error) {
+	off, err := agentsOff(restore)
+	if err != nil {
+		return nil, err
+	}
+	var tell []string
+	for _, id := range off {
+		agent, err := models.FindAgentByIDForUpdate(tx.Querier, id)
+		if status.Code(err) == codes.NotFound {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to read a monitoring agent: %w", err)
+		}
+		agent.Disabled = false
+		err = models.UpdateAgent(tx.Querier, agent)
+		if err != nil {
+			return nil, fmt.Errorf("failed to turn a monitoring agent on: %w", err)
+		}
+		tell = appendPmmAgent(tell, agent)
+	}
+	restore.AgentsOff = nil
+	return tell, nil
+}
+
+// agentsOff returns the ids of the agents a restore turned off.
+func agentsOff(restore *models.OmRestore) ([]string, error) {
+	if restore.AgentsOff == nil {
+		return nil, nil
+	}
+	var off []string
+	err := json.Unmarshal(restore.AgentsOff, &off)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode the agents restore %s turned off: %w", restore.OperationID, err)
+	}
+	return off, nil
+}
+
+// appendPmmAgent adds the pmm-agent of an agent to a list once.
+func appendPmmAgent(ids []string, agent *models.Agent) []string {
+	if agent.PMMAgentID == nil || slices.Contains(ids, *agent.PMMAgentID) {
+		return ids
+	}
+	return append(ids, *agent.PMMAgentID)
+}
+
+// tellAgents asks pmm-agents to take over the state PMM keeps of their agents.
+func tellAgents(ctx context.Context, updater agentStateUpdater, ids []string) {
+	if updater == nil {
+		return
+	}
+	for _, id := range ids {
+		updater.RequestStateUpdate(ctx, id)
+	}
+}
+
+// WithStateUpdater attaches what tells a pmm-agent to turn its monitoring agents on after a restore.
+func (s *ScanScheduler) WithStateUpdater(updater agentStateUpdater) *ScanScheduler {
+	s.stateUpdater = updater
+	return s
+}
+
+// reconcileRestores turns monitoring on that a restore left off however it ended, and lifts a write block whose restore changed
+// nothing.
+func (s *ScanScheduler) reconcileRestores(ctx context.Context) {
+	rows, err := s.db.SelectAllFrom(models.OmRestoreTable, "WHERE (agents_off IS NOT NULL OR EXISTS (SELECT 1 FROM om_write_blocks b "+
+		"WHERE b.operation_id = om_restores.operation_id)) AND EXISTS (SELECT 1 FROM om_operations o "+
+		"WHERE o.id = om_restores.operation_id AND o.status IN ('failed', 'succeeded', 'cancelled', 'abandoned')) ORDER BY operation_id")
+	if err != nil {
+		s.l.WithError(err).Warn("failed to list the restores to clean up after")
+		return
+	}
+	for _, row := range rows {
+		restore := row.(*models.OmRestore) //nolint:forcetypeassert
+		err = s.reconcileRestore(ctx, restore.OperationID, restore.ClusterID)
+		if err != nil {
+			s.l.WithField("operation_id", restore.OperationID).WithError(err).Warn("failed to clean up after a restore")
+		}
+	}
+}
+
+// reconcileRestore cleans up after one restore, unless it was resumed meanwhile.
+func (s *ScanScheduler) reconcileRestore(ctx context.Context, operationID, clusterID string) error {
+	var tell []string
+	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// A resume holds this lock too.
+		err := lockBackupRecords(tx, clusterID)
+		if err != nil {
+			return err
+		}
+		op, _, err := getOperation(tx.Querier, operationID)
+		if err != nil {
+			return err
+		}
+		if op.Status == models.OmOperationRunning {
+			return nil
+		}
+		restore, err := findRestore(tx.Querier, operationID)
+		if err != nil {
+			return err
+		}
+		if restore.AgentsOff != nil {
+			tell, err = monitoringOn(tx, restore)
+			if err != nil {
+				return err
+			}
+			err = tx.Update(restore)
+			if err != nil {
+				return fmt.Errorf("failed to record that monitoring is on: %w", err)
+			}
+		}
+		if restore.State != models.OmRestorePlanned && restore.State != models.OmRestoreNotStarted {
+			return nil
+		}
+		partly, err := clusterAttentionSince(tx.Querier, clusterID, AttentionRestoreIncomplete)
+		if err != nil || partly != nil {
+			return err
+		}
+		return liftWriteBlock(tx, op)
+	})
+	if err != nil {
+		return err
+	}
+	tellAgents(ctx, s.stateUpdater, tell)
+	return nil
+}
+
+// liftWriteBlock opens a lift, which nobody has to confirm, of the write block of a restore that ended, unless PMM has none,
+// other work is open on the cluster or a lift failed a short while ago.
+func liftWriteBlock(tx *reform.TX, restore *models.OmOperation) error {
+	params := pbmParamsOf(restore)
+	block, err := findWriteBlock(tx.Querier, params.ClusterID)
+	if err != nil || block == nil || block.OperationID != restore.ID {
+		return err
+	}
+	var held bool
+	err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations WHERE cluster_id = $1 AND id <> $2 AND "+
+		"((kind = $3 AND finished_at > now() - make_interval(secs => $4)) OR (kind = ANY($5) "+
+		"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned'))))", params.ClusterID, restore.ID, allowWritesKind,
+		allowWritesRetryAfter.Seconds(), pq.Array(pbmKinds)).Scan(&held)
+	if err != nil {
+		return fmt.Errorf("failed to look for other work on cluster %s: %w", params.ClusterID, err)
+	}
+	if held {
+		return nil
+	}
+	_, err = recordPbmOperation(tx, allowWritesKind, models.OmTriggerPolicy, params, pbmDeadline)
+	return err
+}

@@ -52,6 +52,8 @@ type ScanScheduler struct {
 	reader   factObservationReader
 	metrics  metricsFactReader
 
+	stateUpdater agentStateUpdater
+
 	// pbmReserved throttles cluster backup reads per cluster, so a failed read is retried no sooner
 	// than the next pbmReadInterval; guarded by pbmReservedMu.
 	pbmReserved   map[string]time.Time
@@ -137,6 +139,7 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 	s.reconcileMemberArbiters(ctx)
 	s.reconcileBackups(ctx, clusterIDs)
 	s.reconcileWriteBlocks(ctx)
+	s.reconcileRestores(ctx)
 }
 
 // pbmReaderFor picks a member to read a cluster's backup state through, or "" when no read is due or no

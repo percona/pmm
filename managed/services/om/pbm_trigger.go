@@ -203,7 +203,7 @@ func (s *Service) triggerPbm(
 		if err != nil {
 			return err
 		}
-		operationID, err = recordPbmOperation(tx, kind, params, pbmDeadline)
+		operationID, err = recordPbmOperation(tx, kind, models.OmTriggerUser, params, pbmDeadline)
 		return err
 	})
 	if err != nil {
@@ -213,7 +213,9 @@ func (s *Service) triggerPbm(
 }
 
 // recordPbmOperation records a checking operation with the sealed plan, on a scan requested as it begins.
-func recordPbmOperation(tx *reform.TX, kind string, params pbmParams, deadline time.Duration) (string, error) {
+func recordPbmOperation(
+	tx *reform.TX, kind string, trigger models.OmOperationTrigger, params pbmParams, deadline time.Duration,
+) (string, error) {
 	encoded, err := json.Marshal(params)
 	if err != nil {
 		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
@@ -229,7 +231,7 @@ func recordPbmOperation(tx *reform.TX, kind string, params pbmParams, deadline t
 		DeadlineAt:        deadlineFromNow(deadline),
 		Version:           1,
 		ParamsRevision:    1,
-		Trigger:           models.OmTriggerUser,
+		Trigger:           trigger,
 		Principal:         []byte(`{"actor":"operator"}`),
 		Params:            encoded,
 		ErrorFields:       []byte("{}"),

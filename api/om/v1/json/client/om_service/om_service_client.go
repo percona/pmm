@@ -101,6 +101,8 @@ type ClientService interface {
 
 	GetProject(params *GetProjectParams, opts ...ClientOption) (*GetProjectOK, error)
 
+	GetRestore(params *GetRestoreParams, opts ...ClientOption) (*GetRestoreOK, error)
+
 	GetRestoreCheck(params *GetRestoreCheckParams, opts ...ClientOption) (*GetRestoreCheckOK, error)
 
 	GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error)
@@ -138,6 +140,8 @@ type ClientService interface {
 	RevealImportCommand(params *RevealImportCommandParams, opts ...ClientOption) (*RevealImportCommandOK, error)
 
 	RunBackup(params *RunBackupParams, opts ...ClientOption) (*RunBackupOK, error)
+
+	RunRestore(params *RunRestoreParams, opts ...ClientOption) (*RunRestoreOK, error)
 
 	TriggerElevationFix(params *TriggerElevationFixParams, opts ...ClientOption) (*TriggerElevationFixOK, error)
 
@@ -1267,6 +1271,50 @@ func (a *Client) GetProject(params *GetProjectParams, opts ...ClientOption) (*Ge
 }
 
 /*
+GetRestore gets a restore
+
+Returns, to admins only, what a restore drops, how it stands and how the cluster differs from the backup after it.
+*/
+func (a *Client) GetRestore(params *GetRestoreParams, opts ...ClientOption) (*GetRestoreOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetRestoreParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetRestore",
+		Method:             "GET",
+		PathPattern:        "/v1/om/restores/{operation_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetRestoreReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetRestoreOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetRestoreDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 GetRestoreCheck gets a restore check
 
 Returns, to admins only, what blocks a restore of the backup and how the cluster differs from the backup.
@@ -2098,6 +2146,50 @@ func (a *Client) RunBackup(params *RunBackupParams, opts ...ClientOption) (*RunB
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*RunBackupDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+RunRestore restores a backup
+
+Records an operation that, once confirmed, drops the cluster's databases and restores the backup.
+*/
+func (a *Client) RunRestore(params *RunRestoreParams, opts ...ClientOption) (*RunRestoreOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewRunRestoreParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "RunRestore",
+		Method:             "POST",
+		PathPattern:        "/v1/om/backups/{backup_id}:restore",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &RunRestoreReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*RunRestoreOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*RunRestoreDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

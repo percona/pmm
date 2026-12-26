@@ -54,10 +54,14 @@ func clearOperationFailed(q *reform.Querier, clusterID string) error {
 func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation, seenVersion int32, kind OperationKind) (bool, error) {
 	resumed := false
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := kind.beforeResolve(tx, op, ResolveResume)
+		if err != nil {
+			return err
+		}
 		// A failure before the start gate holds no locks, so resume it back to checking to re-acquire
 		// them through the gate; a running failure already holds its locks and resumes in place.
 		var held int
-		err := tx.QueryRow("SELECT count(*) FROM om_locks WHERE operation_id = $1", op.ID).Scan(&held)
+		err = tx.QueryRow("SELECT count(*) FROM om_locks WHERE operation_id = $1", op.ID).Scan(&held)
 		if err != nil {
 			return err
 		}
@@ -113,6 +117,10 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 func abandonOperation(ctx context.Context, db *reform.DB, op *models.OmOperation, seenVersion int32, kind OperationKind) (bool, error) {
 	abandoned := false
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := kind.beforeResolve(tx, op, ResolveAbandon)
+		if err != nil {
+			return err
+		}
 		moved, err := advanceStatus(tx.Querier, op.ID, models.OmOperationFailed, models.OmOperationAbandoned, seenVersion)
 		if err != nil {
 			return err

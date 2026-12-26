@@ -587,7 +587,7 @@ func TestRestorePreflightStep(t *testing.T) {
 			run.readNow(t, key)
 		}
 		require.Equal(t, StepResultFailed, kind)
-		assert.Equal(t, "PBM's answer could not be read; check pbm-agent on the members, then run the check again",
+		assert.Equal(t, "PBM's answer could not be read; check pbm-agent on the members, then try again",
 			run.failure(t, restorePreflightStep, ref))
 	})
 }
@@ -769,14 +769,14 @@ func TestRestoreInventoryStep(t *testing.T) {
 		run.ends("sub-1", hostStepObserveFailed, "inventory_timed_out", nil)
 		kind, ref := run.tick(t, restoreInventoryStep, key)
 		require.Equal(t, StepResultFailed, kind, "another read as long as this one may not end before the deadline")
-		assert.Equal(t, "reading what the primary has took too long, as on one under load; run the check again later",
+		assert.Equal(t, "reading what the primary has took too long, as on one under load; try again later",
 			run.failure(t, restoreInventoryStep, ref))
 	})
 
 	t.Run("a cluster that cannot be read is not", func(t *testing.T) {
 		run, kind, ref := fails(t, "inventory_unreadable")
 		require.Equal(t, StepResultFailed, kind)
-		assert.Equal(t, "PMM could not reach the primary, log in to it or read all of it; check that the primary answers, then run the check again",
+		assert.Equal(t, "PMM could not reach the primary, log in to it or read all of it; check that the primary answers, then try again",
 			run.failure(t, restoreInventoryStep, ref))
 	})
 }
@@ -1507,7 +1507,7 @@ func TestRestoreCheckDriven(t *testing.T) {
 		}, fakeCheckProvider{})
 		ended := drive(models.OmOperationAbandoned)
 		assert.Equal(t, "inventory_unreadable", ended.GetFailureReason())
-		assert.Equal(t, "PMM could not reach the primary, log in to it or read all of it; check that the primary answers, then run the check again",
+		assert.Equal(t, "PMM could not reach the primary, log in to it or read all of it; check that the primary answers, then try again",
 			ended.GetErrorDetail())
 		endedFree(t, run)
 		assert.True(t, operationFailedResolved(t, run.db, run.clusterID))

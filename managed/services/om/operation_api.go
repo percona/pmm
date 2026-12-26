@@ -117,7 +117,7 @@ func (s *Service) CancelOperation(ctx context.Context, req *omv1.CancelOperation
 	}
 	moved, err := cancelOperation(ctx, s.db, op, req.GetVersion(), operationPrincipal, kind)
 	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+		return nil, enactError(err)
 	}
 	if !moved {
 		return nil, operationNotMoved(op.Status)
@@ -144,7 +144,7 @@ func (s *Service) ResumeOperation(ctx context.Context, req *omv1.ResumeOperation
 	}
 	moved, err := resumeOperation(ctx, s.db, op, req.GetVersion(), kind)
 	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+		return nil, enactError(err)
 	}
 	if !moved {
 		return nil, operationNotMoved(op.Status)
@@ -167,9 +167,12 @@ func (s *Service) AbandonOperation(ctx context.Context, req *omv1.AbandonOperati
 		return nil, err
 	}
 	kind, _ := s.operationRegistry.Kind(op.Kind)
+	if op.Kind == restoreRunKind && (req.AllowWrites == nil || *req.AllowWrites) {
+		kind.OnTerminal = liftWriteBlock
+	}
 	moved, err := abandonOperation(ctx, s.db, op, req.GetVersion(), kind)
 	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+		return nil, enactError(err)
 	}
 	if !moved {
 		return nil, operationNotMoved(op.Status)

@@ -64,6 +64,19 @@ func (p AttentionPolicy) Exempt(reason string) bool {
 	return p.ExemptAll || p.ExemptReasons[reason]
 }
 
+// ResolveAction is what a person does to an operation that waits for one.
+type ResolveAction string
+
+// What a person can do.
+const (
+	ResolveResume  ResolveAction = "resume"
+	ResolveAbandon ResolveAction = "abandon"
+	ResolveCancel  ResolveAction = "cancel"
+)
+
+// ResolveHook runs in the transaction of a person's action before it moves the operation; a gRPC status error refuses it.
+type ResolveHook func(tx *reform.TX, op *models.OmOperation, action ResolveAction) error
+
 // OperationKind is a feature kind's declaration: the knobs the driver reads instead of carrying
 // kind-specific code. Later epics register kinds; this ticket ships only a test kind.
 type OperationKind struct {
@@ -91,9 +104,11 @@ type OperationKind struct {
 	OnVerifyPending OperationHook
 	OnEnterRunning  OperationHook
 	ReopenOnResume  ReopenHook
-	OnSucceeded     OperationHook
-	OnTerminal      OperationHook
-	AfterSucceeded  OperationAftermath
+	// BeforeResolve runs before a person's resume, abandon or cancel moves the operation, and may refuse it.
+	BeforeResolve  ResolveHook
+	OnSucceeded    OperationHook
+	OnTerminal     OperationHook
+	AfterSucceeded OperationAftermath
 }
 
 // Confirms reports whether an operation of this kind confirms before running for a trigger.
@@ -102,6 +117,14 @@ func (k OperationKind) Confirms(trigger models.OmOperationTrigger) bool {
 		return false
 	}
 	return k.ConfirmsFor(trigger)
+}
+
+// beforeResolve runs the kind's hook of a person's action, if it has one.
+func (k OperationKind) beforeResolve(tx *reform.TX, op *models.OmOperation, action ResolveAction) error {
+	if k.BeforeResolve == nil {
+		return nil
+	}
+	return k.BeforeResolve(tx, op, action)
 }
 
 // approvalExpiredBy is who an operation cancelled for waiting past its kind's approval window is cancelled by.

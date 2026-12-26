@@ -196,6 +196,9 @@ type AbandonOperationBody struct {
 	// The server-validated confirm phrase, for a kind that seals one on the operation; a
 	// kind that seals none ignores it.
 	ConfirmPhrase *string `json:"confirm_phrase,omitempty"`
+
+	// Whether to lift the write block of an abandoned restore, true when unset; other kinds ignore it.
+	AllowWrites *bool `json:"allow_writes,omitempty"`
 }
 
 // Validate validates this abandon operation body
