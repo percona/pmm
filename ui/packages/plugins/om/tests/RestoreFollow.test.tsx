@@ -618,22 +618,22 @@ describe('an abandon', () => {
     expect(button('Allow writes')).toBeNull();
   });
 
-  it('offers to allow writes after a lift that failed', async () => {
-    await abandonWith(
-      { allow_writes_operation_id: 'lift' },
-      'WRITE_BLOCK_STATE_ON'
-    );
-    server.operations = [
-      server.operations[0],
-      { ...server.operations[1], status: 'abandoned', error_detail: 'why' },
-    ];
-    expect(
-      await screen.findByText(/could not allow writes again/, undefined, {
-        timeout: 5000,
-      })
-    ).toHaveTextContent('why');
-    expect(button('Allow writes')).toBeEnabled();
-  });
+  it.each(['WRITE_BLOCK_STATE_ON', 'WRITE_BLOCK_STATE_UNKNOWN'] as const)(
+    'offers to allow writes after a lift that failed, %s',
+    async (block) => {
+      await abandonWith({ allow_writes_operation_id: 'lift' }, block);
+      server.operations = [
+        server.operations[0],
+        { ...server.operations[1], status: 'abandoned', error_detail: 'why' },
+      ];
+      expect(
+        await screen.findByText(/could not allow writes again/, undefined, {
+          timeout: 5000,
+        })
+      ).toHaveTextContent('why');
+      expect(button('Allow writes')).toBeEnabled();
+    }
+  );
 
   it('forgets a lift that failed once a later one allowed writes', async () => {
     await abandonWith(
