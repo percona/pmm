@@ -133,7 +133,30 @@ func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action Resol
 	if err != nil || action != ResolveResume {
 		return err
 	}
-	return refuseEndedRestore(tx.Querier, op)
+	err = refuseEndedRestore(tx.Querier, op)
+	if err != nil {
+		return err
+	}
+	return recordResumed(tx, op.ID)
+}
+
+// recordResumed records that a person resumed a restore, after which it is not sent any more.
+func recordResumed(tx *reform.TX, operationID string) error {
+	restore, err := findRestore(tx.Querier, operationID)
+	if err != nil {
+		return err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return err
+	}
+	progress.Resumed = true
+	restore.Progress = encodeJSON(progress)
+	err = tx.Update(restore)
+	if err != nil {
+		return fmt.Errorf("failed to record that restore %s was resumed: %w", operationID, err)
+	}
+	return nil
 }
 
 // refuseEndedRestore refuses to resume a restore that would have to be sent, as that needs a new check and confirmation: PMM may
@@ -489,6 +512,8 @@ type restoreProgress struct {
 	Send    int        `json:"send,omitempty"`
 	SentAt  *time.Time `json:"sent_at,omitempty"`
 	Submits int        `json:"submits,omitempty"`
+	// Resumed says that a person resumed the restore, after which PMM only looks for what was sent.
+	Resumed bool `json:"resumed,omitempty"`
 	// SentSettled are the settled commands of the current send, as a repeat under its key must say the same.
 	SentSettled []string `json:"sent_settled,omitempty"`
 	Retries     int      `json:"retries,omitempty"`

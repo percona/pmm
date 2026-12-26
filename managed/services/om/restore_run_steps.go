@@ -712,12 +712,12 @@ func (r *restoreRun) noteForeign(member int, agent *agentProcess) {
 		"belongs to this cluster, stop it, as it can take a restore", r.params.Members[member].Host))
 }
 
-// startSend sends the restore under one key, after it committed that it may have been sent.
+// startSend sends the restore under one key, after it committed that it may have been sent, and not any more after a resume.
 func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 	if r.ref.SubmissionID != "" {
 		return r.startAnswer(ctx)
 	}
-	if r.p.Submits > 0 && since(r.p.SentAt) > restoreResendFor {
+	if r.p.Submits > 0 && (r.p.Resumed || since(r.p.SentAt) > restoreResendFor) {
 		r.enter(phaseLookup)
 		return StepResultTimedOut, nil
 	}
@@ -817,11 +817,11 @@ func (r *restoreRun) startAnswer(ctx context.Context) (StepResultKind, error) {
 	return StepResultTimedOut, nil
 }
 
-// notSent goes back to before the send, and starts over when only the primary or the time was wrong.
+// notSent goes back to before the send, and starts over when only the primary or the time was wrong and nobody resumed it.
 func (r *restoreRun) notSent(reason string) (StepResultKind, error) {
 	r.row.State, r.p.SentAt, r.p.Submits = models.OmRestorePlanned, nil, 0
 	r.p.Send++
-	if reason == restoreReasonNotPrimary || reason == restoreReasonTooLate {
+	if !r.p.Resumed && (reason == restoreReasonNotPrimary || reason == restoreReasonTooLate) {
 		return r.readAgain(reason)
 	}
 	return r.fail(reason)

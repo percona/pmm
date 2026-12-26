@@ -731,7 +731,8 @@ is gone from PBM. A command without a record that is not among them is settled o
 Otherwise the restore ends with `restore_waiting`.
 
 **After a failure** the operation keeps its locks and the write block. A resume looks for one that may have been sent,
-watches one that may still run, and repeats only what comes after one that is done; it never sends a restore again. One that is
+watches one that may still run, and repeats only what comes after one that is done; it never sends a restore again, also when the failure came
+while the start was on its way. One that is
 `failed` or `lost` cannot be resumed, and neither can one that surely never started (`planned`, `not_started`): PMM lifts its block
 by itself, so applications may have written since, and only a new check and a new confirmation show what a restore would drop now. A
 running restore goes on after a restart of pmm-managed whatever its state. It cannot be cancelled once it began. `AbandonOperation` ends it. With `allow_writes` true it

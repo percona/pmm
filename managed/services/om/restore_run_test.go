@@ -937,9 +937,6 @@ func TestRestoreRunLostStart(t *testing.T) {
 		_, err := r.db.Exec("UPDATE om_operations SET deadline_at = now() - interval '1 minute' WHERE id = $1", r.op.ID)
 		require.NoError(t, err)
 		r.drive(t, models.OmOperationFailed)
-		_, err = r.db.Exec("UPDATE om_operation_steps SET status = 'failed', finished_at = now() WHERE operation_id = $1 AND step = $2 "+
-			"AND status <> 'succeeded'", r.op.ID, restoreStartStep)
-		require.NoError(t, err)
 		sent := r.sim.count(pbmHostStepRestoreStart)
 		require.NoError(t, r.resume(t))
 		r.driveTo(t, restoreStartStep, phaseLookup)
@@ -947,6 +944,29 @@ func TestRestoreRunLostStart(t *testing.T) {
 		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
 		assert.Equal(t, sent, r.sim.count(pbmHostStepRestoreStart))
 	})
+
+	for _, reason := range []string{restoreReasonNotPrimary, restoreReasonTooLate} {
+		t.Run("a resume does not send anew a start that ended with "+reason, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+				return simEnds(hostStepObserveInFlight, "", nil)
+			}
+			r.driveTo(t, restoreStartStep, phaseSend)
+			for r.progress(t).Ref.SubmissionID == "" {
+				r.runner.Tick(t.Context())
+			}
+			_, err := r.db.Exec("UPDATE om_operations SET deadline_at = now() - interval '1 minute' WHERE id = $1", r.op.ID)
+			require.NoError(t, err)
+			r.drive(t, models.OmOperationFailed)
+			r.sim.outcomes[r.progress(t).Ref.SubmissionID] = simEnds(hostStepObserveFailed, reason, nil)
+			delete(r.sim.answer, pbmHostStepRestoreStart)
+			require.NoError(t, r.resume(t))
+			failed := r.failsLate(t)
+			assert.Equal(t, reason, failed.GetFailureReason())
+			assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
+			assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+		})
+	}
 
 	t.Run("a refusal after a lost answer does not count, as another run may have sent it", func(t *testing.T) {
 		r := newRestoreRun(t)
