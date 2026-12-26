@@ -349,7 +349,7 @@ export async function updateServiceOk(containerName: string, serviceType: Update
  * A status report pmm-agent sends while the agent restarts can revert a change PMM Server has just stored (PMM-15835);
  * re-applying a change that did stick prints "No settings changed." and restarts nothing. The check has to pass twice, a few
  * seconds apart, so a revert that lands just after the first check is caught too.
- * skip-until: 2026-12-26 -- drop the re-apply once PMM-15835 is fixed.
+ * skip-until: 2027-01-26 -- drop the re-apply once PMM-15835 is fixed.
  *
  * @param   containerName   docker container running pmm-agent
  * @param   serviceType     type of the Service to update
@@ -382,7 +382,7 @@ export async function updateServiceUntilPersisted(
  * Wait until both PMM Server and pmm-agent report the agents Running, restarting pmm-agent once when PMM Server keeps a stale
  * status for agents pmm-agent already runs. A status report lost to a concurrent change is never resent (PMM-15835, PMM-15962),
  * and pmm-agent reports every agent again when it reconnects.
- * skip-until: 2026-12-26 -- use expectAgentsRunning again once PMM-15835 and PMM-15962 are fixed.
+ * skip-until: 2027-01-26 -- use expectAgentsRunning again once PMM-15835 and PMM-15962 are fixed.
  *
  * @param   containerName   docker container running pmm-agent under systemd
  * @param   agentIds        IDs of the agents to check
