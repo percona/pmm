@@ -2093,6 +2093,10 @@ END $$`,
 		// Operations for MongoDB: the operation that replaced an abandoned one.
 		`ALTER TABLE om_operations ADD COLUMN superseded_by UUID REFERENCES om_operations (id)`,
 	},
+	{
+		// Operations for MongoDB: the namespaces that were renamed or dropped while a backup ran.
+		`ALTER TABLE om_backup_manifests ADD COLUMN namespaces_at_risk JSONB, ADD COLUMN restore_may_stop JSONB`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

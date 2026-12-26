@@ -11080,6 +11080,223 @@ var _ interface {
 	ErrorName() string
 } = GetRestoreResponseValidationError{}
 
+// Validate checks the field values on GetBackupRisksRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBackupRisksRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBackupRisksRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetBackupRisksRequestMultiError, or nil if none found.
+func (m *GetBackupRisksRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBackupRisksRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetBackupId()) < 1 {
+		err := GetBackupRisksRequestValidationError{
+			field:  "BackupId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetBackupRisksRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBackupRisksRequestMultiError is an error wrapping multiple validation
+// errors returned by GetBackupRisksRequest.ValidateAll() if the designated
+// constraints aren't met.
+type GetBackupRisksRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBackupRisksRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBackupRisksRequestMultiError) AllErrors() []error { return m }
+
+// GetBackupRisksRequestValidationError is the validation error returned by
+// GetBackupRisksRequest.Validate if the designated constraints aren't met.
+type GetBackupRisksRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBackupRisksRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBackupRisksRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBackupRisksRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBackupRisksRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBackupRisksRequestValidationError) ErrorName() string {
+	return "GetBackupRisksRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBackupRisksRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBackupRisksRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBackupRisksRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBackupRisksRequestValidationError{}
+
+// Validate checks the field values on GetBackupRisksResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBackupRisksResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBackupRisksResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetBackupRisksResponseMultiError, or nil if none found.
+func (m *GetBackupRisksResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBackupRisksResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Known
+
+	if len(errors) > 0 {
+		return GetBackupRisksResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBackupRisksResponseMultiError is an error wrapping multiple validation
+// errors returned by GetBackupRisksResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetBackupRisksResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBackupRisksResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBackupRisksResponseMultiError) AllErrors() []error { return m }
+
+// GetBackupRisksResponseValidationError is the validation error returned by
+// GetBackupRisksResponse.Validate if the designated constraints aren't met.
+type GetBackupRisksResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBackupRisksResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBackupRisksResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBackupRisksResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBackupRisksResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBackupRisksResponseValidationError) ErrorName() string {
+	return "GetBackupRisksResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBackupRisksResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBackupRisksResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBackupRisksResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBackupRisksResponseValidationError{}
+
 // Validate checks the field values on GetRestoreCheckRequest with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.

@@ -1505,6 +1505,14 @@ func (r *restoreRun) verify(ctx context.Context) (StepResultKind, error) {
 			"compare documents")
 	}
 	r.p.warn(restoreWarningAccounts, "only the names of users and roles were compared, not passwords or rights")
+	risks, err := findBackupRisks(r.db.Querier, r.params.Check.BackupID)
+	if err != nil {
+		return "", err
+	}
+	if risks != nil && risks.AtRisk != nil && len(*risks.AtRisk) > 0 {
+		r.p.warn(restoreWarningUnconfirmed, fmt.Sprintf("the data of %s could not be confirmed, as collections were renamed while the "+
+			"backup ran; check that it is complete", pbmNamedHosts(*risks.AtRisk)))
+	}
 	unexplained := comparison.unexplained()
 	switch {
 	case unexplained.differs():
@@ -1525,14 +1533,17 @@ const restoreWarningForeignAgents = "foreign_pbm_agents"
 
 // Warnings that come of the comparison after a restore.
 const (
-	restoreWarningClients    = "clients_during_restore"
-	restoreWarningAccounts   = "accounts_not_compared"
-	restoreWarningUncertain  = "comparison_uncertain"
-	restoreWarningIncomplete = "comparison_incomplete"
+	restoreWarningClients     = "clients_during_restore"
+	restoreWarningAccounts    = "accounts_not_compared"
+	restoreWarningUncertain   = "comparison_uncertain"
+	restoreWarningIncomplete  = "comparison_incomplete"
+	restoreWarningUnconfirmed = "data_not_confirmed"
 )
 
 // restoreVerifyWarnings are the warnings a repeated comparison replaces.
-var restoreVerifyWarnings = []string{restoreWarningClients, restoreWarningAccounts, restoreWarningUncertain, restoreWarningIncomplete}
+var restoreVerifyWarnings = []string{
+	restoreWarningClients, restoreWarningAccounts, restoreWarningUncertain, restoreWarningIncomplete, restoreWarningUnconfirmed,
+}
 
 // leaveOutOwn takes the users and roles that PMM itself keeps there out of both sides.
 func (r *restoreRun) leaveOutOwn(contents *backupContents, inventory *clusterInventory) error {

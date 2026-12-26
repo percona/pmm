@@ -235,7 +235,7 @@ func (s *Service) GetRestoreCheck(ctx context.Context, req *omv1.GetRestoreCheck
 // findRestorable locks the backup's cluster and returns both with the id of the open check of the backup, if any, and
 // refuses a cluster whose backup agent is not PMM's; a restore stays possible while backup is switched off.
 func findRestorable(tx *reform.TX, backupID string) (*models.OmCluster, *models.OmBackup, string, error) {
-	backup, err := findListedBackup(tx, backupID)
+	backup, err := findListedBackup(tx.Querier, backupID)
 	if err != nil {
 		return nil, nil, "", err
 	}
@@ -244,7 +244,7 @@ func findRestorable(tx *reform.TX, backupID string) (*models.OmCluster, *models.
 		return nil, nil, "", err
 	}
 	// Read again under the cluster's lock, which every writer of its records holds.
-	backup, err = findListedBackup(tx, backupID)
+	backup, err = findListedBackup(tx.Querier, backupID)
 	if err != nil {
 		return nil, nil, "", err
 	}

@@ -72,6 +72,7 @@ const (
 	OmService_RunBackup_FullMethodName                     = "/om.v1.OmService/RunBackup"
 	OmService_ListBackups_FullMethodName                   = "/om.v1.OmService/ListBackups"
 	OmService_DeleteBackup_FullMethodName                  = "/om.v1.OmService/DeleteBackup"
+	OmService_GetBackupRisks_FullMethodName                = "/om.v1.OmService/GetBackupRisks"
 	OmService_CheckRestore_FullMethodName                  = "/om.v1.OmService/CheckRestore"
 	OmService_GetRestoreCheck_FullMethodName               = "/om.v1.OmService/GetRestoreCheck"
 	OmService_RunRestore_FullMethodName                    = "/om.v1.OmService/RunRestore"
@@ -228,6 +229,8 @@ type OmServiceClient interface {
 	ListBackups(ctx context.Context, in *ListBackupsRequest, opts ...grpc.CallOption) (*ListBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
 	DeleteBackup(ctx context.Context, in *DeleteBackupRequest, opts ...grpc.CallOption) (*DeleteBackupResponse, error)
+	// GetBackupRisks returns the collections that were renamed or dropped while a backup ran.
+	GetBackupRisks(ctx context.Context, in *GetBackupRisksRequest, opts ...grpc.CallOption) (*GetBackupRisksResponse, error)
 	// CheckRestore checks what a restore of a backup to its cluster would change, and changes nothing.
 	CheckRestore(ctx context.Context, in *CheckRestoreRequest, opts ...grpc.CallOption) (*CheckRestoreResponse, error)
 	// GetRestoreCheck returns the report of a restore check.
@@ -770,6 +773,16 @@ func (c *omServiceClient) DeleteBackup(ctx context.Context, in *DeleteBackupRequ
 	return out, nil
 }
 
+func (c *omServiceClient) GetBackupRisks(ctx context.Context, in *GetBackupRisksRequest, opts ...grpc.CallOption) (*GetBackupRisksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBackupRisksResponse)
+	err := c.cc.Invoke(ctx, OmService_GetBackupRisks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) CheckRestore(ctx context.Context, in *CheckRestoreRequest, opts ...grpc.CallOption) (*CheckRestoreResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CheckRestoreResponse)
@@ -978,6 +991,8 @@ type OmServiceServer interface {
 	ListBackups(context.Context, *ListBackupsRequest) (*ListBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
 	DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error)
+	// GetBackupRisks returns the collections that were renamed or dropped while a backup ran.
+	GetBackupRisks(context.Context, *GetBackupRisksRequest) (*GetBackupRisksResponse, error)
 	// CheckRestore checks what a restore of a backup to its cluster would change, and changes nothing.
 	CheckRestore(context.Context, *CheckRestoreRequest) (*CheckRestoreResponse, error)
 	// GetRestoreCheck returns the report of a restore check.
@@ -1206,6 +1221,10 @@ func (UnimplementedOmServiceServer) ListBackups(context.Context, *ListBackupsReq
 
 func (UnimplementedOmServiceServer) DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteBackup not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetBackupRisks(context.Context, *GetBackupRisksRequest) (*GetBackupRisksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBackupRisks not implemented")
 }
 
 func (UnimplementedOmServiceServer) CheckRestore(context.Context, *CheckRestoreRequest) (*CheckRestoreResponse, error) {
@@ -2188,6 +2207,24 @@ func _OmService_DeleteBackup_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_GetBackupRisks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBackupRisksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetBackupRisks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetBackupRisks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetBackupRisks(ctx, req.(*GetBackupRisksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_CheckRestore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CheckRestoreRequest)
 	if err := dec(in); err != nil {
@@ -2510,6 +2547,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteBackup",
 			Handler:    _OmService_DeleteBackup_Handler,
+		},
+		{
+			MethodName: "GetBackupRisks",
+			Handler:    _OmService_GetBackupRisks_Handler,
 		},
 		{
 			MethodName: "CheckRestore",

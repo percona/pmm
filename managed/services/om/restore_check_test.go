@@ -838,7 +838,8 @@ func (r backupRun) recordTestManifest(t *testing.T, change func(*models.OmBackup
 		BackupID: backup.ID, NamespacesSource: models.OmBackupNamespacesArchive, Manifest: []byte(comparedNamespaces), NamespaceCount: 4,
 		Users: []byte(`["admin.pmm", "shop.app.rw"]`), Roles: []byte(`["shop.clerk"]`),
 		StructureChangesAfter: new(int32(0)), AccountChangesAfter: new(int32(0)),
-		ChangedDuring: []byte(`{"created":[],"removed":[],"unsettled":[]}`),
+		ChangedDuring:    []byte(`{"created":[],"removed":[],"unsettled":[]}`),
+		NamespacesAtRisk: []byte(`[]`), RestoreMayStop: []byte(`[]`),
 	}
 	if change != nil {
 		change(manifest)
@@ -1088,6 +1089,39 @@ func TestRestoreCompareStep(t *testing.T) {
 			assert.Equal(t, code, report.Comparison.NotCompared[0].Code)
 			assert.True(t, report.Comparison.NotCompared[0].Unknown)
 			assert.Equal(t, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_INCOMPLETE, report.Comparison.Result)
+		})
+	}
+
+	for name, tc := range map[string]struct {
+		change     func(*models.OmBackupManifest)
+		code, text string
+	}{
+		"collections renamed while the backup ran": {
+			change: func(manifest *models.OmBackupManifest) { manifest.NamespacesAtRisk = []byte(`["shop.a", "shop.b"]`) },
+			code:   "namespaces_at_risk",
+			text:   "collections were renamed while the backup ran, so it may lack data of shop.a, shop.b; prefer another backup, or take a new one",
+		},
+		"collections that can stop the restore": {
+			change: func(manifest *models.OmBackupManifest) { manifest.RestoreMayStop = []byte(`["shop.a"]`) },
+			code:   "restore_may_stop",
+			text: "collections were renamed or dropped while the backup ran (shop.a), so the restore can fail after the current data is deleted; " +
+				"choose another backup",
+		},
+		"renames that are not known": {
+			change: func(manifest *models.OmBackupManifest) { manifest.NamespacesAtRisk, manifest.RestoreMayStop = nil, nil },
+			code:   "renames_unknown",
+			text: "PMM could not tell whether collections were renamed or dropped while the backup ran; if they were, the backup may lack data " +
+				"of them, or the restore can fail after the current data is deleted",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := newRestoreCheck(t)
+			run.applyTestStorage(t)
+			run.recordTestManifest(t, tc.change)
+			report := compare(t, run, read(t))
+			assert.True(t, report.Restorable)
+			require.Equal(t, []string{tc.code}, codesOf(report))
+			assert.Equal(t, tc.text, report.Findings[0].Text)
 		})
 	}
 

@@ -478,6 +478,11 @@ func (e *pbmStepExecutor) restoredContents(params pbmParams, reading *restoreRea
 		reading.add(false, restoreFindingNoManifest, text+", so it cannot tell what a restore brings back")
 		return nil, nil //nolint:nilnil
 	}
+	risks, err := risksOf(manifest)
+	if err != nil {
+		return nil, err
+	}
+	reading.Findings = append(reading.Findings, risks.findings()...)
 	for _, code := range contents.ChangesAfter {
 		reading.add(false, code, restoreChangesAfterTexts[code])
 	}

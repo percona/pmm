@@ -331,6 +331,13 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		// the risks of a backup name collections
+		{name: "backup risks", url: "/v1/om/backupRisks/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		// a restore replaces a cluster's data, and its record names databases and clients
 		{name: "run restore", url: "/v1/om/backups/00000000-0000-0000-0000-000000000000:restore", method: "POST", body: `{"check_operation_id": "00000000-0000-0000-0000-000000000000"}`, userCase: []userCase{
 			{userType: "default", login: none, statusCode: 403},

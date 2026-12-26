@@ -40,6 +40,8 @@ func (v *omBackupManifestTableType) Columns() []string {
 		"structure_changes_after",
 		"account_changes_after",
 		"changed_during",
+		"namespaces_at_risk",
+		"restore_may_stop",
 	}
 }
 
@@ -76,6 +78,8 @@ var OmBackupManifestTable = &omBackupManifestTableType{
 			{Name: "StructureChangesAfter", Type: "*int32", Column: "structure_changes_after"},
 			{Name: "AccountChangesAfter", Type: "*int32", Column: "account_changes_after"},
 			{Name: "ChangedDuring", Type: "[]uint8", Column: "changed_during"},
+			{Name: "NamespacesAtRisk", Type: "[]uint8", Column: "namespaces_at_risk"},
+			{Name: "RestoreMayStop", Type: "[]uint8", Column: "restore_may_stop"},
 		},
 		PKFieldIndex: 0,
 	},
@@ -84,7 +88,7 @@ var OmBackupManifestTable = &omBackupManifestTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmBackupManifest) String() string {
-	res := make([]string, 12)
+	res := make([]string, 14)
 	res[0] = "BackupID: " + reform.Inspect(s.BackupID, true)
 	res[1] = "NamespacesSource: " + reform.Inspect(s.NamespacesSource, true)
 	res[2] = "Manifest: " + reform.Inspect(s.Manifest, true)
@@ -97,6 +101,8 @@ func (s OmBackupManifest) String() string {
 	res[9] = "StructureChangesAfter: " + reform.Inspect(s.StructureChangesAfter, true)
 	res[10] = "AccountChangesAfter: " + reform.Inspect(s.AccountChangesAfter, true)
 	res[11] = "ChangedDuring: " + reform.Inspect(s.ChangedDuring, true)
+	res[12] = "NamespacesAtRisk: " + reform.Inspect(s.NamespacesAtRisk, true)
+	res[13] = "RestoreMayStop: " + reform.Inspect(s.RestoreMayStop, true)
 	return strings.Join(res, ", ")
 }
 
@@ -116,6 +122,8 @@ func (s *OmBackupManifest) Values() []interface{} {
 		s.StructureChangesAfter,
 		s.AccountChangesAfter,
 		s.ChangedDuring,
+		s.NamespacesAtRisk,
+		s.RestoreMayStop,
 	}
 }
 
@@ -135,6 +143,8 @@ func (s *OmBackupManifest) Pointers() []interface{} {
 		&s.StructureChangesAfter,
 		&s.AccountChangesAfter,
 		&s.ChangedDuring,
+		&s.NamespacesAtRisk,
+		&s.RestoreMayStop,
 	}
 }
 

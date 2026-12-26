@@ -220,7 +220,7 @@ func (s *Service) DeleteBackup(ctx context.Context, req *omv1.DeleteBackupReques
 func refuseBackupDelete(
 	tx *reform.TX, reg *models.OmSettingsRegistry, backupID string,
 ) (*models.OmCluster, *models.OmBackup, error) {
-	backup, err := findListedBackup(tx, backupID)
+	backup, err := findListedBackup(tx.Querier, backupID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -229,7 +229,7 @@ func refuseBackupDelete(
 		return nil, nil, err
 	}
 	// Read again under the cluster's lock, which every writer of its records holds.
-	backup, err = findListedBackup(tx, backupID)
+	backup, err = findListedBackup(tx.Querier, backupID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -320,12 +320,12 @@ func pbmConfiguredAt(q *reform.Querier, clusterID string) (*time.Time, error) {
 }
 
 // findListedBackup returns a backup's record unless PMM deleted the backup.
-func findListedBackup(tx *reform.TX, backupID string) (*models.OmBackup, error) {
+func findListedBackup(q *reform.Querier, backupID string) (*models.OmBackup, error) {
 	notFound := status.Errorf(codes.NotFound, "backup %s was not found", backupID)
 	if !models.IsUUID(backupID) {
 		return nil, notFound
 	}
-	backup, err := models.FindOmBackupByID(tx.Querier, backupID)
+	backup, err := models.FindOmBackupByID(q, backupID)
 	if errors.Is(err, models.ErrNotFound) || (err == nil && backup.DeletedAt != nil) {
 		return nil, notFound
 	}

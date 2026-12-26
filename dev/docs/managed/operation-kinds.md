@@ -561,7 +561,7 @@ else is a finding with a code, a text and whether it blocks a restore:
 | | Codes |
 |-|-------|
 | Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `reading_incomplete` |
-| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `restores_nothing_newer` |
+| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `restores_nothing_newer` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
   does not. Another major version only warns, unless PMM does not know whether both sides are at the
@@ -614,6 +614,12 @@ the backup's files are then compared as they are, and `namespaces_during_unknown
 a part that is not known, so the result is never `MATCHES_COMPARED`. An extra namespace of the
 cluster may then be one that the backup brings back. Names read from the cluster after the backup
 need no lists.
+
+Of a collection that is renamed while a backup runs, the backup may lack data. The host step names such collections in
+`namespaces_at_risk`, and in `restore_may_stop` the renamed or dropped ones that can make a restore fail after the current data is
+deleted. The manifest keeps both, and null, as in older manifests, means not known. A later read that cannot tell keeps what an
+earlier one found. The check and the notices of `GetRestore` name them and refuse nothing; a manifest that does not know them
+gives `renames_unknown`. Viewers see only the backup's warning code; `GetBackupRisks` gives the names to admins.
 
 A restore keeps the collections of the `admin` database that the backup lacks (`namespaces_kept`),
 so they do not count for the result. An index key whose field order the host step cannot tell
@@ -708,7 +714,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   `ddl_unknown` explain options and indexes, and extra namespaces only together with `namespaces_during_unknown`, which explains
   nothing by itself. None of them explains a namespace that the backup holds and the cluster lacks: a restore brings back all of
   the backup, whatever changed later. `backup_not_read` explains everything, as the names are not the backup's then. When every
-  difference is explained, the restore succeeds with the warning `comparison_uncertain`, which counts them.
+  difference is explained, the restore succeeds with the warning `comparison_uncertain`, which counts them. When the manifest has
+  names in `namespaces_at_risk`, the warning `data_not_confirmed` names them, however well the names of the cluster match.
 - **`restore_guard_off`** turns monitoring on and lifts the block if it is PMM's.
 
 **Commands that wait.** PBM keeps the commands it was sent, and an agent takes one that is at most a minute older than its own
@@ -853,6 +860,7 @@ The warnings that come with a manifest:
 |---------|---------|
 | `ddl_during_backup` | a collection was dropped or renamed, or its options or indexes were changed, while the backup ran, so it may not restore as recorded |
 | `ddl_unknown` | the oplog was not read back to the backup's start, so such a change may be unseen |
+| `namespaces_at_risk` | collections were renamed while the backup ran, so it may lack data of them; PMM sets it from the manifest's list |
 | `namespaces_from_live_read` | the namespaces were read from the cluster, not from the backup |
 | `namespaces_truncated` | a member has too many namespaces to read, so some are not listed or have no type and indexes |
 | `manifest_truncated` | the namespaces were too many to record with their options and indexes |

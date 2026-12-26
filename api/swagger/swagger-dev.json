@@ -36206,6 +36206,88 @@
         }
       }
     },
+    "/v1/om/backupRisks/{backup_id}": {
+      "get": {
+        "description": "Returns, to admins only, the collections of which the backup may lack data and those that can stop its restore.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get a backup's risks",
+        "operationId": "GetBackupRisks",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The backup.",
+            "name": "backup_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetBackupRisksResponse names the collections that make a backup doubtful.",
+              "type": "object",
+              "properties": {
+                "known": {
+                  "description": "Whether PMM knows both lists; an empty list means none only when it does.",
+                  "type": "boolean",
+                  "x-order": 0
+                },
+                "namespaces_at_risk": {
+                  "description": "The collections of which the backup may lack data.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 1
+                },
+                "restore_may_stop": {
+                  "description": "The collections that can stop a restore after the current data is deleted.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/backups/{backup_id}": {
       "delete": {
         "description": "Records a checking operation that deletes the backup from the storage for good, or returns the open one.",

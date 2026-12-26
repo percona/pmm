@@ -52,6 +52,10 @@ type OmBackupManifest struct {
 	AccountChangesAfter   *int32 `reform:"account_changes_after"`
 	// ChangedDuring names the namespaces that came or went while the backup ran, null when that is not known.
 	ChangedDuring []byte `reform:"changed_during"`
+	// NamespacesAtRisk names the namespaces of which the backup may lack data, and RestoreMayStop those that can stop a restore
+	// halfway, null when that is not known.
+	NamespacesAtRisk []byte `reform:"namespaces_at_risk"`
+	RestoreMayStop   []byte `reform:"restore_may_stop"`
 }
 
 // BeforeInsert implements reform.BeforeInserter.

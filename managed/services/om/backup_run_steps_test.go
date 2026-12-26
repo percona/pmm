@@ -29,8 +29,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"gopkg.in/reform.v1"
 
+	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -1352,6 +1354,41 @@ func TestBackupManifestStep(t *testing.T) {
 			got := string(encodeChangedDuring(manifestOf(t, `{"kind":"backup_manifest",`+lists+`}`)))
 			assert.Equal(t, want, got)
 		}
+	})
+
+	t.Run("warns of namespaces at risk and keeps their names for admins", func(t *testing.T) {
+		run, _, backup := finished(t)
+		record := func(lists string, warnings []string) *omv1.GetBackupRisksResponse {
+			require.NoError(t, run.db.InTransaction(func(tx *reform.TX) error {
+				return recordBackupManifest(tx, run.clusterID, testBackupName, manifestOf(t, `{"kind":"backup_manifest","namespaces_source":"archive",`+
+					`"namespaces":[],"warnings":["namespaces_at_risk"]`+lists+`}`))
+			}))
+			record := run.record(t, testBackupName)
+			got, err := record.WarningCodes()
+			require.NoError(t, err)
+			assert.Equal(t, warnings, got)
+			listed, err := backupToProto(record)
+			require.NoError(t, err)
+			assert.NotContains(t, listed.String(), "shop.")
+			resp, err := (&Service{db: run.db}).GetBackupRisks(t.Context(), &omv1.GetBackupRisksRequest{BackupId: backup.ID})
+			require.NoError(t, err)
+			return resp
+		}
+		_, err := (&Service{db: run.db}).GetBackupRisks(t.Context(), &omv1.GetBackupRisksRequest{BackupId: "none"})
+		assertStatus(t, err, codes.NotFound, "backup none was not found")
+
+		resp := record("", []string{"start_adopted"})
+		assert.False(t, resp.Known, "a manifest without the lists tells nothing")
+		resp = record(`,"namespaces_at_risk":["shop.a"],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "namespaces_at_risk"})
+		assert.True(t, resp.Known)
+		assert.Equal(t, []string{"shop.a"}, resp.NamespacesAtRisk)
+		assert.Equal(t, []string{"shop.b"}, resp.RestoreMayStop)
+		resp = record(`,"namespaces_at_risk":null,"restore_may_stop":null`, []string{"start_adopted", "namespaces_at_risk"})
+		assert.Equal(t, []string{"shop.a"}, resp.NamespacesAtRisk, "a later read that cannot tell keeps what is known")
+		assert.Equal(t, []string{"shop.b"}, resp.RestoreMayStop)
+		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":[]`, []string{"start_adopted"})
+		assert.True(t, resp.Known)
+		assert.Empty(t, resp.NamespacesAtRisk)
 	})
 
 	t.Run("fails on missing namespaces, keeping the manifest, and a resume replaces it", func(t *testing.T) {

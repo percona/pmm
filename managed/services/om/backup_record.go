@@ -51,6 +51,9 @@ const (
 	backupWarningDDLUnknown = "ddl_unknown"
 )
 
+// backupWarningAtRisk is PMM's own code for a manifest that names namespaces of which the backup may lack data.
+const backupWarningAtRisk = "namespaces_at_risk"
+
 // backupRecordWarnings are the codes that the warnings of a manifest neither give nor take off.
 var backupRecordWarnings = []string{
 	backupWarningAdopted, backupWarningSelective, backupWarningIncompatible, backupWarningStalled, backupWarningNamespacesMissing,
@@ -185,6 +188,7 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 		return fmt.Errorf("failed to encode the manifest of backup %s: %w", name, err)
 	}
 	var backupID string
+	var risks backupRisks
 	err = updateBackup(tx, clusterID, name, func(backup *models.OmBackup) error {
 		backupID = backup.ID
 		warnings, err := backup.WarningCodes()
@@ -198,6 +202,14 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 			}
 		}
 		backup.Warnings = encodeJSON(warnings)
+		risks, err = recordedRisks(tx, backup.ID, found)
+		if err != nil {
+			return err
+		}
+		err = setBackupWarning(backup, backupWarningAtRisk, risks.AtRisk != nil && len(*risks.AtRisk) > 0)
+		if err != nil {
+			return err
+		}
 		if !backupLacksNamespaces(found) {
 			return nil
 		}
@@ -212,7 +224,7 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 		IndexCount: found.IndexCount, Truncated: found.Truncated || backupListCapped(found), CapturedAt: models.Now(),
 		Users: encodeNames(found.Users), Roles: encodeNames(found.Roles),
 		StructureChangesAfter: found.StructureChangesAfter, AccountChangesAfter: found.AccountChangesAfter,
-		ChangedDuring: encodeChangedDuring(found),
+		ChangedDuring: encodeChangedDuring(found), NamespacesAtRisk: encodeNames(risks.AtRisk), RestoreMayStop: encodeNames(risks.MayStop),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to record the manifest of backup %s: %w", name, err)

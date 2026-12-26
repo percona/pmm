@@ -203,8 +203,11 @@ type backupStepResult struct {
 	NamespacesCreated   *[]string `json:"namespaces_created,omitempty"`
 	NamespacesRemoved   *[]string `json:"namespaces_removed,omitempty"`
 	NamespacesUnsettled *[]string `json:"namespaces_unsettled,omitempty"`
-	Warnings            []string  `json:"warnings,omitempty"`
-	Truncated           bool      `json:"truncated,omitempty"`
+	// The namespaces of which the backup may lack data and those that can stop a restore halfway; nil when not known.
+	NamespacesAtRisk *[]string `json:"namespaces_at_risk,omitempty"`
+	RestoreMayStop   *[]string `json:"restore_may_stop,omitempty"`
+	Warnings         []string  `json:"warnings,omitempty"`
+	Truncated        bool      `json:"truncated,omitempty"`
 	// Users and Roles are the names of all users and roles the cluster had, or nil when they were not recorded.
 	Users *[]string `json:"users,omitempty"`
 	Roles *[]string `json:"roles,omitempty"`

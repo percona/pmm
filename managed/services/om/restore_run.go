@@ -370,10 +370,18 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 			"check that they can log in",
 			strings.Join(names, ", "))})
 	}
+	notices := slices.Clone(restoreNotices)
+	risks, err := findBackupRisks(q, restore.BackupID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if risks != nil {
+		notices = append(notices, risks.findings()...)
+	}
 	resp := &omv1.GetRestoreResponse{
 		OperationId: restore.OperationID, ClusterId: restore.ClusterID, BackupId: restore.BackupID, BackupName: restore.BackupName,
 		State: restoreStates[restore.State], PbmName: restore.PbmName, PbmStatus: progress.Status, ConfirmPhrase: op.ConfirmPhrase,
-		Notices: restoreFindings(restoreNotices), Warnings: restoreFindings(warnings), Clients: restoreClients(progress.Clients),
+		Notices: restoreFindings(notices), Warnings: restoreFindings(warnings), Clients: restoreClients(progress.Clients),
 		DataDropped: restore.DataDropped, Silent: progress.Silent, WaitsFor: progress.WaitsFor, ErrorNamespace: progress.ErrorNamespace,
 		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
 		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),

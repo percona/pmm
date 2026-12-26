@@ -1456,6 +1456,36 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		return r
 	}
 
+	t.Run("names at risk are shown before it and it does not end without a warning", func(t *testing.T) {
+		r := newRestoreRun(t)
+		_, err := r.db.Exec(`UPDATE om_backup_manifests SET namespaces_at_risk = '["shop.a"]', restore_may_stop = '["shop.b"]'`)
+		require.NoError(t, err)
+		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+		require.NoError(t, err)
+		notices := make([]string, 0, len(resp.Notices))
+		for _, notice := range resp.Notices {
+			notices = append(notices, notice.Code)
+		}
+		assert.Equal(t, []string{"stop_applications", "users_go_back", "namespaces_at_risk", "restore_may_stop"}, notices)
+		r.drive(t, models.OmOperationSucceeded)
+		warnings := r.progress(t).Warnings
+		assert.Equal(t, []string{restoreWarningAccounts, restoreWarningUnconfirmed}, warningCodes(warnings))
+		assert.Equal(t, "the data of shop.a could not be confirmed, as collections were renamed while the backup ran; check that it is complete",
+			warnings[1].Text)
+		var results string
+		require.NoError(t, r.db.QueryRow("SELECT string_agg(coalesce(result::text, ''), '') FROM om_operation_steps WHERE operation_id = $1",
+			r.op.ID).Scan(&results))
+		assert.NotContains(t, results, "shop.")
+	})
+
+	t.Run("a missing namespace fails it even when its data was at risk", func(t *testing.T) {
+		r := restored(t, func(m *models.OmBackupManifest) {
+			m.NamespacesAtRisk = encodeJSON([]string{testInventory(t).Namespaces[0].Namespace})
+		})
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_check_failed", failed.GetFailureReason())
+	})
+
 	t.Run("a real difference fails it and names nothing", func(t *testing.T) {
 		r := restored(t, nil)
 		failed := r.drive(t, models.OmOperationFailed)

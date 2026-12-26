@@ -103,6 +103,7 @@ var rules = map[string]role{
 	"/om.v1.OmService/DeleteBackup":                  admin,
 	"/om.v1.OmService/CheckRestore":                  admin,
 	"/om.v1.OmService/GetRestoreCheck":               admin,
+	"/om.v1.OmService/GetBackupRisks":                admin,
 	"/om.v1.OmService/RunRestore":                    admin,
 	"/om.v1.OmService/GetRestore":                    admin,
 	"/om.v1.OmService/AllowWrites":                   admin,
@@ -159,6 +160,7 @@ var rules = map[string]role{
 	"/v1/om":                      viewer,
 	"/v1/om/adminSettings":        admin,
 	"/v1/om/backupConfigurePlans": admin,
+	"/v1/om/backupRisks":          admin,
 	"/v1/om/restoreChecks":        admin,
 	"/v1/om/restores":             admin,
 

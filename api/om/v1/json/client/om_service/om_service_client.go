@@ -85,6 +85,8 @@ type ClientService interface {
 
 	GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, opts ...ClientOption) (*GetBackupConfigurePlanOK, error)
 
+	GetBackupRisks(params *GetBackupRisksParams, opts ...ClientOption) (*GetBackupRisksOK, error)
+
 	GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error)
 
 	GetImportReport(params *GetImportReportParams, opts ...ClientOption) (*GetImportReportOK, error)
@@ -914,6 +916,50 @@ func (a *Client) GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, op
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetBackupConfigurePlanDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetBackupRisks gets a backup s risks
+
+Returns, to admins only, the collections of which the backup may lack data and those that can stop its restore.
+*/
+func (a *Client) GetBackupRisks(params *GetBackupRisksParams, opts ...ClientOption) (*GetBackupRisksOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetBackupRisksParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetBackupRisks",
+		Method:             "GET",
+		PathPattern:        "/v1/om/backupRisks/{backup_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetBackupRisksReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetBackupRisksOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetBackupRisksDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

@@ -1366,6 +1366,22 @@ message GetRestoreResponse {
   bool can_restore_again = 22;
 }
 
+// GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.
+message GetBackupRisksRequest {
+  // The backup.
+  string backup_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetBackupRisksResponse names the collections that make a backup doubtful.
+message GetBackupRisksResponse {
+  // Whether PMM knows both lists; an empty list means none only when it does.
+  bool known = 1;
+  // The collections of which the backup may lack data.
+  repeated string namespaces_at_risk = 2;
+  // The collections that can stop a restore after the current data is deleted.
+  repeated string restore_may_stop = 3;
+}
+
 // GetRestoreCheckRequest asks for the report of a restore check.
 message GetRestoreCheckRequest {
   // The check operation.
@@ -3048,6 +3064,15 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Delete a backup"
       description: "Records a checking operation that deletes the backup from the storage for good, or returns the open one."
+    };
+  }
+
+  // GetBackupRisks returns the collections that were renamed or dropped while a backup ran.
+  rpc GetBackupRisks(GetBackupRisksRequest) returns (GetBackupRisksResponse) {
+    option (google.api.http) = {get: "/v1/om/backupRisks/{backup_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a backup's risks"
+      description: "Returns, to admins only, the collections of which the backup may lack data and those that can stop its restore."
     };
   }
 

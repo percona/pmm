@@ -159,6 +159,17 @@ func TestGetRestoreCheck(t *testing.T) {
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
 
+func TestGetBackupRisks(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetBackupRisksParams{
+		BackupID: "00000000-0000-0000-0000-000000000000",
+		Context:  pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetBackupRisks(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
 func TestAllowWrites(t *testing.T) {
 	t.Parallel()
 
