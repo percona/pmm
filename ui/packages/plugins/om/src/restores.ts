@@ -316,9 +316,17 @@ export function failedHead(restore: OmRestore | undefined): string {
 }
 
 /** What applications would write into when writes are allowed after a restore, or empty for data as it was. */
-export function writesRisk(restore: OmRestore): string {
-  if (restore.data_dropped) {
+export function writesRisk(
+  restore: OmRestore,
+  partlyRestored: boolean
+): string {
+  if (restore.state === 'RESTORE_STATE_DONE') {
+    return 'Applications would write into a cluster that counts as partly restored.';
+  }
+  if (restore.data_dropped || partlyRestored) {
     return `Applications would write into data that is only partly restored${
+      restore.data_dropped ? '' : ' from an earlier restore'
+    }${
       restore.may_be_writing ? ', and the restore may still be writing' : ''
     }.`;
   }

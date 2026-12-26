@@ -507,6 +507,30 @@ describe('an abandon', () => {
     );
   });
 
+  it('warns about allowed writes on what an earlier restore left', async () => {
+    server.summaries = [
+      aSummary({ partly_restored_since: '2026-12-24T10:10:00Z' }),
+    ];
+    await openAbandon({ ...WRITING, abandon_allows_writes: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('om-restore-writes-risk')).toHaveTextContent(
+        /only partly restored from an earlier restore\.$/
+      )
+    );
+  });
+
+  it('says that a finished restore counts as partly restored', async () => {
+    await openAbandon({
+      ...WRITING,
+      state: 'RESTORE_STATE_DONE',
+      data_dropped: true,
+      abandon_allows_writes: true,
+    });
+    expect(screen.getByTestId('om-restore-writes-risk')).toHaveTextContent(
+      /counts as partly restored\.$/
+    );
+  });
+
   it('does not warn about allowed writes when the data is unchanged', async () => {
     await openAbandon({ ...WRITING, abandon_allows_writes: true });
     expect(screen.queryByTestId('om-restore-writes-risk')).toBeNull();
