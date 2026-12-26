@@ -79,6 +79,12 @@ const factPbmClusterWriteBlockMode = "pbm.cluster.write_block_mode"
 // writeBlockLoginReasons are the reasons to try the write_block step again as PMM's automation user.
 var writeBlockLoginReasons = []string{pbmReasonLoginFailed, pbmReasonNoConnection, writeBlockReasonUnavailable}
 
+// writeBlockUntouchedReasons are the reasons a switch of the write block ends with when it surely changed nothing.
+var writeBlockUntouchedReasons = []string{
+	pbmReasonLoginFailed, pbmReasonNoConnection, writeBlockReasonUnavailable, restoreFindingNoPrimary, "no_mongosh", "no_tmpfs",
+	"no_credentials",
+}
+
 // writeBlockLogin is who a write_block step logs in as instead of the backup agent's user.
 type writeBlockLogin struct {
 	Username   string `json:"username"`

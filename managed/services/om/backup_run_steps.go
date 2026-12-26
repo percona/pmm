@@ -368,6 +368,9 @@ func (e *pbmStepExecutor) readBackup(
 		return kind, result, nil
 	}
 	ref.Reason = reason
+	if req.Params.Action == writeBlockOn && !slices.Contains(writeBlockUntouchedReasons, reason) {
+		ref.MayBlock = true
+	}
 	return failedRead(ref, kind, patience, now), nil, nil
 }
 

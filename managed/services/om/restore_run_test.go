@@ -771,21 +771,47 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	for name, tc := range map[string]struct {
-		fails  string
-		partly bool
-		text   string
-		mode   int
+		fails   string
+		reasons []string
+		partly  bool
+		text    string
+		mode    int
 	}{
 		"a switch of the write block that may have worked says so": {
-			fails: writeBlockOn, mode: 2,
-			text: "but writes may be blocked; PMM allows them again by itself. Restore again, or abandon this restore",
+			fails: writeBlockOn, reasons: []string{pbmReasonClusterUnreadable}, mode: 2,
+			text: "PMM could not reach the primary, so the restore was not started, but writes may be blocked; " +
+				"PMM allows them again by itself. Restore again, or abandon this restore",
 		},
 		"one on a partly restored cluster says that the block stays": {
-			fails: writeBlockOn, partly: true, mode: 2,
-			text: "but writes may be blocked; they stay so until somebody allows writes. Restore again, or abandon this restore",
+			fails: writeBlockOn, reasons: []string{pbmReasonClusterUnreadable}, partly: true, mode: 2,
+			text: "PMM could not reach the primary, so the restore was not started, but writes may be blocked; " +
+				"they stay so until somebody allows writes. Restore again, or abandon this restore",
+		},
+		"one whose end is unknown says so too": {
+			fails: writeBlockOn, reasons: []string{pbmReasonStepLost}, mode: 2,
+			text: "PMM does not know whether MongoDB switched the write block, so the restore was not started, but writes may be blocked; " +
+				"PMM allows them again by itself. Restore again, or abandon this restore",
+		},
+		"one that may have worked is not forgotten when a later one changes nothing": {
+			fails: writeBlockOn, reasons: []string{pbmReasonStepLost, writeBlockReasonUnavailable}, mode: 2,
+			text: "PMM may not switch the write block, so the restore was not started, but writes may be blocked; " +
+				"PMM allows them again by itself. Restore again, or abandon this restore",
+		},
+		"one that PMM may not make changed nothing": {
+			fails: writeBlockOn, reasons: []string{writeBlockReasonUnavailable}, mode: writeBlockModeOff,
+			text: "PMM may not switch the write block, so the restore was not started; nothing was changed. Restore again, or abandon this restore",
+		},
+		"one without a login changed nothing": {
+			fails: writeBlockOn, reasons: []string{pbmReasonLoginFailed}, mode: writeBlockModeOff,
+			text: "PMM could not log in to the cluster, so the restore was not started; nothing was changed. Restore again, or abandon this restore",
+		},
+		"one without a primary changed nothing": {
+			fails: writeBlockOn, reasons: []string{restoreFindingNoPrimary}, mode: writeBlockModeOff,
+			text: "the replica set has no primary, so the restore was not started; nothing was changed. Restore again, or abandon this restore",
 		},
 		"a write block that could not be read changed nothing": {
-			fails: writeBlockRead, mode: writeBlockModeOff, text: "nothing was changed. Restore again, or abandon this restore",
+			fails: writeBlockRead, reasons: []string{pbmReasonClusterUnreadable}, mode: writeBlockModeOff,
+			text: "PMM could not reach the primary, so the restore was not started; nothing was changed. Restore again, or abandon this restore",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -793,23 +819,20 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 			if tc.partly {
 				require.NoError(t, raiseOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete, time.Now()))
 			}
+			answers := 0
 			r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 				if req.Params.Action != tc.fails {
 					return nil
 				}
-				if tc.fails == writeBlockOn {
-					r.sim.mode = 2
-				}
-				return simEnds(hostStepObserveFailed, pbmReasonClusterUnreadable, nil)
+				r.sim.mode = tc.mode
+				reason := tc.reasons[min(answers, len(tc.reasons)-1)]
+				answers++
+				return simEnds(hostStepObserveFailed, reason, nil)
 			}
 			r.driveTo(t, restoreGuardOnStep, phaseUsers)
 			failed := r.failsLate(t)
-			assert.Equal(t, "cluster_unreadable", failed.GetFailureReason())
-			separator := ", "
-			if tc.fails == writeBlockRead {
-				separator = "; "
-			}
-			assert.Equal(t, "PMM could not reach the primary, so the restore was not started"+separator+tc.text, failed.GetErrorDetail())
+			assert.Equal(t, tc.reasons[len(tc.reasons)-1], failed.GetFailureReason())
+			assert.Equal(t, tc.text, failed.GetErrorDetail())
 			assert.Equal(t, tc.mode, r.sim.mode)
 			block, err := findWriteBlock(r.db.Querier, r.clusterID)
 			require.NoError(t, err)

@@ -461,13 +461,13 @@ func (r *restoreRun) guardOn(ctx context.Context) (StepResultKind, error) {
 		}
 		return StepResultTimedOut, nil
 	case phaseSwitch:
-		stays, err := writeBlockStays(r.db.Querier, r.row)
+		kind, found, err := r.writeBlock(ctx, r.key+"/"+r.p.Phase, r.epoch, r.params, &r.ref, writeBlockOn)
 		if err != nil {
 			return "", err
 		}
-		r.ref.MayBlock, r.ref.BlockStays = true, stays != ""
-		kind, found, err := r.writeBlock(ctx, r.key+"/"+r.p.Phase, r.epoch, r.params, &r.ref, writeBlockOn)
-		if err != nil || found == nil {
+		if found == nil {
+			stays, err := writeBlockStays(r.db.Querier, r.row)
+			r.ref.BlockStays = stays != ""
 			return kind, err
 		}
 		err = r.recordWriteBlock(ctx)
@@ -1780,11 +1780,14 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 			pbmReasonClusterUnreadable:  "PMM could not reach the primary",
 			restoreFindingNoPrimary:     "the replica set has no primary",
 		}[ref.Reason]
-		if text == "" {
-			return ""
+		mayBlock := step == restoreGuardOnStep && ref.MayBlock
+		if text == "" && mayBlock {
+			text = "PMM does not know whether MongoDB switched the write block"
 		}
 		switch {
-		case step == restoreGuardOnStep && ref.MayBlock:
+		case text == "":
+			return ""
+		case mayBlock:
 			lifts := "PMM allows them again by itself"
 			if ref.BlockStays {
 				lifts = "they stay so until somebody allows writes"
