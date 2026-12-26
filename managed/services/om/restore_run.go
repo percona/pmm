@@ -448,6 +448,8 @@ type restoreProgress struct {
 	WaitsFor    string     `json:"waits_for,omitempty"`
 	ClusterTime int64      `json:"cluster_time,omitempty"`
 	DeadReads   int        `json:"dead_reads,omitempty"`
+	// GoneReads is how many reads in a row had no record of the restore any more.
+	GoneReads int `json:"gone_reads,omitempty"`
 	// Fence are the members whose agents are restarted before the restore counts as over.
 	Fence          []int  `json:"fence,omitempty"`
 	ErrorCode      string `json:"error_code,omitempty"`

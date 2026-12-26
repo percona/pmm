@@ -57,6 +57,7 @@ const (
 	restoreFindingNothingNewer   = "restores_nothing_newer"
 	restoreFindingFCVChanging    = "fcv_changing"
 	restoreFindingNotRead        = "reading_incomplete"
+	restoreFindingUnsettled      = "earlier_restore_unsettled"
 )
 
 // Reasons om_backup could not read what the cluster holds.
@@ -403,6 +404,14 @@ func (e *pbmStepExecutor) restoreReport(ctx context.Context, params pbmParams, r
 		}
 		report.ClientConnections, report.ClientsTruncated = inventory.ClientConnections, inventory.ClientsTruncated
 		report.LastWrite = optTimestamp(unixTime(inventory.LastWrite))
+	}
+	unsettled, err := abandonedUnsettled(e.db.Querier, params.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	if unsettled != "" {
+		reading.add(false, restoreFindingUnsettled, fmt.Sprintf("restore %s was abandoned before PMM could tell that it was over, so it may still "+
+			"run or start and replace what the next one restores; restart pbm-agent on every member before you go on", unsettled))
 	}
 	if (reading.Backup == nil || reading.Inventory == nil) && !reading.blocked() {
 		reading.add(true, restoreFindingNotRead, "PMM could not read all that a restore depends on; check again")

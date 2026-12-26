@@ -688,7 +688,9 @@ rules, as pure functions) and `restore_monitoring.go`.
 - **`restore_observe`** reads the record every 15 seconds. Ages compare with MongoDB's cluster time only. A primary that
   cannot be read says nothing of the restore. After 30 seconds without a heartbeat the restore is `silent`; after 300, in three
   readings in a row, the agent that held its lock is restarted, and only then is the restore `lost`. When that restart is not
-  possible, the restore is `unfenced`: it may go on, and a resume tries again. `restore_incomplete` is raised
+  possible, the restore is `unfenced`: it may go on, and a resume tries again. A restore whose record is gone, as after a resync by hand,
+  ends with `restore_record_gone` after three such readings without a live lock and the same restart; as nothing tells how it ended,
+  the cluster counts as partly restored. `restore_incomplete` is raised
   as soon as the record says that data was dropped.
 - **`restore_users`** brings back PMM's automation user, whose password went back to the backup's. A monitoring user who can
   still log in stays as it is, and one who no longer can is written again only when the login worked before the restore. The
@@ -720,14 +722,15 @@ again however the restore ended, and opens the same lift for a restore that chan
 new restore starts, one transaction (`restore_again.go`) closes the failed one as `abandoned` with `superseded_by`, without its
 `OnTerminal`, and gives its locks, its write block and the monitoring it turned off to the new one. Until then a resume and an abandon of
 the failed one are refused while the check or the new restore is open. One that may still write (`sending`, `running`,
-`unfenced`, `unknown`) refuses both: resume it, or abandon it, first.
+`unfenced`, `unknown`) refuses both: resume it, or abandon it, first. A check warns of an abandoned one of these states with
+`earlier_restore_unsettled` until a later restore is done.
 
 | Failed in | Reasons |
 |-----------|---------|
 | `restore_ready` | `restore_not_ready`, `databases_changed` |
 | `restore_guard_on`, `restore_guard_off` | those of `allow_writes` |
 | `restore_start` | `restore_waiting`, `pbm_busy`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
-| `restore_observe` | `restore_failed`, `restore_lost`, `restore_waiting`, `pbm_busy` |
+| `restore_observe` | `restore_failed`, `restore_lost`, `restore_record_gone`, `restore_waiting`, `pbm_busy` |
 | `restore_users` | `users_not_restored` |
 | `restore_verify` | `restore_check_failed` |
 

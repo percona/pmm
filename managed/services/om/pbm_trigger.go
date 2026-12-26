@@ -430,13 +430,14 @@ func openPbmOperation(tx *reform.TX, clusterID, kind string) (string, error) {
 }
 
 // refusePbmBusyCluster refuses while another operation holds the cluster's backup lock or the cluster exclusively.
-func refusePbmBusyCluster(tx *reform.TX, clusterID string) error {
+func refusePbmBusyCluster(tx *reform.TX, clusterID string, but ...string) error {
 	var holder string
 	var holderStatus models.OmOperationStatus
 	err := tx.QueryRow(
 		"SELECT o.id, o.status FROM om_locks l JOIN om_operations o ON o.id = l.operation_id WHERE l.resource_id = $1 "+
-			"AND (l.resource_kind = 'pbm_op' OR (l.resource_kind = 'cluster' AND l.mode = $2)) LIMIT 1",
-		clusterID, models.OmLockExclusive).Scan(&holder, &holderStatus)
+			"AND (l.resource_kind = 'pbm_op' OR (l.resource_kind = 'cluster' AND l.mode = $2)) "+
+			"AND NOT (l.operation_id::text = ANY($3)) LIMIT 1",
+		clusterID, models.OmLockExclusive, pq.Array(append([]string{}, but...))).Scan(&holder, &holderStatus)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
 			return nil

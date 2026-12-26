@@ -288,11 +288,7 @@ func refuseUnrestorable(tx *reform.TX, backup *models.OmBackup) error {
 	if err != nil {
 		return err
 	}
-	if len(replaced) > 0 {
-		// The failed restore keeps the locks, which the next one takes over.
-		return nil
-	}
-	return refusePbmBusyCluster(tx, backup.ClusterID)
+	return refusePbmBusyCluster(tx, backup.ClusterID, replaced...)
 }
 
 // refuseUnreadyRestore refuses while the cluster's backup settings are not applied; the agents' releases are left to the

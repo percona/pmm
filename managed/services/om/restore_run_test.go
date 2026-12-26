@@ -1068,6 +1068,34 @@ func TestRestoreRunThatFails(t *testing.T) {
 		assert.Equal(t, models.OmRestoreLost, r.restore(t).State)
 	})
 
+	t.Run("one whose record is gone ends once its agent was restarted", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.script = []restoreRecord{{Status: "running"}}
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		r.runner.Tick(t.Context())
+		r.passes(t, 0)
+		r.sim.script = nil
+		r.sim.resync()
+		r.sim.state.Commands = []restoreCommand{}
+		r.sim.state.Locks = []restoreLock{{ID: "command-1", Type: pbmLockRestore, Node: "node-b:27018", HeartbeatAt: new(r.sim.state.ClusterTime + 3600)}}
+		for range 12 {
+			r.runner.Tick(t.Context())
+			r.passes(t, 0)
+		}
+		assert.Equal(t, phaseWatch, r.progress(t).Phase, "a live lock shows that it goes on")
+		assert.Zero(t, r.progress(t).GoneReads)
+
+		r.sim.state.Locks = []restoreLock{}
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_record_gone", failed.GetFailureReason())
+		assert.Equal(t, "PBM no longer has a record of the restore, as after a resync by hand, so PMM cannot tell how it ended. Treat the cluster "+
+			"as only partly restored. Restore this or another backup to repair it", failed.GetErrorDetail())
+		assert.Equal(t, models.OmRestoreLost, r.restore(t).State)
+		assert.Equal(t, 2, r.sim.count(pbmHostStepAgentRestart, agentActionRestart))
+		assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		assert.Contains(t, r.sim.written, automationUsername)
+	})
+
 	t.Run("one that hangs names the member it waits for", func(t *testing.T) {
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}}
@@ -1509,6 +1537,53 @@ func TestRestoreAgain(t *testing.T) {
 		r.drive(t, models.OmOperationSucceeded)
 		assert.Equal(t, []string{"pmm_monitor"}, r.progress(t).LoggedIn)
 		assert.Contains(t, r.sim.written, "pmm_monitor")
+	})
+
+	t.Run("warns of an abandoned one that may still run until another one is done", func(t *testing.T) {
+		r := newRestoreRun(t)
+		warned := func() bool {
+			resp, err := r.svc.GetRestoreCheck(t.Context(), &omv1.GetRestoreCheckRequest{OperationId: r.op.ID})
+			require.NoError(t, err)
+			return slices.ContainsFunc(resp.Findings, func(finding *omv1.RestoreFinding) bool {
+				return finding.Code == "earlier_restore_unsettled" && !finding.Blocking
+			})
+		}
+		r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			r.sim.state.Locks = append(r.sim.state.Locks, restoreLock{ID: "command-9", Type: pbmLockRestore})
+			return simEnds(hostStepObserveFailed, pbmReasonStepLost, nil)
+		}
+		r.driveTo(t, restoreStartStep, phaseLookup)
+		failed := r.failsLate(t)
+		require.Equal(t, "start_unknown", failed.GetFailureReason())
+		assert.False(t, warned())
+		_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+		})
+		require.NoError(t, err)
+		delete(r.sim.answer, pbmHostStepRestoreStart)
+		r.sim.state.Locks = []restoreLock{}
+		script := slices.Clone(r.sim.script)
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.True(t, warned())
+		r.sim.script, r.sim.name = script, ""
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, warned())
+	})
+
+	t.Run("other work that holds the cluster refuses it although a restore failed", func(t *testing.T) {
+		r, first := failedOnce(t)
+		backup, err := models.FindOmBackupByID(r.db.Querier, pbmParamsOf(r.op).Check.BackupID)
+		require.NoError(t, err)
+		refused := func() error {
+			return r.db.InTransaction(func(tx *reform.TX) error { return refuseUnrestorable(tx, backup) })
+		}
+		require.NoError(t, refused(), "its own locks do not count")
+		other := insertPbmOp(t, r.db, r.pbmCluster, uninstallKind, models.OmOperationRunning)
+		_, err = r.db.Exec("UPDATE om_locks SET operation_id = $1 WHERE operation_id = $2", other.ID, first)
+		require.NoError(t, err)
+		assertStatus(t, refused(), codes.FailedPrecondition, "cluster "+r.clusterID+" is busy with operation "+other.ID)
 	})
 
 	t.Run("does not count a login from before one that dropped nothing", func(t *testing.T) {

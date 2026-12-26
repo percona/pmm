@@ -16,6 +16,7 @@
 package om
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -76,6 +77,21 @@ func replaceableRestores(tx *reform.TX, clusterID, operationID string) ([]string
 		ids = append(ids, work.id)
 	}
 	return ids, nil
+}
+
+// abandonedUnsettled returns the cluster's latest abandoned restore that may still run or start, or empty; a restore that was
+// done since then saw that nothing of the kind was left.
+func abandonedUnsettled(q *reform.Querier, clusterID string) (string, error) {
+	var id string
+	err := q.QueryRow("SELECT r.operation_id FROM om_restores r JOIN om_operations o ON o.id = r.operation_id WHERE r.cluster_id = $1 "+
+		"AND o.status = 'abandoned' AND r.state = ANY($2) AND NOT EXISTS (SELECT 1 FROM om_restores d WHERE d.cluster_id = r.cluster_id "+
+		"AND d.state = $3 AND d.finished_at > r.updated_at) ORDER BY o.created_at DESC LIMIT 1", clusterID, pq.Array([]string{
+		string(models.OmRestoreSending), string(models.OmRestoreRunning), string(models.OmRestoreUnfenced), string(models.OmRestoreUnknown),
+	}), string(models.OmRestoreDone)).Scan(&id)
+	if err != nil && !errors.Is(err, reform.ErrNoRows) {
+		return "", fmt.Errorf("failed to look for an abandoned restore of cluster %s: %w", clusterID, err)
+	}
+	return id, nil
 }
 
 // restoreRunBeforeLocks replaces the cluster's failed restores: their locks, PMM's write block and the monitoring they turned off

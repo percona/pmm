@@ -92,6 +92,7 @@ const (
 	restoreReasonStartUnknown     = "start_unknown"
 	restoreReasonFailed           = "restore_failed"
 	restoreReasonLost             = "restore_lost"
+	restoreReasonRecordGone       = "restore_record_gone"
 	restoreReasonCheckFailed      = "restore_check_failed"
 	restoreReasonUsersNotRestored = "users_not_restored"
 	restoreReasonNotRecorded      = "start_not_recorded"
@@ -1025,7 +1026,7 @@ func (r *restoreRun) watch(ctx context.Context) (StepResultKind, error) {
 	}
 	if state == nil {
 		if r.ref.FailedReads > 0 {
-			r.p.DeadReads = 0
+			r.p.DeadReads, r.p.GoneReads = 0, 0
 		}
 		if kind != StepResultTimedOut {
 			r.fresh()
@@ -1038,11 +1039,11 @@ func (r *restoreRun) watch(ctx context.Context) (StepResultKind, error) {
 		// The same reading again, or a clock that stands still, is no further sign.
 		verdict, dead = restoreVerdictSilent, r.p.DeadReads
 	}
-	r.p.DeadReads, r.p.ClusterTime = dead, state.ClusterTime
-	if verdict == restoreVerdictUnknown {
-		return StepResultTimedOut, nil
-	}
 	record := state.record(*r.row.PbmName)
+	if record == nil {
+		return r.recordGone(ctx, state)
+	}
+	r.p.DeadReads, r.p.GoneReads, r.p.ClusterTime = dead, 0, state.ClusterTime
 	err = r.noteRecord(ctx, state, *record)
 	if err != nil {
 		return "", err
@@ -1076,6 +1077,34 @@ func (r *restoreRun) watch(ctx context.Context) (StepResultKind, error) {
 	return StepResultTimedOut, nil
 }
 
+// recordGone ends a restore whose record PBM lost, as a resync by hand does: without it nothing tells how the restore ends, so
+// its agent is restarted and the cluster counts as partly restored.
+func (r *restoreRun) recordGone(ctx context.Context, state *restoreState) (StepResultKind, error) {
+	if r.p.Phase == phaseReread {
+		err := r.markDropped(ctx)
+		if err != nil {
+			return "", err
+		}
+		return r.over(models.OmRestoreLost, restoreReasonRecordGone)
+	}
+	alive := func(lock restoreLock) bool {
+		return lock.Type == pbmLockRestore && state.fresh(lock.HeartbeatAt, restoreDeadAfter)
+	}
+	if slices.ContainsFunc(state.Locks, alive) {
+		r.p.GoneReads, r.p.ClusterTime = 0, state.ClusterTime
+		return StepResultTimedOut, nil
+	}
+	if state.ClusterTime > r.p.ClusterTime {
+		r.p.GoneReads++
+	}
+	r.p.ClusterTime, r.p.Silent = state.ClusterTime, true
+	if r.p.GoneReads >= restoreDeadReads {
+		r.p.Fence = r.fenceFor(state, restoreRecord{Name: *r.row.PbmName})
+		r.enter(phaseFence)
+	}
+	return StepResultTimedOut, nil
+}
+
 // noteRecord keeps what PBM's record says, and marks the cluster as only partly restored as soon as PBM began to drop its data.
 func (r *restoreRun) noteRecord(ctx context.Context, state *restoreState, record restoreRecord) error {
 	if r.p.Status != record.Status || r.p.StatusSince == nil {
@@ -1091,7 +1120,15 @@ func (r *restoreRun) noteRecord(ctx context.Context, state *restoreState, record
 	if record.ErrorNamespace != nil {
 		r.p.ErrorNamespace = strings.ReplaceAll(*record.ErrorNamespace, "\x00", "")
 	}
-	if !record.DataDropped || r.row.DataDropped {
+	if !record.DataDropped {
+		return nil
+	}
+	return r.markDropped(ctx)
+}
+
+// markDropped marks the cluster as only partly restored.
+func (r *restoreRun) markDropped(ctx context.Context) error {
+	if r.row.DataDropped {
 		return nil
 	}
 	r.row.DataDropped = true
@@ -1150,7 +1187,7 @@ func (r *restoreRun) fence(ctx context.Context) (StepResultKind, error) {
 		return StepResultTimedOut, nil
 	case r.ref.SubmissionID == "" && r.ref.Reason == restoreReasonBusyElsewhere:
 		// A lock came to life again, which may be the restore's.
-		r.p.DeadReads, r.row.State = 0, models.OmRestoreRunning
+		r.p.DeadReads, r.p.GoneReads, r.row.State = 0, 0, models.OmRestoreRunning
 		r.enter(phaseWatch)
 		r.ref.ReadAt = new(time.Now().UTC())
 		return StepResultTimedOut, nil
@@ -1590,6 +1627,9 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 				"Resume once the host is back", text, pbmNamedHosts(ref.Nodes))
 		}
 		return text + ". Restore this or another backup to repair it"
+	case restoreReasonRecordGone:
+		return "PBM no longer has a record of the restore, as after a resync by hand, so PMM cannot tell how it ended. Treat the cluster as only " +
+			"partly restored. Restore this or another backup to repair it"
 	case restoreReasonCheckFailed:
 		return "PBM finished, but the cluster does not match the backup: " + strings.Join(ref.Names, ", ")
 	case restoreReasonUsersNotRestored:
