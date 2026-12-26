@@ -127,7 +127,7 @@ func (a *clusterAttention) covers(at time.Time) bool {
 	return a != nil && !at.Before(a.since.Truncate(time.Second)) && (a.until == nil || at.Before(*a.until))
 }
 
-// refusePartlyRestored refuses to back up a cluster that a restore left half done, as such a backup looks like any other.
+// refusePartlyRestored refuses to back up a cluster that a restore left partly restored, or may have, as such a backup looks like any other.
 func refusePartlyRestored(q *reform.Querier, clusterID string) error {
 	raised, err := findClusterAttention(q, clusterID, AttentionRestoreIncomplete)
 	if err != nil {
@@ -181,7 +181,7 @@ func markRepairedPhrase(q *reform.Querier, clusterID string) (string, error) {
 	return strings.TrimSpace(fmt.Sprintf("REPAIRED %s %.8s", name, restore)), nil
 }
 
-// MarkClusterRepaired allows backups again on a cluster that a restore left half done, on an admin's word that its data was
+// MarkClusterRepaired allows backups again on a cluster that a restore left partly restored, or may have, on an admin's word that its data was
 // repaired in another way, and records that word as an operation; it is admin-only.
 func (s *Service) MarkClusterRepaired(ctx context.Context, req *omv1.MarkClusterRepairedRequest) (*omv1.MarkClusterRepairedResponse, error) {
 	operationID := uuid.New().String()

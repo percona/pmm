@@ -8829,7 +8829,7 @@ type PbmSummary struct {
 	BackupOwner string `protobuf:"bytes,15,opt,name=backup_owner,json=backupOwner,proto3" json:"backup_owner,omitempty"`
 	// The configure state, beside the read state.
 	Configure *PbmConfigureState `protobuf:"bytes,16,opt,name=configure,proto3" json:"configure,omitempty"`
-	// Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.
+	// Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.
 	PartlyRestoredSince *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=partly_restored_since,json=partlyRestoredSince,proto3,oneof" json:"partly_restored_since,omitempty"`
 	// Since when PMM blocks the writes of applications after a restore, unset when it does not.
 	WritesBlockedSince *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=writes_blocked_since,json=writesBlockedSince,proto3,oneof" json:"writes_blocked_since,omitempty"`

@@ -568,7 +568,7 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// The cluster's backup owner, empty when none is recorded.
 	BackupOwner string `json:"backup_owner,omitempty"`
 
-	// Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.
+	// Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.
 	// Format: date-time
 	PartlyRestoredSince *strfmt.DateTime `json:"partly_restored_since,omitempty"`
 

@@ -35839,7 +35839,7 @@
                         "x-order": 15
                       },
                       "partly_restored_since": {
-                        "description": "Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.",
+                        "description": "Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.",
                         "type": "string",
                         "format": "date-time",
                         "x-nullable": true,

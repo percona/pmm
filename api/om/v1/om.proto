@@ -1746,7 +1746,7 @@ message PbmSummary {
   string backup_owner = 15;
   // The configure state, beside the read state.
   PbmConfigureState configure = 16;
-  // Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.
+  // Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.
   optional google.protobuf.Timestamp partly_restored_since = 17;
   // Since when PMM blocks the writes of applications after a restore, unset when it does not.
   optional google.protobuf.Timestamp writes_blocked_since = 18;
