@@ -102,7 +102,6 @@ var backupNotStartedReasons = []string{
 // backupFinalReasons are the reasons a read fails with that reading again does not change, or not before the deadline.
 var backupFinalReasons = []string{
 	pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable, restoreReasonInventoryTimedOut,
-	restoreFindingNoPrimary,
 }
 
 // backupReasonTexts is pmm-managed's text for each reason, by the backup step that ends with it.
@@ -376,7 +375,8 @@ func failedRead(ref *pbmStepRef, kind StepResultKind, patience time.Duration, no
 		ref.FailingSince = &now
 	}
 	if patience == 0 {
-		if kind == StepResultBlocked || slices.Contains(backupFinalReasons, ref.Reason) || ref.FailedReads >= backupMaxFailedReads {
+		final := slices.Contains(backupFinalReasons, ref.Reason) || (ref.Reason == restoreFindingNoPrimary && lacksPrimary(ref))
+		if kind == StepResultBlocked || final || ref.FailedReads >= backupMaxFailedReads {
 			return kind
 		}
 		return StepResultTimedOut
@@ -390,6 +390,14 @@ func failedRead(ref *pbmStepRef, kind StepResultKind, patience time.Duration, no
 		return StepResultFailed
 	}
 	return StepResultTimedOut
+}
+
+// lacksPrimary counts a member's answer that the replica set has no primary, and reports whether a second one bears it out: a
+// member cut off from the others, or asked while the primary changes, says so too.
+func lacksPrimary(ref *pbmStepRef) bool {
+	ref.NoPrimary = append(ref.NoPrimary, ref.MemberIndex)
+	others := slices.ContainsFunc(ref.NoPrimary, func(member int) bool { return member != ref.MemberIndex })
+	return others || (len(ref.NoPrimary) > 1 && ref.FailedReads > len(ref.Targets))
 }
 
 // backupResultFits reports whether a result is the step kind's; a status without its list of backups proves nothing of

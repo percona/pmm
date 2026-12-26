@@ -646,7 +646,33 @@ func TestRestoreInventoryStep(t *testing.T) {
 		return run, kind, ref
 	}
 
-	t.Run("a replica set without a primary is an answer at once, and nothing asks PBM", func(t *testing.T) {
+	noPrimary := []restoreFinding{{Code: "no_primary", Blocking: true, Text: "the replica set has no primary, or it keeps changing; " +
+		"a restore needs one. Check the members, then check again"}}
+	// answers ends the check's reads of the cluster with the reasons in order, an empty one with the cluster, and returns the
+	// members asked.
+	answers := func(t *testing.T, run backupRun, key string, reasons ...string) ([]int, StepResultKind) {
+		t.Helper()
+		asked := make([]int, 0, len(reasons))
+		kind := StepResultTimedOut
+		for i, reason := range reasons {
+			require.Equal(t, StepResultTimedOut, kind, "the read before did not end the step")
+			sendKey := key + "/" + strconv.Itoa(i)
+			member := run.memberAt(t, key)
+			asked = append(asked, member)
+			run.sends(sendKey, member, pbmHostStepInventory, extensionsPbmHostStepParams{}, accepted(sendKey))
+			run.tick(t, restoreInventoryStep, key)
+			if reason == "" {
+				run.ends(sendKey, hostStepObserveOk, "", inventoryResult(testInventory(t)))
+			} else {
+				run.ends(sendKey, hostStepObserveFailed, reason, nil)
+			}
+			kind, _ = run.tick(t, restoreInventoryStep, key)
+			run.readNow(t, key)
+		}
+		return asked, kind
+	}
+
+	t.Run("the last known primary is asked first", func(t *testing.T) {
 		run := newRestoreCheck(t)
 		run.executor.metrics = &fakeMetricsFactReader{facts: map[string]map[string]any{
 			pbmParamsOf(run.op).Members[1].ServiceID: {fieldState: memberStatePrimary},
@@ -654,16 +680,32 @@ func TestRestoreInventoryStep(t *testing.T) {
 		key := run.begin(t, restoreInventoryStep)
 		run.sends(key+"/0", 1, pbmHostStepInventory, extensionsPbmHostStepParams{}, accepted("sub-1"))
 		run.tick(t, restoreInventoryStep, key)
-		run.ends("sub-1", hostStepObserveFailed, "no_primary", nil)
-		kind, ref := run.tick(t, restoreInventoryStep, key)
+	})
+
+	t.Run("a replica set two members know no primary of has none, and nothing asks PBM", func(t *testing.T) {
+		run := newRestoreCheck(t)
+		asked, kind := answers(t, run, run.begin(t, restoreInventoryStep), "no_primary", "no_primary")
 		require.Equal(t, StepResultOk, kind)
-		assert.Equal(t, 1, ref.Targets[0], "the last known primary is asked first")
-		noPrimary := []restoreFinding{{Code: "no_primary", Blocking: true, Text: "the replica set has no primary, or it keeps changing; " +
-			"a restore needs one. Check the members, then check again"}}
+		assert.NotEqual(t, asked[0], asked[1])
 		assert.Equal(t, noPrimary, run.readingOf(t).Findings)
 		assert.Nil(t, run.readingOf(t).Inventory)
 
 		kind, _ = run.tick(t, restorePreflightStep, run.begin(t, restorePreflightStep))
+		require.Equal(t, StepResultOk, kind)
+		assert.Equal(t, noPrimary, run.readingOf(t).Findings)
+	})
+
+	t.Run("a member that is cut off, or asked while the primary changes, does not settle it", func(t *testing.T) {
+		run := newRestoreCheck(t)
+		_, kind := answers(t, run, run.begin(t, restoreInventoryStep), "no_primary", "")
+		require.Equal(t, StepResultOk, kind)
+		assert.Empty(t, run.readingOf(t).Findings)
+		assert.NotNil(t, run.readingOf(t).Inventory)
+	})
+
+	t.Run("a member that says so twice counts once every other one was asked in vain", func(t *testing.T) {
+		run := newRestoreCheck(t)
+		_, kind := answers(t, run, run.begin(t, restoreInventoryStep), "no_primary", "inventory_unreadable", "no_primary")
 		require.Equal(t, StepResultOk, kind)
 		assert.Equal(t, noPrimary, run.readingOf(t).Findings)
 	})
@@ -1417,10 +1459,12 @@ func TestRestoreCheckDriven(t *testing.T) {
 
 	t.Run("a check without a primary reports it and asks PBM nothing", func(t *testing.T) {
 		run, hosts, drive := start(t, map[string][]extensionsPbmHostStepObservation{
-			pbmHostStepInventory: {{Status: hostStepObserveFailed, Reason: new("no_primary")}},
+			pbmHostStepInventory: {
+				{Status: hostStepObserveFailed, Reason: new("no_primary")}, {Status: hostStepObserveFailed, Reason: new("no_primary")},
+			},
 		}, fakeCheckProvider{})
 		drive(models.OmOperationSucceeded)
-		assert.Equal(t, []string{pbmHostStepInventory}, hosts.sent)
+		assert.Equal(t, []string{pbmHostStepInventory, pbmHostStepInventory}, hosts.sent)
 		resp, err := (&Service{db: run.db}).GetRestoreCheck(t.Context(), &omv1.GetRestoreCheckRequest{OperationId: run.op.ID})
 		require.NoError(t, err)
 		assert.False(t, resp.Restorable)

@@ -268,23 +268,59 @@ func TestRunnerCheckInputsErrorLeavesOperationChecking(t *testing.T) {
 }
 
 func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
+	both, none := map[string]bool{"node-id-0": true, "node-id-1": true}, map[string]bool{}
+	first, second := map[string]bool{"node-id-0": true}, map[string]bool{"node-id-1": true}
 	waits := fakeCheckProvider{set: CheckSet{Facts: []CheckFact{{Name: "state"}}}}
-	for name, tc := range map[string]struct {
+	unavailable := func(host string) string {
+		return "the pmm-agent of " + host + " is not connected; check that it runs and reaches PMM, then try again"
+	}
+	// step is one tick of the driver: what passed since the one before, the agents connected at it and what else is so.
+	type step struct {
+		passed    time.Duration
 		connected map[string]bool
-		kind      func(*OperationKind)
-		reason    string
-		text      string
+		follower  bool
+		checks    CheckProvider
+	}
+	for name, tc := range map[string]struct {
+		kind   func(*OperationKind)
+		steps  []step
+		reason string
+		text   string
 	}{
-		"of every member": {
-			connected: map[string]bool{}, reason: "no_agent_connected",
-			text: "no member's pmm-agent is connected; check that pmm-agent runs on the members and reaches PMM, then try again",
+		"every member's": {
+			steps:  []step{{connected: none}, {passed: 50 * time.Second, connected: none}, {passed: 20 * time.Second, connected: none}},
+			reason: "no_agent_connected",
+			text:   "no member's pmm-agent is connected; check that pmm-agent runs on the members and reaches PMM, then try again",
 		},
-		"of one member": {
-			connected: map[string]bool{"node-id-0": true}, reason: "target_unavailable",
-			text: "the pmm-agent of " + pbmTestHosts[1] + " is not connected; check that it runs and reaches PMM, then try again",
+		"one member's": {
+			steps:  []step{{connected: first}, {passed: 2 * time.Minute, connected: first}},
+			reason: "target_unavailable", text: unavailable(pbmTestHosts[1]),
 		},
-		"of none":               {connected: map[string]bool{"node-id-0": true, "node-id-1": true}},
-		"for a kind that waits": {connected: map[string]bool{}, kind: func(kind *OperationKind) { kind.AgentNodes = nil }},
+		"the first one's for longer than the second's": {
+			steps:  []step{{connected: second}, {passed: 50 * time.Second, connected: none}, {passed: 20 * time.Second, connected: none}},
+			reason: "target_unavailable", text: unavailable(pbmTestHosts[0]),
+		},
+		"none's": {steps: []step{{connected: both}, {passed: 2 * time.Minute, connected: both}}},
+		"one that was back meanwhile": {
+			steps: []step{{connected: none}, {passed: 50 * time.Second, connected: both}, {passed: 50 * time.Second, connected: none}},
+		},
+		"two that were away one after the other": {
+			steps: []step{{connected: first}, {passed: 50 * time.Second, connected: second}, {passed: 50 * time.Second, connected: first}},
+		},
+		"those a leader saw before it was a follower": {
+			steps: []step{{connected: none}, {passed: 50 * time.Second, connected: both, follower: true}, {passed: 50 * time.Second, connected: none}},
+		},
+		"those of before a tick that waited for no scan": {
+			steps: []step{
+				{connected: none},
+				{passed: 50 * time.Second, connected: none, checks: fakeCheckProvider{err: errConnectionReset}},
+				{passed: 50 * time.Second, connected: none},
+			},
+		},
+		"those of a kind that waits": {
+			kind:  func(kind *OperationKind) { kind.AgentNodes = nil },
+			steps: []step{{connected: none}, {passed: 2 * time.Minute, connected: none}},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run := newRestoreCheck(t)
@@ -300,36 +336,40 @@ func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
 			}
 			registry := NewOperationRegistry()
 			require.NoError(t, registry.Register(kind))
-			connected := map[string]bool{}
+			var now step
 			runner := newTestRunner(t, run.db, registry, waits, fakeExecutorProvider{}).
-				WithAgents(func() (map[string]bool, error) { return connected, nil })
+				WithAgents(func() (map[string]bool, error) { return now.connected, nil })
 			svc := &Service{db: run.db, operationRegistry: registry, l: runner.l}
-			tick := func(gone time.Duration) *omv1.Operation {
-				if _, ok := runner.agentsGone[run.op.ID]; ok {
-					runner.agentsGone[run.op.ID] = time.Now().Add(-gone)
+			var op *omv1.Operation
+			for i, next := range tc.steps {
+				now = next
+				for _, since := range runner.agentsGone {
+					for subject, from := range since {
+						since[subject] = from.Add(-next.passed)
+					}
+				}
+				runner.WithLeader(fakeHA{leader: !next.follower}, "driver")
+				runner.checks = waits
+				if next.checks != nil {
+					runner.checks = next.checks
 				}
 				runner.Tick(t.Context())
 				resp, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: run.op.ID})
 				require.NoError(t, err)
-				return resp.Operation
+				op = resp.Operation
+				if i < len(tc.steps)-1 {
+					require.Equal(t, "checking", op.Status, "step %d", i)
+				}
 			}
-			assert.Equal(t, "checking", tick(0).Status)
-			assert.Equal(t, "checking", tick(50*time.Second).Status, "a restart of pmm-agent does not end it")
-			connected = map[string]bool{"node-id-0": true, "node-id-1": true}
-			assert.Equal(t, "checking", tick(2*time.Minute).Status, "an agent that is back begins the wait anew")
-			connected = tc.connected
-			assert.Equal(t, "checking", tick(2*time.Minute).Status)
-			ended := tick(2 * time.Minute)
 			if tc.reason == "" {
-				assert.Equal(t, "checking", ended.Status)
+				assert.Equal(t, "checking", op.Status)
 				return
 			}
-			assert.Equal(t, "abandoned", ended.Status)
-			assert.Equal(t, tc.reason, ended.GetFailureReason())
-			assert.Equal(t, tc.text, ended.GetErrorDetail())
-			require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return refusePbmWork(tx, run.clusterID) }))
-			tick(0)
+			assert.Equal(t, "abandoned", op.Status)
+			assert.Equal(t, tc.reason, op.GetFailureReason())
+			assert.Equal(t, tc.text, op.GetErrorDetail())
 			assert.Empty(t, runner.agentsGone)
+			require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return refusePbmWork(tx, run.clusterID) }))
 		})
 	}
 }

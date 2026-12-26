@@ -300,6 +300,8 @@ type pbmStepRef struct {
 	FailedReads  int        `json:"failed_reads,omitempty"`
 	FailingSince *time.Time `json:"failing_since,omitempty"`
 	Blocked      []int      `json:"blocked,omitempty"`
+	// NoPrimary are the members that answered that the replica set has no primary.
+	NoPrimary []int `json:"no_primary,omitempty"`
 	// ReadStatus says that a watch's next read is of PBM's status; StalledAt and StalledReads are since when, and in how
 	// many reads, that status has shown the backup stalled.
 	ReadStatus   bool       `json:"read_status,omitempty"`

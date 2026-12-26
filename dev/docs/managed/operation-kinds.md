@@ -537,7 +537,8 @@ It also refuses a cluster whose backup agent is not PMM's, but not while `backup
 `backup.enabled` is off: a restore stays possible when backup is switched off.
 
 - **`restore_inventory`** reads the namespaces, users, roles, clients and members through the primary,
-  the last known primary's host first.
+  the last known primary's host first. A member that knows no primary may be cut off from the others,
+  or was asked while the primary changed, so another member is asked before that counts.
 - **`restore_preflight`** reads `pbm status` and, when PBM lists the backup, `pbm describe-backup`, with
   the names of its namespaces when PMM has no manifest of it. PBM answers through the primary, so the
   step reads nothing when the one before it found none, and the report says `no_primary`.

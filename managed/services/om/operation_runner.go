@@ -59,9 +59,10 @@ type Runner struct {
 	who       string
 	interval  time.Duration
 	leaseTTL  time.Duration
-	// agents returns by node whether its pmm-agent is connected, and agentsGone since when a checking operation lacks one.
+	// agents returns by node whether its pmm-agent is connected, and agentsGone since when, by check subject, a checking
+	// operation that waits for a scan lacks one.
 	agents     func() (map[string]bool, error)
-	agentsGone map[string]time.Time
+	agentsGone map[string]map[string]time.Time
 }
 
 // NewRunner builds a Runner that drives operations on a default two-second tick under a thirty-second
@@ -82,7 +83,7 @@ func NewRunner(
 		interval:  defaultRunnerInterval,
 		leaseTTL:  defaultRunnerLeaseTTL,
 
-		agentsGone: make(map[string]time.Time),
+		agentsGone: make(map[string]map[string]time.Time),
 	}
 }
 
@@ -135,10 +136,12 @@ func (r *Runner) Run(ctx context.Context) {
 // test can drive one pass deterministically without the ticker.
 func (r *Runner) Tick(ctx context.Context) {
 	if r.ha != nil && !r.ha.IsLeader() {
+		clear(r.agentsGone)
 		return
 	}
 	epoch, err := r.renewLease(ctx)
 	if err != nil {
+		clear(r.agentsGone)
 		r.l.WithError(err).Warn("failed to renew leader lease")
 		return
 	}
@@ -272,7 +275,7 @@ func (r *Runner) driveChecking(ctx context.Context) {
 			r.driveOneChecking(ctx, op)
 		}
 		if status == models.OmOperationChecking {
-			maps.DeleteFunc(r.agentsGone, func(id string, _ time.Time) bool {
+			maps.DeleteFunc(r.agentsGone, func(id string, _ map[string]time.Time) bool {
 				return !slices.ContainsFunc(ops, func(op *models.OmOperation) bool { return op.ID == id })
 			})
 		}
@@ -289,23 +292,24 @@ func (r *Runner) endUnreachable(ctx context.Context, op *models.OmOperation, kin
 	if err != nil {
 		return false, err
 	}
-	nodes := kind.AgentNodes(op)
+	nodes, now := kind.AgentNodes(op), time.Now()
+	since := make(map[string]time.Time, len(nodes))
 	var gone []string
 	for subject, node := range nodes {
-		if !connected[node] {
+		if connected[node] {
+			continue
+		}
+		from, waiting := r.agentsGone[op.ID][subject]
+		if !waiting {
+			from = now
+		}
+		since[subject] = from
+		if now.Sub(from) >= agentReconnectGrace {
 			gone = append(gone, subject)
 		}
 	}
+	r.agentsGone[op.ID] = since
 	if len(gone) == 0 {
-		delete(r.agentsGone, op.ID)
-		return false, nil
-	}
-	since, waiting := r.agentsGone[op.ID]
-	if !waiting {
-		r.agentsGone[op.ID] = time.Now()
-		return false, nil
-	}
-	if time.Since(since) < agentReconnectGrace {
 		return false, nil
 	}
 	reason, path := pbmReasonNoAgentConnected, ""
@@ -319,6 +323,12 @@ func (r *Runner) endUnreachable(ctx context.Context, op *models.OmOperation, kin
 // driveOneChecking resolves an operation's kind and check inputs and runs its checking phase.
 func (r *Runner) driveOneChecking(ctx context.Context, op *models.OmOperation) {
 	log := r.l.WithField("operation_id", op.ID)
+	waits := false
+	defer func() {
+		if !waits {
+			delete(r.agentsGone, op.ID)
+		}
+	}()
 	kind, ok := r.registry.Kind(op.Kind)
 	if !ok {
 		log.Warnf("operation kind '%s' is not registered; skipping", op.Kind)
@@ -340,6 +350,7 @@ func (r *Runner) driveOneChecking(ctx context.Context, op *models.OmOperation) {
 			log.WithError(err).Warn("failed to end a check that waits for a pmm-agent")
 			return
 		}
+		waits = !ended
 		if ended {
 			outcome = CheckFailed
 		}
