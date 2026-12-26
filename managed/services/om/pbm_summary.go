@@ -143,6 +143,13 @@ func buildPbmSummary(
 	if err != nil {
 		return nil, pbmMemberReads{}, err
 	}
+	if summary.PartlyRestoredSince != nil {
+		phrase, err := markRepairedPhrase(q, clusterID)
+		if err != nil {
+			return nil, pbmMemberReads{}, err
+		}
+		summary.MarkRepairedPhrase = &phrase
+	}
 	summary.WritesBlockedSince, err = clusterAttentionSince(q, clusterID, AttentionWritesBlocked)
 	if err != nil {
 		return nil, pbmMemberReads{}, err

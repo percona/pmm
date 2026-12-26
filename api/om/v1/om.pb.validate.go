@@ -14637,6 +14637,10 @@ func (m *PbmSummary) validate(all bool) error {
 		}
 	}
 
+	if m.MarkRepairedPhrase != nil {
+		// no validation rules for MarkRepairedPhrase
+	}
+
 	if len(errors) > 0 {
 		return PbmSummaryMultiError(errors)
 	}

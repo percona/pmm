@@ -655,6 +655,18 @@ operation is confirmed with the phrase `RESTORE <cluster name> <first 8 characte
 has 24 hours from then. `backup.allowed` and `backup.enabled` do not matter. `GetRestore`, admin-only too, shows
 what it drops, how it stands and what it found; what viewers read of the operation names no database, user or client.
 
+| `state` | Meaning |
+|---------|---------|
+| `planned` | not sent to PBM |
+| `sending` | perhaps sent, and not confirmed |
+| `running` | started: PBM has a record of it |
+| `done` | finished by PBM |
+| `failed` | ended by PBM with an error |
+| `lost` | stopped without an end, and surely over |
+| `unfenced` | stopped without an end, and may go on, as an agent could not be restarted |
+| `not_started` | surely not started |
+| `unknown` | PMM cannot tell whether it started or still will |
+
 `om_restores` holds one row per restore: its `state`, PBM's name for it, the monitoring agents it turned off, and what
 the steps keep between their runs. Every run of a step stores its progress and its reference in one write before its
 result, in a transaction that checks the leader epoch, so a pmm-managed that stops at any point goes on where it was. Code: `restore_run.go`, `restore_run_steps.go`, `restore_state.go` (the
@@ -735,7 +747,8 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   host late. A mode that was not read removes nothing, and raises `writes_blocked` for a block PMM saw on.
 - **`restore_incomplete`** marks a cluster that a restore left half done. `backup.run` is refused meanwhile, and a
   backup that a scan finds and that started meanwhile gets the warning `cluster_partly_restored`. A later restore
-  that succeeds clears it, or `MarkClusterRepaired` with the phrase `REPAIRED <cluster name>`, which records a
+  that succeeds clears it, or `MarkClusterRepaired` with the phrase `REPAIRED <cluster name> <first 8 characters of
+  the failed restore's id>`, which `PbmSummary.mark_repaired_phrase` gives and which records a
   `cluster.mark_repaired` operation that has succeeded; no kind is registered for it, as nothing runs.
 - Release, uninstall and `pbm.uninstall` are refused while the row is there.
 

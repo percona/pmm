@@ -36737,6 +36737,12 @@
                         "format": "date-time",
                         "x-nullable": true,
                         "x-order": 17
+                      },
+                      "mark_repaired_phrase": {
+                        "description": "What to type to mark a partly restored cluster as repaired; unset for any other cluster.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 18
                       }
                     }
                   },
@@ -37323,7 +37329,7 @@
               "type": "object",
               "properties": {
                 "confirm_phrase": {
-                  "description": "The word REPAIRED, a space and the cluster's name.",
+                  "description": "The word REPAIRED, the cluster's name and the first 8 characters of the failed restore's id, as PbmSummary gives it.",
                   "type": "string",
                   "x-order": 0
                 }
@@ -44745,7 +44751,7 @@
                   "x-order": 3
                 },
                 "state": {
-                  "description": "RestoreState is how far a restore got, as far as PMM can tell.\n\n - RESTORE_STATE_UNSPECIFIED: Not known.\n - RESTORE_STATE_PLANNED: Not sent to Percona Backup for MongoDB.\n - RESTORE_STATE_SENDING: Perhaps sent, and not confirmed.\n - RESTORE_STATE_RUNNING: Started.\n - RESTORE_STATE_DONE: Finished by Percona Backup for MongoDB.\n - RESTORE_STATE_FAILED: Ended with an error.\n - RESTORE_STATE_LOST: Stopped without an end, and surely over.\n - RESTORE_STATE_UNFENCED: Stopped without an end, and may go on, as its host cannot be reached.\n - RESTORE_STATE_NOT_STARTED: Surely not started.\n - RESTORE_STATE_UNKNOWN: PMM cannot tell whether it started or still will.",
+                  "description": "RestoreState is how far a restore got, as far as PMM can tell.",
                   "type": "string",
                   "default": "RESTORE_STATE_UNSPECIFIED",
                   "enum": [

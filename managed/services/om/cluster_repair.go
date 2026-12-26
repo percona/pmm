@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -123,9 +124,16 @@ func refusePartlyRestored(q *reform.Querier, clusterID string) error {
 		"The cluster is only partly restored. Restore a backup, or mark it as repaired")
 }
 
-// markRepairedPhrase is what an admin types to mark a cluster as repaired.
-func markRepairedPhrase(clusterName string) string {
-	return "REPAIRED " + clusterName
+// markRepairedPhrase is what an admin types to mark a cluster as repaired: its name and the short id of the restore that left it
+// half done.
+func markRepairedPhrase(q *reform.Querier, clusterID string) (string, error) {
+	var name, restore string
+	err := q.QueryRow("SELECT c.name, COALESCE((SELECT operation_id::text FROM om_restores r WHERE r.cluster_id = c.id AND r.data_dropped "+
+		"ORDER BY r.started_at DESC NULLS LAST LIMIT 1), '') FROM om_clusters c WHERE c.id = $1", clusterID).Scan(&name, &restore)
+	if err != nil {
+		return "", fmt.Errorf("failed to look for the restore that left cluster %s half done: %w", clusterID, err)
+	}
+	return strings.TrimSpace(fmt.Sprintf("REPAIRED %s %.8s", name, restore)), nil
 }
 
 // MarkClusterRepaired allows backups again on a cluster that a restore left half done, on an admin's word that its data was
@@ -155,7 +163,10 @@ func (s *Service) MarkClusterRepaired(ctx context.Context, req *omv1.MarkCluster
 		if !errors.Is(err, reform.ErrNoRows) {
 			return status.Errorf(codes.Internal, "failed to look for an open restore: %s", err)
 		}
-		phrase := markRepairedPhrase(cluster.Name)
+		phrase, err := markRepairedPhrase(tx.Querier, cluster.ID)
+		if err != nil {
+			return status.Error(codes.Internal, err.Error())
+		}
 		if req.GetConfirmPhrase() != phrase {
 			return status.Errorf(codes.InvalidArgument, "to mark the cluster as repaired, confirm with '%s'", phrase)
 		}

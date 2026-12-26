@@ -431,17 +431,6 @@ type GetRestoreOKBody struct {
 	BackupName string `json:"backup_name,omitempty"`
 
 	// RestoreState is how far a restore got, as far as PMM can tell.
-	//
-	//  - RESTORE_STATE_UNSPECIFIED: Not known.
-	//  - RESTORE_STATE_PLANNED: Not sent to Percona Backup for MongoDB.
-	//  - RESTORE_STATE_SENDING: Perhaps sent, and not confirmed.
-	//  - RESTORE_STATE_RUNNING: Started.
-	//  - RESTORE_STATE_DONE: Finished by Percona Backup for MongoDB.
-	//  - RESTORE_STATE_FAILED: Ended with an error.
-	//  - RESTORE_STATE_LOST: Stopped without an end, and surely over.
-	//  - RESTORE_STATE_UNFENCED: Stopped without an end, and may go on, as its host cannot be reached.
-	//  - RESTORE_STATE_NOT_STARTED: Surely not started.
-	//  - RESTORE_STATE_UNKNOWN: PMM cannot tell whether it started or still will.
 	// Enum: ["RESTORE_STATE_UNSPECIFIED","RESTORE_STATE_PLANNED","RESTORE_STATE_SENDING","RESTORE_STATE_RUNNING","RESTORE_STATE_DONE","RESTORE_STATE_FAILED","RESTORE_STATE_LOST","RESTORE_STATE_UNFENCED","RESTORE_STATE_NOT_STARTED","RESTORE_STATE_UNKNOWN"]
 	State *string `json:"state,omitempty"`
 

@@ -705,26 +705,16 @@ func (BackupOrigin) EnumDescriptor() ([]byte, []int) {
 type RestoreState int32
 
 const (
-	// Not known.
 	RestoreState_RESTORE_STATE_UNSPECIFIED RestoreState = 0
-	// Not sent to Percona Backup for MongoDB.
-	RestoreState_RESTORE_STATE_PLANNED RestoreState = 1
-	// Perhaps sent, and not confirmed.
-	RestoreState_RESTORE_STATE_SENDING RestoreState = 2
-	// Started.
-	RestoreState_RESTORE_STATE_RUNNING RestoreState = 3
-	// Finished by Percona Backup for MongoDB.
-	RestoreState_RESTORE_STATE_DONE RestoreState = 4
-	// Ended with an error.
-	RestoreState_RESTORE_STATE_FAILED RestoreState = 5
-	// Stopped without an end, and surely over.
-	RestoreState_RESTORE_STATE_LOST RestoreState = 6
-	// Stopped without an end, and may go on, as its host cannot be reached.
-	RestoreState_RESTORE_STATE_UNFENCED RestoreState = 7
-	// Surely not started.
+	RestoreState_RESTORE_STATE_PLANNED     RestoreState = 1
+	RestoreState_RESTORE_STATE_SENDING     RestoreState = 2
+	RestoreState_RESTORE_STATE_RUNNING     RestoreState = 3
+	RestoreState_RESTORE_STATE_DONE        RestoreState = 4
+	RestoreState_RESTORE_STATE_FAILED      RestoreState = 5
+	RestoreState_RESTORE_STATE_LOST        RestoreState = 6
+	RestoreState_RESTORE_STATE_UNFENCED    RestoreState = 7
 	RestoreState_RESTORE_STATE_NOT_STARTED RestoreState = 8
-	// PMM cannot tell whether it started or still will.
-	RestoreState_RESTORE_STATE_UNKNOWN RestoreState = 9
+	RestoreState_RESTORE_STATE_UNKNOWN     RestoreState = 9
 )
 
 // Enum value maps for RestoreState.
@@ -6430,7 +6420,7 @@ type MarkClusterRepairedRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The managed cluster.
 	ClusterId string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
-	// The word REPAIRED, a space and the cluster's name.
+	// The word REPAIRED, the cluster's name and the first 8 characters of the failed restore's id, as PbmSummary gives it.
 	ConfirmPhrase string `protobuf:"bytes,2,opt,name=confirm_phrase,json=confirmPhrase,proto3" json:"confirm_phrase,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -8626,6 +8616,8 @@ type PbmSummary struct {
 	PartlyRestoredSince *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=partly_restored_since,json=partlyRestoredSince,proto3,oneof" json:"partly_restored_since,omitempty"`
 	// Since when PMM blocks the writes of applications after a restore, unset when it does not.
 	WritesBlockedSince *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=writes_blocked_since,json=writesBlockedSince,proto3,oneof" json:"writes_blocked_since,omitempty"`
+	// What to type to mark a partly restored cluster as repaired; unset for any other cluster.
+	MarkRepairedPhrase *string `protobuf:"bytes,19,opt,name=mark_repaired_phrase,json=markRepairedPhrase,proto3,oneof" json:"mark_repaired_phrase,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -8784,6 +8776,13 @@ func (x *PbmSummary) GetWritesBlockedSince() *timestamppb.Timestamp {
 		return x.WritesBlockedSince
 	}
 	return nil
+}
+
+func (x *PbmSummary) GetMarkRepairedPhrase() string {
+	if x != nil && x.MarkRepairedPhrase != nil {
+		return *x.MarkRepairedPhrase
+	}
+	return ""
 }
 
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
@@ -13690,7 +13689,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\v_agent_userB\x16\n" +
 	"\x14_pbm_package_versionB\x12\n" +
 	"\x10_pbm_unit_activeB\x19\n" +
-	"\x17_pbm_uri_names_database\"\x9d\a\n" +
+	"\x17_pbm_uri_names_database\"\xed\a\n" +
 	"\n" +
 	"PbmSummary\x12\x1d\n" +
 	"\n" +
@@ -13713,12 +13712,14 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\fbackup_owner\x18\x0f \x01(\tR\vbackupOwner\x126\n" +
 	"\tconfigure\x18\x10 \x01(\v2\x18.om.v1.PbmConfigureStateR\tconfigure\x12S\n" +
 	"\x15partly_restored_since\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x13partlyRestoredSince\x88\x01\x01\x12Q\n" +
-	"\x14writes_blocked_since\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\x12writesBlockedSince\x88\x01\x01B\n" +
+	"\x14writes_blocked_since\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\x12writesBlockedSince\x88\x01\x01\x125\n" +
+	"\x14mark_repaired_phrase\x18\x13 \x01(\tH\x04R\x12markRepairedPhrase\x88\x01\x01B\n" +
 	"\n" +
 	"\b_read_atB\x0f\n" +
 	"\r_attempted_atB\x18\n" +
 	"\x16_partly_restored_sinceB\x17\n" +
-	"\x15_writes_blocked_since\"\xcb\x01\n" +
+	"\x15_writes_blocked_sinceB\x17\n" +
+	"\x15_mark_repaired_phrase\"\xcb\x01\n" +
 	"\x11PbmConfigureState\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12!\n" +
 	"\foperation_id\x18\x02 \x01(\tR\voperationId\x12>\n" +

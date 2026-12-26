@@ -1274,7 +1274,7 @@ message AllowWritesResponse {
 message MarkClusterRepairedRequest {
   // The managed cluster.
   string cluster_id = 1 [(validate.rules).string.min_len = 1];
-  // The word REPAIRED, a space and the cluster's name.
+  // The word REPAIRED, the cluster's name and the first 8 characters of the failed restore's id, as PbmSummary gives it.
   string confirm_phrase = 2 [(validate.rules).string.min_len = 1];
 }
 
@@ -1300,25 +1300,15 @@ message RunRestoreResponse {
 
 // RestoreState is how far a restore got, as far as PMM can tell.
 enum RestoreState {
-  // Not known.
   RESTORE_STATE_UNSPECIFIED = 0;
-  // Not sent to Percona Backup for MongoDB.
   RESTORE_STATE_PLANNED = 1;
-  // Perhaps sent, and not confirmed.
   RESTORE_STATE_SENDING = 2;
-  // Started.
   RESTORE_STATE_RUNNING = 3;
-  // Finished by Percona Backup for MongoDB.
   RESTORE_STATE_DONE = 4;
-  // Ended with an error.
   RESTORE_STATE_FAILED = 5;
-  // Stopped without an end, and surely over.
   RESTORE_STATE_LOST = 6;
-  // Stopped without an end, and may go on, as its host cannot be reached.
   RESTORE_STATE_UNFENCED = 7;
-  // Surely not started.
   RESTORE_STATE_NOT_STARTED = 8;
-  // PMM cannot tell whether it started or still will.
   RESTORE_STATE_UNKNOWN = 9;
 }
 
@@ -1724,6 +1714,8 @@ message PbmSummary {
   optional google.protobuf.Timestamp partly_restored_since = 17;
   // Since when PMM blocks the writes of applications after a restore, unset when it does not.
   optional google.protobuf.Timestamp writes_blocked_since = 18;
+  // What to type to mark a partly restored cluster as repaired; unset for any other cluster.
+  optional string mark_repaired_phrase = 19;
 }
 
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.

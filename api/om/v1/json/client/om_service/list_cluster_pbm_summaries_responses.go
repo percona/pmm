@@ -576,6 +576,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// Format: date-time
 	WritesBlockedSince *strfmt.DateTime `json:"writes_blocked_since,omitempty"`
 
+	// What to type to mark a partly restored cluster as repaired; unset for any other cluster.
+	MarkRepairedPhrase *string `json:"mark_repaired_phrase,omitempty"`
+
 	// configure
 	Configure *ListClusterPbmSummariesOKBodySummariesItems0Configure `json:"configure,omitempty"`
 

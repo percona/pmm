@@ -189,7 +189,7 @@ MarkClusterRepairedBody MarkClusterRepairedRequest says that a partly restored c
 swagger:model MarkClusterRepairedBody
 */
 type MarkClusterRepairedBody struct {
-	// The word REPAIRED, a space and the cluster's name.
+	// The word REPAIRED, the cluster's name and the first 8 characters of the failed restore's id, as PbmSummary gives it.
 	ConfirmPhrase string `json:"confirm_phrase,omitempty"`
 }
 

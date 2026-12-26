@@ -265,9 +265,16 @@ func TestPartlyRestoredCluster(t *testing.T) {
 		require.NoError(t, err)
 		var name string
 		require.NoError(t, db.QueryRow("SELECT name FROM om_clusters WHERE id = $1", f.clusterID).Scan(&name))
-		_, err = repair(t, f, "yes")
-		assertStatus(t, err, codes.InvalidArgument, "to mark the cluster as repaired, confirm with 'REPAIRED "+name+"'")
-		operationID, err := repair(t, f, "REPAIRED "+name)
+		require.NoError(t, db.Insert(&models.OmRestore{
+			OperationID: restore.ID, ClusterID: f.clusterID, BackupID: restore.ID, BackupName: testBackupName, State: models.OmRestoreFailed, DataDropped: true,
+		}))
+		phrase := "REPAIRED " + name + " " + restore.ID[:8]
+		_, err = repair(t, f, "REPAIRED "+name)
+		assertStatus(t, err, codes.InvalidArgument, "to mark the cluster as repaired, confirm with '"+phrase+"'")
+		resp, err := f.svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{ClusterId: &f.clusterID})
+		require.NoError(t, err)
+		assert.Equal(t, phrase, resp.Summaries[0].GetMarkRepairedPhrase(), "the summary gives the phrase to type")
+		operationID, err := repair(t, f, phrase)
 		require.NoError(t, err)
 
 		op, _, err := getOperation(db.Querier, operationID)
