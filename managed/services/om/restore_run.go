@@ -58,8 +58,8 @@ const restoreCheckMaxAge = time.Hour
 type restoreRunParams struct {
 	CheckID   string              `json:"check_id"`
 	Databases []inventoryDatabase `json:"databases"`
-	// NoWriteBlock is the check's text on why PMM cannot block writes, empty when the check could not tell.
-	NoWriteBlock string `json:"no_write_block,omitempty"`
+	// WriteBlock is what the check says when PMM cannot block writes, or may not be able to; nil when it can.
+	WriteBlock *restoreFinding `json:"write_block,omitempty"`
 }
 
 // RestoreRunKind returns the kind that restores a backup to its cluster under the cluster's lock; one that fails keeps its
@@ -339,24 +339,11 @@ func checkedPlan(q *reform.Querier, backupID, checkID string) (*restoreRunParams
 		plan.Databases = append(plan.Databases, inventoryDatabase{Name: database.Name, Size: database.SizeBytes})
 	}
 	for _, finding := range report.Findings {
-		if finding.Code == writeBlockReasonUnavailable {
-			plan.NoWriteBlock = finding.Text
+		if finding.Code == writeBlockReasonUnavailable || finding.Code == restoreFindingWriteBlockUnread {
+			plan.WriteBlock = &restoreFinding{Code: finding.Code, Text: finding.Text}
 		}
 	}
 	return plan, nil
-}
-
-// restoreWriteBlockUnknown is the notice of a cluster on which only the restore itself finds out whether writes can be blocked.
-const restoreWriteBlockUnknown = "write_block_unknown"
-
-// writeBlockNotice returns what an admin is told before a restore of the write block it will have.
-func writeBlockNotice(restore *restoreRunParams) restoreFinding {
-	if restore != nil && restore.NoWriteBlock != "" {
-		return restoreFinding{Code: writeBlockReasonUnavailable, Text: restore.NoWriteBlock}
-	}
-	return restoreFinding{Code: restoreWriteBlockUnknown, Text: "PMM blocks the writes of applications during the restore if the users it logs in as " +
-		"may do that on this cluster, which only shows once the restore runs. If they may not, the restore goes on without a block. Users " +
-		"with the root role can write in any case."}
 }
 
 // restoreNotices are what an admin is told before every restore.
@@ -417,7 +404,10 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 			strings.Join(names, ", "))})
 	}
 	params := pbmParamsOf(op)
-	notices := append(slices.Clone(restoreNotices), writeBlockNotice(params.Restore))
+	notices := slices.Clone(restoreNotices)
+	if params.Restore != nil && params.Restore.WriteBlock != nil {
+		notices = append(notices, *params.Restore.WriteBlock)
+	}
 	risks, err := findBackupRisks(q, restore.BackupID)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())

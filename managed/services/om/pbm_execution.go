@@ -641,6 +641,8 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return e.runRestorePreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case restoreInventoryStep:
 		return e.runRestoreInventoryStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case restoreWriteBlockStep:
+		return e.runRestoreWriteBlockStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case restoreCompareStep:
 		return e.runRestoreCompareStep(ctx, params, ref)
 	case restoreReadyStep, restoreGuardOnStep, restoreStartStep, restoreObserveStep, restoreUsersStep, restoreVerifyStep, restoreGuardOffStep:

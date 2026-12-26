@@ -550,9 +550,13 @@ It also refuses a cluster whose backup agent is not PMM's, but not while `backup
 - **`restore_inventory`** reads the namespaces, users, roles, clients and members through the primary,
   the last known primary's host first. A member that knows no primary may be cut off from the others,
   or was asked while the primary changed, so another member is asked before that counts.
+- **`restore_write_block`** asks a member whether PMM's user may block writes, as `restore_guard_on` does before it blocks them,
+  and as PMM's automation user when the backup agent's user cannot log in. It reads nothing without a reading of the cluster or
+  below feature compatibility version 6.0. It never fails for an answer it does not get, as from a PMM Extensions that refuses
+  the request.
 - **`restore_preflight`** reads `pbm status` and, when PBM lists the backup, `pbm describe-backup`, with
   the names of its namespaces when PMM has no manifest of it. PBM answers through the primary, so the
-  step reads nothing when the one before it found none, and the report says `no_primary`.
+  step reads nothing when `restore_inventory` found none, and the report says `no_primary`.
 - **`restore_compare`** runs in pmm-managed and writes the report.
 
 **What it finds is an answer, not a failure.** A step fails only when it could not read. Everything
@@ -561,15 +565,15 @@ else is a finding with a code, a text and whether it blocks a restore:
 | | Codes |
 |-|-------|
 | Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `reading_incomplete` |
-| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `restores_nothing_newer` |
+| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_unknown`, `restores_nothing_newer` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
   does not. Another major version only warns, unless PMM does not know whether both sides are at the
   same compatibility version. Data-bearing members that run more than one PBM release block
   (`pbm_versions_differ`); an unknown release is no difference but `pbm_version_unknown`.
-- **The write block** needs feature compatibility version 6.0: below it the check says `write_block_unavailable`, `RunRestore`
-  seals its text, and `GetRestore` repeats it among the notices to confirm. Whether the users PMM logs in as may switch the
-  block is not read by the check, so otherwise the notice is `write_block_unknown` and the restore finds out.
+- **The write block** needs feature compatibility version 6.0 and a right of the user that PMM logs in as. The check says
+  `write_block_unavailable` when one is missing, and `write_block_unknown` when it could not read it. `RunRestore` seals the finding, and
+  `GetRestore` repeats it among the notices to confirm. Neither is there when PMM can block writes.
 - **The storage** PBM uses, as the last managed scan read it, is compared with the applied one, since
   PBM restores from its own. A reading older than the settings, or stale, gives `storage_unchecked`,
   whose text says which it is; `storage_read_at` says when the reading was made.

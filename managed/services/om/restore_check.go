@@ -41,7 +41,9 @@ const restoreCheckKind = "restore.check"
 const (
 	restorePreflightStep = "restore_preflight"
 	restoreInventoryStep = "restore_inventory"
-	restoreCompareStep   = "restore_compare"
+	// It reads whether PMM can block the writes of users, and never fails for that.
+	restoreWriteBlockStep = "restore_write_block"
+	restoreCompareStep    = "restore_compare"
 )
 
 // Reasons a restore is refused for the PBM releases of the cluster's agents.
@@ -92,7 +94,8 @@ func RestoreCheckKind() OperationKind {
 func restoreCheckSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	return []StepPlan{
-		pbmRunStep(params, restoreInventoryStep), pbmRunStep(params, restorePreflightStep), pbmRunStep(params, restoreCompareStep),
+		pbmRunStep(params, restoreInventoryStep), pbmRunStep(params, restoreWriteBlockStep), pbmRunStep(params, restorePreflightStep),
+		pbmRunStep(params, restoreCompareStep),
 	}
 }
 
@@ -181,6 +184,10 @@ func (s *Service) CheckRestore(ctx context.Context, req *omv1.CheckRestoreReques
 			return err
 		}
 		params, err := sealPbmAgents(tx, cluster, targets, restoreNotOursError())
+		if err != nil {
+			return err
+		}
+		params.AutomationUsername, params.AutomationSecretID, _, err = clusterAutomationUser(tx, cluster.ID)
 		if err != nil {
 			return err
 		}
@@ -403,6 +410,8 @@ type restoreReading struct {
 	Findings  []restoreFinding  `json:"findings"`
 	Backup    *restoreBackup    `json:"backup,omitempty"`
 	Inventory *clusterInventory `json:"inventory,omitempty"`
+	// CanBlockWrites is nil when PMM could not read it.
+	CanBlockWrites *bool `json:"can_block_writes,omitempty"`
 }
 
 // restoreFinding is one thing to know before a restore and whether it blocks one.

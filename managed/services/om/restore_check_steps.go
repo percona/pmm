@@ -28,6 +28,8 @@ import (
 	"unicode"
 
 	goversion "github.com/hashicorp/go-version"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"gopkg.in/reform.v1"
@@ -38,26 +40,27 @@ import (
 
 // Codes of the findings of a restore check that no other step names.
 const (
-	restoreFindingGone           = "backup_gone"
-	restoreFindingNotRestorable  = "backup_not_restorable"
-	restoreFindingIncompatible   = "backup_incompatible"
-	restoreFindingFCV            = "fcv_differs"
-	restoreFindingMajor          = "mongodb_major_differs"
-	restoreFindingReplicaSet     = "replica_set_missing"
-	restoreFindingNoPrimary      = "no_primary"
-	restoreFindingMemberDown     = "member_down"
-	restoreFindingStorage        = "storage_differs"
-	restoreFindingStorageUnread  = "storage_unchecked"
-	restoreFindingVersionsUnread = "versions_unknown"
-	restoreFindingSelective      = "selective_unknown"
-	restoreFindingTruncated      = "truncated"
-	restoreFindingNoManifest     = "no_manifest"
-	restoreFindingClients        = "clients_connected"
-	restoreFindingClientsUnread  = "clients_unknown"
-	restoreFindingNothingNewer   = "restores_nothing_newer"
-	restoreFindingFCVChanging    = "fcv_changing"
-	restoreFindingNotRead        = "reading_incomplete"
-	restoreFindingUnsettled      = "earlier_restore_unsettled"
+	restoreFindingGone             = "backup_gone"
+	restoreFindingNotRestorable    = "backup_not_restorable"
+	restoreFindingIncompatible     = "backup_incompatible"
+	restoreFindingFCV              = "fcv_differs"
+	restoreFindingMajor            = "mongodb_major_differs"
+	restoreFindingReplicaSet       = "replica_set_missing"
+	restoreFindingNoPrimary        = "no_primary"
+	restoreFindingMemberDown       = "member_down"
+	restoreFindingStorage          = "storage_differs"
+	restoreFindingStorageUnread    = "storage_unchecked"
+	restoreFindingVersionsUnread   = "versions_unknown"
+	restoreFindingWriteBlockUnread = "write_block_unknown"
+	restoreFindingSelective        = "selective_unknown"
+	restoreFindingTruncated        = "truncated"
+	restoreFindingNoManifest       = "no_manifest"
+	restoreFindingClients          = "clients_connected"
+	restoreFindingClientsUnread    = "clients_unknown"
+	restoreFindingNothingNewer     = "restores_nothing_newer"
+	restoreFindingFCVChanging      = "fcv_changing"
+	restoreFindingNotRead          = "reading_incomplete"
+	restoreFindingUnsettled        = "earlier_restore_unsettled"
 )
 
 // Reasons om_backup could not read what the cluster holds.
@@ -339,6 +342,39 @@ func (e *pbmStepExecutor) runRestoreInventoryStep(
 	return pbmStepResult(StepResultOk, ref)
 }
 
+// runRestoreWriteBlockStep reads whether PMM can block writes, as the restore does before it blocks them; an answer it cannot get,
+// as from a PMM Extensions that does not know the request, only leaves that unknown.
+func (e *pbmStepExecutor) runRestoreWriteBlockStep(
+	ctx context.Context, idempotencyKey string, epoch int64, params pbmParams, ref pbmStepRef,
+) (StepResultKind, []byte, error) {
+	_, reading, err := loadRestoreCheck(e.db.Querier, e.op.ID)
+	if err != nil {
+		return "", nil, err
+	}
+	if reading.Inventory == nil || reading.blocksNoWrites() {
+		return pbmStepResult(StepResultOk, ref)
+	}
+	kind, found, err := e.writeBlock(ctx, idempotencyKey, epoch, params, &ref, writeBlockRead)
+	if status.Code(err) == codes.InvalidArgument {
+		return pbmStepResult(StepResultOk, ref)
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	if kind == StepResultTimedOut {
+		return pbmStepResult(kind, ref)
+	}
+	if found != nil {
+		reading.CanBlockWrites = new(found.Mode != nil && found.CanSwitch)
+		err = saveRestoreReading(e.db.Querier, e.op.ID, reading)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	ref.Reason = ""
+	return pbmStepResult(StepResultOk, ref)
+}
+
 // runRestoreCompareStep makes the check's report of what the steps before it read, once.
 func (e *pbmStepExecutor) runRestoreCompareStep(ctx context.Context, params pbmParams, ref pbmStepRef) (StepResultKind, []byte, error) {
 	if params.Check == nil {
@@ -583,7 +619,10 @@ func (r *restoreReading) addCluster(params pbmParams) {
 		r.add(false, restoreFindingClients, fmt.Sprintf("clients hold %d connections to the primary%s; stop the applications before a "+
 			"restore, as it drops what they use and does not keep what they write meanwhile", inventory.ClientConnections, who))
 	}
-	r.addWriteBlock()
+	if params.Restore == nil {
+		// A restore finds that out when it blocks them.
+		r.addWriteBlock()
+	}
 	if r.Backup == nil {
 		return
 	}
@@ -630,15 +669,34 @@ func restoreClientNames(clients []inventoryClient) string {
 // writeBlockOldestFCV is the oldest feature compatibility version at which MongoDB can block the writes of users.
 const writeBlockOldestFCV = "6.0"
 
-// addWriteBlock records that PMM will not be able to block writes; whether its users may is only known once the restore tries.
+// restoreWithoutBlock is what a person has to do when PMM does not block writes.
+const restoreWithoutBlock = "Stop every application before you go on, as whatever they write meanwhile can stay in the cluster"
+
+// blocksNoWrites reports whether the cluster's feature compatibility version is known to be too old to block writes.
+func (r *restoreReading) blocksNoWrites() bool {
+	fcv := releaseSeries(r.Inventory.FCV)
+	return fcv != "" && goversion.Must(goversion.NewVersion(fcv)).LessThan(goversion.Must(goversion.NewVersion(writeBlockOldestFCV)))
+}
+
+// addWriteBlock records that PMM cannot block writes, or that it does not know whether it can.
 func (r *restoreReading) addWriteBlock() {
 	fcv := releaseSeries(r.Inventory.FCV)
-	if fcv == "" || !goversion.Must(goversion.NewVersion(fcv)).LessThan(goversion.Must(goversion.NewVersion(writeBlockOldestFCV))) {
-		return
+	switch {
+	case r.blocksNoWrites():
+		r.add(false, writeBlockReasonUnavailable, fmt.Sprintf("PMM cannot block the writes of applications during the restore: that needs feature "+
+			"compatibility version %s, and the cluster is at %s. %s", writeBlockOldestFCV, fcv, restoreWithoutBlock))
+	case r.CanBlockWrites == nil:
+		r.add(false, restoreFindingWriteBlockUnread, fmt.Sprintf("PMM could not find out whether it can block the writes of applications during the "+
+			"restore: that needs feature compatibility version %s and a right of the user it logs in as. If it cannot, the restore goes on without a "+
+			"block. %s", writeBlockOldestFCV, restoreWithoutBlock))
+	case *r.CanBlockWrites:
+	case fcv == "":
+		r.add(false, writeBlockReasonUnavailable, fmt.Sprintf("PMM cannot block the writes of applications during the restore: that needs feature "+
+			"compatibility version %s and a right of the user it logs in as, and one of them is missing. %s", writeBlockOldestFCV, restoreWithoutBlock))
+	default:
+		r.add(false, writeBlockReasonUnavailable, "PMM cannot block the writes of applications during the restore: the user it logs in as has no right "+
+			"to do that on this cluster. "+restoreWithoutBlock)
 	}
-	r.add(false, writeBlockReasonUnavailable, fmt.Sprintf("PMM cannot block the writes of applications during the restore: that needs feature "+
-		"compatibility version %s, and the cluster is at %s. Stop every application before you go on, as whatever they write meanwhile "+
-		"can stay in the cluster", writeBlockOldestFCV, fcv))
 }
 
 // addVersions compares the MongoDB release and the feature compatibility version of the backup and the cluster.

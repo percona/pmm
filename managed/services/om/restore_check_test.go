@@ -26,6 +26,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -70,6 +71,7 @@ func TestCheckRestore(t *testing.T) {
 		op, _, err := getOperation(db.Querier, operationID)
 		require.NoError(t, err)
 		assert.Equal(t, "restore.check", op.Kind)
+		assert.NotEmpty(t, pbmParamsOf(op).AutomationSecretID)
 		assert.Equal(t, models.OmOperationChecking, op.Status)
 		assert.WithinDuration(t, time.Now().Add(30*time.Minute), *op.DeadlineAt, time.Minute)
 		params := pbmParamsOf(op)
@@ -781,6 +783,115 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 }
 
+func TestRestoreWriteBlockStep(t *testing.T) {
+	read := extensionsPbmHostStepParams{Action: "read"}
+	// with is a check that has read a cluster at the feature compatibility version.
+	with := func(t *testing.T, fcv string) backupRun {
+		t.Helper()
+		run := newRestoreCheck(t)
+		inventory := testInventory(t)
+		inventory.FCV = fcv
+		require.NoError(t, saveRestoreReading(run.db.Querier, run.op.ID, restoreReading{Inventory: inventory}))
+		return run
+	}
+	noMode := &pbmHostStepResult{Kind: pbmHostStepWriteBlock, WriteBlock: &writeBlockResult{CanSwitch: true}}
+
+	for name, tc := range map[string]struct {
+		result *pbmHostStepResult
+		want   bool
+	}{
+		"a user that may block writes":      {result: writesAre(1, 1, true), want: true},
+		"a user that may not":               {result: writesAre(1, 1, false)},
+		"a MongoDB that has no write block": {result: noMode},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := with(t, "8.0")
+			key := run.begin(t, restoreWriteBlockStep)
+			kind, _ := run.reads(t, restoreWriteBlockStep, key, key+"/0", read, tc.result)
+			require.Equal(t, StepResultOk, kind)
+			reading := run.readingOf(t)
+			assert.Equal(t, &tc.want, reading.CanBlockWrites)
+			assert.Equal(t, "rs0", reading.Inventory.ReplicaSet, "what the step before it read stays")
+		})
+	}
+
+	t.Run("a feature compatibility version that is too old, or no reading of the cluster, asks nothing", func(t *testing.T) {
+		run := with(t, "5.0")
+		for _, inventory := range []*clusterInventory{run.readingOf(t).Inventory, nil} {
+			require.NoError(t, saveRestoreReading(run.db.Querier, run.op.ID, restoreReading{Inventory: inventory}))
+			kind, _, err := run.executor.runRestoreWriteBlockStep(t.Context(), "key", 1, pbmParamsOf(run.op), pbmStepRef{})
+			require.NoError(t, err)
+			assert.Equal(t, StepResultOk, kind)
+			assert.Nil(t, run.readingOf(t).CanBlockWrites)
+		}
+	})
+
+	t.Run("asks as the automation user when the agent's user cannot log in", func(t *testing.T) {
+		run := with(t, "8.0")
+		key := run.begin(t, restoreWriteBlockStep)
+		run.sends(key+"/0", 1, pbmHostStepWriteBlock, read, accepted("sub-1"))
+		run.tick(t, restoreWriteBlockStep, key)
+		run.ends("sub-1", hostStepObserveFailed, "login_failed", nil)
+		kind, _ := run.tick(t, restoreWriteBlockStep, key)
+		require.Equal(t, StepResultTimedOut, kind)
+		params := extensionsPbmHostStepParams{OS: "ubuntu", Action: "read", Login: &writeBlockLogin{Username: automationUsername, MongodPort: 27018}}
+		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/1", 0, pbmHostStepWriteBlock, params, new("automation-pw"))).
+			Return(accepted("sub-2"), nil).Once()
+		run.tick(t, restoreWriteBlockStep, key)
+		run.ends("sub-2", hostStepObserveOk, "", writesAre(1, 1, true))
+		kind, _ = run.tick(t, restoreWriteBlockStep, key)
+		require.Equal(t, StepResultOk, kind)
+		assert.Equal(t, new(true), run.readingOf(t).CanBlockWrites)
+	})
+
+	t.Run("one that cannot be read stays unknown and does not fail the check", func(t *testing.T) {
+		run := with(t, "8.0")
+		key := run.begin(t, restoreWriteBlockStep)
+		var kind StepResultKind
+		var ref pbmStepRef
+		for i := range backupMaxFailedReads {
+			require.NotEqual(t, StepResultOk, kind)
+			sendKey := key + "/" + strconv.Itoa(i)
+			run.sends(sendKey, run.memberAt(t, key), pbmHostStepWriteBlock, read, accepted(sendKey))
+			run.tick(t, restoreWriteBlockStep, key)
+			run.ends(sendKey, hostStepObserveFailed, "cluster_unreadable", nil)
+			kind, ref = run.tick(t, restoreWriteBlockStep, key)
+			run.readNow(t, key)
+		}
+		assert.Equal(t, StepResultOk, kind)
+		assert.Empty(t, ref.Reason)
+		assert.Nil(t, run.readingOf(t).CanBlockWrites)
+	})
+
+	for name, tc := range map[string]struct {
+		code codes.Code
+		kind StepResultKind
+		err  string
+	}{
+		"a PMM Extensions that does not know the request leaves it unknown": {code: codes.InvalidArgument, kind: StepResultOk},
+		"a PMM Extensions that does not answer is asked again": {
+			code: codes.Unavailable, err: "rpc error: code = Unavailable desc = refused",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := with(t, "8.0")
+			key := run.begin(t, restoreWriteBlockStep)
+			params := read
+			params.OS = "ubuntu"
+			run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 1, pbmHostStepWriteBlock, params, nil)).
+				Return(nil, status.Error(tc.code, "refused")).Once()
+			kind, _, err := run.executor.Run(t.Context(), run.runPlan(-1, restoreWriteBlockStep), key)
+			assert.Equal(t, tc.kind, kind)
+			if tc.err == "" {
+				require.NoError(t, err)
+			} else {
+				require.EqualError(t, err, tc.err)
+			}
+			assert.Nil(t, run.readingOf(t).CanBlockWrites)
+		})
+	}
+}
+
 func TestInventoryResultDecodes(t *testing.T) {
 	var obs extensionsPbmHostStepObservation
 	require.NoError(t, json.Unmarshal([]byte(`{"status": "ok", "reason": null, "result": {"kind": "cluster_inventory", "member": "node00:27017",
@@ -892,7 +1003,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	}
 	read := func(t *testing.T) restoreReading {
 		t.Helper()
-		reading := restoreReading{Inventory: testInventory(t)}
+		reading := restoreReading{Inventory: testInventory(t), CanBlockWrites: new(true)}
 		reading.addDescribed(describedBackup(), testBackupName)
 		return reading
 	}
@@ -996,6 +1107,17 @@ func TestRestoreCompareStep(t *testing.T) {
 			text: "PMM cannot block the writes of applications during the restore: that needs feature compatibility version 6.0, and the cluster is " +
 				"at 5.0. Stop every application before you go on, as whatever they write meanwhile can stay in the cluster",
 		},
+		"users that may not block writes": {
+			change: func(reading *restoreReading) { reading.CanBlockWrites = new(false) }, want: []string{"write_block_unavailable"},
+			text: "PMM cannot block the writes of applications during the restore: the user it logs in as has no right to do that on this cluster. " +
+				"Stop every application before you go on, as whatever they write meanwhile can stay in the cluster",
+		},
+		"a write block that could not be read": {
+			change: func(reading *restoreReading) { reading.CanBlockWrites = nil }, want: []string{"write_block_unknown"},
+			text: "PMM could not find out whether it can block the writes of applications during the restore: that needs feature compatibility " +
+				"version 6.0 and a right of the user it logs in as. If it cannot, the restore goes on without a block. Stop every application before " +
+				"you go on, as whatever they write meanwhile can stay in the cluster",
+		},
 		"another major version": {
 			change: func(reading *restoreReading) { reading.Inventory.MongodbVersion = "8.2.1" }, want: []string{"mongodb_major_differs"},
 			text: "the backup was taken from MongoDB 8.0, and the cluster runs 8.2; a restore to the same major version is safer",
@@ -1079,7 +1201,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, nil)
-		report := compare(t, run, restoreReading{Inventory: testInventory(t)})
+		report := compare(t, run, restoreReading{Inventory: testInventory(t), CanBlockWrites: new(true)})
 		assert.Equal(t, []string{"!reading_incomplete"}, codesOf(report))
 		assert.Equal(t, "PMM could not read all that a restore depends on; check again", report.Findings[0].Text)
 		assert.False(t, report.Restorable)
@@ -1344,7 +1466,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		run.applyTestStorage(t)
 		described := describedBackup()
 		described.Namespaces = []backupNamespace{{Namespace: "shop.gone"}}
-		reading := restoreReading{Inventory: testInventory(t)}
+		reading := restoreReading{Inventory: testInventory(t), CanBlockWrites: new(true)}
 		reading.addDescribed(described, testBackupName)
 		report := compare(t, run, reading)
 		assert.Equal(t, []string{"no_manifest", "renames_unknown", "restore_may_stop_unknown", "truncated"}, codesOf(report))
@@ -1536,10 +1658,11 @@ func TestRestoreCheckDriven(t *testing.T) {
 			pbmHostStepStatus:         {ok(listing(testBackupName))},
 			pbmHostStepDescribeBackup: {ok(describedBackup())},
 			pbmHostStepInventory:      {ok(inventoryResult(testInventory(t)))},
+			pbmHostStepWriteBlock:     {ok(writesAre(1, 1, true))},
 		}, fakeCheckProvider{})
 		done := drive(models.OmOperationSucceeded)
 		assert.Nil(t, done.FailureReason)
-		assert.Equal(t, []string{pbmHostStepInventory, pbmHostStepStatus, pbmHostStepDescribeBackup}, hosts.sent)
+		assert.Equal(t, []string{pbmHostStepInventory, pbmHostStepWriteBlock, pbmHostStepStatus, pbmHostStepDescribeBackup}, hosts.sent)
 		assert.Equal(t, 0, heldLocks(t, run.db, run.op.ID))
 		check := &models.OmRestoreCheck{}
 		require.NoError(t, run.db.FindByPrimaryKeyTo(check, run.op.ID))
