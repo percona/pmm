@@ -5,7 +5,7 @@
 
 Use Operations for MongoDB to take a backup of a managed MongoDB cluster on demand, check the backups in its storage, and delete the ones you no longer need. PMM runs Percona Backup for MongoDB (PBM) on the cluster's own hosts to do this.
 
-This page covers clusters that show **Managed** next to their name on **MongoDB > Operations > Fleet**. For the backups that you start from the **Backup** page, see [Back up and restore](../backup/index.md).
+This page covers clusters that show **Managed** next to their name on **MongoDB > Operations > Fleet**. To bring a cluster back to one of its backups, see [Restore managed MongoDB clusters](mongodb-operations-restore.md). For the backups that you start from the **Backup** page, see [Back up and restore](../backup/index.md).
 
 ## Prerequisites
 
@@ -34,7 +34,7 @@ PMM first checks every member and reads PBM again, and starts nothing if they ar
 When the backup ends, the dialog says that it is done, and the list shows its size, its duration, and any warnings.
 
 !!! note ""
-    A cluster runs one backup operation at a time. Installing, configuring, or uninstalling PBM, taking a backup, and deleting a backup all wait for each other.
+    A cluster runs one backup operation at a time. Installing, configuring, or uninstalling PBM, taking a backup, deleting a backup, and restoring one all wait for each other.
 
 ## Check the list of backups
 
@@ -53,7 +53,7 @@ The **Status** column shows one of the following states:
 | **Not in PBM's current storage** | PBM no longer lists the backup, for example because it was deleted outside PMM or the cluster's storage changed. |
 | **Deleting** | PMM is deleting the backup. |
 
-An icon in the **Warnings** column means that there is something to know before you rely on the backup, for example that a collection was dropped or renamed while the backup ran. Hover over the icon to read it.
+An icon in the **Warnings** column means that there is something to know before you rely on the backup, for example that a collection was dropped or renamed while the backup ran. Hover over the icon to read it. For the warnings about renamed collections, see [Renamed and dropped collections](mongodb-operations-restore.md#renamed-and-dropped-collections).
 
 PMM updates the list each time it scans the cluster, so a change made outside PMM shows after the next scan. A backup that PMM found in the storage leaves the list once it has been missing for 30 days. PMM keeps at most the newest 2000 of these backups for each cluster.
 
@@ -116,5 +116,4 @@ Backups of managed clusters have the following limitations:
 
 - You can take full logical backups on demand only. Scheduled, physical, and incremental backups aren't available.
 - You can't stop a running backup from PMM.
-- You can't restore a backup from the cluster's list of backups.
 - PMM doesn't delete old backups automatically.
