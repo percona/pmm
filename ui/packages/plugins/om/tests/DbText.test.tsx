@@ -33,6 +33,11 @@ describe('DbText', () => {
     ['a right-to-left override', 'a\u202eb', 'U+202E'],
     ['an isolate', 'a\u2066b', 'U+2066'],
     ['a byte order mark', 'a\ufeffb', 'U+FEFF'],
+    ['a soft hyphen', 'a\u00adb', 'U+00AD'],
+    ['a vowel separator', 'a\u180eb', 'U+180E'],
+    ['a filler', 'a\u3164b', 'U+3164'],
+    ['the first tag', 'a\u{e0000}b', 'U+E0000'],
+    ['the last tag', 'a\u{e007f}b', 'U+E007F'],
   ])('outlines %s', (_what, value, code) => {
     const { container } = render(<DbText value={value} name />);
     expect(hiddenOf()).toEqual([code]);
