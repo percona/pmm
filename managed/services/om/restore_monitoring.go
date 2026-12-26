@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -51,8 +52,13 @@ const (
 	restoreMaxPassword = 1024
 )
 
+// automationUserID stands for PMM's automation user among the ids of agents.
+const automationUserID = "automation"
+
 // restoredUser is a user PMM logs in as, brought back after a restore.
 type restoredUser struct {
+	// ids are those of the monitoring agents that log in as the user with this password, or automationUserID.
+	ids                       []string
 	name, password, rolesMode string
 	roles                     []extensionsRoleSpec
 }
@@ -77,7 +83,7 @@ func membersMonitoring(q *reform.Querier, params pbmParams) ([]*models.Agent, er
 	return found, nil
 }
 
-// restoredUsers returns PMM's automation user, then the monitoring users of the members, and the names of those left out because
+// restoredUsers returns PMM's automation user, then the monitoring users of the members, and the agents of those left out because
 // they are not users with a password in the admin database.
 func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []string, error) {
 	var users []restoredUser
@@ -87,7 +93,7 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []str
 			return nil, nil, err
 		}
 		users = append(users, restoredUser{
-			name: params.AutomationUsername, password: password, roles: automationUserRoles, rolesMode: rolesReplace,
+			ids: []string{automationUserID}, name: params.AutomationUsername, password: password, roles: automationUserRoles, rolesMode: rolesReplace,
 		})
 	}
 	agents, err := membersMonitoring(e.db.Querier, params)
@@ -96,22 +102,48 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []str
 	}
 	var leftOut []string
 	for _, agent := range agents {
-		user := restoredUser{name: agent.Username.Reveal(), password: agent.Password.Reveal(), roles: monitoringUserRoles, rolesMode: rolesAdd}
-		known := slices.ContainsFunc(users, func(other restoredUser) bool { return other.name == user.name })
-		if known || "admin."+user.name == pbmUserKey {
+		user := restoredUser{
+			ids: []string{agent.AgentID}, name: agent.Username.Reveal(), password: agent.Password.Reveal(),
+			roles: monitoringUserRoles, rolesMode: rolesAdd,
+		}
+		if "admin."+user.name == pbmUserKey {
+			continue
+		}
+		known := slices.IndexFunc(users, func(other restoredUser) bool { return other.name == user.name })
+		if known >= 0 {
+			if users[known].monitors() && users[known].password == user.password {
+				users[known].ids = append(users[known].ids, agent.AgentID)
+			}
 			continue
 		}
 		options := agent.MongoDBOptions
 		if (options.AuthenticationMechanism != "" && !strings.HasPrefix(options.AuthenticationMechanism, "SCRAM-")) ||
 			(options.AuthenticationDatabase != "" && options.AuthenticationDatabase != "admin") || !storableUser(user) {
-			if !slices.Contains(leftOut, user.name) {
-				leftOut = append(leftOut, user.name)
-			}
+			leftOut = append(leftOut, agent.AgentID)
 			continue
 		}
 		users = append(users, user)
 	}
 	return users, leftOut, nil
+}
+
+// monitoringUsernames returns the names of the users that agents log in as, and the id of an agent that is gone or has none.
+func monitoringUsernames(q *reform.Querier, ids []string) ([]string, error) {
+	var names []string
+	for _, id := range ids {
+		name := id
+		agent, err := models.FindAgentByID(q, id)
+		if err != nil && status.Code(err) != codes.NotFound {
+			return nil, fmt.Errorf("failed to read a monitoring agent: %w", err)
+		}
+		if err == nil {
+			name = cmp.Or(printable(agent.Username.Reveal()), id)
+		}
+		if !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names, nil
 }
 
 // storableUser reports whether om_backup takes the name and the password.
@@ -284,7 +316,7 @@ func (s *ScanScheduler) reconcileRestore(ctx context.Context, operationID, clust
 }
 
 // liftWriteBlock opens a lift, which nobody has to confirm, of the write block of a restore that ended, unless PMM has none;
-// other open work refuses one a person asked for, and puts off any other, as does a lift a short while ago.
+// other open work but a lift refuses one a person asked for, and any puts off one of PMM's own, as does a recent lift.
 func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) error {
 	params := pbmParamsOf(restore)
 	block, err := findWriteBlock(tx.Querier, params.ClusterID)
@@ -295,8 +327,9 @@ func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) erro
 	if err != nil {
 		return err
 	}
-	if len(open) > 0 && asked {
-		return busyClusterError(params.ClusterID, open[0].kind+" operation", open[0].id, open[0].status)
+	other := slices.IndexFunc(open, func(work openPbmWork) bool { return work.kind != allowWritesKind })
+	if other >= 0 && asked {
+		return busyClusterError(params.ClusterID, open[other].kind+" operation", open[other].id, open[other].status)
 	}
 	if len(open) > 0 {
 		return nil
@@ -304,7 +337,8 @@ func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) erro
 	if !asked {
 		var tried bool
 		err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations WHERE cluster_id = $1 AND kind = $2 "+
-			"AND finished_at > now() - make_interval(secs => $3))", params.ClusterID, allowWritesKind, allowWritesRetryAfter.Seconds()).Scan(&tried)
+			"AND (finished_at > now() - make_interval(secs => $3) OR ($4 AND status = 'succeeded' AND finished_at > $5)))",
+			params.ClusterID, allowWritesKind, allowWritesRetryAfter.Seconds(), block.OnSince == nil, block.IntendedAt).Scan(&tried)
 		if err != nil {
 			return fmt.Errorf("failed to look for a lift of the write block of cluster %s: %w", params.ClusterID, err)
 		}

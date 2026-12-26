@@ -190,9 +190,11 @@ func (r *restoreRun) begin(step string) {
 			phase = phaseWatch
 		}
 	case restoreUsersStep:
-		phase, r.p.User, r.p.Refused = phaseAgents, 0, false
+		phase = phaseAgents
+		r.firstUser()
 	case restoreGuardOnStep:
-		phase, r.p.User, r.p.FindPrimary = phaseUsers, 0, true
+		phase, r.p.FindPrimary = phaseUsers, true
+		r.firstUser()
 	case restoreGuardOffStep:
 		phase = phaseAgents
 	}
@@ -1080,19 +1082,24 @@ func (r *restoreRun) watch(ctx context.Context) (StepResultKind, error) {
 // recordGone ends a restore whose record PBM lost, as a resync by hand does: without it nothing tells how the restore ends, so
 // its agent is restarted and the cluster counts as partly restored.
 func (r *restoreRun) recordGone(ctx context.Context, state *restoreState) (StepResultKind, error) {
+	alive := func(lock restoreLock) bool {
+		return lock.Type == pbmLockRestore && state.fresh(lock.HeartbeatAt, restoreDeadAfter)
+	}
+	if slices.ContainsFunc(state.Locks, alive) {
+		r.p.GoneReads, r.p.ClusterTime = 0, state.ClusterTime
+		if r.p.Phase == phaseReread {
+			r.row.State = models.OmRestoreRunning
+			r.enter(phaseWatch)
+			r.ref.ReadAt = new(time.Now().UTC())
+		}
+		return StepResultTimedOut, nil
+	}
 	if r.p.Phase == phaseReread {
 		err := r.markDropped(ctx)
 		if err != nil {
 			return "", err
 		}
 		return r.over(models.OmRestoreLost, restoreReasonRecordGone)
-	}
-	alive := func(lock restoreLock) bool {
-		return lock.Type == pbmLockRestore && state.fresh(lock.HeartbeatAt, restoreDeadAfter)
-	}
-	if slices.ContainsFunc(state.Locks, alive) {
-		r.p.GoneReads, r.p.ClusterTime = 0, state.ClusterTime
-		return StepResultTimedOut, nil
 	}
 	if state.ClusterTime > r.p.ClusterTime {
 		r.p.GoneReads++
@@ -1205,7 +1212,8 @@ func (r *restoreRun) over(state models.OmRestoreState, reason string) (StepResul
 	if !r.row.DataDropped {
 		return r.fail(reason)
 	}
-	r.p.Failure, r.p.User, r.p.UserFails, r.p.Refused = reason, 0, 0, false
+	r.p.Failure = reason
+	r.firstUser()
 	r.enter(phaseUsers)
 	return StepResultTimedOut, nil
 }
@@ -1274,32 +1282,29 @@ func (r *restoreRun) tryLogins(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", err
 	}
-	for r.p.User < len(users) && !users[r.p.User].monitors() {
-		r.p.User++
-	}
-	if r.p.User >= len(users) {
+	user := r.currentUser(slices.DeleteFunc(users, func(user restoredUser) bool { return !user.monitors() }))
+	if user == nil {
 		r.enter(phaseRead)
 		return StepResultTimedOut, nil
 	}
 	if r.p.FindPrimary {
 		return r.findPrimary(ctx, "")
 	}
-	user := users[r.p.User]
 	kind, found, err := r.sendUser(ctx, extensionsPbmHostStepRequest{
 		StepKind: pbmHostStepUserLogin, Secret: &user.password, Params: extensionsPbmHostStepParams{Username: user.name},
 	})
-	if err != nil {
-		return "", err
-	}
-	if found == nil {
-		return r.userFailed(kind, r.ref.Reason)
-	}
-	known := slices.Index(r.p.LoggedIn, user.name)
 	switch {
-	case *found.LoggedIn && known < 0:
-		r.p.LoggedIn = append(r.p.LoggedIn, user.name)
-	case !*found.LoggedIn && known >= 0 && !r.p.Inherited:
-		r.p.LoggedIn = slices.Delete(r.p.LoggedIn, known, known+1)
+	case err != nil:
+		return "", err
+	case found == nil:
+		return r.userFailed(kind, r.ref.Reason)
+	case !r.answered(*user, found):
+		return r.askAgain(pbmReasonClusterUnreadable)
+	case *found.LoggedIn:
+		r.forgetLogin(*user)
+		r.p.LoggedIn = append(r.p.LoggedIn, user.ids...)
+	case !r.p.Inherited:
+		r.forgetLogin(*user)
 	}
 	r.nextUser()
 	return StepResultTimedOut, nil
@@ -1312,25 +1317,21 @@ func (r *restoreRun) restoreUsers(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, user := range users {
-		if user.monitors() && !slices.Contains(r.p.LoggedIn, user.name) {
-			leftOut = append(leftOut, user.name)
+	users = slices.DeleteFunc(users, func(user restoredUser) bool {
+		if r.bringsBack(user) {
+			return false
 		}
-	}
-	if len(leftOut) > 0 {
-		r.p.warn("monitoring_user_left_out", fmt.Sprintf("PMM did not bring back these monitoring users, who could not log in with the password PMM has "+
-			"before the restore or have none in the admin database: %s; check that they can log in", printable(strings.Join(leftOut, ", "))))
-	}
-	for r.p.User < len(users) && slices.Contains(leftOut, users[r.p.User].name) {
-		r.p.User++
-	}
-	if r.p.User >= len(users) {
+		leftOut = append(leftOut, user.ids[0])
+		return true
+	})
+	r.p.LeftOut = leftOut
+	user := r.currentUser(users)
+	if user == nil {
 		return StepResultOk, nil
 	}
 	if r.p.FindPrimary {
 		return r.findPrimary(ctx, restoreReasonUsersNotRestored)
 	}
-	user := users[r.p.User]
 	req := extensionsPbmHostStepRequest{
 		StepKind: pbmHostStepUsersUpsert, Secret: &user.password,
 		Params: extensionsPbmHostStepParams{Username: user.name, Roles: user.roles, RolesMode: user.rolesMode},
@@ -1344,12 +1345,59 @@ func (r *restoreRun) restoreUsers(ctx context.Context) (StepResultKind, error) {
 		return "", err
 	case found == nil:
 		return r.userFailed(kind, restoreReasonUsersNotRestored)
+	case !r.answered(*user, found):
+		return r.askAgain(restoreReasonUsersNotRestored)
 	case found.LoggedIn != nil && !*found.LoggedIn:
 		r.p.Refused, r.p.UserFails = true, 0
 	default:
 		r.nextUser()
 	}
 	return StepResultTimedOut, nil
+}
+
+// bringsBack reports whether a restore brings a user back: PMM's own, and one that could log in before.
+func (r *restoreRun) bringsBack(user restoredUser) bool {
+	return !user.monitors() || slices.ContainsFunc(user.ids, func(id string) bool { return slices.Contains(r.p.LoggedIn, id) })
+}
+
+// forgetLogin takes a user off those that could log in.
+func (r *restoreRun) forgetLogin(user restoredUser) {
+	r.p.LoggedIn = slices.DeleteFunc(r.p.LoggedIn, func(id string) bool { return slices.Contains(user.ids, id) })
+}
+
+// answered reports whether an answer is of the user and, for a login, of the primary; an agent that has another user by then
+// says nothing of that one's login.
+func (r *restoreRun) answered(user restoredUser, found *pbmHostStepResult) bool {
+	if found.Username != user.name {
+		r.forgetLogin(user)
+		return false
+	}
+	return found.LoggedIn == nil || *found.Primary
+}
+
+// firstUser starts over with the users.
+func (r *restoreRun) firstUser() {
+	r.p.User, r.p.UserID, r.p.UsersDone, r.p.UserFails, r.p.Refused = 0, "", nil, 0, false
+}
+
+// currentUser returns the user whose turn it is, or nil when all had theirs; the list is read anew each time, so a user is
+// known by the ids of its agents and not by its place.
+func (r *restoreRun) currentUser(users []restoredUser) *restoredUser {
+	if r.p.UserID != "" {
+		i := slices.IndexFunc(users, func(user restoredUser) bool { return slices.Contains(user.ids, r.p.UserID) })
+		if i >= 0 {
+			return &users[i]
+		}
+		r.nextUser()
+	}
+	i := slices.IndexFunc(users, func(user restoredUser) bool {
+		return !slices.ContainsFunc(user.ids, func(id string) bool { return slices.Contains(r.p.UsersDone, id) })
+	})
+	if i < 0 {
+		return nil
+	}
+	r.p.UserID = users[i].ids[0]
+	return &users[i]
 }
 
 // sendUser runs a step for the current user on the primary.
@@ -1361,11 +1409,12 @@ func (r *restoreRun) sendUser(ctx context.Context, req extensionsPbmHostStepRequ
 // nextUser moves on to the next user.
 func (r *restoreRun) nextUser() {
 	r.p.User++
-	r.p.UserFails, r.p.Refused = 0, false
+	r.p.UsersDone = append(r.p.UsersDone, r.p.UserID)
+	r.p.UserID, r.p.UserFails, r.p.Refused = "", 0, false
 	r.next()
 }
 
-// userFailed counts a step for a user that ended without a result, and looks for the primary before the next try.
+// userFailed repeats a step for a user that ended without a result.
 func (r *restoreRun) userFailed(kind StepResultKind, reason string) (StepResultKind, error) {
 	if r.ref.SubmissionID != "" || r.ref.Reason == "" {
 		return kind, nil
@@ -1373,6 +1422,11 @@ func (r *restoreRun) userFailed(kind StepResultKind, reason string) (StepResultK
 	if r.ref.FailedReads == 0 && kind == StepResultTimedOut {
 		return kind, nil
 	}
+	return r.askAgain(reason)
+}
+
+// askAgain looks for the primary and repeats the step for the current user, and fails for the reason after too many times.
+func (r *restoreRun) askAgain(reason string) (StepResultKind, error) {
 	r.p.UserFails++
 	if r.p.UserFails >= restoreMaxUserFails {
 		return r.fail(reason)
@@ -1475,7 +1529,7 @@ func (r *restoreRun) leaveOutOwn(contents *backupContents, inventory *clusterInv
 	}
 	own := []string{pbmUserKey}
 	for _, user := range users {
-		if !user.monitors() || slices.Contains(r.p.LoggedIn, user.name) {
+		if r.bringsBack(user) {
 			own = append(own, "admin."+user.name)
 		}
 	}

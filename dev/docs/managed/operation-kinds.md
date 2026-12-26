@@ -694,8 +694,14 @@ rules, as pure functions) and `restore_monitoring.go`.
   as soon as the record says that data was dropped.
 - **`restore_users`** brings back PMM's automation user, whose password went back to the backup's. A monitoring user who can
   still log in stays as it is, and one who no longer can is written again only when the login worked before the restore. The
-  others are named in the warning `monitoring_user_left_out`. A login that could not be tried says nothing and is tried again.
-  A new restore takes over from the failed one it replaces who could log in before that one dropped data.
+  others are named in the warning `monitoring_user_left_out`. Only an answer of the primary counts, and one for the very user
+  that was asked for; a login that could not be tried says nothing and is tried again. The restore's row keeps the ids of the
+  agents, whose users `GetRestore` names. A new restore takes over who could log in before the latest one that dropped data,
+  unless that one succeeded.
+  - The password written is the one PMM has then, so one changed in PMM while the restore ran becomes the user's.
+  - A user that somebody removed from MongoDB on purpose, while the restore ran or after an earlier one that failed, comes back
+    as long as PMM still monitors with it.
+  - A try that fails leaves a failed login in MongoDB's log and may set off alerts on logins.
 - **`restore_verify`** compares the cluster with the manifest, without PMM's own users. A difference fails the restore, unless
   the manifest may not be what the backup holds in just that kind. `structure_changes_after` and `_unknown` explain extra
   namespaces, options and indexes; `account_changes_after` and `_unknown` explain users and roles; `ddl_during_backup` and
@@ -747,8 +753,8 @@ restore, written before the block goes on. Without a row PMM never lifts a block
 - **`writes_blocked`** is raised while the row is there, no restore runs and a scan reads the block as on. A scan
   that began after PMM last changed the block and reads it as off removes the row, as a person can lift it with
   `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. Of a block that PMM meant to switch on and never saw on
-  (`on_since` unset), only a scan from 20 minutes after its restore ended removes the row, as the switch can reach the
-  host late. A mode that was not read removes nothing, and raises `writes_blocked` for a block PMM saw on.
+  (`on_since` unset), only a scan or a lift from 20 minutes after the last step of its restore ended removes the
+  row, as the switch can reach the host late. A mode that was not read removes nothing, and raises `writes_blocked` for a block PMM saw on.
 - **`restore_incomplete`** marks a cluster that a restore left half done. `backup.run` is refused meanwhile, and a
   backup that a scan finds and that started meanwhile gets the warning `cluster_partly_restored`. A later restore
   that succeeds clears it, or `MarkClusterRepaired` with the phrase `REPAIRED <cluster name> <first 8 characters of

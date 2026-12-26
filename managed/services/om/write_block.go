@@ -67,7 +67,7 @@ const (
 	pbmReasonClusterUnreadable  = "cluster_unreadable"
 )
 
-// writeBlockSettleFor is how long after a restore ended its switch of the write block can still reach the host.
+// writeBlockSettleFor is how long after the last step of a restore ended its switch of the write block can still reach the host.
 const writeBlockSettleFor = 20 * time.Minute
 
 // writeBlockByHand lifts a write block without PMM.
@@ -228,6 +228,22 @@ func forgetWriteBlock(tx *reform.TX, clusterID string) error {
 	return clearOnCluster(tx.Querier, clusterID, AttentionWritesBlocked)
 }
 
+// forgetLiftedBlock forgets a write block that a lift switched off, but not one that its restore's switch can still turn on.
+func forgetLiftedBlock(tx *reform.TX, clusterID string) error {
+	err := lockBackupRecords(tx, clusterID)
+	if err != nil {
+		return err
+	}
+	block, err := findWriteBlock(tx.Querier, clusterID)
+	if err != nil || block == nil {
+		return err
+	}
+	if block.OnSince == nil {
+		return settleIntendedBlock(tx, block, time.Now(), false)
+	}
+	return forgetWriteBlock(tx, clusterID)
+}
+
 // runAllowWritesStep lifts PMM's write block; one that is gone already leaves nothing to do.
 func (e *pbmStepExecutor) runAllowWritesStep(
 	ctx context.Context, idempotencyKey string, epoch int64, params pbmParams, ref pbmStepRef,
@@ -246,7 +262,7 @@ func (e *pbmStepExecutor) runAllowWritesStep(
 	if found == nil {
 		return pbmStepResult(kind, ref)
 	}
-	err = e.inTransaction(ctx, func(tx *reform.TX) error { return forgetWriteBlock(tx, params.ClusterID) })
+	err = e.inTransaction(ctx, func(tx *reform.TX) error { return forgetLiftedBlock(tx, params.ClusterID) })
 	if err != nil {
 		return "", nil, err
 	}
@@ -359,11 +375,16 @@ func settleIntendedBlock(tx *reform.TX, block *models.OmWriteBlock, at time.Time
 		}
 		return raiseOnCluster(tx.Querier, block.ClusterID, AttentionWritesBlocked, at)
 	}
-	restore, _, err := getOperation(tx.Querier, block.OperationID)
+	// A failed restore has no end of its own while it can be resumed, but its steps have.
+	var ended *time.Time
+	err := tx.QueryRow("SELECT CASE WHEN EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = o.id "+
+		"AND status IN ('dispatching', 'running', 'unknown')) THEN o.finished_at "+
+		"ELSE COALESCE((SELECT MAX(finished_at) FROM om_operation_steps WHERE operation_id = o.id), o.finished_at) END "+
+		"FROM om_operations o WHERE o.id = $1", block.OperationID).Scan(&ended)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to read when restore %s ended: %w", block.OperationID, err)
 	}
-	if restore.FinishedAt == nil || !at.After(restore.FinishedAt.Add(writeBlockSettleFor)) {
+	if ended == nil || !at.After(ended.Add(writeBlockSettleFor)) {
 		return nil
 	}
 	return forgetWriteBlock(tx, block.ClusterID)

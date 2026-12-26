@@ -434,7 +434,9 @@ func backupResultFits(result *pbmHostStepResult, stepKind string) bool {
 	case stepKind == pbmHostStepAgentRestart:
 		return result.AgentProcess != nil && result.AgentProcess.ReadAt > 0
 	case stepKind == pbmHostStepUserLogin:
-		return result.LoggedIn != nil
+		return result.Username != "" && result.LoggedIn != nil && result.Primary != nil
+	case stepKind == pbmHostStepUsersUpsert:
+		return result.Username != ""
 	}
 	return true
 }

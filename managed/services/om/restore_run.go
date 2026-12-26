@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -358,10 +359,20 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	warnings := progress.Warnings
+	if len(progress.LeftOut) > 0 {
+		names, err := monitoringUsernames(q, progress.LeftOut)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		warnings = append(warnings, restoreFinding{Code: "monitoring_user_left_out", Text: fmt.Sprintf("PMM did not bring back these monitoring "+
+			"users, as it could not log in as them before the restore or they have no password in the admin database: %s; check that they can log in",
+			strings.Join(names, ", "))})
+	}
 	resp := &omv1.GetRestoreResponse{
 		OperationId: restore.OperationID, ClusterId: restore.ClusterID, BackupId: restore.BackupID, BackupName: restore.BackupName,
 		State: restoreStates[restore.State], PbmName: restore.PbmName, PbmStatus: progress.Status, ConfirmPhrase: op.ConfirmPhrase,
-		Notices: restoreFindings(restoreNotices), Warnings: restoreFindings(progress.Warnings), Clients: restoreClients(progress.Clients),
+		Notices: restoreFindings(restoreNotices), Warnings: restoreFindings(warnings), Clients: restoreClients(progress.Clients),
 		DataDropped: restore.DataDropped, Silent: progress.Silent, WaitsFor: progress.WaitsFor, ErrorNamespace: progress.ErrorNamespace,
 		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
 		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),
@@ -457,12 +468,17 @@ type restoreProgress struct {
 	// Failure is the reason to fail with once PMM's users are back.
 	Failure string `json:"failure,omitempty"`
 
-	User        int  `json:"user,omitempty"`
-	UserFails   int  `json:"user_fails,omitempty"`
-	FindPrimary bool `json:"find_primary,omitempty"`
-	// LoggedIn are the monitoring users who could log in before a restore, and Refused says that the current one cannot after it.
+	// User numbers the users in turn, UserID is an id of the current one and UsersDone are those of the ones before.
+	User        int      `json:"user,omitempty"`
+	UserID      string   `json:"user_id,omitempty"`
+	UsersDone   []string `json:"users_done,omitempty"`
+	UserFails   int      `json:"user_fails,omitempty"`
+	FindPrimary bool     `json:"find_primary,omitempty"`
+	// LoggedIn are the agents whose users could log in before a restore, and Refused says that the current user cannot after it.
 	LoggedIn []string `json:"logged_in,omitempty"`
 	Refused  bool     `json:"refused,omitempty"`
+	// LeftOut are agents whose users were not brought back.
+	LeftOut []string `json:"left_out,omitempty"`
 	// Inherited says that LoggedIn also names those who could before an earlier restore, which may have taken their login.
 	Inherited bool              `json:"inherited,omitempty"`
 	Clients   []inventoryClient `json:"clients,omitempty"`

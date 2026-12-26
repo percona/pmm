@@ -189,9 +189,11 @@ func TestReconcileWriteBlocks(t *testing.T) {
 		mode    any
 		read    time.Time
 		restore models.OmOperationStatus
-		// unseen says that PMM meant to switch the block on and never saw it on, and ended how long ago its restore ended.
+		// unseen says that PMM meant to switch the block on and never saw it on, ended how long ago the restore's last step
+		// ended, and step how it did.
 		unseen bool
 		ended  time.Duration
+		step   models.OmStepStatus
 		kept   bool
 		raised bool
 	}{
@@ -201,8 +203,9 @@ func TestReconcileWriteBlocks(t *testing.T) {
 		"hides one it never saw on and cannot read":          {mode: nil, read: now, restore: models.OmOperationFailed, unseen: true, kept: true},
 		"shows one it finds on that it never saw on":         {mode: float64(2), read: now, restore: models.OmOperationFailed, unseen: true, kept: true, raised: true},
 		"keeps one never seen on while a restore runs":       {mode: float64(1), read: now, restore: models.OmOperationRunning, unseen: true, kept: true},
-		"keeps one that a late switch can still turn on":     {mode: float64(1), read: now, restore: models.OmOperationFailed, unseen: true, ended: 19 * time.Minute, kept: true},
-		"forgets one that no switch can turn on any more":    {mode: float64(1), read: now, restore: models.OmOperationFailed, unseen: true, ended: 21 * time.Minute},
+		"keeps one that a late switch can still turn on":     {mode: float64(1), read: now, restore: models.OmOperationFailed, unseen: true, ended: 19 * time.Minute, step: models.OmStepFailed, kept: true},
+		"forgets one that no switch can turn on any more":    {mode: float64(1), read: now, restore: models.OmOperationFailed, unseen: true, ended: 21 * time.Minute, step: models.OmStepFailed},
+		"keeps one whose restore has an open step":           {mode: float64(1), read: now, restore: models.OmOperationFailed, unseen: true, ended: 21 * time.Minute, step: models.OmStepUnknown, kept: true},
 		"keeps one whose restore has no end":                 {mode: float64(1), read: now, restore: models.OmOperationChecking, unseen: true, kept: true},
 		"concludes nothing from a read older than the block": {mode: float64(1), read: now.Add(-time.Hour), restore: models.OmOperationFailed, kept: true},
 		"leaves the block of a running restore":              {mode: float64(2), read: now, restore: models.OmOperationRunning, kept: true},
@@ -214,8 +217,10 @@ func TestReconcileWriteBlocks(t *testing.T) {
 			since := now.Add(-time.Minute)
 			blockWrites(t, scan.db, scan.clusterID, restore.ID, since)
 			if tc.ended > 0 {
-				_, err := scan.db.Exec("UPDATE om_operations SET finished_at = $1 WHERE id = $2", now.Add(-tc.ended), restore.ID)
-				require.NoError(t, err)
+				require.NoError(t, scan.db.Insert(&models.OmOperationStep{
+					ID: uuid.NewString(), OperationID: restore.ID, TargetKind: models.OmStepTargetRun, TargetID: restore.ID, Phase: "restore",
+					Step: restoreGuardOnStep, Attempt: 1, IdempotencyKey: uuid.NewString(), Status: tc.step, FinishedAt: new(now.Add(-tc.ended)),
+				}))
 			}
 			if tc.unseen {
 				_, err := scan.db.Exec("UPDATE om_write_blocks SET on_since = NULL, intended_at = $1", now.Add(-time.Hour))

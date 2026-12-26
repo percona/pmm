@@ -220,8 +220,11 @@ type pbmHostStepResult struct {
 	RestoreState *restoreState `json:"-"`
 	AgentProcess *agentProcess `json:"-"`
 
-	// LoggedIn says whether MongoDB let the user of a user_login step in.
+	// Username is the user of a users_upsert or user_login step.
+	Username string `json:"username,omitempty"`
+	// LoggedIn says whether MongoDB let the user of a user_login step in, and Primary whether the member was the primary then.
 	LoggedIn *bool `json:"logged_in,omitempty"`
+	Primary  *bool `json:"primary,omitempty"`
 }
 
 // UnmarshalJSON decodes a result by the step kind it names.

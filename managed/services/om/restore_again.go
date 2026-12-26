@@ -106,11 +106,11 @@ func restoreRunBeforeLocks(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
+	err = takeOverLogins(tx, clusterID, op.ID)
+	if err != nil {
+		return err
+	}
 	for _, id := range replaced {
-		err = takeOverLogins(tx, id, op.ID)
-		if err != nil {
-			return err
-		}
 		_, err = tx.Exec("UPDATE om_operations SET status = $1, superseded_by = $2, version = version + 1 WHERE id = $3",
 			models.OmOperationAbandoned, op.ID, id)
 		if err != nil {
@@ -134,21 +134,28 @@ func restoreRunBeforeLocks(tx *reform.TX, op *models.OmOperation) error {
 	return takeOverMonitoring(tx, clusterID, op.ID)
 }
 
-// takeOverLogins passes on who could log in before a restore that began to drop data, as that one can have taken the logins that
-// the next one is to bring back.
-func takeOverLogins(tx *reform.TX, from, to string) error {
-	replaced, err := findRestore(tx.Querier, from)
-	if err != nil {
-		return err
-	}
-	before, err := restoreProgressOf(replaced)
-	if err != nil {
-		return err
-	}
-	if len(before.LoggedIn) == 0 || (!replaced.DataDropped && !before.Inherited) {
+// takeOverLogins passes on who could log in before the cluster's latest restore that dropped data, unless that one succeeded, as
+// it can have taken the logins that the next one is to bring back.
+func takeOverLogins(tx *reform.TX, clusterID, operationID string) error {
+	var from string
+	var opStatus models.OmOperationStatus
+	err := tx.QueryRow("SELECT o.id, o.status FROM om_restores r JOIN om_operations o ON o.id = r.operation_id WHERE r.cluster_id = $1 "+
+		"AND r.data_dropped AND r.operation_id <> $2 ORDER BY r.started_at DESC NULLS LAST LIMIT 1", clusterID, operationID).Scan(&from, &opStatus)
+	if errors.Is(err, reform.ErrNoRows) || (err == nil && opStatus == models.OmOperationSucceeded) {
 		return nil
 	}
-	restore, err := findRestore(tx.Querier, to)
+	if err != nil {
+		return fmt.Errorf("failed to look for the restore that cluster %s is left with: %w", clusterID, err)
+	}
+	earlier, err := findRestore(tx.Querier, from)
+	if err != nil {
+		return err
+	}
+	before, err := restoreProgressOf(earlier)
+	if err != nil || len(before.LoggedIn) == 0 {
+		return err
+	}
+	restore, err := findRestore(tx.Querier, operationID)
 	if err != nil {
 		return err
 	}
@@ -206,7 +213,7 @@ func takeOverMonitoring(tx *reform.TX, clusterID, operationID string) error {
 }
 
 // refuseOtherWork refuses a person's resume or abandon of a restore while other work counts on it as it is: a check for the next
-// restore, that restore, or the lift of the write block.
+// restore, that restore, or, for a resume, the lift of the write block.
 func refuseOtherWork(tx *reform.TX, op *models.OmOperation, action ResolveAction) error {
 	begun := op.StartedAt != nil
 	if !begun && action == ResolveAbandon {
@@ -218,6 +225,9 @@ func refuseOtherWork(tx *reform.TX, op *models.OmOperation, action ResolveAction
 		return err
 	}
 	for _, work := range open {
+		if action == ResolveAbandon && work.kind == allowWritesKind {
+			continue
+		}
 		if begun || work.kind != restoreRunKind || work.status != models.OmOperationFailed {
 			return busyClusterError(clusterID, work.kind+" operation", work.id, work.status)
 		}
