@@ -92,6 +92,16 @@ export const openPbmOperation = (
   return open?.find((op) => op.status !== 'failed') ?? open?.[0];
 };
 
+/** The restore open on a cluster, also a failed one behind a check or a lift that is at work. */
+export const openRestoreOf = (
+  operations: OmOperation[] | undefined,
+  clusterId: string
+): OmOperation | undefined =>
+  openPbmOperation(
+    operations?.filter((op) => op.kind === RESTORE_RUN),
+    clusterId
+  );
+
 export const BACKUP_STATUS_LABEL: Record<OmBackupStatus, string> = {
   BACKUP_STATUS_UNSPECIFIED: 'Unknown',
   BACKUP_STATUS_RUNNING: 'Running',
@@ -537,11 +547,15 @@ export function restoreRefusal(
   if (backup.type !== 'logical' || backup.warnings?.includes('selective')) {
     return 'PMM restores full logical backups only.';
   }
+  if (
+    isFailedRestore(openRestoreOf(input.operations, input.clusterId)) &&
+    input.failedRestore?.may_be_writing
+  ) {
+    return 'An earlier restore may still be running. Resume or abandon it first.';
+  }
   const open = openPbmOperation(input.operations, input.clusterId);
   if (isFailedRestore(open)) {
-    return input.failedRestore?.may_be_writing
-      ? 'An earlier restore may still be running. Resume or abandon it first.'
-      : '';
+    return '';
   }
   // The open check of this backup is taken up again, and the server refuses another backup.
   return open?.kind === RESTORE_CHECK ? '' : openWorkRefusal(input);

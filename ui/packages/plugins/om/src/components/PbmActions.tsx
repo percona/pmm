@@ -19,6 +19,7 @@ import { Box, MenuItem, Tooltip } from '@mui/material';
 import { useAuth } from '@pmm-extensions/api';
 import { RowOverflowMenu } from './RowOverflowMenu';
 import { useRowDialog } from './RowDialogHost';
+import { AllowWritesDialog } from './AllowWritesDialog';
 import { ConfigurePbmDialog } from './ConfigurePbmDialog';
 import { InstallPbmDialog } from './InstallPbmDialog';
 import { UninstallPbmDialog } from './UninstallPbmDialog';
@@ -37,12 +38,16 @@ import {
   RESTORE_RUN,
   backupRefusal,
   openPbmOperation,
+  openRestoreOf,
   wayOutOf,
 } from '../backups';
 import { pbmConfigureAbandonOnly } from '../constants';
 import { isOperationBusy, useOmOperations } from '../operationHooks';
 import { useOmSettings } from '../settingsHooks';
 import type { OmOperation, OmPbmSummary } from '../types';
+
+/** The kinds that work on a restore or on what it left behind. */
+const RESTORE_KINDS = [RESTORE_CHECK, RESTORE_RUN, ALLOW_WRITES];
 
 const BUSY_TITLE = 'This cluster already has an operation in progress.';
 
@@ -53,7 +58,8 @@ type PbmAction =
   | 'backup'
   | 'delete_backup'
   | 'restore_check'
-  | 'restore';
+  | 'restore'
+  | 'allow_writes';
 
 /** The action a cluster offers; reopen when it shows the open operation rather than starting one. */
 export interface OfferedAction {
@@ -70,19 +76,35 @@ export const pbmActionsOf = (
   operations: OmOperation[]
 ): OfferedAction[] => {
   const open = openPbmOperation(operations, summary.cluster_id);
-  if (open?.kind === ALLOW_WRITES) {
-    return [];
-  }
-  if (open?.kind === RESTORE_CHECK || open?.kind === RESTORE_RUN) {
-    const checking = open.kind === RESTORE_CHECK;
-    return [
-      {
-        action: checking ? 'restore_check' : 'restore',
-        label: checking ? 'Show restore check' : 'Show restore',
+  if (open && RESTORE_KINDS.includes(open.kind)) {
+    // A failed restore waits behind a check for the next one, or behind a lift of the write block.
+    const restore = openRestoreOf(operations, summary.cluster_id);
+    const shown: OfferedAction[] = [];
+    if (open.kind === RESTORE_CHECK) {
+      shown.push({
+        action: 'restore_check',
+        label: 'Show restore check',
         reopen: true,
         operationId: open.id,
-      },
-    ];
+      });
+    }
+    if (open.kind === ALLOW_WRITES && open.status === 'awaiting_confirmation') {
+      shown.push({
+        action: 'allow_writes',
+        label: 'Allow writes',
+        reopen: true,
+        operationId: open.id,
+      });
+    }
+    if (restore) {
+      shown.push({
+        action: 'restore',
+        label: 'Show restore',
+        reopen: true,
+        operationId: restore.id,
+      });
+    }
+    return shown;
   }
   if (open) {
     const abandonOnly =
@@ -199,6 +221,15 @@ export const PbmActionDialog = ({
         clusterId={clusterId}
         clusterName={clusterName}
         operationId={item.operationId}
+        onClose={onClose}
+      />
+    );
+  }
+  if (item.action === 'allow_writes') {
+    return (
+      <AllowWritesDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
         onClose={onClose}
       />
     );

@@ -226,6 +226,45 @@ describe('BackupsDialog', () => {
     expect(count()).toBe(settled);
   });
 
+  it('opens a lift that waits, though no write was seen blocked', async () => {
+    server.operations = [
+      anOperation({
+        id: 'lift',
+        kind: 'cluster.allow_writes',
+        status: 'awaiting_confirmation',
+      }),
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.onWrite = () => ({ operation_id: 'lift' });
+    open();
+    expect(
+      await screen.findByRole('button', { name: 'Show restore' })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow writes' }));
+    expect(
+      await screen.findByRole('button', { name: 'Cancel it' })
+    ).toBeVisible();
+  });
+
+  it('holds back a restore while a failed one may write, also beside a check', async () => {
+    server.backups = [aBackup()];
+    server.operations = [
+      anOperation({ id: 'chk', kind: 'restore.check' }),
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.answers['/restores/res-1'] = aRestore({ may_be_writing: true });
+    open();
+    await rowOf();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText(/An earlier restore may still be running/)
+      ).toBeVisible()
+    );
+  });
+
   it('leads from a failed restore back to the choice of a backup', async () => {
     server.backups = [aBackup()];
     server.operations = [

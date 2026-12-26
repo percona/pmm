@@ -328,6 +328,35 @@ describe('pbmActionsOf', () => {
     }
   );
 
+  it('shows a failed restore also beside other open work', () => {
+    const failed = op({ id: 'res-1', kind: 'restore.run', status: 'failed' });
+    const show = {
+      action: 'restore',
+      label: 'Show restore',
+      reopen: true,
+      operationId: 'res-1',
+    };
+    const beside = (kind: string, status: OmOperation['status']) =>
+      pbmActionsOf(summary(installed('applied')), [
+        op({ kind, status }),
+        failed,
+      ]);
+    expect(beside('cluster.allow_writes', 'running')).toEqual([show]);
+    expect(beside('restore.check', 'running')).toEqual([
+      expect.objectContaining({ action: 'restore_check' }),
+      show,
+    ]);
+    expect(beside('cluster.allow_writes', 'awaiting_confirmation')).toEqual([
+      {
+        action: 'allow_writes',
+        label: 'Allow writes',
+        reopen: true,
+        operationId: 'op-1',
+      },
+      show,
+    ]);
+  });
+
   it.each([
     ['restore.check', 'restore_check', 'Show restore check'],
     ['restore.run', 'restore', 'Show restore'],

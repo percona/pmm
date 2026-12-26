@@ -27,7 +27,7 @@ import {
 import { useAuth } from '@pmm-extensions/api';
 import { CommandField } from './CommandField';
 import { OmError } from './OmError';
-import { ALLOW_WRITES, RESTORE_RUN, openPbmOperation } from '../backups';
+import { ALLOW_WRITES, isFailedRestore, openRestoreOf } from '../backups';
 import { exactTime } from '../format';
 import { useOmOperations } from '../operationHooks';
 import type { OmOperation, OmPbmSummary } from '../types';
@@ -43,19 +43,15 @@ const RESTORING: readonly OmOperation['status'][] = [
   'cancelling',
 ];
 
-const isRestoring = (open: OmOperation | undefined): boolean =>
-  open?.kind === RESTORE_RUN && RESTORING.includes(open.status);
-
-/** Whether a lift of the write block goes on by itself. */
-const isLifting = (open: OmOperation | undefined): boolean =>
-  open?.kind === ALLOW_WRITES && open.status !== 'awaiting_confirmation';
+const isRestoring = (openRestore: OmOperation | undefined): boolean =>
+  !!openRestore && RESTORING.includes(openRestore.status);
 
 /** Why a partly restored cluster cannot be marked as repaired now, else empty. */
-const repairRefusalOf = (open: OmOperation | undefined): string => {
-  if (open?.kind !== RESTORE_RUN) {
+const repairRefusalOf = (openRestore: OmOperation | undefined): string => {
+  if (!openRestore) {
     return '';
   }
-  return open.status === 'failed'
+  return openRestore.status === 'failed'
     ? 'Abandon the failed restore first.'
     : 'A restore of this cluster is open.';
 };
@@ -63,13 +59,13 @@ const repairRefusalOf = (open: OmOperation | undefined): string => {
 /** What a restore did to a cluster, as chips for its row; none for a cluster without one. */
 export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
   const operations = useOmOperations();
-  const open = openPbmOperation(operations.data, summary.cluster_id);
+  const open = openRestoreOf(operations.data, summary.cluster_id);
   const restoring = isRestoring(open);
   const {
     partly_restored_since: partlySince,
     writes_blocked_since: blockedSince,
   } = summary;
-  if (!partlySince && !blockedSince && open?.kind !== RESTORE_RUN) {
+  if (!partlySince && !blockedSince && !open) {
     return null;
   }
   return (
@@ -99,7 +95,7 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
           />
         </Tooltip>
       )}
-      {open?.kind === RESTORE_RUN && (
+      {open && (
         <Chip
           size="small"
           variant="outlined"
@@ -122,12 +118,16 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
 export const ClusterRestoreNotices = ({
   summary,
   open,
+  openRestore,
   onRestore,
   onMarkRepaired,
   onAllowWrites,
 }: {
   summary: OmPbmSummary | undefined;
+  /** The backup-agent operation at work. */
   open: OmOperation | undefined;
+  /** The open restore, which can wait behind the operation at work. */
+  openRestore: OmOperation | undefined;
   onRestore: () => void;
   onMarkRepaired: () => void;
   onAllowWrites: () => void;
@@ -135,7 +135,7 @@ export const ClusterRestoreNotices = ({
   const { canMutate } = useAuth();
   const partlySince = summary?.partly_restored_since;
   const blockedSince = summary?.writes_blocked_since;
-  const repairRefusal = repairRefusalOf(open);
+  const repairRefusal = repairRefusalOf(openRestore);
   return (
     <>
       {partlySince && (
@@ -146,9 +146,11 @@ export const ClusterRestoreNotices = ({
           action={
             canMutate && (
               <Stack direction="row" sx={{ gap: 0.5 }}>
-                <Button color="inherit" size="small" onClick={onRestore}>
-                  Restore a backup
-                </Button>
+                {(!openRestore || isFailedRestore(openRestore)) && (
+                  <Button color="inherit" size="small" onClick={onRestore}>
+                    Restore a backup
+                  </Button>
+                )}
                 <Tooltip title={repairRefusal}>
                   <Box component="span">
                     <Button
@@ -166,13 +168,13 @@ export const ClusterRestoreNotices = ({
           }
         />
       )}
-      {blockedSince && !isRestoring(open) && (
+      {blockedSince && !isRestoring(openRestore) && (
         <Alert
           severity="warning"
           data-testid="om-writes-blocked-notice"
           action={
             canMutate &&
-            !isLifting(open) && (
+            open?.kind !== ALLOW_WRITES && (
               <Button color="inherit" size="small" onClick={onAllowWrites}>
                 Allow writes
               </Button>

@@ -70,6 +70,7 @@ import {
   isFailedRestore,
   isFoundBackup,
   openPbmOperation,
+  openRestoreOf,
   openWorkText,
   restoreRefusal,
   type BackupGateInput,
@@ -377,7 +378,7 @@ type Acting =
   | { action: 'mark_repaired' }
   | { action: 'open'; item: OfferedAction };
 
-/** A managed cluster's backups for every role, with Back up now and each backup's delete for an admin. */
+/** A managed cluster's backups and what a restore left behind, for every role, with what an admin can do about each. */
 export const BackupsDialog = ({
   clusterId,
   clusterName,
@@ -414,9 +415,10 @@ export const BackupsDialog = ({
     operations: operations.data,
     clusterId,
   };
+  const openRestore = openRestoreOf(operations.data, clusterId);
   const { restore: failedRestore } = useRestore(
-    open && isFailedRestore(open) ? open.id : null,
-    open,
+    openRestore && isFailedRestore(openRestore) ? openRestore.id : null,
+    openRestore,
     'list'
   );
   const back = () => setActing(null);
@@ -481,8 +483,20 @@ export const BackupsDialog = ({
   }
 
   const openText = open && openWorkText(open);
-  const openItem =
-    open && summary ? pbmActionsOf(summary, operations.data ?? [])[0] : null;
+  const openItems = summary
+    ? pbmActionsOf(summary, operations.data ?? []).filter((item) => item.reopen)
+    : [];
+  // The restore behind the work that is open has a line of its own.
+  const openWork = [open, openRestore === open ? undefined : openRestore]
+    .filter((op) => op !== undefined)
+    .map((op) => ({
+      op,
+      ...openWorkText(op),
+      // An install and an uninstall name no operation, and are alone.
+      item:
+        openItems.find(({ operationId }) => operationId === op.id) ??
+        openItems.find(({ operationId }) => !operationId),
+    }));
   const refusal = backupRefusal(gate);
 
   return (
@@ -493,32 +507,34 @@ export const BackupsDialog = ({
           <ClusterRestoreNotices
             summary={summary}
             open={open}
+            openRestore={openRestore}
             onRestore={chooseBackup}
             onMarkRepaired={() => setActing({ action: 'mark_repaired' })}
             onAllowWrites={() => setActing({ action: 'allow_writes' })}
           />
-          {openText && (
+          {openWork.map(({ op, severity, text, hint, item }) => (
             <Alert
-              severity={openText.severity}
-              data-testid="om-backup-open-operation"
+              key={op.id}
+              severity={severity}
+              data-testid={
+                op === open ? 'om-backup-open-operation' : 'om-failed-restore'
+              }
               action={
-                openItem && (canMutate || openItem.action === 'restore') ? (
+                item && (canMutate || item.action === 'restore') ? (
                   <Button
                     color="inherit"
                     size="small"
-                    onClick={() =>
-                      setActing({ action: 'open', item: openItem })
-                    }
+                    onClick={() => setActing({ action: 'open', item })}
                   >
-                    {openItem.label}
+                    {item.label}
                   </Button>
                 ) : undefined
               }
             >
-              {openText.text}
-              {canMutate && ` ${openText.hint}`}
+              {text}
+              {canMutate && ` ${hint}`}
             </Alert>
-          )}
+          ))}
           {canMutate && choosing && (
             <Alert severity="info" data-testid="om-choose-backup">
               Choose the backup to restore, in the menu of its row. The same one

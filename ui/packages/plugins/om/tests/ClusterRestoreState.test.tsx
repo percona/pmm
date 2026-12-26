@@ -66,6 +66,15 @@ describe('ClusterRestoreChips', () => {
       ['Partly restored', 'Restoring'],
     ],
     ['another kind', {}, [anOperation()], []],
+    ...(['cluster.allow_writes', 'restore.check'] as const).map(
+      (kind) =>
+        [
+          `a failed restore beside ${kind}`,
+          PARTLY,
+          [anOperation({ id: 'op-2', kind }), restore('failed')],
+          ['Partly restored', 'Restore failed'],
+        ] as [string, object, ReturnType<typeof anOperation>[], string[]]
+    ),
   ])('for %s', async (_what, summary, operations, expected) => {
     server.operations = operations;
     renderWithClient(<ClusterRestoreChips summary={aSummary(summary)} />);
@@ -85,13 +94,15 @@ describe('ClusterRestoreNotices', () => {
 
   const notices = (
     summary: object,
-    open: ReturnType<typeof anOperation> | undefined = undefined
+    open: ReturnType<typeof anOperation> | undefined = undefined,
+    openRestore = open?.kind === 'restore.run' ? open : undefined
   ) =>
     renderWithClient(
       <ClusterRestoreNotices
         {...actions}
         summary={aSummary(summary)}
         open={open}
+        openRestore={openRestore}
       />
     );
 
@@ -129,7 +140,11 @@ describe('ClusterRestoreNotices', () => {
       expect(action).toHaveBeenCalledTimes(1);
     }
     unmount();
-    notices(PARTLY, restore('failed'));
+    notices(
+      PARTLY,
+      anOperation({ kind: 'cluster.allow_writes' }),
+      restore('failed')
+    );
     expect(
       screen.getByLabelText('Abandon the failed restore first.')
     ).toBeVisible();
@@ -138,13 +153,21 @@ describe('ClusterRestoreNotices', () => {
     ).toBeDisabled();
   });
 
-  it.each([
-    ['running', false],
-    ['awaiting_confirmation', true],
-  ] as const)('offers a lift again while one is %s: %s', (status, offered) => {
-    notices(BLOCKED, anOperation({ kind: 'cluster.allow_writes', status }));
-    expect(names().includes('Allow writes')).toBe(offered);
-  });
+  it.each(['running', 'awaiting_confirmation'] as const)(
+    'offers no lift beside one that is %s',
+    (status) => {
+      notices(BLOCKED, anOperation({ kind: 'cluster.allow_writes', status }));
+      expect(names()).not.toContain('Allow writes');
+    }
+  );
+
+  it.each(['checking', 'awaiting_confirmation', 'running'] as const)(
+    'offers no other restore beside one that is %s',
+    (status) => {
+      notices(PARTLY, undefined, anOperation({ kind: 'restore.run', status }));
+      expect(names()).toEqual(['Mark as repaired']);
+    }
+  );
 
   it('gives a viewer the state and no command', () => {
     asReadOnlyReader();
