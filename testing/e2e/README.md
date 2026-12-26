@@ -129,6 +129,9 @@ container. The images are amd64 only. `PMM_EXTENSIONS_IMAGE` picks the PMM Exten
 PMM Extensions forgets a removed service once two of its pulls of PMM's inventory miss it, and pulls by itself
 every 15 minutes. The install tests ask for a pull each time they check that a replica set they removed is gone,
 so the setup leaves that interval as it is.
+PMM-T00032 presents the token PMM and PMM Extensions share. It derives it from the key in the `pmm-server` container, as
+both of them do; set `EXTENSIONS_INTERNAL_TOKEN` when the deployment sets its own. It calls PMM Extensions directly at
+`PMM_EXTENSIONS_URL` (default `http://127.0.0.1:9000`).
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose-extensions.yml up -d
