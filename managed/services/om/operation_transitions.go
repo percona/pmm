@@ -17,6 +17,7 @@ package om
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -49,10 +50,12 @@ func clearOperationFailed(q *reform.Querier, clusterID string) error {
 	return nil
 }
 
+// errResumeNotMoved undoes what a kind's hook wrote for a resume that moved no operation.
+var errResumeNotMoved = errors.New("resume moved no operation")
+
 // resumeOperation moves a resumable failed operation back to running when it holds its locks or to checking when it
 // holds none, reopens the steps its kind names and clears the operation_failed it raised.
 func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation, seenVersion int32, kind OperationKind) (bool, error) {
-	resumed := false
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		err := kind.beforeResolve(tx, op, ResolveResume)
 		if err != nil {
@@ -74,9 +77,8 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 			return err
 		}
 		if !moved {
-			return nil
+			return errResumeNotMoved
 		}
-		resumed = true
 		// Re-stamp the deadline from now so a resume after a timeout is not re-failed on the next tick
 		// by the deadline sweep reading the old, already-past deadline.
 		_, err = tx.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2",
@@ -109,7 +111,10 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 		}
 		return nil
 	})
-	return resumed, err
+	if errors.Is(err, errResumeNotMoved) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // abandonOperation moves a failed operation to abandoned on an admin's explicit resolution, releasing
