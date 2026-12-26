@@ -299,6 +299,11 @@ describe('a failed restore', () => {
       'The restore itself finished, but the work after it did not.',
     ],
     ['ended', { state: 'RESTORE_STATE_FAILED' }, 'The restore did not finish.'],
+    [
+      'never started',
+      { state: 'RESTORE_STATE_PLANNED' },
+      'The restore did not start.',
+    ],
   ] as const)('says first that it %s', async (_what, restore, text) => {
     show({ status: 'failed' }, { ...WRITING, ...restore });
     const said = await screen.findByTestId('om-restore-failure');
@@ -369,8 +374,8 @@ describe('a failed restore', () => {
 
   it("waits for PMM's own lift of the write block", async () => {
     show(
-      { status: 'failed', failure_reason: 'pbm_busy' },
-      { ...WRITING, can_resume: false },
+      { status: 'failed', failure_reason: 'users_not_restored' },
+      { ...WRITING, state: 'RESTORE_STATE_DONE', can_resume: false },
       [
         anOperation({
           id: 'lift',

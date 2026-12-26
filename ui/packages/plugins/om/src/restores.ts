@@ -162,8 +162,13 @@ const dataText = (restore: OmRestore, partlyRestored: boolean): string => {
 
 const ENDED: OmRestoreState[] = ['RESTORE_STATE_FAILED', 'RESTORE_STATE_LOST'];
 
-/** The states after which there is nothing left to resume. */
-const OVER: OmRestoreState[] = [...ENDED, 'RESTORE_STATE_NOT_STARTED'];
+const NEVER_STARTED: OmRestoreState[] = [
+  'RESTORE_STATE_PLANNED',
+  'RESTORE_STATE_NOT_STARTED',
+];
+
+/** The states with nothing to resume. */
+const NOT_RESUMED: OmRestoreState[] = [...ENDED, ...NEVER_STARTED];
 
 /** The two actions to lead with, by how far the restore got. */
 const leadingActions = (
@@ -173,7 +178,7 @@ const leadingActions = (
   if (ENDED.includes(restore.state)) {
     return ['restore_again', restore.data_dropped ? 'allow_writes' : 'abandon'];
   }
-  if (restore.state === 'RESTORE_STATE_NOT_STARTED') {
+  if (NEVER_STARTED.includes(restore.state)) {
     return ['restore_again', 'abandon'];
   }
   if (
@@ -182,8 +187,7 @@ const leadingActions = (
   ) {
     return ['restore_again', 'resume'];
   }
-  // A resume finds the same new database again.
-  return reason === 'databases_changed' ? ['abandon'] : ['resume', 'abandon'];
+  return ['resume', 'abandon'];
 };
 
 const ALL_ACTIONS: RestoreActionName[] = [
@@ -250,10 +254,7 @@ export function restoreOutcome(
         finished && reason === 'restore_check_failed'
           ? 'Compare again'
           : 'Resume',
-      text:
-        restore.state === 'RESTORE_STATE_PLANNED'
-          ? 'PMM checks again and then starts the restore.'
-          : 'PMM goes on where it stopped. It does not send the restore a second time.',
+      text: 'PMM goes on where it stopped. It does not send the restore a second time.',
     },
     restore_again: {
       label: 'Restore again',
@@ -279,7 +280,7 @@ export function restoreOutcome(
     // The server refuses a resume while other work is open, which ends.
     resume:
       restore.can_resume ||
-      (action('resume').refusal !== '' && !OVER.includes(restore.state)),
+      (action('resume').refusal !== '' && !NOT_RESUMED.includes(restore.state)),
     restore_again: restore.can_restore_again,
     allow_writes: restore.write_block !== 'WRITE_BLOCK_STATE_OFF',
     abandon: true,
@@ -309,6 +310,9 @@ export function failedHead(restore: OmRestore | undefined): string {
   }
   if (restore.state === 'RESTORE_STATE_DONE') {
     return 'The restore itself finished, but the work after it did not.';
+  }
+  if (NEVER_STARTED.includes(restore.state)) {
+    return 'The restore did not start.';
   }
   return restore.may_be_writing
     ? 'PMM does not know whether the restore finished.'

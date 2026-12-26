@@ -43,12 +43,12 @@ const at = (
   { data_dropped = false, ...overrides }: Partial<OmRestore> = {}
 ) => {
   const over = [
+    'RESTORE_STATE_PLANNED',
     'RESTORE_STATE_FAILED',
     'RESTORE_STATE_LOST',
     'RESTORE_STATE_NOT_STARTED',
   ].includes(state);
-  const settled =
-    over || ['RESTORE_STATE_DONE', 'RESTORE_STATE_PLANNED'].includes(state);
+  const settled = over || state === 'RESTORE_STATE_DONE';
   return aRestore({
     state,
     data_dropped,
@@ -72,19 +72,12 @@ const labels = (
 describe('restoreOutcome', () => {
   const DROPPED = { data_dropped: true };
   const RESUME = ['Resume', 'Abandon'];
-  const MORE = ['Restore again', 'Allow writes'];
+  const AGAIN = ['Restore again', 'Abandon'];
   it.each([
-    ['PLANNED', 'restore_not_ready', {}, RESUME, MORE],
-    ['PLANNED', 'write_block_failed', {}, RESUME, MORE],
-    ['PLANNED', 'pbm_busy', {}, RESUME, MORE],
-    ['PLANNED', 'databases_changed', {}, ['Abandon'], ['Resume', ...MORE]],
-    [
-      'NOT_STARTED',
-      'restore_not_started',
-      {},
-      ['Restore again', 'Abandon'],
-      ['Allow writes'],
-    ],
+    ['PLANNED', 'restore_not_ready', {}, AGAIN, ['Allow writes']],
+    ['PLANNED', 'restore_waiting', {}, AGAIN, ['Allow writes']],
+    ['PLANNED', 'databases_changed', {}, AGAIN, ['Allow writes']],
+    ['NOT_STARTED', 'restore_not_started', {}, AGAIN, ['Allow writes']],
     [
       'FAILED',
       'restore_failed',
@@ -117,7 +110,13 @@ describe('restoreOutcome', () => {
       ['Restore again', 'Compare again'],
       ['Allow writes', 'Abandon'],
     ],
-    ['DONE', 'users_not_restored', DROPPED, RESUME, MORE],
+    [
+      'DONE',
+      'users_not_restored',
+      DROPPED,
+      RESUME,
+      ['Restore again', 'Allow writes'],
+    ],
   ])('%s with %s', (state, reason, overrides, actions, more) => {
     expect(
       labels(
@@ -215,7 +214,7 @@ describe('restoreOutcome', () => {
   const refusals = (
     operation: OmOperation,
     other: OmOperation,
-    restore = at('RESTORE_STATE_PLANNED', { can_resume: false })
+    restore = at('RESTORE_STATE_DONE', { can_resume: false })
   ) => {
     const { actions, more } = restoreOutcome(operation, restore, { other });
     return Object.fromEntries(
@@ -242,15 +241,18 @@ describe('restoreOutcome', () => {
     });
   });
 
-  it('never offers a resume the state rules out because of other work', () => {
-    expect(
-      refusals(
-        failed(),
-        lift('running'),
-        at('RESTORE_STATE_FAILED', { can_resume: false })
-      )
-    ).not.toHaveProperty('resume');
-  });
+  it.each(['FAILED', 'LOST', 'PLANNED', 'NOT_STARTED'])(
+    'never offers a resume because of other work when the state is %s',
+    (state) => {
+      expect(
+        refusals(
+          failed(),
+          lift('running'),
+          at(`RESTORE_STATE_${state}` as OmRestoreState)
+        )
+      ).not.toHaveProperty('resume');
+    }
+  );
 
   it('is held up by another restore only as far as the server says', () => {
     const other = (status: OmOperation['status']) =>
