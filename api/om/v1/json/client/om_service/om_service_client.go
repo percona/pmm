@@ -53,6 +53,8 @@ type ClientOption func(*runtime.ClientOperation)
 type ClientService interface {
 	AbandonOperation(params *AbandonOperationParams, opts ...ClientOption) (*AbandonOperationOK, error)
 
+	AllowWrites(params *AllowWritesParams, opts ...ClientOption) (*AllowWritesOK, error)
+
 	CancelBootstrapRun(params *CancelBootstrapRunParams, opts ...ClientOption) (*CancelBootstrapRunOK, error)
 
 	CancelOperation(params *CancelOperationParams, opts ...ClientOption) (*CancelOperationOK, error)
@@ -129,6 +131,8 @@ type ClientService interface {
 
 	ListTopologyRuns(params *ListTopologyRunsParams, opts ...ClientOption) (*ListTopologyRunsOK, error)
 
+	MarkClusterRepaired(params *MarkClusterRepairedParams, opts ...ClientOption) (*MarkClusterRepairedOK, error)
+
 	ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error)
 
 	RevealImportCommand(params *RevealImportCommandParams, opts ...ClientOption) (*RevealImportCommandOK, error)
@@ -202,6 +206,50 @@ func (a *Client) AbandonOperation(params *AbandonOperationParams, opts ...Client
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*AbandonOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+AllowWrites allows writes after a restore
+
+Records an operation that, once confirmed, lifts PMM's own write block, or returns the open one.
+*/
+func (a *Client) AllowWrites(params *AllowWritesParams, opts ...ClientOption) (*AllowWritesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewAllowWritesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "AllowWrites",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:allowWrites",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &AllowWritesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*AllowWritesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*AllowWritesDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -1874,6 +1922,50 @@ func (a *Client) ListTopologyRuns(params *ListTopologyRunsParams, opts ...Client
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ListTopologyRunsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+MarkClusterRepaired marks a cluster as repaired
+
+Records that an admin repaired the data of a partly restored cluster in another way, and allows its backups again.
+*/
+func (a *Client) MarkClusterRepaired(params *MarkClusterRepairedParams, opts ...ClientOption) (*MarkClusterRepairedOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewMarkClusterRepairedParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "MarkClusterRepaired",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:markRepaired",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &MarkClusterRepairedReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*MarkClusterRepairedOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*MarkClusterRepairedDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

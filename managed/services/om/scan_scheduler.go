@@ -136,6 +136,7 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 	s.reconcileAcceptedStates(ctx)
 	s.reconcileMemberArbiters(ctx)
 	s.reconcileBackups(ctx, clusterIDs)
+	s.reconcileWriteBlocks(ctx)
 }
 
 // pbmReaderFor picks a member to read a cluster's backup state through, or "" when no read is due or no

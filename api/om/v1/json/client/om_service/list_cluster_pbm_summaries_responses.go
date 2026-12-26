@@ -568,6 +568,14 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// The cluster's backup owner, empty when none is recorded.
 	BackupOwner string `json:"backup_owner,omitempty"`
 
+	// Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.
+	// Format: date-time
+	PartlyRestoredSince *strfmt.DateTime `json:"partly_restored_since,omitempty"`
+
+	// Since when PMM blocks the writes of applications after a restore, unset when it does not.
+	// Format: date-time
+	WritesBlockedSince *strfmt.DateTime `json:"writes_blocked_since,omitempty"`
+
 	// configure
 	Configure *ListClusterPbmSummariesOKBodySummariesItems0Configure `json:"configure,omitempty"`
 
@@ -598,6 +606,14 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) Validate(formats strfmt.R
 	}
 
 	if err := o.validateMembers(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validatePartlyRestoredSince(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateWritesBlockedSince(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -702,6 +718,30 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) validateMembers(formats s
 			}
 		}
 
+	}
+
+	return nil
+}
+
+func (o *ListClusterPbmSummariesOKBodySummariesItems0) validatePartlyRestoredSince(formats strfmt.Registry) error {
+	if swag.IsZero(o.PartlyRestoredSince) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("partly_restored_since", "body", "date-time", o.PartlyRestoredSince.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *ListClusterPbmSummariesOKBodySummariesItems0) validateWritesBlockedSince(formats strfmt.Registry) error {
+	if swag.IsZero(o.WritesBlockedSince) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("writes_blocked_since", "body", "date-time", o.WritesBlockedSince.String(), formats); err != nil {
+		return err
 	}
 
 	return nil

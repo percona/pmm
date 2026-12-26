@@ -194,6 +194,10 @@ func recordScannedBackups(tx *reform.TX, clusterID string, read *scannedBackups)
 	if err != nil {
 		return fmt.Errorf("failed to read the backup records: %w", err)
 	}
+	incomplete, err := findClusterAttention(tx.Querier, clusterID, AttentionRestoreIncomplete)
+	if err != nil {
+		return err
+	}
 	known := make(map[string]struct{}, len(rows))
 	var seen []string
 	for _, row := range rows {
@@ -230,6 +234,10 @@ func recordScannedBackups(tx *reform.TX, clusterID string, read *scannedBackups)
 			StartedAt: &startedAt, LastSeenAt: &read.at,
 		}
 		err = applyScannedBackup(backup, scanned)
+		if err != nil {
+			return err
+		}
+		err = setBackupWarning(backup, backupWarningPartlyRestored, incomplete.covers(startedAt))
 		if err != nil {
 			return err
 		}

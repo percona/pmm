@@ -35668,6 +35668,20 @@
                           }
                         },
                         "x-order": 15
+                      },
+                      "partly_restored_since": {
+                        "description": "Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 16
+                      },
+                      "writes_blocked_since": {
+                        "description": "Since when PMM blocks the writes of applications after a restore, unset when it does not.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 17
                       }
                     }
                   },
@@ -35918,6 +35932,81 @@
         }
       }
     },
+    "/v1/om/clusters/{cluster_id}:allowWrites": {
+      "post": {
+        "description": "Records an operation that, once confirmed, lifts PMM's own write block, or returns the open one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Allow writes after a restore",
+        "operationId": "AllowWrites",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "AllowWritesRequest asks to lift the write block PMM left on a cluster after a restore.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "AllowWritesResponse acknowledges the operation, which awaits a confirmation.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The operation's id; confirm it with ConfirmOperation.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/clusters/{cluster_id}:configurePbm": {
       "post": {
         "description": "Records a checking operation that, once confirmed, applies the cluster's backup settings to its backup agents, or returns the open one.",
@@ -36109,6 +36198,88 @@
               "properties": {
                 "operation_id": {
                   "description": "The install operation's id; poll GetOperation for its progress.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}:markRepaired": {
+      "post": {
+        "description": "Records that an admin repaired the data of a partly restored cluster in another way, and allows its backups again.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Mark a cluster as repaired",
+        "operationId": "MarkClusterRepaired",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "MarkClusterRepairedRequest says that a partly restored cluster was repaired in another way.",
+              "type": "object",
+              "properties": {
+                "confirm_phrase": {
+                  "description": "The word REPAIRED, a space and the cluster's name.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "MarkClusterRepairedResponse acknowledges the mark.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The operation that records who marked the cluster as repaired, and when.",
                   "type": "string",
                   "x-order": 0
                 }

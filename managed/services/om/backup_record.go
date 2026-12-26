@@ -41,6 +41,8 @@ const (
 	backupWarningStalled = "stalled"
 	// A backup without a namespace that existed when it ended.
 	backupWarningNamespacesMissing = backupReasonNamespacesMissing
+	// A backup that was taken outside PMM while a restore had left the cluster half done.
+	backupWarningPartlyRestored = "cluster_partly_restored"
 )
 
 // Warning codes of a manifest: collections or indexes were changed while the backup ran, or that could not be told.
@@ -52,6 +54,7 @@ const (
 // backupRecordWarnings are the codes that the warnings of a manifest neither give nor take off.
 var backupRecordWarnings = []string{
 	backupWarningAdopted, backupWarningSelective, backupWarningIncompatible, backupWarningStalled, backupWarningNamespacesMissing,
+	backupWarningPartlyRestored,
 }
 
 // backupVersion matches the version of a PBM or MongoDB release or package.

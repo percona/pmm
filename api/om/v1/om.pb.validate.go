@@ -9899,6 +9899,452 @@ var _ interface {
 	ErrorName() string
 } = CheckRestoreResponseValidationError{}
 
+// Validate checks the field values on AllowWritesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *AllowWritesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on AllowWritesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// AllowWritesRequestMultiError, or nil if none found.
+func (m *AllowWritesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *AllowWritesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := AllowWritesRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return AllowWritesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// AllowWritesRequestMultiError is an error wrapping multiple validation errors
+// returned by AllowWritesRequest.ValidateAll() if the designated constraints
+// aren't met.
+type AllowWritesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m AllowWritesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m AllowWritesRequestMultiError) AllErrors() []error { return m }
+
+// AllowWritesRequestValidationError is the validation error returned by
+// AllowWritesRequest.Validate if the designated constraints aren't met.
+type AllowWritesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e AllowWritesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e AllowWritesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e AllowWritesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e AllowWritesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e AllowWritesRequestValidationError) ErrorName() string {
+	return "AllowWritesRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e AllowWritesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sAllowWritesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = AllowWritesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = AllowWritesRequestValidationError{}
+
+// Validate checks the field values on AllowWritesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *AllowWritesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on AllowWritesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// AllowWritesResponseMultiError, or nil if none found.
+func (m *AllowWritesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *AllowWritesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return AllowWritesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// AllowWritesResponseMultiError is an error wrapping multiple validation
+// errors returned by AllowWritesResponse.ValidateAll() if the designated
+// constraints aren't met.
+type AllowWritesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m AllowWritesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m AllowWritesResponseMultiError) AllErrors() []error { return m }
+
+// AllowWritesResponseValidationError is the validation error returned by
+// AllowWritesResponse.Validate if the designated constraints aren't met.
+type AllowWritesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e AllowWritesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e AllowWritesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e AllowWritesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e AllowWritesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e AllowWritesResponseValidationError) ErrorName() string {
+	return "AllowWritesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e AllowWritesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sAllowWritesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = AllowWritesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = AllowWritesResponseValidationError{}
+
+// Validate checks the field values on MarkClusterRepairedRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *MarkClusterRepairedRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on MarkClusterRepairedRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// MarkClusterRepairedRequestMultiError, or nil if none found.
+func (m *MarkClusterRepairedRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *MarkClusterRepairedRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := MarkClusterRepairedRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if utf8.RuneCountInString(m.GetConfirmPhrase()) < 1 {
+		err := MarkClusterRepairedRequestValidationError{
+			field:  "ConfirmPhrase",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return MarkClusterRepairedRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// MarkClusterRepairedRequestMultiError is an error wrapping multiple
+// validation errors returned by MarkClusterRepairedRequest.ValidateAll() if
+// the designated constraints aren't met.
+type MarkClusterRepairedRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m MarkClusterRepairedRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m MarkClusterRepairedRequestMultiError) AllErrors() []error { return m }
+
+// MarkClusterRepairedRequestValidationError is the validation error returned
+// by MarkClusterRepairedRequest.Validate if the designated constraints aren't met.
+type MarkClusterRepairedRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e MarkClusterRepairedRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e MarkClusterRepairedRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e MarkClusterRepairedRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e MarkClusterRepairedRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e MarkClusterRepairedRequestValidationError) ErrorName() string {
+	return "MarkClusterRepairedRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e MarkClusterRepairedRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sMarkClusterRepairedRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = MarkClusterRepairedRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = MarkClusterRepairedRequestValidationError{}
+
+// Validate checks the field values on MarkClusterRepairedResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *MarkClusterRepairedResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on MarkClusterRepairedResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// MarkClusterRepairedResponseMultiError, or nil if none found.
+func (m *MarkClusterRepairedResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *MarkClusterRepairedResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return MarkClusterRepairedResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// MarkClusterRepairedResponseMultiError is an error wrapping multiple
+// validation errors returned by MarkClusterRepairedResponse.ValidateAll() if
+// the designated constraints aren't met.
+type MarkClusterRepairedResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m MarkClusterRepairedResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m MarkClusterRepairedResponseMultiError) AllErrors() []error { return m }
+
+// MarkClusterRepairedResponseValidationError is the validation error returned
+// by MarkClusterRepairedResponse.Validate if the designated constraints
+// aren't met.
+type MarkClusterRepairedResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e MarkClusterRepairedResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e MarkClusterRepairedResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e MarkClusterRepairedResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e MarkClusterRepairedResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e MarkClusterRepairedResponseValidationError) ErrorName() string {
+	return "MarkClusterRepairedResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e MarkClusterRepairedResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sMarkClusterRepairedResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = MarkClusterRepairedResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = MarkClusterRepairedResponseValidationError{}
+
 // Validate checks the field values on GetRestoreCheckRequest with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -13387,6 +13833,68 @@ func (m *PbmSummary) validate(all bool) error {
 			if err := v.Validate(); err != nil {
 				return PbmSummaryValidationError{
 					field:  "AttemptedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.PartlyRestoredSince != nil {
+		if all {
+			switch v := interface{}(m.GetPartlyRestoredSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "PartlyRestoredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "PartlyRestoredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetPartlyRestoredSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  "PartlyRestoredSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.WritesBlockedSince != nil {
+		if all {
+			switch v := interface{}(m.GetWritesBlockedSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "WritesBlockedSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "WritesBlockedSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetWritesBlockedSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  "WritesBlockedSince",
 					reason: "embedded message failed validation",
 					cause:  err,
 				}

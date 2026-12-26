@@ -6243,6 +6243,199 @@ func (x *CheckRestoreResponse) GetOperationId() string {
 	return ""
 }
 
+// AllowWritesRequest asks to lift the write block PMM left on a cluster after a restore.
+type AllowWritesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The managed cluster.
+	ClusterId     string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AllowWritesRequest) Reset() {
+	*x = AllowWritesRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AllowWritesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AllowWritesRequest) ProtoMessage() {}
+
+func (x *AllowWritesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AllowWritesRequest.ProtoReflect.Descriptor instead.
+func (*AllowWritesRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *AllowWritesRequest) GetClusterId() string {
+	if x != nil {
+		return x.ClusterId
+	}
+	return ""
+}
+
+// AllowWritesResponse acknowledges the operation, which awaits a confirmation.
+type AllowWritesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation's id; confirm it with ConfirmOperation.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AllowWritesResponse) Reset() {
+	*x = AllowWritesResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AllowWritesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AllowWritesResponse) ProtoMessage() {}
+
+func (x *AllowWritesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AllowWritesResponse.ProtoReflect.Descriptor instead.
+func (*AllowWritesResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *AllowWritesResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+// MarkClusterRepairedRequest says that a partly restored cluster was repaired in another way.
+type MarkClusterRepairedRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The managed cluster.
+	ClusterId string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
+	// The word REPAIRED, a space and the cluster's name.
+	ConfirmPhrase string `protobuf:"bytes,2,opt,name=confirm_phrase,json=confirmPhrase,proto3" json:"confirm_phrase,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkClusterRepairedRequest) Reset() {
+	*x = MarkClusterRepairedRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkClusterRepairedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkClusterRepairedRequest) ProtoMessage() {}
+
+func (x *MarkClusterRepairedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkClusterRepairedRequest.ProtoReflect.Descriptor instead.
+func (*MarkClusterRepairedRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *MarkClusterRepairedRequest) GetClusterId() string {
+	if x != nil {
+		return x.ClusterId
+	}
+	return ""
+}
+
+func (x *MarkClusterRepairedRequest) GetConfirmPhrase() string {
+	if x != nil {
+		return x.ConfirmPhrase
+	}
+	return ""
+}
+
+// MarkClusterRepairedResponse acknowledges the mark.
+type MarkClusterRepairedResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation that records who marked the cluster as repaired, and when.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkClusterRepairedResponse) Reset() {
+	*x = MarkClusterRepairedResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkClusterRepairedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkClusterRepairedResponse) ProtoMessage() {}
+
+func (x *MarkClusterRepairedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkClusterRepairedResponse.ProtoReflect.Descriptor instead.
+func (*MarkClusterRepairedResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *MarkClusterRepairedResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
 // GetRestoreCheckRequest asks for the report of a restore check.
 type GetRestoreCheckRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -6254,7 +6447,7 @@ type GetRestoreCheckRequest struct {
 
 func (x *GetRestoreCheckRequest) Reset() {
 	*x = GetRestoreCheckRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[72]
+	mi := &file_om_v1_om_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6266,7 +6459,7 @@ func (x *GetRestoreCheckRequest) String() string {
 func (*GetRestoreCheckRequest) ProtoMessage() {}
 
 func (x *GetRestoreCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[72]
+	mi := &file_om_v1_om_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6279,7 +6472,7 @@ func (x *GetRestoreCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRestoreCheckRequest.ProtoReflect.Descriptor instead.
 func (*GetRestoreCheckRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{72}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *GetRestoreCheckRequest) GetOperationId() string {
@@ -6304,7 +6497,7 @@ type RestoreFinding struct {
 
 func (x *RestoreFinding) Reset() {
 	*x = RestoreFinding{}
-	mi := &file_om_v1_om_proto_msgTypes[73]
+	mi := &file_om_v1_om_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6316,7 +6509,7 @@ func (x *RestoreFinding) String() string {
 func (*RestoreFinding) ProtoMessage() {}
 
 func (x *RestoreFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[73]
+	mi := &file_om_v1_om_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6329,7 +6522,7 @@ func (x *RestoreFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreFinding.ProtoReflect.Descriptor instead.
 func (*RestoreFinding) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{73}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *RestoreFinding) GetCode() string {
@@ -6366,7 +6559,7 @@ type RestoreDatabase struct {
 
 func (x *RestoreDatabase) Reset() {
 	*x = RestoreDatabase{}
-	mi := &file_om_v1_om_proto_msgTypes[74]
+	mi := &file_om_v1_om_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6378,7 +6571,7 @@ func (x *RestoreDatabase) String() string {
 func (*RestoreDatabase) ProtoMessage() {}
 
 func (x *RestoreDatabase) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[74]
+	mi := &file_om_v1_om_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6391,7 +6584,7 @@ func (x *RestoreDatabase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreDatabase.ProtoReflect.Descriptor instead.
 func (*RestoreDatabase) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{74}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *RestoreDatabase) GetName() string {
@@ -6423,7 +6616,7 @@ type RestoreDifference struct {
 
 func (x *RestoreDifference) Reset() {
 	*x = RestoreDifference{}
-	mi := &file_om_v1_om_proto_msgTypes[75]
+	mi := &file_om_v1_om_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6435,7 +6628,7 @@ func (x *RestoreDifference) String() string {
 func (*RestoreDifference) ProtoMessage() {}
 
 func (x *RestoreDifference) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[75]
+	mi := &file_om_v1_om_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6448,7 +6641,7 @@ func (x *RestoreDifference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreDifference.ProtoReflect.Descriptor instead.
 func (*RestoreDifference) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{75}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *RestoreDifference) GetName() string {
@@ -6485,7 +6678,7 @@ type RestoreDifferences struct {
 
 func (x *RestoreDifferences) Reset() {
 	*x = RestoreDifferences{}
-	mi := &file_om_v1_om_proto_msgTypes[76]
+	mi := &file_om_v1_om_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6497,7 +6690,7 @@ func (x *RestoreDifferences) String() string {
 func (*RestoreDifferences) ProtoMessage() {}
 
 func (x *RestoreDifferences) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[76]
+	mi := &file_om_v1_om_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6510,7 +6703,7 @@ func (x *RestoreDifferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreDifferences.ProtoReflect.Descriptor instead.
 func (*RestoreDifferences) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{76}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *RestoreDifferences) GetItems() []*RestoreDifference {
@@ -6544,7 +6737,7 @@ type RestoreNotCompared struct {
 
 func (x *RestoreNotCompared) Reset() {
 	*x = RestoreNotCompared{}
-	mi := &file_om_v1_om_proto_msgTypes[77]
+	mi := &file_om_v1_om_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6556,7 +6749,7 @@ func (x *RestoreNotCompared) String() string {
 func (*RestoreNotCompared) ProtoMessage() {}
 
 func (x *RestoreNotCompared) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[77]
+	mi := &file_om_v1_om_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6569,7 +6762,7 @@ func (x *RestoreNotCompared) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreNotCompared.ProtoReflect.Descriptor instead.
 func (*RestoreNotCompared) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{77}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *RestoreNotCompared) GetCode() string {
@@ -6639,7 +6832,7 @@ type RestoreComparison struct {
 
 func (x *RestoreComparison) Reset() {
 	*x = RestoreComparison{}
-	mi := &file_om_v1_om_proto_msgTypes[78]
+	mi := &file_om_v1_om_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6651,7 +6844,7 @@ func (x *RestoreComparison) String() string {
 func (*RestoreComparison) ProtoMessage() {}
 
 func (x *RestoreComparison) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[78]
+	mi := &file_om_v1_om_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6664,7 +6857,7 @@ func (x *RestoreComparison) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreComparison.ProtoReflect.Descriptor instead.
 func (*RestoreComparison) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{78}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *RestoreComparison) GetResult() RestoreComparisonResult {
@@ -6789,7 +6982,7 @@ type RestoreClient struct {
 
 func (x *RestoreClient) Reset() {
 	*x = RestoreClient{}
-	mi := &file_om_v1_om_proto_msgTypes[79]
+	mi := &file_om_v1_om_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6801,7 +6994,7 @@ func (x *RestoreClient) String() string {
 func (*RestoreClient) ProtoMessage() {}
 
 func (x *RestoreClient) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[79]
+	mi := &file_om_v1_om_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6814,7 +7007,7 @@ func (x *RestoreClient) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreClient.ProtoReflect.Descriptor instead.
 func (*RestoreClient) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{79}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *RestoreClient) GetApplication() string {
@@ -6882,7 +7075,7 @@ type GetRestoreCheckResponse struct {
 
 func (x *GetRestoreCheckResponse) Reset() {
 	*x = GetRestoreCheckResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[80]
+	mi := &file_om_v1_om_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6894,7 +7087,7 @@ func (x *GetRestoreCheckResponse) String() string {
 func (*GetRestoreCheckResponse) ProtoMessage() {}
 
 func (x *GetRestoreCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[80]
+	mi := &file_om_v1_om_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6907,7 +7100,7 @@ func (x *GetRestoreCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRestoreCheckResponse.ProtoReflect.Descriptor instead.
 func (*GetRestoreCheckResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{80}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *GetRestoreCheckResponse) GetOperationId() string {
@@ -7022,7 +7215,7 @@ type ConfirmUninstallLivePlanRequest struct {
 
 func (x *ConfirmUninstallLivePlanRequest) Reset() {
 	*x = ConfirmUninstallLivePlanRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[81]
+	mi := &file_om_v1_om_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7034,7 +7227,7 @@ func (x *ConfirmUninstallLivePlanRequest) String() string {
 func (*ConfirmUninstallLivePlanRequest) ProtoMessage() {}
 
 func (x *ConfirmUninstallLivePlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[81]
+	mi := &file_om_v1_om_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7047,7 +7240,7 @@ func (x *ConfirmUninstallLivePlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmUninstallLivePlanRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmUninstallLivePlanRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{81}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ConfirmUninstallLivePlanRequest) GetOperationId() string {
@@ -7075,7 +7268,7 @@ type ConfirmUninstallLivePlanResponse struct {
 
 func (x *ConfirmUninstallLivePlanResponse) Reset() {
 	*x = ConfirmUninstallLivePlanResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[82]
+	mi := &file_om_v1_om_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7087,7 +7280,7 @@ func (x *ConfirmUninstallLivePlanResponse) String() string {
 func (*ConfirmUninstallLivePlanResponse) ProtoMessage() {}
 
 func (x *ConfirmUninstallLivePlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[82]
+	mi := &file_om_v1_om_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7100,7 +7293,7 @@ func (x *ConfirmUninstallLivePlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmUninstallLivePlanResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmUninstallLivePlanResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{82}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ConfirmUninstallLivePlanResponse) GetOperation() *Operation {
@@ -7121,7 +7314,7 @@ type GetUninstallReportRequest struct {
 
 func (x *GetUninstallReportRequest) Reset() {
 	*x = GetUninstallReportRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[83]
+	mi := &file_om_v1_om_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7133,7 +7326,7 @@ func (x *GetUninstallReportRequest) String() string {
 func (*GetUninstallReportRequest) ProtoMessage() {}
 
 func (x *GetUninstallReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[83]
+	mi := &file_om_v1_om_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7146,7 +7339,7 @@ func (x *GetUninstallReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUninstallReportRequest.ProtoReflect.Descriptor instead.
 func (*GetUninstallReportRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{83}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *GetUninstallReportRequest) GetOperationId() string {
@@ -7167,7 +7360,7 @@ type GetUninstallReportResponse struct {
 
 func (x *GetUninstallReportResponse) Reset() {
 	*x = GetUninstallReportResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[84]
+	mi := &file_om_v1_om_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7179,7 +7372,7 @@ func (x *GetUninstallReportResponse) String() string {
 func (*GetUninstallReportResponse) ProtoMessage() {}
 
 func (x *GetUninstallReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[84]
+	mi := &file_om_v1_om_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7192,7 +7385,7 @@ func (x *GetUninstallReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUninstallReportResponse.ProtoReflect.Descriptor instead.
 func (*GetUninstallReportResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{84}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *GetUninstallReportResponse) GetReport() *UninstallReport {
@@ -7233,7 +7426,7 @@ type UninstallReport struct {
 
 func (x *UninstallReport) Reset() {
 	*x = UninstallReport{}
-	mi := &file_om_v1_om_proto_msgTypes[85]
+	mi := &file_om_v1_om_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7245,7 +7438,7 @@ func (x *UninstallReport) String() string {
 func (*UninstallReport) ProtoMessage() {}
 
 func (x *UninstallReport) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[85]
+	mi := &file_om_v1_om_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7258,7 +7451,7 @@ func (x *UninstallReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UninstallReport.ProtoReflect.Descriptor instead.
 func (*UninstallReport) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{85}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *UninstallReport) GetOperationId() string {
@@ -7346,7 +7539,7 @@ type UninstallReportMember struct {
 
 func (x *UninstallReportMember) Reset() {
 	*x = UninstallReportMember{}
-	mi := &file_om_v1_om_proto_msgTypes[86]
+	mi := &file_om_v1_om_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7358,7 +7551,7 @@ func (x *UninstallReportMember) String() string {
 func (*UninstallReportMember) ProtoMessage() {}
 
 func (x *UninstallReportMember) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[86]
+	mi := &file_om_v1_om_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7371,7 +7564,7 @@ func (x *UninstallReportMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UninstallReportMember.ProtoReflect.Descriptor instead.
 func (*UninstallReportMember) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{86}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *UninstallReportMember) GetMemberId() string {
@@ -7448,7 +7641,7 @@ type GetImportReportRequest struct {
 
 func (x *GetImportReportRequest) Reset() {
 	*x = GetImportReportRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[87]
+	mi := &file_om_v1_om_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7460,7 +7653,7 @@ func (x *GetImportReportRequest) String() string {
 func (*GetImportReportRequest) ProtoMessage() {}
 
 func (x *GetImportReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[87]
+	mi := &file_om_v1_om_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7473,7 +7666,7 @@ func (x *GetImportReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetImportReportRequest.ProtoReflect.Descriptor instead.
 func (*GetImportReportRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{87}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *GetImportReportRequest) GetOperationId() string {
@@ -7494,7 +7687,7 @@ type GetImportReportResponse struct {
 
 func (x *GetImportReportResponse) Reset() {
 	*x = GetImportReportResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[88]
+	mi := &file_om_v1_om_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7506,7 +7699,7 @@ func (x *GetImportReportResponse) String() string {
 func (*GetImportReportResponse) ProtoMessage() {}
 
 func (x *GetImportReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[88]
+	mi := &file_om_v1_om_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7519,7 +7712,7 @@ func (x *GetImportReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetImportReportResponse.ProtoReflect.Descriptor instead.
 func (*GetImportReportResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{88}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *GetImportReportResponse) GetReport() *ImportReport {
@@ -7540,7 +7733,7 @@ type RevealImportCommandRequest struct {
 
 func (x *RevealImportCommandRequest) Reset() {
 	*x = RevealImportCommandRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[89]
+	mi := &file_om_v1_om_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7552,7 +7745,7 @@ func (x *RevealImportCommandRequest) String() string {
 func (*RevealImportCommandRequest) ProtoMessage() {}
 
 func (x *RevealImportCommandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[89]
+	mi := &file_om_v1_om_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7565,7 +7758,7 @@ func (x *RevealImportCommandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealImportCommandRequest.ProtoReflect.Descriptor instead.
 func (*RevealImportCommandRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{89}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *RevealImportCommandRequest) GetOperationId() string {
@@ -7586,7 +7779,7 @@ type RevealImportCommandResponse struct {
 
 func (x *RevealImportCommandResponse) Reset() {
 	*x = RevealImportCommandResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[90]
+	mi := &file_om_v1_om_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7598,7 +7791,7 @@ func (x *RevealImportCommandResponse) String() string {
 func (*RevealImportCommandResponse) ProtoMessage() {}
 
 func (x *RevealImportCommandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[90]
+	mi := &file_om_v1_om_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7611,7 +7804,7 @@ func (x *RevealImportCommandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealImportCommandResponse.ProtoReflect.Descriptor instead.
 func (*RevealImportCommandResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{90}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *RevealImportCommandResponse) GetCommand() string {
@@ -7656,7 +7849,7 @@ type ImportReport struct {
 
 func (x *ImportReport) Reset() {
 	*x = ImportReport{}
-	mi := &file_om_v1_om_proto_msgTypes[91]
+	mi := &file_om_v1_om_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7668,7 +7861,7 @@ func (x *ImportReport) String() string {
 func (*ImportReport) ProtoMessage() {}
 
 func (x *ImportReport) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[91]
+	mi := &file_om_v1_om_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7681,7 +7874,7 @@ func (x *ImportReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportReport.ProtoReflect.Descriptor instead.
 func (*ImportReport) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{91}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *ImportReport) GetOperationId() string {
@@ -7795,7 +7988,7 @@ type ImportReportMember struct {
 
 func (x *ImportReportMember) Reset() {
 	*x = ImportReportMember{}
-	mi := &file_om_v1_om_proto_msgTypes[92]
+	mi := &file_om_v1_om_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7807,7 +8000,7 @@ func (x *ImportReportMember) String() string {
 func (*ImportReportMember) ProtoMessage() {}
 
 func (x *ImportReportMember) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[92]
+	mi := &file_om_v1_om_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7820,7 +8013,7 @@ func (x *ImportReportMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportReportMember.ProtoReflect.Descriptor instead.
 func (*ImportReportMember) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{92}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ImportReportMember) GetMemberId() string {
@@ -7956,14 +8149,18 @@ type PbmSummary struct {
 	// The cluster's backup owner, empty when none is recorded.
 	BackupOwner string `protobuf:"bytes,15,opt,name=backup_owner,json=backupOwner,proto3" json:"backup_owner,omitempty"`
 	// The configure state, beside the read state.
-	Configure     *PbmConfigureState `protobuf:"bytes,16,opt,name=configure,proto3" json:"configure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Configure *PbmConfigureState `protobuf:"bytes,16,opt,name=configure,proto3" json:"configure,omitempty"`
+	// Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.
+	PartlyRestoredSince *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=partly_restored_since,json=partlyRestoredSince,proto3,oneof" json:"partly_restored_since,omitempty"`
+	// Since when PMM blocks the writes of applications after a restore, unset when it does not.
+	WritesBlockedSince *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=writes_blocked_since,json=writesBlockedSince,proto3,oneof" json:"writes_blocked_since,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PbmSummary) Reset() {
 	*x = PbmSummary{}
-	mi := &file_om_v1_om_proto_msgTypes[93]
+	mi := &file_om_v1_om_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7975,7 +8172,7 @@ func (x *PbmSummary) String() string {
 func (*PbmSummary) ProtoMessage() {}
 
 func (x *PbmSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[93]
+	mi := &file_om_v1_om_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7988,7 +8185,7 @@ func (x *PbmSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PbmSummary.ProtoReflect.Descriptor instead.
 func (*PbmSummary) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{93}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *PbmSummary) GetClusterId() string {
@@ -8103,6 +8300,20 @@ func (x *PbmSummary) GetConfigure() *PbmConfigureState {
 	return nil
 }
 
+func (x *PbmSummary) GetPartlyRestoredSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PartlyRestoredSince
+	}
+	return nil
+}
+
+func (x *PbmSummary) GetWritesBlockedSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WritesBlockedSince
+	}
+	return nil
+}
+
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
 type PbmConfigureState struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -8122,7 +8333,7 @@ type PbmConfigureState struct {
 
 func (x *PbmConfigureState) Reset() {
 	*x = PbmConfigureState{}
-	mi := &file_om_v1_om_proto_msgTypes[94]
+	mi := &file_om_v1_om_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8134,7 +8345,7 @@ func (x *PbmConfigureState) String() string {
 func (*PbmConfigureState) ProtoMessage() {}
 
 func (x *PbmConfigureState) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[94]
+	mi := &file_om_v1_om_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8147,7 +8358,7 @@ func (x *PbmConfigureState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PbmConfigureState.ProtoReflect.Descriptor instead.
 func (*PbmConfigureState) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{94}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *PbmConfigureState) GetState() string {
@@ -8204,7 +8415,7 @@ type PbmAgent struct {
 
 func (x *PbmAgent) Reset() {
 	*x = PbmAgent{}
-	mi := &file_om_v1_om_proto_msgTypes[95]
+	mi := &file_om_v1_om_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8216,7 +8427,7 @@ func (x *PbmAgent) String() string {
 func (*PbmAgent) ProtoMessage() {}
 
 func (x *PbmAgent) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[95]
+	mi := &file_om_v1_om_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8229,7 +8440,7 @@ func (x *PbmAgent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PbmAgent.ProtoReflect.Descriptor instead.
 func (*PbmAgent) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{95}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *PbmAgent) GetHost() string {
@@ -8282,7 +8493,7 @@ type PbmRunningOp struct {
 
 func (x *PbmRunningOp) Reset() {
 	*x = PbmRunningOp{}
-	mi := &file_om_v1_om_proto_msgTypes[96]
+	mi := &file_om_v1_om_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8294,7 +8505,7 @@ func (x *PbmRunningOp) String() string {
 func (*PbmRunningOp) ProtoMessage() {}
 
 func (x *PbmRunningOp) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[96]
+	mi := &file_om_v1_om_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8307,7 +8518,7 @@ func (x *PbmRunningOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PbmRunningOp.ProtoReflect.Descriptor instead.
 func (*PbmRunningOp) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{96}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *PbmRunningOp) GetType() string {
@@ -8344,7 +8555,7 @@ type PbmPitr struct {
 
 func (x *PbmPitr) Reset() {
 	*x = PbmPitr{}
-	mi := &file_om_v1_om_proto_msgTypes[97]
+	mi := &file_om_v1_om_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8356,7 +8567,7 @@ func (x *PbmPitr) String() string {
 func (*PbmPitr) ProtoMessage() {}
 
 func (x *PbmPitr) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[97]
+	mi := &file_om_v1_om_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8369,7 +8580,7 @@ func (x *PbmPitr) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PbmPitr.ProtoReflect.Descriptor instead.
 func (*PbmPitr) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{97}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *PbmPitr) GetConfigured() bool {
@@ -8401,7 +8612,7 @@ type PbmBackup struct {
 
 func (x *PbmBackup) Reset() {
 	*x = PbmBackup{}
-	mi := &file_om_v1_om_proto_msgTypes[98]
+	mi := &file_om_v1_om_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8413,7 +8624,7 @@ func (x *PbmBackup) String() string {
 func (*PbmBackup) ProtoMessage() {}
 
 func (x *PbmBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[98]
+	mi := &file_om_v1_om_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8426,7 +8637,7 @@ func (x *PbmBackup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PbmBackup.ProtoReflect.Descriptor instead.
 func (*PbmBackup) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{98}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *PbmBackup) GetName() string {
@@ -8483,7 +8694,7 @@ type PbmMemberHost struct {
 
 func (x *PbmMemberHost) Reset() {
 	*x = PbmMemberHost{}
-	mi := &file_om_v1_om_proto_msgTypes[99]
+	mi := &file_om_v1_om_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8495,7 +8706,7 @@ func (x *PbmMemberHost) String() string {
 func (*PbmMemberHost) ProtoMessage() {}
 
 func (x *PbmMemberHost) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[99]
+	mi := &file_om_v1_om_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8508,7 +8719,7 @@ func (x *PbmMemberHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PbmMemberHost.ProtoReflect.Descriptor instead.
 func (*PbmMemberHost) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{99}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *PbmMemberHost) GetMemberId() string {
@@ -8606,7 +8817,7 @@ type ListClusterPbmSummariesRequest struct {
 
 func (x *ListClusterPbmSummariesRequest) Reset() {
 	*x = ListClusterPbmSummariesRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[100]
+	mi := &file_om_v1_om_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8618,7 +8829,7 @@ func (x *ListClusterPbmSummariesRequest) String() string {
 func (*ListClusterPbmSummariesRequest) ProtoMessage() {}
 
 func (x *ListClusterPbmSummariesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[100]
+	mi := &file_om_v1_om_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8631,7 +8842,7 @@ func (x *ListClusterPbmSummariesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClusterPbmSummariesRequest.ProtoReflect.Descriptor instead.
 func (*ListClusterPbmSummariesRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{100}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *ListClusterPbmSummariesRequest) GetClusterId() string {
@@ -8652,7 +8863,7 @@ type ListClusterPbmSummariesResponse struct {
 
 func (x *ListClusterPbmSummariesResponse) Reset() {
 	*x = ListClusterPbmSummariesResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[101]
+	mi := &file_om_v1_om_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8664,7 +8875,7 @@ func (x *ListClusterPbmSummariesResponse) String() string {
 func (*ListClusterPbmSummariesResponse) ProtoMessage() {}
 
 func (x *ListClusterPbmSummariesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[101]
+	mi := &file_om_v1_om_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8677,7 +8888,7 @@ func (x *ListClusterPbmSummariesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClusterPbmSummariesResponse.ProtoReflect.Descriptor instead.
 func (*ListClusterPbmSummariesResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{101}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *ListClusterPbmSummariesResponse) GetSummaries() []*PbmSummary {
@@ -8712,7 +8923,7 @@ type BootstrapStep struct {
 
 func (x *BootstrapStep) Reset() {
 	*x = BootstrapStep{}
-	mi := &file_om_v1_om_proto_msgTypes[102]
+	mi := &file_om_v1_om_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8724,7 +8935,7 @@ func (x *BootstrapStep) String() string {
 func (*BootstrapStep) ProtoMessage() {}
 
 func (x *BootstrapStep) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[102]
+	mi := &file_om_v1_om_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8737,7 +8948,7 @@ func (x *BootstrapStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootstrapStep.ProtoReflect.Descriptor instead.
 func (*BootstrapStep) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{102}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *BootstrapStep) GetName() string {
@@ -8796,7 +9007,7 @@ type BootstrapHost struct {
 
 func (x *BootstrapHost) Reset() {
 	*x = BootstrapHost{}
-	mi := &file_om_v1_om_proto_msgTypes[103]
+	mi := &file_om_v1_om_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8808,7 +9019,7 @@ func (x *BootstrapHost) String() string {
 func (*BootstrapHost) ProtoMessage() {}
 
 func (x *BootstrapHost) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[103]
+	mi := &file_om_v1_om_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8821,7 +9032,7 @@ func (x *BootstrapHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootstrapHost.ProtoReflect.Descriptor instead.
 func (*BootstrapHost) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{103}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *BootstrapHost) GetHost() string {
@@ -8863,7 +9074,7 @@ type GetBootstrapRunRequest struct {
 
 func (x *GetBootstrapRunRequest) Reset() {
 	*x = GetBootstrapRunRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[104]
+	mi := &file_om_v1_om_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8875,7 +9086,7 @@ func (x *GetBootstrapRunRequest) String() string {
 func (*GetBootstrapRunRequest) ProtoMessage() {}
 
 func (x *GetBootstrapRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[104]
+	mi := &file_om_v1_om_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8888,7 +9099,7 @@ func (x *GetBootstrapRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBootstrapRunRequest.ProtoReflect.Descriptor instead.
 func (*GetBootstrapRunRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{104}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *GetBootstrapRunRequest) GetRunId() string {
@@ -8944,7 +9155,7 @@ type GetBootstrapRunResponse struct {
 
 func (x *GetBootstrapRunResponse) Reset() {
 	*x = GetBootstrapRunResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[105]
+	mi := &file_om_v1_om_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8956,7 +9167,7 @@ func (x *GetBootstrapRunResponse) String() string {
 func (*GetBootstrapRunResponse) ProtoMessage() {}
 
 func (x *GetBootstrapRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[105]
+	mi := &file_om_v1_om_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8969,7 +9180,7 @@ func (x *GetBootstrapRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBootstrapRunResponse.ProtoReflect.Descriptor instead.
 func (*GetBootstrapRunResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{105}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *GetBootstrapRunResponse) GetRunId() string {
@@ -9067,7 +9278,7 @@ type CancelBootstrapRunRequest struct {
 
 func (x *CancelBootstrapRunRequest) Reset() {
 	*x = CancelBootstrapRunRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[106]
+	mi := &file_om_v1_om_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9079,7 +9290,7 @@ func (x *CancelBootstrapRunRequest) String() string {
 func (*CancelBootstrapRunRequest) ProtoMessage() {}
 
 func (x *CancelBootstrapRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[106]
+	mi := &file_om_v1_om_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9092,7 +9303,7 @@ func (x *CancelBootstrapRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelBootstrapRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelBootstrapRunRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{106}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *CancelBootstrapRunRequest) GetRunId() string {
@@ -9115,7 +9326,7 @@ type CancelBootstrapRunResponse struct {
 
 func (x *CancelBootstrapRunResponse) Reset() {
 	*x = CancelBootstrapRunResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[107]
+	mi := &file_om_v1_om_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9127,7 +9338,7 @@ func (x *CancelBootstrapRunResponse) String() string {
 func (*CancelBootstrapRunResponse) ProtoMessage() {}
 
 func (x *CancelBootstrapRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[107]
+	mi := &file_om_v1_om_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9140,7 +9351,7 @@ func (x *CancelBootstrapRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelBootstrapRunResponse.ProtoReflect.Descriptor instead.
 func (*CancelBootstrapRunResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{107}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *CancelBootstrapRunResponse) GetRun() *GetBootstrapRunResponse {
@@ -9161,7 +9372,7 @@ type ListBootstrapRunsRequest struct {
 
 func (x *ListBootstrapRunsRequest) Reset() {
 	*x = ListBootstrapRunsRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[108]
+	mi := &file_om_v1_om_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9173,7 +9384,7 @@ func (x *ListBootstrapRunsRequest) String() string {
 func (*ListBootstrapRunsRequest) ProtoMessage() {}
 
 func (x *ListBootstrapRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[108]
+	mi := &file_om_v1_om_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9186,7 +9397,7 @@ func (x *ListBootstrapRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBootstrapRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListBootstrapRunsRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{108}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *ListBootstrapRunsRequest) GetLimit() int32 {
@@ -9210,7 +9421,7 @@ type ListBootstrapRunsResponse struct {
 
 func (x *ListBootstrapRunsResponse) Reset() {
 	*x = ListBootstrapRunsResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[109]
+	mi := &file_om_v1_om_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9222,7 +9433,7 @@ func (x *ListBootstrapRunsResponse) String() string {
 func (*ListBootstrapRunsResponse) ProtoMessage() {}
 
 func (x *ListBootstrapRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[109]
+	mi := &file_om_v1_om_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9235,7 +9446,7 @@ func (x *ListBootstrapRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBootstrapRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListBootstrapRunsResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{109}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *ListBootstrapRunsResponse) GetRuns() []*GetBootstrapRunResponse {
@@ -9254,7 +9465,7 @@ type GetInventoryConfigRequest struct {
 
 func (x *GetInventoryConfigRequest) Reset() {
 	*x = GetInventoryConfigRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[110]
+	mi := &file_om_v1_om_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9266,7 +9477,7 @@ func (x *GetInventoryConfigRequest) String() string {
 func (*GetInventoryConfigRequest) ProtoMessage() {}
 
 func (x *GetInventoryConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[110]
+	mi := &file_om_v1_om_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9279,7 +9490,7 @@ func (x *GetInventoryConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInventoryConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetInventoryConfigRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{110}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{114}
 }
 
 // GetInventoryConfigResponse returns the inventory app's configuration.
@@ -9293,7 +9504,7 @@ type GetInventoryConfigResponse struct {
 
 func (x *GetInventoryConfigResponse) Reset() {
 	*x = GetInventoryConfigResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[111]
+	mi := &file_om_v1_om_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9305,7 +9516,7 @@ func (x *GetInventoryConfigResponse) String() string {
 func (*GetInventoryConfigResponse) ProtoMessage() {}
 
 func (x *GetInventoryConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[111]
+	mi := &file_om_v1_om_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9318,7 +9529,7 @@ func (x *GetInventoryConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInventoryConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetInventoryConfigResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{111}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *GetInventoryConfigResponse) GetSettings() []*InventorySetting {
@@ -9353,7 +9564,7 @@ type UpdateInventoryConfigRequest struct {
 
 func (x *UpdateInventoryConfigRequest) Reset() {
 	*x = UpdateInventoryConfigRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[112]
+	mi := &file_om_v1_om_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9365,7 +9576,7 @@ func (x *UpdateInventoryConfigRequest) String() string {
 func (*UpdateInventoryConfigRequest) ProtoMessage() {}
 
 func (x *UpdateInventoryConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[112]
+	mi := &file_om_v1_om_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9378,7 +9589,7 @@ func (x *UpdateInventoryConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInventoryConfigRequest.ProtoReflect.Descriptor instead.
 func (*UpdateInventoryConfigRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{112}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *UpdateInventoryConfigRequest) GetValues() *structpb.Struct {
@@ -9404,7 +9615,7 @@ type UpdateInventoryConfigResponse struct {
 
 func (x *UpdateInventoryConfigResponse) Reset() {
 	*x = UpdateInventoryConfigResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[113]
+	mi := &file_om_v1_om_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9416,7 +9627,7 @@ func (x *UpdateInventoryConfigResponse) String() string {
 func (*UpdateInventoryConfigResponse) ProtoMessage() {}
 
 func (x *UpdateInventoryConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[113]
+	mi := &file_om_v1_om_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9429,7 +9640,7 @@ func (x *UpdateInventoryConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInventoryConfigResponse.ProtoReflect.Descriptor instead.
 func (*UpdateInventoryConfigResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{113}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *UpdateInventoryConfigResponse) GetSettings() []*InventorySetting {
@@ -9452,7 +9663,7 @@ type DeleteInventoryConfigOverrideRequest struct {
 
 func (x *DeleteInventoryConfigOverrideRequest) Reset() {
 	*x = DeleteInventoryConfigOverrideRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[114]
+	mi := &file_om_v1_om_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9464,7 +9675,7 @@ func (x *DeleteInventoryConfigOverrideRequest) String() string {
 func (*DeleteInventoryConfigOverrideRequest) ProtoMessage() {}
 
 func (x *DeleteInventoryConfigOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[114]
+	mi := &file_om_v1_om_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9477,7 +9688,7 @@ func (x *DeleteInventoryConfigOverrideRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use DeleteInventoryConfigOverrideRequest.ProtoReflect.Descriptor instead.
 func (*DeleteInventoryConfigOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{114}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *DeleteInventoryConfigOverrideRequest) GetKey() string {
@@ -9496,7 +9707,7 @@ type DeleteInventoryConfigOverrideResponse struct {
 
 func (x *DeleteInventoryConfigOverrideResponse) Reset() {
 	*x = DeleteInventoryConfigOverrideResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[115]
+	mi := &file_om_v1_om_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9508,7 +9719,7 @@ func (x *DeleteInventoryConfigOverrideResponse) String() string {
 func (*DeleteInventoryConfigOverrideResponse) ProtoMessage() {}
 
 func (x *DeleteInventoryConfigOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[115]
+	mi := &file_om_v1_om_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9521,7 +9732,7 @@ func (x *DeleteInventoryConfigOverrideResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use DeleteInventoryConfigOverrideResponse.ProtoReflect.Descriptor instead.
 func (*DeleteInventoryConfigOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{115}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{119}
 }
 
 // OmSetting is one Operations policy setting's effective value for a scope.
@@ -9551,7 +9762,7 @@ type OmSetting struct {
 
 func (x *OmSetting) Reset() {
 	*x = OmSetting{}
-	mi := &file_om_v1_om_proto_msgTypes[116]
+	mi := &file_om_v1_om_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9563,7 +9774,7 @@ func (x *OmSetting) String() string {
 func (*OmSetting) ProtoMessage() {}
 
 func (x *OmSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[116]
+	mi := &file_om_v1_om_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9576,7 +9787,7 @@ func (x *OmSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OmSetting.ProtoReflect.Descriptor instead.
 func (*OmSetting) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{116}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *OmSetting) GetKey() string {
@@ -9655,7 +9866,7 @@ type GetSettingsRequest struct {
 
 func (x *GetSettingsRequest) Reset() {
 	*x = GetSettingsRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[117]
+	mi := &file_om_v1_om_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9667,7 +9878,7 @@ func (x *GetSettingsRequest) String() string {
 func (*GetSettingsRequest) ProtoMessage() {}
 
 func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[117]
+	mi := &file_om_v1_om_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9680,7 +9891,7 @@ func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{117}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *GetSettingsRequest) GetClusterId() string {
@@ -9707,7 +9918,7 @@ type GetSettingsResponse struct {
 
 func (x *GetSettingsResponse) Reset() {
 	*x = GetSettingsResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[118]
+	mi := &file_om_v1_om_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9719,7 +9930,7 @@ func (x *GetSettingsResponse) String() string {
 func (*GetSettingsResponse) ProtoMessage() {}
 
 func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[118]
+	mi := &file_om_v1_om_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9732,7 +9943,7 @@ func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{118}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *GetSettingsResponse) GetSettings() []*OmSetting {
@@ -9755,7 +9966,7 @@ type GetAdminSettingsRequest struct {
 
 func (x *GetAdminSettingsRequest) Reset() {
 	*x = GetAdminSettingsRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[119]
+	mi := &file_om_v1_om_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9767,7 +9978,7 @@ func (x *GetAdminSettingsRequest) String() string {
 func (*GetAdminSettingsRequest) ProtoMessage() {}
 
 func (x *GetAdminSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[119]
+	mi := &file_om_v1_om_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9780,7 +9991,7 @@ func (x *GetAdminSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAdminSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetAdminSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{119}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *GetAdminSettingsRequest) GetClusterId() string {
@@ -9807,7 +10018,7 @@ type GetAdminSettingsResponse struct {
 
 func (x *GetAdminSettingsResponse) Reset() {
 	*x = GetAdminSettingsResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[120]
+	mi := &file_om_v1_om_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9819,7 +10030,7 @@ func (x *GetAdminSettingsResponse) String() string {
 func (*GetAdminSettingsResponse) ProtoMessage() {}
 
 func (x *GetAdminSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[120]
+	mi := &file_om_v1_om_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9832,7 +10043,7 @@ func (x *GetAdminSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAdminSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetAdminSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{120}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *GetAdminSettingsResponse) GetSettings() []*OmSetting {
@@ -9857,7 +10068,7 @@ type UpdateSettingsRequest struct {
 
 func (x *UpdateSettingsRequest) Reset() {
 	*x = UpdateSettingsRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[121]
+	mi := &file_om_v1_om_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9869,7 +10080,7 @@ func (x *UpdateSettingsRequest) String() string {
 func (*UpdateSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[121]
+	mi := &file_om_v1_om_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9882,7 +10093,7 @@ func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{121}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *UpdateSettingsRequest) GetClusterId() string {
@@ -9916,7 +10127,7 @@ type UpdateSettingsResponse struct {
 
 func (x *UpdateSettingsResponse) Reset() {
 	*x = UpdateSettingsResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[122]
+	mi := &file_om_v1_om_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9928,7 +10139,7 @@ func (x *UpdateSettingsResponse) String() string {
 func (*UpdateSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[122]
+	mi := &file_om_v1_om_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9941,7 +10152,7 @@ func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{122}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *UpdateSettingsResponse) GetSettings() []*OmSetting {
@@ -9966,7 +10177,7 @@ type DeleteSettingOverrideRequest struct {
 
 func (x *DeleteSettingOverrideRequest) Reset() {
 	*x = DeleteSettingOverrideRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[123]
+	mi := &file_om_v1_om_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9978,7 +10189,7 @@ func (x *DeleteSettingOverrideRequest) String() string {
 func (*DeleteSettingOverrideRequest) ProtoMessage() {}
 
 func (x *DeleteSettingOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[123]
+	mi := &file_om_v1_om_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9991,7 +10202,7 @@ func (x *DeleteSettingOverrideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSettingOverrideRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSettingOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{123}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *DeleteSettingOverrideRequest) GetClusterId() string {
@@ -10026,7 +10237,7 @@ type DeleteSettingOverrideResponse struct {
 
 func (x *DeleteSettingOverrideResponse) Reset() {
 	*x = DeleteSettingOverrideResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[124]
+	mi := &file_om_v1_om_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10038,7 +10249,7 @@ func (x *DeleteSettingOverrideResponse) String() string {
 func (*DeleteSettingOverrideResponse) ProtoMessage() {}
 
 func (x *DeleteSettingOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[124]
+	mi := &file_om_v1_om_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10051,7 +10262,7 @@ func (x *DeleteSettingOverrideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSettingOverrideResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSettingOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{124}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *DeleteSettingOverrideResponse) GetRemoved() bool {
@@ -10076,7 +10287,7 @@ type BackupStorageS3 struct {
 
 func (x *BackupStorageS3) Reset() {
 	*x = BackupStorageS3{}
-	mi := &file_om_v1_om_proto_msgTypes[125]
+	mi := &file_om_v1_om_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10088,7 +10299,7 @@ func (x *BackupStorageS3) String() string {
 func (*BackupStorageS3) ProtoMessage() {}
 
 func (x *BackupStorageS3) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[125]
+	mi := &file_om_v1_om_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10101,7 +10312,7 @@ func (x *BackupStorageS3) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupStorageS3.ProtoReflect.Descriptor instead.
 func (*BackupStorageS3) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{125}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *BackupStorageS3) GetEndpoint() string {
@@ -10136,7 +10347,7 @@ type BackupStorageFilesystem struct {
 
 func (x *BackupStorageFilesystem) Reset() {
 	*x = BackupStorageFilesystem{}
-	mi := &file_om_v1_om_proto_msgTypes[126]
+	mi := &file_om_v1_om_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10148,7 +10359,7 @@ func (x *BackupStorageFilesystem) String() string {
 func (*BackupStorageFilesystem) ProtoMessage() {}
 
 func (x *BackupStorageFilesystem) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[126]
+	mi := &file_om_v1_om_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10161,7 +10372,7 @@ func (x *BackupStorageFilesystem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupStorageFilesystem.ProtoReflect.Descriptor instead.
 func (*BackupStorageFilesystem) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{126}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *BackupStorageFilesystem) GetPath() string {
@@ -10190,7 +10401,7 @@ type BackupStorage struct {
 
 func (x *BackupStorage) Reset() {
 	*x = BackupStorage{}
-	mi := &file_om_v1_om_proto_msgTypes[127]
+	mi := &file_om_v1_om_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10202,7 +10413,7 @@ func (x *BackupStorage) String() string {
 func (*BackupStorage) ProtoMessage() {}
 
 func (x *BackupStorage) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[127]
+	mi := &file_om_v1_om_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10215,7 +10426,7 @@ func (x *BackupStorage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupStorage.ProtoReflect.Descriptor instead.
 func (*BackupStorage) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{127}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *BackupStorage) GetType() BackupStorageType {
@@ -10266,7 +10477,7 @@ type BackupStorageCredentials struct {
 
 func (x *BackupStorageCredentials) Reset() {
 	*x = BackupStorageCredentials{}
-	mi := &file_om_v1_om_proto_msgTypes[128]
+	mi := &file_om_v1_om_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10278,7 +10489,7 @@ func (x *BackupStorageCredentials) String() string {
 func (*BackupStorageCredentials) ProtoMessage() {}
 
 func (x *BackupStorageCredentials) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[128]
+	mi := &file_om_v1_om_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10291,7 +10502,7 @@ func (x *BackupStorageCredentials) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupStorageCredentials.ProtoReflect.Descriptor instead.
 func (*BackupStorageCredentials) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{128}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *BackupStorageCredentials) GetAccessKeyId() string {
@@ -10329,7 +10540,7 @@ type UpdateBackupStorageRequest struct {
 
 func (x *UpdateBackupStorageRequest) Reset() {
 	*x = UpdateBackupStorageRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[129]
+	mi := &file_om_v1_om_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10341,7 +10552,7 @@ func (x *UpdateBackupStorageRequest) String() string {
 func (*UpdateBackupStorageRequest) ProtoMessage() {}
 
 func (x *UpdateBackupStorageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[129]
+	mi := &file_om_v1_om_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10354,7 +10565,7 @@ func (x *UpdateBackupStorageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBackupStorageRequest.ProtoReflect.Descriptor instead.
 func (*UpdateBackupStorageRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{129}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *UpdateBackupStorageRequest) GetClusterId() string {
@@ -10412,7 +10623,7 @@ type UpdateBackupStorageResponse struct {
 
 func (x *UpdateBackupStorageResponse) Reset() {
 	*x = UpdateBackupStorageResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[130]
+	mi := &file_om_v1_om_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10424,7 +10635,7 @@ func (x *UpdateBackupStorageResponse) String() string {
 func (*UpdateBackupStorageResponse) ProtoMessage() {}
 
 func (x *UpdateBackupStorageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[130]
+	mi := &file_om_v1_om_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10437,7 +10648,7 @@ func (x *UpdateBackupStorageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBackupStorageResponse.ProtoReflect.Descriptor instead.
 func (*UpdateBackupStorageResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{130}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *UpdateBackupStorageResponse) GetSettings() []*OmSetting {
@@ -10465,7 +10676,7 @@ type GetBackupConfigurePlanRequest struct {
 
 func (x *GetBackupConfigurePlanRequest) Reset() {
 	*x = GetBackupConfigurePlanRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[131]
+	mi := &file_om_v1_om_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10477,7 +10688,7 @@ func (x *GetBackupConfigurePlanRequest) String() string {
 func (*GetBackupConfigurePlanRequest) ProtoMessage() {}
 
 func (x *GetBackupConfigurePlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[131]
+	mi := &file_om_v1_om_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10490,7 +10701,7 @@ func (x *GetBackupConfigurePlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBackupConfigurePlanRequest.ProtoReflect.Descriptor instead.
 func (*GetBackupConfigurePlanRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{131}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *GetBackupConfigurePlanRequest) GetOperationId() string {
@@ -10517,7 +10728,7 @@ type BackupConfigureChange struct {
 
 func (x *BackupConfigureChange) Reset() {
 	*x = BackupConfigureChange{}
-	mi := &file_om_v1_om_proto_msgTypes[132]
+	mi := &file_om_v1_om_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10529,7 +10740,7 @@ func (x *BackupConfigureChange) String() string {
 func (*BackupConfigureChange) ProtoMessage() {}
 
 func (x *BackupConfigureChange) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[132]
+	mi := &file_om_v1_om_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10542,7 +10753,7 @@ func (x *BackupConfigureChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupConfigureChange.ProtoReflect.Descriptor instead.
 func (*BackupConfigureChange) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{132}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *BackupConfigureChange) GetPath() string {
@@ -10598,7 +10809,7 @@ type GetBackupConfigurePlanResponse struct {
 
 func (x *GetBackupConfigurePlanResponse) Reset() {
 	*x = GetBackupConfigurePlanResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[133]
+	mi := &file_om_v1_om_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10610,7 +10821,7 @@ func (x *GetBackupConfigurePlanResponse) String() string {
 func (*GetBackupConfigurePlanResponse) ProtoMessage() {}
 
 func (x *GetBackupConfigurePlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[133]
+	mi := &file_om_v1_om_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10623,7 +10834,7 @@ func (x *GetBackupConfigurePlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBackupConfigurePlanResponse.ProtoReflect.Descriptor instead.
 func (*GetBackupConfigurePlanResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{133}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *GetBackupConfigurePlanResponse) GetOperationId() string {
@@ -10699,7 +10910,7 @@ type OmProject struct {
 
 func (x *OmProject) Reset() {
 	*x = OmProject{}
-	mi := &file_om_v1_om_proto_msgTypes[134]
+	mi := &file_om_v1_om_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10711,7 +10922,7 @@ func (x *OmProject) String() string {
 func (*OmProject) ProtoMessage() {}
 
 func (x *OmProject) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[134]
+	mi := &file_om_v1_om_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10724,7 +10935,7 @@ func (x *OmProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OmProject.ProtoReflect.Descriptor instead.
 func (*OmProject) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{134}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *OmProject) GetId() string {
@@ -10764,7 +10975,7 @@ type ListProjectsRequest struct {
 
 func (x *ListProjectsRequest) Reset() {
 	*x = ListProjectsRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[135]
+	mi := &file_om_v1_om_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10776,7 +10987,7 @@ func (x *ListProjectsRequest) String() string {
 func (*ListProjectsRequest) ProtoMessage() {}
 
 func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[135]
+	mi := &file_om_v1_om_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10789,7 +11000,7 @@ func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListProjectsRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{135}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{139}
 }
 
 // ListProjectsResponse returns the live projects.
@@ -10802,7 +11013,7 @@ type ListProjectsResponse struct {
 
 func (x *ListProjectsResponse) Reset() {
 	*x = ListProjectsResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[136]
+	mi := &file_om_v1_om_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10814,7 +11025,7 @@ func (x *ListProjectsResponse) String() string {
 func (*ListProjectsResponse) ProtoMessage() {}
 
 func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[136]
+	mi := &file_om_v1_om_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10827,7 +11038,7 @@ func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsResponse.ProtoReflect.Descriptor instead.
 func (*ListProjectsResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{136}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *ListProjectsResponse) GetProjects() []*OmProject {
@@ -10847,7 +11058,7 @@ type GetProjectRequest struct {
 
 func (x *GetProjectRequest) Reset() {
 	*x = GetProjectRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[137]
+	mi := &file_om_v1_om_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10859,7 +11070,7 @@ func (x *GetProjectRequest) String() string {
 func (*GetProjectRequest) ProtoMessage() {}
 
 func (x *GetProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[137]
+	mi := &file_om_v1_om_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10872,7 +11083,7 @@ func (x *GetProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProjectRequest.ProtoReflect.Descriptor instead.
 func (*GetProjectRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{137}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *GetProjectRequest) GetProjectId() string {
@@ -10892,7 +11103,7 @@ type GetProjectResponse struct {
 
 func (x *GetProjectResponse) Reset() {
 	*x = GetProjectResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[138]
+	mi := &file_om_v1_om_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10904,7 +11115,7 @@ func (x *GetProjectResponse) String() string {
 func (*GetProjectResponse) ProtoMessage() {}
 
 func (x *GetProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[138]
+	mi := &file_om_v1_om_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10917,7 +11128,7 @@ func (x *GetProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProjectResponse.ProtoReflect.Descriptor instead.
 func (*GetProjectResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{138}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *GetProjectResponse) GetProject() *OmProject {
@@ -10938,7 +11149,7 @@ type CreateProjectRequest struct {
 
 func (x *CreateProjectRequest) Reset() {
 	*x = CreateProjectRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[139]
+	mi := &file_om_v1_om_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10950,7 +11161,7 @@ func (x *CreateProjectRequest) String() string {
 func (*CreateProjectRequest) ProtoMessage() {}
 
 func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[139]
+	mi := &file_om_v1_om_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10963,7 +11174,7 @@ func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProjectRequest.ProtoReflect.Descriptor instead.
 func (*CreateProjectRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{139}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *CreateProjectRequest) GetName() string {
@@ -10983,7 +11194,7 @@ type CreateProjectResponse struct {
 
 func (x *CreateProjectResponse) Reset() {
 	*x = CreateProjectResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[140]
+	mi := &file_om_v1_om_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10995,7 +11206,7 @@ func (x *CreateProjectResponse) String() string {
 func (*CreateProjectResponse) ProtoMessage() {}
 
 func (x *CreateProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[140]
+	mi := &file_om_v1_om_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11008,7 +11219,7 @@ func (x *CreateProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProjectResponse.ProtoReflect.Descriptor instead.
 func (*CreateProjectResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{140}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *CreateProjectResponse) GetProject() *OmProject {
@@ -11030,7 +11241,7 @@ type UpdateProjectRequest struct {
 
 func (x *UpdateProjectRequest) Reset() {
 	*x = UpdateProjectRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[141]
+	mi := &file_om_v1_om_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11042,7 +11253,7 @@ func (x *UpdateProjectRequest) String() string {
 func (*UpdateProjectRequest) ProtoMessage() {}
 
 func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[141]
+	mi := &file_om_v1_om_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11055,7 +11266,7 @@ func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProjectRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProjectRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{141}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *UpdateProjectRequest) GetProjectId() string {
@@ -11082,7 +11293,7 @@ type UpdateProjectResponse struct {
 
 func (x *UpdateProjectResponse) Reset() {
 	*x = UpdateProjectResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[142]
+	mi := &file_om_v1_om_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11094,7 +11305,7 @@ func (x *UpdateProjectResponse) String() string {
 func (*UpdateProjectResponse) ProtoMessage() {}
 
 func (x *UpdateProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[142]
+	mi := &file_om_v1_om_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11107,7 +11318,7 @@ func (x *UpdateProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProjectResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProjectResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{142}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *UpdateProjectResponse) GetProject() *OmProject {
@@ -11127,7 +11338,7 @@ type DeleteProjectRequest struct {
 
 func (x *DeleteProjectRequest) Reset() {
 	*x = DeleteProjectRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[143]
+	mi := &file_om_v1_om_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11139,7 +11350,7 @@ func (x *DeleteProjectRequest) String() string {
 func (*DeleteProjectRequest) ProtoMessage() {}
 
 func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[143]
+	mi := &file_om_v1_om_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11152,7 +11363,7 @@ func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProjectRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{143}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *DeleteProjectRequest) GetProjectId() string {
@@ -11171,7 +11382,7 @@ type DeleteProjectResponse struct {
 
 func (x *DeleteProjectResponse) Reset() {
 	*x = DeleteProjectResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[144]
+	mi := &file_om_v1_om_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11183,7 +11394,7 @@ func (x *DeleteProjectResponse) String() string {
 func (*DeleteProjectResponse) ProtoMessage() {}
 
 func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[144]
+	mi := &file_om_v1_om_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11196,7 +11407,7 @@ func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProjectResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{144}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{148}
 }
 
 // Operation is one managed-cluster operation's history row: its lifecycle status and the
@@ -11265,7 +11476,7 @@ type Operation struct {
 
 func (x *Operation) Reset() {
 	*x = Operation{}
-	mi := &file_om_v1_om_proto_msgTypes[145]
+	mi := &file_om_v1_om_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11277,7 +11488,7 @@ func (x *Operation) String() string {
 func (*Operation) ProtoMessage() {}
 
 func (x *Operation) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[145]
+	mi := &file_om_v1_om_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11290,7 +11501,7 @@ func (x *Operation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Operation.ProtoReflect.Descriptor instead.
 func (*Operation) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{145}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *Operation) GetId() string {
@@ -11467,7 +11678,7 @@ type ResidualHost struct {
 
 func (x *ResidualHost) Reset() {
 	*x = ResidualHost{}
-	mi := &file_om_v1_om_proto_msgTypes[146]
+	mi := &file_om_v1_om_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11479,7 +11690,7 @@ func (x *ResidualHost) String() string {
 func (*ResidualHost) ProtoMessage() {}
 
 func (x *ResidualHost) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[146]
+	mi := &file_om_v1_om_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11492,7 +11703,7 @@ func (x *ResidualHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResidualHost.ProtoReflect.Descriptor instead.
 func (*ResidualHost) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{146}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *ResidualHost) GetHost() string {
@@ -11543,7 +11754,7 @@ type OperationStep struct {
 
 func (x *OperationStep) Reset() {
 	*x = OperationStep{}
-	mi := &file_om_v1_om_proto_msgTypes[147]
+	mi := &file_om_v1_om_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11555,7 +11766,7 @@ func (x *OperationStep) String() string {
 func (*OperationStep) ProtoMessage() {}
 
 func (x *OperationStep) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[147]
+	mi := &file_om_v1_om_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11568,7 +11779,7 @@ func (x *OperationStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationStep.ProtoReflect.Descriptor instead.
 func (*OperationStep) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{147}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *OperationStep) GetId() string {
@@ -11659,7 +11870,7 @@ type ListOperationsRequest struct {
 
 func (x *ListOperationsRequest) Reset() {
 	*x = ListOperationsRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[148]
+	mi := &file_om_v1_om_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11671,7 +11882,7 @@ func (x *ListOperationsRequest) String() string {
 func (*ListOperationsRequest) ProtoMessage() {}
 
 func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[148]
+	mi := &file_om_v1_om_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11684,7 +11895,7 @@ func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsRequest.ProtoReflect.Descriptor instead.
 func (*ListOperationsRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{148}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *ListOperationsRequest) GetClusterId() string {
@@ -11705,7 +11916,7 @@ type ListOperationsResponse struct {
 
 func (x *ListOperationsResponse) Reset() {
 	*x = ListOperationsResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[149]
+	mi := &file_om_v1_om_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11717,7 +11928,7 @@ func (x *ListOperationsResponse) String() string {
 func (*ListOperationsResponse) ProtoMessage() {}
 
 func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[149]
+	mi := &file_om_v1_om_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11730,7 +11941,7 @@ func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsResponse.ProtoReflect.Descriptor instead.
 func (*ListOperationsResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{149}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *ListOperationsResponse) GetOperations() []*Operation {
@@ -11751,7 +11962,7 @@ type GetOperationRequest struct {
 
 func (x *GetOperationRequest) Reset() {
 	*x = GetOperationRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[150]
+	mi := &file_om_v1_om_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11763,7 +11974,7 @@ func (x *GetOperationRequest) String() string {
 func (*GetOperationRequest) ProtoMessage() {}
 
 func (x *GetOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[150]
+	mi := &file_om_v1_om_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11776,7 +11987,7 @@ func (x *GetOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOperationRequest.ProtoReflect.Descriptor instead.
 func (*GetOperationRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{150}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *GetOperationRequest) GetOperationId() string {
@@ -11799,7 +12010,7 @@ type GetOperationResponse struct {
 
 func (x *GetOperationResponse) Reset() {
 	*x = GetOperationResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[151]
+	mi := &file_om_v1_om_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11811,7 +12022,7 @@ func (x *GetOperationResponse) String() string {
 func (*GetOperationResponse) ProtoMessage() {}
 
 func (x *GetOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[151]
+	mi := &file_om_v1_om_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11824,7 +12035,7 @@ func (x *GetOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOperationResponse.ProtoReflect.Descriptor instead.
 func (*GetOperationResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{151}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *GetOperationResponse) GetOperation() *Operation {
@@ -11858,7 +12069,7 @@ type ConfirmOperationRequest struct {
 
 func (x *ConfirmOperationRequest) Reset() {
 	*x = ConfirmOperationRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[152]
+	mi := &file_om_v1_om_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11870,7 +12081,7 @@ func (x *ConfirmOperationRequest) String() string {
 func (*ConfirmOperationRequest) ProtoMessage() {}
 
 func (x *ConfirmOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[152]
+	mi := &file_om_v1_om_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11883,7 +12094,7 @@ func (x *ConfirmOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmOperationRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmOperationRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{152}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *ConfirmOperationRequest) GetOperationId() string {
@@ -11918,7 +12129,7 @@ type ConfirmOperationResponse struct {
 
 func (x *ConfirmOperationResponse) Reset() {
 	*x = ConfirmOperationResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[153]
+	mi := &file_om_v1_om_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11930,7 +12141,7 @@ func (x *ConfirmOperationResponse) String() string {
 func (*ConfirmOperationResponse) ProtoMessage() {}
 
 func (x *ConfirmOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[153]
+	mi := &file_om_v1_om_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11943,7 +12154,7 @@ func (x *ConfirmOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmOperationResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmOperationResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{153}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *ConfirmOperationResponse) GetOperation() *Operation {
@@ -11966,7 +12177,7 @@ type CancelOperationRequest struct {
 
 func (x *CancelOperationRequest) Reset() {
 	*x = CancelOperationRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[154]
+	mi := &file_om_v1_om_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11978,7 +12189,7 @@ func (x *CancelOperationRequest) String() string {
 func (*CancelOperationRequest) ProtoMessage() {}
 
 func (x *CancelOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[154]
+	mi := &file_om_v1_om_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11991,7 +12202,7 @@ func (x *CancelOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOperationRequest.ProtoReflect.Descriptor instead.
 func (*CancelOperationRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{154}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *CancelOperationRequest) GetOperationId() string {
@@ -12019,7 +12230,7 @@ type CancelOperationResponse struct {
 
 func (x *CancelOperationResponse) Reset() {
 	*x = CancelOperationResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[155]
+	mi := &file_om_v1_om_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12031,7 +12242,7 @@ func (x *CancelOperationResponse) String() string {
 func (*CancelOperationResponse) ProtoMessage() {}
 
 func (x *CancelOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[155]
+	mi := &file_om_v1_om_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12044,7 +12255,7 @@ func (x *CancelOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOperationResponse.ProtoReflect.Descriptor instead.
 func (*CancelOperationResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{155}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *CancelOperationResponse) GetOperation() *Operation {
@@ -12067,7 +12278,7 @@ type ResumeOperationRequest struct {
 
 func (x *ResumeOperationRequest) Reset() {
 	*x = ResumeOperationRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[156]
+	mi := &file_om_v1_om_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12079,7 +12290,7 @@ func (x *ResumeOperationRequest) String() string {
 func (*ResumeOperationRequest) ProtoMessage() {}
 
 func (x *ResumeOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[156]
+	mi := &file_om_v1_om_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12092,7 +12303,7 @@ func (x *ResumeOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeOperationRequest.ProtoReflect.Descriptor instead.
 func (*ResumeOperationRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{156}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *ResumeOperationRequest) GetOperationId() string {
@@ -12120,7 +12331,7 @@ type ResumeOperationResponse struct {
 
 func (x *ResumeOperationResponse) Reset() {
 	*x = ResumeOperationResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[157]
+	mi := &file_om_v1_om_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12132,7 +12343,7 @@ func (x *ResumeOperationResponse) String() string {
 func (*ResumeOperationResponse) ProtoMessage() {}
 
 func (x *ResumeOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[157]
+	mi := &file_om_v1_om_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12145,7 +12356,7 @@ func (x *ResumeOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeOperationResponse.ProtoReflect.Descriptor instead.
 func (*ResumeOperationResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{157}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *ResumeOperationResponse) GetOperation() *Operation {
@@ -12171,7 +12382,7 @@ type AbandonOperationRequest struct {
 
 func (x *AbandonOperationRequest) Reset() {
 	*x = AbandonOperationRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[158]
+	mi := &file_om_v1_om_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12183,7 +12394,7 @@ func (x *AbandonOperationRequest) String() string {
 func (*AbandonOperationRequest) ProtoMessage() {}
 
 func (x *AbandonOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[158]
+	mi := &file_om_v1_om_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12196,7 +12407,7 @@ func (x *AbandonOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbandonOperationRequest.ProtoReflect.Descriptor instead.
 func (*AbandonOperationRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{158}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *AbandonOperationRequest) GetOperationId() string {
@@ -12231,7 +12442,7 @@ type AbandonOperationResponse struct {
 
 func (x *AbandonOperationResponse) Reset() {
 	*x = AbandonOperationResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[159]
+	mi := &file_om_v1_om_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12243,7 +12454,7 @@ func (x *AbandonOperationResponse) String() string {
 func (*AbandonOperationResponse) ProtoMessage() {}
 
 func (x *AbandonOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[159]
+	mi := &file_om_v1_om_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12256,7 +12467,7 @@ func (x *AbandonOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbandonOperationResponse.ProtoReflect.Descriptor instead.
 func (*AbandonOperationResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{159}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *AbandonOperationResponse) GetOperation() *Operation {
@@ -12769,6 +12980,17 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x13CheckRestoreRequest\x12$\n" +
 	"\tbackup_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\bbackupId\"9\n" +
 	"\x14CheckRestoreResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"<\n" +
+	"\x12AllowWritesRequest\x12&\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\"8\n" +
+	"\x13AllowWritesResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"t\n" +
+	"\x1aMarkClusterRepairedRequest\x12&\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\x12.\n" +
+	"\x0econfirm_phrase\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\rconfirmPhrase\"@\n" +
+	"\x1bMarkClusterRepairedResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"D\n" +
 	"\x16GetRestoreCheckRequest\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"T\n" +
@@ -12933,7 +13155,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\v_agent_userB\x16\n" +
 	"\x14_pbm_package_versionB\x12\n" +
 	"\x10_pbm_unit_activeB\x19\n" +
-	"\x17_pbm_uri_names_database\"\xc2\x05\n" +
+	"\x17_pbm_uri_names_database\"\x9d\a\n" +
 	"\n" +
 	"PbmSummary\x12\x1d\n" +
 	"\n" +
@@ -12954,10 +13176,14 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\amembers\x18\r \x03(\v2\x14.om.v1.PbmMemberHostR\amembers\x126\n" +
 	"\x17installed_by_operations\x18\x0e \x01(\bR\x15installedByOperations\x12!\n" +
 	"\fbackup_owner\x18\x0f \x01(\tR\vbackupOwner\x126\n" +
-	"\tconfigure\x18\x10 \x01(\v2\x18.om.v1.PbmConfigureStateR\tconfigureB\n" +
+	"\tconfigure\x18\x10 \x01(\v2\x18.om.v1.PbmConfigureStateR\tconfigure\x12S\n" +
+	"\x15partly_restored_since\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x13partlyRestoredSince\x88\x01\x01\x12Q\n" +
+	"\x14writes_blocked_since\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\x12writesBlockedSince\x88\x01\x01B\n" +
 	"\n" +
 	"\b_read_atB\x0f\n" +
-	"\r_attempted_at\"\xcb\x01\n" +
+	"\r_attempted_atB\x18\n" +
+	"\x16_partly_restored_sinceB\x17\n" +
+	"\x15_writes_blocked_since\"\xcb\x01\n" +
 	"\x11PbmConfigureState\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12!\n" +
 	"\foperation_id\x18\x02 \x01(\tR\voperationId\x12>\n" +
@@ -13377,7 +13603,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	" RESIDUAL_HOST_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cRESIDUAL_HOST_STATUS_REMOVED\x10\x01\x12$\n" +
 	" RESIDUAL_HOST_STATUS_NOT_REMOVED\x10\x02\x12&\n" +
-	"\"RESIDUAL_HOST_STATUS_STILL_RUNNING\x10\x032\x87\x85\x01\n" +
+	"\"RESIDUAL_HOST_STATUS_STILL_RUNNING\x10\x032\xb2\x89\x01\n" +
 	"\tOmService\x12\x89\x02\n" +
 	"\vGetTopology\x12\x19.om.v1.GetTopologyRequest\x1a\x1a.om.v1.GetTopologyResponse\"\xc2\x01\x92A\xa7\x01\x12\x18Get the MongoDB topology\x1a\x8a\x01Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/om/topology\x12\xee\x01\n" +
 	"\x10ListTopologyRuns\x12\x1e.om.v1.ListTopologyRunsRequest\x1a\x1f.om.v1.ListTopologyRunsResponse\"\x98\x01\x92Ay\x12\x14List collection runs\x1aaReturns the recorded collection runs, newest first, with what each one saw and any errors it hit.\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/om/topology/runs\x12\xf7\x01\n" +
@@ -13434,7 +13660,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\vListBackups\x12\x19.om.v1.ListBackupsRequest\x1a\x1a.om.v1.ListBackupsResponse\"\xbb\x01\x92A\x8b\x01\x12\x18List a cluster's backups\x1aoReturns the backups PMM took of the cluster and the ones it found in its storage, without the storage location.\x82\xd3\xe4\x93\x02&\x12$/v1/om/clusters/{cluster_id}/backups\x12\xea\x01\n" +
 	"\fDeleteBackup\x12\x1a.om.v1.DeleteBackupRequest\x1a\x1b.om.v1.DeleteBackupResponse\"\xa0\x01\x92A{\x12\x0fDelete a backup\x1ahRecords a checking operation that deletes the backup from the storage for good, or returns the open one.\x82\xd3\xe4\x93\x02\x1c*\x1a/v1/om/backups/{backup_id}\x12\xfe\x01\n" +
 	"\fCheckRestore\x12\x1a.om.v1.CheckRestoreRequest\x1a\x1b.om.v1.CheckRestoreResponse\"\xb4\x01\x92A\x7f\x12\x0fCheck a restore\x1alRecords an operation that compares the backup with its cluster and changes nothing, or returns the open one.\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/om/backups/{backup_id}:checkRestore\x12\x82\x02\n" +
-	"\x0fGetRestoreCheck\x12\x1d.om.v1.GetRestoreCheckRequest\x1a\x1e.om.v1.GetRestoreCheckResponse\"\xaf\x01\x92A\x80\x01\x12\x13Get a restore check\x1aiReturns, to admins only, what blocks a restore of the backup and how the cluster differs from the backup.\x82\xd3\xe4\x93\x02%\x12#/v1/om/restoreChecks/{operation_id}Bp\n" +
+	"\x0fGetRestoreCheck\x12\x1d.om.v1.GetRestoreCheckRequest\x1a\x1e.om.v1.GetRestoreCheckResponse\"\xaf\x01\x92A\x80\x01\x12\x13Get a restore check\x1aiReturns, to admins only, what blocks a restore of the backup and how the cluster differs from the backup.\x82\xd3\xe4\x93\x02%\x12#/v1/om/restoreChecks/{operation_id}\x12\xfe\x01\n" +
+	"\vAllowWrites\x12\x19.om.v1.AllowWritesRequest\x1a\x1a.om.v1.AllowWritesResponse\"\xb7\x01\x92A\x80\x01\x12\x1cAllow writes after a restore\x1a`Records an operation that, once confirmed, lifts PMM's own write block, or returns the open one.\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/om/clusters/{cluster_id}:allowWrites\x12\xa7\x02\n" +
+	"\x13MarkClusterRepaired\x12!.om.v1.MarkClusterRepairedRequest\x1a\".om.v1.MarkClusterRepairedResponse\"\xc8\x01\x92A\x90\x01\x12\x1aMark a cluster as repaired\x1arRecords that an admin repaired the data of a partly restored cluster in another way, and allows its backups again.\x82\xd3\xe4\x93\x02.:\x01*\")/v1/om/clusters/{cluster_id}:markRepairedBp\n" +
 	"\tcom.om.v1B\aOmProtoP\x01Z%github.com/percona/pmm/api/om/v1;omv1\xa2\x02\x03OXX\xaa\x02\x05Om.V1\xca\x02\x05Om\\V1\xe2\x02\x11Om\\V1\\GPBMetadata\xea\x02\x06Om::V1b\x06proto3"
 
 var (
@@ -13451,7 +13679,7 @@ func file_om_v1_om_proto_rawDescGZIP() []byte {
 
 var (
 	file_om_v1_om_proto_enumTypes = make([]protoimpl.EnumInfo, 16)
-	file_om_v1_om_proto_msgTypes  = make([]protoimpl.MessageInfo, 163)
+	file_om_v1_om_proto_msgTypes  = make([]protoimpl.MessageInfo, 167)
 	file_om_v1_om_proto_goTypes   = []any{
 		ServiceStatus(0),                              // 0: om.v1.ServiceStatus
 		ProcessRole(0),                                // 1: om.v1.ProcessRole
@@ -13541,372 +13769,382 @@ var (
 		(*DeleteBackupResponse)(nil),                  // 85: om.v1.DeleteBackupResponse
 		(*CheckRestoreRequest)(nil),                   // 86: om.v1.CheckRestoreRequest
 		(*CheckRestoreResponse)(nil),                  // 87: om.v1.CheckRestoreResponse
-		(*GetRestoreCheckRequest)(nil),                // 88: om.v1.GetRestoreCheckRequest
-		(*RestoreFinding)(nil),                        // 89: om.v1.RestoreFinding
-		(*RestoreDatabase)(nil),                       // 90: om.v1.RestoreDatabase
-		(*RestoreDifference)(nil),                     // 91: om.v1.RestoreDifference
-		(*RestoreDifferences)(nil),                    // 92: om.v1.RestoreDifferences
-		(*RestoreNotCompared)(nil),                    // 93: om.v1.RestoreNotCompared
-		(*RestoreComparison)(nil),                     // 94: om.v1.RestoreComparison
-		(*RestoreClient)(nil),                         // 95: om.v1.RestoreClient
-		(*GetRestoreCheckResponse)(nil),               // 96: om.v1.GetRestoreCheckResponse
-		(*ConfirmUninstallLivePlanRequest)(nil),       // 97: om.v1.ConfirmUninstallLivePlanRequest
-		(*ConfirmUninstallLivePlanResponse)(nil),      // 98: om.v1.ConfirmUninstallLivePlanResponse
-		(*GetUninstallReportRequest)(nil),             // 99: om.v1.GetUninstallReportRequest
-		(*GetUninstallReportResponse)(nil),            // 100: om.v1.GetUninstallReportResponse
-		(*UninstallReport)(nil),                       // 101: om.v1.UninstallReport
-		(*UninstallReportMember)(nil),                 // 102: om.v1.UninstallReportMember
-		(*GetImportReportRequest)(nil),                // 103: om.v1.GetImportReportRequest
-		(*GetImportReportResponse)(nil),               // 104: om.v1.GetImportReportResponse
-		(*RevealImportCommandRequest)(nil),            // 105: om.v1.RevealImportCommandRequest
-		(*RevealImportCommandResponse)(nil),           // 106: om.v1.RevealImportCommandResponse
-		(*ImportReport)(nil),                          // 107: om.v1.ImportReport
-		(*ImportReportMember)(nil),                    // 108: om.v1.ImportReportMember
-		(*PbmSummary)(nil),                            // 109: om.v1.PbmSummary
-		(*PbmConfigureState)(nil),                     // 110: om.v1.PbmConfigureState
-		(*PbmAgent)(nil),                              // 111: om.v1.PbmAgent
-		(*PbmRunningOp)(nil),                          // 112: om.v1.PbmRunningOp
-		(*PbmPitr)(nil),                               // 113: om.v1.PbmPitr
-		(*PbmBackup)(nil),                             // 114: om.v1.PbmBackup
-		(*PbmMemberHost)(nil),                         // 115: om.v1.PbmMemberHost
-		(*ListClusterPbmSummariesRequest)(nil),        // 116: om.v1.ListClusterPbmSummariesRequest
-		(*ListClusterPbmSummariesResponse)(nil),       // 117: om.v1.ListClusterPbmSummariesResponse
-		(*BootstrapStep)(nil),                         // 118: om.v1.BootstrapStep
-		(*BootstrapHost)(nil),                         // 119: om.v1.BootstrapHost
-		(*GetBootstrapRunRequest)(nil),                // 120: om.v1.GetBootstrapRunRequest
-		(*GetBootstrapRunResponse)(nil),               // 121: om.v1.GetBootstrapRunResponse
-		(*CancelBootstrapRunRequest)(nil),             // 122: om.v1.CancelBootstrapRunRequest
-		(*CancelBootstrapRunResponse)(nil),            // 123: om.v1.CancelBootstrapRunResponse
-		(*ListBootstrapRunsRequest)(nil),              // 124: om.v1.ListBootstrapRunsRequest
-		(*ListBootstrapRunsResponse)(nil),             // 125: om.v1.ListBootstrapRunsResponse
-		(*GetInventoryConfigRequest)(nil),             // 126: om.v1.GetInventoryConfigRequest
-		(*GetInventoryConfigResponse)(nil),            // 127: om.v1.GetInventoryConfigResponse
-		(*UpdateInventoryConfigRequest)(nil),          // 128: om.v1.UpdateInventoryConfigRequest
-		(*UpdateInventoryConfigResponse)(nil),         // 129: om.v1.UpdateInventoryConfigResponse
-		(*DeleteInventoryConfigOverrideRequest)(nil),  // 130: om.v1.DeleteInventoryConfigOverrideRequest
-		(*DeleteInventoryConfigOverrideResponse)(nil), // 131: om.v1.DeleteInventoryConfigOverrideResponse
-		(*OmSetting)(nil),                             // 132: om.v1.OmSetting
-		(*GetSettingsRequest)(nil),                    // 133: om.v1.GetSettingsRequest
-		(*GetSettingsResponse)(nil),                   // 134: om.v1.GetSettingsResponse
-		(*GetAdminSettingsRequest)(nil),               // 135: om.v1.GetAdminSettingsRequest
-		(*GetAdminSettingsResponse)(nil),              // 136: om.v1.GetAdminSettingsResponse
-		(*UpdateSettingsRequest)(nil),                 // 137: om.v1.UpdateSettingsRequest
-		(*UpdateSettingsResponse)(nil),                // 138: om.v1.UpdateSettingsResponse
-		(*DeleteSettingOverrideRequest)(nil),          // 139: om.v1.DeleteSettingOverrideRequest
-		(*DeleteSettingOverrideResponse)(nil),         // 140: om.v1.DeleteSettingOverrideResponse
-		(*BackupStorageS3)(nil),                       // 141: om.v1.BackupStorageS3
-		(*BackupStorageFilesystem)(nil),               // 142: om.v1.BackupStorageFilesystem
-		(*BackupStorage)(nil),                         // 143: om.v1.BackupStorage
-		(*BackupStorageCredentials)(nil),              // 144: om.v1.BackupStorageCredentials
-		(*UpdateBackupStorageRequest)(nil),            // 145: om.v1.UpdateBackupStorageRequest
-		(*UpdateBackupStorageResponse)(nil),           // 146: om.v1.UpdateBackupStorageResponse
-		(*GetBackupConfigurePlanRequest)(nil),         // 147: om.v1.GetBackupConfigurePlanRequest
-		(*BackupConfigureChange)(nil),                 // 148: om.v1.BackupConfigureChange
-		(*GetBackupConfigurePlanResponse)(nil),        // 149: om.v1.GetBackupConfigurePlanResponse
-		(*OmProject)(nil),                             // 150: om.v1.OmProject
-		(*ListProjectsRequest)(nil),                   // 151: om.v1.ListProjectsRequest
-		(*ListProjectsResponse)(nil),                  // 152: om.v1.ListProjectsResponse
-		(*GetProjectRequest)(nil),                     // 153: om.v1.GetProjectRequest
-		(*GetProjectResponse)(nil),                    // 154: om.v1.GetProjectResponse
-		(*CreateProjectRequest)(nil),                  // 155: om.v1.CreateProjectRequest
-		(*CreateProjectResponse)(nil),                 // 156: om.v1.CreateProjectResponse
-		(*UpdateProjectRequest)(nil),                  // 157: om.v1.UpdateProjectRequest
-		(*UpdateProjectResponse)(nil),                 // 158: om.v1.UpdateProjectResponse
-		(*DeleteProjectRequest)(nil),                  // 159: om.v1.DeleteProjectRequest
-		(*DeleteProjectResponse)(nil),                 // 160: om.v1.DeleteProjectResponse
-		(*Operation)(nil),                             // 161: om.v1.Operation
-		(*ResidualHost)(nil),                          // 162: om.v1.ResidualHost
-		(*OperationStep)(nil),                         // 163: om.v1.OperationStep
-		(*ListOperationsRequest)(nil),                 // 164: om.v1.ListOperationsRequest
-		(*ListOperationsResponse)(nil),                // 165: om.v1.ListOperationsResponse
-		(*GetOperationRequest)(nil),                   // 166: om.v1.GetOperationRequest
-		(*GetOperationResponse)(nil),                  // 167: om.v1.GetOperationResponse
-		(*ConfirmOperationRequest)(nil),               // 168: om.v1.ConfirmOperationRequest
-		(*ConfirmOperationResponse)(nil),              // 169: om.v1.ConfirmOperationResponse
-		(*CancelOperationRequest)(nil),                // 170: om.v1.CancelOperationRequest
-		(*CancelOperationResponse)(nil),               // 171: om.v1.CancelOperationResponse
-		(*ResumeOperationRequest)(nil),                // 172: om.v1.ResumeOperationRequest
-		(*ResumeOperationResponse)(nil),               // 173: om.v1.ResumeOperationResponse
-		(*AbandonOperationRequest)(nil),               // 174: om.v1.AbandonOperationRequest
-		(*AbandonOperationResponse)(nil),              // 175: om.v1.AbandonOperationResponse
-		nil,                                           // 176: om.v1.Summary.ProcessRoleCountsEntry
-		nil,                                           // 177: om.v1.SourceReport.DetailEntry
-		nil,                                           // 178: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
-		(*timestamppb.Timestamp)(nil),                 // 179: google.protobuf.Timestamp
-		(*structpb.Struct)(nil),                       // 180: google.protobuf.Struct
-		(*structpb.Value)(nil),                        // 181: google.protobuf.Value
+		(*AllowWritesRequest)(nil),                    // 88: om.v1.AllowWritesRequest
+		(*AllowWritesResponse)(nil),                   // 89: om.v1.AllowWritesResponse
+		(*MarkClusterRepairedRequest)(nil),            // 90: om.v1.MarkClusterRepairedRequest
+		(*MarkClusterRepairedResponse)(nil),           // 91: om.v1.MarkClusterRepairedResponse
+		(*GetRestoreCheckRequest)(nil),                // 92: om.v1.GetRestoreCheckRequest
+		(*RestoreFinding)(nil),                        // 93: om.v1.RestoreFinding
+		(*RestoreDatabase)(nil),                       // 94: om.v1.RestoreDatabase
+		(*RestoreDifference)(nil),                     // 95: om.v1.RestoreDifference
+		(*RestoreDifferences)(nil),                    // 96: om.v1.RestoreDifferences
+		(*RestoreNotCompared)(nil),                    // 97: om.v1.RestoreNotCompared
+		(*RestoreComparison)(nil),                     // 98: om.v1.RestoreComparison
+		(*RestoreClient)(nil),                         // 99: om.v1.RestoreClient
+		(*GetRestoreCheckResponse)(nil),               // 100: om.v1.GetRestoreCheckResponse
+		(*ConfirmUninstallLivePlanRequest)(nil),       // 101: om.v1.ConfirmUninstallLivePlanRequest
+		(*ConfirmUninstallLivePlanResponse)(nil),      // 102: om.v1.ConfirmUninstallLivePlanResponse
+		(*GetUninstallReportRequest)(nil),             // 103: om.v1.GetUninstallReportRequest
+		(*GetUninstallReportResponse)(nil),            // 104: om.v1.GetUninstallReportResponse
+		(*UninstallReport)(nil),                       // 105: om.v1.UninstallReport
+		(*UninstallReportMember)(nil),                 // 106: om.v1.UninstallReportMember
+		(*GetImportReportRequest)(nil),                // 107: om.v1.GetImportReportRequest
+		(*GetImportReportResponse)(nil),               // 108: om.v1.GetImportReportResponse
+		(*RevealImportCommandRequest)(nil),            // 109: om.v1.RevealImportCommandRequest
+		(*RevealImportCommandResponse)(nil),           // 110: om.v1.RevealImportCommandResponse
+		(*ImportReport)(nil),                          // 111: om.v1.ImportReport
+		(*ImportReportMember)(nil),                    // 112: om.v1.ImportReportMember
+		(*PbmSummary)(nil),                            // 113: om.v1.PbmSummary
+		(*PbmConfigureState)(nil),                     // 114: om.v1.PbmConfigureState
+		(*PbmAgent)(nil),                              // 115: om.v1.PbmAgent
+		(*PbmRunningOp)(nil),                          // 116: om.v1.PbmRunningOp
+		(*PbmPitr)(nil),                               // 117: om.v1.PbmPitr
+		(*PbmBackup)(nil),                             // 118: om.v1.PbmBackup
+		(*PbmMemberHost)(nil),                         // 119: om.v1.PbmMemberHost
+		(*ListClusterPbmSummariesRequest)(nil),        // 120: om.v1.ListClusterPbmSummariesRequest
+		(*ListClusterPbmSummariesResponse)(nil),       // 121: om.v1.ListClusterPbmSummariesResponse
+		(*BootstrapStep)(nil),                         // 122: om.v1.BootstrapStep
+		(*BootstrapHost)(nil),                         // 123: om.v1.BootstrapHost
+		(*GetBootstrapRunRequest)(nil),                // 124: om.v1.GetBootstrapRunRequest
+		(*GetBootstrapRunResponse)(nil),               // 125: om.v1.GetBootstrapRunResponse
+		(*CancelBootstrapRunRequest)(nil),             // 126: om.v1.CancelBootstrapRunRequest
+		(*CancelBootstrapRunResponse)(nil),            // 127: om.v1.CancelBootstrapRunResponse
+		(*ListBootstrapRunsRequest)(nil),              // 128: om.v1.ListBootstrapRunsRequest
+		(*ListBootstrapRunsResponse)(nil),             // 129: om.v1.ListBootstrapRunsResponse
+		(*GetInventoryConfigRequest)(nil),             // 130: om.v1.GetInventoryConfigRequest
+		(*GetInventoryConfigResponse)(nil),            // 131: om.v1.GetInventoryConfigResponse
+		(*UpdateInventoryConfigRequest)(nil),          // 132: om.v1.UpdateInventoryConfigRequest
+		(*UpdateInventoryConfigResponse)(nil),         // 133: om.v1.UpdateInventoryConfigResponse
+		(*DeleteInventoryConfigOverrideRequest)(nil),  // 134: om.v1.DeleteInventoryConfigOverrideRequest
+		(*DeleteInventoryConfigOverrideResponse)(nil), // 135: om.v1.DeleteInventoryConfigOverrideResponse
+		(*OmSetting)(nil),                             // 136: om.v1.OmSetting
+		(*GetSettingsRequest)(nil),                    // 137: om.v1.GetSettingsRequest
+		(*GetSettingsResponse)(nil),                   // 138: om.v1.GetSettingsResponse
+		(*GetAdminSettingsRequest)(nil),               // 139: om.v1.GetAdminSettingsRequest
+		(*GetAdminSettingsResponse)(nil),              // 140: om.v1.GetAdminSettingsResponse
+		(*UpdateSettingsRequest)(nil),                 // 141: om.v1.UpdateSettingsRequest
+		(*UpdateSettingsResponse)(nil),                // 142: om.v1.UpdateSettingsResponse
+		(*DeleteSettingOverrideRequest)(nil),          // 143: om.v1.DeleteSettingOverrideRequest
+		(*DeleteSettingOverrideResponse)(nil),         // 144: om.v1.DeleteSettingOverrideResponse
+		(*BackupStorageS3)(nil),                       // 145: om.v1.BackupStorageS3
+		(*BackupStorageFilesystem)(nil),               // 146: om.v1.BackupStorageFilesystem
+		(*BackupStorage)(nil),                         // 147: om.v1.BackupStorage
+		(*BackupStorageCredentials)(nil),              // 148: om.v1.BackupStorageCredentials
+		(*UpdateBackupStorageRequest)(nil),            // 149: om.v1.UpdateBackupStorageRequest
+		(*UpdateBackupStorageResponse)(nil),           // 150: om.v1.UpdateBackupStorageResponse
+		(*GetBackupConfigurePlanRequest)(nil),         // 151: om.v1.GetBackupConfigurePlanRequest
+		(*BackupConfigureChange)(nil),                 // 152: om.v1.BackupConfigureChange
+		(*GetBackupConfigurePlanResponse)(nil),        // 153: om.v1.GetBackupConfigurePlanResponse
+		(*OmProject)(nil),                             // 154: om.v1.OmProject
+		(*ListProjectsRequest)(nil),                   // 155: om.v1.ListProjectsRequest
+		(*ListProjectsResponse)(nil),                  // 156: om.v1.ListProjectsResponse
+		(*GetProjectRequest)(nil),                     // 157: om.v1.GetProjectRequest
+		(*GetProjectResponse)(nil),                    // 158: om.v1.GetProjectResponse
+		(*CreateProjectRequest)(nil),                  // 159: om.v1.CreateProjectRequest
+		(*CreateProjectResponse)(nil),                 // 160: om.v1.CreateProjectResponse
+		(*UpdateProjectRequest)(nil),                  // 161: om.v1.UpdateProjectRequest
+		(*UpdateProjectResponse)(nil),                 // 162: om.v1.UpdateProjectResponse
+		(*DeleteProjectRequest)(nil),                  // 163: om.v1.DeleteProjectRequest
+		(*DeleteProjectResponse)(nil),                 // 164: om.v1.DeleteProjectResponse
+		(*Operation)(nil),                             // 165: om.v1.Operation
+		(*ResidualHost)(nil),                          // 166: om.v1.ResidualHost
+		(*OperationStep)(nil),                         // 167: om.v1.OperationStep
+		(*ListOperationsRequest)(nil),                 // 168: om.v1.ListOperationsRequest
+		(*ListOperationsResponse)(nil),                // 169: om.v1.ListOperationsResponse
+		(*GetOperationRequest)(nil),                   // 170: om.v1.GetOperationRequest
+		(*GetOperationResponse)(nil),                  // 171: om.v1.GetOperationResponse
+		(*ConfirmOperationRequest)(nil),               // 172: om.v1.ConfirmOperationRequest
+		(*ConfirmOperationResponse)(nil),              // 173: om.v1.ConfirmOperationResponse
+		(*CancelOperationRequest)(nil),                // 174: om.v1.CancelOperationRequest
+		(*CancelOperationResponse)(nil),               // 175: om.v1.CancelOperationResponse
+		(*ResumeOperationRequest)(nil),                // 176: om.v1.ResumeOperationRequest
+		(*ResumeOperationResponse)(nil),               // 177: om.v1.ResumeOperationResponse
+		(*AbandonOperationRequest)(nil),               // 178: om.v1.AbandonOperationRequest
+		(*AbandonOperationResponse)(nil),              // 179: om.v1.AbandonOperationResponse
+		nil,                                           // 180: om.v1.Summary.ProcessRoleCountsEntry
+		nil,                                           // 181: om.v1.SourceReport.DetailEntry
+		nil,                                           // 182: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
+		(*timestamppb.Timestamp)(nil),                 // 183: google.protobuf.Timestamp
+		(*structpb.Struct)(nil),                       // 184: google.protobuf.Struct
+		(*structpb.Value)(nil),                        // 185: google.protobuf.Value
 	}
 )
 
 var file_om_v1_om_proto_depIdxs = []int32{
 	0,   // 0: om.v1.TopologyService.status:type_name -> om.v1.ServiceStatus
 	1,   // 1: om.v1.TopologyService.process_role:type_name -> om.v1.ProcessRole
-	179, // 2: om.v1.TopologyService.observed_at:type_name -> google.protobuf.Timestamp
-	179, // 3: om.v1.TopologyService.last_up_at:type_name -> google.protobuf.Timestamp
+	183, // 2: om.v1.TopologyService.observed_at:type_name -> google.protobuf.Timestamp
+	183, // 3: om.v1.TopologyService.last_up_at:type_name -> google.protobuf.Timestamp
 	16,  // 4: om.v1.Cluster.services:type_name -> om.v1.TopologyService
 	4,   // 5: om.v1.Cluster.type:type_name -> om.v1.ClusterType
 	5,   // 6: om.v1.Cluster.health:type_name -> om.v1.ClusterHealth
 	17,  // 7: om.v1.Environment.clusters:type_name -> om.v1.Cluster
-	176, // 8: om.v1.Summary.process_role_counts:type_name -> om.v1.Summary.ProcessRoleCountsEntry
-	179, // 9: om.v1.Snapshot.generated_at:type_name -> google.protobuf.Timestamp
-	179, // 10: om.v1.Snapshot.observed_at:type_name -> google.protobuf.Timestamp
+	180, // 8: om.v1.Summary.process_role_counts:type_name -> om.v1.Summary.ProcessRoleCountsEntry
+	183, // 9: om.v1.Snapshot.generated_at:type_name -> google.protobuf.Timestamp
+	183, // 10: om.v1.Snapshot.observed_at:type_name -> google.protobuf.Timestamp
 	20,  // 11: om.v1.GetTopologyResponse.snapshot:type_name -> om.v1.Snapshot
 	19,  // 12: om.v1.GetTopologyResponse.summary:type_name -> om.v1.Summary
 	18,  // 13: om.v1.GetTopologyResponse.environments:type_name -> om.v1.Environment
 	3,   // 14: om.v1.SourceReport.status:type_name -> om.v1.SourceStatus
-	177, // 15: om.v1.SourceReport.detail:type_name -> om.v1.SourceReport.DetailEntry
+	181, // 15: om.v1.SourceReport.detail:type_name -> om.v1.SourceReport.DetailEntry
 	2,   // 16: om.v1.TopologyRun.status:type_name -> om.v1.RunStatus
-	179, // 17: om.v1.TopologyRun.start_time:type_name -> google.protobuf.Timestamp
-	179, // 18: om.v1.TopologyRun.end_time:type_name -> google.protobuf.Timestamp
+	183, // 17: om.v1.TopologyRun.start_time:type_name -> google.protobuf.Timestamp
+	183, // 18: om.v1.TopologyRun.end_time:type_name -> google.protobuf.Timestamp
 	23,  // 19: om.v1.TopologyRun.counts:type_name -> om.v1.TopologyRunCounts
 	25,  // 20: om.v1.TopologyRun.errors:type_name -> om.v1.TopologyRunError
 	24,  // 21: om.v1.TopologyRun.sources:type_name -> om.v1.SourceReport
 	26,  // 22: om.v1.GetTopologyRunResponse.run:type_name -> om.v1.TopologyRun
 	26,  // 23: om.v1.ListTopologyRunsResponse.runs:type_name -> om.v1.TopologyRun
 	2,   // 24: om.v1.TriggerTopologyCollectionResponse.status:type_name -> om.v1.RunStatus
-	179, // 25: om.v1.TriggerTopologyCollectionResponse.start_time:type_name -> google.protobuf.Timestamp
-	179, // 26: om.v1.InventoryFreshness.first_seen_at:type_name -> google.protobuf.Timestamp
-	179, // 27: om.v1.InventoryFreshness.last_attempt_at:type_name -> google.protobuf.Timestamp
-	179, // 28: om.v1.InventoryFreshness.last_success_at:type_name -> google.protobuf.Timestamp
-	179, // 29: om.v1.InventoryFreshness.failing_since:type_name -> google.protobuf.Timestamp
-	180, // 30: om.v1.InventoryService.observed:type_name -> google.protobuf.Struct
+	183, // 25: om.v1.TriggerTopologyCollectionResponse.start_time:type_name -> google.protobuf.Timestamp
+	183, // 26: om.v1.InventoryFreshness.first_seen_at:type_name -> google.protobuf.Timestamp
+	183, // 27: om.v1.InventoryFreshness.last_attempt_at:type_name -> google.protobuf.Timestamp
+	183, // 28: om.v1.InventoryFreshness.last_success_at:type_name -> google.protobuf.Timestamp
+	183, // 29: om.v1.InventoryFreshness.failing_since:type_name -> google.protobuf.Timestamp
+	184, // 30: om.v1.InventoryService.observed:type_name -> google.protobuf.Struct
 	35,  // 31: om.v1.InventoryService.freshness:type_name -> om.v1.InventoryFreshness
 	33,  // 32: om.v1.InventoryHost.executor:type_name -> om.v1.InventoryExecutor
 	34,  // 33: om.v1.InventoryHost.unregistered_mongods:type_name -> om.v1.UnregisteredMongod
-	180, // 34: om.v1.InventoryHost.observed:type_name -> google.protobuf.Struct
+	184, // 34: om.v1.InventoryHost.observed:type_name -> google.protobuf.Struct
 	35,  // 35: om.v1.InventoryHost.freshness:type_name -> om.v1.InventoryFreshness
 	36,  // 36: om.v1.InventoryHost.services:type_name -> om.v1.InventoryService
 	8,   // 37: om.v1.InventoryHost.agent_elevation:type_name -> om.v1.AgentElevation
 	6,   // 38: om.v1.InventoryRunEntity.resolution:type_name -> om.v1.ExecutorResolution
 	39,  // 39: om.v1.InventoryRunEntity.services:type_name -> om.v1.InventoryRunEntityService
 	2,   // 40: om.v1.InventoryRun.status:type_name -> om.v1.RunStatus
-	179, // 41: om.v1.InventoryRun.start_time:type_name -> google.protobuf.Timestamp
-	179, // 42: om.v1.InventoryRun.end_time:type_name -> google.protobuf.Timestamp
+	183, // 41: om.v1.InventoryRun.start_time:type_name -> google.protobuf.Timestamp
+	183, // 42: om.v1.InventoryRun.end_time:type_name -> google.protobuf.Timestamp
 	38,  // 43: om.v1.InventoryRun.counts:type_name -> om.v1.InventoryRunCounts
 	42,  // 44: om.v1.InventoryRun.failing_nodes:type_name -> om.v1.InventoryRunFailingNode
-	181, // 45: om.v1.InventorySetting.value:type_name -> google.protobuf.Value
-	181, // 46: om.v1.InventorySetting.default_value:type_name -> google.protobuf.Value
+	185, // 45: om.v1.InventorySetting.value:type_name -> google.protobuf.Value
+	185, // 46: om.v1.InventorySetting.default_value:type_name -> google.protobuf.Value
 	7,   // 47: om.v1.InventorySetting.reload:type_name -> om.v1.SettingReload
 	37,  // 48: om.v1.ListInventoryHostsResponse.hosts:type_name -> om.v1.InventoryHost
 	37,  // 49: om.v1.GetInventoryHostResponse.host:type_name -> om.v1.InventoryHost
 	36,  // 50: om.v1.ListInventoryServicesResponse.services:type_name -> om.v1.InventoryService
 	36,  // 51: om.v1.GetInventoryServiceResponse.service:type_name -> om.v1.InventoryService
-	179, // 52: om.v1.ListInventoryRunsRequest.since:type_name -> google.protobuf.Timestamp
-	179, // 53: om.v1.ListInventoryRunsRequest.until:type_name -> google.protobuf.Timestamp
+	183, // 52: om.v1.ListInventoryRunsRequest.since:type_name -> google.protobuf.Timestamp
+	183, // 53: om.v1.ListInventoryRunsRequest.until:type_name -> google.protobuf.Timestamp
 	41,  // 54: om.v1.ListInventoryRunsResponse.runs:type_name -> om.v1.InventoryRun
 	41,  // 55: om.v1.GetInventoryRunResponse.run:type_name -> om.v1.InventoryRun
 	40,  // 56: om.v1.GetInventoryRunResponse.entities:type_name -> om.v1.InventoryRunEntity
 	2,   // 57: om.v1.TriggerInventoryRefreshResponse.status:type_name -> om.v1.RunStatus
-	179, // 58: om.v1.TriggerInventoryRefreshResponse.start_time:type_name -> google.protobuf.Timestamp
-	178, // 59: om.v1.TriggerHostBootstrapRequest.member_configs:type_name -> om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
+	183, // 58: om.v1.TriggerInventoryRefreshResponse.start_time:type_name -> google.protobuf.Timestamp
+	182, // 59: om.v1.TriggerHostBootstrapRequest.member_configs:type_name -> om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
 	9,   // 60: om.v1.Backup.status:type_name -> om.v1.BackupStatus
 	10,  // 61: om.v1.Backup.origin:type_name -> om.v1.BackupOrigin
-	179, // 62: om.v1.Backup.started_at:type_name -> google.protobuf.Timestamp
-	179, // 63: om.v1.Backup.finished_at:type_name -> google.protobuf.Timestamp
-	179, // 64: om.v1.Backup.restore_to:type_name -> google.protobuf.Timestamp
-	179, // 65: om.v1.Backup.last_seen_at:type_name -> google.protobuf.Timestamp
-	179, // 66: om.v1.Backup.missing_since:type_name -> google.protobuf.Timestamp
+	183, // 62: om.v1.Backup.started_at:type_name -> google.protobuf.Timestamp
+	183, // 63: om.v1.Backup.finished_at:type_name -> google.protobuf.Timestamp
+	183, // 64: om.v1.Backup.restore_to:type_name -> google.protobuf.Timestamp
+	183, // 65: om.v1.Backup.last_seen_at:type_name -> google.protobuf.Timestamp
+	183, // 66: om.v1.Backup.missing_since:type_name -> google.protobuf.Timestamp
 	79,  // 67: om.v1.ListBackupsResponse.backups:type_name -> om.v1.Backup
-	91,  // 68: om.v1.RestoreDifferences.items:type_name -> om.v1.RestoreDifference
-	92,  // 69: om.v1.RestoreNotCompared.items:type_name -> om.v1.RestoreDifferences
+	95,  // 68: om.v1.RestoreDifferences.items:type_name -> om.v1.RestoreDifference
+	96,  // 69: om.v1.RestoreNotCompared.items:type_name -> om.v1.RestoreDifferences
 	11,  // 70: om.v1.RestoreComparison.result:type_name -> om.v1.RestoreComparisonResult
-	90,  // 71: om.v1.RestoreComparison.databases_dropped:type_name -> om.v1.RestoreDatabase
-	92,  // 72: om.v1.RestoreComparison.databases_not_in_backup:type_name -> om.v1.RestoreDifferences
-	92,  // 73: om.v1.RestoreComparison.namespaces_missing:type_name -> om.v1.RestoreDifferences
-	92,  // 74: om.v1.RestoreComparison.namespaces_extra:type_name -> om.v1.RestoreDifferences
-	92,  // 75: om.v1.RestoreComparison.namespaces_kept:type_name -> om.v1.RestoreDifferences
-	92,  // 76: om.v1.RestoreComparison.options_differ:type_name -> om.v1.RestoreDifferences
-	92,  // 77: om.v1.RestoreComparison.indexes_missing:type_name -> om.v1.RestoreDifferences
-	92,  // 78: om.v1.RestoreComparison.indexes_extra:type_name -> om.v1.RestoreDifferences
-	92,  // 79: om.v1.RestoreComparison.indexes_differ:type_name -> om.v1.RestoreDifferences
-	92,  // 80: om.v1.RestoreComparison.users_removed:type_name -> om.v1.RestoreDifferences
-	92,  // 81: om.v1.RestoreComparison.users_returning:type_name -> om.v1.RestoreDifferences
-	92,  // 82: om.v1.RestoreComparison.roles_removed:type_name -> om.v1.RestoreDifferences
-	92,  // 83: om.v1.RestoreComparison.roles_returning:type_name -> om.v1.RestoreDifferences
-	93,  // 84: om.v1.RestoreComparison.not_compared:type_name -> om.v1.RestoreNotCompared
-	179, // 85: om.v1.GetRestoreCheckResponse.captured_at:type_name -> google.protobuf.Timestamp
-	89,  // 86: om.v1.GetRestoreCheckResponse.findings:type_name -> om.v1.RestoreFinding
-	94,  // 87: om.v1.GetRestoreCheckResponse.comparison:type_name -> om.v1.RestoreComparison
-	95,  // 88: om.v1.GetRestoreCheckResponse.clients:type_name -> om.v1.RestoreClient
-	179, // 89: om.v1.GetRestoreCheckResponse.restore_to:type_name -> google.protobuf.Timestamp
-	179, // 90: om.v1.GetRestoreCheckResponse.last_write:type_name -> google.protobuf.Timestamp
-	179, // 91: om.v1.GetRestoreCheckResponse.storage_read_at:type_name -> google.protobuf.Timestamp
-	161, // 92: om.v1.ConfirmUninstallLivePlanResponse.operation:type_name -> om.v1.Operation
-	101, // 93: om.v1.GetUninstallReportResponse.report:type_name -> om.v1.UninstallReport
-	102, // 94: om.v1.UninstallReport.members:type_name -> om.v1.UninstallReportMember
-	107, // 95: om.v1.GetImportReportResponse.report:type_name -> om.v1.ImportReport
-	108, // 96: om.v1.ImportReport.members:type_name -> om.v1.ImportReportMember
+	94,  // 71: om.v1.RestoreComparison.databases_dropped:type_name -> om.v1.RestoreDatabase
+	96,  // 72: om.v1.RestoreComparison.databases_not_in_backup:type_name -> om.v1.RestoreDifferences
+	96,  // 73: om.v1.RestoreComparison.namespaces_missing:type_name -> om.v1.RestoreDifferences
+	96,  // 74: om.v1.RestoreComparison.namespaces_extra:type_name -> om.v1.RestoreDifferences
+	96,  // 75: om.v1.RestoreComparison.namespaces_kept:type_name -> om.v1.RestoreDifferences
+	96,  // 76: om.v1.RestoreComparison.options_differ:type_name -> om.v1.RestoreDifferences
+	96,  // 77: om.v1.RestoreComparison.indexes_missing:type_name -> om.v1.RestoreDifferences
+	96,  // 78: om.v1.RestoreComparison.indexes_extra:type_name -> om.v1.RestoreDifferences
+	96,  // 79: om.v1.RestoreComparison.indexes_differ:type_name -> om.v1.RestoreDifferences
+	96,  // 80: om.v1.RestoreComparison.users_removed:type_name -> om.v1.RestoreDifferences
+	96,  // 81: om.v1.RestoreComparison.users_returning:type_name -> om.v1.RestoreDifferences
+	96,  // 82: om.v1.RestoreComparison.roles_removed:type_name -> om.v1.RestoreDifferences
+	96,  // 83: om.v1.RestoreComparison.roles_returning:type_name -> om.v1.RestoreDifferences
+	97,  // 84: om.v1.RestoreComparison.not_compared:type_name -> om.v1.RestoreNotCompared
+	183, // 85: om.v1.GetRestoreCheckResponse.captured_at:type_name -> google.protobuf.Timestamp
+	93,  // 86: om.v1.GetRestoreCheckResponse.findings:type_name -> om.v1.RestoreFinding
+	98,  // 87: om.v1.GetRestoreCheckResponse.comparison:type_name -> om.v1.RestoreComparison
+	99,  // 88: om.v1.GetRestoreCheckResponse.clients:type_name -> om.v1.RestoreClient
+	183, // 89: om.v1.GetRestoreCheckResponse.restore_to:type_name -> google.protobuf.Timestamp
+	183, // 90: om.v1.GetRestoreCheckResponse.last_write:type_name -> google.protobuf.Timestamp
+	183, // 91: om.v1.GetRestoreCheckResponse.storage_read_at:type_name -> google.protobuf.Timestamp
+	165, // 92: om.v1.ConfirmUninstallLivePlanResponse.operation:type_name -> om.v1.Operation
+	105, // 93: om.v1.GetUninstallReportResponse.report:type_name -> om.v1.UninstallReport
+	106, // 94: om.v1.UninstallReport.members:type_name -> om.v1.UninstallReportMember
+	111, // 95: om.v1.GetImportReportResponse.report:type_name -> om.v1.ImportReport
+	112, // 96: om.v1.ImportReport.members:type_name -> om.v1.ImportReportMember
 	8,   // 97: om.v1.ImportReportMember.agent_elevation:type_name -> om.v1.AgentElevation
-	111, // 98: om.v1.PbmSummary.agents:type_name -> om.v1.PbmAgent
-	112, // 99: om.v1.PbmSummary.running:type_name -> om.v1.PbmRunningOp
-	113, // 100: om.v1.PbmSummary.pitr:type_name -> om.v1.PbmPitr
-	114, // 101: om.v1.PbmSummary.last_backup:type_name -> om.v1.PbmBackup
-	179, // 102: om.v1.PbmSummary.read_at:type_name -> google.protobuf.Timestamp
-	179, // 103: om.v1.PbmSummary.attempted_at:type_name -> google.protobuf.Timestamp
-	115, // 104: om.v1.PbmSummary.members:type_name -> om.v1.PbmMemberHost
-	110, // 105: om.v1.PbmSummary.configure:type_name -> om.v1.PbmConfigureState
-	179, // 106: om.v1.PbmConfigureState.applied_at:type_name -> google.protobuf.Timestamp
-	109, // 107: om.v1.ListClusterPbmSummariesResponse.summaries:type_name -> om.v1.PbmSummary
-	118, // 108: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
-	118, // 109: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
-	118, // 110: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
-	119, // 111: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
-	118, // 112: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
-	179, // 113: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
-	179, // 114: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
-	121, // 115: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
-	121, // 116: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
-	43,  // 117: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	180, // 118: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
-	43,  // 119: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	181, // 120: om.v1.OmSetting.value:type_name -> google.protobuf.Value
-	12,  // 121: om.v1.OmSetting.source:type_name -> om.v1.OmSettingSource
-	132, // 122: om.v1.GetSettingsResponse.settings:type_name -> om.v1.OmSetting
-	132, // 123: om.v1.GetAdminSettingsResponse.settings:type_name -> om.v1.OmSetting
-	180, // 124: om.v1.UpdateSettingsRequest.values:type_name -> google.protobuf.Struct
-	132, // 125: om.v1.UpdateSettingsResponse.settings:type_name -> om.v1.OmSetting
-	13,  // 126: om.v1.BackupStorage.type:type_name -> om.v1.BackupStorageType
-	141, // 127: om.v1.BackupStorage.s3:type_name -> om.v1.BackupStorageS3
-	142, // 128: om.v1.BackupStorage.filesystem:type_name -> om.v1.BackupStorageFilesystem
-	14,  // 129: om.v1.BackupStorage.credential_source:type_name -> om.v1.BackupCredentialSource
-	143, // 130: om.v1.UpdateBackupStorageRequest.storage:type_name -> om.v1.BackupStorage
-	144, // 131: om.v1.UpdateBackupStorageRequest.credentials:type_name -> om.v1.BackupStorageCredentials
-	132, // 132: om.v1.UpdateBackupStorageResponse.settings:type_name -> om.v1.OmSetting
-	148, // 133: om.v1.GetBackupConfigurePlanResponse.changes:type_name -> om.v1.BackupConfigureChange
-	150, // 134: om.v1.ListProjectsResponse.projects:type_name -> om.v1.OmProject
-	150, // 135: om.v1.GetProjectResponse.project:type_name -> om.v1.OmProject
-	150, // 136: om.v1.CreateProjectResponse.project:type_name -> om.v1.OmProject
-	150, // 137: om.v1.UpdateProjectResponse.project:type_name -> om.v1.OmProject
-	179, // 138: om.v1.Operation.created_at:type_name -> google.protobuf.Timestamp
-	179, // 139: om.v1.Operation.started_at:type_name -> google.protobuf.Timestamp
-	179, // 140: om.v1.Operation.finished_at:type_name -> google.protobuf.Timestamp
-	179, // 141: om.v1.Operation.not_before:type_name -> google.protobuf.Timestamp
-	179, // 142: om.v1.Operation.deadline_at:type_name -> google.protobuf.Timestamp
-	162, // 143: om.v1.Operation.residual_hosts:type_name -> om.v1.ResidualHost
-	15,  // 144: om.v1.ResidualHost.status:type_name -> om.v1.ResidualHostStatus
-	179, // 145: om.v1.OperationStep.dispatched_at:type_name -> google.protobuf.Timestamp
-	179, // 146: om.v1.OperationStep.finished_at:type_name -> google.protobuf.Timestamp
-	161, // 147: om.v1.ListOperationsResponse.operations:type_name -> om.v1.Operation
-	161, // 148: om.v1.GetOperationResponse.operation:type_name -> om.v1.Operation
-	163, // 149: om.v1.GetOperationResponse.steps:type_name -> om.v1.OperationStep
-	161, // 150: om.v1.ConfirmOperationResponse.operation:type_name -> om.v1.Operation
-	161, // 151: om.v1.CancelOperationResponse.operation:type_name -> om.v1.Operation
-	161, // 152: om.v1.ResumeOperationResponse.operation:type_name -> om.v1.Operation
-	161, // 153: om.v1.AbandonOperationResponse.operation:type_name -> om.v1.Operation
-	63,  // 154: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
-	21,  // 155: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
-	29,  // 156: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
-	27,  // 157: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
-	31,  // 158: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
-	44,  // 159: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
-	46,  // 160: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
-	48,  // 161: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
-	50,  // 162: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
-	52,  // 163: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
-	54,  // 164: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
-	56,  // 165: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
-	58,  // 166: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
-	60,  // 167: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
-	62,  // 168: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
-	120, // 169: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
-	124, // 170: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
-	122, // 171: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
-	126, // 172: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
-	128, // 173: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
-	130, // 174: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
-	133, // 175: om.v1.OmService.GetSettings:input_type -> om.v1.GetSettingsRequest
-	135, // 176: om.v1.OmService.GetAdminSettings:input_type -> om.v1.GetAdminSettingsRequest
-	137, // 177: om.v1.OmService.UpdateSettings:input_type -> om.v1.UpdateSettingsRequest
-	145, // 178: om.v1.OmService.UpdateBackupStorage:input_type -> om.v1.UpdateBackupStorageRequest
-	147, // 179: om.v1.OmService.GetBackupConfigurePlan:input_type -> om.v1.GetBackupConfigurePlanRequest
-	139, // 180: om.v1.OmService.DeleteSettingOverride:input_type -> om.v1.DeleteSettingOverrideRequest
-	151, // 181: om.v1.OmService.ListProjects:input_type -> om.v1.ListProjectsRequest
-	153, // 182: om.v1.OmService.GetProject:input_type -> om.v1.GetProjectRequest
-	155, // 183: om.v1.OmService.CreateProject:input_type -> om.v1.CreateProjectRequest
-	157, // 184: om.v1.OmService.UpdateProject:input_type -> om.v1.UpdateProjectRequest
-	159, // 185: om.v1.OmService.DeleteProject:input_type -> om.v1.DeleteProjectRequest
-	164, // 186: om.v1.OmService.ListOperations:input_type -> om.v1.ListOperationsRequest
-	166, // 187: om.v1.OmService.GetOperation:input_type -> om.v1.GetOperationRequest
-	168, // 188: om.v1.OmService.ConfirmOperation:input_type -> om.v1.ConfirmOperationRequest
-	170, // 189: om.v1.OmService.CancelOperation:input_type -> om.v1.CancelOperationRequest
-	172, // 190: om.v1.OmService.ResumeOperation:input_type -> om.v1.ResumeOperationRequest
-	174, // 191: om.v1.OmService.AbandonOperation:input_type -> om.v1.AbandonOperationRequest
-	65,  // 192: om.v1.OmService.TriggerUninstall:input_type -> om.v1.TriggerUninstallRequest
-	97,  // 193: om.v1.OmService.ConfirmUninstallLivePlan:input_type -> om.v1.ConfirmUninstallLivePlanRequest
-	99,  // 194: om.v1.OmService.GetUninstallReport:input_type -> om.v1.GetUninstallReportRequest
-	103, // 195: om.v1.OmService.GetImportReport:input_type -> om.v1.GetImportReportRequest
-	105, // 196: om.v1.OmService.RevealImportCommand:input_type -> om.v1.RevealImportCommandRequest
-	116, // 197: om.v1.OmService.ListClusterPbmSummaries:input_type -> om.v1.ListClusterPbmSummariesRequest
-	67,  // 198: om.v1.OmService.TriggerImport:input_type -> om.v1.TriggerImportRequest
-	69,  // 199: om.v1.OmService.TriggerRelease:input_type -> om.v1.TriggerReleaseRequest
-	71,  // 200: om.v1.OmService.TriggerElevationFix:input_type -> om.v1.TriggerElevationFixRequest
-	73,  // 201: om.v1.OmService.InstallPbm:input_type -> om.v1.InstallPbmRequest
-	75,  // 202: om.v1.OmService.UninstallPbm:input_type -> om.v1.UninstallPbmRequest
-	77,  // 203: om.v1.OmService.ConfigurePbm:input_type -> om.v1.ConfigurePbmRequest
-	80,  // 204: om.v1.OmService.RunBackup:input_type -> om.v1.RunBackupRequest
-	82,  // 205: om.v1.OmService.ListBackups:input_type -> om.v1.ListBackupsRequest
-	84,  // 206: om.v1.OmService.DeleteBackup:input_type -> om.v1.DeleteBackupRequest
-	86,  // 207: om.v1.OmService.CheckRestore:input_type -> om.v1.CheckRestoreRequest
-	88,  // 208: om.v1.OmService.GetRestoreCheck:input_type -> om.v1.GetRestoreCheckRequest
-	22,  // 209: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
-	30,  // 210: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
-	28,  // 211: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
-	32,  // 212: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
-	45,  // 213: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
-	47,  // 214: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
-	49,  // 215: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
-	51,  // 216: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
-	53,  // 217: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
-	55,  // 218: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
-	57,  // 219: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
-	59,  // 220: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
-	61,  // 221: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
-	64,  // 222: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
-	121, // 223: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
-	125, // 224: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
-	123, // 225: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
-	127, // 226: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
-	129, // 227: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
-	131, // 228: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
-	134, // 229: om.v1.OmService.GetSettings:output_type -> om.v1.GetSettingsResponse
-	136, // 230: om.v1.OmService.GetAdminSettings:output_type -> om.v1.GetAdminSettingsResponse
-	138, // 231: om.v1.OmService.UpdateSettings:output_type -> om.v1.UpdateSettingsResponse
-	146, // 232: om.v1.OmService.UpdateBackupStorage:output_type -> om.v1.UpdateBackupStorageResponse
-	149, // 233: om.v1.OmService.GetBackupConfigurePlan:output_type -> om.v1.GetBackupConfigurePlanResponse
-	140, // 234: om.v1.OmService.DeleteSettingOverride:output_type -> om.v1.DeleteSettingOverrideResponse
-	152, // 235: om.v1.OmService.ListProjects:output_type -> om.v1.ListProjectsResponse
-	154, // 236: om.v1.OmService.GetProject:output_type -> om.v1.GetProjectResponse
-	156, // 237: om.v1.OmService.CreateProject:output_type -> om.v1.CreateProjectResponse
-	158, // 238: om.v1.OmService.UpdateProject:output_type -> om.v1.UpdateProjectResponse
-	160, // 239: om.v1.OmService.DeleteProject:output_type -> om.v1.DeleteProjectResponse
-	165, // 240: om.v1.OmService.ListOperations:output_type -> om.v1.ListOperationsResponse
-	167, // 241: om.v1.OmService.GetOperation:output_type -> om.v1.GetOperationResponse
-	169, // 242: om.v1.OmService.ConfirmOperation:output_type -> om.v1.ConfirmOperationResponse
-	171, // 243: om.v1.OmService.CancelOperation:output_type -> om.v1.CancelOperationResponse
-	173, // 244: om.v1.OmService.ResumeOperation:output_type -> om.v1.ResumeOperationResponse
-	175, // 245: om.v1.OmService.AbandonOperation:output_type -> om.v1.AbandonOperationResponse
-	66,  // 246: om.v1.OmService.TriggerUninstall:output_type -> om.v1.TriggerUninstallResponse
-	98,  // 247: om.v1.OmService.ConfirmUninstallLivePlan:output_type -> om.v1.ConfirmUninstallLivePlanResponse
-	100, // 248: om.v1.OmService.GetUninstallReport:output_type -> om.v1.GetUninstallReportResponse
-	104, // 249: om.v1.OmService.GetImportReport:output_type -> om.v1.GetImportReportResponse
-	106, // 250: om.v1.OmService.RevealImportCommand:output_type -> om.v1.RevealImportCommandResponse
-	117, // 251: om.v1.OmService.ListClusterPbmSummaries:output_type -> om.v1.ListClusterPbmSummariesResponse
-	68,  // 252: om.v1.OmService.TriggerImport:output_type -> om.v1.TriggerImportResponse
-	70,  // 253: om.v1.OmService.TriggerRelease:output_type -> om.v1.TriggerReleaseResponse
-	72,  // 254: om.v1.OmService.TriggerElevationFix:output_type -> om.v1.TriggerElevationFixResponse
-	74,  // 255: om.v1.OmService.InstallPbm:output_type -> om.v1.InstallPbmResponse
-	76,  // 256: om.v1.OmService.UninstallPbm:output_type -> om.v1.UninstallPbmResponse
-	78,  // 257: om.v1.OmService.ConfigurePbm:output_type -> om.v1.ConfigurePbmResponse
-	81,  // 258: om.v1.OmService.RunBackup:output_type -> om.v1.RunBackupResponse
-	83,  // 259: om.v1.OmService.ListBackups:output_type -> om.v1.ListBackupsResponse
-	85,  // 260: om.v1.OmService.DeleteBackup:output_type -> om.v1.DeleteBackupResponse
-	87,  // 261: om.v1.OmService.CheckRestore:output_type -> om.v1.CheckRestoreResponse
-	96,  // 262: om.v1.OmService.GetRestoreCheck:output_type -> om.v1.GetRestoreCheckResponse
-	209, // [209:263] is the sub-list for method output_type
-	155, // [155:209] is the sub-list for method input_type
-	155, // [155:155] is the sub-list for extension type_name
-	155, // [155:155] is the sub-list for extension extendee
-	0,   // [0:155] is the sub-list for field type_name
+	115, // 98: om.v1.PbmSummary.agents:type_name -> om.v1.PbmAgent
+	116, // 99: om.v1.PbmSummary.running:type_name -> om.v1.PbmRunningOp
+	117, // 100: om.v1.PbmSummary.pitr:type_name -> om.v1.PbmPitr
+	118, // 101: om.v1.PbmSummary.last_backup:type_name -> om.v1.PbmBackup
+	183, // 102: om.v1.PbmSummary.read_at:type_name -> google.protobuf.Timestamp
+	183, // 103: om.v1.PbmSummary.attempted_at:type_name -> google.protobuf.Timestamp
+	119, // 104: om.v1.PbmSummary.members:type_name -> om.v1.PbmMemberHost
+	114, // 105: om.v1.PbmSummary.configure:type_name -> om.v1.PbmConfigureState
+	183, // 106: om.v1.PbmSummary.partly_restored_since:type_name -> google.protobuf.Timestamp
+	183, // 107: om.v1.PbmSummary.writes_blocked_since:type_name -> google.protobuf.Timestamp
+	183, // 108: om.v1.PbmConfigureState.applied_at:type_name -> google.protobuf.Timestamp
+	113, // 109: om.v1.ListClusterPbmSummariesResponse.summaries:type_name -> om.v1.PbmSummary
+	122, // 110: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
+	122, // 111: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
+	122, // 112: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
+	123, // 113: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
+	122, // 114: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
+	183, // 115: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
+	183, // 116: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
+	125, // 117: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
+	125, // 118: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
+	43,  // 119: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	184, // 120: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
+	43,  // 121: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	185, // 122: om.v1.OmSetting.value:type_name -> google.protobuf.Value
+	12,  // 123: om.v1.OmSetting.source:type_name -> om.v1.OmSettingSource
+	136, // 124: om.v1.GetSettingsResponse.settings:type_name -> om.v1.OmSetting
+	136, // 125: om.v1.GetAdminSettingsResponse.settings:type_name -> om.v1.OmSetting
+	184, // 126: om.v1.UpdateSettingsRequest.values:type_name -> google.protobuf.Struct
+	136, // 127: om.v1.UpdateSettingsResponse.settings:type_name -> om.v1.OmSetting
+	13,  // 128: om.v1.BackupStorage.type:type_name -> om.v1.BackupStorageType
+	145, // 129: om.v1.BackupStorage.s3:type_name -> om.v1.BackupStorageS3
+	146, // 130: om.v1.BackupStorage.filesystem:type_name -> om.v1.BackupStorageFilesystem
+	14,  // 131: om.v1.BackupStorage.credential_source:type_name -> om.v1.BackupCredentialSource
+	147, // 132: om.v1.UpdateBackupStorageRequest.storage:type_name -> om.v1.BackupStorage
+	148, // 133: om.v1.UpdateBackupStorageRequest.credentials:type_name -> om.v1.BackupStorageCredentials
+	136, // 134: om.v1.UpdateBackupStorageResponse.settings:type_name -> om.v1.OmSetting
+	152, // 135: om.v1.GetBackupConfigurePlanResponse.changes:type_name -> om.v1.BackupConfigureChange
+	154, // 136: om.v1.ListProjectsResponse.projects:type_name -> om.v1.OmProject
+	154, // 137: om.v1.GetProjectResponse.project:type_name -> om.v1.OmProject
+	154, // 138: om.v1.CreateProjectResponse.project:type_name -> om.v1.OmProject
+	154, // 139: om.v1.UpdateProjectResponse.project:type_name -> om.v1.OmProject
+	183, // 140: om.v1.Operation.created_at:type_name -> google.protobuf.Timestamp
+	183, // 141: om.v1.Operation.started_at:type_name -> google.protobuf.Timestamp
+	183, // 142: om.v1.Operation.finished_at:type_name -> google.protobuf.Timestamp
+	183, // 143: om.v1.Operation.not_before:type_name -> google.protobuf.Timestamp
+	183, // 144: om.v1.Operation.deadline_at:type_name -> google.protobuf.Timestamp
+	166, // 145: om.v1.Operation.residual_hosts:type_name -> om.v1.ResidualHost
+	15,  // 146: om.v1.ResidualHost.status:type_name -> om.v1.ResidualHostStatus
+	183, // 147: om.v1.OperationStep.dispatched_at:type_name -> google.protobuf.Timestamp
+	183, // 148: om.v1.OperationStep.finished_at:type_name -> google.protobuf.Timestamp
+	165, // 149: om.v1.ListOperationsResponse.operations:type_name -> om.v1.Operation
+	165, // 150: om.v1.GetOperationResponse.operation:type_name -> om.v1.Operation
+	167, // 151: om.v1.GetOperationResponse.steps:type_name -> om.v1.OperationStep
+	165, // 152: om.v1.ConfirmOperationResponse.operation:type_name -> om.v1.Operation
+	165, // 153: om.v1.CancelOperationResponse.operation:type_name -> om.v1.Operation
+	165, // 154: om.v1.ResumeOperationResponse.operation:type_name -> om.v1.Operation
+	165, // 155: om.v1.AbandonOperationResponse.operation:type_name -> om.v1.Operation
+	63,  // 156: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
+	21,  // 157: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
+	29,  // 158: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
+	27,  // 159: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
+	31,  // 160: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
+	44,  // 161: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
+	46,  // 162: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
+	48,  // 163: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
+	50,  // 164: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
+	52,  // 165: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
+	54,  // 166: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
+	56,  // 167: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
+	58,  // 168: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
+	60,  // 169: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
+	62,  // 170: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
+	124, // 171: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
+	128, // 172: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
+	126, // 173: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
+	130, // 174: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
+	132, // 175: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
+	134, // 176: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
+	137, // 177: om.v1.OmService.GetSettings:input_type -> om.v1.GetSettingsRequest
+	139, // 178: om.v1.OmService.GetAdminSettings:input_type -> om.v1.GetAdminSettingsRequest
+	141, // 179: om.v1.OmService.UpdateSettings:input_type -> om.v1.UpdateSettingsRequest
+	149, // 180: om.v1.OmService.UpdateBackupStorage:input_type -> om.v1.UpdateBackupStorageRequest
+	151, // 181: om.v1.OmService.GetBackupConfigurePlan:input_type -> om.v1.GetBackupConfigurePlanRequest
+	143, // 182: om.v1.OmService.DeleteSettingOverride:input_type -> om.v1.DeleteSettingOverrideRequest
+	155, // 183: om.v1.OmService.ListProjects:input_type -> om.v1.ListProjectsRequest
+	157, // 184: om.v1.OmService.GetProject:input_type -> om.v1.GetProjectRequest
+	159, // 185: om.v1.OmService.CreateProject:input_type -> om.v1.CreateProjectRequest
+	161, // 186: om.v1.OmService.UpdateProject:input_type -> om.v1.UpdateProjectRequest
+	163, // 187: om.v1.OmService.DeleteProject:input_type -> om.v1.DeleteProjectRequest
+	168, // 188: om.v1.OmService.ListOperations:input_type -> om.v1.ListOperationsRequest
+	170, // 189: om.v1.OmService.GetOperation:input_type -> om.v1.GetOperationRequest
+	172, // 190: om.v1.OmService.ConfirmOperation:input_type -> om.v1.ConfirmOperationRequest
+	174, // 191: om.v1.OmService.CancelOperation:input_type -> om.v1.CancelOperationRequest
+	176, // 192: om.v1.OmService.ResumeOperation:input_type -> om.v1.ResumeOperationRequest
+	178, // 193: om.v1.OmService.AbandonOperation:input_type -> om.v1.AbandonOperationRequest
+	65,  // 194: om.v1.OmService.TriggerUninstall:input_type -> om.v1.TriggerUninstallRequest
+	101, // 195: om.v1.OmService.ConfirmUninstallLivePlan:input_type -> om.v1.ConfirmUninstallLivePlanRequest
+	103, // 196: om.v1.OmService.GetUninstallReport:input_type -> om.v1.GetUninstallReportRequest
+	107, // 197: om.v1.OmService.GetImportReport:input_type -> om.v1.GetImportReportRequest
+	109, // 198: om.v1.OmService.RevealImportCommand:input_type -> om.v1.RevealImportCommandRequest
+	120, // 199: om.v1.OmService.ListClusterPbmSummaries:input_type -> om.v1.ListClusterPbmSummariesRequest
+	67,  // 200: om.v1.OmService.TriggerImport:input_type -> om.v1.TriggerImportRequest
+	69,  // 201: om.v1.OmService.TriggerRelease:input_type -> om.v1.TriggerReleaseRequest
+	71,  // 202: om.v1.OmService.TriggerElevationFix:input_type -> om.v1.TriggerElevationFixRequest
+	73,  // 203: om.v1.OmService.InstallPbm:input_type -> om.v1.InstallPbmRequest
+	75,  // 204: om.v1.OmService.UninstallPbm:input_type -> om.v1.UninstallPbmRequest
+	77,  // 205: om.v1.OmService.ConfigurePbm:input_type -> om.v1.ConfigurePbmRequest
+	80,  // 206: om.v1.OmService.RunBackup:input_type -> om.v1.RunBackupRequest
+	82,  // 207: om.v1.OmService.ListBackups:input_type -> om.v1.ListBackupsRequest
+	84,  // 208: om.v1.OmService.DeleteBackup:input_type -> om.v1.DeleteBackupRequest
+	86,  // 209: om.v1.OmService.CheckRestore:input_type -> om.v1.CheckRestoreRequest
+	92,  // 210: om.v1.OmService.GetRestoreCheck:input_type -> om.v1.GetRestoreCheckRequest
+	88,  // 211: om.v1.OmService.AllowWrites:input_type -> om.v1.AllowWritesRequest
+	90,  // 212: om.v1.OmService.MarkClusterRepaired:input_type -> om.v1.MarkClusterRepairedRequest
+	22,  // 213: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
+	30,  // 214: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
+	28,  // 215: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
+	32,  // 216: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
+	45,  // 217: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
+	47,  // 218: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
+	49,  // 219: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
+	51,  // 220: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
+	53,  // 221: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
+	55,  // 222: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
+	57,  // 223: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
+	59,  // 224: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
+	61,  // 225: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
+	64,  // 226: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
+	125, // 227: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
+	129, // 228: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
+	127, // 229: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
+	131, // 230: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
+	133, // 231: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
+	135, // 232: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
+	138, // 233: om.v1.OmService.GetSettings:output_type -> om.v1.GetSettingsResponse
+	140, // 234: om.v1.OmService.GetAdminSettings:output_type -> om.v1.GetAdminSettingsResponse
+	142, // 235: om.v1.OmService.UpdateSettings:output_type -> om.v1.UpdateSettingsResponse
+	150, // 236: om.v1.OmService.UpdateBackupStorage:output_type -> om.v1.UpdateBackupStorageResponse
+	153, // 237: om.v1.OmService.GetBackupConfigurePlan:output_type -> om.v1.GetBackupConfigurePlanResponse
+	144, // 238: om.v1.OmService.DeleteSettingOverride:output_type -> om.v1.DeleteSettingOverrideResponse
+	156, // 239: om.v1.OmService.ListProjects:output_type -> om.v1.ListProjectsResponse
+	158, // 240: om.v1.OmService.GetProject:output_type -> om.v1.GetProjectResponse
+	160, // 241: om.v1.OmService.CreateProject:output_type -> om.v1.CreateProjectResponse
+	162, // 242: om.v1.OmService.UpdateProject:output_type -> om.v1.UpdateProjectResponse
+	164, // 243: om.v1.OmService.DeleteProject:output_type -> om.v1.DeleteProjectResponse
+	169, // 244: om.v1.OmService.ListOperations:output_type -> om.v1.ListOperationsResponse
+	171, // 245: om.v1.OmService.GetOperation:output_type -> om.v1.GetOperationResponse
+	173, // 246: om.v1.OmService.ConfirmOperation:output_type -> om.v1.ConfirmOperationResponse
+	175, // 247: om.v1.OmService.CancelOperation:output_type -> om.v1.CancelOperationResponse
+	177, // 248: om.v1.OmService.ResumeOperation:output_type -> om.v1.ResumeOperationResponse
+	179, // 249: om.v1.OmService.AbandonOperation:output_type -> om.v1.AbandonOperationResponse
+	66,  // 250: om.v1.OmService.TriggerUninstall:output_type -> om.v1.TriggerUninstallResponse
+	102, // 251: om.v1.OmService.ConfirmUninstallLivePlan:output_type -> om.v1.ConfirmUninstallLivePlanResponse
+	104, // 252: om.v1.OmService.GetUninstallReport:output_type -> om.v1.GetUninstallReportResponse
+	108, // 253: om.v1.OmService.GetImportReport:output_type -> om.v1.GetImportReportResponse
+	110, // 254: om.v1.OmService.RevealImportCommand:output_type -> om.v1.RevealImportCommandResponse
+	121, // 255: om.v1.OmService.ListClusterPbmSummaries:output_type -> om.v1.ListClusterPbmSummariesResponse
+	68,  // 256: om.v1.OmService.TriggerImport:output_type -> om.v1.TriggerImportResponse
+	70,  // 257: om.v1.OmService.TriggerRelease:output_type -> om.v1.TriggerReleaseResponse
+	72,  // 258: om.v1.OmService.TriggerElevationFix:output_type -> om.v1.TriggerElevationFixResponse
+	74,  // 259: om.v1.OmService.InstallPbm:output_type -> om.v1.InstallPbmResponse
+	76,  // 260: om.v1.OmService.UninstallPbm:output_type -> om.v1.UninstallPbmResponse
+	78,  // 261: om.v1.OmService.ConfigurePbm:output_type -> om.v1.ConfigurePbmResponse
+	81,  // 262: om.v1.OmService.RunBackup:output_type -> om.v1.RunBackupResponse
+	83,  // 263: om.v1.OmService.ListBackups:output_type -> om.v1.ListBackupsResponse
+	85,  // 264: om.v1.OmService.DeleteBackup:output_type -> om.v1.DeleteBackupResponse
+	87,  // 265: om.v1.OmService.CheckRestore:output_type -> om.v1.CheckRestoreResponse
+	100, // 266: om.v1.OmService.GetRestoreCheck:output_type -> om.v1.GetRestoreCheckResponse
+	89,  // 267: om.v1.OmService.AllowWrites:output_type -> om.v1.AllowWritesResponse
+	91,  // 268: om.v1.OmService.MarkClusterRepaired:output_type -> om.v1.MarkClusterRepairedResponse
+	213, // [213:269] is the sub-list for method output_type
+	157, // [157:213] is the sub-list for method input_type
+	157, // [157:157] is the sub-list for extension type_name
+	157, // [157:157] is the sub-list for extension extendee
+	0,   // [0:157] is the sub-list for field type_name
 }
 
 func init() { file_om_v1_om_proto_init() }
@@ -13935,37 +14173,37 @@ func file_om_v1_om_proto_init() {
 	file_om_v1_om_proto_msgTypes[57].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[63].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[66].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[74].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[80].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[85].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[86].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[91].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[92].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[93].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[94].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[99].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[100].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[102].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[105].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[116].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[117].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[119].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[78].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[84].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[89].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[90].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[95].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[96].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[97].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[98].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[103].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[104].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[106].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[109].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[120].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[121].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[123].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[129].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[130].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[145].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[147].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[148].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[125].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[127].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[133].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[134].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[149].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[151].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[152].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[158].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[156].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[162].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_om_v1_om_proto_rawDesc), len(file_om_v1_om_proto_rawDesc)),
 			NumEnums:      16,
-			NumMessages:   163,
+			NumMessages:   167,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

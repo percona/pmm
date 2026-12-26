@@ -1256,6 +1256,32 @@ message CheckRestoreResponse {
   string operation_id = 1;
 }
 
+// AllowWritesRequest asks to lift the write block PMM left on a cluster after a restore.
+message AllowWritesRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// AllowWritesResponse acknowledges the operation, which awaits a confirmation.
+message AllowWritesResponse {
+  // The operation's id; confirm it with ConfirmOperation.
+  string operation_id = 1;
+}
+
+// MarkClusterRepairedRequest says that a partly restored cluster was repaired in another way.
+message MarkClusterRepairedRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // The word REPAIRED, a space and the cluster's name.
+  string confirm_phrase = 2 [(validate.rules).string.min_len = 1];
+}
+
+// MarkClusterRepairedResponse acknowledges the mark.
+message MarkClusterRepairedResponse {
+  // The operation that records who marked the cluster as repaired, and when.
+  string operation_id = 1;
+}
+
 // GetRestoreCheckRequest asks for the report of a restore check.
 message GetRestoreCheckRequest {
   // The check operation.
@@ -1600,6 +1626,10 @@ message PbmSummary {
   string backup_owner = 15;
   // The configure state, beside the read state.
   PbmConfigureState configure = 16;
+  // Since when a restore left the cluster only partly restored, unset when none did; backups are refused meanwhile.
+  optional google.protobuf.Timestamp partly_restored_since = 17;
+  // Since when PMM blocks the writes of applications after a restore, unset when it does not.
+  optional google.protobuf.Timestamp writes_blocked_since = 18;
 }
 
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
@@ -2949,6 +2979,30 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get a restore check"
       description: "Returns, to admins only, what blocks a restore of the backup and how the cluster differs from the backup."
+    };
+  }
+
+  // AllowWrites lifts the write block PMM left on a cluster after a restore.
+  rpc AllowWrites(AllowWritesRequest) returns (AllowWritesResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:allowWrites"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Allow writes after a restore"
+      description: "Records an operation that, once confirmed, lifts PMM's own write block, or returns the open one."
+    };
+  }
+
+  // MarkClusterRepaired allows backups again on a partly restored cluster that was repaired in another way.
+  rpc MarkClusterRepaired(MarkClusterRepairedRequest) returns (MarkClusterRepairedResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:markRepaired"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Mark a cluster as repaired"
+      description: "Records that an admin repaired the data of a partly restored cluster in another way, and allows its backups again."
     };
   }
 }

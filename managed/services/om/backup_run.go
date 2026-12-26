@@ -157,6 +157,10 @@ func refuseBackupRun(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID st
 	if err != nil || existing != "" {
 		return cluster, existing, err
 	}
+	err = refusePartlyRestored(tx.Querier, clusterID)
+	if err != nil {
+		return nil, "", err
+	}
 	return cluster, "", refusePbmBusyCluster(tx, clusterID)
 }
 

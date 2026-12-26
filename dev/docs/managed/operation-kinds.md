@@ -54,7 +54,8 @@ reg.Register(om.OperationKind{
 
 The `kind` string is the lowercase value stored in `om_operations.kind` and negotiated
 with Extensions: `install`, `import`, `sync`, `release`, `uninstall`, `settings_change`,
-`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`, `restore.check`.
+`pbm.install`, `pbm.uninstall`, `pbm.configure`, `backup.run`, `backup.delete`, `restore.check`,
+`cluster.allow_writes`.
 It is **not** the API method name that starts it (`TriggerHostBootstrap`, `StartImport`,
 `StartSync`, ...); a ticket that says "`StartSync`" means the API method for kind `sync`.
 
@@ -159,6 +160,7 @@ Mutating kinds take **exclusive** locks; **which** resources is kind-specific:
 | `sync` / `release` / `uninstall` | the **cluster + its existing members** |
 | a member Sync *adds* | the **cluster (exclusive) + the target node** - no member lock (the row does not exist yet; it is inserted under the cluster lock) |
 | `pbm.install` / `pbm.uninstall` / `pbm.configure` / `backup.run` / `backup.delete` / `restore.check` | the cluster's **`pbm_op`** resource only: they work through the backup agent and do not change MongoDB |
+| `cluster.allow_writes` | none, as a failed restore holds the cluster's locks: its trigger locks the restore's row instead |
 
 **Release matrix:** the generic lifecycle releases locks on `succeeded`, `cancelled`,
 `rolled_back` and `abandoned`. An operation that failed while running **keeps** its locks until it
@@ -636,6 +638,28 @@ write.
 | `restore_inventory` | `inventory_unreadable`, `inventory_timed_out` |
 | any step that reads | those of any step of `backup.run` |
 
+### `cluster.allow_writes` and a partly restored cluster
+
+`om_write_blocks` holds a row for each cluster on which PMM itself blocks the writes of applications for a
+restore, written before the block goes on. Without a row PMM never lifts a block: it is someone else's.
+
+- **`cluster.allow_writes`** (`write_block.go`) lifts the block in one step, `allow_writes`, as the backup agent's
+  user, or as PMM's automation user when that one cannot. It takes its plan from the operation the row names.
+  It is refused while anything but a failed `restore.run` works on the cluster, and one is open at a time. It
+  confirms, and is cancelled after an hour without a confirmation. A failed one ends by itself.
+- **`writes_blocked`** is raised while the row is there, no restore runs and a scan reads the block as on. A scan
+  that began after PMM last changed the block and reads it as off removes the row, as a person can lift it with
+  `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. A mode that was not read changes nothing.
+- **`restore_incomplete`** marks a cluster that a restore left half done. `backup.run` is refused meanwhile, and a
+  backup that a scan finds and that started meanwhile gets the warning `cluster_partly_restored`. A later restore
+  that succeeds clears it, or `MarkClusterRepaired` with the phrase `REPAIRED <cluster name>`, which records a
+  `cluster.mark_repaired` operation that has succeeded; no kind is registered for it, as nothing runs.
+- Release, uninstall and `pbm.uninstall` are refused while the row is there.
+
+| Failed in | Reasons |
+|-----------|---------|
+| `allow_writes` | `write_block_unavailable`, `write_block_failed`, `login_failed`, `cluster_unreadable`, `no_primary` and those of any step that reads |
+
 ### One storage path per cluster
 
 PBM treats every backup at its storage path as its cluster's, so two clusters must not share one
@@ -706,6 +730,7 @@ The warnings PMM gives a record itself; the lists of `om_backup` cannot set them
 | `selective` | the backup holds some namespaces only |
 | `incompatible` | the backup is complete, but PBM says it does not fit the cluster as it is now |
 | `namespaces_missing` | the backup lacks a namespace that existed when it ended |
+| `cluster_partly_restored` | the backup was taken outside PMM while the cluster was only partly restored |
 
 A scan that overlaps a backup or a delete reports it as running until the next scan. `read_at` is when
 the scan began; it may read PBM minutes later. `PbmSummary` leaves out a running backup that PMM's

@@ -32,7 +32,7 @@ const (
 )
 
 // pbmKinds are the kinds that work through a cluster's Percona Backup for MongoDB, of which one is open at a time.
-var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind}
+var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind, allowWritesKind}
 
 // pbmOldestRestorable is the oldest PBM release PMM restores with, so it installs no older one.
 const pbmOldestRestorable = "2.18.0"

@@ -158,3 +158,27 @@ func TestGetRestoreCheck(t *testing.T) {
 	_, err := omClient.Default.OMService.GetRestoreCheck(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
+
+func TestAllowWrites(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.AllowWritesParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Body:      struct{}{},
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.AllowWrites(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestMarkClusterRepaired(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.MarkClusterRepairedParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Body:      omservice.MarkClusterRepairedBody{ConfirmPhrase: "REPAIRED"},
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.MarkClusterRepaired(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}

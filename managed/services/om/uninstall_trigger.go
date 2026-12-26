@@ -232,7 +232,8 @@ func refuseLockedCluster(tx *reform.TX, clusterID string) error {
 	return refusePbmWork(tx, clusterID)
 }
 
-// refusePbmWork refuses while a backup-agent operation is open on the cluster or another operation holds its backup lock.
+// refusePbmWork refuses while a backup-agent operation is open on the cluster, another operation holds its backup lock, or
+// PMM blocks writes there.
 func refusePbmWork(tx *reform.TX, clusterID string) error {
 	var id, kind string
 	var opStatus models.OmOperationStatus
@@ -255,7 +256,7 @@ func refusePbmWork(tx *reform.TX, clusterID string) error {
 	if !errors.Is(err, reform.ErrNoRows) {
 		return status.Errorf(codes.Internal, "failed to check the cluster's backup lock: %s", err)
 	}
-	return nil
+	return refuseWriteBlocked(tx, clusterID)
 }
 
 // refuseInstalledPbm refuses a cluster uninstall, which leaves the backup agent, while PMM's agent items are live on

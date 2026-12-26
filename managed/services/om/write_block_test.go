@@ -1,0 +1,310 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"gopkg.in/reform.v1"
+
+	omv1 "github.com/percona/pmm/api/om/v1"
+	"github.com/percona/pmm/managed/models"
+)
+
+// writesAre is the result of a write_block step that found one mode and left another.
+func writesAre(before, after int, canSwitch bool) *pbmHostStepResult {
+	result := &pbmHostStepResult{WriteBlock: &writeBlockResult{ModeBefore: &before, Mode: &after, CanSwitch: canSwitch}}
+	result.Kind = pbmHostStepWriteBlock
+	return result
+}
+
+// blockWrites records PMM's write block on a cluster for a restore.
+func blockWrites(t *testing.T, db *reform.DB, clusterID, operationID string, since time.Time) {
+	t.Helper()
+	require.NoError(t, db.Insert(&models.OmWriteBlock{ClusterID: clusterID, OperationID: operationID, IntendedAt: since, OnSince: &since}))
+}
+
+// attentionUp reports whether an attention on the whole cluster is up.
+func attentionUp(t *testing.T, db *reform.DB, clusterID, reason string) bool {
+	t.Helper()
+	since, err := clusterAttentionSince(db.Querier, clusterID, reason)
+	require.NoError(t, err)
+	return since != nil
+}
+
+func newAllowWrites(t *testing.T) backupRun {
+	t.Helper()
+	run := newBackupOperation(t, allowWritesKind)
+	restore := insertPbmOp(t, run.db, run.pbmCluster, restoreRunKind, models.OmOperationFailed)
+	blockWrites(t, run.db, run.clusterID, restore.ID, time.Now().UTC().Add(-time.Hour))
+	require.NoError(t, raiseOnCluster(run.db.Querier, run.clusterID, AttentionWritesBlocked, time.Now()))
+	return run
+}
+
+func TestAllowWritesStep(t *testing.T) {
+	off := extensionsPbmHostStepParams{Action: "off"}
+
+	t.Run("lifts the block, forgets it and settles the attention", func(t *testing.T) {
+		run := newAllowWrites(t)
+		key := run.begin(t, allowWritesStep)
+		kind, _ := run.reads(t, allowWritesStep, key, key+"/0", off, writesAre(2, 1, true))
+		assert.Equal(t, StepResultOk, kind)
+		block, err := findWriteBlock(run.db.Querier, run.clusterID)
+		require.NoError(t, err)
+		assert.Nil(t, block)
+		assert.False(t, attentionUp(t, run.db, run.clusterID, AttentionWritesBlocked))
+	})
+
+	t.Run("does nothing once the block is gone", func(t *testing.T) {
+		run := newBackupOperation(t, allowWritesKind)
+		kind, _ := run.tick(t, allowWritesStep, run.begin(t, allowWritesStep))
+		assert.Equal(t, StepResultOk, kind)
+	})
+
+	t.Run("logs in as the automation user when the agent's user cannot", func(t *testing.T) {
+		run := newAllowWrites(t)
+		key := run.begin(t, allowWritesStep)
+		run.sends(key+"/0", 1, pbmHostStepWriteBlock, off, accepted("sub-1"))
+		run.tick(t, allowWritesStep, key)
+		run.ends("sub-1", hostStepObserveFailed, "login_failed", nil)
+		kind, ref := run.tick(t, allowWritesStep, key)
+		assert.Equal(t, StepResultTimedOut, kind)
+		assert.True(t, ref.Automation)
+
+		params := extensionsPbmHostStepParams{OS: "ubuntu", Action: "off", Login: &writeBlockLogin{Username: automationUsername, MongodPort: 27018}}
+		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/1", 0, pbmHostStepWriteBlock, params, new("automation-pw"))).
+			Return(accepted("sub-2"), nil).Once()
+		_, ref = run.tick(t, allowWritesStep, key)
+		assert.NotContains(t, string(encodeJSON(ref)), "automation-pw")
+		run.ends("sub-2", hostStepObserveFailed, writeBlockReasonUnavailable, nil)
+		kind, ref = run.tick(t, allowWritesStep, key)
+		assert.Equal(t, StepResultFailed, kind)
+		assert.Equal(t, "neither the backup agent's user nor PMM's automation user may lift the write block; run "+
+			"db.adminCommand({ setUserWriteBlockMode: 1, global: false }) on the primary as a user with the root role",
+			run.failure(t, allowWritesStep, ref))
+		block, err := findWriteBlock(run.db.Querier, run.clusterID)
+		require.NoError(t, err)
+		assert.NotNil(t, block)
+	})
+
+	t.Run("keeps the automation password out of an error", func(t *testing.T) {
+		run := newAllowWrites(t)
+		key := run.begin(t, allowWritesStep)
+		storeResult(t, run.db, key, encodeJSON(pbmStepRef{Automation: true}))
+		run.backup.On("dispatchHostStep", mock.Anything, mock.Anything).Return(nil, errors.New("refused automation-pw")).Once()
+		_, _, err := run.executor.Run(t.Context(), run.runPlan(-1, allowWritesStep), key)
+		require.EqualError(t, err, "rpc error: code = Unknown desc = refused [redacted]")
+	})
+}
+
+func TestAllowWrites(t *testing.T) {
+	allow := func(t *testing.T, f configureFixture) (string, error) {
+		t.Helper()
+		resp, err := f.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: f.clusterID})
+		return resp.GetOperationId(), err
+	}
+
+	t.Run("takes the plan of the failed restore and awaits a confirmation without a lock", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyFixture(t, db)
+		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
+		blockWrites(t, db, f.clusterID, restore.ID, time.Now())
+		operationID, err := allow(t, f)
+		require.NoError(t, err)
+		again, err := allow(t, f)
+		require.NoError(t, err)
+		assert.Equal(t, operationID, again)
+
+		op, _, err := getOperation(db.Querier, operationID)
+		require.NoError(t, err)
+		assert.JSONEq(t, string(encodeJSON(pbmParamsOf(restore))), string(op.Params))
+		kind := AllowWritesKind()
+		assert.Empty(t, kind.LockSet(op))
+		assert.True(t, kind.Confirms(models.OmTriggerUser))
+		assert.False(t, kind.Confirms(models.OmTriggerPolicy))
+	})
+
+	t.Run("refuses without a block of PMM's", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyFixture(t, db)
+		_, err := allow(t, f)
+		assertStatus(t, err, codes.FailedPrecondition, "PMM does not block writes on cluster "+f.clusterID)
+		_, err = f.svc.AllowWrites(t.Context(), &omv1.AllowWritesRequest{ClusterId: "nothing"})
+		assertStatus(t, err, codes.NotFound, "managed cluster nothing was not found")
+	})
+
+	for _, st := range []models.OmOperationStatus{
+		models.OmOperationChecking, models.OmOperationAwaitingConfirmation, models.OmOperationRunning,
+	} {
+		t.Run("refuses while a restore is "+string(st), func(t *testing.T) {
+			db := lockTestDB(t)
+			f, _ := readyFixture(t, db)
+			failed := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
+			restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, st)
+			blockWrites(t, db, f.clusterID, failed.ID, time.Now())
+			_, err := allow(t, f)
+			assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is busy with restore.run operation "+restore.ID)
+		})
+	}
+
+	t.Run("a cluster with PMM's block is neither released nor rid of its backup agent", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyFixture(t, db)
+		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationAbandoned)
+		blockWrites(t, db, f.clusterID, restore.ID, time.Now())
+		text := "PMM blocks the writes of applications on cluster " + f.clusterID + " since a restore; allow writes first"
+		_, err := f.svc.TriggerRelease(t.Context(), &omv1.TriggerReleaseRequest{ClusterId: f.clusterID})
+		assertStatus(t, err, codes.FailedPrecondition, text)
+		_, err = f.svc.UninstallPbm(callerContext(t), &omv1.UninstallPbmRequest{ClusterId: f.clusterID})
+		assertStatus(t, err, codes.FailedPrecondition, text)
+	})
+}
+
+func TestReconcileWriteBlocks(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	for name, tc := range map[string]struct {
+		mode    any
+		read    time.Time
+		restore models.OmOperationStatus
+		kept    bool
+		raised  bool
+	}{
+		"raises the attention for a block that is on":        {mode: float64(2), read: now, restore: models.OmOperationFailed, kept: true, raised: true},
+		"forgets a block a person lifted":                    {mode: float64(1), read: now, restore: models.OmOperationAbandoned},
+		"concludes nothing from a mode it could not read":    {mode: nil, read: now, restore: models.OmOperationFailed, kept: true},
+		"concludes nothing from a read older than the block": {mode: float64(1), read: now.Add(-time.Hour), restore: models.OmOperationFailed, kept: true},
+		"leaves the block of a running restore":              {mode: float64(2), read: now, restore: models.OmOperationRunning, kept: true},
+		"keeps a running restore's block when it reads none": {mode: float64(1), read: now, restore: models.OmOperationRunning, kept: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			scan := newBackupScan(t)
+			restore := insertPbmOp(t, scan.db, scan.pbmCluster, restoreRunKind, tc.restore)
+			since := now.Add(-time.Minute)
+			blockWrites(t, scan.db, scan.clusterID, restore.ID, since)
+			scan.read(t, now, nil, map[string]any{
+				factPbmClusterWriteBlockMode: tc.mode, factPbmClusterAttemptedAt: tc.read.Format(time.RFC3339Nano),
+			})
+			block, err := findWriteBlock(scan.db.Querier, scan.clusterID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.kept, block != nil)
+			raised, err := clusterAttentionSince(scan.db.Querier, scan.clusterID, AttentionWritesBlocked)
+			require.NoError(t, err)
+			require.Equal(t, tc.raised, raised != nil)
+			if tc.raised {
+				assert.Equal(t, since, raised.AsTime())
+			}
+		})
+	}
+}
+
+func TestPartlyRestoredCluster(t *testing.T) {
+	repair := func(t *testing.T, f configureFixture, phrase string) (string, error) {
+		t.Helper()
+		resp, err := f.svc.MarkClusterRepaired(t.Context(), &omv1.MarkClusterRepairedRequest{ClusterId: f.clusterID, ConfirmPhrase: phrase})
+		return resp.GetOperationId(), err
+	}
+
+	t.Run("takes no backup until an admin marks it as repaired", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyFixture(t, db)
+		_, err := repair(t, f, "REPAIRED rs0")
+		assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is not partly restored")
+		require.NoError(t, raiseOnCluster(db.Querier, f.clusterID, AttentionRestoreIncomplete, time.Now()))
+		_, err = f.runBackup(t)
+		assertStatus(t, err, codes.FailedPrecondition, "The cluster is only partly restored. Restore a backup, or mark it as repaired")
+
+		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
+		_, err = repair(t, f, "REPAIRED rs0")
+		assertStatus(t, err, codes.FailedPrecondition,
+			"cluster "+f.clusterID+": restore.run operation "+restore.ID+" failed and is still open; end it first")
+		_, err = db.Exec("UPDATE om_operations SET status = 'abandoned' WHERE id = $1", restore.ID)
+		require.NoError(t, err)
+		var name string
+		require.NoError(t, db.QueryRow("SELECT name FROM om_clusters WHERE id = $1", f.clusterID).Scan(&name))
+		_, err = repair(t, f, "yes")
+		assertStatus(t, err, codes.InvalidArgument, "to mark the cluster as repaired, confirm with 'REPAIRED "+name+"'")
+		operationID, err := repair(t, f, "REPAIRED "+name)
+		require.NoError(t, err)
+
+		op, _, err := getOperation(db.Querier, operationID)
+		require.NoError(t, err)
+		assert.Equal(t, "cluster.mark_repaired", op.Kind)
+		assert.Equal(t, models.OmOperationSucceeded, op.Status)
+		assert.Equal(t, "operator", *op.ConfirmedBy)
+		assert.False(t, attentionUp(t, db, f.clusterID, AttentionRestoreIncomplete))
+		_, err = f.runBackup(t)
+		require.NoError(t, err)
+	})
+
+	t.Run("shows since when, anew each time", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyFixture(t, db)
+		first, second := time.Now().UTC().Add(-2*time.Hour), time.Now().UTC().Add(-time.Hour)
+		since := func() *omv1.PbmSummary {
+			resp, err := f.svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{ClusterId: &f.clusterID})
+			require.NoError(t, err)
+			return resp.Summaries[0]
+		}
+		assert.Nil(t, since().PartlyRestoredSince)
+		require.NoError(t, raiseOnCluster(db.Querier, f.clusterID, AttentionRestoreIncomplete, first))
+		require.NoError(t, raiseOnCluster(db.Querier, f.clusterID, AttentionRestoreIncomplete, second))
+		assert.Equal(t, first, since().PartlyRestoredSince.AsTime(), "a second restore that fails does not make it newer")
+		require.NoError(t, clearOnCluster(db.Querier, f.clusterID, AttentionRestoreIncomplete))
+		assert.Nil(t, since().PartlyRestoredSince)
+		require.NoError(t, raiseOnCluster(db.Querier, f.clusterID, AttentionRestoreIncomplete, second))
+		assert.Equal(t, second, since().PartlyRestoredSince.AsTime())
+		assert.Nil(t, since().WritesBlockedSince)
+	})
+
+	t.Run("marks the backups others took meanwhile", func(t *testing.T) {
+		scan := newBackupScan(t)
+		now := time.Now().UTC().Truncate(time.Second)
+		require.NoError(t, raiseOnCluster(scan.db.Querier, scan.clusterID, AttentionRestoreIncomplete, now.Add(-time.Hour)))
+		before, during := backupNameAt(now.Add(-2*time.Hour)), backupNameAt(now.Add(-30*time.Minute))
+		scan.read(t, now, []any{snapshot(before, "done"), snapshot(during, "done")}, nil)
+		warnings, err := scan.backup(t, before).WarningCodes()
+		require.NoError(t, err)
+		assert.Empty(t, warnings)
+		warnings, err = scan.backup(t, during).WarningCodes()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"cluster_partly_restored"}, warnings)
+
+		require.NoError(t, clearOnCluster(scan.db.Querier, scan.clusterID, AttentionRestoreIncomplete))
+		after := backupNameAt(now.Add(time.Minute))
+		scan.read(t, now.Add(time.Second), []any{snapshot(after, "done")}, nil)
+		warnings, err = scan.backup(t, after).WarningCodes()
+		require.NoError(t, err)
+		assert.Empty(t, warnings)
+	})
+
+	t.Run("fails on a database error", func(t *testing.T) {
+		q := closedOmDB(t).Querier
+		clusterID := uuid.NewString()
+		for _, work := range []func() error{
+			func() error { return raiseOnCluster(q, clusterID, AttentionWritesBlocked, time.Now()) },
+			func() error { return clearOnCluster(q, clusterID, AttentionWritesBlocked) },
+		} {
+			require.EqualError(t, work(), "failed to read writes_blocked of cluster "+clusterID+": sql: database is closed")
+		}
+	})
+}

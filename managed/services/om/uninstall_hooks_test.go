@@ -101,6 +101,7 @@ func TestUninstallOnEnterRunningRefusesPbm(t *testing.T) {
 		mock.ExpectExec(regexp.QuoteMeta("SELECT 1 FROM om_clusters")).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectQuery(regexp.QuoteMeta("FROM om_operations")).WillReturnRows(sqlmock.NewRows([]string{"id", "kind"}))
 		mock.ExpectQuery(regexp.QuoteMeta("FROM om_locks")).WillReturnRows(sqlmock.NewRows([]string{"operation_id"}))
+		mock.ExpectQuery(regexp.QuoteMeta(`FROM "om_write_blocks"`)).WillReturnRows(sqlmock.NewRows([]string{"cluster_id"}))
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT status FROM om_clusters")).
 			WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow(string(models.OmClusterMonitored)))
 		failNext(mock, "UPDATE om_operations SET deadline_at")

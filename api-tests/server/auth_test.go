@@ -331,6 +331,19 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		// what a restore left on a cluster is an admin's to undo
+		{name: "allow writes", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000:allowWrites", method: "POST", body: `{}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "mark repaired", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000:markRepaired", method: "POST", body: `{"confirm_phrase": "REPAIRED"}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		// the plan of a backup configuration change shows the storage, so it is an admin read
 		{name: "backup configure plan", url: "/v1/om/backupConfigurePlans/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
 			{userType: "default", login: none, statusCode: 403},

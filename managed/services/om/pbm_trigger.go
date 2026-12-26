@@ -116,6 +116,11 @@ func (s *Service) UninstallPbm(ctx context.Context, req *omv1.UninstallPbmReques
 		return nil, err
 	}
 	operationID, err := s.triggerPbm(ctx, clusterID, pbmUninstallKind, func(tx *reform.TX, params *pbmParams) error {
+		// Its user lifts the block.
+		err := refuseWriteBlocked(tx, clusterID)
+		if err != nil {
+			return err
+		}
 		live, err := livePbmItems(tx.Querier, clusterID)
 		if err != nil {
 			return status.Error(codes.Internal, err.Error())

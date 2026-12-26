@@ -440,6 +440,10 @@ func (e *pbmStepExecutor) restoredContents(params pbmParams, reading *restoreRea
 		reading.add(false, backupWarningNamespacesMissing, "the backup lacks namespaces that the cluster had when the backup ended; "+
 			"a restore does not bring them back")
 	}
+	if slices.Contains(warnings, backupWarningPartlyRestored) {
+		reading.add(false, backupWarningPartlyRestored, "the backup was taken while the cluster was only partly restored, so its data may "+
+			"not be whole; prefer another backup")
+	}
 	switch {
 	case slices.Contains(warnings, backupWarningDDL):
 		reading.add(false, backupWarningDDL, "collections or indexes were changed while the backup ran, so the backup may not restore "+

@@ -74,6 +74,8 @@ const (
 	OmService_DeleteBackup_FullMethodName                  = "/om.v1.OmService/DeleteBackup"
 	OmService_CheckRestore_FullMethodName                  = "/om.v1.OmService/CheckRestore"
 	OmService_GetRestoreCheck_FullMethodName               = "/om.v1.OmService/GetRestoreCheck"
+	OmService_AllowWrites_FullMethodName                   = "/om.v1.OmService/AllowWrites"
+	OmService_MarkClusterRepaired_FullMethodName           = "/om.v1.OmService/MarkClusterRepaired"
 )
 
 // OmServiceClient is the client API for OmService service.
@@ -228,6 +230,10 @@ type OmServiceClient interface {
 	CheckRestore(ctx context.Context, in *CheckRestoreRequest, opts ...grpc.CallOption) (*CheckRestoreResponse, error)
 	// GetRestoreCheck returns the report of a restore check.
 	GetRestoreCheck(ctx context.Context, in *GetRestoreCheckRequest, opts ...grpc.CallOption) (*GetRestoreCheckResponse, error)
+	// AllowWrites lifts the write block PMM left on a cluster after a restore.
+	AllowWrites(ctx context.Context, in *AllowWritesRequest, opts ...grpc.CallOption) (*AllowWritesResponse, error)
+	// MarkClusterRepaired allows backups again on a partly restored cluster that was repaired in another way.
+	MarkClusterRepaired(ctx context.Context, in *MarkClusterRepairedRequest, opts ...grpc.CallOption) (*MarkClusterRepairedResponse, error)
 }
 
 type omServiceClient struct {
@@ -778,6 +784,26 @@ func (c *omServiceClient) GetRestoreCheck(ctx context.Context, in *GetRestoreChe
 	return out, nil
 }
 
+func (c *omServiceClient) AllowWrites(ctx context.Context, in *AllowWritesRequest, opts ...grpc.CallOption) (*AllowWritesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AllowWritesResponse)
+	err := c.cc.Invoke(ctx, OmService_AllowWrites_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) MarkClusterRepaired(ctx context.Context, in *MarkClusterRepairedRequest, opts ...grpc.CallOption) (*MarkClusterRepairedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkClusterRepairedResponse)
+	err := c.cc.Invoke(ctx, OmService_MarkClusterRepaired_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OmServiceServer is the server API for OmService service.
 // All implementations must embed UnimplementedOmServiceServer
 // for forward compatibility.
@@ -930,6 +956,10 @@ type OmServiceServer interface {
 	CheckRestore(context.Context, *CheckRestoreRequest) (*CheckRestoreResponse, error)
 	// GetRestoreCheck returns the report of a restore check.
 	GetRestoreCheck(context.Context, *GetRestoreCheckRequest) (*GetRestoreCheckResponse, error)
+	// AllowWrites lifts the write block PMM left on a cluster after a restore.
+	AllowWrites(context.Context, *AllowWritesRequest) (*AllowWritesResponse, error)
+	// MarkClusterRepaired allows backups again on a partly restored cluster that was repaired in another way.
+	MarkClusterRepaired(context.Context, *MarkClusterRepairedRequest) (*MarkClusterRepairedResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }
 
@@ -1154,6 +1184,14 @@ func (UnimplementedOmServiceServer) CheckRestore(context.Context, *CheckRestoreR
 
 func (UnimplementedOmServiceServer) GetRestoreCheck(context.Context, *GetRestoreCheckRequest) (*GetRestoreCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetRestoreCheck not implemented")
+}
+
+func (UnimplementedOmServiceServer) AllowWrites(context.Context, *AllowWritesRequest) (*AllowWritesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AllowWrites not implemented")
+}
+
+func (UnimplementedOmServiceServer) MarkClusterRepaired(context.Context, *MarkClusterRepairedRequest) (*MarkClusterRepairedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MarkClusterRepaired not implemented")
 }
 func (UnimplementedOmServiceServer) mustEmbedUnimplementedOmServiceServer() {}
 func (UnimplementedOmServiceServer) testEmbeddedByValue()                   {}
@@ -2148,6 +2186,42 @@ func _OmService_GetRestoreCheck_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_AllowWrites_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AllowWritesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).AllowWrites(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_AllowWrites_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).AllowWrites(ctx, req.(*AllowWritesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_MarkClusterRepaired_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkClusterRepairedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).MarkClusterRepaired(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_MarkClusterRepaired_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).MarkClusterRepaired(ctx, req.(*MarkClusterRepairedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OmService_ServiceDesc is the grpc.ServiceDesc for OmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2370,6 +2444,14 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetRestoreCheck",
 			Handler:    _OmService_GetRestoreCheck_Handler,
+		},
+		{
+			MethodName: "AllowWrites",
+			Handler:    _OmService_AllowWrites_Handler,
+		},
+		{
+			MethodName: "MarkClusterRepaired",
+			Handler:    _OmService_MarkClusterRepaired_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

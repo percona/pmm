@@ -2056,6 +2056,15 @@ END $$`,
 		// Operations for MongoDB: the namespaces that came or went while a backup ran.
 		`ALTER TABLE om_backup_manifests ADD COLUMN changed_during JSONB`,
 	},
+	{
+		// Operations for MongoDB: the blocks of application writes PMM put on clusters for a restore.
+		`CREATE TABLE om_write_blocks (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  operation_id UUID NOT NULL REFERENCES om_operations (id),
+  intended_at TIMESTAMPTZ NOT NULL,
+  on_since TIMESTAMPTZ
+)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

@@ -139,6 +139,14 @@ func buildPbmSummary(
 			summary.Running = nil
 		}
 	}
+	summary.PartlyRestoredSince, err = clusterAttentionSince(q, clusterID, AttentionRestoreIncomplete)
+	if err != nil {
+		return nil, pbmMemberReads{}, err
+	}
+	summary.WritesBlockedSince, err = clusterAttentionSince(q, clusterID, AttentionWritesBlocked)
+	if err != nil {
+		return nil, pbmMemberReads{}, err
+	}
 	if attemptedAt, ok := factTime(clusterFacts, factPbmClusterAttemptedAt); ok {
 		summary.AttemptedAt = timestamppb.New(attemptedAt)
 	}

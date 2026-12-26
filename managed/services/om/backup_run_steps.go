@@ -101,7 +101,7 @@ var backupNotStartedReasons = []string{
 
 // backupFinalReasons are the reasons a read fails with that reading again does not change, or not before the deadline.
 var backupFinalReasons = []string{
-	pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable, restoreReasonInventoryTimedOut,
+	pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable, restoreReasonInventoryTimedOut, writeBlockReasonUnavailable,
 }
 
 // backupReasonTexts is pmm-managed's text for each reason, by the backup step that ends with it.
@@ -132,6 +132,15 @@ var backupReasonTexts = map[string]map[string]string{
 		restoreReasonInventoryUnreadable: "PMM could not reach the primary, log in to it or read all of it; check that the primary " +
 			"answers, then run the check again",
 		restoreReasonInventoryTimedOut: "reading what the primary has took too long, as on one under load; run the check again later",
+	},
+	allowWritesStep: {
+		writeBlockReasonFailed: "MongoDB did not lift the write block; try again, or run " + writeBlockByHand + " on the primary as a " +
+			"user with the root role",
+		writeBlockReasonUnavailable: "neither the backup agent's user nor PMM's automation user may lift the write block; run " +
+			writeBlockByHand + " on the primary as a user with the root role",
+		pbmReasonLoginFailed:       "PMM could not log in to the cluster; run " + writeBlockByHand + " on the primary as a user with the root role",
+		pbmReasonClusterUnreadable: "PMM could not reach the primary; check that it answers, then try again",
+		restoreFindingNoPrimary:    "the replica set has no primary; check the members, then try again",
 	},
 	backupDeleteCheckStep: {
 		pbmReasonPbmBusy:             "PBM was running another operation on the cluster, so the backup was not deleted; resume once it has ended",
@@ -418,6 +427,8 @@ func backupResultFits(result *pbmHostStepResult, stepKind string) bool {
 		return result.Namespaces != nil
 	case stepKind == pbmHostStepInventory:
 		return result.Inventory.readable()
+	case stepKind == pbmHostStepWriteBlock:
+		return result.WriteBlock != nil
 	}
 	return true
 }
@@ -445,7 +456,14 @@ func (e *pbmStepExecutor) submitBackupStep(
 		}
 	}
 	req.Params.OS = member.OS
-	kind, encoded, err := e.submit(ctx, req, fmt.Sprintf("%s/%d", key, ref.Dispatch), epoch, member, *ref, len(ref.Targets), secret)
+	secrets := []string{secret}
+	if req.Secret != nil {
+		secrets = append(secrets, *req.Secret)
+	}
+	if req.Params.Login != nil {
+		req.Params.Login.MongodPort = memberServicePort(e.db.Querier, e.l, &member.ServiceID)
+	}
+	kind, encoded, err := e.submit(ctx, req, fmt.Sprintf("%s/%d", key, ref.Dispatch), epoch, member, *ref, len(ref.Targets), secrets...)
 	if err != nil {
 		return "", err
 	}
