@@ -1378,6 +1378,10 @@ message GetRestoreResponse {
   WriteBlockState write_block = 24;
   // Whether ResumeOperation takes this restore now.
   bool can_resume = 25;
+  // Whether AbandonOperation without allow_writes would lift PMM's write block now.
+  bool abandon_allows_writes = 26;
+  // Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.
+  string write_block_stays_reason = 27;
 }
 
 // GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.

@@ -45676,6 +45676,16 @@
                   "description": "Whether ResumeOperation takes this restore now.",
                   "type": "boolean",
                   "x-order": 24
+                },
+                "abandon_allows_writes": {
+                  "description": "Whether AbandonOperation without allow_writes would lift PMM's write block now.",
+                  "type": "boolean",
+                  "x-order": 25
+                },
+                "write_block_stays_reason": {
+                  "description": "Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.",
+                  "type": "string",
+                  "x-order": 26
                 }
               }
             }

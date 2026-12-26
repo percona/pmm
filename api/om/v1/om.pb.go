@@ -6768,9 +6768,13 @@ type GetRestoreResponse struct {
 	// Whether PMM blocks the writes of applications on the restore's cluster now.
 	WriteBlock WriteBlockState `protobuf:"varint,24,opt,name=write_block,json=writeBlock,proto3,enum=om.v1.WriteBlockState" json:"write_block,omitempty"`
 	// Whether ResumeOperation takes this restore now.
-	CanResume     bool `protobuf:"varint,25,opt,name=can_resume,json=canResume,proto3" json:"can_resume,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CanResume bool `protobuf:"varint,25,opt,name=can_resume,json=canResume,proto3" json:"can_resume,omitempty"`
+	// Whether AbandonOperation without allow_writes would lift PMM's write block now.
+	AbandonAllowsWrites bool `protobuf:"varint,26,opt,name=abandon_allows_writes,json=abandonAllowsWrites,proto3" json:"abandon_allows_writes,omitempty"`
+	// Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.
+	WriteBlockStaysReason string `protobuf:"bytes,27,opt,name=write_block_stays_reason,json=writeBlockStaysReason,proto3" json:"write_block_stays_reason,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *GetRestoreResponse) Reset() {
@@ -6976,6 +6980,20 @@ func (x *GetRestoreResponse) GetCanResume() bool {
 		return x.CanResume
 	}
 	return false
+}
+
+func (x *GetRestoreResponse) GetAbandonAllowsWrites() bool {
+	if x != nil {
+		return x.AbandonAllowsWrites
+	}
+	return false
+}
+
+func (x *GetRestoreResponse) GetWriteBlockStaysReason() string {
+	if x != nil {
+		return x.WriteBlockStaysReason
+	}
+	return ""
 }
 
 // GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.
@@ -13705,7 +13723,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x12RunRestoreResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"?\n" +
 	"\x11GetRestoreRequest\x12*\n" +
-	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\x97\t\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\x84\n" +
+	"\n" +
 	"\x12GetRestoreResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
 	"\n" +
@@ -13742,7 +13761,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\vwrite_block\x18\x18 \x01(\x0e2\x16.om.v1.WriteBlockStateR\n" +
 	"writeBlock\x12\x1d\n" +
 	"\n" +
-	"can_resume\x18\x19 \x01(\bR\tcanResumeB\v\n" +
+	"can_resume\x18\x19 \x01(\bR\tcanResume\x122\n" +
+	"\x15abandon_allows_writes\x18\x1a \x01(\bR\x13abandonAllowsWrites\x127\n" +
+	"\x18write_block_stays_reason\x18\x1b \x01(\tR\x15writeBlockStaysReasonB\v\n" +
 	"\t_pbm_nameB\x11\n" +
 	"\x0f_confirm_phraseB\r\n" +
 	"\v_started_atB\x0e\n" +

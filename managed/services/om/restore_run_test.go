@@ -419,6 +419,25 @@ func (r *restoreRunTest) resume(t *testing.T) error {
 	return err
 }
 
+// abandonAsShown abandons the restore without a wish for the write block and checks that GetRestore had said what happens.
+func (r *restoreRunTest) abandonAsShown(t *testing.T, reason string) *omv1.AbandonOperationResponse {
+	t.Helper()
+	shown, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+	require.NoError(t, err)
+	assert.Equal(t, reason, shown.WriteBlockStaysReason)
+	resp, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+		OperationId: r.op.ID, Version: r.operation(t).Version, ConfirmPhrase: r.phrase(t),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, shown.AbandonAllowsWrites, resp.AllowWritesOperationId != "")
+	assert.Equal(t, shown.WriteBlockStaysReason != "", resp.WriteBlockKept)
+	after, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+	require.NoError(t, err)
+	assert.False(t, after.AbandonAllowsWrites)
+	assert.Empty(t, after.WriteBlockStaysReason)
+	return resp
+}
+
 func (r *restoreRunTest) agentIsOff(t *testing.T) bool {
 	t.Helper()
 	agent, err := models.FindAgentByID(r.db.Querier, r.agentID)
@@ -1857,14 +1876,17 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 		earlier bool
 		allow   *bool
 		lifts   bool
+		// reason is why the block stays without a wish.
+		reason string
 	}{
 		"not sent":                            {fail: refused, state: models.OmRestorePlanned, lifts: true},
 		"not sent, told to keep":              {fail: refused, state: models.OmRestorePlanned, allow: new(false)},
-		"not sent, after one that dropped":    {fail: refused, state: models.OmRestorePlanned, earlier: true},
+		"not sent, after one that dropped":    {fail: refused, state: models.OmRestorePlanned, earlier: true, reason: blockStaysDataChanged},
 		"failed before it dropped":            {fail: endsWith(restoreRecord{Status: pbmRestoreError}), state: models.OmRestoreFailed, lifts: true},
-		"failed before it dropped, after one": {fail: endsWith(restoreRecord{Status: pbmRestoreError}), state: models.OmRestoreFailed, earlier: true},
+		"failed before it dropped, after one": {fail: endsWith(restoreRecord{Status: pbmRestoreError}), state: models.OmRestoreFailed, earlier: true, reason: blockStaysDataChanged},
 		"failed after it dropped": {
 			fail: endsWith(restoreRecord{Status: pbmRestoreError, DataDropped: true}), state: models.OmRestoreFailed,
+			reason: blockStaysDataChanged,
 		},
 		"failed after it dropped, told to lift": {
 			fail: endsWith(restoreRecord{Status: pbmRestoreError, DataDropped: true}), state: models.OmRestoreFailed, allow: new(true), lifts: true,
@@ -1874,7 +1896,7 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 				r.sim.script = []restoreRecord{{Status: "running"}, {Status: "running", HeartbeatAt: new(int64(1))}}
 				r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
 			},
-			state: models.OmRestoreUnfenced,
+			state: models.OmRestoreUnfenced, reason: blockStaysDataChanged,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1887,10 +1909,16 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 			require.Equal(t, tc.state, r.restore(t).State)
 			require.True(t, r.blocked(t))
 
-			resp, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
-				OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: tc.allow,
-			})
-			require.NoError(t, err)
+			var resp *omv1.AbandonOperationResponse
+			if tc.allow == nil {
+				resp = r.abandonAsShown(t, tc.reason)
+			} else {
+				var err error
+				resp, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+					OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: tc.allow,
+				})
+				require.NoError(t, err)
+			}
 			assert.Equal(t, "abandoned", resp.Operation.Status)
 			assert.Equal(t, !tc.lifts, resp.WriteBlockKept)
 			// A cluster marked as repaired does not make PMM lift a block that a person kept.
@@ -1907,11 +1935,8 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 		r := newRestoreRun(t)
 		r.sim.mode = 2
 		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
-		failed := r.drive(t, models.OmOperationFailed)
-		resp, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
-			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
-		})
-		require.NoError(t, err)
+		r.drive(t, models.OmOperationFailed)
+		resp := r.abandonAsShown(t, "")
 		assert.Empty(t, resp.AllowWritesOperationId)
 		assert.False(t, resp.WriteBlockKept)
 	})
@@ -1957,6 +1982,28 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 			}
 			assertStatus(t, err, codes.FailedPrecondition, "restore "+r.op.ID+" ended and cannot go on; restore again, or abandon it")
 		})
+	}
+
+	for _, state := range []models.OmRestoreState{
+		models.OmRestorePlanned, models.OmRestoreSending, models.OmRestoreRunning, models.OmRestoreDone, models.OmRestoreFailed,
+		models.OmRestoreLost, models.OmRestoreUnfenced, models.OmRestoreNotStarted, models.OmRestoreUnknown,
+	} {
+		for _, dropped := range []bool{false, true} {
+			t.Run(fmt.Sprintf("says of one that is %s whether an abandon allows writes, data dropped %t", state, dropped), func(t *testing.T) {
+				r := newRestoreRun(t)
+				r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+				r.drive(t, models.OmOperationFailed)
+				_, err := r.db.Exec("UPDATE om_restores SET state = $1, data_dropped = $2", string(state), dropped)
+				require.NoError(t, err)
+				reason := blockStaysDataChanged
+				if !dropped && slices.Contains([]models.OmRestoreState{
+					models.OmRestorePlanned, models.OmRestoreFailed, models.OmRestoreLost, models.OmRestoreNotStarted,
+				}, state) {
+					reason = ""
+				}
+				r.abandonAsShown(t, reason)
+			})
+		}
 	}
 
 	t.Run("cannot be resumed while a lift of the block is open", func(t *testing.T) {
@@ -2075,14 +2122,14 @@ func TestRestoreAgain(t *testing.T) {
 		// replaced says that the next restore closes the failed one, which nobody abandoned.
 		replaced bool
 		allow    *bool
-		// stays says that the block of the next one, which is not sent, waits for a person.
-		stays bool
+		// stays is why the block of the next one, which is not sent, waits for a person.
+		stays string
 	}{
-		"one that may go on":                              {first: unfenced, state: models.OmRestoreUnfenced, stays: true},
-		"one that may go on, whose block a person lifted": {first: unfenced, state: models.OmRestoreUnfenced, allow: new(true), stays: true},
-		"one that dropped data":                           {first: dropped, state: models.OmRestoreFailed, stays: true},
-		"one that dropped data and is replaced":           {first: dropped, state: models.OmRestoreFailed, replaced: true, stays: true},
-		"one that was not sent, told to keep":             {first: notSent, state: models.OmRestorePlanned, allow: new(false), stays: true},
+		"one that may go on":                              {first: unfenced, state: models.OmRestoreUnfenced, stays: blockStaysKept},
+		"one that may go on, whose block a person lifted": {first: unfenced, state: models.OmRestoreUnfenced, allow: new(true), stays: blockStaysEarlierRuns},
+		"one that dropped data":                           {first: dropped, state: models.OmRestoreFailed, stays: blockStaysKept},
+		"one that dropped data and is replaced":           {first: dropped, state: models.OmRestoreFailed, replaced: true, stays: blockStaysKept},
+		"one that was not sent, told to keep":             {first: notSent, state: models.OmRestorePlanned, allow: new(false), stays: blockStaysKept},
 		"one that was not sent and is replaced":           {first: notSent, state: models.OmRestorePlanned, replaced: true},
 	} {
 		t.Run("a restore that is not sent has the block of "+name, func(t *testing.T) {
@@ -2130,13 +2177,14 @@ func TestRestoreAgain(t *testing.T) {
 			assert.Equal(t, "pbm_busy", r.drive(t, models.OmOperationFailed).GetFailureReason())
 			// The cluster is marked as repaired.
 			require.NoError(t, clearOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete))
-			if !tc.stays {
+			if tc.stays == "" {
 				assert.NotEmpty(t, reconcile())
+				r.abandonAsShown(t, "")
 				return
 			}
 			assert.Empty(t, reconcile())
 			assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
-			assert.True(t, abandon(nil).WriteBlockKept)
+			r.abandonAsShown(t, tc.stays)
 			assert.Empty(t, reconcile())
 			assert.True(t, r.blocked(t))
 

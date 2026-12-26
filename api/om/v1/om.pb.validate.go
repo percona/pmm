@@ -10905,6 +10905,10 @@ func (m *GetRestoreResponse) validate(all bool) error {
 
 	// no validation rules for CanResume
 
+	// no validation rules for AbandonAllowsWrites
+
+	// no validation rules for WriteBlockStaysReason
+
 	if m.PbmName != nil {
 		// no validation rules for PbmName
 	}

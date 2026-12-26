@@ -495,6 +495,12 @@ type GetRestoreOKBody struct {
 	// Whether ResumeOperation takes this restore now.
 	CanResume bool `json:"can_resume,omitempty"`
 
+	// Whether AbandonOperation without allow_writes would lift PMM's write block now.
+	AbandonAllowsWrites bool `json:"abandon_allows_writes,omitempty"`
+
+	// Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.
+	WriteBlockStaysReason string `json:"write_block_stays_reason,omitempty"`
+
 	// comparison
 	Comparison *GetRestoreOKBodyComparison `json:"comparison,omitempty"`
 }

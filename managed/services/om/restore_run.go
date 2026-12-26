@@ -412,6 +412,13 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	resp.WriteBlock = writeBlockState(block)
+	if block != nil && block.OperationID == op.ID && op.Status == models.OmOperationFailed {
+		resp.WriteBlockStaysReason, err = writeBlockStays(s.db.Querier, restore)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		resp.AbandonAllowsWrites = resp.WriteBlockStaysReason == ""
+	}
 	resp.CanResume, err = s.canResume(ctx, op)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
