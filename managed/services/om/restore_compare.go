@@ -287,7 +287,8 @@ func (c *backupComparison) differs() bool {
 		len(c.UsersRemoved)+len(c.UsersReturning)+len(c.RolesRemoved)+len(c.RolesReturning) > 0
 }
 
-// unexplained returns the differences that are left when each code of what PMM is not sure of explains only its own kind.
+// unexplained returns the differences that are left when each code of what PMM is not sure of explains only its own kind; a
+// namespace the cluster lacks is explained only when the names were not the backup's.
 func (c *backupComparison) unexplained() backupComparison {
 	has := func(codes ...string) bool {
 		return slices.ContainsFunc(c.NotCompared, func(n notCompared) bool { return slices.Contains(codes, n.Code) })
@@ -298,7 +299,7 @@ func (c *backupComparison) unexplained() backupComparison {
 	left := *c
 	structure, ddl := has(compareStructureChanged, compareStructureUnknown), has(compareDDLDuringBackup, compareDDLUnknown)
 	if structure || (ddl && has(compareDuringUnknown)) {
-		left.DatabasesNotInBackup, left.NamespacesMissing, left.NamespacesExtra = nil, nil, nil
+		left.DatabasesNotInBackup, left.NamespacesExtra = nil, nil
 	}
 	if structure || ddl {
 		left.OptionsDiffer, left.IndexesMissing, left.IndexesExtra, left.IndexesDiffer = nil, nil, nil, nil

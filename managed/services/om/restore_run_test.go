@@ -1244,39 +1244,59 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		}
 	}
 	noLists := func(m *models.OmBackupManifest) { m.ChangedDuring = nil }
+	structureChanged := func(m *models.OmBackupManifest) { m.StructureChangesAfter = new(int32(1)) }
+	structureUnknown := func(m *models.OmBackupManifest) { m.StructureChangesAfter = nil }
+	fromCluster := func(m *models.OmBackupManifest) {
+		m.NamespacesSource, m.StructureChangesAfter = models.OmBackupNamespacesLive, new(int32(1))
+	}
 	for name, tc := range map[string]struct {
-		change  func(*models.OmBackupManifest)
-		backup  func(*testing.T, *restoreRunTest)
-		succeed bool
+		change func(*models.OmBackupManifest)
+		backup func(*testing.T, *restoreRunTest)
+		// missing and extra say whether a restore succeeds although the cluster lacks a namespace or has one too many.
+		missing, extra bool
 	}{
-		"the structure changed after the backup":       {change: func(m *models.OmBackupManifest) { m.StructureChangesAfter = new(int32(1)) }, succeed: true},
-		"it is not known whether the structure did":    {change: func(m *models.OmBackupManifest) { m.StructureChangesAfter = nil }, succeed: true},
-		"the accounts changed after the backup":        {change: func(m *models.OmBackupManifest) { m.AccountChangesAfter = new(int32(2)) }},
-		"it is not known whether the accounts did":     {change: func(m *models.OmBackupManifest) { m.AccountChangesAfter = nil }},
-		"only the lists of the changes are missing":    {change: noLists},
-		"collections changed during the backup":        {backup: during(backupWarningDDL)},
-		"it is not known whether collections did":      {backup: during(backupWarningDDLUnknown)},
-		"they changed and the lists are missing":       {change: noLists, backup: during(backupWarningDDL), succeed: true},
-		"it is not known and the lists are missing":    {change: noLists, backup: during(backupWarningDDLUnknown), succeed: true},
-		"the structure and the accounts changed after": {change: func(m *models.OmBackupManifest) { m.StructureChangesAfter, m.AccountChangesAfter = nil, nil }, succeed: true},
+		"nothing is uncertain":                        {},
+		"the structure changed after the backup":      {change: structureChanged, extra: true},
+		"it is not known whether the structure did":   {change: structureUnknown, extra: true},
+		"the accounts changed after the backup":       {change: func(m *models.OmBackupManifest) { m.AccountChangesAfter = new(int32(2)) }},
+		"it is not known whether the accounts did":    {change: func(m *models.OmBackupManifest) { m.AccountChangesAfter = nil }},
+		"only the lists of the changes are missing":   {change: noLists},
+		"collections changed during the backup":       {backup: during(backupWarningDDL)},
+		"it is not known whether collections did":     {backup: during(backupWarningDDLUnknown)},
+		"they changed and the lists are missing":      {change: noLists, backup: during(backupWarningDDL), extra: true},
+		"it is not known and the lists are missing":   {change: noLists, backup: during(backupWarningDDLUnknown), extra: true},
+		"the names are the cluster's from afterwards": {change: fromCluster, missing: true, extra: true},
 	} {
-		t.Run("a missing namespace when "+name, func(t *testing.T) {
-			r := restored(t, tc.change)
+		ends := func(t *testing.T, r *restoreRunTest, succeed bool, difference string) {
+			t.Helper()
 			if tc.backup != nil {
 				tc.backup(t, r)
 			}
-			if !tc.succeed {
+			if !succeed {
 				failed := r.drive(t, models.OmOperationFailed)
 				assert.Equal(t, "restore_check_failed", failed.GetFailureReason())
+				assert.Equal(t, "PBM finished, but the cluster does not match the backup: "+difference, failed.GetErrorDetail())
 				assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+				assert.True(t, r.blocked(t))
 				return
 			}
 			r.drive(t, models.OmOperationSucceeded)
 			warnings := r.progress(t).Warnings
 			i := slices.IndexFunc(warnings, func(finding restoreFinding) bool { return finding.Code == restoreWarningUncertain })
 			require.GreaterOrEqual(t, i, 0)
-			assert.Contains(t, warnings[i].Text, "1 missing namespace")
+			assert.Contains(t, warnings[i].Text, "("+difference+")")
 			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+			assert.False(t, r.blocked(t))
+		}
+		t.Run("a missing namespace when "+name, func(t *testing.T) {
+			ends(t, restored(t, tc.change), tc.missing, "1 missing namespace")
+		})
+		t.Run("an extra namespace when "+name, func(t *testing.T) {
+			r := restored(t, tc.change)
+			r.sim.inventory = testInventory(t)
+			r.sim.inventory.Namespaces = append(r.sim.inventory.Namespaces, backupNamespace{Namespace: "shop.extra", Type: "collection"})
+			r.sim.inventory.NamespaceCount++
+			ends(t, r, tc.extra, "1 extra namespace")
 		})
 	}
 

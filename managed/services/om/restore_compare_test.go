@@ -572,7 +572,7 @@ func TestUnexplainedDifferences(t *testing.T) {
 		"extra role":        {RolesRemoved: []string{"admin.r"}},
 		"missing role":      {RolesReturning: []string{"admin.r"}},
 	}
-	names := []string{"databases", "missing namespace", "extra namespace"}
+	names := []string{"databases", "extra namespace"}
 	details := []string{"options", "missing index", "extra index", "index"}
 	accounts := []string{"extra user", "missing user", "extra role", "missing role"}
 	structure := slices.Concat(names, details)
@@ -591,7 +591,7 @@ func TestUnexplainedDifferences(t *testing.T) {
 		"namespaces_during_unknown":     {codes: []string{compareDuringUnknown}},
 		"ddl_during_backup, no lists":   {codes: []string{compareDDLDuringBackup, compareDuringUnknown}, explains: structure},
 		"ddl_unknown, no lists":         {codes: []string{compareDDLUnknown, compareDuringUnknown}, explains: structure},
-		"backup_not_read":               {codes: []string{compareBackupNotRead}, explains: slices.Concat(structure, accounts)},
+		"backup_not_read":               {codes: []string{compareBackupNotRead}, explains: slices.Concat(structure, accounts, []string{"missing namespace"})},
 		"both the structure and others": {codes: []string{compareStructureChanged, compareAccountsUnknown}, explains: slices.Concat(structure, accounts)},
 	} {
 		t.Run(name, func(t *testing.T) {
