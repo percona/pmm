@@ -347,7 +347,26 @@ func TestValkeyExporterConfig(t *testing.T) {
 			require.Contains(t, actual.Args, "--tls-ca-cert-file={{ .TextFiles.tlsCa }}")
 			require.Contains(t, actual.Args, "--tls-client-cert-file={{ .TextFiles.tlsCert }}")
 			require.Contains(t, actual.Args, "--tls-client-key-file={{ .TextFiles.tlsKey }}")
-			require.Contains(t, actual.Args, "--redis.addr=rediss://username:secret@%2Ftmp%2Fvalkey.sock")
+			require.Contains(t, actual.Args, "--redis.addr=unix:///tmp/valkey.sock")
+			require.Contains(t, actual.Env, "REDIS_USER=username")
+			require.Contains(t, actual.Env, "REDIS_PASSWORD=secret")
+		})
+
+		t.Run("SocketConnectionWithoutCredentials", func(t *testing.T) {
+			t.Parallel()
+
+			socketService := &models.Service{
+				ServiceType: models.ValkeyServiceType,
+				Socket:      new("/tmp/valkey.sock"),
+			}
+			exp := newExporter(exporterFixture{})
+			exp.Username = nil
+			exp.Password = nil
+
+			actual := valkeyExporterConfig(node, socketService, exp, redactSecrets, pmmAgentVersion)
+			require.Contains(t, actual.Args, "--redis.addr=unix:///tmp/valkey.sock")
+			require.NotContains(t, actual.Env, "REDIS_USER=")
+			require.NotContains(t, actual.Env, "REDIS_PASSWORD=")
 		})
 
 		// No feature gate applies: every flag exists in the exporter shipped since Valkey support landed.
@@ -438,5 +457,68 @@ func TestValkeyExporterConfig(t *testing.T) {
 				require.Equal(t, first.Args, valkeyExporterConfig(node, service, newExporter(fixture), redactSecrets, pmmAgentVersion).Args)
 			}
 		})
+	})
+
+	t.Run("UnixSocket", func(t *testing.T) {
+		t.Parallel()
+
+		socketService := &models.Service{
+			ServiceType: models.ValkeyServiceType,
+			Socket:      new("/var/opt/gitlab/redis/redis.socket"),
+		}
+
+		for name, tc := range map[string]struct {
+			username    *models.AgentUsername
+			password    *models.AgentPassword
+			expectedEnv []string
+		}{
+			"WithoutCredentials": {
+				expectedEnv: []string{
+					"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+					"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=agent-id",
+				},
+			},
+			"UsernameAndPassword": {
+				username: new(models.AgentUsername("valkey-user")),
+				password: new(models.AgentPassword("valkey-pass")),
+				expectedEnv: []string{
+					"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+					"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=agent-id",
+					"REDIS_USER=valkey-user",
+					"REDIS_PASSWORD=valkey-pass",
+				},
+			},
+			"PasswordOnly": {
+				password: new(models.AgentPassword("valkey-pass")),
+				expectedEnv: []string{
+					"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+					"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=agent-id",
+					"REDIS_PASSWORD=valkey-pass",
+				},
+			},
+			"UsernameOnlyAsPassword": {
+				username: new(models.AgentUsername("valkey-pass")),
+				expectedEnv: []string{
+					"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+					"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=agent-id",
+					"REDIS_PASSWORD=valkey-pass",
+				},
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
+				exporter := &models.Agent{
+					AgentID:   "agent-id",
+					AgentType: models.ValkeyExporterType,
+					Username:  tc.username,
+					Password:  tc.password,
+				}
+
+				actual := valkeyExporterConfig(node, socketService, exporter, redactSecrets, pmmAgentVersion)
+				require.Contains(t, actual.Args, "--redis.addr=unix:///var/opt/gitlab/redis/redis.socket")
+				require.Equal(t, tc.expectedEnv, actual.Env)
+			})
+		}
 	})
 }

@@ -21,8 +21,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -286,7 +288,7 @@ func (sib *ServiceInfoBroker) getValkeyInfo(
 		res.Error = err.Error()
 		return &res
 	}
-	c, err := redis.DialURLContext(ctx, dsn, opts...)
+	c, err := dialValkey(ctx, dsn, opts...)
 	if err != nil {
 		res.Error = err.Error()
 		return &res
@@ -304,6 +306,34 @@ func (sib *ServiceInfoBroker) getValkeyInfo(
 	}
 	res.Version = valkeyVersion
 	return &res
+}
+
+func dialValkey(ctx context.Context, dsn string, opts ...redis.DialOption) (redis.Conn, error) { //nolint:ireturn
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if u.Scheme != "unix" {
+		return redis.DialURLContext(ctx, dsn, opts...)
+	}
+
+	dialOpts := slices.Clone(opts)
+	dialOpts = append(dialOpts, redis.DialUseTLS(false))
+	if u.User != nil {
+		username := u.User.Username()
+		password, hasPassword := u.User.Password()
+		if !hasPassword {
+			password = username
+			username = ""
+		}
+		if username != "" {
+			dialOpts = append(dialOpts, redis.DialUsername(username))
+		}
+		if password != "" {
+			dialOpts = append(dialOpts, redis.DialPassword(password))
+		}
+	}
+	return redis.DialContext(ctx, "unix", u.Path, dialOpts...)
 }
 
 func extractValkeyVersion(infoString string) (string, error) {
