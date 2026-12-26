@@ -53,7 +53,7 @@ The **Status** column shows one of the following states:
 | **Not in PBM's current storage** | PBM no longer lists the backup, for example because it was deleted outside PMM or the cluster's storage changed. |
 | **Deleting** | PMM is deleting the backup. |
 
-An icon in the **Warnings** column means that there is something to know before you rely on the backup, for example that a collection was dropped or renamed while the backup ran. Hover over the icon to read it. For the warnings about renamed collections, see [Renamed and dropped collections](mongodb-operations-restore.md#renamed-and-dropped-collections).
+An icon in the **Warnings** column means that there is something to know before you rely on the backup, for example that a collection was dropped or renamed while the backup ran. Hover over the icon to read it. The list doesn't show when PMM could not tell whether a backup has a risk, so a backup without an icon can still have one. The check before a restore says so. For the warnings about renamed collections, see [Renamed and dropped collections](mongodb-operations-restore.md#renamed-and-dropped-collections).
 
 PMM updates the list each time it scans the cluster, so a change made outside PMM shows after the next scan. A backup that PMM found in the storage leaves the list once it has been missing for 30 days. PMM keeps at most the newest 2000 of these backups for each cluster.
 

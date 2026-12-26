@@ -25,15 +25,16 @@ PMM brings back its own access to the cluster after the restore, so that it can 
 
 ## Prerequisites
 
-To restore a backup, you need the [Admin role](../admin/roles/index.md). Other signed-in users can follow a restore, but they don't see which databases, users, and applications it concerns.
+To restore a backup, you need the [Admin role](../admin/roles/index.md). Other signed-in users can follow a restore: they click **Backups** in the cluster's **Backup** column, then **Show restore**. They don't see which databases, users, and applications it concerns.
 
 Before you restore a cluster, make sure that:
 
-- The backup is a full logical backup with the status **Done**.
-- PMM installed Percona Backup for MongoDB (PBM) on the cluster, and every member that holds data runs the same PBM version, 2.18.0 or later. If a member runs an older one, uninstall PBM and install it again from PMM, then apply the backup settings. The settings and the backups are kept.
+- The backup is a full logical backup with the status **Done** or **Incomplete**. A restore of an incomplete backup doesn't bring back the collections that the backup lacks.
+- PMM installed Percona Backup for MongoDB (PBM) on the cluster, and every member that holds data runs the same PBM version, 2.18.0 or later. If a member runs an older one, uninstall PBM and install it again from PMM, then apply the backup settings. The settings and the backups are kept. If the PBM package was already updated on a host, only restart `pbm-agent` there.
 - The storage settings are applied to PBM, and no other backup operation is open on the cluster.
-- Every member is up, and the cluster has a primary.
-- The cluster has the same feature compatibility version as when the backup was taken.
+- Every member is up, `pbm-agent` runs on every member that holds data, and the cluster has a primary.
+- The cluster has the same feature compatibility version as when the backup was taken. If only the MongoDB major version differs, the report shows a warning and you can go on.
+- PMM can block writes during the restore. This needs feature compatibility version 6.0 or later, and PMM's user on the cluster must have the right to switch the block. Without it you can still restore, but nothing stops the writes of applications.
 
 You can restore a cluster even if **Back up this cluster** is off in its **Backup settings**.
 
@@ -41,7 +42,7 @@ You can restore a cluster even if **Back up this cluster** is off in its **Backu
 
 PMM can't stop the applications that use the cluster. Before you confirm the restore:
 
-- Stop the applications that write to the cluster, and jobs that start on a schedule.
+- Stop every application that uses the cluster, and jobs that start on a schedule. This includes applications that only read, because what they read during the restore is incomplete.
 - If you still need data written after the restore point, export it. A backup that you take now also holds that data, but restoring it replaces the whole cluster again.
 - Make sure that you can log in with a user and a password that existed when the backup was taken.
 
@@ -52,18 +53,18 @@ PMM first checks what the restore would change. The check changes nothing. To re
 
 1. Go to **MongoDB > Operations > Fleet**, select the **Clusters** tab, and click **Backups** in the cluster's **Backup** column.
 2. Open the actions menu in the backup's row and click **Restore**. If the action is disabled, hover over it to see why.
-3. Read the report. It shows the time that the cluster goes back to, the databases that are deleted, the warnings, and how the cluster differs from the backup. If the backup can't be restored now, the report lists what to solve first. Solve it, then click **Check again**.
+3. Read the report. It shows the time that the cluster goes back to, the databases that are deleted, the warnings, and how the cluster differs from the backup. If PMM can't block writes, or can't tell, the warnings say so. If the backup can't be restored now, the report lists what to solve first. Solve it, then click **Check again**.
 4. Click **Continue**. PMM checks every member. If the check is more than an hour old, run it again first.
 5. Read the confirmation. If applications are connected, or if PMM can't tell, stop them and select the checkbox.
 6. Type the phrase that the dialog shows, then click **Restore**. If nobody confirms within an hour, PMM cancels the restore and changes nothing.
 
-You can close the dialog at any time after that, and PMM goes on with the restore. To open it again, open the actions menu in the cluster's **Backup** column and click **Show restore**. While the restore runs, the cluster shows **Restoring**, and its MongoDB monitoring is off.
+You can close the dialog at any time after that, and PMM goes on with the restore. To open it again, open the actions menu in the cluster's **Backup** column and click **Show restore**. After the restore has ended, click **Show last restore** in the same menu. PMM shows its result until a newer restore begins. While the restore runs, the cluster shows **Restoring**, and its MongoDB monitoring is off.
 
 Right before the restore starts, PMM checks the cluster once more. If there is a database that you didn't confirm, or something that prevents the restore, the restore fails without changing the data.
 
 ## Renamed and dropped collections
 
-A collection that is renamed or dropped while a backup runs can affect a restore of that backup. PMM shows one of the following warnings in the list of backups, in the report, and in the confirmation:
+A collection that is renamed or dropped while a backup runs can affect a restore of that backup. PMM shows one or more of the following warnings in the report and in the confirmation:
 
 | Warning | What to do |
 |---------|------------|
@@ -71,21 +72,29 @@ A collection that is renamed or dropped while a backup runs can affect a restore
 | Collections can stop the restore after the current data is deleted | Choose another backup. If the restore stops, the cluster is only partly restored. |
 | PMM could not tell | Treat the backup as if the warning applied, or choose another one. |
 
+The list of backups shows only the first two warnings, not that PMM could not tell. A backup without a warning in the list can still have a risk, so click **Restore** and read the report. The check changes nothing.
+
 To see the names of the collections, open the actions menu in the backup's row and click **Show collections at risk**. To avoid these warnings, don't rename or drop collections while a backup runs. This includes jobs that build a collection under a temporary name and then rename it.
 
 ## Write block
 
-PMM blocks the writes of applications before the restore starts and allows them again after a restore that succeeds. Applications can still read. Until then, their writes fail with the error `UserWritesBlocked`.
+PMM blocks the writes of applications before the restore starts and allows them again after a restore that succeeds. Until then, their writes fail with the error `UserWritesBlocked`. Applications can still read, but what they read during the restore is incomplete.
 
 The block has the following limits:
 
 - Users who can bypass it, such as users with the `root` role, can still write. What they write during the restore can be lost or stay in the cluster.
-- If the cluster's MongoDB version can't block writes, the restore goes on without a block and shows a warning.
+- If the cluster's feature compatibility version is lower than 6.0, or PMM's user may not switch the block, the restore goes on without a block. The report and the confirmation say so before you start it, and also when PMM could not find out.
 - PMM lifts only a block that it set itself.
 
-If a restore fails after PMM blocked writes, the block stays on until a new restore succeeds or you allow writes again. The cluster shows **Writes blocked**.
+What happens to the block after a restore fails depends on the data:
+
+- **The restore surely never started**: PMM allows writes again by itself. It keeps the block if an earlier restore left the cluster partly restored, or if an earlier abandoned restore may still run.
+- **The data may have changed**: the block stays on until a new restore succeeds or you allow writes again. The cluster shows **Writes blocked**.
 
 ### Allow writes again
+
+!!! caution "Don't allow writes while a restore may still run"
+    If PMM shows that the restore may still be writing, don't allow writes, neither in PMM nor with a command. Click **Resume** and wait until PMM knows how the restore ended, or restart `pbm-agent` on every member that holds data, which stops the restore.
 
 Check the data first, because allowing writes doesn't repair it. To allow writes:
 {.power-number}
@@ -93,7 +102,7 @@ Check the data first, because allowing writes doesn't repair it. To allow writes
 1. In the cluster's **Backup** column, click **Backups**.
 2. In the notice about blocked writes, click **Allow writes**, then confirm.
 
-If PMM can't lift the block, connect to the primary as a user with the `root` role and run this command. PMM sees the change at its next scan:
+If PMM can't lift the block, connect to the primary as a user with the `root` role and run the following command. After a restore, this user has the password from the backup. PMM sees the change at its next scan:
 
 ```javascript
 db.adminCommand({ setUserWriteBlockMode: 1, global: false })
@@ -115,10 +124,15 @@ If a restore fails, the cluster shows **Restore failed**. Open the restore to se
 
 | State | What it means | What to do |
 |-------|---------------|------------|
-| **This restore did not change the data** | The restore stopped before it deleted anything. | Solve the problem that the dialog names, then click **Resume** or **Restore again**. If a new database stopped the restore, use **Restore again**, because **Resume** stops at the same database. To keep the data as it is, click **Abandon**. |
-| **Partly restored: do not use this cluster** | The restore deleted data and didn't finish. | Click **Restore again** and choose this or another backup. |
-| **PMM does not know whether the restore finished**, or **The restore may still be writing** | PMM lost sight of the restore, which can go on without it. | Bring back the hosts that are down, then click **Resume**. PMM follows the restore and doesn't send it a second time. |
-| **The restore itself finished, but the work after it did not** | The data is restored, but PMM couldn't bring back its users, finish the comparison, or allow writes. | Solve the problem that the dialog names, then click **Resume** or **Compare again**. If the comparison keeps finding differences, click **Restore again**. |
+| **This restore did not change the data** | The restore stopped before it deleted anything. | Solve the problem that the dialog names, then click **Restore again**. To keep the data as it is, click **Abandon**. If you must install PBM or apply the backup settings first, also click **Abandon**, because PMM does neither while the restore is open. |
+| **Partly restored: do not use this cluster** | The restore deleted data and didn't finish. | Click **Restore again**. If the dialog names a collection, or the backup has the warning that collections can stop the restore, choose another backup, because the same one can stop at the same place. |
+| **PMM does not know whether the restore finished**, or **The restore may still be writing** | PMM lost sight of the restore, which can go on without it. | Bring back the hosts that are down and check that `pbm-agent` runs on every member that holds data, then click **Resume**. PMM follows the restore and doesn't send it a second time. Do this also if the dialog shows that the data didn't change. |
+| **The restore itself finished, but the work after it did not** | The data is restored, but PMM couldn't bring back its users, finish the comparison, or allow writes. | Solve the problem that the dialog names, then click **Resume** or **Compare again**. If the comparison keeps finding differences, click **Restore again**. If you accept the differences, click **Abandon**, then **Mark as repaired**. |
+
+PBM can also hold another restore that was sent outside PMM. If the dialog names one, restart `pbm-agent` on every member that holds data. What to do next depends on your own restore:
+
+- **It wasn't sent yet**: click **Restore again**.
+- **It finished**: click **Resume**.
 
 A restore that nobody confirmed, or that you cancelled before you confirmed it, changes nothing.
 
@@ -126,18 +140,25 @@ A restore that nobody confirmed, or that you cancelled before you confirmed it, 
 
 The actions do the following:
 
-- **Resume** goes on where PMM stopped. If the restore wasn't sent to PBM yet, PMM checks the cluster again and then starts it.
+- **Resume** goes on where PMM stopped and never sends the restore a second time. PMM doesn't offer it for a restore that surely never started. In that state applications may have written to the cluster since, so a restore needs a new check and a new confirmation.
 - **Restore again** opens the list of backups. A new check and a new confirmation follow, and the new restore replaces the failed one.
-- **Abandon** ends PMM's work on the restore. It doesn't repair or undo anything. If writes are blocked, choose whether applications can write again.
+- **Abandon** ends PMM's work on the restore. It doesn't repair or undo anything, and it doesn't stop a restore that still runs. If writes are blocked, choose whether applications can write again.
 
-!!! caution "Abandoning doesn't stop a restore"
-    If PMM doesn't know whether a restore has ended, the restore can still run or start after you abandon it. Restart `pbm-agent` on every member before you restore again. Keep writes blocked until the next restore is done.
+#### Abandon a restore that may still run
+
+If PMM doesn't know whether a restore has ended, the restore can still run or start after you abandon it. PMM then marks the cluster as **Partly restored** or **May be partly restored** and refuses backups. After you abandon the restore:
+{.power-number}
+
+1. Restart `pbm-agent` right away on every member that holds data, also if another user than the default one runs it. This stops a restore that still runs, so the cluster can be left only partly restored.
+2. If a host is down, restart `pbm-agent` there as soon as the host is back.
+3. Keep writes blocked until `pbm-agent` was restarted on every one of these members.
+4. Restore a backup.
 
 ### Repair a partly restored cluster
 
-A cluster that a restore left half done shows **Partly restored**. Don't use its data, and don't start the applications. PMM takes no backups of the cluster until it is repaired, so that a backup of incomplete data isn't mistaken for a good one.
+A cluster that a restore left half done shows **Partly restored**. If PMM didn't see that data was deleted, but can't rule it out, the cluster shows **May be partly restored**. Treat both the same way. Don't use its data, and don't start the applications. PMM takes no backups of the cluster until it is repaired, so that a backup of incomplete data isn't mistaken for a good one.
 
-To repair the cluster, restore a backup. When the restore succeeds, the mark goes away.
+To repair the cluster, restore a backup. If the last restore stopped at a collection, choose another backup. When the restore succeeds, the mark goes away.
 
 If you repaired the data in another way, for example from an export, abandon the failed restore, click **Mark as repaired** in the cluster's list of backups, and type the phrase. PMM doesn't check the data. If writes are still blocked, also click **Allow writes**.
 
