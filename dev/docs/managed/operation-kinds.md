@@ -739,8 +739,8 @@ ended, and opens the same lift for a restore that was not started, under the sam
 `GetRestore` says what is left to do: `can_resume`, by the rules that `ResumeOperation` refuses with, `can_restore_again`, and
 `write_block`, which is `UNKNOWN` for a block that PMM was to switch on and never saw on. For a failed restore with PMM's block,
 `abandon_allows_writes` says what an abandon without `allow_writes` does, decided by the same function (`writeBlockStays`), and
-`write_block_stays_reason` why the block would stay: `data_may_have_changed`, `block_kept` (by a person, or since an earlier
-restore) or `earlier_restore_may_run`.
+`write_block_stays_reason` why the block would stay: `data_may_have_changed`, `earlier_restore_may_run` or `block_kept` (by a
+person, or since an earlier restore). A lift ends that the block was kept, so a resume or a next restore starts without it.
 
 **Restore again.** A failed restore whose state says that it neither runs nor can start any more does not refuse a new
 `restore.check` or `restore.run`, of the same backup or another. It keeps its locks meanwhile, so such a check takes none. When the

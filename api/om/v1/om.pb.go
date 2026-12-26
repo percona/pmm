@@ -6418,7 +6418,7 @@ type AllowWritesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The operation's id; confirm it with ConfirmOperation.
 	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
-	// Whether the restore may still be writing, as PMM cannot tell that it is over.
+	// Whether the restore, or an earlier abandoned one, may still be writing, as PMM cannot tell that it is over.
 	RestoreMayBeWriting bool `protobuf:"varint,2,opt,name=restore_may_be_writing,json=restoreMayBeWriting,proto3" json:"restore_may_be_writing,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -6771,7 +6771,7 @@ type GetRestoreResponse struct {
 	CanResume bool `protobuf:"varint,25,opt,name=can_resume,json=canResume,proto3" json:"can_resume,omitempty"`
 	// Whether AbandonOperation without allow_writes would lift PMM's write block now.
 	AbandonAllowsWrites bool `protobuf:"varint,26,opt,name=abandon_allows_writes,json=abandonAllowsWrites,proto3" json:"abandon_allows_writes,omitempty"`
-	// Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.
+	// Why such an abandon would keep the block, empty when it would not.
 	WriteBlockStaysReason string `protobuf:"bytes,27,opt,name=write_block_stays_reason,json=writeBlockStaysReason,proto3" json:"write_block_stays_reason,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache

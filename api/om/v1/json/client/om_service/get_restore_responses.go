@@ -498,7 +498,7 @@ type GetRestoreOKBody struct {
 	// Whether AbandonOperation without allow_writes would lift PMM's write block now.
 	AbandonAllowsWrites bool `json:"abandon_allows_writes,omitempty"`
 
-	// Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.
+	// Why such an abandon would keep the block, empty when it would not.
 	WriteBlockStaysReason string `json:"write_block_stays_reason,omitempty"`
 
 	// comparison

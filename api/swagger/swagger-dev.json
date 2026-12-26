@@ -37119,7 +37119,7 @@
                   "x-order": 0
                 },
                 "restore_may_be_writing": {
-                  "description": "Whether the restore may still be writing, as PMM cannot tell that it is over.",
+                  "description": "Whether the restore, or an earlier abandoned one, may still be writing, as PMM cannot tell that it is over.",
                   "type": "boolean",
                   "x-order": 1
                 }
@@ -45683,7 +45683,7 @@
                   "x-order": 25
                 },
                 "write_block_stays_reason": {
-                  "description": "Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.",
+                  "description": "Why such an abandon would keep the block, empty when it would not.",
                   "type": "string",
                   "x-order": 26
                 }

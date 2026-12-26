@@ -438,6 +438,27 @@ func (r *restoreRunTest) abandonAsShown(t *testing.T, reason string) *omv1.Aband
 	return resp
 }
 
+// allowWrites has a person lift the write block and runs the lift to its end.
+func (r *restoreRunTest) allowWrites(t *testing.T) *omv1.AllowWritesResponse {
+	t.Helper()
+	resp, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
+	require.NoError(t, err)
+	r.runner.Tick(t.Context())
+	lift, _, err := getOperation(r.db.Querier, resp.OperationId)
+	require.NoError(t, err)
+	_, err = r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
+		OperationId: lift.ID, Version: lift.Version, ConfirmPhrase: lift.ConfirmPhrase,
+	})
+	require.NoError(t, err)
+	for range 10 {
+		r.runner.Tick(t.Context())
+	}
+	lift, _, err = getOperation(r.db.Querier, lift.ID)
+	require.NoError(t, err)
+	require.Equal(t, models.OmOperationSucceeded, lift.Status)
+	return resp
+}
+
 func (r *restoreRunTest) agentIsOff(t *testing.T) bool {
 	t.Helper()
 	agent, err := models.FindAgentByID(r.db.Querier, r.agentID)
@@ -2125,7 +2146,7 @@ func TestRestoreAgain(t *testing.T) {
 		// stays is why the block of the next one, which is not sent, waits for a person.
 		stays string
 	}{
-		"one that may go on":                              {first: unfenced, state: models.OmRestoreUnfenced, stays: blockStaysKept},
+		"one that may go on":                              {first: unfenced, state: models.OmRestoreUnfenced, stays: blockStaysEarlierRuns},
 		"one that may go on, whose block a person lifted": {first: unfenced, state: models.OmRestoreUnfenced, allow: new(true), stays: blockStaysEarlierRuns},
 		"one that dropped data":                           {first: dropped, state: models.OmRestoreFailed, stays: blockStaysKept},
 		"one that dropped data and is replaced":           {first: dropped, state: models.OmRestoreFailed, replaced: true, stays: blockStaysKept},
@@ -2188,15 +2209,7 @@ func TestRestoreAgain(t *testing.T) {
 			assert.Empty(t, reconcile())
 			assert.True(t, r.blocked(t))
 
-			resp, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
-			require.NoError(t, err)
-			r.runner.Tick(t.Context())
-			lift, _, err := getOperation(r.db.Querier, resp.OperationId)
-			require.NoError(t, err)
-			_, err = r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
-				OperationId: lift.ID, Version: lift.Version, ConfirmPhrase: lift.ConfirmPhrase,
-			})
-			require.NoError(t, err)
+			assert.Equal(t, tc.stays == blockStaysEarlierRuns, r.allowWrites(t).RestoreMayBeWriting)
 			lifted()
 			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
 		})
@@ -2237,6 +2250,78 @@ func TestRestoreAgain(t *testing.T) {
 		read(writeBlockModeOff, time.Now().Add(21*time.Minute))
 		assert.False(t, r.blocked(t))
 		assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+	})
+
+	for name, late := range map[string]bool{"goes": false, "stays for a late switch": true} {
+		t.Run("a block that a person lifted is not kept any more when its record "+name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			if late {
+				r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+					if req.Params.Action == writeBlockOn {
+						return simEnds(hostStepObserveFailed, writeBlockReasonFailed, nil)
+					}
+					return nil
+				}
+			}
+			notSent(r)
+			failed := r.drive(t, models.OmOperationFailed)
+			_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+				OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+			})
+			require.NoError(t, err)
+			delete(r.sim.answer, pbmHostStepWriteBlock)
+			r.another(t)
+			r.drive(t, models.OmOperationFailed)
+			require.True(t, r.progress(t).KeepBlock)
+
+			assert.False(t, r.allowWrites(t).RestoreMayBeWriting)
+			assert.False(t, r.progress(t).KeepBlock)
+			assert.Equal(t, late, r.blocked(t))
+			require.NoError(t, r.resume(t))
+			r.drive(t, models.OmOperationFailed)
+			assert.Equal(t, 2, r.sim.mode)
+			(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).reconcileRestores(t.Context())
+			lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+			require.NoError(t, err)
+			assert.Empty(t, lift, "PMM waits a while after a lift")
+			r.abandonAsShown(t, "")
+		})
+	}
+
+	t.Run("a block that never was seen on is not kept any more once a person lifted it", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Params.Action == writeBlockOn {
+				return simEnds(hostStepObserveFailed, writeBlockReasonFailed, nil)
+			}
+			return nil
+		}
+		failed := r.drive(t, models.OmOperationFailed)
+		_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+		})
+		require.NoError(t, err)
+		require.True(t, r.progress(t).KeepBlock)
+		r.allowWrites(t)
+		assert.True(t, r.blocked(t))
+		assert.False(t, r.progress(t).KeepBlock)
+	})
+
+	t.Run("a restore that succeeds lets a kept block go", func(t *testing.T) {
+		r := newRestoreRun(t)
+		notSent(r)
+		failed := r.drive(t, models.OmOperationFailed)
+		_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+		})
+		require.NoError(t, err)
+		clear(r.sim.answer)
+		r.another(t)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		require.True(t, r.progress(t).KeepBlock)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, r.progress(t).KeepBlock)
+		assert.False(t, r.blocked(t))
 	})
 
 	t.Run("sees on the block that the one before never saw on", func(t *testing.T) {

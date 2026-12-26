@@ -137,7 +137,11 @@ func (s *Service) AllowWrites(ctx context.Context, req *omv1.AllowWritesRequest)
 		if err != nil {
 			return status.Error(codes.Internal, err.Error())
 		}
-		mayBeWriting = !record.Settled()
+		unsettled, err := abandonedUnsettled(tx.Querier, clusterID)
+		if err != nil {
+			return status.Error(codes.Internal, err.Error())
+		}
+		mayBeWriting = !record.Settled() || unsettled != ""
 		operationID, err = openAllowWrites(tx.Querier, clusterID)
 		if err != nil || operationID != "" {
 			return err
@@ -298,19 +302,38 @@ func forgetLiftedBlock(tx *reform.TX, clusterID string) error {
 		return err
 	}
 	if block.OnSince == nil {
+		_, err = letBlockGo(tx, block.OperationID)
+		if err != nil {
+			return err
+		}
 		return settleIntendedBlock(tx, block, time.Now(), false)
 	}
 	return forgetSeenBlock(tx, block, time.Now())
 }
 
+// letBlockGo records that the write block of a restore does not have to stay, as it was lifted, and returns the restore's progress.
+func letBlockGo(tx *reform.TX, operationID string) (*restoreProgress, error) {
+	restore, err := findRestore(tx.Querier, operationID)
+	if err != nil {
+		return nil, err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil || !progress.KeepBlock {
+		return progress, err
+	}
+	progress.KeepBlock = false
+	restore.Progress = encodeJSON(progress)
+	err = tx.Update(restore)
+	if err != nil {
+		return nil, fmt.Errorf("failed to record that the write block of restore %s was lifted: %w", operationID, err)
+	}
+	return progress, nil
+}
+
 // forgetSeenBlock forgets a write block that was on and is off at a time, unless an earlier switch without an answer can still
 // turn it on, for which its record stays as one that PMM has not seen on.
 func forgetSeenBlock(tx *reform.TX, block *models.OmWriteBlock, at time.Time) error {
-	restore, err := findRestore(tx.Querier, block.OperationID)
-	if err != nil {
-		return err
-	}
-	progress, err := restoreProgressOf(restore)
+	progress, err := letBlockGo(tx, block.OperationID)
 	if err != nil {
 		return err
 	}

@@ -420,7 +420,7 @@ type AllowWritesOKBody struct {
 	// The operation's id; confirm it with ConfirmOperation.
 	OperationID string `json:"operation_id,omitempty"`
 
-	// Whether the restore may still be writing, as PMM cannot tell that it is over.
+	// Whether the restore, or an earlier abandoned one, may still be writing, as PMM cannot tell that it is over.
 	RestoreMayBeWriting bool `json:"restore_may_be_writing,omitempty"`
 }
 

@@ -1661,6 +1661,7 @@ func (r *restoreRun) guardOff(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", err
 	}
+	r.p.KeepBlock = false
 	return StepResultOk, nil
 }
 

@@ -1266,7 +1266,7 @@ message AllowWritesRequest {
 message AllowWritesResponse {
   // The operation's id; confirm it with ConfirmOperation.
   string operation_id = 1;
-  // Whether the restore may still be writing, as PMM cannot tell that it is over.
+  // Whether the restore, or an earlier abandoned one, may still be writing, as PMM cannot tell that it is over.
   bool restore_may_be_writing = 2;
 }
 
@@ -1380,7 +1380,7 @@ message GetRestoreResponse {
   bool can_resume = 25;
   // Whether AbandonOperation without allow_writes would lift PMM's write block now.
   bool abandon_allows_writes = 26;
-  // Why it would keep the block: data_may_have_changed, block_kept or earlier_restore_may_run.
+  // Why such an abandon would keep the block, empty when it would not.
   string write_block_stays_reason = 27;
 }
 

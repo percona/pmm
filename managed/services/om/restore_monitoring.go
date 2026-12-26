@@ -358,8 +358,8 @@ func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) (str
 // Reasons for which only a person lifts the write block of a restore.
 const (
 	blockStaysDataChanged = "data_may_have_changed"
-	blockStaysKept        = "block_kept"
 	blockStaysEarlierRuns = "earlier_restore_may_run"
+	blockStaysKept        = "block_kept"
 )
 
 // writeBlockStays returns why only a person may lift the write block of a restore that ended, or empty when PMM may, as the
@@ -372,18 +372,18 @@ func writeBlockStays(q *reform.Querier, restore *models.OmRestore) (string, erro
 	if partly != nil || !restore.Untouched() {
 		return blockStaysDataChanged, nil
 	}
-	progress, err := restoreProgressOf(restore)
+	unsettled, err := abandonedUnsettled(q, restore.ClusterID)
 	if err != nil {
 		return "", err
 	}
-	if progress.KeepBlock {
-		return blockStaysKept, nil
+	if unsettled != "" {
+		return blockStaysEarlierRuns, nil
 	}
-	unsettled, err := abandonedUnsettled(q, restore.ClusterID)
-	if err != nil || unsettled == "" {
+	progress, err := restoreProgressOf(restore)
+	if err != nil || !progress.KeepBlock {
 		return "", err
 	}
-	return blockStaysEarlierRuns, nil
+	return blockStaysKept, nil
 }
 
 // settleAbandonedBlock lifts the write block of a restore that a person gives up, or keeps it until somebody allows writes, and
