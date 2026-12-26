@@ -496,21 +496,9 @@ export function backupRefusal(input: BackupGateInput): string {
   if (open || !summary) {
     return open;
   }
-  switch (summary.configure?.state) {
-    case undefined:
-    case 'applied':
-      break;
-    case 'none':
-      return NO_STORAGE;
-    case 'cannot_apply':
-      return `PMM cannot apply this cluster's backup settings to PBM${
-        summary.configure.detail ? `: ${summary.configure.detail}` : ''
-      }.`;
-    default:
-      if (summary.configure?.reason === PBM_REASON_CONFIG_UNKNOWN) {
-        return 'PMM does not know which backup settings PBM on this cluster has. Apply them again first.';
-      }
-      return "This cluster's backup settings are not applied to PBM yet. Apply them first.";
+  const unapplied = settingsRefusal(summary.configure);
+  if (unapplied) {
+    return unapplied;
   }
   if (summary.state !== 'read' || !summary.read_at || summary.stale) {
     return '';
@@ -526,6 +514,25 @@ export function backupRefusal(input: BackupGateInput): string {
 /** Whether an operation is a restore that failed, which another restore may repair. */
 export const isFailedRestore = (op: OmOperation | undefined): boolean =>
   op?.kind === RESTORE_RUN && op.status === 'failed';
+
+/** Why the cluster's backup settings hold up a backup or a restore, or empty when they are applied. */
+function settingsRefusal(configure: OmPbmSummary['configure']): string {
+  switch (configure?.state) {
+    case undefined:
+    case 'applied':
+      return '';
+    case 'none':
+      return NO_STORAGE;
+    case 'cannot_apply':
+      return `PMM cannot apply this cluster's backup settings to PBM${
+        configure.detail ? `: ${configure.detail}` : ''
+      }.`;
+    default:
+      return configure?.reason === PBM_REASON_CONFIG_UNKNOWN
+        ? 'PMM does not know which backup settings PBM on this cluster has. Apply them again first.'
+        : "This cluster's backup settings are not applied to PBM yet. Apply them first.";
+  }
+}
 
 /** Why a backup cannot be restored now, as the server would refuse it, or empty when it can; backup switched off does not matter. */
 export function restoreRefusal(
@@ -554,11 +561,14 @@ export function restoreRefusal(
     return 'An earlier restore may still be running. Resume or abandon it first.';
   }
   const open = openPbmOperation(input.operations, input.clusterId);
-  if (isFailedRestore(open)) {
+  // The open check of this backup is taken up again, and the server refuses another backup.
+  if (open?.kind === RESTORE_CHECK) {
     return '';
   }
-  // The open check of this backup is taken up again, and the server refuses another backup.
-  return open?.kind === RESTORE_CHECK ? '' : openWorkRefusal(input);
+  return (
+    (isFailedRestore(open) ? '' : openWorkRefusal(input)) ||
+    settingsRefusal(input.summary?.configure)
+  );
 }
 
 /** Why a backup cannot be deleted now, as the server would refuse it, or empty when it can. */

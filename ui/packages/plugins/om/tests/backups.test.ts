@@ -199,6 +199,30 @@ describe('restoreRefusal', () => {
     ['a backup runs', {}, busy('backup.run'), /is backing up this cluster/],
     ['a restore runs', {}, busy('restore.run'), /is restoring this cluster/],
     ['a delete failed', {}, busy('backup.delete', 'failed'), /did not finish/],
+    [
+      'no storage is applied',
+      {},
+      gate({ configure: { state: 'none', operation_id: '' } }),
+      /no backup storage/,
+    ],
+    [
+      'the settings are not applied, also after a failed restore',
+      {},
+      gate(
+        { configure: { state: 'pending_apply', operation_id: '' } },
+        BACKUP_ON,
+        [anOperation({ kind: 'restore.run', status: 'failed' })]
+      ),
+      /not applied to PBM yet/,
+    ],
+    [
+      'the settings give no configuration',
+      {},
+      gate({
+        configure: { state: 'cannot_apply', operation_id: '', detail: 'why' },
+      }),
+      /cannot apply this cluster's backup settings to PBM: why/,
+    ],
   ] as const)('refuses when %s', (_when, backup, input, text) => {
     expect(
       refusal({ ...backup } as Parameters<typeof aBackup>[0], input)
