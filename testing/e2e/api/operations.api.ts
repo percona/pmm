@@ -114,6 +114,17 @@ export default class OperationsApi {
     ) as Record<keyof typeof calls, number>;
   };
 
+  // PMM Extensions takes a bearer token on its own API, not the login session.
+  extensionsHeaders = async () => {
+    const exchange = await this.request.post(apiEndpoints.extensions.sessionExchange);
+
+    expect(exchange.status(), 'PMM Extensions gives the signed-in user a token').toEqual(200);
+
+    const { access_token: token } = (await exchange.json()) as { access_token: string };
+
+    return { Authorization: `Bearer ${token}` };
+  };
+
   // PMM Extensions keeps a removed service until two of its pulls of PMM's inventory miss it, so each try asks for one.
   forgetServices = async (nodeIds: string[], inventoryToken: string) => {
     let hosts = await Promise.all(nodeIds.map(async (nodeId) => await this.getHost(nodeId)));
@@ -297,6 +308,32 @@ export default class OperationsApi {
 
     return { clusters, faultNodes, installTargets };
   };
+
+  // The task history rows of the steps the newest install of the replica set ran.
+  stepHistory = async (replicaSetName: string) => {
+    const [{ run_id: runId }] = await this.installs(replicaSetName);
+    const response = await this.request.get(apiEndpoints.extensions.taskHistory, {
+      headers: await this.extensionsHeaders(),
+      params: { limit: 200, task_names: 'exec-artifact' },
+    });
+
+    expect(response.status(), await response.text()).toEqual(200);
+
+    const { items } = (await response.json()) as {
+      items: { execution_request: { meta?: Record<string, unknown> } }[];
+    };
+
+    return items
+      .map(({ execution_request: { meta } }) => meta ?? {})
+      .filter(({ _snippet_filename: script }) => String(script).startsWith(`${runId}_`));
+  };
+
+  // An install request with no nodes, which PMM Extensions refuses before it starts anything.
+  submitInvalidInstall = async (replicaSetName: string) =>
+    await this.request.post(apiEndpoints.extensions.installRuns, {
+      data: { replica_set_name: [replicaSetName] },
+      headers: await this.extensionsHeaders(),
+    });
 
   triggerScan = async (nodeIds: string[]) => {
     let scanId = '';
