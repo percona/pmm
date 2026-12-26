@@ -368,10 +368,66 @@ describe('pbmActionsOf', () => {
     }
   });
 
+  const LAST = {
+    action: 'restore',
+    label: 'Show last restore',
+    reopen: true,
+    operationId: 'res-2',
+  };
+  const ended = (overrides: Partial<OmOperation> = {}) =>
+    op({
+      id: 'res-2',
+      kind: 'restore.run',
+      status: 'succeeded',
+      started_at: '2026-12-21T10:01:00Z',
+      ...overrides,
+    });
+
+  it('shows the last restore that began, also beside other work', () => {
+    const older = ended({ id: 'res-1' });
+    const cancelled = ended({
+      id: 'res-3',
+      status: 'cancelled',
+      started_at: null,
+    });
+    for (const status of ['succeeded', 'abandoned'] as const) {
+      expect(
+        pbmActionsOf(summary(installed('applied')), [
+          cancelled,
+          ended({ status }),
+          older,
+        ])
+      ).toEqual([BACK_UP, CONFIGURE, UNINSTALL, LAST]);
+    }
+    expect(
+      pbmActionsOf(summary(installed('applied')), [
+        op({ kind: 'backup.run' }),
+        ended(),
+      ])
+    ).toEqual([expect.objectContaining({ label: 'Show backup' }), LAST]);
+    expect(
+      pbmActionsOf(summary(installed('applied')), [
+        op({ kind: 'restore.check' }),
+        ended(),
+      ])
+    ).toEqual([expect.objectContaining({ label: 'Show restore check' }), LAST]);
+  });
+
+  it('does not offer the open restore a second time', () => {
+    const labels = pbmActionsOf(summary(installed('applied')), [
+      ended({ status: 'failed' }),
+      ended({ id: 'res-1' }),
+    ]).map(({ label }) => label);
+    expect(labels).toEqual(['Show restore']);
+  });
+
   it('ignores another cluster operations', () => {
-    expect(pbmActionsOf(summary(), [op({ cluster_id: 'cluster-2' })])).toEqual([
-      INSTALL,
-    ]);
+    expect(
+      pbmActionsOf(summary(), [
+        op({ cluster_id: 'cluster-2' }),
+        ended({ cluster_id: 'cluster-2' }),
+      ])
+    ).toEqual([INSTALL]);
   });
 });
 
@@ -390,6 +446,28 @@ describe('PbmActions', () => {
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Install PBM' }));
     expect(screen.getByText('install dialog')).toBeInTheDocument();
+  });
+
+  it('shows the last restore while other work holds the cluster', () => {
+    operations.current = [
+      op({ kind: 'release' }),
+      op({
+        id: 'res-1',
+        kind: 'restore.run',
+        status: 'succeeded',
+        started_at: '2026-12-21T10:01:00Z',
+      }),
+    ];
+    open(installed('applied'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Backup actions for rs-prod' })
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Uninstall PBM' })
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('menuitem', { name: 'Show last restore' })
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('shows a running install in its dialog', () => {

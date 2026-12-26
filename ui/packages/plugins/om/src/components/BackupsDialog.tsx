@@ -45,6 +45,7 @@ import { EmptyState } from './EmptyState';
 import { MarkRepairedDialog } from './MarkRepairedDialog';
 import { OmError } from './OmError';
 import {
+  LAST_RESTORE,
   PbmActionDialog,
   pbmActionsOf,
   type OfferedAction,
@@ -486,6 +487,7 @@ export const BackupsDialog = ({
   const openItems = summary
     ? pbmActionsOf(summary, operations.data ?? []).filter((item) => item.reopen)
     : [];
+  const lastRestore = openItems.find(({ label }) => label === LAST_RESTORE);
   // The restore behind the work that is open has a line of its own.
   const openWork = [open, openRestore === open ? undefined : openRestore]
     .filter((op) => op !== undefined)
@@ -619,6 +621,13 @@ export const BackupsDialog = ({
           >
             {refusal}
           </Typography>
+        )}
+        {canMutate && lastRestore && (
+          <Button
+            onClick={() => setActing({ action: 'open', item: lastRestore })}
+          >
+            {lastRestore.label}
+          </Button>
         )}
         <Button onClick={onClose}>Close</Button>
         {canMutate && (

@@ -37,6 +37,7 @@ import {
   RESTORE_CHECK,
   RESTORE_RUN,
   backupRefusal,
+  lastRestoreOf,
   openPbmOperation,
   openRestoreOf,
   wayOutOf,
@@ -70,8 +71,11 @@ export interface OfferedAction {
   operationId?: string;
 }
 
-/** The backup-agent actions a cluster offers: show the open one, to resume once it failed unless its reason rules that out, else back up and install where PMM's install did or did not succeed, configure where its settings can be applied, and uninstall what PMM put there. */
-export const pbmActionsOf = (
+/** What shows the last restore of a cluster after its end. */
+export const LAST_RESTORE = 'Show last restore';
+
+/** The backup-agent actions a cluster offers now: show the open one, to resume once it failed unless its reason rules that out, else back up and install where PMM's install did or did not succeed, configure where its settings can be applied, and uninstall what PMM put there. */
+const currentActionsOf = (
   summary: OmPbmSummary,
   operations: OmOperation[]
 ): OfferedAction[] => {
@@ -168,6 +172,26 @@ export const pbmActionsOf = (
     });
   }
   return offered;
+};
+
+/** What a cluster offers now, and its last restore unless that is still open. */
+export const pbmActionsOf = (
+  summary: OmPbmSummary,
+  operations: OmOperation[]
+): OfferedAction[] => {
+  const offered = currentActionsOf(summary, operations);
+  const last = lastRestoreOf(operations, summary.cluster_id);
+  return !last || offered.some(({ operationId }) => operationId === last.id)
+    ? offered
+    : [
+        ...offered,
+        {
+          action: 'restore',
+          label: LAST_RESTORE,
+          reopen: true,
+          operationId: last.id,
+        },
+      ];
 };
 
 /** The dialog an offered action opens. */
@@ -353,7 +377,7 @@ export const PbmActions = ({
           };
           return item.action === 'backup' && !item.reopen ? (
             <BackUpNowItem
-              key={item.action}
+              key={item.label}
               summary={summary}
               busy={busy}
               label={item.label}
@@ -361,9 +385,9 @@ export const PbmActions = ({
             />
           ) : (
             <ActionItem
-              key={item.action}
+              key={item.label}
               label={item.label}
-              refusal={busy ? BUSY_TITLE : ''}
+              refusal={busy && !item.reopen ? BUSY_TITLE : ''}
               onClick={onClick}
             />
           );

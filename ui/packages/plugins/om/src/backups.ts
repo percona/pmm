@@ -102,6 +102,16 @@ export const openRestoreOf = (
     clusterId
   );
 
+/** The newest restore that began on a cluster, open or ended; the list has the newest first. */
+export const lastRestoreOf = (
+  operations: OmOperation[],
+  clusterId: string
+): OmOperation | undefined =>
+  operations.find(
+    (op) =>
+      op.cluster_id === clusterId && op.kind === RESTORE_RUN && !!op.started_at
+  );
+
 export const BACKUP_STATUS_LABEL: Record<OmBackupStatus, string> = {
   BACKUP_STATUS_UNSPECIFIED: 'Unknown',
   BACKUP_STATUS_RUNNING: 'Running',

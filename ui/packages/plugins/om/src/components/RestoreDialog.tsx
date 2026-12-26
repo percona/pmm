@@ -115,6 +115,7 @@ const TryAgain = ({ onClick }: { onClick: () => void }) => (
 const RestoreShell = ({
   clusterName,
   from,
+  endedAt = '',
   onClose,
   actions,
   children,
@@ -122,6 +123,8 @@ const RestoreShell = ({
   clusterName: string | null;
   /** The backup it is from, where it is known. */
   from: string;
+  /** When it ended, once it has. */
+  endedAt?: string;
   onClose: () => void;
   actions: ReactNode;
   children: ReactNode;
@@ -132,6 +135,9 @@ const RestoreShell = ({
       <Stack sx={{ gap: 2 }}>
         {from && (
           <Typography variant="body2">From the backup of {from}</Typography>
+        )}
+        {endedAt && (
+          <Typography variant="body2">The restore ended {endedAt}</Typography>
         )}
         {children}
       </Stack>
@@ -609,6 +615,11 @@ const RestoreOperationDialog = ({
     <RestoreShell
       clusterName={clusterName}
       from={restore ? fromText(exactTime(from?.restore_to), name) : ''}
+      endedAt={
+        status === 'succeeded' || status === 'abandoned'
+          ? exactTime(operation?.finished_at)
+          : ''
+      }
       onClose={onClose}
       actions={
         canMutate && (

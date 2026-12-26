@@ -199,6 +199,36 @@ describe('BackupsDialog', () => {
     expect(server.reads.join()).not.toContain('/restores');
   });
 
+  it('shows an admin the last restore after its end', async () => {
+    server.summaries = [aSummary()];
+    server.operations = [
+      anOperation({
+        id: 'res-1',
+        kind: 'restore.run',
+        status: 'succeeded',
+        started_at: '2026-12-24T09:05:00Z',
+        finished_at: '2026-12-24T09:15:00Z',
+      }),
+    ];
+    server.answers['/restores/res-1'] = aRestore({
+      state: 'RESTORE_STATE_DONE',
+    });
+    const { unmount } = open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show last restore' })
+    );
+    expect(await screen.findByTestId('om-restore-done')).toBeVisible();
+    expect(screen.getByText(/The restore ended .*2026/)).toBeVisible();
+    unmount();
+
+    asReadOnlyReader();
+    open();
+    await screen.findByText('No backups yet');
+    expect(
+      screen.queryByRole('button', { name: 'Show last restore' })
+    ).toBeNull();
+  });
+
   it('does not read a restore against its own dialog', async () => {
     server.operations = [
       anOperation({
