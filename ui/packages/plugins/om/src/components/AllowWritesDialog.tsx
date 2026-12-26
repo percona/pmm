@@ -61,7 +61,12 @@ export const AllowWritesDialog = ({
 }) => {
   const operations = useOmOperations();
   const trigger = useAllowWrites();
-  const [asked, setAsked] = useState<{ id: string; own: boolean } | null>(null);
+  const [asked, setAsked] = useState<{
+    id: string;
+    own: boolean;
+    /** Whether the open operations were read before, which tell whose lift it is. */
+    known: boolean;
+  } | null>(null);
   const read = useOmOperation(asked?.id ?? null, { pollAwaiting: true });
   const operation = read.data?.operation;
   useRefreshPbmAfterOperation(operation, RESTORE_KEYS);
@@ -85,6 +90,7 @@ export const AllowWritesDialog = ({
       onSuccess: ({ operation_id: id }) =>
         setAsked({
           id,
+          known: known.isSuccess,
           own: known.isSuccess && !known.data.some((op) => op.id === id),
         }),
     });
@@ -194,8 +200,10 @@ export const AllowWritesDialog = ({
             <>
               {other && (
                 <Alert severity="info">
-                  Somebody already asked for this. Closing this leaves it
-                  waiting for a confirmation.
+                  {asked.known
+                    ? 'Somebody already asked for this.'
+                    : 'PMM does not know who asked for this.'}{' '}
+                  Closing this leaves it waiting for a confirmation.
                 </Alert>
               )}
               <Typography variant="body2">

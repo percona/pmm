@@ -179,6 +179,19 @@ describe('AllowWritesDialog', () => {
     expect(server.writes).toEqual([TRIGGER]);
   });
 
+  it('does not guess who asked when it cannot read the open operations', async () => {
+    server.failing['/operations'] = 'no answer';
+    const onClose = open();
+    expect(
+      await screen.findByText(/does not know who asked/)
+    ).toHaveTextContent('Closing this leaves it waiting for a confirmation.');
+    expect(screen.queryByText(/Somebody already asked/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel it' })).toBeEnabled();
+    press('Close');
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(server.writes).toEqual([TRIGGER]);
+  });
+
   it('cancels a lift that somebody else asked for on request', async () => {
     server.operations = [lift()];
     const onClose = open();
