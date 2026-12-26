@@ -180,3 +180,16 @@ func OmProjectIsLive(q *reform.Querier, id string) (bool, error) {
 	}
 	return project.RemovedAt == nil, nil
 }
+
+// ShareLiveOmProject reports whether a project is live, keeping it from being deleted until the transaction ends.
+func ShareLiveOmProject(q *reform.Querier, id string) (bool, error) {
+	var one int
+	err := q.QueryRow("SELECT 1 FROM om_projects WHERE id = $1 AND removed_at IS NULL FOR SHARE", id).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("failed to lock project %s: %w", id, err)
+	}
+	return true, nil
+}

@@ -337,7 +337,11 @@ func UpdateOmSettings(
 	}
 
 	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		err := writeSettingValues(tx.Querier, reg, target, who, keys, values)
+		err := lockSettingWrite(tx.Querier, target)
+		if err != nil {
+			return err
+		}
+		err = writeSettingValues(tx.Querier, reg, target, who, keys, values)
 		if err != nil {
 			return err
 		}
@@ -662,8 +666,30 @@ func dropSetting(q *reform.Querier, target OmSettingTarget, key string, secret b
 // omSettingScopeLockClass is the advisory lock class of settings scopes.
 const omSettingScopeLockClass = 0x4f4d5354
 
-// LockOmSettingScope takes a transaction-scoped advisory lock on one settings scope, which serializes the backup
-// storage changes at that scope.
+// lockSettingWrite locks a scope for a settings write in the order every other writer uses: the project or cluster
+// first, then the scope.
+func lockSettingWrite(q *reform.Querier, target OmSettingTarget) error {
+	switch target.scope {
+	case OmSettingProject:
+		live, err := ShareLiveOmProject(q, *target.projectID)
+		if err != nil {
+			return err
+		}
+		if !live {
+			return NewInvalidArgumentError("project '%s' is not a live project", *target.projectID)
+		}
+	case OmSettingCluster:
+		_, err := q.Exec("SELECT 1 FROM om_clusters WHERE id = $1 FOR KEY SHARE", *target.clusterID)
+		if err != nil {
+			return fmt.Errorf("failed to lock cluster %s: %w", *target.clusterID, err)
+		}
+	case OmSettingGlobal:
+	}
+	return LockOmSettingScope(q, target)
+}
+
+// LockOmSettingScope takes a transaction-scoped advisory lock on one settings scope, which serializes the changes at
+// that scope.
 func LockOmSettingScope(q *reform.Querier, target OmSettingTarget) error {
 	var key string
 	switch target.scope {
@@ -697,7 +723,10 @@ func DeleteOmSettingOverride(
 	}
 	removed := false
 	err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
+		err := lockSettingWrite(tx.Querier, target)
+		if err != nil {
+			return err
+		}
 		removed, err = removeSettingOverride(tx.Querier, reg, target, key)
 		if err != nil || !removed {
 			return err
