@@ -885,7 +885,7 @@ func TestFailRunningOperationFencedByEpoch(t *testing.T) {
 	acquireLease(t, db.Querier, "driver-b")
 
 	err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-		return failRunningOperation(tx, opID, clusterID, "test_reason", stale)
+		return failRunningOperation(tx, &models.OmOperation{ID: opID, ClusterID: &clusterID}, OperationKind{}, "test_reason", stale)
 	})
 	require.NoError(t, err)
 	var st string
@@ -894,7 +894,7 @@ func TestFailRunningOperationFencedByEpoch(t *testing.T) {
 
 	current := acquireLease(t, db.Querier, "driver-b")
 	err = db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-		return failRunningOperation(tx, opID, clusterID, "test_reason", current)
+		return failRunningOperation(tx, &models.OmOperation{ID: opID, ClusterID: &clusterID}, OperationKind{}, "test_reason", current)
 	})
 	require.NoError(t, err)
 	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&st))

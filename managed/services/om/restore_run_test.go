@@ -837,6 +837,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 			block, err := findWriteBlock(r.db.Querier, r.clusterID)
 			require.NoError(t, err)
 			assert.Equal(t, tc.fails == writeBlockOn, block != nil)
+			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked), "PMM did not see it on")
 
 			scheduler := &ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name()), stateUpdater: r.updater}
 			scheduler.reconcileRestores(t.Context())
@@ -1830,6 +1831,47 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		require.NoError(t, r.resume(t))
 		r.drive(t, models.OmOperationSucceeded)
 		assert.False(t, r.blocked(t))
+	})
+
+	for name, fail := range map[string]func(t *testing.T, r *restoreRunTest){
+		"a step": func(_ *testing.T, r *restoreRunTest) {
+			r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+		},
+		"its deadline": func(t *testing.T, r *restoreRunTest) {
+			t.Helper()
+			r.driveTo(t, restoreObserveStep, phaseWatch)
+			_, err := r.db.Exec("UPDATE om_operations SET deadline_at = now() - interval '1 minute' WHERE id = $1", r.op.ID)
+			require.NoError(t, err)
+		},
+	} {
+		t.Run("one that "+name+" ends shows at once that its block is on, without a scan", func(t *testing.T) {
+			r := newRestoreRun(t)
+			fail(t, r)
+			r.drive(t, models.OmOperationFailed)
+			block, err := findWriteBlock(r.db.Querier, r.clusterID)
+			require.NoError(t, err)
+			since, err := clusterAttentionSince(r.db.Querier, r.clusterID, AttentionWritesBlocked)
+			require.NoError(t, err)
+			require.NotNil(t, since)
+			assert.Equal(t, block.OnSince.UTC(), since.AsTime())
+		})
+	}
+
+	t.Run("one that runs, or runs again, does not show its block", func(t *testing.T) {
+		r := newRestoreRun(t)
+		shown := func() bool { return attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked) }
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		assert.True(t, r.blocked(t))
+		assert.False(t, shown())
+		_, err := r.db.Exec("UPDATE om_operations SET deadline_at = now() - interval '1 minute' WHERE id = $1", r.op.ID)
+		require.NoError(t, err)
+		r.drive(t, models.OmOperationFailed)
+		assert.True(t, shown())
+		require.NoError(t, r.resume(t))
+		assert.True(t, r.blocked(t))
+		assert.False(t, shown())
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, shown())
 	})
 
 	t.Run("another restore that can still run fails it", func(t *testing.T) {

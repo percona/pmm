@@ -236,7 +236,8 @@ func (r *Runner) failOneExpired(ctx context.Context, op *models.OmOperation, epo
 	case models.OmOperationRunning:
 		return r.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 			if op.ClusterID != nil {
-				return failRunningOperation(tx, op.ID, *op.ClusterID, reasonOperationTimedOut, epoch)
+				kind, _ := r.registry.Kind(op.Kind)
+				return failRunningOperation(tx, op, kind, reasonOperationTimedOut, epoch)
 			}
 			_, err := tx.Exec(
 				"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1 "+

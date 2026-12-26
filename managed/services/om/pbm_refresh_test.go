@@ -613,7 +613,7 @@ func TestPbmRefreshResumeAfterTimeout(t *testing.T) {
 	storeResult(t, db, key, mustJSON(t, pbmStepRef{RunID: "scan-1", ScanStartedAt: &firstStart, RequestedAt: &firstStart}))
 
 	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-		return failRunningOperation(tx, run.op.ID, run.clusterID, reasonOperationTimedOut, epoch)
+		return failRunningOperation(tx, run.op, kind, reasonOperationTimedOut, epoch)
 	}))
 	op, _, err := getOperation(db.Querier, run.op.ID)
 	require.NoError(t, err)

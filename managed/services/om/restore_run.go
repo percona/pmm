@@ -85,6 +85,7 @@ func RestoreRunKind() OperationKind {
 		OnEnterRunning: restoreRunOnEnterRunning,
 		BeforeResolve:  restoreRunBeforeResolve,
 		OnSucceeded:    restoreRunOnSucceeded,
+		OnFailed:       restoreRunOnFailed,
 	}
 }
 
@@ -134,6 +135,10 @@ func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action Resol
 		return err
 	}
 	err = refuseEndedRestore(tx.Querier, op)
+	if err != nil {
+		return err
+	}
+	err = clearOnCluster(tx.Querier, pbmParamsOf(op).ClusterID, AttentionWritesBlocked)
 	if err != nil {
 		return err
 	}
@@ -196,6 +201,15 @@ func (s *Service) canResume(ctx context.Context, op *models.OmOperation) (bool, 
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// restoreRunOnFailed raises writes_blocked at once for a write block that PMM saw on.
+func restoreRunOnFailed(tx *reform.TX, op *models.OmOperation) error {
+	block, err := findWriteBlock(tx.Querier, pbmParamsOf(op).ClusterID)
+	if err != nil || block == nil || block.OnSince == nil {
+		return err
+	}
+	return raiseOnCluster(tx.Querier, block.ClusterID, AttentionWritesBlocked, *block.OnSince)
 }
 
 // restoreRunOnSucceeded settles that the cluster was only partly restored and drops what the restore read.

@@ -107,8 +107,10 @@ type OperationKind struct {
 	OnEnterRunning OperationHook
 	ReopenOnResume ReopenHook
 	// BeforeResolve runs before a person's resume, abandon or cancel moves the operation, and may refuse it.
-	BeforeResolve  ResolveHook
-	OnSucceeded    OperationHook
+	BeforeResolve ResolveHook
+	OnSucceeded   OperationHook
+	// OnFailed runs when a running operation fails, which a resume can still take back.
+	OnFailed       OperationHook
 	OnTerminal     OperationHook
 	AfterSucceeded OperationAftermath
 }

@@ -48,6 +48,7 @@ reg.Register(om.OperationKind{
     OnEnterRunning:          installOnEnterRunning,   // in-transaction entry hook
     ReopenOnResume:          nil,                     // func(q, op) ([]StepKey, error): succeeded steps a resume runs again
     OnSucceeded:             installOnSucceeded,      // in-transaction success hook
+    OnFailed:                nil,                     // in-transaction hook when a running op fails
     OnTerminal:              installOnTerminal,       // in-transaction non-success-terminal hook
 })
 ```
@@ -230,6 +231,8 @@ transactions):
   row here, and refuses a resume of a restore that never started, that ended or whose write block is being lifted. Of the abandons, only one that
   would keep the block is refused while a lift is open, by `OnTerminal`.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
+- **`OnFailed`** runs in the transaction that moves a running operation to `failed`, by a step or by its deadline. A
+  resume can still take that back.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
   administrator-secret expiry cancel), `rolled_back` and `abandoned` (a `failed` operation
   keeps everything until it is resumed or abandoned) - so a kind can compensate:
@@ -785,7 +788,8 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   user, or as PMM's automation user when that one cannot. It takes its plan from the operation the row names.
   It is refused while anything but a failed `restore.run` works on the cluster, and one is open at a time. One that a person
   starts confirms, and is cancelled after an hour without a confirmation. A failed one ends by itself.
-- **`writes_blocked`** is raised while the row is there, no restore runs and a scan reads the block as on. A scan
+- **`writes_blocked`** is raised when a restore fails with a block that PMM saw on (`on_since`), and by a scan that reads the
+  block as on while no restore runs. A restore that starts or is resumed clears it. A scan
   that began after PMM last changed the block and reads it as off removes the row, as a person can lift it with
   `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. Of a block that PMM meant to switch on and never saw on
   (`on_since` unset), only a scan or a lift from 20 minutes after the last step of its restore ended removes the

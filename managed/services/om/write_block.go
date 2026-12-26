@@ -407,7 +407,7 @@ func (e *pbmStepExecutor) writeBlock(
 }
 
 // reconcileWriteBlocks compares PMM's write blocks with the mode the latest scan read: it forgets one a person lifted, and
-// raises writes_blocked for one that is on while no restore runs.
+// raises writes_blocked for one that is on while no restore runs, which the end of a restore raised already if PMM saw it on.
 func (s *ScanScheduler) reconcileWriteBlocks(ctx context.Context) {
 	if s.reader == nil {
 		return
