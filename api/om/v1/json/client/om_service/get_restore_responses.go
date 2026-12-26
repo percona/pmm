@@ -488,11 +488,7 @@ type GetRestoreOKBody struct {
 	// The check the restore was started from; a later check of the backup replaces its report.
 	CheckOperationID string `json:"check_operation_id,omitempty"`
 
-	// WriteBlockState is whether PMM blocks the writes of applications on a cluster, as far as PMM can tell.
-	//
-	//  - WRITE_BLOCK_STATE_ON: PMM switched the block on and has not seen it off.
-	//  - WRITE_BLOCK_STATE_OFF: PMM has no block there; one that somebody else switched on does not count.
-	//  - WRITE_BLOCK_STATE_UNKNOWN: PMM was to switch the block on and has not seen whether it is.
+	// WriteBlockState is whether PMM's own write block is on, off, or was to go on without PMM having seen it on yet.
 	// Enum: ["WRITE_BLOCK_STATE_UNSPECIFIED","WRITE_BLOCK_STATE_ON","WRITE_BLOCK_STATE_OFF","WRITE_BLOCK_STATE_UNKNOWN"]
 	WriteBlock *string `json:"write_block,omitempty"`
 

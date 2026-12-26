@@ -521,10 +521,12 @@ type restoreProgress struct {
 	LeftOut []string `json:"left_out,omitempty"`
 	// Inherited says that LoggedIn also names those who could before an earlier restore, which may have taken their login.
 	Inherited bool `json:"inherited,omitempty"`
-	// KeepBlock says that the restore was abandoned with its write block left on, which only a person lifts then.
-	KeepBlock bool              `json:"keep_block,omitempty"`
-	Clients   []inventoryClient `json:"clients,omitempty"`
-	Warnings  []restoreFinding  `json:"warnings,omitempty"`
+	// KeepBlock says that only a person lifts the write block, as this restore or one before it ended with the block kept.
+	KeepBlock bool `json:"keep_block,omitempty"`
+	// LateSwitchUntil is until when a switch of the write block that got no answer can still turn it on.
+	LateSwitchUntil *time.Time        `json:"late_switch_until,omitempty"`
+	Clients         []inventoryClient `json:"clients,omitempty"`
+	Warnings        []restoreFinding  `json:"warnings,omitempty"`
 }
 
 // restoreProgressOf decodes what a restore's steps kept.

@@ -2063,6 +2063,164 @@ func TestRestoreAgain(t *testing.T) {
 		assert.False(t, warned())
 	})
 
+	unfenced := func(r *restoreRunTest) {
+		r.sim.script = []restoreRecord{{Status: "running"}, {Status: "running", HeartbeatAt: new(int64(1))}}
+		r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
+	}
+	dropped := func(r *restoreRunTest) { r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}} }
+	notSent := func(r *restoreRunTest) { r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy) }
+	for name, tc := range map[string]struct {
+		first func(r *restoreRunTest)
+		state models.OmRestoreState
+		// replaced says that the next restore closes the failed one, which nobody abandoned.
+		replaced bool
+		allow    *bool
+		// stays says that the block of the next one, which is not sent, waits for a person.
+		stays bool
+	}{
+		"one that may go on":                              {first: unfenced, state: models.OmRestoreUnfenced, stays: true},
+		"one that may go on, whose block a person lifted": {first: unfenced, state: models.OmRestoreUnfenced, allow: new(true), stays: true},
+		"one that dropped data":                           {first: dropped, state: models.OmRestoreFailed, stays: true},
+		"one that dropped data and is replaced":           {first: dropped, state: models.OmRestoreFailed, replaced: true, stays: true},
+		"one that was not sent, told to keep":             {first: notSent, state: models.OmRestorePlanned, allow: new(false), stays: true},
+		"one that was not sent and is replaced":           {first: notSent, state: models.OmRestorePlanned, replaced: true},
+	} {
+		t.Run("a restore that is not sent has the block of "+name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			facts := &fakeFactReader{facts: map[string]map[string]any{}}
+			scheduler := (&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).WithReader(facts)
+			reconcile := func() string {
+				facts.facts[r.clusterID] = map[string]any{
+					factPbmClusterWriteBlockMode: float64(r.sim.mode), factPbmClusterAttemptedAt: time.Now().UTC().Format(time.RFC3339Nano),
+				}
+				scheduler.reconcileWriteBlocks(t.Context())
+				scheduler.reconcileRestores(t.Context())
+				lift, err := openAllowWrites(r.db.Querier, r.clusterID)
+				require.NoError(t, err)
+				return lift
+			}
+			abandon := func(allow *bool) *omv1.AbandonOperationResponse {
+				resp, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+					OperationId: r.op.ID, Version: r.operation(t).Version, ConfirmPhrase: r.phrase(t), AllowWrites: allow,
+				})
+				require.NoError(t, err)
+				return resp
+			}
+			lifted := func() {
+				for range 10 {
+					r.runner.Tick(t.Context())
+				}
+				require.False(t, r.blocked(t))
+				require.Equal(t, writeBlockModeOff, r.sim.mode)
+			}
+			tc.first(r)
+			r.drive(t, models.OmOperationFailed)
+			require.Equal(t, tc.state, r.restore(t).State)
+			if !tc.replaced {
+				kept := abandon(tc.allow).WriteBlockKept
+				assert.Equal(t, tc.allow == nil || !*tc.allow, kept)
+				if !kept {
+					lifted()
+				}
+			}
+			clear(r.sim.answer)
+			notSent(r)
+			r.sim.state.Commands, r.sim.state.Records, r.sim.name = []restoreCommand{}, []restoreRecord{}, ""
+			r.another(t)
+			assert.Equal(t, "pbm_busy", r.drive(t, models.OmOperationFailed).GetFailureReason())
+			// The cluster is marked as repaired.
+			require.NoError(t, clearOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete))
+			if !tc.stays {
+				assert.NotEmpty(t, reconcile())
+				return
+			}
+			assert.Empty(t, reconcile())
+			assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+			assert.True(t, abandon(nil).WriteBlockKept)
+			assert.Empty(t, reconcile())
+			assert.True(t, r.blocked(t))
+
+			resp, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
+			require.NoError(t, err)
+			r.runner.Tick(t.Context())
+			lift, _, err := getOperation(r.db.Querier, resp.OperationId)
+			require.NoError(t, err)
+			_, err = r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
+				OperationId: lift.ID, Version: lift.Version, ConfirmPhrase: lift.ConfirmPhrase,
+			})
+			require.NoError(t, err)
+			lifted()
+			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+		})
+	}
+
+	t.Run("keeps the record of its block while the switch of the one before can still arrive", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Params.Action == writeBlockOn {
+				return simEnds(hostStepObserveFailed, writeBlockReasonFailed, nil)
+			}
+			return nil
+		}
+		r.drive(t, models.OmOperationFailed)
+		clear(r.sim.answer)
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, writeBlockModeOff, r.sim.mode)
+		block, err := findWriteBlock(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		require.NotNil(t, block)
+		assert.Equal(t, r.op.ID, block.OperationID)
+		assert.Nil(t, block.OnSince)
+
+		facts := &fakeFactReader{facts: map[string]map[string]any{}}
+		scheduler := (&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).WithReader(facts)
+		read := func(mode int, at time.Time) {
+			facts.facts[r.clusterID] = map[string]any{
+				factPbmClusterWriteBlockMode: float64(mode), factPbmClusterAttemptedAt: at.UTC().Format(time.RFC3339Nano),
+			}
+			scheduler.reconcileWriteBlocks(t.Context())
+		}
+		read(writeBlockModeOff, time.Now().Add(19*time.Minute))
+		assert.True(t, r.blocked(t))
+		assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+		read(2, time.Now().Add(19*time.Minute))
+		assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked), "the switch arrived late")
+		read(writeBlockModeOff, time.Now().Add(21*time.Minute))
+		assert.False(t, r.blocked(t))
+		assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+	})
+
+	t.Run("sees on the block that the one before never saw on", func(t *testing.T) {
+		r, _ := failedOnce(t)
+		_, err := r.db.Exec("UPDATE om_write_blocks SET on_since = NULL")
+		require.NoError(t, err)
+		r.another(t)
+		r.driveTo(t, restoreStartStep, phaseRead)
+		block, err := findWriteBlock(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		require.NotNil(t, block.OnSince)
+		assert.WithinDuration(t, time.Now(), *block.OnSince, time.Minute)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, r.blocked(t))
+	})
+
+	t.Run("a block whose stay cannot be stored is an error", func(t *testing.T) {
+		r, first := failedOnce(t)
+		_, err := r.db.Exec("ALTER TABLE om_restores ADD CONSTRAINT test_no_keep CHECK (progress->'keep_block' IS NULL)")
+		require.NoError(t, err)
+		refusal := `pq: new row for relation "om_restores" violates check constraint "test_no_keep" (23514)`
+		err = r.db.InTransaction(func(tx *reform.TX) error {
+			_, _, err := settleAbandonedBlock(tx, r.op, nil)
+			return err
+		})
+		require.EqualError(t, err, "failed to record that the write block of restore "+first+" stays: "+refusal)
+		r.another(t)
+		err = r.db.InTransaction(func(tx *reform.TX) error { return takeOverWriteBlock(tx, r.clusterID, r.op.ID, []string{first}) })
+		require.EqualError(t, err, "failed to take over whether the write block of restore "+first+" stays: "+refusal)
+	})
+
 	t.Run("other work that holds the cluster refuses it although a restore failed", func(t *testing.T) {
 		r, first := failedOnce(t)
 		backup, err := models.FindOmBackupByID(r.db.Querier, pbmParamsOf(r.op).Check.BackupID)

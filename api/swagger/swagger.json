@@ -44688,7 +44688,7 @@
                   "x-order": 22
                 },
                 "write_block": {
-                  "description": "WriteBlockState is whether PMM blocks the writes of applications on a cluster, as far as PMM can tell.\n\n - WRITE_BLOCK_STATE_ON: PMM switched the block on and has not seen it off.\n - WRITE_BLOCK_STATE_OFF: PMM has no block there; one that somebody else switched on does not count.\n - WRITE_BLOCK_STATE_UNKNOWN: PMM was to switch the block on and has not seen whether it is.",
+                  "description": "WriteBlockState is whether PMM's own write block is on, off, or was to go on without PMM having seen it on yet.",
                   "type": "string",
                   "default": "WRITE_BLOCK_STATE_UNSPECIFIED",
                   "enum": [

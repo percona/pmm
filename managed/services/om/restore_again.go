@@ -142,11 +142,49 @@ func restoreRunBeforeLocks(tx *reform.TX, op *models.OmOperation) error {
 			return err
 		}
 	}
-	_, err = tx.Exec("UPDATE om_write_blocks SET operation_id = $1 WHERE cluster_id = $2", op.ID, clusterID)
+	err = takeOverWriteBlock(tx, clusterID, op.ID, replaced)
+	if err != nil {
+		return err
+	}
+	return takeOverMonitoring(tx, clusterID, op.ID)
+}
+
+// takeOverWriteBlock makes PMM's write block of a cluster the new restore's, which also stays until a person lifts it when that
+// holds for the restore it was for, or when that one is replaced and can have changed data.
+func takeOverWriteBlock(tx *reform.TX, clusterID, operationID string, replaced []string) error {
+	block, err := findWriteBlock(tx.Querier, clusterID)
+	if err != nil || block == nil {
+		return err
+	}
+	earlier, err := findRestore(tx.Querier, block.OperationID)
+	if err != nil {
+		return err
+	}
+	before, err := restoreProgressOf(earlier)
+	if err != nil {
+		return err
+	}
+	restore, err := findRestore(tx.Querier, operationID)
+	if err != nil {
+		return err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return err
+	}
+	progress.KeepBlock = before.KeepBlock || (slices.Contains(replaced, earlier.OperationID) && !earlier.Untouched())
+	progress.LateSwitchUntil = before.LateSwitchUntil
+	restore.Progress = encodeJSON(progress)
+	err = tx.Update(restore)
+	if err != nil {
+		return fmt.Errorf("failed to take over whether the write block of restore %s stays: %w", earlier.OperationID, err)
+	}
+	block.OperationID = operationID
+	err = tx.Update(block)
 	if err != nil {
 		return fmt.Errorf("failed to take over the write block of cluster %s: %w", clusterID, err)
 	}
-	return takeOverMonitoring(tx, clusterID, op.ID)
+	return nil
 }
 
 // takeOverLogins passes on who could log in before the restore that left the cluster half done, as that one can have taken the

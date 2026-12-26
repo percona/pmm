@@ -227,8 +227,8 @@ transactions):
   holds no cancel back.
 - **`BeforeResolve`** runs at the start of the transaction of a person's resume, abandon or cancel, before the
   operation moves. A gRPC `status` error refuses the action and is its answer. `restore.run` locks the cluster's
-  row here, refuses a resume of a restore that ended, and both a resume and an abandon while its write block is
-  being lifted.
+  row here, and refuses a resume of a restore that ended or whose write block is being lifted. Of the abandons, only one that
+  would keep the block is refused while a lift is open, by `OnTerminal`.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
   administrator-secret expiry cancel), `rolled_back` and `abandoned` (a `failed` operation
@@ -731,10 +731,10 @@ Otherwise the restore ends with `restore_waiting`.
 first step, watches one that may still run, and repeats only what comes after one that is done; one that is `failed`, `lost` or
 `not_started` cannot be resumed. It cannot be cancelled once it began. `AbandonOperation` ends it. With `allow_writes` true it
 opens a `cluster.allow_writes` that nobody has to confirm; with false the block stays until somebody allows writes. Unset, it lifts
-the block only when the cluster's data surely did not change: the restore ended without dropping any, or never started, and no
-earlier one left the cluster partly restored. The answer says which: `allow_writes_operation_id` or `write_block_kept`. The scan
-scheduler turns monitoring on again however the restore ended, and opens the same lift for a restore that was not started, unless
-it was abandoned with the block kept.
+the block only when the cluster's data surely did not change: the restore ended without dropping any, or never started, no
+earlier one left the cluster partly restored, no abandoned one may still write, and the block was not kept before. The answer
+says which: `allow_writes_operation_id` or `write_block_kept`. The scan scheduler turns monitoring on again however the restore
+ended, and opens the same lift for a restore that was not started, under the same conditions.
 
 `GetRestore` says what is left to do: `can_resume`, by the rules that `ResumeOperation` refuses with, `can_restore_again`, and
 `write_block`, which is `UNKNOWN` for a block that PMM was to switch on and never saw on.
@@ -743,8 +743,10 @@ it was abandoned with the block kept.
 `restore.check` or `restore.run`, of the same backup or another. It keeps its locks meanwhile, so such a check takes none. When the
 new restore starts, one transaction (`restore_again.go`) closes the failed one as `abandoned` with `superseded_by`, without its
 `OnTerminal`, and gives its locks, its write block and the monitoring it turned off to the new one. Until then a resume and an abandon of
-the failed one are refused while the check or the new restore is open. One that may still write (`sending`, `running`,
-`unfenced`, `unknown`) refuses both: resume it, or abandon it, first. A check warns of an abandoned one of these states with
+the failed one are refused while the check or the new restore is open. A block that was kept, or that a replaced restore left on
+after it can have changed data, stays kept for the new one: if that one fails too, only a person lifts it. A restore that
+succeeds lifts it. A failed restore that may still write (`sending`, `running`, `unfenced`, `unknown`) refuses both the check
+and the new restore: resume it, or abandon it, first. A check warns of an abandoned one of these states with
 `earlier_restore_unsettled` until a later restore is done.
 
 | Failed in | Reasons |
@@ -769,7 +771,9 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   that began after PMM last changed the block and reads it as off removes the row, as a person can lift it with
   `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. Of a block that PMM meant to switch on and never saw on
   (`on_since` unset), only a scan or a lift from 20 minutes after the last step of its restore ended removes the
-  row, as the switch can reach the host late. A mode that was not read removes nothing, and raises `writes_blocked` for a block PMM saw on.
+  row, as the switch can reach the host late. When a restore switches the block on again after a switch without an answer, the
+  row stays after a lift too, with `on_since` unset, until the earlier switch cannot arrive any more. A mode that was not read
+  removes nothing, and raises `writes_blocked` for a block PMM saw on.
 - **`restore_incomplete`** marks a cluster that a restore left half done. `backup.run` is refused meanwhile, and a
   backup that a scan finds and that started meanwhile gets the warning `cluster_partly_restored`. A later restore
   that succeeds clears it, or `MarkClusterRepaired` with the phrase `REPAIRED <cluster name> <first 8 characters of

@@ -301,15 +301,11 @@ func (s *ScanScheduler) reconcileRestore(ctx context.Context, operationID, clust
 				return fmt.Errorf("failed to record that monitoring is on: %w", err)
 			}
 		}
-		progress, err := restoreProgressOf(restore)
-		if err != nil {
-			return err
-		}
-		if progress.KeepBlock || (restore.State != models.OmRestorePlanned && restore.State != models.OmRestoreNotStarted) {
+		if restore.State != models.OmRestorePlanned && restore.State != models.OmRestoreNotStarted {
 			return nil
 		}
-		partly, err := clusterAttentionSince(tx.Querier, clusterID, AttentionRestoreIncomplete)
-		if err != nil || partly != nil {
+		stays, err := writeBlockStays(tx, restore)
+		if err != nil || stays {
 			return err
 		}
 		_, err = liftWriteBlock(tx, op, false)
@@ -359,6 +355,21 @@ func liftWriteBlock(tx *reform.TX, restore *models.OmOperation, asked bool) (str
 	return recordPbmOperation(tx, allowWritesKind, models.OmTriggerPolicy, params, pbmDeadline)
 }
 
+// writeBlockStays reports whether only a person may lift a restore's write block because of what came before: it was kept, an
+// earlier restore left the cluster half done, or an abandoned one may still write.
+func writeBlockStays(tx *reform.TX, restore *models.OmRestore) (bool, error) {
+	progress, err := restoreProgressOf(restore)
+	if err != nil || progress.KeepBlock {
+		return err == nil, err
+	}
+	partly, err := clusterAttentionSince(tx.Querier, restore.ClusterID, AttentionRestoreIncomplete)
+	if err != nil || partly != nil {
+		return err == nil, err
+	}
+	unsettled, err := abandonedUnsettled(tx.Querier, restore.ClusterID)
+	return unsettled != "", err
+}
+
 // settleAbandonedBlock lifts the write block of a restore that a person gives up, or keeps it until somebody allows writes, and
 // returns the lift and whether the block stays; without a wish it lifts only what guards data that surely did not change.
 func settleAbandonedBlock(tx *reform.TX, op *models.OmOperation, allow *bool) (string, bool, error) {
@@ -367,11 +378,11 @@ func settleAbandonedBlock(tx *reform.TX, op *models.OmOperation, allow *bool) (s
 		return "", false, err
 	}
 	if allow == nil {
-		partly, err := clusterAttentionSince(tx.Querier, restore.ClusterID, AttentionRestoreIncomplete)
+		stays, err := writeBlockStays(tx, restore)
 		if err != nil {
 			return "", false, err
 		}
-		allow = new(partly == nil && restore.Untouched())
+		allow = new(!stays && restore.Untouched())
 	}
 	block, err := findWriteBlock(tx.Querier, restore.ClusterID)
 	if err != nil {

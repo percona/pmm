@@ -300,7 +300,29 @@ func forgetLiftedBlock(tx *reform.TX, clusterID string) error {
 	if block.OnSince == nil {
 		return settleIntendedBlock(tx, block, time.Now(), false)
 	}
-	return forgetWriteBlock(tx, clusterID)
+	return forgetSeenBlock(tx, block, time.Now())
+}
+
+// forgetSeenBlock forgets a write block that was on and is off at a time, unless an earlier switch without an answer can still
+// turn it on, for which its record stays as one that PMM has not seen on.
+func forgetSeenBlock(tx *reform.TX, block *models.OmWriteBlock, at time.Time) error {
+	restore, err := findRestore(tx.Querier, block.OperationID)
+	if err != nil {
+		return err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return err
+	}
+	if progress.LateSwitchUntil == nil || at.After(*progress.LateSwitchUntil) {
+		return forgetWriteBlock(tx, block.ClusterID)
+	}
+	block.IntendedAt, block.OnSince = at, nil
+	err = tx.Update(block)
+	if err != nil {
+		return fmt.Errorf("failed to keep the record of the write block of cluster %s: %w", block.ClusterID, err)
+	}
+	return clearOnCluster(tx.Querier, block.ClusterID, AttentionWritesBlocked)
 }
 
 // runAllowWritesStep lifts PMM's write block; one that is gone already leaves nothing to do.
@@ -415,7 +437,7 @@ func (s *ScanScheduler) reconcileWriteBlock(ctx context.Context, clusterID strin
 		case !at.After(*block.OnSince):
 			return nil
 		case mode == writeBlockModeOff:
-			return forgetWriteBlock(tx, clusterID)
+			return forgetSeenBlock(tx, block, at)
 		}
 		return raiseOnCluster(tx.Querier, clusterID, AttentionWritesBlocked, *block.OnSince)
 	})

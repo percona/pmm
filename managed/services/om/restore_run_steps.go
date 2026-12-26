@@ -520,9 +520,21 @@ func (r *restoreRun) planWriteBlock(ctx context.Context, found writeBlockResult)
 		if block == nil {
 			return tx.Insert(&models.OmWriteBlock{ClusterID: r.params.ClusterID, OperationID: r.op.ID})
 		}
+		now := models.Now()
+		if on && block.OnSince == nil {
+			// The switch before this one got no answer, and can reach the host after it.
+			r.p.LateSwitchUntil = new(now.Add(writeBlockSettleFor))
+			err = r.save(tx)
+			if err != nil {
+				return err
+			}
+		}
 		block.OperationID = r.op.ID
-		if on {
-			block.IntendedAt, block.OnSince = models.Now(), nil
+		switch {
+		case on:
+			block.IntendedAt, block.OnSince = now, nil
+		case block.OnSince == nil:
+			block.OnSince = &now
 		}
 		return tx.Update(block)
 	})
@@ -1645,7 +1657,7 @@ func (r *restoreRun) guardOff(ctx context.Context) (StepResultKind, error) {
 	if err != nil || found == nil {
 		return kind, err
 	}
-	err = r.fenced(ctx, func(tx *reform.TX) error { return forgetWriteBlock(tx, r.params.ClusterID) })
+	err = r.fenced(ctx, func(tx *reform.TX) error { return forgetLiftedBlock(tx, r.params.ClusterID) })
 	if err != nil {
 		return "", err
 	}

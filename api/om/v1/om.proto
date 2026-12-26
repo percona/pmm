@@ -1312,14 +1312,11 @@ enum RestoreState {
   RESTORE_STATE_UNKNOWN = 9;
 }
 
-// WriteBlockState is whether PMM blocks the writes of applications on a cluster, as far as PMM can tell.
+// WriteBlockState is whether PMM's own write block is on, off, or was to go on without PMM having seen it on yet.
 enum WriteBlockState {
   WRITE_BLOCK_STATE_UNSPECIFIED = 0;
-  // PMM switched the block on and has not seen it off.
   WRITE_BLOCK_STATE_ON = 1;
-  // PMM has no block there; one that somebody else switched on does not count.
   WRITE_BLOCK_STATE_OFF = 2;
-  // PMM was to switch the block on and has not seen whether it is.
   WRITE_BLOCK_STATE_UNKNOWN = 3;
 }
 

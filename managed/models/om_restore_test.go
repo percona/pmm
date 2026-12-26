@@ -53,3 +53,16 @@ func TestOmRestore(t *testing.T) {
 	restore.State = "other"
 	require.ErrorContains(t, db.Update(restore), "om_restores_state_check")
 }
+
+func TestOmRestoreUntouched(t *testing.T) {
+	for state, want := range map[models.OmRestoreState]bool{
+		models.OmRestorePlanned: true, models.OmRestoreSending: false, models.OmRestoreRunning: false, models.OmRestoreDone: false,
+		models.OmRestoreFailed: true, models.OmRestoreLost: true, models.OmRestoreUnfenced: false, models.OmRestoreNotStarted: true,
+		models.OmRestoreUnknown: false,
+	} {
+		t.Run(string(state), func(t *testing.T) {
+			assert.Equal(t, want, (&models.OmRestore{State: state}).Untouched())
+			assert.False(t, (&models.OmRestore{State: state, DataDropped: true}).Untouched())
+		})
+	}
+}

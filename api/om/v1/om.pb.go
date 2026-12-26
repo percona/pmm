@@ -772,17 +772,14 @@ func (RestoreState) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{11}
 }
 
-// WriteBlockState is whether PMM blocks the writes of applications on a cluster, as far as PMM can tell.
+// WriteBlockState is whether PMM's own write block is on, off, or was to go on without PMM having seen it on yet.
 type WriteBlockState int32
 
 const (
 	WriteBlockState_WRITE_BLOCK_STATE_UNSPECIFIED WriteBlockState = 0
-	// PMM switched the block on and has not seen it off.
-	WriteBlockState_WRITE_BLOCK_STATE_ON WriteBlockState = 1
-	// PMM has no block there; one that somebody else switched on does not count.
-	WriteBlockState_WRITE_BLOCK_STATE_OFF WriteBlockState = 2
-	// PMM was to switch the block on and has not seen whether it is.
-	WriteBlockState_WRITE_BLOCK_STATE_UNKNOWN WriteBlockState = 3
+	WriteBlockState_WRITE_BLOCK_STATE_ON          WriteBlockState = 1
+	WriteBlockState_WRITE_BLOCK_STATE_OFF         WriteBlockState = 2
+	WriteBlockState_WRITE_BLOCK_STATE_UNKNOWN     WriteBlockState = 3
 )
 
 // Enum value maps for WriteBlockState.
