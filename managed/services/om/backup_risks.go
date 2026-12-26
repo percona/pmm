@@ -32,7 +32,7 @@ import (
 // Findings on collections that were renamed or dropped while a backup ran.
 const (
 	restoreFindingAtRisk         = backupWarningAtRisk
-	restoreFindingMayStop        = "restore_may_stop"
+	restoreFindingMayStop        = backupWarningMayStop
 	restoreFindingRenamesUnknown = "renames_unknown"
 )
 

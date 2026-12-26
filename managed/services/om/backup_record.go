@@ -51,8 +51,12 @@ const (
 	backupWarningDDLUnknown = "ddl_unknown"
 )
 
-// backupWarningAtRisk is PMM's own code for a manifest that names namespaces of which the backup may lack data.
-const backupWarningAtRisk = "namespaces_at_risk"
+// Warning codes PMM gives for the lists of a manifest: namespaces of which the backup may lack data, and those that can stop
+// its restore after the current data is deleted.
+const (
+	backupWarningAtRisk  = "namespaces_at_risk"
+	backupWarningMayStop = "restore_may_stop"
+)
 
 // backupRecordWarnings are the codes that the warnings of a manifest neither give nor take off.
 var backupRecordWarnings = []string{
@@ -207,6 +211,10 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 			return err
 		}
 		err = setBackupWarning(backup, backupWarningAtRisk, risks.AtRisk != nil && len(*risks.AtRisk) > 0)
+		if err != nil {
+			return err
+		}
+		err = setBackupWarning(backup, backupWarningMayStop, risks.MayStop != nil && len(*risks.MayStop) > 0)
 		if err != nil {
 			return err
 		}

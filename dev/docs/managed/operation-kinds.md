@@ -619,7 +619,7 @@ Of a collection that is renamed while a backup runs, the backup may lack data. T
 `namespaces_at_risk`, and in `restore_may_stop` the renamed or dropped ones that can make a restore fail after the current data is
 deleted. The manifest keeps both, and null, as in older manifests, means not known. A later read that cannot tell keeps what an
 earlier one found. The check and the notices of `GetRestore` name them and refuse nothing; a manifest that does not know them
-gives `renames_unknown`. Viewers see only the backup's warning code; `GetBackupRisks` gives the names to admins.
+gives `renames_unknown`. Viewers see only the backup's warning codes; `GetBackupRisks` gives the names to admins.
 
 A restore keeps the collections of the `admin` database that the backup lacks (`namespaces_kept`),
 so they do not count for the result. An index key whose field order the host step cannot tell
@@ -861,6 +861,7 @@ The warnings that come with a manifest:
 | `ddl_during_backup` | a collection was dropped or renamed, or its options or indexes were changed, while the backup ran, so it may not restore as recorded |
 | `ddl_unknown` | the oplog was not read back to the backup's start, so such a change may be unseen |
 | `namespaces_at_risk` | collections were renamed while the backup ran, so it may lack data of them; PMM sets it from the manifest's list |
+| `restore_may_stop` | collections were renamed or dropped while the backup ran, so a restore can fail after the current data is deleted; PMM sets it from the manifest's list |
 | `namespaces_from_live_read` | the namespaces were read from the cluster, not from the backup |
 | `namespaces_truncated` | a member has too many namespaces to read, so some are not listed or have no type and indexes |
 | `manifest_truncated` | the namespaces were too many to record with their options and indexes |

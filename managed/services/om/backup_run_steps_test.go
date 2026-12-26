@@ -1361,7 +1361,7 @@ func TestBackupManifestStep(t *testing.T) {
 		record := func(lists string, warnings []string) *omv1.GetBackupRisksResponse {
 			require.NoError(t, run.db.InTransaction(func(tx *reform.TX) error {
 				return recordBackupManifest(tx, run.clusterID, testBackupName, manifestOf(t, `{"kind":"backup_manifest","namespaces_source":"archive",`+
-					`"namespaces":[],"warnings":["namespaces_at_risk"]`+lists+`}`))
+					`"namespaces":[],"warnings":["namespaces_at_risk","restore_may_stop"]`+lists+`}`))
 			}))
 			record := run.record(t, testBackupName)
 			got, err := record.WarningCodes()
@@ -1379,13 +1379,15 @@ func TestBackupManifestStep(t *testing.T) {
 
 		resp := record("", []string{"start_adopted"})
 		assert.False(t, resp.Known, "a manifest without the lists tells nothing")
-		resp = record(`,"namespaces_at_risk":["shop.a"],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "namespaces_at_risk"})
+		resp = record(`,"namespaces_at_risk":["shop.a"],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "namespaces_at_risk", "restore_may_stop"})
 		assert.True(t, resp.Known)
 		assert.Equal(t, []string{"shop.a"}, resp.NamespacesAtRisk)
 		assert.Equal(t, []string{"shop.b"}, resp.RestoreMayStop)
-		resp = record(`,"namespaces_at_risk":null,"restore_may_stop":null`, []string{"start_adopted", "namespaces_at_risk"})
+		resp = record(`,"namespaces_at_risk":null,"restore_may_stop":null`, []string{"start_adopted", "namespaces_at_risk", "restore_may_stop"})
 		assert.Equal(t, []string{"shop.a"}, resp.NamespacesAtRisk, "a later read that cannot tell keeps what is known")
 		assert.Equal(t, []string{"shop.b"}, resp.RestoreMayStop)
+		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "restore_may_stop"})
+		assert.Empty(t, resp.NamespacesAtRisk)
 		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":[]`, []string{"start_adopted"})
 		assert.True(t, resp.Known)
 		assert.Empty(t, resp.NamespacesAtRisk)
