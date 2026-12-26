@@ -51,6 +51,7 @@ const (
 	compareKeyOrder          = "index_key_order"
 	compareAccountDetails    = "account_details"
 	compareNamesFromCluster  = "names_from_cluster"
+	compareUnsettled         = "namespaces_unsettled"
 )
 
 // compareNeverCodes are what PMM never compares though both sides have it, which leaves no part of either unread.
@@ -94,6 +95,31 @@ type backupContents struct {
 	// Users and Roles are nil when they were not recorded.
 	Users *[]string `json:"users"`
 	Roles *[]string `json:"roles"`
+	// During names the namespaces that came or went while the backup ran, none when that is not known.
+	During namespacesDuring `json:"during"`
+}
+
+// namespacesDuring are the namespaces that came or went while a backup ran, which a restore replays.
+type namespacesDuring struct {
+	// Created are not among those the backup's files hold, and a restore brings them back.
+	Created []string `json:"created"`
+	// Removed are among them, and a restore does not leave them.
+	Removed []string `json:"removed"`
+	// Unsettled may be either.
+	Unsettled []string `json:"unsettled"`
+}
+
+// restored returns by name the namespaces a restore is to leave; of one created while the backup ran only the name is known.
+func (b backupContents) restored() map[string]backupNamespace {
+	byName := make(map[string]backupNamespace, len(b.Namespaces)+len(b.During.Created))
+	for _, name := range b.During.Created {
+		byName[name] = backupNamespace{Namespace: name}
+	}
+	maps.Copy(byName, namespacesByName(b.Namespaces))
+	for _, name := range slices.Concat(b.During.Removed, b.During.Unsettled) {
+		delete(byName, name)
+	}
+	return byName
 }
 
 // clusterInventory is what the cluster_inventory host step read from a replica set's primary.
@@ -284,12 +310,20 @@ func (c *backupComparison) skip(code string, names ...namespaceIndex) {
 
 // compareNamespaces compares the names of the namespaces, then the options and indexes of those both sides have.
 func (c *backupComparison) compareNamespaces(backup backupContents, cluster clusterInventory) {
-	held, live := namespacesByName(backup.Namespaces), namespacesByName(cluster.Namespaces)
+	held, live := backup.restored(), namespacesByName(cluster.Namespaces)
+	unsettled := make([]namespaceIndex, 0, len(backup.During.Unsettled))
+	for _, name := range backup.During.Unsettled {
+		delete(live, name)
+		unsettled = append(unsettled, namespaceIndex{Namespace: name})
+	}
+	if len(unsettled) > 0 {
+		c.skip(compareUnsettled, unsettled...)
+	}
 	clusterCut := cluster.NamespacesTruncated || len(cluster.Namespaces) < int(cluster.NamespaceCount)
 	if backup.NamesCut {
 		c.skip(compareBackupNamesCut)
 	} else {
-		c.findExtra(held, live, cluster.Databases)
+		c.findExtra(held, live, backup.During.Unsettled, cluster.Databases)
 	}
 	if cluster.ChangedDuringRead > 0 {
 		c.skip(compareClusterChanged)
@@ -321,10 +355,14 @@ func (c *backupComparison) compareNamespaces(backup backupContents, cluster clus
 	}
 }
 
-// findExtra lists the databases and namespaces the backup's complete list does not name.
-func (c *backupComparison) findExtra(held, live map[string]backupNamespace, databases []inventoryDatabase) {
+// findExtra lists the databases and namespaces a restore does not leave, by a complete list; an unsettled namespace says
+// nothing of its database.
+func (c *backupComparison) findExtra(held, live map[string]backupNamespace, unsettled []string, databases []inventoryDatabase) {
 	inBackup := make(map[string]bool, len(held))
 	for name := range held {
+		inBackup[namespaceDatabase(name)] = true
+	}
+	for _, name := range unsettled {
 		inBackup[namespaceDatabase(name)] = true
 	}
 	for _, database := range databases {

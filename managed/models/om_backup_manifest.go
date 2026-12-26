@@ -50,6 +50,8 @@ type OmBackupManifest struct {
 	// between the backup's last write and the reading of the manifest; null when that is not known.
 	StructureChangesAfter *int32 `reform:"structure_changes_after"`
 	AccountChangesAfter   *int32 `reform:"account_changes_after"`
+	// ChangedDuring names the namespaces that came or went while the backup ran, null when that is not known.
+	ChangedDuring []byte `reform:"changed_during"`
 }
 
 // BeforeInsert implements reform.BeforeInserter.

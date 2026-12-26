@@ -1139,6 +1139,34 @@ func TestRestoreCompareStep(t *testing.T) {
 		assert.Equal(t, "backup_contents_unknown", report.Comparison.NotCompared[0].Code)
 	})
 
+	for name, tc := range map[string]struct {
+		source models.OmBackupNamespacesSource
+		during string
+		extra  int32
+		result omv1.RestoreComparisonResult
+	}{
+		"a collection created while the backup ran is not one a restore drops for good": {models.OmBackupNamespacesArchive, `{"created":["shop.new"],"removed":[],"unsettled":[]}`, 0, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_INCOMPLETE},
+		"a manifest that does not tell is compared by the files' names":                 {models.OmBackupNamespacesArchive, ``, 1, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_DIFFERS},
+		"the cluster's own names are complete already":                                  {models.OmBackupNamespacesLive, `{"created":["shop.new"],"removed":[],"unsettled":[]}`, 1, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_DIFFERS},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := newRestoreCheck(t)
+			run.applyTestStorage(t)
+			run.recordTestManifest(t, func(manifest *models.OmBackupManifest) {
+				manifest.NamespacesSource = tc.source
+				if tc.during != "" {
+					manifest.ChangedDuring = []byte(tc.during)
+				}
+			})
+			reading := read(t)
+			reading.Inventory.Namespaces = append(reading.Inventory.Namespaces, backupNamespace{Namespace: "shop.new"})
+			reading.Inventory.NamespaceCount++
+			report := compare(t, run, reading)
+			assert.Equal(t, tc.extra, report.Comparison.NamespacesExtra.GetTotal())
+			assert.Equal(t, tc.result, report.Comparison.Result)
+		})
+	}
+
 	t.Run("a manifest that holds null is none", func(t *testing.T) {
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
@@ -1290,7 +1318,7 @@ func TestEveryCodeNotComparedHasAText(t *testing.T) {
 		compareRolesNotRecorded, compareClusterUsersCut, compareClusterRolesCut, compareDDLDuringBackup, compareDDLUnknown,
 		compareClusterChanged, compareOtherOptions, compareOtherNotRecorded, compareKeyOrder,
 		compareStructureChanged, compareStructureUnknown, compareAccountsChanged, compareAccountsUnknown, compareAccountDetails,
-		compareNamesFromCluster,
+		compareNamesFromCluster, compareUnsettled,
 	} {
 		assert.NotEmpty(t, restoreNotComparedTexts[code], code)
 	}

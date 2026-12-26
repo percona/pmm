@@ -582,29 +582,44 @@ tells a difference from something that was not compared:
 
 No result says that everything matches: of users and roles PMM compares only the names, so
 `account_details` is always in `not_compared`. Passwords, the roles of users and the privileges of
-roles are not compared, and a restore brings back those of the backup. PMM never compares the documents of a validator, a partial filter, a collation and a view, only that
-they exist (and a partial filter's fields). Of the other options that PMM Extensions names but does
-not describe whole (`other_options`: a capped collection's size, validation levels, text index
-weights and the like) it compares which ones are set, not their values. A manifest from before users
-and roles were recorded is a part that is not known, and so is one with `ddl_during_backup`. A
-restore keeps the collections of the `admin` database that the backup lacks (`namespaces_kept`), so
-they do not count for the result. An index key whose field order the host step cannot tell
-(`index_key_order`) is not known either. The manifest is read right after the backup ended, so it
-can show a later state than the backup holds. The host step counts the changes of collections and
-indexes, and of users and roles, between the backup's last write and that reading. They are log
-entries, not commands, and one in the same second as the last write counts too, so only zero says
-that nothing changed. When PMM Extensions could not read the backup's files, as with storage keys
-that only the members hold, the manifest has the names of the cluster instead. They count as the
-backup's when no collection or index changed since the backup's last write or while it ran, the
-backup is known not to be selective and the list is not cut, and `names_from_cluster` in
-`not_compared` says that they were not read from the files, which may lack some; else
-`backup_not_read` is a part that is not known. A count above 0 (`structure_changes_after`,
-`account_changes_after`) or one that is not known (`structure_changes_unknown`,
-`account_changes_unknown`) is a warning and a part that is not known. It stays in `not_compared`
-beside a `DIFFERS`, where a difference of that kind may come from the manifest. A client without a
-user is a connection that is not logged in, which
-every driver keeps beside the others. A `pbm` command that someone runs by hand and that waits, such as
-`pbm backup --wait`, can show as a client with the application `sdk`. `last_write` unset does not mean that there was no write.
+roles are not compared, and a restore brings back those of the backup. PMM never compares the
+documents of a validator, a partial filter, a collation and a view, only that they exist (and a
+partial filter's fields). Of the other options that PMM Extensions names but does not describe whole
+(`other_options`: a capped collection's size, validation levels, text index weights and the like) it
+compares which ones are set, not their values.
+
+A manifest from before users and roles were recorded is a part that is not known, and so is one with
+`ddl_during_backup`.
+
+A restore replays the changes made while the backup ran. So a namespace created then belongs to the
+backup, though of it only the name is known (`some_options_and_indexes`), and one dropped or renamed
+away then does not. One of which the host step cannot tell is never a difference and is named in
+`namespaces_unsettled`, a part that is not known. A manifest without these three lists is compared
+by the namespaces in the backup's files alone. A restore keeps the collections of the `admin`
+database that the backup lacks (`namespaces_kept`), so they do not count for the result. An index
+key whose field order the host step cannot tell (`index_key_order`) is not known either.
+
+The manifest is read right after the backup ended, so it can show a later state than the backup
+holds. The host step counts the changes of collections and indexes, and of users and roles, between
+the backup's last write and that reading. They are log entries, not commands, and one in the same
+second as the last write counts too, so only zero says that nothing changed.
+
+When PMM Extensions could not read the backup's files, as with storage keys that only the members
+hold, the manifest has the names of the cluster instead. They count as the backup's when no
+collection or index changed since the backup's last write or while it ran, the backup is known not
+to be selective and the list is not cut, and `names_from_cluster` in `not_compared` says that they
+were not read from the files, which may lack some; else `backup_not_read` is a part that is not
+known.
+
+A count above 0 (`structure_changes_after`, `account_changes_after`) or one that is not known
+(`structure_changes_unknown`, `account_changes_unknown`) is a warning and a part that is not known.
+It stays in `not_compared` beside a `DIFFERS`, where a difference of that kind may come from the
+manifest.
+
+A client without a user is a connection that is not logged in, which every driver keeps beside the
+others. A `pbm` command that someone runs by hand and that waits, such as `pbm backup --wait`, can
+show as a client with the application `sdk`. `last_write` unset does not mean that there was no
+write.
 
 | Failed in | Reasons |
 |-----------|---------|

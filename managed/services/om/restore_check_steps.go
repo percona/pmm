@@ -88,6 +88,7 @@ var restoreNotComparedTexts = map[string]string{
 	compareDatabasesCut:      "the cluster has more databases than PMM reads, and a restore drops those that are not listed too",
 	compareOptionsAndIndexes: "only the names of namespaces were compared, not their options and indexes",
 	compareSomeOptions:       "the options and indexes of some namespaces are not known, so only their names were compared",
+	compareUnsettled:         "some namespaces changed just as the backup ended, so PMM cannot tell whether a restore leaves them",
 	compareCollations:        "whether there is a collation was compared, not which one",
 	comparePartialFilters:    "the fields of partial index filters were compared, not the filters",
 	compareValidators:        "whether there is a validator was compared, not the validator",
@@ -486,7 +487,12 @@ func manifestContents(manifest *models.OmBackupManifest, warnings []string, sele
 	for _, column := range []struct {
 		encoded []byte
 		into    any
-	}{{manifest.Manifest, &contents.Namespaces}, {manifest.Users, &contents.Users}, {manifest.Roles, &contents.Roles}} {
+	}{
+		{manifest.Manifest, &contents.Namespaces},
+		{manifest.Users, &contents.Users},
+		{manifest.Roles, &contents.Roles},
+		{manifest.ChangedDuring, &contents.During},
+	} {
 		if column.encoded == nil {
 			continue
 		}
@@ -494,6 +500,10 @@ func manifestContents(manifest *models.OmBackupManifest, warnings []string, sele
 		if err != nil {
 			return nil, fmt.Errorf("failed to decode the manifest of backup %s: %w", manifest.BackupID, err)
 		}
+	}
+	if live {
+		// The cluster's names already have what came and went.
+		contents.During = namespacesDuring{}
 	}
 	// The warning is of the names the cluster had, which say nothing of a list read from the backup's files.
 	contents.NamesCut = len(contents.Namespaces) < int(manifest.NamespaceCount) ||

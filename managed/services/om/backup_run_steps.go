@@ -189,10 +189,14 @@ type backupStepResult struct {
 	IndexCount        int32                           `json:"index_count,omitempty"`
 	MissingNamespaces []string                        `json:"missing_namespaces,omitempty"`
 	// StructureChangesAfter and AccountChangesAfter are nil when the step could not count the changes after the backup.
-	StructureChangesAfter *int32   `json:"structure_changes_after,omitempty"`
-	AccountChangesAfter   *int32   `json:"account_changes_after,omitempty"`
-	Warnings              []string `json:"warnings,omitempty"`
-	Truncated             bool     `json:"truncated,omitempty"`
+	StructureChangesAfter *int32 `json:"structure_changes_after,omitempty"`
+	AccountChangesAfter   *int32 `json:"account_changes_after,omitempty"`
+	// The namespaces that came, went or may have done either while the backup ran; nil when the step could not tell.
+	NamespacesCreated   *[]string `json:"namespaces_created,omitempty"`
+	NamespacesRemoved   *[]string `json:"namespaces_removed,omitempty"`
+	NamespacesUnsettled *[]string `json:"namespaces_unsettled,omitempty"`
+	Warnings            []string  `json:"warnings,omitempty"`
+	Truncated           bool      `json:"truncated,omitempty"`
 	// Users and Roles are the names of all users and roles the cluster had, or nil when they were not recorded.
 	Users *[]string `json:"users,omitempty"`
 	Roles *[]string `json:"roles,omitempty"`

@@ -2052,6 +2052,10 @@ END $$`,
   captured_at TIMESTAMPTZ NOT NULL
 )`,
 	},
+	{
+		// Operations for MongoDB: the namespaces that came or went while a backup ran.
+		`ALTER TABLE om_backup_manifests ADD COLUMN changed_during JSONB`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

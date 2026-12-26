@@ -1336,9 +1336,22 @@ func TestBackupManifestStep(t *testing.T) {
 		assert.Nil(t, manifest.Roles, "roles that were not recorded are not an empty list")
 		assert.Equal(t, new(int32(2)), manifest.StructureChangesAfter)
 		assert.Nil(t, manifest.AccountChangesAfter)
+		assert.Nil(t, manifest.ChangedDuring, "namespaces that were not recorded are not none")
 		warnings, err := run.record(t, testBackupName).WarningCodes()
 		require.NoError(t, err)
 		assert.Equal(t, []string{"start_adopted", "ddl_unknown", "namespaces_from_live_read"}, warnings)
+	})
+
+	t.Run("records the namespaces that came and went while the backup ran, when the step tells all three", func(t *testing.T) {
+		for lists, want := range map[string]string{
+			`"namespaces_created":["shop.new"],"namespaces_removed":[],"namespaces_unsettled":["shop.edge"]`: `{"created":["shop.new"],"removed":[],` +
+				`"unsettled":["shop.edge"]}`,
+			`"namespaces_created":[],"namespaces_removed":[],"namespaces_unsettled":[]`:                       `{"created":[],"removed":[],"unsettled":[]}`,
+			`"namespaces_created":["shop.new"],"namespaces_removed":["shop.old"],"namespaces_unsettled":null`: "",
+		} {
+			got := string(encodeChangedDuring(manifestOf(t, `{"kind":"backup_manifest",`+lists+`}`)))
+			assert.Equal(t, want, got)
+		}
 	})
 
 	t.Run("fails on missing namespaces, keeping the manifest, and a resume replaces it", func(t *testing.T) {
@@ -1346,7 +1359,8 @@ func TestBackupManifestStep(t *testing.T) {
 		run.sends(key+"/0", 0, pbmHostStepManifest, params, accepted("sub-1"))
 		run.tick(t, backupManifestStep, key)
 		run.ends("sub-1", hostStepObserveOk, "", manifestOf(t, `{"kind":"backup_manifest","namespaces_source":"archive",
-			"namespaces":[],"namespace_count":0,"index_count":0,"missing_namespaces":["shop.a","no namespace","shop.b","shop.c","shop.d","shop.e","shop.f"],"warnings":[],"truncated":false}`))
+			"namespaces":[],"namespace_count":0,"index_count":0,"missing_namespaces":["shop.a","no namespace","shop.b","shop.c","shop.d","shop.e","shop.f"],
+			"namespaces_created":["shop.new"],"namespaces_removed":[],"namespaces_unsettled":["shop.edge"],"warnings":[],"truncated":false}`))
 		kind, ref := run.tick(t, backupManifestStep, key)
 		require.Equal(t, StepResultFailed, kind)
 		assert.Equal(t, "the backup lacks 7 namespaces that existed when it ended", run.failure(t, backupManifestStep, ref))
@@ -1354,6 +1368,7 @@ func TestBackupManifestStep(t *testing.T) {
 		ref.Missing = 1
 		assert.Equal(t, "the backup lacks 1 namespace that existed when it ended", backupReasonDetail(backupManifestStep, ref))
 		assert.JSONEq(t, `[]`, string(stored(t, run, backup).Manifest))
+		assert.JSONEq(t, `{"created":["shop.new"],"removed":[],"unsettled":["shop.edge"]}`, string(stored(t, run, backup).ChangedDuring))
 		assert.JSONEq(t, `["start_adopted","namespaces_missing"]`, string(run.record(t, testBackupName).Warnings))
 
 		require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {

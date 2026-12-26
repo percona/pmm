@@ -209,11 +209,22 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 		IndexCount: found.IndexCount, Truncated: found.Truncated || backupListCapped(found), CapturedAt: models.Now(),
 		Users: encodeNames(found.Users), Roles: encodeNames(found.Roles),
 		StructureChangesAfter: found.StructureChangesAfter, AccountChangesAfter: found.AccountChangesAfter,
+		ChangedDuring: encodeChangedDuring(found),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to record the manifest of backup %s: %w", name, err)
 	}
 	return nil
+}
+
+// encodeChangedDuring encodes which namespaces came or went while a backup ran, or nothing when a list of them is absent.
+func encodeChangedDuring(found *pbmHostStepResult) []byte {
+	if found.NamespacesCreated == nil || found.NamespacesRemoved == nil || found.NamespacesUnsettled == nil {
+		return nil
+	}
+	return encodeJSON(namespacesDuring{
+		Created: *found.NamespacesCreated, Removed: *found.NamespacesRemoved, Unsettled: *found.NamespacesUnsettled,
+	})
 }
 
 // encodeNames encodes a list of names, or nothing when there is no list.

@@ -107,6 +107,11 @@ func TestCompareWithBackup(t *testing.T) {
 	view := func(ns string) backupNamespace {
 		return backupNamespace{Namespace: ns, Type: "view", Options: &backupOptions{OtherOptions: &[]string{"pipeline", "viewOn"}}}
 	}
+	addDatabase := func(cluster *clusterInventory, name, ns string) {
+		cluster.Databases, cluster.DatabaseCount = append(cluster.Databases, inventoryDatabase{Name: name}), cluster.DatabaseCount+1
+		cluster.Namespaces, cluster.NamespaceCount = append(cluster.Namespaces, view(ns)), cluster.NamespaceCount+1
+	}
+	unsettled := []notCompared{{Code: "namespaces_unsettled", Names: []namespaceIndex{{Namespace: "edge.a"}}}}
 	for name, tc := range map[string]struct {
 		change func(backup *backupContents, cluster *clusterInventory)
 		want   backupComparison
@@ -394,6 +399,80 @@ func TestCompareWithBackup(t *testing.T) {
 				{Namespace: "shop.metrics", Fields: []string{"timeseries", "expire_after_seconds"}},
 			}},
 			differs: true,
+		},
+		"a collection created while the backup ran belongs to it, and only its name is known": {
+			change: func(backup *backupContents, cluster *clusterInventory) {
+				backup.During = namespacesDuring{Created: []string{"during.a"}}
+				addDatabase(cluster, "during", "during.a")
+			},
+			want: backupComparison{
+				DatabasesDropped: append(slices.Clone(dropped), "during"),
+				NotCompared:      []notCompared{{Code: "some_options_and_indexes", Names: []namespaceIndex{{Namespace: "during.a"}}}},
+			},
+			result: comparisonIncomplete,
+		},
+		"a collection created while the backup ran that the cluster lost comes back": {
+			change: func(backup *backupContents, _ *clusterInventory) {
+				backup.During = namespacesDuring{Created: []string{"during.a"}}
+			},
+			want:    backupComparison{DatabasesDropped: dropped, NamespacesMissing: []string{"during.a"}},
+			differs: true,
+		},
+		"a collection dropped while the backup ran does not come back": {
+			change: func(backup *backupContents, _ *clusterInventory) {
+				backup.Namespaces = append(backup.Namespaces, view("old.a"))
+				backup.During = namespacesDuring{Removed: []string{"old.a"}}
+			},
+			want:   backupComparison{DatabasesDropped: dropped},
+			result: comparisonMatchesCompared,
+		},
+		"a collection dropped while the backup ran that the cluster has again is dropped for good": {
+			change: func(backup *backupContents, cluster *clusterInventory) {
+				backup.Namespaces = append(backup.Namespaces, view("old.a"))
+				backup.During = namespacesDuring{Removed: []string{"old.a"}}
+				addDatabase(cluster, "old", "old.a")
+			},
+			want: backupComparison{
+				DatabasesDropped: append(slices.Clone(dropped), "old"), DatabasesNotInBackup: []string{"old"}, NamespacesExtra: []string{"old.a"},
+			},
+			differs: true,
+		},
+		"a rename while the backup ran": {
+			change: func(backup *backupContents, cluster *clusterInventory) {
+				backup.During = namespacesDuring{Created: []string{"shop.sales"}, Removed: []string{"shop.orders"}}
+				orders(t, cluster.Namespaces).Namespace = "shop.sales"
+			},
+			want: backupComparison{
+				DatabasesDropped: dropped,
+				NotCompared:      []notCompared{{Code: "some_options_and_indexes", Names: []namespaceIndex{{Namespace: "shop.sales"}}}},
+			},
+			result: comparisonIncomplete,
+		},
+		"an unsettled collection only the backup's files have is no difference": {
+			change: func(backup *backupContents, _ *clusterInventory) {
+				backup.Namespaces = append(backup.Namespaces, view("edge.a"))
+				backup.During = namespacesDuring{Unsettled: []string{"edge.a"}}
+			},
+			want:   backupComparison{DatabasesDropped: dropped, NotCompared: unsettled},
+			result: comparisonIncomplete,
+		},
+		"an unsettled collection only the cluster has is no difference, nor is its database": {
+			change: func(backup *backupContents, cluster *clusterInventory) {
+				backup.During = namespacesDuring{Unsettled: []string{"edge.a"}}
+				addDatabase(cluster, "edge", "edge.a")
+			},
+			want:   backupComparison{DatabasesDropped: append(slices.Clone(dropped), "edge"), NotCompared: unsettled},
+			result: comparisonIncomplete,
+		},
+		"an unsettled collection both sides have is not compared": {
+			change: func(backup *backupContents, cluster *clusterInventory) {
+				backup.Namespaces = append(backup.Namespaces, view("edge.a"))
+				backup.During = namespacesDuring{Unsettled: []string{"edge.a"}}
+				addDatabase(cluster, "edge", "edge.a")
+				cluster.Namespaces[len(cluster.Namespaces)-1].Type = "collection"
+			},
+			want:   backupComparison{DatabasesDropped: append(slices.Clone(dropped), "edge"), NotCompared: unsettled},
+			result: comparisonIncomplete,
 		},
 		"dropped and new indexes": {
 			change: func(_ *backupContents, cluster *clusterInventory) { cluster.Namespaces[2].Indexes[1].Name = "late_idx" },
