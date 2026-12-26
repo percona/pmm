@@ -48,6 +48,7 @@ export const BACKUP_DELETE = 'backup.delete';
 export const RESTORE_CHECK = 'restore.check';
 export const RESTORE_RUN = 'restore.run';
 export const ALLOW_WRITES = 'cluster.allow_writes';
+export const MARK_REPAIRED = 'cluster.mark_repaired';
 
 /** The kinds of which one at a time works on a cluster; a failed one stays open until it is resumed, abandoned or, for a restore, replaced. */
 export const PBM_KINDS = [

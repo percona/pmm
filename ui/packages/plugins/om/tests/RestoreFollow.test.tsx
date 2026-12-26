@@ -66,7 +66,7 @@ const show = (
   ];
   server.answers[`/restores/${RESTORE}`] = aRestore(restore);
   const onChooseBackup = vi.fn();
-  renderWithClient(
+  const { unmount } = renderWithClient(
     <RestoreDialog
       clusterId={CLUSTER}
       clusterName="orders"
@@ -75,7 +75,7 @@ const show = (
       onClose={vi.fn()}
     />
   );
-  return onChooseBackup;
+  return { onChooseBackup, unmount };
 };
 
 describe('a running restore', () => {
@@ -249,7 +249,7 @@ describe('a failed restore', () => {
     server.summaries = [
       aSummary({ partly_restored_since: '2026-12-24T10:00:00Z' }),
     ];
-    const onChooseBackup = show(
+    const { onChooseBackup } = show(
       {
         status: 'failed',
         failure_reason: 'restore_failed',
@@ -602,6 +602,33 @@ describe('an abandon', () => {
     press('Abandon restore');
     expect(await screen.findByText(/The restore is abandoned/)).toBeVisible();
   };
+
+  it('asks for a restart of the agents only until the cluster is marked as repaired', async () => {
+    const lost: Partial<OmRestore> = {
+      state: 'RESTORE_STATE_UNKNOWN',
+      may_be_writing: true,
+    };
+    const abandoned = { status: 'abandoned' } as const;
+    const { unmount } = show(abandoned, lost);
+    expect(
+      await screen.findByTestId('om-restore-restart-agents')
+    ).toBeVisible();
+    unmount();
+
+    show(abandoned, lost, [
+      anOperation({
+        id: 'mark',
+        kind: 'cluster.mark_repaired',
+        status: 'succeeded',
+        created_at: '2099-01-01T00:00:00Z',
+      }),
+    ]);
+    expect(
+      await screen.findByText(/The cluster was marked as repaired afterwards/)
+    ).toBeVisible();
+    expect(screen.queryByTestId('om-restore-restart-agents')).toBeNull();
+    expect(screen.queryByText(/may still run/)).toBeNull();
+  });
 
   it('follows the lift it started', async () => {
     await abandonWith(

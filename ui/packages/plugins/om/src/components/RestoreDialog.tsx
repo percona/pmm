@@ -79,6 +79,7 @@ import {
   isRiskFinding,
   partlyRestoredOf,
   partlyRestoredText,
+  repairedAfter,
   restoreOutcome,
   restorePoint,
   type RestoreActionName,
@@ -551,7 +552,11 @@ const RestoreOperationDialog = ({
   const readingEnd = canMutate && !ended && !restoreError;
   const outcome =
     canMutate && operation && ended
-      ? restoreOutcome(operation, ended, { partlyRestored, other })
+      ? restoreOutcome(operation, ended, {
+          partlyRestored,
+          repaired: repairedAfter(operation, operations.data),
+          other,
+        })
       : undefined;
   // What it drops and the phrase are those of the version that is confirmed.
   const confirmable = awaiting && canMutate && current ? restore : undefined;

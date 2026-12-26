@@ -160,7 +160,7 @@ A cluster that a restore left half done shows **Partly restored**. If PMM didn't
 
 To repair the cluster, restore a backup. If the last restore stopped at a collection, choose another backup. When the restore succeeds, the mark goes away.
 
-If you repaired the data in another way, for example from an export, abandon the failed restore, click **Mark as repaired** in the cluster's list of backups, and type the phrase. PMM doesn't check the data. If writes are still blocked, also click **Allow writes**.
+If you repaired the data in another way, for example from an export, abandon the failed restore, click **Mark as repaired** in the cluster's list of backups, and type the phrase. PMM doesn't check the data. If the restore may still run, first restart `pbm-agent` on every member that holds data, because PMM doesn't remind you of it after you mark the cluster. If writes are still blocked, also click **Allow writes**.
 
 ## Check what isn't supported yet
 

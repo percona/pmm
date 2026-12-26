@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ALLOW_WRITES, RESTORE_RUN } from './backups';
+import { ALLOW_WRITES, MARK_REPAIRED, RESTORE_RUN } from './backups';
 import { ownValue } from './constants';
 import { exactTime } from './format';
 import type {
@@ -130,6 +130,8 @@ export interface RestoreOutcome {
   data: string;
   /** Whether the cluster must not be used as it is. */
   dataDoubtful: boolean;
+  /** Whether the cluster was marked as repaired after the restore, which leaves nothing to do about it. */
+  repairedSince: boolean;
   writes: string;
   /** The first two actions, the best one first. */
   actions: RestoreAction[];
@@ -177,17 +179,37 @@ export const RESTART_AGENTS =
 
 const REPAIRED_SINCE = 'The cluster was marked as repaired afterwards.';
 
+/** Whether somebody marked the cluster of a restore as repaired after it; PMM refuses that while a restore is open. */
+export const repairedAfter = (
+  restore: OmOperation,
+  operations: OmOperation[] | undefined
+): boolean =>
+  !!operations?.some(
+    (op) =>
+      op.kind === MARK_REPAIRED &&
+      op.cluster_id === restore.cluster_id &&
+      Date.parse(op.created_at) > Date.parse(restore.created_at)
+  );
+
 /** What became of the data, where PBM did not finish the restore. */
 const dataText = (
   restore: OmRestore,
   partlyRestored: PartlyRestored | undefined,
   repairedSince: boolean
 ): string => {
+  if (repairedSince) {
+    const left = restore.data_dropped
+      ? `This restore deleted data and ${
+          restore.may_be_writing
+            ? 'PMM does not know whether it finished'
+            : 'did not finish'
+        }.`
+      : 'PMM does not know whether this restore changed the data.';
+    return `${left} ${REPAIRED_SINCE}`;
+  }
   if (restore.data_dropped) {
     return [
-      repairedSince
-        ? `This restore deleted data and did not finish. ${REPAIRED_SINCE}`
-        : PARTLY_RESTORED,
+      PARTLY_RESTORED,
       ...(restore.may_be_writing ? ['The restore may still be writing.'] : []),
     ].join(' ');
   }
@@ -290,10 +312,13 @@ export function restoreOutcome(
   restore: OmRestore,
   {
     partlyRestored,
+    repaired = false,
     other,
   }: {
     /** How the cluster is marked now; unset where that was not read. */
     partlyRestored?: PartlyRestored;
+    /** Whether it was marked as repaired after this restore. */
+    repaired?: boolean;
     /** Other open work on the cluster, such as a lift of the write block or a newer restore. */
     other?: OmOperation;
   } = {}
@@ -302,7 +327,11 @@ export function restoreOutcome(
   const finished = restore.state === 'RESTORE_STATE_DONE';
   const abandoned = operation.status === 'abandoned';
   const leftPartly = finished || restore.data_dropped;
-  const repairedSince = abandoned && leftPartly && partlyRestored === false;
+  const repairedSince =
+    abandoned &&
+    repaired &&
+    !partlyRestored &&
+    (leftPartly || restore.may_be_writing);
   const text: Record<
     RestoreActionName,
     Pick<RestoreAction, 'label' | 'text'>
@@ -353,9 +382,9 @@ export function restoreOutcome(
       ? finishedText(abandoned, repairedSince)
       : dataText(restore, partlyRestored, repairedSince),
     dataDoubtful:
-      (leftPartly && !repairedSince) ||
-      restore.may_be_writing ||
+      (!repairedSince && (leftPartly || restore.may_be_writing)) ||
       !!partlyRestored,
+    repairedSince,
     writes: writesText(restore.write_block),
     actions: leading.map(action),
     more: ALL_ACTIONS.filter(

@@ -418,7 +418,7 @@ export const RestoreAbandoned = ({
           onAllowWrites={onAllowWrites}
         />
       )}
-      {restore?.may_be_writing && (
+      {restore?.may_be_writing && !outcome?.repairedSince && (
         <Alert severity="warning" data-testid="om-restore-restart-agents">
           {RESTART_AGENTS}
         </Alert>

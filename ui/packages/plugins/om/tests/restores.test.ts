@@ -20,6 +20,7 @@ import {
   blockStaysText,
   doneWarnings,
   newDatabases,
+  repairedAfter,
   restoreOutcome,
   unsureText,
   writesText,
@@ -220,9 +221,9 @@ describe('restoreOutcome', () => {
       'Partly restored: do not use this cluster.',
     ],
     [
-      { data_dropped: true, may_be_writing: true },
+      { may_be_writing: true },
       false,
-      'This restore deleted data and did not finish. The cluster was marked as repaired afterwards. The restore may still be writing.',
+      'PMM does not know whether the data was changed. The restore may still run.',
     ],
     [
       { state: 'RESTORE_STATE_DONE', data_dropped: true },
@@ -242,6 +243,60 @@ describe('restoreOutcome', () => {
     }
   );
 
+  it.each([
+    [
+      { may_be_writing: true },
+      'PMM does not know whether this restore changed the data.',
+    ],
+    [
+      { data_dropped: true, may_be_writing: true },
+      'This restore deleted data and PMM does not know whether it finished.',
+    ],
+  ])(
+    'says that the cluster was marked as repaired after an unknown end, %o',
+    (restore, left) => {
+      const abandoned = failed('restore_lost', { status: 'abandoned' });
+      const { data, dataDoubtful, repairedSince } = restoreOutcome(
+        abandoned,
+        aRestore(restore),
+        { partlyRestored: false, repaired: true }
+      );
+      expect(data).toBe(
+        `${left} The cluster was marked as repaired afterwards.`
+      );
+      expect(dataDoubtful).toBe(false);
+      expect(repairedSince).toBe(true);
+      // A later restore can have left the cluster partly restored again.
+      expect(
+        restoreOutcome(abandoned, aRestore(restore), {
+          partlyRestored: 'maybe',
+          repaired: true,
+        }).repairedSince
+      ).toBe(false);
+    }
+  );
+
+  it('counts only a repair of the same cluster after the restore', () => {
+    const restore = anOperation({ created_at: '2026-12-24T09:00:00Z' });
+    const repair = (overrides: Partial<OmOperation> = {}) =>
+      anOperation({
+        id: 'mark',
+        kind: 'cluster.mark_repaired',
+        status: 'succeeded',
+        created_at: '2026-12-24T10:00:00Z',
+        ...overrides,
+      });
+    expect(repairedAfter(restore, [repair(), restore])).toBe(true);
+    for (const other of [
+      repair({ created_at: '2026-12-24T08:00:00Z' }),
+      repair({ cluster_id: 'cluster-2' }),
+      repair({ kind: 'cluster.allow_writes' }),
+    ]) {
+      expect(repairedAfter(restore, [other, restore])).toBe(false);
+    }
+    expect(repairedAfter(restore, undefined)).toBe(false);
+  });
+
   it('does not doubt a cluster that was marked as repaired', () => {
     for (const state of [
       'RESTORE_STATE_FAILED',
@@ -250,7 +305,7 @@ describe('restoreOutcome', () => {
       const { data, dataDoubtful } = restoreOutcome(
         failed('restore_failed', { status: 'abandoned' }),
         aRestore({ state, data_dropped: true }),
-        { partlyRestored: false }
+        { partlyRestored: false, repaired: true }
       );
       expect(data).toMatch(/The cluster was marked as repaired afterwards\.$/);
       expect(dataDoubtful).toBe(false);
