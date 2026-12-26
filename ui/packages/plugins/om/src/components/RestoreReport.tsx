@@ -44,6 +44,7 @@ import {
   databaseGaps,
   isRiskFinding,
   otherWarnings,
+  stopRisk,
 } from '../restores';
 import type {
   OmRestoreClient,
@@ -101,10 +102,13 @@ export const RestoreFindings = ({
 export const RestoreDatabases = ({
   databases,
   comparison,
+  reading = false,
 }: {
   databases: OmRestoreDatabase[];
   /** What the check found; unset when its report is gone. */
   comparison: OmRestoreComparison | null | undefined;
+  /** Whether what the check found is still being read. */
+  reading?: boolean;
 }) => {
   const missing = comparison?.databases_not_in_backup?.items ?? [];
   const lost = new Set(missing.map(({ name }) => name));
@@ -144,6 +148,12 @@ export const RestoreDatabases = ({
           );
         }}
       />
+      {!comparison && !reading && sorted.length > 0 && (
+        <Alert severity="warning">
+          PMM cannot tell which of them the backup lacks. Those are deleted for
+          good.
+        </Alert>
+      )}
       {databaseGaps(comparison).map((text) => (
         <Alert key={text} severity="warning">
           {text}
@@ -394,16 +404,28 @@ export const RestoreDifferencesView = ({
   );
 };
 
+const VERDICT = {
+  found:
+    'A restore of this backup can stop after the current data is deleted. Choose another backup if you can. It replaces all data of the cluster.',
+  unknown:
+    'This backup can be restored, but PMM cannot tell whether it can stop after the current data is deleted. It replaces all data of the cluster.',
+  none: 'This backup can be restored. It replaces all data of the cluster.',
+};
+
 /** What a restore of a backup would change, in the order in which it matters. */
 export const RestoreReport = ({ report }: { report: OmRestoreReport }) => {
   const { comparison } = report;
   const at = exactTime(report.restore_to);
   const lastWrite = exactTime(report.last_write);
+  const risk = stopRisk(useBackupRisks(report.backup_id).data, report.findings);
   return (
     <Stack sx={{ gap: 2 }}>
       {report.restorable ? (
-        <Alert severity="info" data-testid="om-restore-verdict">
-          This backup can be restored. It replaces all data of the cluster.
+        <Alert
+          severity={risk === 'none' ? 'info' : 'warning'}
+          data-testid="om-restore-verdict"
+        >
+          {VERDICT[risk]}
         </Alert>
       ) : (
         <Box data-testid="om-restore-verdict">

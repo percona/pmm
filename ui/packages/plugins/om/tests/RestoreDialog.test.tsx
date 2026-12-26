@@ -192,6 +192,40 @@ describe('the report', () => {
     expect(button('Check again')).toBeEnabled();
   });
 
+  it.each([
+    ['nothing stops it', NO_RISKS, 'MuiAlert-colorInfo', /^This backup can be/],
+    [
+      'collections can stop it',
+      { ...NO_RISKS, restore_may_stop: ['shop.a'] },
+      'MuiAlert-colorWarning',
+      /can stop after the current data is deleted/,
+    ],
+    [
+      'PMM cannot tell',
+      { ...NO_RISKS, restore_may_stop_known: false },
+      'MuiAlert-colorWarning',
+      /cannot tell whether it can stop after/,
+    ],
+  ])('words the headline when %s', async (_when, risks, color, text) => {
+    server.answers['/backupRisks/b-1'] = risks;
+    await openReport();
+    await waitFor(() =>
+      expect(screen.getByTestId('om-restore-verdict')).toHaveClass(color)
+    );
+    expect(screen.getByTestId('om-restore-verdict')).toHaveTextContent(text);
+  });
+
+  it.each(['restore_may_stop', 'restore_may_stop_unknown'])(
+    'takes %s from the findings when the risks cannot be read',
+    async (code) => {
+      server.failing['/backupRisks/b-1'] = 'no answer';
+      await openReport({ findings: [{ code, blocking: false, text: 'x' }] });
+      expect(screen.getByTestId('om-restore-verdict')).toHaveClass(
+        'MuiAlert-colorWarning'
+      );
+    }
+  );
+
   it('marks the databases the backup lacks, and puts them first', async () => {
     await openReport({
       comparison: aComparison({
@@ -463,6 +497,42 @@ describe('the confirmation', () => {
     }
     fireEvent.click(screen.getByRole('checkbox'));
     expect(restoreButton()).toBeEnabled();
+  });
+
+  it("says that it cannot mark databases without the check's report", async () => {
+    await openConfirmation(null);
+    expect(screen.getByTestId('om-restore-databases')).toHaveTextContent(
+      /PMM cannot tell which of them the backup lacks/
+    );
+  });
+
+  it('waits for the risks before it can be released', async () => {
+    let release = (_risks: typeof NO_RISKS) => {};
+    server.answers['/backupRisks/b-1'] = new Promise((resolve) => {
+      release = resolve;
+    });
+    const { phrase } = await openConfirmation();
+    type(phrase, PHRASE);
+    expect(restoreButton()).toBeDisabled();
+    release(NO_RISKS);
+    await waitFor(() => expect(restoreButton()).toBeEnabled());
+  });
+
+  it('can be released when the risks cannot be read', async () => {
+    server.failing['/backupRisks/b-1'] = 'no answer';
+    const { phrase } = await openConfirmation();
+    type(phrase, PHRASE);
+    await waitFor(() => expect(restoreButton()).toBeEnabled());
+  });
+
+  it('names the field, and says why it cannot be released', async () => {
+    await openConfirmation({ client_connections: 1 });
+    expect(
+      screen.getByRole('textbox', { name: `Type ${PHRASE} to confirm.` })
+    ).toBeVisible();
+    expect(restoreButton()).toHaveAccessibleDescription(
+      'It needs the phrase and the tick.'
+    );
   });
 
   it('shows a refusal, and starts over once the version has moved', async () => {

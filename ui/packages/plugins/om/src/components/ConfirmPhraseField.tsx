@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useId } from 'react';
 import { Box, TextField, Typography } from '@mui/material';
 
 /** The field in which an admin types a phrase to release an action that cannot be undone. */
@@ -26,22 +27,26 @@ export const ConfirmPhraseField = ({
   phrase: string;
   value: string;
   onChange: (value: string) => void;
-}) => (
-  <Box>
-    <Typography variant="body2" sx={{ mb: 1 }}>
-      Type{' '}
-      <Box component="span" sx={{ fontWeight: 700, whiteSpace: 'pre-wrap' }}>
-        {phrase}
-      </Box>{' '}
-      to confirm.
-    </Typography>
-    <TextField
-      fullWidth
-      size="small"
-      value={value}
-      autoComplete="off"
-      placeholder={phrase}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  </Box>
-);
+}) => {
+  const id = useId();
+  return (
+    <Box>
+      <Typography id={id} variant="body2" sx={{ mb: 1 }}>
+        Type{' '}
+        <Box component="span" sx={{ fontWeight: 700, whiteSpace: 'pre-wrap' }}>
+          {phrase}
+        </Box>{' '}
+        to confirm.
+      </Typography>
+      <TextField
+        fullWidth
+        size="small"
+        value={value}
+        autoComplete="off"
+        placeholder={phrase}
+        onChange={(event) => onChange(event.target.value)}
+        slotProps={{ htmlInput: { 'aria-labelledby': id } }}
+      />
+    </Box>
+  );
+};

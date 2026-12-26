@@ -66,6 +66,7 @@ import {
 } from '../operationHooks';
 import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
 import {
+  useBackupRisks,
   useCheckRestore,
   useRestoreOperation,
   useRestoreReport,
@@ -358,6 +359,7 @@ const RestoreConfirmation = ({
       <RestoreDatabases
         databases={restore.databases ?? []}
         comparison={report.data?.comparison}
+        reading={report.isPending}
       />
       <RestoreFindings
         findings={notices.filter((notice) => !isRiskFinding(notice))}
@@ -552,10 +554,16 @@ const RestoreOperationDialog = ({
     !report.data ||
     !clientsRead(report.data) ||
     report.data.client_connections > 0;
+  // Shares its read with the list of risks on the screen.
+  const risks = useBackupRisks(confirmable?.backup_id ?? null);
+  const reading =
+    confirmable !== undefined && (report.isPending || risks.isPending);
   const missing = [
     ...(consent.phrase === confirmable?.confirm_phrase ? [] : ['the phrase']),
     ...(needsTick && !consent.accepted ? ['the tick'] : []),
   ];
+  const needs = missing.length > 0 ? `It needs ${missing.join(' and ')}.` : '';
+  const held = reading ? 'PMM is reading the risks and the clients.' : needs;
 
   const onAction = (action: RestoreActionName) => {
     switch (action) {
@@ -610,27 +618,26 @@ const RestoreOperationDialog = ({
               />
             )}
             {confirmable && (
-              <Tooltip
-                title={
-                  missing.length > 0 ? `It needs ${missing.join(' and ')}.` : ''
-                }
-              >
-                <Box component="span">
-                  <Button
-                    variant="contained"
-                    color="error"
-                    disabled={
-                      busy ||
-                      report.isPending ||
-                      !confirmable.confirm_phrase ||
-                      missing.length > 0
-                    }
-                    onClick={() => followed.onConfirm(consent.phrase)}
+              <>
+                {held && (
+                  <Typography
+                    id="om-restore-held"
+                    variant="body2"
+                    color="text.secondary"
                   >
-                    Restore
-                  </Button>
-                </Box>
-              </Tooltip>
+                    {held}
+                  </Typography>
+                )}
+                <Button
+                  variant="contained"
+                  color="error"
+                  aria-describedby={held ? 'om-restore-held' : undefined}
+                  disabled={busy || !confirmable.confirm_phrase || held !== ''}
+                  onClick={() => followed.onConfirm(consent.phrase)}
+                >
+                  Restore
+                </Button>
+              </>
             )}
           </>
         )

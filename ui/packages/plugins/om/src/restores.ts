@@ -20,6 +20,7 @@ import { ownValue } from './constants';
 import { exactTime } from './format';
 import type {
   OmBackup,
+  OmBackupRisks,
   OmOperation,
   OmRestore,
   OmRestoreComparison,
@@ -335,6 +336,24 @@ export const doneWarnings = (restore: OmRestore): OmRestoreFinding[] => {
     ...warnings.filter((warning) => !first(warning)),
   ];
 };
+
+/** Whether a restore of a backup can stop half-way; the findings of its check answer until the risks are read. */
+export function stopRisk(
+  risks: OmBackupRisks | undefined,
+  findings: OmRestoreFinding[] | null | undefined
+): 'found' | 'unknown' | 'none' {
+  if (risks) {
+    if (!risks.restore_may_stop_known) {
+      return 'unknown';
+    }
+    return risks.restore_may_stop?.length ? 'found' : 'none';
+  }
+  const codes = findings?.map(({ code }) => code) ?? [];
+  if (codes.includes('restore_may_stop')) {
+    return 'found';
+  }
+  return codes.includes('restore_may_stop_unknown') ? 'unknown' : 'none';
+}
 
 /** How long PMM may look for a restore it sent before the reader is told (ms). */
 const SENDING_LONG_MS = 2 * 60 * 1000;
