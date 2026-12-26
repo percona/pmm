@@ -1682,9 +1682,23 @@ var restoreNothingSentReasons = map[string]string{
 	restoreReasonWaiting: "a restore waits in PBM that was sent outside PMM or whose record is gone, and it may still run; restarting " +
 		"pbm-agent on every member settles it",
 	pbmReasonPbmBusy:         "PBM is running another operation on the cluster",
+	pbmReasonNotConfigured:   "PBM on the cluster has no storage configured",
 	restoreReasonNotRecorded: "the host could not note the start on its disk, which may be full or read-only",
 	restoreReasonTooLate:     "the start reached the host too late every time, by that host's clock",
 	restoreReasonRefused:     "PBM refused to start the restore",
+}
+
+// restoreAbandonFirstReasons are solved by applying the backup settings or installing PBM, which PMM refuses while a restore is open.
+var restoreAbandonFirstReasons = []string{
+	pbmReasonNotConfigured, pbmReasonStorageNotInitialized, restoreFindingStorage, restoreReasonTooOld, restoreReasonVersionsDiffer,
+}
+
+// restoreAgainAdvice says what to do after a restore that found any of the reasons and changed nothing.
+func restoreAgainAdvice(reasons ...string) string {
+	if slices.ContainsFunc(reasons, func(reason string) bool { return slices.Contains(restoreAbandonFirstReasons, reason) }) {
+		return "Abandon this restore first, as PMM does not install PBM or apply backup settings while it is open. Then solve that and restore again"
+	}
+	return "Restore again once that is solved"
 }
 
 // restoreUnreadTexts says why PMM could not see how the cluster is after a restore.
@@ -1700,8 +1714,8 @@ var restoreUnreadTexts = map[string]string{
 func restoreReasonDetail(step string, ref pbmStepRef) string {
 	switch ref.Reason {
 	case restoreReasonNotReady:
-		return fmt.Sprintf("the cluster or the backup is not ready for a restore (%s), so nothing was changed; the restore's check says more. Restore "+
-			"again once that is solved", strings.Join(ref.Names, ", "))
+		return fmt.Sprintf("the cluster or the backup is not ready for a restore (%s), so nothing was changed; the restore's check says more. %s",
+			strings.Join(ref.Names, ", "), restoreAgainAdvice(ref.Names...))
 	case restoreReasonDatabasesChanged:
 		return "the cluster has a database that was not there when the restore was checked, so nothing was changed. Restore again: " +
 			"the new check shows it"
@@ -1743,7 +1757,7 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 	case restoreStartStep:
 		text := restoreNothingSentReasons[ref.Reason]
 		if text != "" {
-			return text + ", so the restore was not started; nothing was restored. Restore again once that is solved"
+			return text + ", so the restore was not started; nothing was restored. " + restoreAgainAdvice(ref.Reason)
 		}
 	case restoreObserveStep:
 		switch ref.Reason {

@@ -2698,3 +2698,16 @@ func TestStorableUser(t *testing.T) {
 		t.Run(name, func(t *testing.T) { assert.Equal(t, tc.storable, storableUser(tc.user)) })
 	}
 }
+
+func TestRestoreAgainAdvice(t *testing.T) {
+	const abandon = "Abandon this restore first, as PMM does not install PBM or apply backup settings while it is open. Then solve that and restore again"
+	for _, finding := range []string{"not_configured", "storage_not_initialized", "storage_differs", "pbm_too_old", "pbm_versions_differ"} {
+		assert.Equal(t, "the cluster or the backup is not ready for a restore (member_down, "+finding+"), so nothing was changed; the restore's check "+
+			"says more. "+abandon, restoreReasonDetail(restoreReadyStep, pbmStepRef{Reason: "restore_not_ready", Names: []string{"member_down", finding}}))
+	}
+	assert.Equal(t, "the cluster or the backup is not ready for a restore (member_down, pbm_busy), so nothing was changed; the restore's check "+
+		"says more. Restore again once that is solved",
+		restoreReasonDetail(restoreReadyStep, pbmStepRef{Reason: "restore_not_ready", Names: []string{"member_down", "pbm_busy"}}))
+	assert.Equal(t, "PBM on the cluster has no storage configured, so the restore was not started; nothing was restored. "+abandon,
+		restoreReasonDetail(restoreStartStep, pbmStepRef{Reason: "not_configured"}))
+}

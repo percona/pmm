@@ -758,7 +758,8 @@ new restore starts, one transaction (`restore_again.go`) closes the failed one a
 the failed one are refused while the check or the new restore is open. A block that was kept, or that a replaced restore left on
 after it can have changed data, stays kept for the new one: if that one fails too, only a person lifts it. A restore that
 succeeds lifts it. A failed restore that may still write (`sending`, `running`, `unfenced`, `unknown`) refuses both the check
-and the new restore: resume it, or abandon it, first. A check warns of an abandoned one of these states with
+and the new restore: resume it, or abandon it, first. `pbm.install`, `pbm.uninstall` and
+`pbm.configure` stay refused while any restore is open, so a failure that they solve says to abandon the restore first. A check warns of an abandoned one of these states with
 `earlier_restore_unsettled` until a later restore is done.
 
 | Failed in | Reasons |
