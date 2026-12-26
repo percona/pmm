@@ -747,6 +747,8 @@ saw no data dropped. The scan scheduler turns monitoring on again however the re
 `abandon_allows_writes` says what an abandon without `allow_writes` does, decided by the same function (`writeBlockStays`), and
 `write_block_stays_reason` why the block would stay: `data_may_have_changed`, `earlier_restore_may_run` or `block_kept` (by a
 person, or since an earlier restore). A lift ends that the block was kept, so the next restore starts without it.
+A restore that ended stays readable until its cluster is released or uninstalled. The last one is the newest `restore.run` with a
+`started_at` in `ListOperations`, as one that was cancelled before it began changed nothing.
 
 **Restore again.** A failed restore whose state says that it neither runs nor can start any more does not refuse a new
 `restore.check` or `restore.run`, of the same backup or another. It keeps its locks meanwhile, so such a check takes none. When the

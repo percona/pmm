@@ -303,7 +303,7 @@ func (r *restoreRunTest) plan(t *testing.T, op *models.OmOperation) {
 func (r *restoreRunTest) another(t *testing.T) {
 	t.Helper()
 	op := *r.op
-	op.ID, op.Version, op.Status = uuid.NewString(), 1, models.OmOperationChecking
+	op.ID, op.Version, op.Status, op.CreatedAt = uuid.NewString(), 1, models.OmOperationChecking, models.Now()
 	require.NoError(t, r.db.Insert(&op))
 	require.NoError(t, r.db.Insert(&models.OmRestoreCheck{OperationID: op.ID, BackupID: pbmParamsOf(&op).Check.BackupID, ClusterID: r.clusterID}))
 	r.plan(t, &op)
@@ -2138,6 +2138,33 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 			})
 		}
 	}
+
+	t.Run("stays readable after its end, also once a newer one replaced it", func(t *testing.T) {
+		r := newRestoreRun(t)
+		script := r.sim.script
+		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
+		r.drive(t, models.OmOperationFailed)
+		first := *r
+		r.sim.script, r.sim.name = script, ""
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		last := get(t, r)
+		assert.Equal(t, omv1.RestoreState_RESTORE_STATE_DONE, last.State)
+		assert.NotNil(t, last.Comparison)
+		assert.Len(t, last.Databases, len(r.sim.inventory.Databases))
+		assert.False(t, last.CanResume || last.CanRestoreAgain || last.AbandonAllowsWrites)
+
+		replaced := get(t, &first)
+		assert.Equal(t, omv1.RestoreState_RESTORE_STATE_FAILED, replaced.State)
+		assert.True(t, replaced.DataDropped)
+		assert.False(t, replaced.CanResume || replaced.CanRestoreAgain || replaced.AbandonAllowsWrites)
+
+		resp, err := r.svc.ListOperations(t.Context(), &omv1.ListOperationsRequest{ClusterId: &r.clusterID})
+		require.NoError(t, err)
+		newest := slices.IndexFunc(resp.Operations, func(op *omv1.Operation) bool { return op.Kind == restoreRunKind && op.StartedAt != nil })
+		require.GreaterOrEqual(t, newest, 0)
+		assert.Equal(t, r.op.ID, resp.Operations[newest].Id, "the newest that began is the one to show")
+	})
 
 	t.Run("cannot be resumed while a lift of the block is open", func(t *testing.T) {
 		r := newRestoreRun(t)
