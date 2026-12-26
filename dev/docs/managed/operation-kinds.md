@@ -680,8 +680,11 @@ rules, as pure functions) and `restore_monitoring.go`.
   as soon as the record says that data was dropped.
 - **`restore_users`** brings back PMM's automation user and the monitoring users, whose passwords went back to the backup's.
 - **`restore_verify`** compares the cluster with the manifest, without PMM's own users. A difference fails the restore, unless
-  the manifest may not be what the backup holds: changes after or during the backup, or not known. Then the restore succeeds with
-  the warning `comparison_uncertain`.
+  the manifest may not be what the backup holds in just that kind. `structure_changes_after` and `_unknown` explain namespaces,
+  options and indexes; `account_changes_after` and `_unknown` explain users and roles; `ddl_during_backup` and `ddl_unknown` explain
+  options and indexes, and namespaces only together with `namespaces_during_unknown`, which explains nothing by itself;
+  `backup_not_read` explains everything. When every difference is explained, the restore succeeds with the warning
+  `comparison_uncertain`, which counts them.
 - **`restore_guard_off`** turns monitoring on and lifts the block if it is PMM's.
 
 **Commands that wait.** PBM keeps the commands it was sent, and an agent takes one that is at most a minute older than its own

@@ -109,13 +109,6 @@ var restoreUnsentReasons = []string{
 	restoreReasonRefused, restoreReasonNotRecorded, restoreReasonTooLate,
 }
 
-// restoreUncertainCodes are what a comparison leaves open that can make a cluster restored as it should be differ from PMM's
-// record of the backup.
-var restoreUncertainCodes = []string{
-	compareStructureChanged, compareStructureUnknown, compareAccountsChanged, compareAccountsUnknown, compareDDLDuringBackup,
-	compareDDLUnknown, compareDuringUnknown, compareBackupNotRead,
-}
-
 // restoreRun is one run of a restore's step: the step's reference, and the restore's record and progress, which outlive it.
 type restoreRun struct {
 	*pbmStepExecutor
@@ -1302,14 +1295,15 @@ func (r *restoreRun) verify(ctx context.Context) (StepResultKind, error) {
 			"compare documents")
 	}
 	r.p.warn(restoreWarningAccounts, "only the names of users and roles were compared, not passwords or rights")
-	uncertain := slices.ContainsFunc(comparison.NotCompared, func(n notCompared) bool { return slices.Contains(restoreUncertainCodes, n.Code) })
+	unexplained := comparison.unexplained()
 	switch {
-	case comparison.differs() && !uncertain:
-		r.ref.Names = comparison.counts()
+	case unexplained.differs():
+		r.ref.Names = unexplained.counts()
 		return r.fail(restoreReasonCheckFailed)
 	case comparison.differs():
-		r.p.warn(restoreWarningUncertain, "the cluster differs from PMM's record of the backup, but the record may not be what the backup holds, "+
-			"so PMM cannot tell whether the restore is complete")
+		r.p.warn(restoreWarningUncertain, fmt.Sprintf("the cluster differs from PMM's record of the backup (%s), but in this the record may not be "+
+			"what the backup holds, so PMM cannot tell whether the restore is complete; look at the differences",
+			strings.Join(comparison.counts(), ", ")))
 	case comparison.result() == comparisonIncomplete:
 		r.p.warn(restoreWarningIncomplete, "PMM could not compare all of the cluster with the backup")
 	}

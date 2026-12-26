@@ -1108,17 +1108,46 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		assert.True(t, r.blocked(t))
 	})
 
-	for name, change := range map[string]func(*models.OmBackupManifest){
-		"the structure changed after the backup":         func(m *models.OmBackupManifest) { m.StructureChangesAfter = new(int32(1)) },
-		"it is not known whether the structure did":      func(m *models.OmBackupManifest) { m.StructureChangesAfter = nil },
-		"the accounts changed after the backup":          func(m *models.OmBackupManifest) { m.AccountChangesAfter = new(int32(2)) },
-		"it is not known whether the accounts did":       func(m *models.OmBackupManifest) { m.AccountChangesAfter = nil },
-		"it is not known what changed during the backup": func(m *models.OmBackupManifest) { m.ChangedDuring = nil },
+	during := func(warning string) func(*testing.T, *restoreRunTest) {
+		return func(t *testing.T, r *restoreRunTest) {
+			t.Helper()
+			_, err := r.db.Exec("UPDATE om_backups SET warnings = $1", encodeJSON([]string{warning}))
+			require.NoError(t, err)
+		}
+	}
+	noLists := func(m *models.OmBackupManifest) { m.ChangedDuring = nil }
+	for name, tc := range map[string]struct {
+		change  func(*models.OmBackupManifest)
+		backup  func(*testing.T, *restoreRunTest)
+		succeed bool
+	}{
+		"the structure changed after the backup":       {change: func(m *models.OmBackupManifest) { m.StructureChangesAfter = new(int32(1)) }, succeed: true},
+		"it is not known whether the structure did":    {change: func(m *models.OmBackupManifest) { m.StructureChangesAfter = nil }, succeed: true},
+		"the accounts changed after the backup":        {change: func(m *models.OmBackupManifest) { m.AccountChangesAfter = new(int32(2)) }},
+		"it is not known whether the accounts did":     {change: func(m *models.OmBackupManifest) { m.AccountChangesAfter = nil }},
+		"only the lists of the changes are missing":    {change: noLists},
+		"collections changed during the backup":        {backup: during(backupWarningDDL)},
+		"it is not known whether collections did":      {backup: during(backupWarningDDLUnknown)},
+		"they changed and the lists are missing":       {change: noLists, backup: during(backupWarningDDL), succeed: true},
+		"it is not known and the lists are missing":    {change: noLists, backup: during(backupWarningDDLUnknown), succeed: true},
+		"the structure and the accounts changed after": {change: func(m *models.OmBackupManifest) { m.StructureChangesAfter, m.AccountChangesAfter = nil, nil }, succeed: true},
 	} {
-		t.Run("a difference is only a warning when "+name, func(t *testing.T) {
-			r := restored(t, change)
+		t.Run("a missing namespace when "+name, func(t *testing.T) {
+			r := restored(t, tc.change)
+			if tc.backup != nil {
+				tc.backup(t, r)
+			}
+			if !tc.succeed {
+				failed := r.drive(t, models.OmOperationFailed)
+				assert.Equal(t, "restore_check_failed", failed.GetFailureReason())
+				assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+				return
+			}
 			r.drive(t, models.OmOperationSucceeded)
-			assert.Contains(t, warningCodes(r.progress(t).Warnings), restoreWarningUncertain)
+			warnings := r.progress(t).Warnings
+			i := slices.IndexFunc(warnings, func(finding restoreFinding) bool { return finding.Code == restoreWarningUncertain })
+			require.GreaterOrEqual(t, i, 0)
+			assert.Contains(t, warnings[i].Text, "1 missing namespace")
 			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
 		})
 	}

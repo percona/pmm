@@ -556,3 +556,53 @@ func TestCompareIndexes(t *testing.T) {
 		assert.Equal(t, comparisonMatchesCompared, result.result())
 	})
 }
+
+func TestUnexplainedDifferences(t *testing.T) {
+	index := []namespaceIndex{{Namespace: "shop.orders", Index: "a_1"}}
+	differences := map[string]backupComparison{
+		"databases":         {DatabasesNotInBackup: []string{"old"}},
+		"missing namespace": {NamespacesMissing: []string{"shop.orders"}},
+		"extra namespace":   {NamespacesExtra: []string{"shop.old"}},
+		"options":           {OptionsDiffer: []namespaceDifference{{Namespace: "shop.orders", Fields: []string{"capped"}}}},
+		"missing index":     {IndexesMissing: index},
+		"extra index":       {IndexesExtra: index},
+		"index":             {IndexesDiffer: index},
+		"extra user":        {UsersRemoved: []string{"admin.a"}},
+		"missing user":      {UsersReturning: []string{"admin.a"}},
+		"extra role":        {RolesRemoved: []string{"admin.r"}},
+		"missing role":      {RolesReturning: []string{"admin.r"}},
+	}
+	names := []string{"databases", "missing namespace", "extra namespace"}
+	details := []string{"options", "missing index", "extra index", "index"}
+	accounts := []string{"extra user", "missing user", "extra role", "missing role"}
+	structure := slices.Concat(names, details)
+	for name, tc := range map[string]struct {
+		codes    []string
+		explains []string
+	}{
+		"nothing is uncertain":          {},
+		"what is never compared":        {codes: compareNeverCodes},
+		"structure_changes_after":       {codes: []string{compareStructureChanged}, explains: structure},
+		"structure_changes_unknown":     {codes: []string{compareStructureUnknown}, explains: structure},
+		"account_changes_after":         {codes: []string{compareAccountsChanged}, explains: accounts},
+		"account_changes_unknown":       {codes: []string{compareAccountsUnknown}, explains: accounts},
+		"ddl_during_backup":             {codes: []string{compareDDLDuringBackup}, explains: details},
+		"ddl_unknown":                   {codes: []string{compareDDLUnknown}, explains: details},
+		"namespaces_during_unknown":     {codes: []string{compareDuringUnknown}},
+		"ddl_during_backup, no lists":   {codes: []string{compareDDLDuringBackup, compareDuringUnknown}, explains: structure},
+		"ddl_unknown, no lists":         {codes: []string{compareDDLUnknown, compareDuringUnknown}, explains: structure},
+		"backup_not_read":               {codes: []string{compareBackupNotRead}, explains: slices.Concat(structure, accounts)},
+		"both the structure and others": {codes: []string{compareStructureChanged, compareAccountsUnknown}, explains: slices.Concat(structure, accounts)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for kind, comparison := range differences {
+				for _, code := range tc.codes {
+					comparison.skip(code)
+				}
+				left := comparison.unexplained()
+				assert.Equal(t, !slices.Contains(tc.explains, kind), left.differs(), kind)
+				assert.True(t, comparison.differs(), "the comparison itself still shows it")
+			}
+		})
+	}
+}
