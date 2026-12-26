@@ -24,6 +24,7 @@ import {
   DialogContent,
   DialogTitle,
   Stack,
+  Typography,
 } from '@mui/material';
 import { ConfirmPhraseField } from './ConfirmPhraseField';
 import { OmError } from './OmError';
@@ -35,6 +36,7 @@ export const MarkRepairedDialog = ({
   clusterName,
   phrase,
   writesBlocked,
+  mayStillRun,
   onAllowWrites,
   onClose,
 }: {
@@ -42,6 +44,8 @@ export const MarkRepairedDialog = ({
   clusterName: string | null;
   phrase: string;
   writesBlocked: boolean;
+  /** Whether a restore is known to have been abandoned while it could still run; false says only that it is not known. */
+  mayStillRun: boolean;
   onAllowWrites: () => void;
   onClose: () => void;
 }) => {
@@ -70,6 +74,20 @@ export const MarkRepairedDialog = ({
               Use this only when you repaired the data in another way. PMM does
               not check it. Backups are allowed again.
             </Alert>
+            {mayStillRun ? (
+              <Alert severity="warning" data-testid="om-repair-restart-agents">
+                A restore was abandoned while it could still run. First restart
+                pbm-agent on every member that holds data.
+              </Alert>
+            ) : (
+              <Typography
+                variant="body2"
+                data-testid="om-repair-restart-agents"
+              >
+                If a restore was abandoned while it could still run, first
+                restart pbm-agent on every member that holds data.
+              </Typography>
+            )}
             <ConfirmPhraseField
               phrase={wanted}
               value={typed}

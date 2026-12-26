@@ -340,6 +340,26 @@ describe('BackupsDialog', () => {
     ).toBeVisible();
   });
 
+  it.each([true, false])(
+    'warns in the marking of a restore that may still run, uncertain mark %s',
+    async (uncertain) => {
+      server.summaries = [
+        aSummary({
+          partly_restored_since: '2026-12-24T10:10:00Z',
+          partly_restored_uncertain: uncertain,
+          mark_repaired_phrase: 'REPAIRED orders 1',
+        }),
+      ];
+      open();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Mark as repaired' })
+      );
+      expect(screen.getByTestId('om-repair-restart-agents')).toHaveTextContent(
+        uncertain ? /^A restore was abandoned/ : /^If a restore was abandoned/
+      );
+    }
+  );
+
   it('holds back a restore while a failed one may still write', async () => {
     server.backups = [aBackup()];
     server.operations = [

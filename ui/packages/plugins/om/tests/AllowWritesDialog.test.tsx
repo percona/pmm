@@ -246,7 +246,7 @@ describe('AllowWritesDialog', () => {
 
 describe('MarkRepairedDialog', () => {
   const PHRASE = 'REPAIRED orders 1a2b3c4d';
-  const mark = (writesBlocked = false) => {
+  const mark = (writesBlocked = false, mayStillRun = false) => {
     const onAllowWrites = vi.fn();
     renderWithClient(
       <MarkRepairedDialog
@@ -254,6 +254,7 @@ describe('MarkRepairedDialog', () => {
         clusterName="orders"
         phrase={PHRASE}
         writesBlocked={writesBlocked}
+        mayStillRun={mayStillRun}
         onAllowWrites={onAllowWrites}
         onClose={vi.fn()}
       />
@@ -276,6 +277,22 @@ describe('MarkRepairedDialog', () => {
     expect(server.bodies).toEqual([{ confirm_phrase: PHRASE }]);
     expect(screen.queryByRole('button', { name: 'Allow writes' })).toBeNull();
   });
+
+  it.each([
+    [false, /^If a restore was abandoned while it could still run, first/],
+    [true, /^A restore was abandoned while it could still run\. First/],
+  ])(
+    'says to restart the agents before the mark, known to be needed %s',
+    (mayStillRun, text) => {
+      mark(false, mayStillRun);
+      const restart = screen.getByTestId('om-repair-restart-agents');
+      expect(restart).toHaveTextContent(text);
+      expect(restart).toHaveTextContent(
+        /restart pbm-agent on every member that holds data\.$/
+      );
+      expect(restart.matches('[role="alert"]')).toBe(mayStillRun);
+    }
+  );
 
   it('goes on to allow writes while they are blocked', async () => {
     const onAllowWrites = mark(true);

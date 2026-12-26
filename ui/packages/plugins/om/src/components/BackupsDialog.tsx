@@ -81,6 +81,7 @@ import { formatBytes, formatRunDuration, formatRunElapsed } from '../format';
 import { isOperationProgressing, useOmOperations } from '../operationHooks';
 import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
 import { useRestore } from '../restoreHooks';
+import { partlyRestoredOf } from '../restores';
 import { useOmSettings } from '../settingsHooks';
 import { useNow } from '../useNow';
 import type { OmBackup, OmOperation, OmPbmSummary } from '../types';
@@ -467,6 +468,7 @@ export const BackupsDialog = ({
             {...target}
             phrase={summary?.mark_repaired_phrase ?? ''}
             writesBlocked={!!summary?.writes_blocked_since}
+            mayStillRun={partlyRestoredOf(summary) === 'maybe'}
             onAllowWrites={() => setActing({ action: 'allow_writes' })}
           />
         );
