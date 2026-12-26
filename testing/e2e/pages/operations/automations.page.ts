@@ -9,7 +9,11 @@ export default class OperationsAutomationsPage extends BasePage {
   private readonly expandedRow = this.page
     .locator(tableDataRows)
     .filter({ has: this.page.getByRole('cell', { exact: true, name: 'Collapse' }) });
-  readonly steps = { installPackages: 'Installing packages', removePackages: 'Removing packages' };
+  readonly steps = {
+    formReplicaSet: 'Forming the replica set and creating users',
+    installPackages: 'Installing packages',
+    removePackages: 'Removing packages',
+  };
   builders = {
     abortButton: (replicaSetName: string) =>
       this.builders.installPanel(replicaSetName).getByRole('button', { exact: true, name: 'Abort' }),
@@ -63,6 +67,10 @@ export default class OperationsAutomationsPage extends BasePage {
       this.builders.scannedNode(nodeName).getByText(/ \(no answer\)$/),
     stepCell: (replicaSetName: string, text: string) =>
       this.builders.installPanel(replicaSetName).getByRole('table').getByRole('cell', { name: text }),
+    stepDetailsButton: (replicaSetName: string) =>
+      this.builders
+        .installPanel(replicaSetName)
+        .getByRole('button', { exact: true, name: 'Show step details' }),
   };
   buttons = {
     confirmAbort: this.page
