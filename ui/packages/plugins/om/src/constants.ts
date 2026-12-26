@@ -697,6 +697,7 @@ export const PBM_STEP_LABEL: Record<string, string> = {
   backup_delete: 'Deleting the backup',
   backup_delete_verify: 'Checking that the backup is gone',
   restore_inventory: 'Reading the cluster',
+  restore_write_block: 'Checking whether PMM can block writes',
   restore_preflight: 'Reading the backup in PBM',
   restore_compare: 'Comparing the backup with the cluster',
   restore_ready: 'Checking that nothing has changed',

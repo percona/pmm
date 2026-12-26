@@ -73,6 +73,7 @@ import {
   useRunRestore,
 } from '../restoreHooks';
 import {
+  blocksWrites,
   clientsRead,
   isCheckTooOld,
   isRiskFinding,
@@ -396,10 +397,12 @@ const RestoreConfirmation = ({
           label="I stopped these applications, or I accept that what they write can be lost or stay in the cluster."
         />
       )}
-      <Typography variant="body2">
-        PMM blocks writes of applications during the restore. Users with the
-        root role can still write.
-      </Typography>
+      {blocksWrites(restore) && (
+        <Typography variant="body2">
+          PMM blocks writes of applications during the restore. Users with the
+          root role can still write.
+        </Typography>
+      )}
       {restore.confirm_phrase && (
         <ConfirmPhraseField
           phrase={restore.confirm_phrase}

@@ -49,6 +49,13 @@ const RISK_FINDINGS = [
 export const isRiskFinding = ({ code }: OmRestoreFinding): boolean =>
   RISK_FINDINGS.includes(code);
 
+/** The findings that PMM cannot block writes during a restore, or could not find out. */
+const WRITE_BLOCK_FINDINGS = ['write_block_unavailable', 'write_block_unknown'];
+
+/** Whether PMM blocks writes during a restore, as far as its notices tell. */
+export const blocksWrites = (restore: OmRestore): boolean =>
+  !restore.notices?.some(({ code }) => WRITE_BLOCK_FINDINGS.includes(code));
+
 const CLIENTS_UNREAD = 'clients_unknown';
 const CLIENT_FINDINGS = ['clients_connected', CLIENTS_UNREAD];
 

@@ -473,6 +473,23 @@ describe('the confirmation', () => {
     expect(server.bodies).toEqual([{ version: 4, confirm_phrase: PHRASE }]);
   });
 
+  it.each(['write_block_unavailable', 'write_block_unknown'])(
+    'promises no write block with the notice %s',
+    async (code) => {
+      const text = 'Stop every application before you go on.';
+      server.answers[`/restoreChecks/${CHECK}`] = aReport();
+      server.operations = [awaiting()];
+      server.answers[`/restores/${RESTORE}`] = aRestore({
+        notices: [{ code, blocking: false, text }],
+      });
+      dialog({ operationId: RESTORE });
+      expect(await screen.findByTestId('om-restore-notices')).toHaveTextContent(
+        text
+      );
+      expect(screen.queryByText(/PMM blocks writes/)).toBeNull();
+    }
+  );
+
   it.each([
     [
       'applications were connected',

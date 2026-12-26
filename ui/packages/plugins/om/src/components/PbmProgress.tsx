@@ -59,6 +59,7 @@ export const PBM_STEP_ROWS: Record<string, StepMatrixRow[]> = {
   ],
   'restore.check': [
     { step: 'restore_inventory', perMember: false },
+    { step: 'restore_write_block', perMember: false },
     { step: 'restore_preflight', perMember: false },
     { step: 'restore_compare', perMember: false },
   ],
