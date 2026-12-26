@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ClusterRestoreChips,
@@ -42,6 +42,22 @@ const chips = () =>
   [...document.querySelectorAll('.MuiChip-label')].map((el) => el.textContent);
 
 describe('ClusterRestoreChips', () => {
+  it.each([
+    ['om-partly-restored', 'Partly restored', /Do not use this cluster/],
+    ['om-writes-blocked', 'Writes blocked', /Applications cannot write/],
+  ])('says since when to a keyboard on %s', async (id, label, text) => {
+    renderWithClient(
+      <ClusterRestoreChips summary={aSummary({ ...PARTLY, ...BLOCKED })} />
+    );
+    const chip = await screen.findByTestId(id);
+    expect(chip).toHaveAttribute('tabindex', '0');
+    expect(chip).not.toHaveAttribute('aria-label');
+    expect(chip).toHaveTextContent(label);
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => chip.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+  });
+
   it.each([
     ['no restore', {}, [], []],
     ['a partly restored cluster', PARTLY, [], ['Partly restored']],

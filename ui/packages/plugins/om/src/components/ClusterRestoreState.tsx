@@ -72,9 +72,11 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
     <Stack direction="row" sx={{ gap: 0.5 }}>
       {partlySince && (
         <Tooltip
+          describeChild
           title={`Do not use this cluster. Since ${exactTime(partlySince)}`}
         >
           <Chip
+            tabIndex={0}
             size="small"
             color="error"
             label="Partly restored"
@@ -85,9 +87,11 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
       {/* A running restore blocks writes itself. */}
       {blockedSince && !restoring && (
         <Tooltip
+          describeChild
           title={`Applications cannot write. Since ${exactTime(blockedSince)}`}
         >
           <Chip
+            tabIndex={0}
             size="small"
             color="warning"
             label="Writes blocked"
