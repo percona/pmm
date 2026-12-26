@@ -406,10 +406,10 @@ export const RestoreDifferencesView = ({
 
 const VERDICT = {
   found:
-    'A restore of this backup can stop after the current data is deleted. Choose another backup if you can. It replaces all data of the cluster.',
+    'A restore of this backup can stop after the current data is deleted. Choose another backup if you can. The restore replaces all data of the cluster.',
   unknown:
-    'This backup can be restored, but PMM cannot tell whether it can stop after the current data is deleted. It replaces all data of the cluster.',
-  none: 'This backup can be restored. It replaces all data of the cluster.',
+    'This backup can be restored, but PMM cannot tell whether it can stop after the current data is deleted. The restore replaces all data of the cluster.',
+  none: 'This backup can be restored. The restore replaces all data of the cluster.',
 };
 
 /** What a restore of a backup would change, in the order in which it matters. */
