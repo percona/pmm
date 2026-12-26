@@ -565,6 +565,11 @@ const RestoreOperationDialog = ({
   ];
   const needs = missing.length > 0 ? `It needs ${missing.join(' and ')}.` : '';
   const held = reading ? 'PMM is reading the risks and the clients.' : needs;
+  const unreadRisks =
+    risks.isError && !risks.data
+      ? 'PMM could not read all risks of this backup. See Risks above.'
+      : '';
+  const note = held || unreadRisks;
 
   const onAction = (action: RestoreActionName) => {
     switch (action) {
@@ -620,19 +625,19 @@ const RestoreOperationDialog = ({
             )}
             {confirmable && (
               <>
-                {held && (
+                {note && (
                   <Typography
-                    id="om-restore-held"
+                    id="om-restore-note"
                     variant="body2"
                     color="text.secondary"
                   >
-                    {held}
+                    {note}
                   </Typography>
                 )}
                 <Button
                   variant="contained"
                   color="error"
-                  aria-describedby={held ? 'om-restore-held' : undefined}
+                  aria-describedby={note ? 'om-restore-note' : undefined}
                   disabled={busy || !confirmable.confirm_phrase || held !== ''}
                   onClick={() => followed.onConfirm(consent.phrase)}
                 >

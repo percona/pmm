@@ -523,6 +523,19 @@ describe('the confirmation', () => {
     const { phrase } = await openConfirmation();
     type(phrase, PHRASE);
     await waitFor(() => expect(restoreButton()).toBeEnabled());
+    expect(restoreButton()).toHaveAccessibleDescription(
+      'PMM could not read all risks of this backup. See Risks above.'
+    );
+    delete server.failing['/backupRisks/b-1'];
+    fireEvent.click(
+      within(screen.getByTestId('om-restore-risks')).getByRole('button', {
+        name: 'Try again',
+      })
+    );
+    await waitFor(() =>
+      expect(restoreButton()).not.toHaveAccessibleDescription()
+    );
+    expect(restoreButton()).toBeEnabled();
   });
 
   it('names the field, and says why it cannot be released', async () => {

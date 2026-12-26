@@ -21,6 +21,7 @@ import {
   AccordionDetails,
   AccordionSummary,
   Alert,
+  Button,
   Box,
   Chip,
   LinearProgress,
@@ -185,6 +186,16 @@ export const RestoreRisks = ({
             severity="warning"
             title="Could not read all collections at risk"
             messages={risks.error.message}
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                disabled={risks.isFetching}
+                onClick={() => void risks.refetch()}
+              >
+                Try again
+              </Button>
+            }
           />
           <RestoreFindings findings={(findings ?? []).filter(isRiskFinding)} />
         </>
