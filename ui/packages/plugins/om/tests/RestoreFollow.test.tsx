@@ -635,6 +635,48 @@ describe('an abandon', () => {
     expect(button('Allow writes')).toBeEnabled();
   });
 
+  it('forgets a lift that failed once a later one allowed writes', async () => {
+    await abandonWith(
+      { allow_writes_operation_id: 'lift' },
+      'WRITE_BLOCK_STATE_ON'
+    );
+    const [abandoned, first] = server.operations;
+    const failedLift = { ...first, status: 'abandoned' } as OmOperation;
+    server.operations = [abandoned, failedLift];
+    await screen.findByText(/could not allow writes again/, undefined, {
+      timeout: 5000,
+    });
+    const second = anOperation({
+      id: 'lift-2',
+      kind: 'cluster.allow_writes',
+      status: 'awaiting_confirmation',
+    });
+    server.onWrite = (write) => {
+      if (write.endsWith(':confirm')) {
+        server.operations = [
+          { ...second, status: 'succeeded', version: 9 },
+          abandoned,
+          failedLift,
+        ];
+        server.answers[`/restores/${RESTORE}`] = aRestore();
+        return {};
+      }
+      server.operations = [second, abandoned, failedLift];
+      return { operation_id: 'lift-2', restore_may_be_writing: false };
+    };
+    press('Allow writes');
+    await screen.findByText(/does not repair the data/);
+    await waitFor(() => expect(button('Allow writes')).toBeEnabled());
+    press('Allow writes');
+    await waitFor(() => expect(button('Allow writes')).toBeNull());
+    press('Close');
+    expect(await screen.findByText('The restore is abandoned.')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByText(/could not allow writes again/)).toBeNull()
+    );
+    expect(button('Allow writes')).toBeNull();
+  });
+
   it('says when it cannot read the lift', async () => {
     server.failing['/operations/lift'] = 'no answer';
     await abandonWith(

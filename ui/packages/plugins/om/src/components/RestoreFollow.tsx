@@ -280,9 +280,12 @@ export const RestoreFailure = ({
 /** Follows a lift of the write block that somebody else, or PMM, started. */
 const LiftFollow = ({
   operationId,
+  unblocked,
   onAllowWrites,
 }: {
   operationId: string;
+  /** Whether the block was read as lifted, so that a lift without effect does not matter. */
+  unblocked: boolean;
   onAllowWrites?: () => void;
 }) => {
   const read = useOmOperation(operationId, { pollAwaiting: true });
@@ -319,6 +322,13 @@ const LiftFollow = ({
   }
   if (operation?.status === 'succeeded') {
     return <Alert severity="success">PMM allowed writes again.</Alert>;
+  }
+  if (
+    unblocked &&
+    operation &&
+    ['cancelled', 'abandoned', 'failed'].includes(operation.status)
+  ) {
+    return null;
   }
   if (operation?.status === 'cancelled') {
     return (
@@ -397,7 +407,11 @@ export const RestoreAbandoned = ({
         <Alert severity="info">The restore is abandoned.</Alert>
       )}
       {liftId && (
-        <LiftFollow operationId={liftId} onAllowWrites={onAllowWrites} />
+        <LiftFollow
+          operationId={liftId}
+          unblocked={restore?.write_block === 'WRITE_BLOCK_STATE_OFF'}
+          onAllowWrites={onAllowWrites}
+        />
       )}
       {outcome && (
         <RestorePart title="The data" testId="om-restore-data">
