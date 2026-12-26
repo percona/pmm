@@ -88,7 +88,7 @@ The block has the following limits:
 
 What happens to the block after a restore fails depends on the data:
 
-- **The restore surely never started**: PMM allows writes again by itself. It keeps the block if an earlier restore left the cluster partly restored, or if an earlier abandoned restore may still run.
+- **The restore surely never started**: PMM allows writes again by itself. It keeps the block if an earlier restore left the cluster partly restored, if an earlier abandoned restore may still run, or if the block was already kept on from an earlier restore.
 - **The data may have changed**: the block stays on until a new restore succeeds or you allow writes again. The cluster shows **Writes blocked**.
 
 ### Allow writes again
@@ -126,7 +126,7 @@ If a restore fails, the cluster shows **Restore failed**. Open the restore to se
 |-------|---------------|------------|
 | **This restore did not change the data** | The restore stopped before it deleted anything. | Solve the problem that the dialog names, then click **Restore again**. To keep the data as it is, click **Abandon**. If you must install PBM or apply the backup settings first, also click **Abandon**, because PMM does neither while the restore is open. |
 | **Partly restored: do not use this cluster** | The restore deleted data and didn't finish. | Click **Restore again**. If the dialog names a collection, or the backup has the warning that collections can stop the restore, choose another backup, because the same one can stop at the same place. |
-| **PMM does not know whether the restore finished**, or **The restore may still be writing** | PMM lost sight of the restore, which can go on without it. | Bring back the hosts that are down and check that `pbm-agent` runs on every member that holds data, then click **Resume**. PMM follows the restore and doesn't send it a second time. Do this also if the dialog shows that the data didn't change. |
+| **PMM does not know whether the restore finished**, or **The restore may still be writing** | PMM lost sight of the restore, which can go on without it. | Bring back the hosts that are down and check that `pbm-agent` runs on every member that holds data, then click **Resume**. PMM follows the restore and doesn't send it a second time. Do this also if the dialog shows **Partly restored** as well. PMM offers **Restore again** only after it knows how the restore ended. |
 | **The restore itself finished, but the work after it did not** | The data is restored, but PMM couldn't bring back its users, finish the comparison, or allow writes. | Solve the problem that the dialog names, then click **Resume** or **Compare again**. If the comparison keeps finding differences, click **Restore again**. If you accept the differences, click **Abandon**, then **Mark as repaired**. |
 
 PBM can also hold another restore that was sent outside PMM. If the dialog names one, restart `pbm-agent` on every member that holds data. What to do next depends on your own restore:
