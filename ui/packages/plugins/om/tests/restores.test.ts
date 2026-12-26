@@ -309,6 +309,17 @@ describe('restoreOutcome', () => {
     }
   );
 
+  it('says to abandon a restore that never started before PBM or its settings change', () => {
+    const abandonText = (state: OmRestoreState) => {
+      const { actions, more } = restoreOutcome(failed(), at(state));
+      return [...actions, ...more].find(({ name }) => name === 'abandon')?.text;
+    };
+    const first = /Do this first if you must apply the backup settings/;
+    expect(abandonText('RESTORE_STATE_PLANNED')).toMatch(first);
+    expect(abandonText('RESTORE_STATE_NOT_STARTED')).toMatch(first);
+    expect(abandonText('RESTORE_STATE_UNKNOWN')).not.toMatch(first);
+  });
+
   it('is held up by another restore only as far as the server says', () => {
     const other = (status: OmOperation['status']) =>
       anOperation({ id: 'other', kind: 'restore.run', status });

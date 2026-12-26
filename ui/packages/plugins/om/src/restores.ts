@@ -326,7 +326,11 @@ export function restoreOutcome(
     },
     abandon: {
       label: 'Abandon',
-      text: 'PMM stops working on this restore. It does not repair or undo anything.',
+      text: `PMM stops working on this restore. It does not repair or undo anything.${
+        NEVER_STARTED.includes(restore.state)
+          ? ' Do this first if you must apply the backup settings or install PBM, as PMM does neither while this restore is open.'
+          : ''
+      }`,
     },
   };
   const action = (name: RestoreActionName): RestoreAction => ({
