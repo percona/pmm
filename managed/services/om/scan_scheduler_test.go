@@ -110,9 +110,16 @@ func TestReconcileMemberArbiters(t *testing.T) {
 	require.NoError(t, db.Insert(data))
 	require.NoError(t, db.Insert(arbiter))
 
+	marked := &models.OmClusterMember{
+		ID: uuid.New().String(), ClusterID: clusterID, ReplicaSetRef: &rs.ID, Process: models.OmMemberMongod,
+		Host: "node02", RSMemberID: new(int32(2)), IsArbiter: true, State: models.OmMemberAccepted, AddedByOperation: opID,
+	}
+	require.NoError(t, db.Insert(marked))
+
 	reader := &fakeFactReader{facts: map[string]map[string]any{
-		data.ID:    {"database.is_arbiter": false},
-		arbiter.ID: {"database.is_arbiter": true},
+		data.ID:    {"database.is_arbiter": nil, "database.set_name": "rs0"},
+		arbiter.ID: {"database.is_arbiter": true, "database.set_name": "rs0"},
+		marked.ID:  {"database.is_arbiter": nil, "database.set_name": "rs0"},
 	}}
 	scheduler := NewScanScheduler(db, logrus.WithField("test", t.Name()), &fakeClusterScanRequester{}).WithReader(reader)
 
@@ -123,6 +130,27 @@ func TestReconcileMemberArbiters(t *testing.T) {
 	assert.True(t, isArbiter, "the arbiter member is flagged from its managed-scan facts")
 	require.NoError(t, db.QueryRow("SELECT is_arbiter FROM om_cluster_members WHERE id = $1", data.ID).Scan(&isArbiter))
 	assert.False(t, isArbiter, "a data-bearing member is not flagged")
+	require.NoError(t, db.QueryRow("SELECT is_arbiter FROM om_cluster_members WHERE id = $1", marked.ID).Scan(&isArbiter))
+	assert.False(t, isArbiter, "a data-bearing member recorded as an arbiter is corrected")
+}
+
+func TestReportedArbiter(t *testing.T) {
+	for name, tc := range map[string]struct {
+		facts   map[string]any
+		arbiter bool
+		known   bool
+	}{
+		"an arbiter":                    {map[string]any{"database.is_arbiter": true, "database.set_name": "rs0"}, true, true},
+		"a data member":                 {map[string]any{"database.is_arbiter": nil, "database.set_name": "rs0"}, false, true},
+		"an unanswered hello":           {map[string]any{"database.is_arbiter": nil, "database.set_name": nil}, false, false},
+		"a host read without a service": {map[string]any{factAgentElevation: elevationRoot}, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			arbiter, known := reportedArbiter(tc.facts)
+			assert.Equal(t, tc.arbiter, arbiter)
+			assert.Equal(t, tc.known, known)
+		})
+	}
 }
 
 func TestScanSchedulerNonLeaderDoesNothing(t *testing.T) {

@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
@@ -34,6 +35,18 @@ const (
 	scanProfileInstallCheck   = "install_check"
 	scanProfileUninstallCheck = "uninstall_check"
 )
+
+// scanRunRunning is the status of a scan run that has not ended.
+const scanRunRunning = "running"
+
+// rescanInterval is the length of the time windows in which a scan is asked for again at most once under one key;
+// two scans asked for at the end of one window and the start of the next can overlap.
+const rescanInterval = 5 * time.Minute
+
+// scanRun is om_inventory's record of one requested scan.
+type scanRun struct {
+	Status string `json:"status"`
+}
 
 // subjectKindMember labels a managed member as a scan subject, matching the kind the start gate reads
 // its observation back under.
@@ -74,8 +87,7 @@ func newInventoryScanRequester(db *reform.DB, l *logrus.Entry, client *extension
 }
 
 // RequestScan fulfils the driver's rescan seam: it asks om_inventory to scan an operation under the
-// profile the check set named, keyed so a retried request fulfils once. An install names its target
-// nodes and a cluster operation its members, so the request always carries a non-null subject list.
+// profile the check set named, and again under a new key in each rescanInterval window once the key's run has ended.
 func (r *inventoryScanRequester) RequestScan(operationID, profile, idempotencyKey string) error {
 	subjects := []scanSubject{}
 	switch profile {
@@ -98,9 +110,15 @@ func (r *inventoryScanRequester) RequestScan(operationID, profile, idempotencyKe
 		}
 		subjects = append(subjects, members...)
 	}
-	return r.post(context.Background(), scanRequest{
-		Profile: profile, IdempotencyKey: idempotencyKey, OperationID: operationID, Subjects: subjects,
-	})
+	run := &scanRun{}
+	request := scanRequest{Profile: profile, IdempotencyKey: idempotencyKey, OperationID: operationID, Subjects: subjects}
+	err := r.post(context.Background(), request, run)
+	if err != nil || run.Status == "" || run.Status == scanRunRunning {
+		return err
+	}
+	// An ended run never reruns, and the driver still asking means that its facts are missing or old.
+	request.IdempotencyKey = fmt.Sprintf("%s/%d", idempotencyKey, time.Now().Truncate(rescanInterval).Unix())
+	return r.post(context.Background(), request, nil)
 }
 
 // operationMemberSubjects lists a cluster operation's members as the per-host subjects its scan collects
@@ -192,7 +210,7 @@ func (r *inventoryScanRequester) RequestClusterScan(ctx context.Context, cluster
 	}
 	return r.post(ctx, scanRequest{
 		Profile: profile, IdempotencyKey: idempotencyKey, ClusterID: clusterID, Subjects: subjects,
-	})
+	}, nil)
 }
 
 // memberSubjects lists a cluster's live members as the per-host subjects a scan collects facts for,
@@ -226,9 +244,10 @@ func (r *inventoryScanRequester) memberPort(serviceID string) *uint16 {
 	return service.Port
 }
 
-// post sends one scan request as pmm-managed's own work and maps a failure to a profile-named error.
-func (r *inventoryScanRequester) post(ctx context.Context, body scanRequest) error {
-	err := r.app.call(asService(ctx), inventoryCall{method: http.MethodPost, path: "scans", body: body}, nil)
+// post sends one scan request as pmm-managed's own work, reads the recorded run into a non-nil run, and maps a
+// failure to a profile-named error.
+func (r *inventoryScanRequester) post(ctx context.Context, body scanRequest, run any) error {
+	err := r.app.call(asService(ctx), inventoryCall{method: http.MethodPost, path: "scans", body: body}, run)
 	if err != nil {
 		return fmt.Errorf("failed to request %s scan: %w", body.Profile, err)
 	}

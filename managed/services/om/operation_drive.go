@@ -144,22 +144,22 @@ func clusterScope(op *models.OmOperation) string {
 	return *op.ClusterID
 }
 
-// awaitingFreshReport reports whether a declared fact is still absent or was collected before an explicit
-// resume, so the driver waits for the scan it requested rather than judging a reading from before the fix.
-func awaitingFreshReport(checkSet CheckSet, facts map[string]any, ages map[string]time.Duration, sinceResume time.Duration) bool {
+// awaitingFreshReport reports whether a declared fact is still absent or was collected before the operation's rescan
+// request, so the driver waits for the scan it requested rather than judging an earlier reading.
+func awaitingFreshReport(checkSet CheckSet, facts map[string]any, ages map[string]time.Duration, sinceRequest time.Duration) bool {
 	for _, declared := range checkSet.Facts {
 		_, present := facts[declared.Name]
 		if !present {
 			return true
 		}
-		if ages[declared.Name] > sinceResume {
+		if ages[declared.Name] > sinceRequest {
 			return true
 		}
 	}
 	return false
 }
 
-// clearRescanRequestedAt drops the resume's rescan request once a reading collected after it has arrived,
+// clearRescanRequestedAt drops the operation's rescan request once a reading collected after it has arrived,
 // so later checking ticks judge the refreshed facts under their normal max age.
 func clearRescanRequestedAt(ctx context.Context, db *reform.DB, operationID string) error {
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {

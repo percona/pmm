@@ -16,7 +16,9 @@
 package om
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
@@ -158,6 +160,48 @@ func TestImportReusesTheRecordedClusterRows(t *testing.T) {
 			Phase: plans[0].Phase, Step: plans[0].Step, Attempt: 1, IdempotencyKey: uuid.New().String(),
 			Status: models.OmStepPlanned,
 		}))
+	})
+
+	t.Run("facts collected before the import are not judged", func(t *testing.T) {
+		cluster := setup(t)
+		db := cluster.svc.db
+		resp, err := cluster.svc.TriggerImport(t.Context(), &omv1.TriggerImportRequest{SeedServiceId: cluster.seedID, AdminUsername: "admin"})
+		require.NoError(t, err)
+
+		facts := map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationRoot, factImportIsArbiter: false},
+			"node-b": {factAgentElevation: elevationNone, factImportIsArbiter: true},
+		}
+		kind := ImportKind()
+		scans := &fakeScanRequester{}
+		drive := func(collectedAt time.Time) StartOutcome {
+			op, _, err := getOperation(db.Querier, resp.OperationId)
+			require.NoError(t, err)
+			checks := newFactCheckProvider(&fakeFactReader{
+				facts: facts, at: map[string]time.Time{"node-a": collectedAt, "node-b": collectedAt},
+			})
+			set, values, ages, subjects, err := checks.CheckInputs(t.Context(), op, kind)
+			require.NoError(t, err)
+			outcome, err := driveChecking(t.Context(), db, op, kind, set, values, ages, subjects, scans, checks, nil)
+			require.NoError(t, err)
+			return outcome
+		}
+
+		nodeB := func() importMember {
+			op, _, err := getOperation(db.Querier, resp.OperationId)
+			require.NoError(t, err)
+			members := importParamsOf(op).Members
+			return members[slices.IndexFunc(members, func(m importMember) bool { return m.Host == "node-b" })]
+		}
+
+		assert.Equal(t, CheckRescanRequested, drive(time.Now().Add(-time.Minute)))
+		assert.Len(t, scans.requests, 1, "the import asks for a scan of its own")
+		assert.False(t, nodeB().IsArbiter, "an earlier scan of the host does not set the role")
+		assert.Empty(t, nodeB().AgentElevation)
+
+		facts["node-b"] = map[string]any{factAgentElevation: elevationNone, factImportIsArbiter: false}
+		assert.Equal(t, CheckRescanRequested, drive(time.Now()), "the import's scan seals the plan")
+		assert.Equal(t, CheckFailed, drive(time.Now()), "the data member goes through the elevation gate")
 	})
 
 	t.Run("a member the cluster does not record refuses the import", func(t *testing.T) {

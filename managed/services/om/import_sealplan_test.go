@@ -187,6 +187,27 @@ func TestImportSealPlan(t *testing.T) {
 		assert.False(t, settled.Changed)
 	})
 
+	t.Run("keeps the arbiter role when a later scan does not answer", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "node-a", ServiceID: new("svc-1")}},
+		})
+		answered := map[string]map[string]any{"node-a": {factAgentElevation: elevationNone, factImportIsArbiter: true}}
+		outcome, err := importSealPlan(op, nil, answered)
+		require.NoError(t, err)
+		require.True(t, outcome.Changed)
+
+		var marked importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &marked))
+		require.True(t, marked.Members[0].IsArbiter)
+
+		unanswered := map[string]map[string]any{"node-a": {factAgentElevation: elevationNone, factImportIsArbiter: false}}
+		settled, err := importSealPlan(opWith(marked), nil, unanswered)
+		require.NoError(t, err)
+		assert.False(t, settled.Changed)
+		assert.False(t, importElevationRule(marked)(CheckContext{SubjectFacts: unanswered}).Blocked)
+	})
+
 	t.Run("does not flag a shared-host member its scan reports as an arbiter", func(t *testing.T) {
 		op := opWith(importParams{
 			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",

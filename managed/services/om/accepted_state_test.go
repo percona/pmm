@@ -19,9 +19,11 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -172,7 +174,10 @@ func TestBuildInstallAcceptedStateSkipsMonitoredArbiter(t *testing.T) {
 		{ID: "m0", Host: "node00", RSMemberID: &dataID, ServiceID: &serviceID, NodeID: &nodeID},
 		{ID: "m2", Host: "node02", RSMemberID: &arbiterID, ServiceID: &arbiterServiceID, NodeID: &arbiterNodeID, IsArbiter: true},
 	}
-	reader := &fakeFactReader{facts: map[string]map[string]any{"m0": memberScanFacts()}}
+	reader := &fakeFactReader{facts: map[string]map[string]any{
+		"m0": memberScanFacts(),
+		"m2": {"database.is_arbiter": true, "database.set_name": "rs0"},
+	}}
 	metrics := &fakeMetricsFactReader{facts: map[string]map[string]any{serviceID: memberMetricFacts()}}
 	params := installParams{
 		DataPath:    "/var/lib/mongo",
@@ -186,6 +191,112 @@ func TestBuildInstallAcceptedStateSkipsMonitoredArbiter(t *testing.T) {
 	require.True(t, ready, "a monitored arbiter is skipped, so the data member makes the state ready")
 	assert.Contains(t, state.Members, "m0")
 	assert.NotContains(t, state.Members, "m2", "a monitored arbiter is not recorded in the accepted state")
+}
+
+func TestUnconfirmedArbiters(t *testing.T) {
+	serviceID := "svc-m2"
+	arbiterMetrics := map[string]any{fieldNodeType: nodeTypeArbiter}
+	for name, tc := range map[string]struct {
+		member    models.OmClusterMember
+		facts     map[string]any
+		metrics   map[string]any
+		confirmed bool
+		// contradicted is whether a reading names another role, which holds the state back without a limit.
+		contradicted bool
+	}{
+		"scanned as an arbiter": {
+			member:    models.OmClusterMember{IsArbiter: true, ServiceID: &serviceID},
+			facts:     map[string]any{"database.is_arbiter": true, "database.set_name": "rs0"},
+			confirmed: true,
+		},
+		"scanned as a data member": {
+			member:       models.OmClusterMember{IsArbiter: true, ServiceID: &serviceID},
+			facts:        map[string]any{"database.is_arbiter": nil, "database.set_name": "rs0"},
+			metrics:      arbiterMetrics,
+			contradicted: true,
+		},
+		"never scanned": {
+			member: models.OmClusterMember{IsArbiter: true, ServiceID: &serviceID},
+		},
+		"never scanned, an arbiter by its metrics": {
+			member:    models.OmClusterMember{IsArbiter: true, ServiceID: &serviceID},
+			metrics:   arbiterMetrics,
+			confirmed: true,
+		},
+		"never scanned, a data member by its metrics": {
+			member:       models.OmClusterMember{IsArbiter: true, ServiceID: &serviceID},
+			metrics:      map[string]any{fieldNodeType: "mongod"},
+			contradicted: true,
+		},
+		"never scanned, metrics without a role": {
+			member:  models.OmClusterMember{IsArbiter: true, ServiceID: &serviceID},
+			metrics: map[string]any{fieldNodeType: ""},
+		},
+		"not answering hello": {
+			member: models.OmClusterMember{IsArbiter: true, ServiceID: &serviceID},
+			facts:  map[string]any{"database.is_arbiter": nil, "database.set_name": nil},
+		},
+		"not monitored":  {member: models.OmClusterMember{IsArbiter: true}, confirmed: true},
+		"not an arbiter": {member: models.OmClusterMember{ServiceID: &serviceID}, confirmed: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.member.ID = "m2"
+			scheduler := (&ScanScheduler{}).
+				WithReader(&fakeFactReader{facts: map[string]map[string]any{"m2": tc.facts}}).
+				WithMetricsReader(&fakeMetricsFactReader{facts: map[string]map[string]any{serviceID: tc.metrics}})
+			unconfirmed, contradicted := scheduler.unconfirmedArbiters(t.Context(), []*models.OmClusterMember{&tc.member})
+			assert.Equal(t, tc.confirmed, len(unconfirmed) == 0)
+			assert.Equal(t, tc.contradicted, contradicted)
+		})
+	}
+}
+
+func TestReconcileWaitsForAnUnreadArbiterForATime(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
+	dataService, arbiterService := uuid.New().String(), uuid.New().String()
+	data := scanMember(t, db, clusterID, dataService)
+	arbiter := scanMember(t, db, clusterID, arbiterService)
+	_, err := db.Exec("UPDATE om_cluster_members SET is_arbiter = true WHERE id = $1", arbiter)
+	require.NoError(t, err)
+	_, err = db.Exec("UPDATE om_clusters SET created_by = $1 WHERE id = $2", lockOperation(t, db.Querier, clusterID), clusterID)
+	require.NoError(t, err)
+
+	logger, hook := logrustest.NewNullLogger()
+	metrics := &fakeMetricsFactReader{facts: map[string]map[string]any{dataService: memberMetricFacts()}}
+	tick := func(t *testing.T, managedFor time.Duration) []byte {
+		t.Helper()
+		_, err := db.Exec("UPDATE om_clusters SET updated_at = $1 WHERE id = $2", time.Now().Add(-managedFor), clusterID)
+		require.NoError(t, err)
+		// A new scheduler each time stands for a restart or a new leader.
+		NewScanScheduler(db, logrus.NewEntry(logger), &fakeClusterScanRequester{}).
+			WithReader(&fakeFactReader{facts: map[string]map[string]any{data: memberScanFacts()}}).
+			WithMetricsReader(metrics).Tick(t.Context())
+		var document []byte
+		require.NoError(t, db.QueryRow(
+			"SELECT (SELECT document FROM om_cluster_states WHERE cluster_id = $1)", clusterID).Scan(&document))
+		return document
+	}
+
+	assert.Nil(t, tick(t, arbiterConfirmWait-time.Minute), "the unread arbiter holds the state back")
+	assert.Empty(t, hook.AllEntries())
+
+	metrics.facts[arbiterService] = map[string]any{fieldNodeType: "mongod"}
+	assert.Nil(t, tick(t, 10*arbiterConfirmWait), "a metric that names another role holds the state back without a limit")
+	assert.Empty(t, hook.AllEntries())
+
+	delete(metrics.facts, arbiterService)
+	document := tick(t, arbiterConfirmWait)
+	require.NotNil(t, document, "the arbiter holds the state back for a limited time only")
+	state, err := models.UnmarshalAcceptedState(document)
+	require.NoError(t, err)
+	assert.Contains(t, state.Members, data)
+	assert.NotContains(t, state.Members, arbiter)
+
+	tick(t, arbiterConfirmWait)
+	require.Len(t, hook.AllEntries(), 1, "the write is reported once")
+	assert.Equal(t, logrus.WarnLevel, hook.LastEntry().Level)
+	assert.Equal(t, []string{memberHost(arbiterService)}, hook.LastEntry().Data["members"])
 }
 
 func TestReconcileWritesAcceptedStateOnce(t *testing.T) {
@@ -213,9 +324,11 @@ func TestReconcileWritesAcceptedStateOnce(t *testing.T) {
 	rs := &models.OmReplicaSet{ID: uuid.New().String(), ClusterID: clusterID, Name: "rs0", Role: models.OmReplicaSetRolePlain}
 	require.NoError(t, db.Insert(rs))
 	rsMemberID := int32(0)
+	// The wrong role shows that the tick corrects it before it writes the state.
 	member := &models.OmClusterMember{
 		ID: uuid.New().String(), ClusterID: clusterID, ReplicaSetRef: &rs.ID, Process: models.OmMemberMongod,
 		Host: "node00", RSMemberID: &rsMemberID, ServiceID: &service.ServiceID, State: models.OmMemberAccepted, AddedByOperation: opID,
+		IsArbiter: true,
 	}
 	require.NoError(t, db.Insert(member))
 
