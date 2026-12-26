@@ -83,9 +83,9 @@ func membersMonitoring(q *reform.Querier, params pbmParams) ([]*models.Agent, er
 	return found, nil
 }
 
-// restoredUsers returns PMM's automation user, then the monitoring users of the members, and the agents of those left out because
-// they are not users with a password in the admin database.
-func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []string, error) {
+// restoredUsers returns PMM's automation user, then the monitoring users of the members, once for each password PMM has for one,
+// and those left out because they are not users with a password in the admin database.
+func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []restoredUser, error) {
 	var users []restoredUser
 	if params.AutomationSecretID != "" {
 		password, err := e.automationPassword(params)
@@ -100,7 +100,7 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []str
 	if err != nil {
 		return nil, nil, err
 	}
-	var leftOut []string
+	var leftOut []restoredUser
 	for _, agent := range agents {
 		user := restoredUser{
 			ids: []string{agent.AgentID}, name: agent.Username.Reveal(), password: agent.Password.Reveal(),
@@ -109,9 +109,11 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []str
 		if "admin."+user.name == pbmUserKey {
 			continue
 		}
-		known := slices.IndexFunc(users, func(other restoredUser) bool { return other.name == user.name })
+		known := slices.IndexFunc(users, func(other restoredUser) bool {
+			return other.name == user.name && (!other.monitors() || other.password == user.password)
+		})
 		if known >= 0 {
-			if users[known].monitors() && users[known].password == user.password {
+			if users[known].monitors() {
 				users[known].ids = append(users[known].ids, agent.AgentID)
 			}
 			continue
@@ -119,7 +121,7 @@ func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []str
 		options := agent.MongoDBOptions
 		if (options.AuthenticationMechanism != "" && !strings.HasPrefix(options.AuthenticationMechanism, "SCRAM-")) ||
 			(options.AuthenticationDatabase != "" && options.AuthenticationDatabase != "admin") || !storableUser(user) {
-			leftOut = append(leftOut, agent.AgentID)
+			leftOut = append(leftOut, user)
 			continue
 		}
 		users = append(users, user)

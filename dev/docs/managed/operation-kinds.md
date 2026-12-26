@@ -696,8 +696,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   still log in stays as it is, and one who no longer can is written again only when the login worked before the restore. The
   others are named in the warning `monitoring_user_left_out`. Only an answer of the primary counts, and one for the very user
   that was asked for; a login that could not be tried says nothing and is tried again. The restore's row keeps the ids of the
-  agents, whose users `GetRestore` names. A new restore takes over who could log in before the latest one that dropped data,
-  unless that one succeeded.
+  agents, whose users `GetRestore` names. While the cluster is only partly restored, a new restore takes over who could log in
+  before the one that left it so. When PMM has more than one password for a user, it tries each and brings back the one that worked.
   - The password written is the one PMM has then, so one changed in PMM while the restore ran becomes the user's.
   - A user that somebody removed from MongoDB on purpose, while the restore ran or after an earlier one that failed, comes back
     as long as PMM still monitors with it.

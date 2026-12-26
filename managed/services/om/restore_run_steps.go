@@ -1282,7 +1282,8 @@ func (r *restoreRun) tryLogins(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", err
 	}
-	user := r.currentUser(slices.DeleteFunc(users, func(user restoredUser) bool { return !user.monitors() }))
+	users = slices.DeleteFunc(users, func(user restoredUser) bool { return !user.monitors() })
+	user := r.currentUser(users)
 	if user == nil {
 		r.enter(phaseRead)
 		return StepResultTimedOut, nil
@@ -1301,7 +1302,12 @@ func (r *restoreRun) tryLogins(ctx context.Context) (StepResultKind, error) {
 	case !r.answered(*user, found):
 		return r.askAgain(pbmReasonClusterUnreadable)
 	case *found.LoggedIn:
-		r.forgetLogin(*user)
+		// Only one of the passwords PMM has for a user is the right one.
+		for _, other := range users {
+			if other.name == user.name {
+				r.forgetLogin(other)
+			}
+		}
 		r.p.LoggedIn = append(r.p.LoggedIn, user.ids...)
 	case !r.p.Inherited:
 		r.forgetLogin(*user)
@@ -1317,14 +1323,21 @@ func (r *restoreRun) restoreUsers(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", err
 	}
+	var brought []string
 	users = slices.DeleteFunc(users, func(user restoredUser) bool {
-		if r.bringsBack(user) {
+		if r.bringsBack(user) && !slices.Contains(brought, user.name) {
+			brought = append(brought, user.name)
 			return false
 		}
-		leftOut = append(leftOut, user.ids[0])
+		leftOut = append(leftOut, user)
 		return true
 	})
-	r.p.LeftOut = leftOut
+	r.p.LeftOut = nil
+	for _, user := range leftOut {
+		if !slices.Contains(brought, user.name) {
+			r.p.LeftOut = append(r.p.LeftOut, user.ids[0])
+		}
+	}
 	user := r.currentUser(users)
 	if user == nil {
 		return StepResultOk, nil

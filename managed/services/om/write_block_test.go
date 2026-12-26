@@ -183,6 +183,39 @@ func TestAllowWrites(t *testing.T) {
 	})
 }
 
+func TestRefuseLateSwitch(t *testing.T) {
+	db := lockTestDB(t)
+	f, _ := readyFixture(t, db)
+	restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
+	blockWrites(t, db, f.clusterID, restore.ID, time.Now())
+	_, err := db.Exec("UPDATE om_write_blocks SET on_since = NULL")
+	require.NoError(t, err)
+	refused := func(t *testing.T, text string) {
+		t.Helper()
+		err := db.InTransaction(func(tx *reform.TX) error { return refuseWriteBlocked(tx, f.clusterID) })
+		assertStatus(t, err, codes.FailedPrecondition, text)
+	}
+	waits := "restore " + restore.ID + " was about to block the writes of applications on cluster " + f.clusterID +
+		", and the block can still take effect late; PMM waits for that until "
+	refused(t, waits+"20 minutes after the restore ends; resume or abandon the failed restore first")
+
+	ended := time.Now().UTC().Truncate(time.Second)
+	step := &models.OmOperationStep{
+		ID: uuid.NewString(), OperationID: restore.ID, TargetKind: models.OmStepTargetRun, TargetID: restore.ID, Phase: "restore",
+		Step: restoreGuardOnStep, Attempt: 1, IdempotencyKey: uuid.NewString(), Status: models.OmStepFailed, FinishedAt: &ended,
+	}
+	require.NoError(t, db.Insert(step))
+	until := ended.Add(20 * time.Minute).Format(time.RFC3339)
+	refused(t, waits+until+"; resume or abandon the failed restore first")
+	_, err = db.Exec("UPDATE om_operations SET status = 'abandoned' WHERE id = $1", restore.ID)
+	require.NoError(t, err)
+	refused(t, waits+until)
+
+	step.FinishedAt = new(ended.Add(-21 * time.Minute))
+	require.NoError(t, db.Update(step))
+	refused(t, "PMM blocks the writes of applications on cluster "+f.clusterID+" since a restore; allow writes first")
+}
+
 func TestReconcileWriteBlocks(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	for name, tc := range map[string]struct {

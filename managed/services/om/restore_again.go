@@ -54,6 +54,21 @@ func openPbmWorkBut(tx *reform.TX, clusterID, operationID string) ([]openPbmWork
 	return open, rows.Err()
 }
 
+// refuseOpenLift refuses to end a restore with its write block kept while a lift of the block is open.
+func refuseOpenLift(tx *reform.TX, restore *models.OmOperation) error {
+	clusterID := pbmParamsOf(restore).ClusterID
+	open, err := openPbmWorkBut(tx, clusterID, restore.ID)
+	if err != nil {
+		return err
+	}
+	for _, work := range open {
+		if work.kind == allowWritesKind {
+			return busyClusterError(clusterID, work.kind+" operation", work.id, work.status)
+		}
+	}
+	return nil
+}
+
 // replaceableRestores returns the cluster's failed restores, which a new one may replace, and refuses while any other
 // backup-agent work is open or one of them may still write.
 func replaceableRestores(tx *reform.TX, clusterID, operationID string) ([]string, error) {
@@ -134,14 +149,17 @@ func restoreRunBeforeLocks(tx *reform.TX, op *models.OmOperation) error {
 	return takeOverMonitoring(tx, clusterID, op.ID)
 }
 
-// takeOverLogins passes on who could log in before the cluster's latest restore that dropped data, unless that one succeeded, as
-// it can have taken the logins that the next one is to bring back.
+// takeOverLogins passes on who could log in before the restore that left the cluster half done, as that one can have taken the
+// logins that the next one is to bring back.
 func takeOverLogins(tx *reform.TX, clusterID, operationID string) error {
+	partly, err := clusterAttentionSince(tx.Querier, clusterID, AttentionRestoreIncomplete)
+	if err != nil || partly == nil {
+		return err
+	}
 	var from string
-	var opStatus models.OmOperationStatus
-	err := tx.QueryRow("SELECT o.id, o.status FROM om_restores r JOIN om_operations o ON o.id = r.operation_id WHERE r.cluster_id = $1 "+
-		"AND r.data_dropped AND r.operation_id <> $2 ORDER BY r.started_at DESC NULLS LAST LIMIT 1", clusterID, operationID).Scan(&from, &opStatus)
-	if errors.Is(err, reform.ErrNoRows) || (err == nil && opStatus == models.OmOperationSucceeded) {
+	err = tx.QueryRow("SELECT operation_id FROM om_restores WHERE cluster_id = $1 AND data_dropped AND operation_id <> $2 "+
+		"ORDER BY started_at DESC NULLS LAST LIMIT 1", clusterID, operationID).Scan(&from)
+	if errors.Is(err, reform.ErrNoRows) {
 		return nil
 	}
 	if err != nil {

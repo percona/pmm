@@ -269,10 +269,16 @@ func newRestoreRun(t *testing.T) *restoreRunTest {
 // monitor adds a monitoring agent that logs in to the first member as a user.
 func (r *restoreRunTest) monitor(t *testing.T, username string) string {
 	t.Helper()
+	return r.monitorWith(t, username, "monitor-secret")
+}
+
+// monitorWith adds a monitoring agent that logs in to the first member as a user with a password.
+func (r *restoreRunTest) monitorWith(t *testing.T, username, password string) string {
+	t.Helper()
 	first, err := models.FindAgentByID(r.db.Querier, r.agentID)
 	require.NoError(t, err)
 	agent, err := models.CreateAgent(r.db.Querier, models.QANMongoDBProfilerAgentType, &models.CreateAgentParams{
-		PMMAgentID: *first.PMMAgentID, ServiceID: *first.ServiceID, Username: username, Password: "monitor-secret",
+		PMMAgentID: *first.PMMAgentID, ServiceID: *first.ServiceID, Username: username, Password: password,
 	})
 	require.NoError(t, err)
 	return agent.AgentID
@@ -1075,6 +1081,11 @@ func TestRestoreRunThatFails(t *testing.T) {
 		lift, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
 		require.NoError(t, err)
 		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t), AllowWrites: new(false),
+		})
+		assertStatus(t, err, codes.FailedPrecondition, "cluster "+r.clusterID+" is busy with cluster.allow_writes operation "+lift.OperationId)
+		assert.Equal(t, "failed", r.operation(t).Status)
+		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
 			OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
 		})
 		require.NoError(t, err)
@@ -1243,8 +1254,8 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	}
 
 	leftOut := func(names string) string {
-		return "PMM did not bring back these monitoring users, as it could not log in as them before the restore or they have no password in the " +
-			"admin database: " + names + "; check that they can log in"
+		return "PMM did not bring back these monitoring users, as it could log in as them before the restore with no password it has, or " +
+			"they have none in the admin database: " + names + "; check that they can log in"
 	}
 	leftOutText := func(t *testing.T, r *restoreRunTest) string {
 		t.Helper()
@@ -1355,6 +1366,30 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		require.NoError(t, err)
 		r.drive(t, models.OmOperationSucceeded)
 		assert.Equal(t, []string{automationUsername, "pmm_monitor"}, written(r))
+	})
+
+	t.Run("of two passwords PMM has for a user the one that works is brought back", func(t *testing.T) {
+		for _, right := range []string{"monitor-secret", "other-secret", ""} {
+			t.Run(right, func(t *testing.T) {
+				r := newRestoreRun(t)
+				r.monitorWith(t, "pmm_monitor", "other-secret")
+				r.sim.answer[pbmHostStepUserLogin] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+					return simLogin(req, !r.sim.restored && *req.Secret == right, true)
+				}
+				r.drive(t, models.OmOperationSucceeded)
+				if right == "" {
+					assert.Equal(t, []string{automationUsername}, written(r))
+					assert.Equal(t, leftOut("pmm_monitor"), leftOutText(t, r))
+					return
+				}
+				assert.Equal(t, []string{automationUsername, "pmm_monitor"}, written(r))
+				last := slices.IndexFunc(r.sim.requests, func(req extensionsPbmHostStepRequest) bool {
+					return req.StepKind == pbmHostStepUsersUpsert && req.Params.Username == "pmm_monitor"
+				})
+				assert.Equal(t, right, *r.sim.requests[last].Secret)
+				assert.Empty(t, leftOutText(t, r))
+			})
+		}
 	})
 
 	t.Run("a login counts only from the primary", func(t *testing.T) {
@@ -1821,6 +1856,16 @@ func TestRestoreAgain(t *testing.T) {
 		r.another(t)
 		r.drive(t, models.OmOperationSucceeded)
 		assert.False(t, r.progress(t).Inherited, "one that succeeded leaves nothing to take over")
+	})
+
+	t.Run("does not count a login from before one whose cluster was repaired since", func(t *testing.T) {
+		r, _ := failedOnce(t)
+		require.NoError(t, r.db.InTransaction(func(tx *reform.TX) error {
+			return clearOnCluster(tx.Querier, r.clusterID, AttentionRestoreIncomplete)
+		}))
+		r.another(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, r.progress(t).Inherited)
 	})
 
 	t.Run("does not count a login from before one that dropped nothing", func(t *testing.T) {

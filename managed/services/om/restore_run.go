@@ -366,7 +366,8 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 			return nil, status.Error(codes.Internal, err.Error())
 		}
 		warnings = append(warnings, restoreFinding{Code: "monitoring_user_left_out", Text: fmt.Sprintf("PMM did not bring back these monitoring "+
-			"users, as it could not log in as them before the restore or they have no password in the admin database: %s; check that they can log in",
+			"users, as it could log in as them before the restore with no password it has, or they have none in the admin database: %s; "+
+			"check that they can log in",
 			strings.Join(names, ", "))})
 	}
 	resp := &omv1.GetRestoreResponse{

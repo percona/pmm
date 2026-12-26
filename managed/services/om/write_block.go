@@ -211,8 +211,56 @@ func refuseWriteBlocked(tx *reform.TX, clusterID string) error {
 	if block == nil {
 		return nil
 	}
+	if block.OnSince == nil {
+		err = refuseLateSwitch(tx, block)
+		if err != nil {
+			return err
+		}
+	}
 	return status.Errorf(codes.FailedPrecondition,
 		"PMM blocks the writes of applications on cluster %s since a restore; allow writes first", clusterID)
+}
+
+// refuseLateSwitch says what to wait for while a restore's switch of a write block can still reach the host.
+func refuseLateSwitch(tx *reform.TX, block *models.OmWriteBlock) error {
+	settled, err := writeBlockSettled(tx, block)
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	if settled != nil && !settled.After(time.Now()) {
+		return nil
+	}
+	restore, _, err := getOperation(tx.Querier, block.OperationID)
+	if err != nil {
+		return operationReadError(err)
+	}
+	until := "20 minutes after the restore ends"
+	if settled != nil {
+		until = settled.UTC().Format(time.RFC3339)
+	}
+	text := fmt.Sprintf("restore %s was about to block the writes of applications on cluster %s, and the block can still take effect late; "+
+		"PMM waits for that until %s", block.OperationID, block.ClusterID, until)
+	if restore.Status == models.OmOperationFailed {
+		text += "; resume or abandon the failed restore first"
+	}
+	return status.Error(codes.FailedPrecondition, text)
+}
+
+// writeBlockSettled returns the time after which the switch of a write block cannot reach the host, nil while that is not known.
+func writeBlockSettled(tx *reform.TX, block *models.OmWriteBlock) (*time.Time, error) {
+	// A failed restore has no end of its own while it can be resumed, but its steps have.
+	var ended *time.Time
+	err := tx.QueryRow("SELECT CASE WHEN EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = o.id "+
+		"AND status IN ('dispatching', 'running', 'unknown')) THEN o.finished_at "+
+		"ELSE COALESCE((SELECT MAX(finished_at) FROM om_operation_steps WHERE operation_id = o.id), o.finished_at) END "+
+		"FROM om_operations o WHERE o.id = $1", block.OperationID).Scan(&ended)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read when restore %s ended: %w", block.OperationID, err)
+	}
+	if ended == nil {
+		return nil, nil //nolint:nilnil
+	}
+	return new(ended.Add(writeBlockSettleFor)), nil
 }
 
 // forgetWriteBlock records that PMM's write block of a cluster is off.
@@ -375,16 +423,11 @@ func settleIntendedBlock(tx *reform.TX, block *models.OmWriteBlock, at time.Time
 		}
 		return raiseOnCluster(tx.Querier, block.ClusterID, AttentionWritesBlocked, at)
 	}
-	// A failed restore has no end of its own while it can be resumed, but its steps have.
-	var ended *time.Time
-	err := tx.QueryRow("SELECT CASE WHEN EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = o.id "+
-		"AND status IN ('dispatching', 'running', 'unknown')) THEN o.finished_at "+
-		"ELSE COALESCE((SELECT MAX(finished_at) FROM om_operation_steps WHERE operation_id = o.id), o.finished_at) END "+
-		"FROM om_operations o WHERE o.id = $1", block.OperationID).Scan(&ended)
+	settled, err := writeBlockSettled(tx, block)
 	if err != nil {
-		return fmt.Errorf("failed to read when restore %s ended: %w", block.OperationID, err)
+		return err
 	}
-	if ended == nil || !at.After(ended.Add(writeBlockSettleFor)) {
+	if settled == nil || !at.After(*settled) {
 		return nil
 	}
 	return forgetWriteBlock(tx, block.ClusterID)
