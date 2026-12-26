@@ -111,6 +111,8 @@ export interface FakeServer {
   operations: OmOperation[];
   steps: OmOperationStep[];
   backups: OmBackup[];
+  /** What any other read answers, by its path. */
+  answers: Record<string, unknown>;
   failing: Record<string, string>;
   /** Every write, as `POST /path`. */
   writes: string[];
@@ -145,7 +147,7 @@ const answer = (path: string, query: URLSearchParams): unknown => {
       total_pages: Math.ceil(server.backups.length / size),
     };
   }
-  return {};
+  return server.answers[path] ?? {};
 };
 
 export const resetServer = () => {
@@ -155,6 +157,7 @@ export const resetServer = () => {
     operations: [],
     steps: [],
     backups: [],
+    answers: {},
     failing: {},
     writes: [],
     reads: [],

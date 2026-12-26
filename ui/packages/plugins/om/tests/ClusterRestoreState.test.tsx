@@ -1,0 +1,115 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ClusterRestoreChips,
+  ClusterRestoreNotices,
+} from '../src/components/ClusterRestoreState';
+import { asReadOnlyReader } from './auth';
+import {
+  aSummary,
+  anOperation,
+  renderWithClient,
+  resetServer,
+  server,
+} from './backupServer';
+
+beforeEach(resetServer);
+afterEach(() => vi.unstubAllGlobals());
+
+const PARTLY = { partly_restored_since: '2026-12-24T10:10:00Z' };
+const BLOCKED = { writes_blocked_since: '2026-12-24T10:00:00Z' };
+const restore = (status: 'failed' | 'running' | 'awaiting_confirmation') =>
+  anOperation({ kind: 'restore.run', status });
+
+const chips = () =>
+  [...document.querySelectorAll('.MuiChip-label')].map((el) => el.textContent);
+
+describe('ClusterRestoreChips', () => {
+  it.each([
+    ['no restore', {}, [], []],
+    ['a partly restored cluster', PARTLY, [], ['Partly restored']],
+    ['blocked writes', BLOCKED, [], ['Writes blocked']],
+    [
+      'both and a failed restore',
+      { ...PARTLY, ...BLOCKED },
+      [restore('failed')],
+      ['Partly restored', 'Writes blocked', 'Restore failed'],
+    ],
+    ['a running restore', BLOCKED, [restore('running')], ['Restoring']],
+    [
+      'a restore nobody confirmed yet',
+      {},
+      [restore('awaiting_confirmation')],
+      ['Restore not started'],
+    ],
+    [
+      'a new restore after a failed one',
+      PARTLY,
+      [restore('failed'), { ...restore('running'), id: 'op-2' }],
+      ['Partly restored', 'Restoring'],
+    ],
+    ['another kind', {}, [anOperation()], []],
+  ])('for %s', async (_what, summary, operations, expected) => {
+    server.operations = operations;
+    renderWithClient(<ClusterRestoreChips summary={aSummary(summary)} />);
+    await waitFor(() => expect(server.reads).toEqual(['/operations']));
+    await waitFor(() => expect(chips()).toEqual(expected));
+  });
+});
+
+describe('ClusterRestoreNotices', () => {
+  const notices = (
+    summary: object,
+    open: ReturnType<typeof anOperation> | undefined = undefined
+  ) =>
+    renderWithClient(
+      <ClusterRestoreNotices summary={aSummary(summary)} open={open} />
+    );
+
+  it('shows nothing for a cluster no restore left behind', () => {
+    const { container } = notices({});
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('says since when, and gives an admin the command to allow writes', () => {
+    notices({ ...PARTLY, ...BLOCKED }, restore('failed'));
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      /Partly restored since .*2026.*: do not use this cluster/
+    );
+    expect(screen.getByTestId('om-writes-blocked-notice')).toHaveTextContent(
+      /cannot write to this cluster. PMM blocked writes for a restore on .*2026/
+    );
+    expect(
+      screen.getByDisplayValue(/setUserWriteBlockMode: 1, global: false/)
+    ).toBeVisible();
+  });
+
+  it('does not call writes blocked while a restore runs', () => {
+    const { container } = notices(BLOCKED, restore('running'));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('gives a viewer the state and no command', () => {
+    asReadOnlyReader();
+    notices({ ...PARTLY, ...BLOCKED });
+    expect(screen.getByTestId('om-writes-blocked-notice')).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});

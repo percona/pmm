@@ -24,12 +24,15 @@ import { UninstallPbmDialog } from './UninstallPbmDialog';
 import { DeleteBackupDialog } from './DeleteBackupDialog';
 import { RunBackupDialog } from './RunBackupDialog';
 import {
+  ALLOW_WRITES,
   BACKUP_DELETE,
   BACKUP_OWNER_OPERATIONS,
   BACKUP_RUN,
   PBM_CONFIGURE,
   PBM_INSTALL,
   PBM_KINDS,
+  RESTORE_CHECK,
+  RESTORE_RUN,
   backupRefusal,
   openPbmOperation,
   wayOutOf,
@@ -38,6 +41,9 @@ import { pbmConfigureAbandonOnly } from '../constants';
 import { isOperationBusy, useOmOperations } from '../operationHooks';
 import { useOmSettings } from '../settingsHooks';
 import type { OmOperation, OmPbmSummary } from '../types';
+
+/** The open kinds that no action here shows. */
+const RESTORE_KINDS = [RESTORE_CHECK, RESTORE_RUN, ALLOW_WRITES];
 
 const BUSY_TITLE = 'This cluster already has an operation in progress.';
 
@@ -63,6 +69,9 @@ export const pbmActionsOf = (
   operations: OmOperation[]
 ): OfferedAction[] => {
   const open = openPbmOperation(operations, summary.cluster_id);
+  if (open && RESTORE_KINDS.includes(open.kind)) {
+    return [];
+  }
   if (open) {
     const abandonOnly =
       wayOutOf(open) !== 'resume' ||

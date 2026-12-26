@@ -1269,6 +1269,16 @@ export interface OmDeleteBackupResponse {
   operation_id: string;
 }
 
+/** The collections that make a backup doubtful, from `GET /v1/om/backupRisks/{id}`; an empty list means none only when it is known. */
+export interface OmBackupRisks {
+  namespaces_at_risk_known: boolean;
+  /** The collections of which the backup may lack data. */
+  namespaces_at_risk?: string[] | null;
+  restore_may_stop_known: boolean;
+  /** The collections that can stop a restore after the current data is deleted. */
+  restore_may_stop?: string[] | null;
+}
+
 export interface OmPbmMemberHost {
   member_id: string;
   host: string;
@@ -1314,6 +1324,10 @@ export interface OmPbmSummary {
   backup_owner?: string;
   /** How far the cluster's backup settings are applied to its backup agents. */
   configure?: OmPbmConfigureState | null;
+  /** Since when a restore has left the cluster only partly restored. */
+  partly_restored_since?: string | null;
+  /** Since when PMM blocks the writes of applications after a restore. */
+  writes_blocked_since?: string | null;
 }
 
 /** The configure states the UI names; a state it does not know adds no chip or notice. */

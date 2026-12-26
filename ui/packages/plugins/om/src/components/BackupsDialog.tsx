@@ -37,6 +37,8 @@ import { Table } from '@percona/peak-ui';
 import type { MRT_ColumnDef, MRT_PaginationState } from 'material-react-table';
 import { useAuth } from '@pmm-extensions/api';
 import { formatTimestamp } from '@pmm-extensions/framework';
+import { BackupRisksDialog } from './BackupRisksDialog';
+import { ClusterRestoreNotices } from './ClusterRestoreState';
 import { DeleteBackupDialog } from './DeleteBackupDialog';
 import { EmptyState } from './EmptyState';
 import { OmError } from './OmError';
@@ -59,6 +61,7 @@ import {
   backupRefusal,
   backupWarnings,
   deleteRefusal,
+  hasCollectionsAtRisk,
   isBackupIncomplete,
   isBackupStalled,
   isFoundBackup,
@@ -362,6 +365,7 @@ const BackupsTable = ({
 type Acting =
   | { action: 'backup' }
   | { action: 'delete'; backup: OmBackup }
+  | { action: 'risks'; backup: OmBackup }
   | { action: 'open'; item: OfferedAction };
 
 /** A managed cluster's backups for every role, with Back up now and each backup's delete for an admin. */
@@ -412,6 +416,8 @@ export const BackupsDialog = ({
             operationId={acting.backup.open_operation_id || null}
           />
         );
+      case 'risks':
+        return <BackupRisksDialog backup={acting.backup} onClose={back} />;
       case 'open':
         return <PbmActionDialog {...target} item={acting.item} />;
     }
@@ -427,6 +433,7 @@ export const BackupsDialog = ({
       <DialogTitle>Backups of {clusterName ?? 'cluster'}</DialogTitle>
       <DialogContent dividers>
         <Stack sx={{ gap: 1.5 }}>
+          <ClusterRestoreNotices summary={summary} open={open} />
           {openText && (
             <Alert
               severity={openText.severity}
@@ -464,8 +471,19 @@ export const BackupsDialog = ({
                         const reason = backup.open_operation_id
                           ? ''
                           : deleteRefusal(backup, gate);
-                        return (
-                          <Tooltip title={reason}>
+                        return [
+                          hasCollectionsAtRisk(backup) && (
+                            <MenuItem
+                              key="risks"
+                              onClick={() => {
+                                setActing({ action: 'risks', backup });
+                                close();
+                              }}
+                            >
+                              Show collections at risk
+                            </MenuItem>
+                          ),
+                          <Tooltip key="delete" title={reason}>
                             <Box component="span">
                               <MenuItem
                                 disabled={reason !== ''}
@@ -479,8 +497,8 @@ export const BackupsDialog = ({
                                   : 'Delete backup'}
                               </MenuItem>
                             </Box>
-                          </Tooltip>
-                        );
+                          </Tooltip>,
+                        ];
                       }}
                     </RowOverflowMenu>
                   )

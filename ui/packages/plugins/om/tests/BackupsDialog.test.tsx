@@ -168,6 +168,53 @@ describe('BackupsDialog', () => {
     expect(await deleteItem()).not.toHaveAttribute('aria-disabled');
   });
 
+  it('names the collections at risk to an admin only', async () => {
+    server.backups = [aBackup({ warnings: ['restore_may_stop'] })];
+    server.answers['/backupRisks/b-1'] = {
+      namespaces_at_risk_known: false,
+      restore_may_stop_known: true,
+      restore_may_stop: ['shop.orders'],
+    };
+    const { unmount } = open();
+    const row = await rowOf();
+    expect(
+      within(row).getByRole('img', {
+        name: /after the current data is deleted/,
+      })
+    ).toBeVisible();
+    expect(screen.queryByText('shop.orders')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Show collections at risk' })
+    );
+    expect(await screen.findByText('shop.orders')).toBeVisible();
+    expect(screen.getByTestId('om-risk-may-lack')).toHaveTextContent(
+      /could not tell/
+    );
+    unmount();
+
+    asReadOnlyReader();
+    server.reads = [];
+    open();
+    await rowOf();
+    expect(screen.queryByRole('button', { name: /Actions/ })).toBeNull();
+    expect(server.reads.join()).not.toContain('/backupRisks');
+  });
+
+  it('warns of a partly restored cluster and takes no backup of it', async () => {
+    server.summaries = [
+      aSummary({ partly_restored_since: '2026-12-24T10:00:00Z' }),
+    ];
+    open();
+    expect(await screen.findByText(/Partly restored since/)).toBeVisible();
+    expect(screen.getByTestId('om-backup-refusal')).toHaveTextContent(
+      'only partly restored'
+    );
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled();
+  });
+
   it('leads an admin to the failed backup before anything else', async () => {
     server.backups = [aBackup()];
     server.operations = [

@@ -23,6 +23,7 @@ import {
   deleteRefusal,
   isBackupIncomplete,
   isBackupStalled,
+  openPbmOperation,
   openWorkText,
   storageText,
   wayOutOf,
@@ -154,6 +155,17 @@ describe('backupRefusal', () => {
         gate({ stale: true, running: { type: 'backup', status: 'running' } })
       )
     ).toBe('');
+  });
+});
+
+describe('backupRefusal of a partly restored cluster', () => {
+  it('comes before the open work', () => {
+    const summary = { partly_restored_since: '2026-12-24T10:00:00Z' };
+    expect(
+      backupRefusal(gate(summary, BACKUP_ON, [failed('x', 'restore.run')]))
+    ).toBe(
+      'The cluster is only partly restored. Restore a backup, or mark it as repaired.'
+    );
   });
 });
 
@@ -392,6 +404,47 @@ describe('isBackupIncomplete', () => {
     expect(
       isBackupIncomplete({ ...incomplete, status: 'BACKUP_STATUS_MISSING' })
     ).toBe(false);
+  });
+});
+
+describe('openPbmOperation', () => {
+  const restore = (id: string, status: 'failed' | 'running') =>
+    anOperation({ id, kind: 'restore.run', status });
+
+  it('prefers the one at work over the failed restore it may repair', () => {
+    const operations = [
+      restore('op-failed', 'failed'),
+      anOperation({ id: 'op-check', kind: 'restore.check' }),
+    ];
+    expect(openPbmOperation(operations, CLUSTER)?.id).toBe('op-check');
+  });
+
+  it('takes the newest of several, and none that ended', () => {
+    const operations = [
+      anOperation({ id: 'op-done', kind: 'restore.run', status: 'abandoned' }),
+      restore('op-new', 'failed'),
+      restore('op-old', 'failed'),
+    ];
+    expect(openPbmOperation(operations, CLUSTER)?.id).toBe('op-new');
+    expect(openPbmOperation(operations, 'cluster-2')).toBeUndefined();
+  });
+});
+
+describe('openWorkText of a restore', () => {
+  it.each([
+    ['restore.check', 'checking', /checking a backup .* before a restore/],
+    ['restore.run', 'checking', /is preparing a restore/],
+    ['restore.run', 'running', /is restoring this cluster/],
+    ['restore.run', 'awaiting_confirmation', /restore .* awaits confirmation/],
+    ['restore.run', 'failed', /last restore did not finish/],
+    ['cluster.allow_writes', 'running', /allowing writes again/],
+    [
+      'cluster.allow_writes',
+      'awaiting_confirmation',
+      /Allowing writes again awaits confirmation/,
+    ],
+  ] as const)('names a %s that is %s', (kind, status, text) => {
+    expect(openWorkText(anOperation({ kind, status })).text).toMatch(text);
   });
 });
 

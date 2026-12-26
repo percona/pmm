@@ -32,6 +32,7 @@
  */
 
 import { differenceInMilliseconds, isValid, parseISO } from 'date-fns';
+import { formatTimestamp } from '@pmm-extensions/framework';
 
 /** Placeholder for a value that has no usable timestamp behind it. */
 const NO_VALUE = '—';
@@ -175,6 +176,10 @@ export function formatRunElapsed(
   }
   return formatCompactDuration(seconds) || '0s';
 }
+
+/** A timestamp's date, time and zone, for text where how long ago it was is not enough; empty when there is none. */
+export const exactTime = (iso: string | null | undefined): string =>
+  formatTimestamp(iso)?.title ?? '';
 
 /** The noun for a count: `cluster` at 1, `clusters` otherwise (including 0). */
 export function pluralize(

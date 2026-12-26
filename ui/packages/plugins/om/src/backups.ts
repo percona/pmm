@@ -44,14 +44,20 @@ export const PBM_UNINSTALL = 'pbm.uninstall';
 export const PBM_CONFIGURE = 'pbm.configure';
 export const BACKUP_RUN = 'backup.run';
 export const BACKUP_DELETE = 'backup.delete';
+export const RESTORE_CHECK = 'restore.check';
+export const RESTORE_RUN = 'restore.run';
+export const ALLOW_WRITES = 'cluster.allow_writes';
 
-/** The kinds of which one at a time is open on a cluster, a failed one until it is resumed or abandoned. */
+/** The kinds of which one at a time works on a cluster; a failed one stays open until it is resumed, abandoned or, for a restore, replaced. */
 export const PBM_KINDS = [
   PBM_INSTALL,
   PBM_UNINSTALL,
   PBM_CONFIGURE,
   BACKUP_RUN,
   BACKUP_DELETE,
+  RESTORE_CHECK,
+  RESTORE_RUN,
+  ALLOW_WRITES,
 ];
 
 export const BACKUP_OWNER_OPERATIONS = 'operations';
@@ -71,17 +77,19 @@ const CLOSED_STATUSES: readonly OmOperation['status'][] = [
   'external',
 ];
 
-/** The backup-agent operation open on a cluster, a failed one included. */
+/** The backup-agent operation open on a cluster: the one at work before a failed restore it may repair, else the newest. */
 export const openPbmOperation = (
   operations: OmOperation[] | undefined,
   clusterId: string
-): OmOperation | undefined =>
-  operations?.find(
+): OmOperation | undefined => {
+  const open = operations?.filter(
     (op) =>
       op.cluster_id === clusterId &&
       PBM_KINDS.includes(op.kind) &&
       !CLOSED_STATUSES.includes(op.status)
   );
+  return open?.find((op) => op.status !== 'failed') ?? open?.[0];
+};
 
 export const BACKUP_STATUS_LABEL: Record<OmBackupStatus, string> = {
   BACKUP_STATUS_UNSPECIFIED: 'Unknown',
@@ -133,6 +141,18 @@ const BACKUP_WARNING: Partial<Record<string, Omit<BackupWarning, 'code'>>> = {
     severity: 'warning',
     text: 'PBM cannot restore this backup to the cluster as it is now, for example after a version change',
   },
+  namespaces_at_risk: {
+    severity: 'warning',
+    text: 'This backup may lack data of collections that were renamed while it ran. Take a new backup',
+  },
+  restore_may_stop: {
+    severity: 'warning',
+    text: 'A restore of this backup can fail after the current data is deleted. Choose another backup',
+  },
+  cluster_partly_restored: {
+    severity: 'warning',
+    text: 'This backup was taken while the cluster was only partly restored. Do not rely on it',
+  },
   start_adopted: {
     severity: 'info',
     text: "PBM did not confirm this backup's start; PMM found it in PBM's list",
@@ -170,6 +190,12 @@ export const backupWarnings = (backup: OmBackup): BackupWarning[] =>
       text: `PMM recorded a warning about this backup: ${code}`,
     }),
   }));
+
+/** Whether PMM can name collections that make this backup doubtful. */
+export const hasCollectionsAtRisk = (backup: OmBackup): boolean =>
+  !!backup.warnings?.some((code) =>
+    ['namespaces_at_risk', 'restore_may_stop'].includes(code)
+  );
 
 export const isFoundBackup = (backup: OmBackup): boolean =>
   backup.origin === 'BACKUP_ORIGIN_FOUND';
@@ -347,6 +373,26 @@ const OPEN_WORK: Record<string, { doing: string; failed: string }> = {
     doing: 'PMM is deleting a backup of this cluster.',
     failed: 'PMM did not finish deleting a backup of this cluster.',
   },
+  [RESTORE_CHECK]: {
+    doing: 'PMM is checking a backup of this cluster before a restore.',
+    failed: 'PMM did not finish checking a backup of this cluster.',
+  },
+  [RESTORE_RUN]: {
+    doing: 'PMM is restoring this cluster.',
+    failed: 'The last restore did not finish.',
+  },
+  [ALLOW_WRITES]: {
+    doing: 'PMM is allowing writes again.',
+    failed: 'PMM could not allow writes again.',
+  },
+};
+
+/** What an operation that waits for a confirmation is about; the rest have none. */
+const AWAITING_WORK: Partial<Record<string, string>> = {
+  [PBM_CONFIGURE]:
+    "A change to this cluster's backup settings awaits approval.",
+  [RESTORE_RUN]: 'A restore of this cluster awaits confirmation.',
+  [ALLOW_WRITES]: 'Allowing writes again awaits confirmation.',
 };
 
 const WAY_OUT_HINT: Record<WayOut, string> = {
@@ -366,22 +412,27 @@ export function openWorkText(op: OmOperation): {
     return {
       severity: 'warning',
       text: work.failed,
-      hint: WAY_OUT_HINT[wayOutOf(op)],
+      hint:
+        op.kind === RESTORE_RUN
+          ? 'Resolve it before you start another backup operation.'
+          : WAY_OUT_HINT[wayOutOf(op)],
     };
   }
   if (op.status === 'awaiting_confirmation') {
     return {
       severity: 'info',
       text:
-        op.kind === PBM_CONFIGURE
-          ? "A change to this cluster's backup settings awaits approval."
-          : 'Removing PBM from this cluster awaits confirmation.',
+        ownValue(AWAITING_WORK, op.kind) ??
+        'Removing PBM from this cluster awaits confirmation.',
       hint: 'Approve or cancel the pending change first.',
     };
   }
   return {
     severity: 'info',
-    text: work.doing,
+    text:
+      op.kind === RESTORE_RUN && op.status === 'checking'
+        ? 'PMM is preparing a restore of this cluster.'
+        : work.doing,
     hint: 'Another backup operation can start once it ends.',
   };
 }
@@ -407,6 +458,8 @@ const openWorkRefusal = ({
 };
 
 const NOT_INSTALLED = 'PMM has not installed PBM on this cluster.';
+const PARTLY_RESTORED =
+  'The cluster is only partly restored. Restore a backup, or mark it as repaired.';
 const NO_STORAGE = 'PBM on this cluster has no backup storage applied yet.';
 
 /** Why the cluster cannot be backed up now, as the server would refuse it, or empty when it can. */
@@ -423,6 +476,9 @@ export function backupRefusal(input: BackupGateInput): string {
     if (reason === 'not_enabled') {
       return 'Backup is not enabled for this cluster. Turn it on in its backup settings.';
     }
+  }
+  if (summary?.partly_restored_since) {
+    return PARTLY_RESTORED;
   }
   const open = openWorkRefusal(input);
   if (open || !summary) {
