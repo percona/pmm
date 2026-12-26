@@ -58,6 +58,8 @@ const restoreCheckMaxAge = time.Hour
 type restoreRunParams struct {
 	CheckID   string              `json:"check_id"`
 	Databases []inventoryDatabase `json:"databases"`
+	// NoWriteBlock is the check's text on why PMM cannot block writes, empty when the check could not tell.
+	NoWriteBlock string `json:"no_write_block,omitempty"`
 }
 
 // RestoreRunKind returns the kind that restores a backup to its cluster under the cluster's lock; one that fails keeps its
@@ -207,7 +209,7 @@ func (s *Service) RunRestore(ctx context.Context, req *omv1.RunRestoreRequest) (
 		clusterID = cluster.ID
 		refusal = refuseUnrestorable(tx, backup)
 		if refusal == nil {
-			_, refusal = checkedDatabases(tx.Querier, backup.ID, req.GetCheckOperationId())
+			_, refusal = checkedPlan(tx.Querier, backup.ID, req.GetCheckOperationId())
 		}
 		return nil
 	})
@@ -235,7 +237,7 @@ func (s *Service) RunRestore(ctx context.Context, req *omv1.RunRestoreRequest) (
 		if err != nil {
 			return err
 		}
-		databases, err := checkedDatabases(tx.Querier, backup.ID, req.GetCheckOperationId())
+		plan, err := checkedPlan(tx.Querier, backup.ID, req.GetCheckOperationId())
 		if err != nil {
 			return err
 		}
@@ -244,7 +246,7 @@ func (s *Service) RunRestore(ctx context.Context, req *omv1.RunRestoreRequest) (
 			return err
 		}
 		params.Check = &restoreCheckParams{BackupID: backup.ID, Name: backup.Name}
-		params.Restore = &restoreRunParams{CheckID: req.GetCheckOperationId(), Databases: databases}
+		params.Restore = plan
 		operationID, err = recordPbmOperation(tx, restoreRunKind, models.OmTriggerUser, params, pbmDeadline)
 		if err != nil {
 			return err
@@ -280,9 +282,9 @@ func sealRestore(tx *reform.TX, cluster *models.OmCluster, targets map[string]pb
 	return params, err
 }
 
-// checkedDatabases returns the databases that a recent check showed a restore of the backup to drop, and refuses a check that is
+// checkedPlan returns what a recent check showed a person of a restore of the backup, and refuses a check that is
 // not this backup's, has not ended, is old or found something that blocks a restore.
-func checkedDatabases(q *reform.Querier, backupID, checkID string) ([]inventoryDatabase, error) {
+func checkedPlan(q *reform.Querier, backupID, checkID string) (*restoreRunParams, error) {
 	notFound := status.Errorf(codes.NotFound, "restore check %s of the backup was not found", checkID)
 	if !models.IsUUID(checkID) {
 		return nil, notFound
@@ -309,11 +311,29 @@ func checkedDatabases(q *reform.Querier, backupID, checkID string) ([]inventoryD
 	if time.Since(check.CapturedAt) > restoreCheckMaxAge {
 		return nil, status.Errorf(codes.FailedPrecondition, "restore check %s is older than %g hours; check again", checkID, restoreCheckMaxAge.Hours())
 	}
-	databases := make([]inventoryDatabase, 0, len(report.Comparison.DatabasesDropped))
+	plan := &restoreRunParams{CheckID: checkID, Databases: make([]inventoryDatabase, 0, len(report.Comparison.DatabasesDropped))}
 	for _, database := range report.Comparison.DatabasesDropped {
-		databases = append(databases, inventoryDatabase{Name: database.Name, Size: database.SizeBytes})
+		plan.Databases = append(plan.Databases, inventoryDatabase{Name: database.Name, Size: database.SizeBytes})
 	}
-	return databases, nil
+	for _, finding := range report.Findings {
+		if finding.Code == writeBlockReasonUnavailable {
+			plan.NoWriteBlock = finding.Text
+		}
+	}
+	return plan, nil
+}
+
+// restoreWriteBlockUnknown is the notice of a cluster on which only the restore itself finds out whether writes can be blocked.
+const restoreWriteBlockUnknown = "write_block_unknown"
+
+// writeBlockNotice returns what an admin is told before a restore of the write block it will have.
+func writeBlockNotice(restore *restoreRunParams) restoreFinding {
+	if restore != nil && restore.NoWriteBlock != "" {
+		return restoreFinding{Code: writeBlockReasonUnavailable, Text: restore.NoWriteBlock}
+	}
+	return restoreFinding{Code: restoreWriteBlockUnknown, Text: "PMM blocks the writes of applications during the restore if the users it logs in as " +
+		"may do that on this cluster, which only shows once the restore runs. If they may not, the restore goes on without a block. Users " +
+		"with the root role can write in any case."}
 }
 
 // restoreNotices are what an admin is told before every restore.
@@ -373,7 +393,8 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 			"check that they can log in",
 			strings.Join(names, ", "))})
 	}
-	notices := slices.Clone(restoreNotices)
+	params := pbmParamsOf(op)
+	notices := append(slices.Clone(restoreNotices), writeBlockNotice(params.Restore))
 	risks, err := findBackupRisks(q, restore.BackupID)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -403,7 +424,6 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	params := pbmParamsOf(op)
 	if params.Restore != nil {
 		resp.CheckOperationId = params.Restore.CheckID
 		for _, database := range params.Restore.Databases {

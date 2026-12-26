@@ -583,6 +583,7 @@ func (r *restoreReading) addCluster(params pbmParams) {
 		r.add(false, restoreFindingClients, fmt.Sprintf("clients hold %d connections to the primary%s; stop the applications before a "+
 			"restore, as it drops what they use and does not keep what they write meanwhile", inventory.ClientConnections, who))
 	}
+	r.addWriteBlock()
 	if r.Backup == nil {
 		return
 	}
@@ -624,6 +625,20 @@ func restoreClientNames(clients []inventoryClient) string {
 		names[i] = fmt.Sprintf("%s (%d)", name, connections[name])
 	}
 	return pbmNamedHosts(names)
+}
+
+// writeBlockOldestFCV is the oldest feature compatibility version at which MongoDB can block the writes of users.
+const writeBlockOldestFCV = "6.0"
+
+// addWriteBlock records that PMM will not be able to block writes; whether its users may is only known once the restore tries.
+func (r *restoreReading) addWriteBlock() {
+	fcv := releaseSeries(r.Inventory.FCV)
+	if fcv == "" || !goversion.Must(goversion.NewVersion(fcv)).LessThan(goversion.Must(goversion.NewVersion(writeBlockOldestFCV))) {
+		return
+	}
+	r.add(false, writeBlockReasonUnavailable, fmt.Sprintf("PMM cannot block the writes of applications during the restore: that needs feature "+
+		"compatibility version %s, and the cluster is at %s. Stop every application before you go on, as whatever they write meanwhile "+
+		"can stay in the cluster", writeBlockOldestFCV, fcv))
 }
 
 // addVersions compares the MongoDB release and the feature compatibility version of the backup and the cluster.

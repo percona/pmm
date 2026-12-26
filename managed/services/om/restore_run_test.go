@@ -481,6 +481,14 @@ func warningCodes(findings []restoreFinding) []string {
 	return codes
 }
 
+func noticeCodes(resp *omv1.GetRestoreResponse) []string {
+	codes := make([]string, 0, len(resp.Notices))
+	for _, notice := range resp.Notices {
+		codes = append(codes, notice.Code)
+	}
+	return codes
+}
+
 func TestRestoreRunGoesWell(t *testing.T) {
 	for name, lose := range map[string]bool{"in one go": false, "although PMM stops after every send": true} {
 		t.Run("restores once and lets everyone in again "+name, func(t *testing.T) {
@@ -524,7 +532,7 @@ func TestRestoreRunGoesWell(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, omv1.RestoreState_RESTORE_STATE_DONE, resp.State)
 			assert.Equal(t, omv1.RestoreComparisonResult_RESTORE_COMPARISON_RESULT_MATCHES_COMPARED, resp.Comparison.Result)
-			assert.Len(t, resp.Notices, 2)
+			assert.Equal(t, []string{"stop_applications", "users_go_back", "write_block_unknown"}, noticeCodes(resp))
 			assert.Len(t, resp.Databases, 2)
 			assert.False(t, resp.MayBeWriting)
 		})
@@ -1551,11 +1559,8 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		require.NoError(t, err)
 		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
 		require.NoError(t, err)
-		notices := make([]string, 0, len(resp.Notices))
-		for _, notice := range resp.Notices {
-			notices = append(notices, notice.Code)
-		}
-		assert.Equal(t, []string{"stop_applications", "users_go_back", "namespaces_at_risk", "restore_may_stop"}, notices)
+		assert.Equal(t, []string{"stop_applications", "users_go_back", "write_block_unknown", "namespaces_at_risk", "restore_may_stop"},
+			noticeCodes(resp))
 		r.drive(t, models.OmOperationSucceeded)
 		warnings := r.progress(t).Warnings
 		assert.Equal(t, []string{restoreWarningAccounts, restoreWarningUnconfirmed}, warningCodes(warnings))
@@ -1578,9 +1583,9 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 				require.NoError(t, err)
 				resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
 				require.NoError(t, err)
-				require.Len(t, resp.Notices, 4)
-				assert.Equal(t, "renames_unknown", resp.Notices[2].Code)
-				assert.Equal(t, "restore_may_stop_unknown", resp.Notices[3].Code)
+				require.Len(t, resp.Notices, 5)
+				assert.Equal(t, "renames_unknown", resp.Notices[3].Code)
+				assert.Equal(t, "restore_may_stop_unknown", resp.Notices[4].Code)
 				r.drive(t, models.OmOperationSucceeded)
 				warnings := r.progress(t).Warnings
 				require.Contains(t, warningCodes(warnings), "renames_unknown")
@@ -1596,8 +1601,8 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		require.NoError(t, err)
 		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
 		require.NoError(t, err)
-		require.Len(t, resp.Notices, 3)
-		assert.Equal(t, "restore_may_stop_unknown", resp.Notices[2].Code)
+		require.Len(t, resp.Notices, 4)
+		assert.Equal(t, "restore_may_stop_unknown", resp.Notices[3].Code)
 		r.drive(t, models.OmOperationSucceeded)
 		assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
 	})
@@ -1882,6 +1887,21 @@ func TestRunRestore(t *testing.T) {
 		assert.Equal(t, omv1.RestoreState_RESTORE_STATE_PLANNED, resp.State)
 		_, err = run(t, f, backup.ID, checkID)
 		assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is busy with restore.run operation "+operationID)
+	})
+
+	t.Run("tells the person who confirms that writes cannot be blocked", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyRestore(t, db, current, current)
+		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
+		checkID := checked(t, db, f, backup.ID, time.Now().UTC(), report(func(r *omv1.GetRestoreCheckResponse) {
+			r.Findings = []*omv1.RestoreFinding{{Code: "clients_connected", Text: "clients"}, {Code: "write_block_unavailable", Text: "no block"}}
+		}))
+		operationID, err := run(t, f, backup.ID, checkID)
+		require.NoError(t, err)
+		resp, err := f.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: operationID})
+		require.NoError(t, err)
+		require.Equal(t, []string{"stop_applications", "users_go_back", "write_block_unavailable"}, noticeCodes(resp)[:3])
+		assert.Equal(t, "no block", resp.Notices[2].Text)
 	})
 
 	for name, tc := range map[string]struct {

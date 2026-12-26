@@ -964,6 +964,15 @@ func TestRestoreCompareStep(t *testing.T) {
 			report.Comparison.NotCompared[0].Text)
 	})
 
+	t.Run("says nothing of the write block from the oldest version on that has one", func(t *testing.T) {
+		run := newRestoreCheck(t)
+		run.applyTestStorage(t)
+		run.recordTestManifest(t, nil)
+		reading := read(t)
+		reading.Backup.FCV, reading.Inventory.FCV = "6.0", "6.0"
+		assert.Empty(t, codesOf(compare(t, run, reading)))
+	})
+
 	t.Run("a write in the second the backup restores to may be newer", func(t *testing.T) {
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
@@ -981,6 +990,11 @@ func TestRestoreCompareStep(t *testing.T) {
 		"another feature compatibility version": {
 			change: func(reading *restoreReading) { reading.Backup.FCV = "7.0" }, want: []string{"!fcv_differs"},
 			text: "the backup was taken at feature compatibility version 7.0, and the cluster is at 8.0; PMM restores only to the same one",
+		},
+		"a cluster that cannot block writes": {
+			change: func(reading *restoreReading) { reading.Backup.FCV, reading.Inventory.FCV = "5.0", "5.0" }, want: []string{"write_block_unavailable"},
+			text: "PMM cannot block the writes of applications during the restore: that needs feature compatibility version 6.0, and the cluster is " +
+				"at 5.0. Stop every application before you go on, as whatever they write meanwhile can stay in the cluster",
 		},
 		"another major version": {
 			change: func(reading *restoreReading) { reading.Inventory.MongodbVersion = "8.2.1" }, want: []string{"mongodb_major_differs"},
