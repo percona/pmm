@@ -1372,6 +1372,8 @@ message GetRestoreResponse {
   optional google.protobuf.Timestamp updated_at = 20;
   // Whether the restore may still be writing or may still start.
   bool may_be_writing = 21;
+  // Whether a new restore may replace this failed one.
+  bool can_restore_again = 22;
 }
 
 // GetRestoreCheckRequest asks for the report of a restore check.
@@ -2331,6 +2333,8 @@ message Operation {
   optional string error_member_host = 22;
   // The code of why a backup-agent operation did not succeed.
   optional string failure_reason = 23;
+  // The operation that replaced this abandoned one; unset otherwise.
+  optional string superseded_by = 24;
 }
 
 // ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.

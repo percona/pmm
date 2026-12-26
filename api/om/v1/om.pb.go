@@ -6717,9 +6717,11 @@ type GetRestoreResponse struct {
 	// When PMM last looked at it.
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=updated_at,json=updatedAt,proto3,oneof" json:"updated_at,omitempty"`
 	// Whether the restore may still be writing or may still start.
-	MayBeWriting  bool `protobuf:"varint,21,opt,name=may_be_writing,json=mayBeWriting,proto3" json:"may_be_writing,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MayBeWriting bool `protobuf:"varint,21,opt,name=may_be_writing,json=mayBeWriting,proto3" json:"may_be_writing,omitempty"`
+	// Whether a new restore may replace this failed one.
+	CanRestoreAgain bool `protobuf:"varint,22,opt,name=can_restore_again,json=canRestoreAgain,proto3" json:"can_restore_again,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetRestoreResponse) Reset() {
@@ -6895,6 +6897,13 @@ func (x *GetRestoreResponse) GetUpdatedAt() *timestamppb.Timestamp {
 func (x *GetRestoreResponse) GetMayBeWriting() bool {
 	if x != nil {
 		return x.MayBeWriting
+	}
+	return false
+}
+
+func (x *GetRestoreResponse) GetCanRestoreAgain() bool {
+	if x != nil {
+		return x.CanRestoreAgain
 	}
 	return false
 }
@@ -11933,6 +11942,8 @@ type Operation struct {
 	ErrorMemberHost *string `protobuf:"bytes,22,opt,name=error_member_host,json=errorMemberHost,proto3,oneof" json:"error_member_host,omitempty"`
 	// The code of why a backup-agent operation did not succeed.
 	FailureReason *string `protobuf:"bytes,23,opt,name=failure_reason,json=failureReason,proto3,oneof" json:"failure_reason,omitempty"`
+	// The operation that replaced this abandoned one; unset otherwise.
+	SupersededBy  *string `protobuf:"bytes,24,opt,name=superseded_by,json=supersededBy,proto3,oneof" json:"superseded_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12124,6 +12135,13 @@ func (x *Operation) GetErrorMemberHost() string {
 func (x *Operation) GetFailureReason() string {
 	if x != nil && x.FailureReason != nil {
 		return *x.FailureReason
+	}
+	return ""
+}
+
+func (x *Operation) GetSupersededBy() string {
+	if x != nil && x.SupersededBy != nil {
+		return *x.SupersededBy
 	}
 	return ""
 }
@@ -13471,7 +13489,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x12RunRestoreResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"?\n" +
 	"\x11GetRestoreRequest\x12*\n" +
-	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\xe5\a\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\x91\b\n" +
 	"\x12GetRestoreResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
 	"\n" +
@@ -13502,7 +13520,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"finishedAt\x88\x01\x01\x12>\n" +
 	"\n" +
 	"updated_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampH\x04R\tupdatedAt\x88\x01\x01\x12$\n" +
-	"\x0emay_be_writing\x18\x15 \x01(\bR\fmayBeWritingB\v\n" +
+	"\x0emay_be_writing\x18\x15 \x01(\bR\fmayBeWriting\x12*\n" +
+	"\x11can_restore_again\x18\x16 \x01(\bR\x0fcanRestoreAgainB\v\n" +
 	"\t_pbm_nameB\x11\n" +
 	"\x0f_confirm_phraseB\r\n" +
 	"\v_started_atB\x0e\n" +
@@ -13937,7 +13956,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x14DeleteProjectRequest\x12&\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tprojectId\"\x17\n" +
-	"\x15DeleteProjectResponse\"\x92\t\n" +
+	"\x15DeleteProjectResponse\"\xce\t\n" +
 	"\tOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12!\n" +
@@ -13969,7 +13988,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x10bootstrap_run_id\x18\x14 \x01(\tH\x06R\x0ebootstrapRunId\x88\x01\x01\x12&\n" +
 	"\ferror_detail\x18\x15 \x01(\tH\aR\verrorDetail\x88\x01\x01\x12/\n" +
 	"\x11error_member_host\x18\x16 \x01(\tH\bR\x0ferrorMemberHost\x88\x01\x01\x12*\n" +
-	"\x0efailure_reason\x18\x17 \x01(\tH\tR\rfailureReason\x88\x01\x01B\r\n" +
+	"\x0efailure_reason\x18\x17 \x01(\tH\tR\rfailureReason\x88\x01\x01\x12(\n" +
+	"\rsuperseded_by\x18\x18 \x01(\tH\n" +
+	"R\fsupersededBy\x88\x01\x01B\r\n" +
 	"\v_cluster_idB\x16\n" +
 	"\x14_parent_operation_idB\x10\n" +
 	"\x0e_report_digestB\r\n" +
@@ -13979,7 +14000,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x11_bootstrap_run_idB\x0f\n" +
 	"\r_error_detailB\x14\n" +
 	"\x12_error_member_hostB\x11\n" +
-	"\x0f_failure_reason\"U\n" +
+	"\x0f_failure_reasonB\x10\n" +
+	"\x0e_superseded_by\"U\n" +
 	"\fResidualHost\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x121\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.om.v1.ResidualHostStatusR\x06status\"\x8e\x03\n" +

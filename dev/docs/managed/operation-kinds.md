@@ -198,11 +198,15 @@ every bump invalidates a confirm the operator raised.
 
 ## Hooks
 
-Four in-transaction hooks (`OperationHook`, `operation_kind.go`), `BeforeResolve` and `ReopenOnResume` let a
+Five in-transaction hooks (`OperationHook`, `operation_kind.go`), `BeforeResolve` and `ReopenOnResume` let a
 kind act without patching the driver. Each **must be idempotent** (recovery re-runs
 transactions):
 
 - **`OnVerifyPending`** runs in the transaction that moves the operation to `verify_pending`.
+
+- **`BeforeLocks`** runs in the same transaction as `OnEnterRunning`, before the locks are taken, behind a savepoint: when the
+  gate returns the operation to `checking`, what the hook did is undone. `restore.run` takes over from a failed
+  restore here.
 
 - **`OnEnterRunning`** runs inside the enter-running (start-gate) transaction, after the
   locks are taken, before any step. A create-kind writes its cluster/replica-set/member
@@ -688,6 +692,13 @@ first step, watches one that may still run, and repeats only what comes after on
 `not_started` cannot be resumed. It cannot be cancelled once it began. `AbandonOperation` ends it and, unless `allow_writes` is
 false, opens a `cluster.allow_writes` that nobody has to confirm. The scan scheduler turns monitoring on
 again however the restore ended, and opens the same lift for a restore that changed nothing.
+
+**Restore again.** A failed restore whose state says that it neither runs nor can start any more does not refuse a new
+`restore.check` or `restore.run`, of the same backup or another. It keeps its locks meanwhile, so such a check takes none. When the
+new restore starts, one transaction (`restore_again.go`) closes the failed one as `abandoned` with `superseded_by`, without its
+`OnTerminal`, and gives its locks, its write block and the monitoring it turned off to the new one. Until then a resume and an abandon of
+the failed one are refused while the check or the new restore is open. One that may still write (`sending`, `running`,
+`unfenced`, `unknown`) refuses both: resume it, or abandon it, first.
 
 | Failed in | Reasons |
 |-----------|---------|

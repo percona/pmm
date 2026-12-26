@@ -84,6 +84,7 @@ type OmOperation struct {
 	ConfirmPhrase      *string            `reform:"confirm_phrase"`
 	ResidualHosts      []byte             `reform:"residual_hosts"`
 	RescanRequestedAt  *time.Time         `reform:"rescan_requested_at"`
+	SupersededBy       *string            `reform:"superseded_by"`
 }
 
 // BeforeInsert implements reform.BeforeInserter. It sets the defaults the migration drops

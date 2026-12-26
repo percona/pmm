@@ -613,6 +613,9 @@ type ListOperationsOKBodyOperationsItems0 struct {
 
 	// The code of why a backup-agent operation did not succeed.
 	FailureReason *string `json:"failure_reason,omitempty"`
+
+	// The operation that replaced this abandoned one; unset otherwise.
+	SupersededBy *string `json:"superseded_by,omitempty"`
 }
 
 // Validate validates this list operations OK body operations items0

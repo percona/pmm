@@ -1081,3 +1081,114 @@ func TestRunRestore(t *testing.T) {
 		assertStatus(t, err, codes.NotFound, "restore check "+checkID+" of the backup was not found")
 	})
 }
+
+func TestRestoreAgain(t *testing.T) {
+	// failedOnce is a restore that failed after it dropped data, and hosts on which the next one goes well.
+	failedOnce := func(t *testing.T) (*restoreRunTest, string) {
+		t.Helper()
+		r := newRestoreRun(t)
+		script := r.sim.script
+		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreError, DataDropped: true}}
+		r.drive(t, models.OmOperationFailed)
+		r.sim.script, r.sim.name = script, ""
+		return r, r.op.ID
+	}
+	statusOf := func(t *testing.T, r *restoreRunTest, id string) *models.OmOperation {
+		t.Helper()
+		op, _, err := getOperation(r.db.Querier, id)
+		require.NoError(t, err)
+		return op
+	}
+
+	t.Run("takes over the locks, the write block and the monitoring", func(t *testing.T) {
+		r, first := failedOnce(t)
+		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: first})
+		require.NoError(t, err)
+		assert.True(t, resp.CanRestoreAgain)
+		r.another(t)
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		old := statusOf(t, r, first)
+		assert.Equal(t, models.OmOperationAbandoned, old.Status)
+		assert.Equal(t, &r.op.ID, old.SupersededBy)
+		assert.Equal(t, 0, heldLocks(t, r.db, first))
+		assert.Equal(t, 2, heldLocks(t, r.db, r.op.ID))
+		block, err := findWriteBlock(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		assert.Equal(t, r.op.ID, block.OperationID)
+		(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).reconcileRestores(t.Context())
+		assert.True(t, r.agentIsOff(t), "the first restore's monitoring stays off for the second")
+		assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOn), "the block stayed on in between")
+		assert.False(t, r.blocked(t))
+		assert.Equal(t, writeBlockModeOff, r.sim.mode)
+		assert.False(t, r.agentIsOff(t))
+		assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		assert.True(t, operationFailedResolved(t, r.db, r.clusterID))
+	})
+
+	t.Run("the failed one stays as it is until the new one starts", func(t *testing.T) {
+		r, first := failedOnce(t)
+		old := statusOf(t, r, first)
+		r.another(t)
+		for range 3 {
+			r.runner.Tick(t.Context())
+		}
+		require.Equal(t, string(models.OmOperationAwaitingConfirmation), r.operation(t).Status)
+		assert.Equal(t, 2, heldLocks(t, r.db, first))
+		_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: first, Version: old.Version, ConfirmPhrase: old.ConfirmPhrase,
+		})
+		assertStatus(t, err, codes.FailedPrecondition, "cluster "+r.clusterID+" is busy with restore.run operation "+r.op.ID)
+
+		stale := func(*reform.TX) (bool, error) { return true, nil }
+		second := statusOf(t, r, r.op.ID)
+		outcome, err := startGate(t.Context(), r.db, second, second.Status, second.Version, nil, RestoreRunKind(), nil, stale)
+		require.NoError(t, err)
+		assert.Equal(t, StartStaleInput, outcome)
+		assert.Equal(t, models.OmOperationFailed, statusOf(t, r, first).Status, "a start that is not made takes nothing over")
+		assert.Equal(t, 2, heldLocks(t, r.db, first))
+		assert.Equal(t, 0, heldLocks(t, r.db, r.op.ID))
+
+		_, err = r.svc.CancelOperation(t.Context(), &omv1.CancelOperationRequest{OperationId: r.op.ID, Version: r.operation(t).Version})
+		require.NoError(t, err)
+		_, err = r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+			OperationId: first, Version: old.Version, ConfirmPhrase: old.ConfirmPhrase,
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("is refused while the failed one may still write", func(t *testing.T) {
+		r, first := failedOnce(t)
+		_, err := r.db.Exec("UPDATE om_restores SET state = 'unfenced' WHERE operation_id = $1", first)
+		require.NoError(t, err)
+		text := "restore " + first + " on cluster " + r.clusterID + " may still run; resume it, or abandon it, first"
+		backup := r.record(t, testBackupName)
+		err = r.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return refuseUnrestorable(tx, backup) })
+		assertStatus(t, err, codes.FailedPrecondition, text)
+		r.another(t)
+		for range 3 {
+			r.runner.Tick(t.Context())
+		}
+		_, err = r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
+			OperationId: r.op.ID, Version: r.operation(t).Version, ConfirmPhrase: r.phrase(t),
+		})
+		assertStatus(t, err, codes.FailedPrecondition, text)
+		assert.Equal(t, models.OmOperationFailed, statusOf(t, r, first).Status)
+	})
+
+	t.Run("a check after a failed restore takes no lock", func(t *testing.T) {
+		db := lockTestDB(t)
+		f, _ := readyRestore(t, db, "2.18.0", "2.18.0")
+		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
+		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
+		blockWrites(t, db, f.clusterID, restore.ID, time.Now())
+		require.NoError(t, acquireLocks(db.Querier, restore.ID, RestoreRunKind().LockSet(restore)))
+		operationID, err := f.checkRestore(t, backup.ID)
+		require.NoError(t, err)
+		op, _, err := getOperation(db.Querier, operationID)
+		require.NoError(t, err)
+		assert.Empty(t, RestoreCheckKind().LockSet(op))
+	})
+}

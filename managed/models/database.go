@@ -2089,6 +2089,10 @@ END $$`,
   recorded JSONB NOT NULL
 )`,
 	},
+	{
+		// Operations for MongoDB: the operation that replaced an abandoned one.
+		`ALTER TABLE om_operations ADD COLUMN superseded_by UUID REFERENCES om_operations (id)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

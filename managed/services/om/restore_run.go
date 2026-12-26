@@ -77,6 +77,7 @@ func RestoreRunKind() OperationKind {
 		CheckSet:       func(op *models.OmOperation) CheckSet { return pbmConfigureCheckSet(pbmParamsOf(op)) },
 		Subjects:       pbmSubjects,
 		AgentNodes:     pbmAgentNodes,
+		BeforeLocks:    restoreRunBeforeLocks,
 		OnEnterRunning: restoreRunOnEnterRunning,
 		ReopenOnResume: restoreRunReopen,
 		BeforeResolve:  restoreRunBeforeResolve,
@@ -133,8 +134,8 @@ func restoreRunReopen(q *reform.Querier, op *models.OmOperation) ([]StepKey, err
 	return keys, nil
 }
 
-// restoreRunBeforeResolve holds the cluster's row while a person decides on a restore, and refuses while PMM's write block is
-// being lifted, and a resume of a restore that PBM has ended.
+// restoreRunBeforeResolve holds the cluster's row while a person decides on a restore, and refuses while other work counts on
+// the restore, and a resume of one that PBM has ended.
 func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action ResolveAction) error {
 	if action == ResolveCancel {
 		if op.Status == models.OmOperationFailed && op.StartedAt != nil {
@@ -147,12 +148,9 @@ func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action Resol
 	if err != nil {
 		return err
 	}
-	lift, err := openAllowWrites(tx.Querier, clusterID)
+	err = refuseOtherWork(tx, op, action)
 	if err != nil {
 		return err
-	}
-	if lift != "" {
-		return status.Errorf(codes.FailedPrecondition, "cluster %s is busy with %s operation %s", clusterID, allowWritesKind, lift)
 	}
 	if action != ResolveResume {
 		return nil
@@ -366,7 +364,7 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 		Notices: restoreFindings(restoreNotices), Warnings: restoreFindings(progress.Warnings), Clients: restoreClients(progress.Clients),
 		DataDropped: restore.DataDropped, Silent: progress.Silent, WaitsFor: progress.WaitsFor, ErrorNamespace: progress.ErrorNamespace,
 		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
-		MayBeWriting: !restore.Settled(),
+		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),
 	}
 	params := pbmParamsOf(op)
 	if params.Restore != nil {

@@ -56,6 +56,17 @@ const (
 type restoreCheckParams struct {
 	BackupID string `json:"backup_id"`
 	Name     string `json:"name"`
+	// AfterFailed says that the check prepares a restore after one that failed.
+	AfterFailed bool `json:"after_failed,omitempty"`
+}
+
+// restoreCheckLockSet is empty for a check after a failed restore, which holds the cluster's locks until the next one starts.
+func restoreCheckLockSet(op *models.OmOperation) []LockResource {
+	check := pbmParamsOf(op).Check
+	if check != nil && check.AfterFailed {
+		return nil
+	}
+	return pbmLockSet(op)
 }
 
 // RestoreCheckKind returns the kind that reads PBM and the cluster and reports what a restore of one backup would change,
@@ -67,7 +78,7 @@ func RestoreCheckKind() OperationKind {
 		Deadline:         pbmDeadline,
 		Attention:        AttentionPolicy{ExemptAll: true},
 		AuthMethods:      []string{"admin"},
-		LockSet:          pbmLockSet,
+		LockSet:          restoreCheckLockSet,
 		Steps:            restoreCheckSteps,
 		CheckSet:         func(op *models.OmOperation) CheckSet { return pbmConfigureCheckSet(pbmParamsOf(op)) },
 		Subjects:         pbmSubjects,
@@ -173,7 +184,11 @@ func (s *Service) CheckRestore(ctx context.Context, req *omv1.CheckRestoreReques
 		if err != nil {
 			return err
 		}
-		params.Check = &restoreCheckParams{BackupID: backup.ID, Name: backup.Name}
+		replaced, err := replaceableRestores(tx, cluster.ID, "")
+		if err != nil {
+			return err
+		}
+		params.Check = &restoreCheckParams{BackupID: backup.ID, Name: backup.Name, AfterFailed: len(replaced) > 0}
 		operationID, err = recordPbmOperation(tx, restoreCheckKind, models.OmTriggerUser, params, pbmDeadline)
 		if err != nil {
 			return err
@@ -269,9 +284,13 @@ func refuseUnrestorable(tx *reform.TX, backup *models.OmBackup) error {
 	if err != nil {
 		return err
 	}
-	_, err = openPbmOperation(tx, backup.ClusterID, "")
+	replaced, err := replaceableRestores(tx, backup.ClusterID, "")
 	if err != nil {
 		return err
+	}
+	if len(replaced) > 0 {
+		// The failed restore keeps the locks, which the next one takes over.
+		return nil
 	}
 	return refusePbmBusyCluster(tx, backup.ClusterID)
 }

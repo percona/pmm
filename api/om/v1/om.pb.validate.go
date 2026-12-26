@@ -10897,6 +10897,8 @@ func (m *GetRestoreResponse) validate(all bool) error {
 
 	// no validation rules for MayBeWriting
 
+	// no validation rules for CanRestoreAgain
+
 	if m.PbmName != nil {
 		// no validation rules for PbmName
 	}
@@ -21469,6 +21471,10 @@ func (m *Operation) validate(all bool) error {
 
 	if m.FailureReason != nil {
 		// no validation rules for FailureReason
+	}
+
+	if m.SupersededBy != nil {
+		// no validation rules for SupersededBy
 	}
 
 	if len(errors) > 0 {

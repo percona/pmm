@@ -671,6 +671,9 @@ type GetOperationOKBodyOperation struct {
 
 	// The code of why a backup-agent operation did not succeed.
 	FailureReason *string `json:"failure_reason,omitempty"`
+
+	// The operation that replaced this abandoned one; unset otherwise.
+	SupersededBy *string `json:"superseded_by,omitempty"`
 }
 
 // Validate validates this get operation OK body operation

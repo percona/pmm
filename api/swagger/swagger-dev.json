@@ -41415,6 +41415,12 @@
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 22
+                      },
+                      "superseded_by": {
+                        "description": "The operation that replaced this abandoned one; unset otherwise.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 23
                       }
                     }
                   },
@@ -41640,6 +41646,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
+                    },
+                    "superseded_by": {
+                      "description": "The operation that replaced this abandoned one; unset otherwise.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 23
                     }
                   },
                   "x-order": 0
@@ -42349,6 +42361,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
+                    },
+                    "superseded_by": {
+                      "description": "The operation that replaced this abandoned one; unset otherwise.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 23
                     }
                   },
                   "x-order": 0
@@ -42590,6 +42608,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
+                    },
+                    "superseded_by": {
+                      "description": "The operation that replaced this abandoned one; unset otherwise.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 23
                     }
                   },
                   "x-order": 0
@@ -42837,6 +42861,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
+                    },
+                    "superseded_by": {
+                      "description": "The operation that replaced this abandoned one; unset otherwise.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 23
                     }
                   },
                   "x-order": 0
@@ -43078,6 +43108,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
+                    },
+                    "superseded_by": {
+                      "description": "The operation that replaced this abandoned one; unset otherwise.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 23
                     }
                   },
                   "x-order": 0
@@ -43319,6 +43355,12 @@
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 22
+                    },
+                    "superseded_by": {
+                      "description": "The operation that replaced this abandoned one; unset otherwise.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 23
                     }
                   },
                   "x-order": 0
@@ -45504,6 +45546,11 @@
                   "description": "Whether the restore may still be writing or may still start.",
                   "type": "boolean",
                   "x-order": 20
+                },
+                "can_restore_again": {
+                  "description": "Whether a new restore may replace this failed one.",
+                  "type": "boolean",
+                  "x-order": 21
                 }
               }
             }

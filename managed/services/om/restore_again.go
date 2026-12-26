@@ -1,0 +1,175 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/lib/pq"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// openPbmWork is a backup-agent operation of a cluster that has not ended.
+type openPbmWork struct {
+	id, kind string
+	status   models.OmOperationStatus
+}
+
+// openPbmWorkBut lists the cluster's open backup-agent operations but one.
+func openPbmWorkBut(tx *reform.TX, clusterID, operationID string) ([]openPbmWork, error) {
+	rows, err := tx.Query("SELECT id, kind, status FROM om_operations WHERE kind = ANY($1) AND cluster_id = $2 AND id::text <> $3 "+
+		"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') ORDER BY created_at", pq.Array(pbmKinds), clusterID, operationID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the open backup-agent operations of cluster %s: %w", clusterID, err)
+	}
+	defer rows.Close() //nolint:errcheck
+	var open []openPbmWork
+	for rows.Next() {
+		var work openPbmWork
+		err = rows.Scan(&work.id, &work.kind, &work.status)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read an open backup-agent operation: %w", err)
+		}
+		open = append(open, work)
+	}
+	return open, rows.Err()
+}
+
+// replaceableRestores returns the cluster's failed restores, which a new one may replace, and refuses while any other
+// backup-agent work is open or one of them may still write.
+func replaceableRestores(tx *reform.TX, clusterID, operationID string) ([]string, error) {
+	open, err := openPbmWorkBut(tx, clusterID, operationID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(open))
+	for _, work := range open {
+		if work.kind != restoreRunKind || work.status != models.OmOperationFailed {
+			return nil, busyClusterError(clusterID, work.kind+" operation", work.id, work.status)
+		}
+		restore, err := findRestore(tx.Querier, work.id)
+		if err != nil {
+			return nil, err
+		}
+		if !restore.Settled() {
+			return nil, status.Errorf(codes.FailedPrecondition, "restore %s on cluster %s may still run; resume it, or abandon it, first",
+				work.id, clusterID)
+		}
+		ids = append(ids, work.id)
+	}
+	return ids, nil
+}
+
+// restoreRunBeforeLocks replaces the cluster's failed restores: their locks, PMM's write block and the monitoring they turned off
+// become the new one's in the transaction that starts it, so nothing gets in between.
+func restoreRunBeforeLocks(tx *reform.TX, op *models.OmOperation) error {
+	clusterID := pbmParamsOf(op).ClusterID
+	err := lockBackupRecords(tx, clusterID)
+	if err != nil {
+		return err
+	}
+	replaced, err := replaceableRestores(tx, clusterID, op.ID)
+	if err != nil {
+		return err
+	}
+	for _, id := range replaced {
+		_, err = tx.Exec("UPDATE om_operations SET status = $1, superseded_by = $2, version = version + 1 WHERE id = $3",
+			models.OmOperationAbandoned, op.ID, id)
+		if err != nil {
+			return fmt.Errorf("failed to replace restore %s: %w", id, err)
+		}
+		err = finalizeTerminal(tx.Querier, id)
+		if err != nil {
+			return err
+		}
+	}
+	if len(replaced) > 0 {
+		err = clearOperationFailed(tx.Querier, clusterID)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec("UPDATE om_write_blocks SET operation_id = $1 WHERE cluster_id = $2", op.ID, clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to take over the write block of cluster %s: %w", clusterID, err)
+	}
+	return takeOverMonitoring(tx, clusterID, op.ID)
+}
+
+// takeOverMonitoring moves the monitoring agents that earlier restores of the cluster turned off to the new one.
+func takeOverMonitoring(tx *reform.TX, clusterID, operationID string) error {
+	rows, err := tx.SelectAllFrom(models.OmRestoreTable, "WHERE cluster_id = $1 AND (agents_off IS NOT NULL OR operation_id = $2)", clusterID, operationID)
+	if err != nil {
+		return fmt.Errorf("failed to list the restores of cluster %s: %w", clusterID, err)
+	}
+	var own *models.OmRestore
+	var off []string
+	for _, row := range rows {
+		restore := row.(*models.OmRestore) //nolint:forcetypeassert
+		ids, err := agentsOff(restore)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if !slices.Contains(off, id) {
+				off = append(off, id)
+			}
+		}
+		if restore.OperationID == operationID {
+			own = restore
+			continue
+		}
+		restore.AgentsOff = nil
+		err = tx.Update(restore)
+		if err != nil {
+			return fmt.Errorf("failed to hand over the monitoring of restore %s: %w", restore.OperationID, err)
+		}
+	}
+	if own == nil || off == nil {
+		return nil
+	}
+	own.AgentsOff = encodeJSON(off)
+	err = tx.Update(own)
+	if err != nil {
+		return fmt.Errorf("failed to take over the monitoring of cluster %s: %w", clusterID, err)
+	}
+	return nil
+}
+
+// refuseOtherWork refuses a person's resume or abandon of a restore while other work counts on it as it is: a check for the next
+// restore, that restore, or the lift of the write block.
+func refuseOtherWork(tx *reform.TX, op *models.OmOperation, action ResolveAction) error {
+	begun := op.StartedAt != nil
+	if !begun && action == ResolveAbandon {
+		return nil
+	}
+	clusterID := pbmParamsOf(op).ClusterID
+	open, err := openPbmWorkBut(tx, clusterID, op.ID)
+	if err != nil {
+		return err
+	}
+	for _, work := range open {
+		if begun || work.kind != restoreRunKind || work.status != models.OmOperationFailed {
+			return busyClusterError(clusterID, work.kind+" operation", work.id, work.status)
+		}
+	}
+	return nil
+}

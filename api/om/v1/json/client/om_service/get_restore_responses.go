@@ -493,6 +493,9 @@ type GetRestoreOKBody struct {
 	// Whether the restore may still be writing or may still start.
 	MayBeWriting bool `json:"may_be_writing,omitempty"`
 
+	// Whether a new restore may replace this failed one.
+	CanRestoreAgain bool `json:"can_restore_again,omitempty"`
+
 	// comparison
 	Comparison *GetRestoreOKBodyComparison `json:"comparison,omitempty"`
 }

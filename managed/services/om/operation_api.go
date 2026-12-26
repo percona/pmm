@@ -268,6 +268,7 @@ func operationToProto(q *reform.Querier, l *logrus.Entry, op *models.OmOperation
 		BootstrapRunId:    bootstrapRunIDToProto(q, op),
 		ErrorDetail:       cause.detail,
 		ErrorMemberHost:   cause.host,
+		SupersededBy:      op.SupersededBy,
 	}
 	if cause.reason != "" {
 		operation.FailureReason = &cause.reason

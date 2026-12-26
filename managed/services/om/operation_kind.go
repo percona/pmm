@@ -102,8 +102,10 @@ type OperationKind struct {
 	Attention       AttentionPolicy
 	AuthMethods     []string
 	OnVerifyPending OperationHook
-	OnEnterRunning  OperationHook
-	ReopenOnResume  ReopenHook
+	// BeforeLocks runs in the start transaction before the operation takes its locks, and is undone when the start is not made.
+	BeforeLocks    OperationHook
+	OnEnterRunning OperationHook
+	ReopenOnResume ReopenHook
 	// BeforeResolve runs before a person's resume, abandon or cancel moves the operation, and may refuse it.
 	BeforeResolve  ResolveHook
 	OnSucceeded    OperationHook
