@@ -730,7 +730,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
 		failed := r.drive(t, models.OmOperationFailed)
 		assert.Equal(t, "pbm_busy", failed.GetFailureReason())
-		assert.Equal(t, "PBM is running another operation on the cluster, so the restore was not started; nothing was restored. Resume once that "+
+		assert.Equal(t, "PBM is running another operation on the cluster, so the restore was not started; nothing was restored. Restore again once that "+
 			"is solved", failed.GetErrorDetail())
 		assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
 		assert.True(t, r.blocked(t))
@@ -750,7 +750,14 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		assert.Equal(t, writeBlockModeOff, r.sim.mode)
 
 		delete(r.sim.answer, pbmHostStepRestoreStart)
-		require.NoError(t, r.resume(t))
+		sent := len(r.sim.requests)
+		assertStatus(t, r.resume(t), codes.FailedPrecondition, "restore "+r.op.ID+" never started and cannot be resumed; restore again, or abandon it")
+		for range 10 {
+			r.runner.Tick(t.Context())
+		}
+		assert.Equal(t, string(models.OmOperationFailed), r.operation(t).Status)
+		assert.Len(t, r.sim.requests, sent, "applications write again, so nothing reaches the cluster")
+		r.another(t)
 		r.drive(t, models.OmOperationSucceeded)
 		assert.Equal(t, 2, r.sim.count(pbmHostStepRestoreStart), "a refused start and the one that restored")
 	})
@@ -775,11 +782,11 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		failed := r.drive(t, models.OmOperationFailed)
 		assert.Equal(t, "restore_waiting", failed.GetFailureReason())
 		assert.Equal(t, "a restore waits in PBM that was sent outside PMM or whose record is gone, and it may still run; restarting pbm-agent on "+
-			"every member settles it, so the restore was not started; nothing was restored. Resume once that is solved", failed.GetErrorDetail())
+			"every member settles it, so the restore was not started; nothing was restored. Restore again once that is solved", failed.GetErrorDetail())
 		assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
 
 		r.sim.agentsSince = time.Now().Unix() + 3600
-		require.NoError(t, r.resume(t))
+		r.another(t)
 		r.drive(t, models.OmOperationSucceeded)
 		for _, req := range r.sim.requests {
 			if req.StepKind == pbmHostStepRestoreStart {
@@ -862,7 +869,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 		assert.Equal(t, string(models.OmOperationRunning), r.operation(t).Status, "a start can still show")
 		failed := r.failsLate(t)
 		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
-		assertStatus(t, r.resume(t), codes.FailedPrecondition, "restore "+r.op.ID+" ended and cannot go on; restore again, or abandon it")
+		assertStatus(t, r.resume(t), codes.FailedPrecondition, "restore "+r.op.ID+" never started and cannot be resumed; restore again, or abandon it")
 		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
 	})
 
@@ -911,6 +918,27 @@ func TestRestoreRunLostStart(t *testing.T) {
 			assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
 		})
 	}
+
+	t.Run("a resume looks for a start that may have been sent and sends nothing", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreStartStep, phaseSend)
+		restore, progress := r.restore(t), r.progress(t)
+		progress.Submits, progress.SentAt = 1, new(time.Now().UTC())
+		restore.State, restore.Progress = models.OmRestoreSending, encodeJSON(progress)
+		require.NoError(t, r.db.Update(restore))
+		_, err := r.db.Exec("UPDATE om_operations SET deadline_at = now() - interval '1 minute' WHERE id = $1", r.op.ID)
+		require.NoError(t, err)
+		r.drive(t, models.OmOperationFailed)
+		_, err = r.db.Exec("UPDATE om_operation_steps SET status = 'failed', finished_at = now() WHERE operation_id = $1 AND step = $2 "+
+			"AND status <> 'succeeded'", r.op.ID, restoreStartStep)
+		require.NoError(t, err)
+		sent := r.sim.count(pbmHostStepRestoreStart)
+		require.NoError(t, r.resume(t))
+		r.driveTo(t, restoreStartStep, phaseLookup)
+		failed := r.failsLate(t)
+		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
+		assert.Equal(t, sent, r.sim.count(pbmHostStepRestoreStart))
+	})
 
 	t.Run("a refusal after a lost answer does not count, as another run may have sent it", func(t *testing.T) {
 		r := newRestoreRun(t)
@@ -963,7 +991,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 		failed := r.drive(t, models.OmOperationFailed)
 		assert.Equal(t, "start_too_late", failed.GetFailureReason())
 		assert.Equal(t, "the start reached the host too late every time, by that host's clock, so the restore was not started; nothing was "+
-			"restored. Resume once that is solved", failed.GetErrorDetail())
+			"restored. Restore again once that is solved", failed.GetErrorDetail())
 		assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
 		assert.Equal(t, 1+restoreMaxRetries, r.sim.count(pbmHostStepRestoreStart))
 	})
@@ -1006,7 +1034,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 		r.driveTo(t, restoreStartStep, phaseConfirm)
 		failed := r.failsLate(t)
 		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
-		assert.Equal(t, "PBM did not start the restore. Nothing was changed.", failed.GetErrorDetail())
+		assert.Equal(t, "PBM did not start the restore. Nothing was changed. Restore again, or abandon this restore", failed.GetErrorDetail())
 		var kinds []string
 		for _, req := range r.sim.requests {
 			if req.StepKind == pbmHostStepRestoreWithdraw || req.Params.Action == agentActionRestart {
@@ -1485,11 +1513,11 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		r.sim.answer[pbmHostStepUserLogin] = simFails(pbmReasonClusterUnreadable)
 		failed := r.drive(t, models.OmOperationFailed)
 		assert.Equal(t, "cluster_unreadable", failed.GetFailureReason())
-		assert.Equal(t, "PMM could not reach the primary, so the restore was not started; nothing was changed. Resume to try again",
+		assert.Equal(t, "PMM could not reach the primary, so the restore was not started; nothing was changed. Restore again, or abandon this restore",
 			failed.GetErrorDetail())
 		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock))
 		delete(r.sim.answer, pbmHostStepUserLogin)
-		require.NoError(t, r.resume(t))
+		r.another(t)
 		r.driveTo(t, restoreUsersStep, phaseUsers)
 		r.sim.answer[pbmHostStepUserLogin] = simFails(pbmReasonClusterUnreadable)
 		failed = r.drive(t, models.OmOperationFailed)
@@ -1996,12 +2024,18 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 			require.NoError(t, err)
 			can := get(t, r).CanResume
 			err = r.resume(t)
-			if can {
+			switch state {
+			case models.OmRestorePlanned, models.OmRestoreNotStarted:
+				assert.False(t, can)
+				assertStatus(t, err, codes.FailedPrecondition, "restore "+r.op.ID+" never started and cannot be resumed; restore again, or abandon it")
+			case models.OmRestoreFailed, models.OmRestoreLost:
+				assert.False(t, can)
+				assertStatus(t, err, codes.FailedPrecondition, "restore "+r.op.ID+" ended and cannot go on; restore again, or abandon it")
+			default:
+				assert.True(t, can)
 				require.NoError(t, err)
 				assert.False(t, get(t, r).CanResume, "it runs again")
-				return
 			}
-			assertStatus(t, err, codes.FailedPrecondition, "restore "+r.op.ID+" ended and cannot go on; restore again, or abandon it")
 		})
 	}
 
@@ -2029,7 +2063,8 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 
 	t.Run("cannot be resumed while a lift of the block is open", func(t *testing.T) {
 		r := newRestoreRun(t)
-		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
+		r.sim.script = []restoreRecord{{Status: "running"}, {Status: "running", HeartbeatAt: new(int64(1))}}
+		r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
 		r.drive(t, models.OmOperationFailed)
 		assert.True(t, get(t, r).CanResume)
 		_, err := r.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: r.clusterID})
@@ -2277,7 +2312,7 @@ func TestRestoreAgain(t *testing.T) {
 			assert.False(t, r.allowWrites(t).RestoreMayBeWriting)
 			assert.False(t, r.progress(t).KeepBlock)
 			assert.Equal(t, late, r.blocked(t))
-			require.NoError(t, r.resume(t))
+			r.another(t)
 			r.drive(t, models.OmOperationFailed)
 			assert.Equal(t, 2, r.sim.mode)
 			(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).reconcileRestores(t.Context())

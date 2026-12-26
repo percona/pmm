@@ -173,11 +173,9 @@ func (r *restoreRun) begin(step string) {
 	switch step {
 	case restoreStartStep:
 		switch {
-		case r.row.State == models.OmRestoreSending && r.row.PbmName == nil:
-			phase = phaseSend
 		case r.row.PbmName != nil:
 			phase = phaseConfirm
-		case r.row.State == models.OmRestoreUnknown:
+		case r.row.State != models.OmRestorePlanned:
 			phase = phaseLookup
 		}
 	case restoreObserveStep:
@@ -1702,13 +1700,13 @@ var restoreUnreadTexts = map[string]string{
 func restoreReasonDetail(step string, ref pbmStepRef) string {
 	switch ref.Reason {
 	case restoreReasonNotReady:
-		return fmt.Sprintf("the cluster or the backup is not ready for a restore (%s), so nothing was changed; the restore's check says more. Resume "+
-			"once that is solved", strings.Join(ref.Names, ", "))
+		return fmt.Sprintf("the cluster or the backup is not ready for a restore (%s), so nothing was changed; the restore's check says more. Restore "+
+			"again once that is solved", strings.Join(ref.Names, ", "))
 	case restoreReasonDatabasesChanged:
-		return "the cluster has a database that was not there when the restore was checked, so nothing was changed; abandon this restore, then " +
-			"check and start it again"
+		return "the cluster has a database that was not there when the restore was checked, so nothing was changed. Restore again: " +
+			"the new check shows it"
 	case restoreReasonNotStarted:
-		return "PBM did not start the restore. Nothing was changed."
+		return "PBM did not start the restore. Nothing was changed. Restore again, or abandon this restore"
 	case restoreReasonStartUnknown:
 		return "PMM cannot tell whether the restore will still start. Check pbm-agent on every member, then resume"
 	case backupReasonStartAmbiguous:
@@ -1745,7 +1743,7 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 	case restoreStartStep:
 		text := restoreNothingSentReasons[ref.Reason]
 		if text != "" {
-			return text + ", so the restore was not started; nothing was restored. Resume once that is solved"
+			return text + ", so the restore was not started; nothing was restored. Restore again once that is solved"
 		}
 	case restoreObserveStep:
 		switch ref.Reason {
@@ -1767,7 +1765,7 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 			return ""
 		}
 		if step == restoreGuardOnStep {
-			return text + ", so the restore was not started; nothing was changed. Resume to try again"
+			return text + ", so the restore was not started; nothing was changed. Restore again, or abandon this restore"
 		}
 		return text + "; the data was restored, but applications may not be able to write. Resume to try again"
 	}
@@ -1787,8 +1785,10 @@ func restoreTimeoutDetail(q *reform.Querier, operationID string) *string {
 	switch {
 	case restore.State == models.OmRestorePlanned:
 		return new("the restore did not start in time; nothing was restored")
-	case restore.Settled():
+	case restore.State == models.OmRestoreDone:
 		return new("the restore ended, but the work after it took too long; resume to go on")
+	case restore.Settled():
+		return new("the restore did not finish, and the work after it took too long; restore again, or abandon this restore")
 	}
 	return new("the restore did not end in time; PBM may still be restoring. Resume to watch it again")
 }

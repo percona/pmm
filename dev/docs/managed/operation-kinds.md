@@ -227,7 +227,7 @@ transactions):
   holds no cancel back.
 - **`BeforeResolve`** runs at the start of the transaction of a person's resume, abandon or cancel, before the
   operation moves. A gRPC `status` error refuses the action and is its answer. `restore.run` locks the cluster's
-  row here, and refuses a resume of a restore that ended or whose write block is being lifted. Of the abandons, only one that
+  row here, and refuses a resume of a restore that never started, that ended or whose write block is being lifted. Of the abandons, only one that
   would keep the block is refused while a lift is open, by `OnTerminal`.
 - **`OnSucceeded`** runs in the transaction that moves the operation to `succeeded`.
 - **`OnTerminal`** runs on every non-success terminal - `cancelled` (including the
@@ -727,9 +727,11 @@ record; they are settled, and are passed to each step that refuses because of wa
 is gone from PBM. A command without a record that is not among them is settled only when every member's agent started later.
 Otherwise the restore ends with `restore_waiting`.
 
-**After a failure** the operation keeps its locks and the write block. A resume repeats a restore that was not sent from its
-first step, watches one that may still run, and repeats only what comes after one that is done; one that is `failed`, `lost` or
-`not_started` cannot be resumed. It cannot be cancelled once it began. `AbandonOperation` ends it. With `allow_writes` true it
+**After a failure** the operation keeps its locks and the write block. A resume looks for one that may have been sent,
+watches one that may still run, and repeats only what comes after one that is done; it never sends a restore again. One that is
+`failed` or `lost` cannot be resumed, and neither can one that surely never started (`planned`, `not_started`): PMM lifts its block
+by itself, so applications may have written since, and only a new check and a new confirmation show what a restore would drop now. A
+running restore goes on after a restart of pmm-managed whatever its state. It cannot be cancelled once it began. `AbandonOperation` ends it. With `allow_writes` true it
 opens a `cluster.allow_writes` that nobody has to confirm; with false the block stays until somebody allows writes. Unset, it lifts
 the block only when the cluster's data surely did not change: the restore ended without dropping any, or never started, no
 earlier one left the cluster partly restored, no abandoned one may still write, and the block was not kept before. The answer
@@ -740,7 +742,7 @@ ended, and opens the same lift for a restore that was not started, under the sam
 `write_block`, which is `UNKNOWN` for a block that PMM was to switch on and never saw on. For a failed restore with PMM's block,
 `abandon_allows_writes` says what an abandon without `allow_writes` does, decided by the same function (`writeBlockStays`), and
 `write_block_stays_reason` why the block would stay: `data_may_have_changed`, `earlier_restore_may_run` or `block_kept` (by a
-person, or since an earlier restore). A lift ends that the block was kept, so a resume or a next restore starts without it.
+person, or since an earlier restore). A lift ends that the block was kept, so the next restore starts without it.
 
 **Restore again.** A failed restore whose state says that it neither runs nor can start any more does not refuse a new
 `restore.check` or `restore.run`, of the same backup or another. It keeps its locks meanwhile, so such a check takes none. When the

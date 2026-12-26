@@ -271,8 +271,7 @@ func takeOverMonitoring(tx *reform.TX, clusterID, operationID string) error {
 // refuseOtherWork refuses a person's resume or abandon of a restore while other work counts on it as it is: a check for the next
 // restore, that restore, or, for a resume, the lift of the write block.
 func refuseOtherWork(tx *reform.TX, op *models.OmOperation, action ResolveAction) error {
-	begun := op.StartedAt != nil
-	if !begun && action == ResolveAbandon {
+	if op.StartedAt == nil && action == ResolveAbandon {
 		return nil
 	}
 	clusterID := pbmParamsOf(op).ClusterID
@@ -284,9 +283,7 @@ func refuseOtherWork(tx *reform.TX, op *models.OmOperation, action ResolveAction
 		if action == ResolveAbandon && work.kind == allowWritesKind {
 			continue
 		}
-		if begun || work.kind != restoreRunKind || work.status != models.OmOperationFailed {
-			return busyClusterError(clusterID, work.kind+" operation", work.id, work.status)
-		}
+		return busyClusterError(clusterID, work.kind+" operation", work.id, work.status)
 	}
 	return nil
 }

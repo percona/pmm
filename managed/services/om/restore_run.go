@@ -81,7 +81,6 @@ func RestoreRunKind() OperationKind {
 		AgentNodes:     pbmAgentNodes,
 		BeforeLocks:    restoreRunBeforeLocks,
 		OnEnterRunning: restoreRunOnEnterRunning,
-		ReopenOnResume: restoreRunReopen,
 		BeforeResolve:  restoreRunBeforeResolve,
 		OnSucceeded:    restoreRunOnSucceeded,
 	}
@@ -115,29 +114,8 @@ func restoreRunOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 	return clearOnCluster(tx.Querier, pbmParamsOf(op).ClusterID, AttentionWritesBlocked)
 }
 
-// restoreRunReopen names the steps to repeat on a resume before the restore was sent, as what they read is old.
-func restoreRunReopen(q *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
-	restore, err := findRestore(q, op.ID)
-	if err != nil {
-		return nil, err
-	}
-	if restore.State != models.OmRestorePlanned {
-		return nil, nil
-	}
-	_, err = q.Exec("UPDATE om_restore_checks SET reading = NULL, report = NULL WHERE operation_id = $1", op.ID)
-	if err != nil {
-		return nil, fmt.Errorf("%s %s: failed to drop its reading: %w", op.Kind, op.ID, err)
-	}
-	params := pbmParamsOf(op)
-	var keys []StepKey
-	for _, step := range []string{restoreInventoryStep, restorePreflightStep, restoreReadyStep, restoreGuardOnStep} {
-		keys = append(keys, pbmRunStep(params, step).stepKey())
-	}
-	return keys, nil
-}
-
 // restoreRunBeforeResolve holds the cluster's row while a person decides on a restore, and refuses while other work counts on
-// the restore, and a resume of one that PBM has ended.
+// the restore, and a resume of one that never started or that PBM has ended.
 func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action ResolveAction) error {
 	if action == ResolveCancel {
 		if op.Status == models.OmOperationFailed && op.StartedAt != nil {
@@ -156,17 +134,19 @@ func restoreRunBeforeResolve(tx *reform.TX, op *models.OmOperation, action Resol
 	return refuseEndedRestore(tx.Querier, op)
 }
 
-// refuseEndedRestore refuses to resume a restore that PBM has ended, as it would have to be sent again.
+// refuseEndedRestore refuses to resume a restore that would have to be sent, as that needs a new check and confirmation: PMM may
+// have let applications write since.
 func refuseEndedRestore(q *reform.Querier, op *models.OmOperation) error {
 	restore, err := findRestore(q, op.ID)
 	if err != nil {
 		return err
 	}
 	switch restore.State {
-	case models.OmRestoreFailed, models.OmRestoreLost, models.OmRestoreNotStarted:
+	case models.OmRestorePlanned, models.OmRestoreNotStarted:
+		return status.Errorf(codes.FailedPrecondition, "restore %s never started and cannot be resumed; restore again, or abandon it", op.ID)
+	case models.OmRestoreFailed, models.OmRestoreLost:
 		return status.Errorf(codes.FailedPrecondition, "restore %s ended and cannot go on; restore again, or abandon it", op.ID)
-	case models.OmRestorePlanned, models.OmRestoreSending, models.OmRestoreRunning, models.OmRestoreDone, models.OmRestoreUnfenced,
-		models.OmRestoreUnknown:
+	case models.OmRestoreSending, models.OmRestoreRunning, models.OmRestoreDone, models.OmRestoreUnfenced, models.OmRestoreUnknown:
 	}
 	return nil
 }
