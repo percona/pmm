@@ -211,7 +211,27 @@ func (s *Service) GetBackupSchedule(ctx context.Context, req *omv1.GetBackupSche
 		return resp, nil
 	}
 	resp.PolicyId, resp.PolicyName = schedule.policy.ID, schedule.policy.Name
+	resp.UndeletableBackups, err = undeletableBackups(s.db.WithContext(ctx), req.GetClusterId())
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	waiting, err := waitingBackups(s.db.WithContext(ctx), req.GetClusterId())
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	resp.UnconfirmedBackups, resp.UnconfirmedDigest = int32(len(waiting.unconfirmed)), backupsDigest(backupIDs(waiting.unconfirmed)) //nolint:gosec
+	resp.UnconfirmedNow = int32(waiting.goneOnceConfirmed)                                                                           //nolint:gosec
+	resp.UnconfirmedOldestAt, resp.UnconfirmedNewestAt = backupsSpan(waiting.unconfirmed)
+	resp.UnjudgedBackups = int32(len(waiting.unjudged)) //nolint:gosec
 	now := models.Now()
+	stops, err := models.ListOmBackupCleanupStops(s.db.WithContext(ctx), req.GetClusterId())
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	stop := stops[req.GetClusterId()]
+	if cleanupStopLasts(stop, now) {
+		resp.CleanupStoppedSince, resp.CleanupStoppedDetail = timestamppb.New(stop.Since), stop.Detail
+	}
 	for _, rule := range schedule.rules {
 		scheduled := &omv1.ScheduledRule{RuleId: rule.ID, Name: rule.Name, Enabled: rule.Enabled}
 		parsed, err := duetime.Parse(rule.Cron, rule.TimeZone)

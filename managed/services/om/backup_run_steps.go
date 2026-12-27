@@ -145,6 +145,7 @@ var backupReasonTexts = map[string]map[string]string{
 	backupDeleteCheckStep: {
 		pbmReasonPbmBusy:             "PBM was running another operation on the cluster, so the backup was not deleted; resume once it has ended",
 		backupReasonNotDeletableType: "PBM lists the backup as another type than PMM deletes",
+		backupReasonNewerGone:        "PBM no longer lists a newer good backup for which the policy lets this one go, so PMM kept it",
 	},
 	backupDeleteStep: {
 		pbmReasonPbmBusy:          "PBM was running another operation on the cluster and did not delete the backup",
@@ -152,6 +153,7 @@ var backupReasonTexts = map[string]map[string]string{
 		backupReasonPitrBase:      "PBM keeps this backup as the base of point-in-time recovery",
 		backupReasonDeleteRefused: "PBM refused to delete the backup",
 		backupReasonRecordChanged: "the backup or the member to delete it through is no longer this cluster's",
+		backupReasonKept:          "the backup policy keeps the backup now, so PMM did not delete it",
 		pbmReasonLocationShared: "PMM cannot tell which cluster the backup belongs to, as the storage path overlaps a path of " +
 			"another cluster; delete it with the pbm CLI if it is this cluster's",
 	},
@@ -167,6 +169,9 @@ var backupReasonTexts = map[string]map[string]string{
 
 // backupStatusWord matches a status as PBM words it.
 var backupStatusWord = regexp.MustCompile(`^[A-Za-z]{1,20}$`)
+
+// backupPbmDone is PBM's status of a finished backup whose files it found.
+const backupPbmDone = "done"
 
 // backupStatusUnknown stands for a status PBM has not given or words in another form.
 const backupStatusUnknown = "unknown"

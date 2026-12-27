@@ -145,7 +145,11 @@ func PbmConfigureKind(reg *models.OmSettingsRegistry) OperationKind {
 			if err != nil {
 				return err
 			}
-			return syncBackupSchedules(tx.Querier, reg, models.Now)
+			err = syncBackupSchedules(tx.Querier, reg, models.Now)
+			if err != nil {
+				return err
+			}
+			return models.UnjudgeOmBackupSchedulesOf(tx, pbmParamsOf(op).ClusterID)
 		},
 		OnTerminal: pbmConfigureOnTerminal,
 	}

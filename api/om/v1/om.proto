@@ -1203,6 +1203,14 @@ message Backup {
   string rule_id = 17;
   // The name of that rule.
   string rule_name = 18;
+  // How often PMM failed to delete the backup, which the rule no longer keeps.
+  int32 cleanup_tries = 19;
+  // Why the last of these tries failed.
+  string cleanup_error = 20;
+  // Whether the backup stays until ConfirmBackupDeletions, as its rule does not keep it or will not after the next good one.
+  bool cleanup_unconfirmed = 21;
+  // Whether PMM cannot judge the backup for its rule and so never deletes it, as PBM shows it with an error.
+  bool cleanup_unjudged = 22;
 }
 
 // RunBackupRequest asks for a logical backup of a managed cluster.
@@ -1261,7 +1269,36 @@ message GetBackupScheduleResponse {
   string policy_name = 3;
   // The policy's rules.
   repeated ScheduledRule rules = 4;
+  // How many backups the rules no longer keep that PMM failed to delete three times or more; it tries again once a day.
+  int32 undeletable_backups = 5;
+  // How many backups stay until ConfirmBackupDeletions, as a rule does not keep them or will not after the next good one.
+  int32 unconfirmed_backups = 6;
+  // The digest of these backups that ConfirmBackupDeletions takes, empty when there are none.
+  string unconfirmed_digest = 7;
+  // How many backups of the rules PMM cannot judge and never deletes, as PBM shows them with an error; a person deletes them.
+  int32 unjudged_backups = 10;
+  // Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.
+  optional google.protobuf.Timestamp cleanup_stopped_since = 11;
+  // The reason, empty when there is none.
+  string cleanup_stopped_detail = 12;
+  // When the oldest backup that waits for ConfirmBackupDeletions began.
+  optional google.protobuf.Timestamp unconfirmed_oldest_at = 13;
+  // When the newest of them began.
+  optional google.protobuf.Timestamp unconfirmed_newest_at = 14;
+  // How many of them go once confirmed; the others go after the next good one.
+  int32 unconfirmed_now = 15;
 }
+
+// ConfirmBackupDeletionsRequest confirms which backups of a cluster its backup policy may delete.
+message ConfirmBackupDeletionsRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // The unconfirmed_digest that GetBackupSchedule returned; refused when other backups wait by now.
+  string digest = 2 [(validate.rules).string.min_len = 1];
+}
+
+// ConfirmBackupDeletionsResponse is the response for ConfirmBackupDeletions.
+message ConfirmBackupDeletionsResponse {}
 
 // ScheduledBackupState is what became of a backup that was due.
 enum ScheduledBackupState {
@@ -2514,11 +2551,45 @@ message UpdateBackupPolicyRequest {
     min_items: 1
     max_items: 20
   }];
+  // The digest of the backups the change may delete, as its preview returns it; unset is none.
+  string confirmed_digest = 7;
 }
 
 // UpdateBackupPolicyResponse returns the policy as it now stands.
 message UpdateBackupPolicyResponse {
   BackupPolicy policy = 1;
+}
+
+// PreviewBackupPolicyUpdateRequest asks what a change to a backup policy would delete, now or after the next good backup.
+message PreviewBackupPolicyUpdateRequest {
+  // The change, as UpdateBackupPolicy would get it.
+  UpdateBackupPolicyRequest update = 1 [(validate.rules).message.required = true];
+}
+
+// BackupPolicyDeletions is how many backups of a cluster a change to a backup policy deletes, now or after the next good one.
+message BackupPolicyDeletions {
+  // The managed cluster.
+  string cluster_id = 1;
+  // The cluster's name.
+  string cluster_name = 2;
+  // How many of its backups go, now or after the next good one.
+  int32 backups = 3;
+  // When the oldest of them began.
+  google.protobuf.Timestamp oldest_at = 4;
+  // When the newest of them began.
+  google.protobuf.Timestamp newest_at = 5;
+  // How many of them go now; the others go after the next good one.
+  int32 backups_now = 6;
+}
+
+// PreviewBackupPolicyUpdateResponse is what a change to a backup policy would delete, now or after the next good backup.
+message PreviewBackupPolicyUpdateResponse {
+  // The clusters that lose backups.
+  repeated BackupPolicyDeletions clusters = 1;
+  // How many backups they lose together.
+  int32 total_backups = 2;
+  // The digest of these backups that UpdateBackupPolicy takes as confirmed_digest, empty when there are none.
+  string digest = 3;
 }
 
 // DeleteBackupPolicyRequest is the request for DeleteBackupPolicy.
@@ -3134,7 +3205,19 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Change a backup policy"
-      description: "Changes a backup policy for every cluster it applies to, refusing a change based on an older version and a rule due more often than once an hour."
+      description: "Changes a backup policy for every cluster it applies to, refusing one that deletes other backups than confirmed."
+    };
+  }
+
+  // PreviewBackupPolicyUpdate returns how many backups a change would delete, now or after the next good one, and changes nothing.
+  rpc PreviewBackupPolicyUpdate(PreviewBackupPolicyUpdateRequest) returns (PreviewBackupPolicyUpdateResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/backupPolicies/{update.policy_id}:previewUpdate"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Preview a change to a backup policy"
+      description: "Returns how many backups of which clusters a change to a backup policy would delete, now or after the next good one."
     };
   }
 
@@ -3427,6 +3510,18 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get a cluster's backup schedule"
       description: "Returns the backup policy that applies to the cluster, whether its rules take backups there, and when each is due next."
+    };
+  }
+
+  // ConfirmBackupDeletions lets a cluster's backup policy delete the backups that wait for it.
+  rpc ConfirmBackupDeletions(ConfirmBackupDeletionsRequest) returns (ConfirmBackupDeletionsResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}/backupSchedule:confirmDeletions"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Confirm the deletion of old backups"
+      description: "Lets the backup policy delete the backups it did not keep when it began to apply to the cluster."
     };
   }
 

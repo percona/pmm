@@ -33,6 +33,8 @@ type OmBackupSchedule struct {
 	RuleID    string `reform:"rule_id"`
 	// ActiveSince is the time before which the rule has no due times on the cluster.
 	ActiveSince time.Time `reform:"active_since"`
+	// JudgedAt is when PMM last marked the backups there that a person has to confirm, or nil when it has to again.
+	JudgedAt *time.Time `reform:"judged_at"`
 }
 
 // BeforeInsert implements reform.BeforeInserter.
@@ -46,6 +48,24 @@ func (s *OmBackupSchedule) BeforeInsert() error {
 // AfterFind implements reform.AfterFinder.
 func (s *OmBackupSchedule) AfterFind() error {
 	s.ActiveSince = s.ActiveSince.UTC()
+	if s.JudgedAt != nil {
+		s.JudgedAt = new(s.JudgedAt.UTC())
+	}
+	return nil
+}
+
+// OmBackupCleanupStop says why PMM does not delete the old backups of a cluster now, and exists only while that is so.
+//
+//reform:om_backup_cleanup_stops
+type OmBackupCleanupStop struct {
+	ClusterID string    `reform:"cluster_id,pk"`
+	Detail    string    `reform:"detail"`
+	Since     time.Time `reform:"since"`
+}
+
+// AfterFind implements reform.AfterFinder.
+func (s *OmBackupCleanupStop) AfterFind() error {
+	s.Since = s.Since.UTC()
 	return nil
 }
 
@@ -110,6 +130,7 @@ func (r *OmBackupScheduleRun) AfterFind() error {
 var (
 	_ reform.BeforeInserter = (*OmBackupSchedule)(nil)
 	_ reform.AfterFinder    = (*OmBackupSchedule)(nil)
+	_ reform.AfterFinder    = (*OmBackupCleanupStop)(nil)
 	_ reform.BeforeInserter = (*OmBackupScheduleRun)(nil)
 	_ reform.BeforeUpdater  = (*OmBackupScheduleRun)(nil)
 	_ reform.AfterFinder    = (*OmBackupScheduleRun)(nil)

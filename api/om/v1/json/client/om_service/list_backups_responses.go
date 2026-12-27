@@ -595,6 +595,18 @@ type ListBackupsOKBodyBackupsItems0 struct {
 
 	// The name of that rule.
 	RuleName string `json:"rule_name,omitempty"`
+
+	// How often PMM failed to delete the backup, which the rule no longer keeps.
+	CleanupTries int32 `json:"cleanup_tries,omitempty"`
+
+	// Why the last of these tries failed.
+	CleanupError string `json:"cleanup_error,omitempty"`
+
+	// Whether the backup stays until ConfirmBackupDeletions, as its rule does not keep it or will not after the next good one.
+	CleanupUnconfirmed bool `json:"cleanup_unconfirmed,omitempty"`
+
+	// Whether PMM cannot judge the backup for its rule and so never deletes it, as PBM shows it with an error.
+	CleanupUnjudged bool `json:"cleanup_unjudged,omitempty"`
 }
 
 // Validate validates this list backups OK body backups items0

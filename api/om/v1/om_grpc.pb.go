@@ -50,6 +50,7 @@ const (
 	OmService_GetBackupPolicy_FullMethodName               = "/om.v1.OmService/GetBackupPolicy"
 	OmService_CreateBackupPolicy_FullMethodName            = "/om.v1.OmService/CreateBackupPolicy"
 	OmService_UpdateBackupPolicy_FullMethodName            = "/om.v1.OmService/UpdateBackupPolicy"
+	OmService_PreviewBackupPolicyUpdate_FullMethodName     = "/om.v1.OmService/PreviewBackupPolicyUpdate"
 	OmService_DeleteBackupPolicy_FullMethodName            = "/om.v1.OmService/DeleteBackupPolicy"
 	OmService_ListProjects_FullMethodName                  = "/om.v1.OmService/ListProjects"
 	OmService_GetProject_FullMethodName                    = "/om.v1.OmService/GetProject"
@@ -77,6 +78,7 @@ const (
 	OmService_RunBackup_FullMethodName                     = "/om.v1.OmService/RunBackup"
 	OmService_ListBackups_FullMethodName                   = "/om.v1.OmService/ListBackups"
 	OmService_GetBackupSchedule_FullMethodName             = "/om.v1.OmService/GetBackupSchedule"
+	OmService_ConfirmBackupDeletions_FullMethodName        = "/om.v1.OmService/ConfirmBackupDeletions"
 	OmService_ListScheduledBackups_FullMethodName          = "/om.v1.OmService/ListScheduledBackups"
 	OmService_DeleteBackup_FullMethodName                  = "/om.v1.OmService/DeleteBackup"
 	OmService_GetBackupRisks_FullMethodName                = "/om.v1.OmService/GetBackupRisks"
@@ -191,6 +193,8 @@ type OmServiceClient interface {
 	CreateBackupPolicy(ctx context.Context, in *CreateBackupPolicyRequest, opts ...grpc.CallOption) (*CreateBackupPolicyResponse, error)
 	// UpdateBackupPolicy changes a backup policy and its rules.
 	UpdateBackupPolicy(ctx context.Context, in *UpdateBackupPolicyRequest, opts ...grpc.CallOption) (*UpdateBackupPolicyResponse, error)
+	// PreviewBackupPolicyUpdate returns how many backups a change would delete, now or after the next good one, and changes nothing.
+	PreviewBackupPolicyUpdate(ctx context.Context, in *PreviewBackupPolicyUpdateRequest, opts ...grpc.CallOption) (*PreviewBackupPolicyUpdateResponse, error)
 	// DeleteBackupPolicy deletes a backup policy nothing uses.
 	DeleteBackupPolicy(ctx context.Context, in *DeleteBackupPolicyRequest, opts ...grpc.CallOption) (*DeleteBackupPolicyResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
@@ -246,6 +250,8 @@ type OmServiceClient interface {
 	ListBackups(ctx context.Context, in *ListBackupsRequest, opts ...grpc.CallOption) (*ListBackupsResponse, error)
 	// GetBackupSchedule returns the backup policy that applies to a managed cluster and when its rules are due.
 	GetBackupSchedule(ctx context.Context, in *GetBackupScheduleRequest, opts ...grpc.CallOption) (*GetBackupScheduleResponse, error)
+	// ConfirmBackupDeletions lets a cluster's backup policy delete the backups that wait for it.
+	ConfirmBackupDeletions(ctx context.Context, in *ConfirmBackupDeletionsRequest, opts ...grpc.CallOption) (*ConfirmBackupDeletionsResponse, error)
 	// ListScheduledBackups returns when the backup rules of a managed cluster were due and what became of each time.
 	ListScheduledBackups(ctx context.Context, in *ListScheduledBackupsRequest, opts ...grpc.CallOption) (*ListScheduledBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
@@ -574,6 +580,16 @@ func (c *omServiceClient) UpdateBackupPolicy(ctx context.Context, in *UpdateBack
 	return out, nil
 }
 
+func (c *omServiceClient) PreviewBackupPolicyUpdate(ctx context.Context, in *PreviewBackupPolicyUpdateRequest, opts ...grpc.CallOption) (*PreviewBackupPolicyUpdateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PreviewBackupPolicyUpdateResponse)
+	err := c.cc.Invoke(ctx, OmService_PreviewBackupPolicyUpdate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) DeleteBackupPolicy(ctx context.Context, in *DeleteBackupPolicyRequest, opts ...grpc.CallOption) (*DeleteBackupPolicyResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteBackupPolicyResponse)
@@ -844,6 +860,16 @@ func (c *omServiceClient) GetBackupSchedule(ctx context.Context, in *GetBackupSc
 	return out, nil
 }
 
+func (c *omServiceClient) ConfirmBackupDeletions(ctx context.Context, in *ConfirmBackupDeletionsRequest, opts ...grpc.CallOption) (*ConfirmBackupDeletionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmBackupDeletionsResponse)
+	err := c.cc.Invoke(ctx, OmService_ConfirmBackupDeletions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) ListScheduledBackups(ctx context.Context, in *ListScheduledBackupsRequest, opts ...grpc.CallOption) (*ListScheduledBackupsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListScheduledBackupsResponse)
@@ -1037,6 +1063,8 @@ type OmServiceServer interface {
 	CreateBackupPolicy(context.Context, *CreateBackupPolicyRequest) (*CreateBackupPolicyResponse, error)
 	// UpdateBackupPolicy changes a backup policy and its rules.
 	UpdateBackupPolicy(context.Context, *UpdateBackupPolicyRequest) (*UpdateBackupPolicyResponse, error)
+	// PreviewBackupPolicyUpdate returns how many backups a change would delete, now or after the next good one, and changes nothing.
+	PreviewBackupPolicyUpdate(context.Context, *PreviewBackupPolicyUpdateRequest) (*PreviewBackupPolicyUpdateResponse, error)
 	// DeleteBackupPolicy deletes a backup policy nothing uses.
 	DeleteBackupPolicy(context.Context, *DeleteBackupPolicyRequest) (*DeleteBackupPolicyResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
@@ -1092,6 +1120,8 @@ type OmServiceServer interface {
 	ListBackups(context.Context, *ListBackupsRequest) (*ListBackupsResponse, error)
 	// GetBackupSchedule returns the backup policy that applies to a managed cluster and when its rules are due.
 	GetBackupSchedule(context.Context, *GetBackupScheduleRequest) (*GetBackupScheduleResponse, error)
+	// ConfirmBackupDeletions lets a cluster's backup policy delete the backups that wait for it.
+	ConfirmBackupDeletions(context.Context, *ConfirmBackupDeletionsRequest) (*ConfirmBackupDeletionsResponse, error)
 	// ListScheduledBackups returns when the backup rules of a managed cluster were due and what became of each time.
 	ListScheduledBackups(context.Context, *ListScheduledBackupsRequest) (*ListScheduledBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
@@ -1240,6 +1270,10 @@ func (UnimplementedOmServiceServer) UpdateBackupPolicy(context.Context, *UpdateB
 	return nil, status.Error(codes.Unimplemented, "method UpdateBackupPolicy not implemented")
 }
 
+func (UnimplementedOmServiceServer) PreviewBackupPolicyUpdate(context.Context, *PreviewBackupPolicyUpdateRequest) (*PreviewBackupPolicyUpdateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewBackupPolicyUpdate not implemented")
+}
+
 func (UnimplementedOmServiceServer) DeleteBackupPolicy(context.Context, *DeleteBackupPolicyRequest) (*DeleteBackupPolicyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteBackupPolicy not implemented")
 }
@@ -1346,6 +1380,10 @@ func (UnimplementedOmServiceServer) ListBackups(context.Context, *ListBackupsReq
 
 func (UnimplementedOmServiceServer) GetBackupSchedule(context.Context, *GetBackupScheduleRequest) (*GetBackupScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetBackupSchedule not implemented")
+}
+
+func (UnimplementedOmServiceServer) ConfirmBackupDeletions(context.Context, *ConfirmBackupDeletionsRequest) (*ConfirmBackupDeletionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmBackupDeletions not implemented")
 }
 
 func (UnimplementedOmServiceServer) ListScheduledBackups(context.Context, *ListScheduledBackupsRequest) (*ListScheduledBackupsResponse, error) {
@@ -1944,6 +1982,24 @@ func _OmService_UpdateBackupPolicy_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_PreviewBackupPolicyUpdate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewBackupPolicyUpdateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).PreviewBackupPolicyUpdate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_PreviewBackupPolicyUpdate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).PreviewBackupPolicyUpdate(ctx, req.(*PreviewBackupPolicyUpdateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_DeleteBackupPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteBackupPolicyRequest)
 	if err := dec(in); err != nil {
@@ -2430,6 +2486,24 @@ func _OmService_GetBackupSchedule_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_ConfirmBackupDeletions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmBackupDeletionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ConfirmBackupDeletions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ConfirmBackupDeletions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ConfirmBackupDeletions(ctx, req.(*ConfirmBackupDeletionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_ListScheduledBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListScheduledBackupsRequest)
 	if err := dec(in); err != nil {
@@ -2720,6 +2794,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _OmService_UpdateBackupPolicy_Handler,
 		},
 		{
+			MethodName: "PreviewBackupPolicyUpdate",
+			Handler:    _OmService_PreviewBackupPolicyUpdate_Handler,
+		},
+		{
 			MethodName: "DeleteBackupPolicy",
 			Handler:    _OmService_DeleteBackupPolicy_Handler,
 		},
@@ -2826,6 +2904,10 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetBackupSchedule",
 			Handler:    _OmService_GetBackupSchedule_Handler,
+		},
+		{
+			MethodName: "ConfirmBackupDeletions",
+			Handler:    _OmService_ConfirmBackupDeletions_Handler,
 		},
 		{
 			MethodName: "ListScheduledBackups",

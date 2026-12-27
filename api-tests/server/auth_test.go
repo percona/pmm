@@ -318,6 +318,12 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 400},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		{name: "confirm backup deletions", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000/backupSchedule:confirmDeletions", method: "POST", body: `{"digest": "d"}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		{name: "list scheduled backups", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000/scheduledBackups", method: "GET", userCase: []userCase{
 			{userType: "default", login: none, statusCode: 400},
 			{userType: "viewer", login: viewer, statusCode: 400},
@@ -350,6 +356,12 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
 		{name: "update backup policy", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000", method: "PUT", body: `{"version": 1, "rules": [{"name": "daily", "cron": "0 2 * * *", "time_zone": "UTC", "type": "logical", "keep_last": 7}]}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "preview backup policy update", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000:previewUpdate", method: "POST", body: `{"update": {"version": 1, "rules": [{"name": "daily", "cron": "0 2 * * *", "time_zone": "UTC", "type": "logical", "keep_last": 7}]}}`, userCase: []userCase{
 			{userType: "default", login: none, statusCode: 403},
 			{userType: "viewer", login: viewer, statusCode: 403},
 			{userType: "editor", login: editor, statusCode: 403},

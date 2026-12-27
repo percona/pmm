@@ -32,6 +32,7 @@ func (v *omBackupScheduleTableType) Columns() []string {
 		"cluster_id",
 		"rule_id",
 		"active_since",
+		"judged_at",
 	}
 }
 
@@ -60,6 +61,7 @@ var OmBackupScheduleTable = &omBackupScheduleTableType{
 			{Name: "ClusterID", Type: "string", Column: "cluster_id"},
 			{Name: "RuleID", Type: "string", Column: "rule_id"},
 			{Name: "ActiveSince", Type: "time.Time", Column: "active_since"},
+			{Name: "JudgedAt", Type: "*time.Time", Column: "judged_at"},
 		},
 		PKFieldIndex: 0,
 	},
@@ -68,11 +70,12 @@ var OmBackupScheduleTable = &omBackupScheduleTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmBackupSchedule) String() string {
-	res := make([]string, 4)
+	res := make([]string, 5)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
 	res[2] = "RuleID: " + reform.Inspect(s.RuleID, true)
 	res[3] = "ActiveSince: " + reform.Inspect(s.ActiveSince, true)
+	res[4] = "JudgedAt: " + reform.Inspect(s.JudgedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -84,6 +87,7 @@ func (s *OmBackupSchedule) Values() []interface{} {
 		s.ClusterID,
 		s.RuleID,
 		s.ActiveSince,
+		s.JudgedAt,
 	}
 }
 
@@ -95,6 +99,7 @@ func (s *OmBackupSchedule) Pointers() []interface{} {
 		&s.ClusterID,
 		&s.RuleID,
 		&s.ActiveSince,
+		&s.JudgedAt,
 	}
 }
 
@@ -139,6 +144,132 @@ var (
 	_ reform.Table  = OmBackupScheduleTable
 	_ reform.Record = (*OmBackupSchedule)(nil)
 	_ fmt.Stringer  = (*OmBackupSchedule)(nil)
+)
+
+type omBackupCleanupStopTableType struct {
+	s parse.StructInfo
+	z []interface{}
+}
+
+// Schema returns a schema name in SQL database ("").
+func (v *omBackupCleanupStopTableType) Schema() string {
+	return v.s.SQLSchema
+}
+
+// Name returns a view or table name in SQL database ("om_backup_cleanup_stops").
+func (v *omBackupCleanupStopTableType) Name() string {
+	return v.s.SQLName
+}
+
+// Columns returns a new slice of column names for that view or table in SQL database.
+func (v *omBackupCleanupStopTableType) Columns() []string {
+	return []string{
+		"cluster_id",
+		"detail",
+		"since",
+	}
+}
+
+// NewStruct makes a new struct for that view or table.
+func (v *omBackupCleanupStopTableType) NewStruct() reform.Struct {
+	return new(OmBackupCleanupStop)
+}
+
+// NewRecord makes a new record for that table.
+func (v *omBackupCleanupStopTableType) NewRecord() reform.Record {
+	return new(OmBackupCleanupStop)
+}
+
+// PKColumnIndex returns an index of primary key column for that table in SQL database.
+func (v *omBackupCleanupStopTableType) PKColumnIndex() uint {
+	return uint(v.s.PKFieldIndex)
+}
+
+// OmBackupCleanupStopTable represents om_backup_cleanup_stops view or table in SQL database.
+var OmBackupCleanupStopTable = &omBackupCleanupStopTableType{
+	s: parse.StructInfo{
+		Type:    "OmBackupCleanupStop",
+		SQLName: "om_backup_cleanup_stops",
+		Fields: []parse.FieldInfo{
+			{Name: "ClusterID", Type: "string", Column: "cluster_id"},
+			{Name: "Detail", Type: "string", Column: "detail"},
+			{Name: "Since", Type: "time.Time", Column: "since"},
+		},
+		PKFieldIndex: 0,
+	},
+	z: new(OmBackupCleanupStop).Values(),
+}
+
+// String returns a string representation of this struct or record.
+func (s OmBackupCleanupStop) String() string {
+	res := make([]string, 3)
+	res[0] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
+	res[1] = "Detail: " + reform.Inspect(s.Detail, true)
+	res[2] = "Since: " + reform.Inspect(s.Since, true)
+	return strings.Join(res, ", ")
+}
+
+// Values returns a slice of struct or record field values.
+// Returned interface{} values are never untyped nils.
+func (s *OmBackupCleanupStop) Values() []interface{} {
+	return []interface{}{
+		s.ClusterID,
+		s.Detail,
+		s.Since,
+	}
+}
+
+// Pointers returns a slice of pointers to struct or record fields.
+// Returned interface{} values are never untyped nils.
+func (s *OmBackupCleanupStop) Pointers() []interface{} {
+	return []interface{}{
+		&s.ClusterID,
+		&s.Detail,
+		&s.Since,
+	}
+}
+
+// View returns View object for that struct.
+func (s *OmBackupCleanupStop) View() reform.View {
+	return OmBackupCleanupStopTable
+}
+
+// Table returns Table object for that record.
+func (s *OmBackupCleanupStop) Table() reform.Table {
+	return OmBackupCleanupStopTable
+}
+
+// PKValue returns a value of primary key for that record.
+// Returned interface{} value is never untyped nil.
+func (s *OmBackupCleanupStop) PKValue() interface{} {
+	return s.ClusterID
+}
+
+// PKPointer returns a pointer to primary key field for that record.
+// Returned interface{} value is never untyped nil.
+func (s *OmBackupCleanupStop) PKPointer() interface{} {
+	return &s.ClusterID
+}
+
+// HasPK returns true if record has non-zero primary key set, false otherwise.
+func (s *OmBackupCleanupStop) HasPK() bool {
+	return s.ClusterID != OmBackupCleanupStopTable.z[OmBackupCleanupStopTable.s.PKFieldIndex]
+}
+
+// SetPK sets record primary key, if possible.
+//
+// Deprecated: prefer direct field assignment where possible: s.ClusterID = pk.
+func (s *OmBackupCleanupStop) SetPK(pk interface{}) {
+	reform.SetPK(s, pk)
+}
+
+// check interfaces
+var (
+	_ reform.View   = OmBackupCleanupStopTable
+	_ reform.Struct = (*OmBackupCleanupStop)(nil)
+	_ reform.Table  = OmBackupCleanupStopTable
+	_ reform.Record = (*OmBackupCleanupStop)(nil)
+	_ fmt.Stringer  = (*OmBackupCleanupStop)(nil)
 )
 
 type omBackupScheduleRunTableType struct {
@@ -309,5 +440,6 @@ var (
 
 func init() {
 	parse.AssertUpToDate(&OmBackupScheduleTable.s, new(OmBackupSchedule))
+	parse.AssertUpToDate(&OmBackupCleanupStopTable.s, new(OmBackupCleanupStop))
 	parse.AssertUpToDate(&OmBackupScheduleRunTable.s, new(OmBackupScheduleRun))
 }

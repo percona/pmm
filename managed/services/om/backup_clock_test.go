@@ -174,6 +174,7 @@ func newClockClusters(t *testing.T, n int) (*clockTest, *fakeFactReader) {
 	require.NoError(t, err)
 	require.NoError(t, setSetting(t.Context(), c.svc, nil, nil, backupPolicyKey, policy.GetPolicy().GetPolicyId()))
 	c.backdate(t)
+	c.judged(t)
 	return c, reader
 }
 
@@ -644,7 +645,7 @@ func TestBackupClockWithoutAnswers(t *testing.T) {
 			return nil
 		}}
 		clock := newBackupClock(c.svc)
-		clock.startsFor = 500 * time.Millisecond
+		clock.startsFor = 3 * time.Second
 		clock.pass(t.Context())
 		assert.Len(t, reasons(t, c), 2)
 		clock.pass(t.Context())
@@ -730,6 +731,16 @@ func TestBackupClockEndsFailedBackups(t *testing.T) {
 			assert.Equal(t, models.OmOperationAbandoned, op.Status)
 		})
 	}
+
+	t.Run("not while the lock of a restore from PMM that died is there, and says what to do", func(t *testing.T) {
+		c := newAssignedClockTest(t)
+		insertRestoreRow(t, c.svc.db, c.pbmCluster, models.OmRestoreLost, restoreProgress{})
+		c.facts[factPbmClusterRunning] = map[string]any{"type": "restore", "name": testBackupName, "stalled": true}
+		c.readAt(time.Now().Add(time.Second))
+		c.pass(t, time.Now())
+		assert.Equal(t, "cluster "+c.clusterID+": a restore gave no sign of life in PBM, so the cluster may be only partly restored; "+
+			abandonOpenText+lookYourselfText, c.onlyRun(t, runWaiting).GetDetail())
+	})
 
 	t.Run("a delete that stalled, once it may have reached PBM", func(t *testing.T) {
 		c := newAssignedClockTest(t)

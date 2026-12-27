@@ -39,7 +39,7 @@ const (
 	backupClockInterval = 30 * time.Second
 	// How many scheduled backups the clock starts at once, over all clusters.
 	backupStartsPerPass = 5
-	// How long the clock starts scheduled backups in one pass.
+	// How long the clock starts scheduled backups, or deletes old ones, in one pass.
 	backupClockStartsFor = time.Minute
 	// How long after an operation that failed before its backup began the clock tries again.
 	backupRetryAfter = 30 * time.Minute
@@ -86,12 +86,18 @@ type backupClock struct {
 	now func() time.Time
 	// leads reports whether this PMM is still the one that starts backups.
 	leads func() bool
-	// startsFor is how long the clock starts backups before it looks at the time and its leadership anew.
+	// startsFor is how long the clock starts scheduled backups, or deletes old ones, in one pass.
 	startsFor time.Duration
 	// tried holds when a backup of a cluster was tried last and did not start, by cluster id.
 	tried map[string]time.Time
+	// cleaned holds when a cluster was looked at last for backups to delete, by cluster id.
+	cleaned map[string]time.Time
 	// unreadable holds the schedules that cannot be read and were logged, by rule id.
 	unreadable map[string]string
+	// notCleaned holds the last error of the clean-up that was logged, by cluster id.
+	notCleaned map[string]string
+	// stopsLogged holds since when the clean-up of a cluster is refused that was logged, by cluster id.
+	stopsLogged map[string]time.Time
 }
 
 // RunBackupClock starts scheduled backups until the context is cancelled, or returns at once when WithOperationRunner
@@ -117,9 +123,11 @@ func (s *Service) RunBackupClock(ctx context.Context) {
 
 func newBackupClock(s *Service) *backupClock {
 	return &backupClock{
-		svc: s, l: s.l.WithField("component", "om-backup-clock"), now: models.Now, tried: map[string]time.Time{}, unreadable: map[string]string{},
-		startsFor: backupClockStartsFor,
-		leads:     func() bool { return s.ha == nil || s.ha.IsLeader() },
+		svc: s, l: s.l.WithField("component", "om-backup-clock"), now: models.Now,
+		tried: map[string]time.Time{}, cleaned: map[string]time.Time{}, unreadable: map[string]string{}, notCleaned: map[string]string{},
+		stopsLogged: map[string]time.Time{},
+		startsFor:   backupClockStartsFor,
+		leads:       func() bool { return s.ha == nil || s.ha.IsLeader() },
 	}
 }
 
@@ -134,6 +142,7 @@ func (c *backupClock) pass(ctx context.Context) {
 		{"find the scheduled backups to try again", c.reopen},
 		{"find the backups that are due", c.writeDue},
 		{"start the scheduled backups", c.start},
+		{"delete the backups that no rule keeps", c.cleanUp},
 		{"delete old scheduled backups", c.prune},
 	} {
 		err := step.do(ctx)

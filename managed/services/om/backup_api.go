@@ -17,6 +17,7 @@ package om
 
 import (
 	"context"
+	"slices"
 
 	"github.com/AlekSi/pointer"
 	"google.golang.org/grpc/codes"
@@ -65,6 +66,15 @@ func (s *Service) ListBackups(_ context.Context, req *omv1.ListBackupsRequest) (
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	tries, err := backupCleanupTries(s.db.Querier, clusterID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	waiting, err := waitingBackups(s.db.Querier, clusterID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	unconfirmed := backupIDs(waiting.unconfirmed)
 	backups := make([]*omv1.Backup, len(records))
 	for i, record := range records {
 		backups[i], err = backupToProto(record)
@@ -74,6 +84,13 @@ func (s *Service) ListBackups(_ context.Context, req *omv1.ListBackupsRequest) (
 		rule := rules[backups[i].GetRuleId()]
 		if rule != nil {
 			backups[i].RuleName = rule.Name
+		}
+		backups[i].CleanupUnconfirmed = slices.Contains(unconfirmed, record.ID)
+		backups[i].CleanupUnjudged = slices.Contains(waiting.unjudged, record.ID)
+		tried, ok := tries[record.ID]
+		if ok {
+			backups[i].CleanupTries = int32(tried.count) //nolint:gosec
+			backups[i].CleanupError = s.cleanupFailure(tried.operationID)
 		}
 	}
 	pages := 1

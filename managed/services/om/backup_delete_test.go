@@ -314,6 +314,38 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 		})
 	}
 
+	for name, tc := range map[string]struct {
+		newer  *backupSnapshot
+		reason string
+	}{
+		"passes while PBM lists the newer backup as done": {newer: &backupSnapshot{Status: "done"}},
+		"refuses once PBM does not list the newer backup": {reason: "newer_backup_gone"},
+		"refuses once the newer backup lost its files":    {newer: &backupSnapshot{Status: "error", ErrorCode: "failed"}, reason: "newer_backup_gone"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			const newer = "2026-12-10T13:47:28Z"
+			run, _ := newBackupDelete(t)
+			params := pbmParamsOf(run.op)
+			params.Delete.ReliesOn = []string{newer}
+			run.op.Params = encodeJSON(params)
+			result := listing(testBackupName)
+			if tc.newer != nil {
+				tc.newer.Name, tc.newer.Type = newer, backupTypeLogical
+				result.Snapshots = append(result.Snapshots, *tc.newer)
+			}
+			key := run.begin(t, backupDeleteCheckStep)
+			kind, ref := run.reads(t, backupDeleteCheckStep, key, key+"/0", extensionsPbmHostStepParams{}, result)
+			assert.Equal(t, tc.reason, ref.Reason)
+			if tc.reason == "" {
+				assert.Equal(t, StepResultOk, kind)
+				return
+			}
+			assert.Equal(t, StepResultFailed, kind)
+			assert.Equal(t, "PBM no longer lists a newer good backup for which the policy lets this one go, so PMM kept it",
+				run.failure(t, backupDeleteCheckStep, ref))
+		})
+	}
+
 	t.Run("passes a dead backup that PBM still names as running, once the stall has held for five minutes", func(t *testing.T) {
 		t.Parallel()
 		run, _ := newBackupDelete(t)
@@ -672,6 +704,15 @@ func TestBackupDeleteStep(t *testing.T) {
 			assert.False(t, sent)
 		})
 	}
+
+	t.Run("sends nothing for the clock once the backup is kept", func(t *testing.T) {
+		run, _ := newBackupDelete(t)
+		run.op.Trigger = models.OmTriggerPolicy
+		kind, ref := run.tick(t, backupDeleteStep, run.begin(t, backupDeleteStep))
+		assert.Equal(t, StepResultFailed, kind)
+		assert.Nil(t, ref.Sent)
+		assert.Equal(t, "the backup policy keeps the backup now, so PMM did not delete it", run.failure(t, backupDeleteStep, ref))
+	})
 
 	t.Run("sends nothing for a backup the check found gone after an earlier send", func(t *testing.T) {
 		t.Parallel()

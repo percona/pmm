@@ -87,6 +87,8 @@ var rules = map[string]role{
 	"/om.v1.OmService/CreateBackupPolicy":            admin,
 	"/om.v1.OmService/UpdateBackupPolicy":            admin,
 	"/om.v1.OmService/DeleteBackupPolicy":            admin,
+	"/om.v1.OmService/PreviewBackupPolicyUpdate":     admin,
+	"/om.v1.OmService/ConfirmBackupDeletions":        admin,
 	"/om.v1.OmService/ConfirmOperation":              admin,
 	"/om.v1.OmService/CancelOperation":               admin,
 	"/om.v1.OmService/ResumeOperation":               admin,
@@ -233,14 +235,15 @@ var methodRules = map[string]role{
 
 	// Backup policy writes share /v1/om/backupPolicies (GET lists them) and sit under it.
 	http.MethodPost + " /v1/om/backupPolicies":    admin,
+	http.MethodPost + " /v1/om/backupPolicies/":   admin,
 	http.MethodPut + " /v1/om/backupPolicies/":    admin,
 	http.MethodDelete + " /v1/om/backupPolicies/": admin,
 
 	// OM operation actions are colon verbs under /v1/om/operations/, whose GET reads are viewer.
 	http.MethodPost + " /v1/om/operations/": admin,
 
-	// TriggerUninstall, TriggerRelease, TriggerElevationFix, InstallPbm, UninstallPbm, ConfigurePbm, RunBackup, AllowWrites
-	// and MarkClusterRepaired are cluster-scoped colon verbs under /v1/om/clusters/.
+	// TriggerUninstall, TriggerRelease, TriggerElevationFix, InstallPbm, UninstallPbm, ConfigurePbm, RunBackup, AllowWrites,
+	// MarkClusterRepaired and ConfirmBackupDeletions are cluster-scoped colon verbs under /v1/om/clusters/.
 	http.MethodPost + " /v1/om/clusters/": admin,
 	// TriggerImport is a collection colon verb at /v1/om/clusters:import, with no cluster id.
 	http.MethodPost + " /v1/om/clusters:import": admin,

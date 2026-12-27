@@ -95,6 +95,12 @@ func FindOmBackupPolicyRules(q *reform.Querier, ids []string) (map[string]*OmBac
 	return out, nil
 }
 
+// ListOmBackupPolicyRulesOn returns the rules that apply to a cluster now.
+func ListOmBackupPolicyRulesOn(q *reform.Querier, clusterID string) ([]*OmBackupPolicyRule, error) {
+	return selectOmBackupPolicyRules(q, "WHERE removed_at IS NULL AND id IN (SELECT rule_id FROM om_backup_schedules WHERE cluster_id = $1) "+
+		"ORDER BY id", clusterID)
+}
+
 // RemoveOmBackupPolicyRules marks every rule a policy still has as removed.
 func RemoveOmBackupPolicyRules(tx *reform.TX, policyID string, at time.Time) error {
 	_, err := tx.Exec("UPDATE om_backup_policy_rules SET removed_at = $1, updated_at = $1 WHERE policy_id = $2 AND removed_at IS NULL", at, policyID)

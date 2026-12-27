@@ -49,6 +49,7 @@ func (v *omBackupTableType) Columns() []string {
 		"delete_operation_id",
 		"deleted_at",
 		"rule_id",
+		"cleanup_unconfirmed",
 		"created_at",
 		"updated_at",
 	}
@@ -96,6 +97,7 @@ var OmBackupTable = &omBackupTableType{
 			{Name: "DeleteOperationID", Type: "*string", Column: "delete_operation_id"},
 			{Name: "DeletedAt", Type: "*time.Time", Column: "deleted_at"},
 			{Name: "RuleID", Type: "*string", Column: "rule_id"},
+			{Name: "CleanupUnconfirmed", Type: "bool", Column: "cleanup_unconfirmed"},
 			{Name: "CreatedAt", Type: "time.Time", Column: "created_at"},
 			{Name: "UpdatedAt", Type: "time.Time", Column: "updated_at"},
 		},
@@ -106,7 +108,7 @@ var OmBackupTable = &omBackupTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmBackup) String() string {
-	res := make([]string, 23)
+	res := make([]string, 24)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
 	res[2] = "Name: " + reform.Inspect(s.Name, true)
@@ -128,8 +130,9 @@ func (s OmBackup) String() string {
 	res[18] = "DeleteOperationID: " + reform.Inspect(s.DeleteOperationID, true)
 	res[19] = "DeletedAt: " + reform.Inspect(s.DeletedAt, true)
 	res[20] = "RuleID: " + reform.Inspect(s.RuleID, true)
-	res[21] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
-	res[22] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
+	res[21] = "CleanupUnconfirmed: " + reform.Inspect(s.CleanupUnconfirmed, true)
+	res[22] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
+	res[23] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -158,6 +161,7 @@ func (s *OmBackup) Values() []interface{} {
 		s.DeleteOperationID,
 		s.DeletedAt,
 		s.RuleID,
+		s.CleanupUnconfirmed,
 		s.CreatedAt,
 		s.UpdatedAt,
 	}
@@ -188,6 +192,7 @@ func (s *OmBackup) Pointers() []interface{} {
 		&s.DeleteOperationID,
 		&s.DeletedAt,
 		&s.RuleID,
+		&s.CleanupUnconfirmed,
 		&s.CreatedAt,
 		&s.UpdatedAt,
 	}

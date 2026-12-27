@@ -2161,6 +2161,17 @@ END $$`,
 		`ALTER TABLE om_backups ADD COLUMN rule_id UUID REFERENCES om_backup_policy_rules (id), DROP CONSTRAINT om_backups_origin_check,
   ADD CONSTRAINT om_backups_origin_check CHECK (origin IN ('on_demand', 'scheduled', 'found'))`,
 	},
+	{
+		// Operations for MongoDB: the backups a rule would delete as soon as it applies, which a person confirms first.
+		`ALTER TABLE om_backup_schedules ADD COLUMN judged_at TIMESTAMPTZ`,
+		`ALTER TABLE om_backups ADD COLUMN cleanup_unconfirmed BOOLEAN NOT NULL DEFAULT false`,
+		`ALTER TABLE om_backups ALTER COLUMN cleanup_unconfirmed DROP DEFAULT`,
+		`CREATE TABLE om_backup_cleanup_stops (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  detail TEXT NOT NULL,
+  since TIMESTAMPTZ NOT NULL
+)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

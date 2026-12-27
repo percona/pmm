@@ -263,31 +263,9 @@ func supersedableBackups(tx *reform.TX, clusterID string) ([]string, error) {
 // it, and lets another due time whose operation failed before its backup began wait again.
 func (s *Service) supersedeFailed(tx *reform.TX, failed []string, operationID string, idleAt time.Time, start backupStart) error {
 	for _, id := range failed {
-		op, _, err := getOperation(tx.Querier, id)
-		if err != nil {
-			return status.Error(codes.Internal, err.Error())
-		}
-		var sent *time.Time
-		err = tx.QueryRow("SELECT MAX(COALESCE(finished_at, dispatched_at)) FROM om_operation_steps WHERE operation_id = $1 "+
-			"AND EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = $1 AND step IN ($2, $3))",
-			id, backupStartStep, backupDeleteStep).Scan(&sent)
-		if err != nil {
-			return status.Errorf(codes.Internal, "failed to read the steps of operation %s: %s", id, err)
-		}
-		if sent != nil && !idleAt.After(*sent) {
-			return fmt.Errorf("cluster %s: %s operation %s failed but may still run in PBM, and %w; wait for the next read, or abandon it",
-				pbmParamsOf(op).ClusterID, op.Kind, id, errPbmNotRead)
-		}
-		kind, err := s.kindFor(op)
+		err := s.abandonFailed(tx, id, idleAt)
 		if err != nil {
 			return err
-		}
-		moved, err := abandonOperationIn(tx, op, op.Version, kind)
-		if err != nil {
-			return enactError(err)
-		}
-		if !moved {
-			return operationNotMoved(op.Status)
 		}
 		_, err = tx.Exec("UPDATE om_operations SET superseded_by = $1 WHERE id = $2", operationID, id)
 		if err != nil {
@@ -301,6 +279,38 @@ func (s *Service) supersedeFailed(tx *reform.TX, failed []string, operationID st
 		if err != nil {
 			return status.Errorf(codes.Internal, "failed to try the scheduled backup of operation %s again: %s", id, err)
 		}
+	}
+	return nil
+}
+
+// abandonFailed abandons a failed backup or delete, refusing one that has not failed, and with errPbmNotRead one that reached
+// PBM when PBM was not seen idle since, last at idleAt.
+func (s *Service) abandonFailed(tx *reform.TX, id string, idleAt time.Time) error {
+	op, _, err := getOperation(tx.Querier, id)
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	var sent *time.Time
+	err = tx.QueryRow("SELECT MAX(COALESCE(finished_at, dispatched_at)) FROM om_operation_steps WHERE operation_id = $1 "+
+		"AND EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = $1 AND step IN ($2, $3))",
+		id, backupStartStep, backupDeleteStep).Scan(&sent)
+	if err != nil {
+		return status.Errorf(codes.Internal, "failed to read the steps of operation %s: %s", id, err)
+	}
+	if sent != nil && !idleAt.After(*sent) {
+		return fmt.Errorf("cluster %s: %s operation %s failed but may still run in PBM, and %w; wait for the next read, or abandon it",
+			pbmParamsOf(op).ClusterID, op.Kind, id, errPbmNotRead)
+	}
+	kind, err := s.kindFor(op)
+	if err != nil {
+		return err
+	}
+	moved, err := abandonOperationIn(tx, op, op.Version, kind)
+	if err != nil {
+		return enactError(err)
+	}
+	if !moved {
+		return operationNotMoved(op.Status)
 	}
 	return nil
 }

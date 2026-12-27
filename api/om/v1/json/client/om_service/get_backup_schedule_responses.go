@@ -430,6 +430,36 @@ type GetBackupScheduleOKBody struct {
 
 	// The policy's rules.
 	Rules []*GetBackupScheduleOKBodyRulesItems0 `json:"rules"`
+
+	// How many backups the rules no longer keep that PMM failed to delete three times or more; it tries again once a day.
+	UndeletableBackups int32 `json:"undeletable_backups,omitempty"`
+
+	// How many backups stay until ConfirmBackupDeletions, as a rule does not keep them or will not after the next good one.
+	UnconfirmedBackups int32 `json:"unconfirmed_backups,omitempty"`
+
+	// The digest of these backups that ConfirmBackupDeletions takes, empty when there are none.
+	UnconfirmedDigest string `json:"unconfirmed_digest,omitempty"`
+
+	// How many backups of the rules PMM cannot judge and never deletes, as PBM shows them with an error; a person deletes them.
+	UnjudgedBackups int32 `json:"unjudged_backups,omitempty"`
+
+	// Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.
+	// Format: date-time
+	CleanupStoppedSince *strfmt.DateTime `json:"cleanup_stopped_since,omitempty"`
+
+	// The reason, empty when there is none.
+	CleanupStoppedDetail string `json:"cleanup_stopped_detail,omitempty"`
+
+	// When the oldest backup that waits for ConfirmBackupDeletions began.
+	// Format: date-time
+	UnconfirmedOldestAt *strfmt.DateTime `json:"unconfirmed_oldest_at,omitempty"`
+
+	// When the newest of them began.
+	// Format: date-time
+	UnconfirmedNewestAt *strfmt.DateTime `json:"unconfirmed_newest_at,omitempty"`
+
+	// How many of them go once confirmed; the others go after the next good one.
+	UnconfirmedNow int32 `json:"unconfirmed_now,omitempty"`
 }
 
 // Validate validates this get backup schedule OK body
@@ -441,6 +471,18 @@ func (o *GetBackupScheduleOKBody) Validate(formats strfmt.Registry) error {
 	}
 
 	if err := o.validateRules(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateCleanupStoppedSince(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateUnconfirmedOldestAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateUnconfirmedNewestAt(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -535,6 +577,42 @@ func (o *GetBackupScheduleOKBody) validateRules(formats strfmt.Registry) error {
 			}
 		}
 
+	}
+
+	return nil
+}
+
+func (o *GetBackupScheduleOKBody) validateCleanupStoppedSince(formats strfmt.Registry) error {
+	if swag.IsZero(o.CleanupStoppedSince) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("getBackupScheduleOk"+"."+"cleanup_stopped_since", "body", "date-time", o.CleanupStoppedSince.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *GetBackupScheduleOKBody) validateUnconfirmedOldestAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.UnconfirmedOldestAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("getBackupScheduleOk"+"."+"unconfirmed_oldest_at", "body", "date-time", o.UnconfirmedOldestAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *GetBackupScheduleOKBody) validateUnconfirmedNewestAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.UnconfirmedNewestAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("getBackupScheduleOk"+"."+"unconfirmed_newest_at", "body", "date-time", o.UnconfirmedNewestAt.String(), formats); err != nil {
+		return err
 	}
 
 	return nil

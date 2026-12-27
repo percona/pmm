@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 )
 
@@ -82,6 +83,70 @@ func ListOmBackupSchedules(q *reform.Querier) ([]*OmBackupSchedule, error) {
 		schedules[i] = row.(*OmBackupSchedule) //nolint:forcetypeassert
 	}
 	return schedules, nil
+}
+
+// ListOmBackupSchedulesOf returns the schedules of the rules that apply to a cluster now, by rule id.
+func ListOmBackupSchedulesOf(q *reform.Querier, clusterID string) (map[string]*OmBackupSchedule, error) {
+	rows, err := q.SelectAllFrom(OmBackupScheduleTable, "WHERE cluster_id = $1", clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the backup schedules of cluster %s: %w", clusterID, err)
+	}
+	schedules := make(map[string]*OmBackupSchedule, len(rows))
+	for _, row := range rows {
+		schedule := row.(*OmBackupSchedule) //nolint:forcetypeassert
+		schedules[schedule.RuleID] = schedule
+	}
+	return schedules, nil
+}
+
+// UnjudgeOmBackupSchedulesOf has PMM ask again before the rules that apply to a cluster delete what they do not keep there.
+func UnjudgeOmBackupSchedulesOf(tx *reform.TX, clusterID string) error {
+	_, err := tx.Exec("UPDATE om_backup_schedules SET judged_at = NULL WHERE cluster_id = $1", clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to have the backups of cluster %s judged again: %w", clusterID, err)
+	}
+	return nil
+}
+
+// UnjudgeOmBackupSchedulesOfRules has PMM ask again on every cluster before the rules delete what they do not keep there.
+func UnjudgeOmBackupSchedulesOfRules(tx *reform.TX, ruleIDs []string) error {
+	_, err := tx.Exec("UPDATE om_backup_schedules SET judged_at = NULL WHERE rule_id::text = ANY($1)", pq.Array(ruleIDs))
+	if err != nil {
+		return fmt.Errorf("failed to have the backups of changed rules judged again: %w", err)
+	}
+	return nil
+}
+
+// ListOmBackupCleanupStops returns why old backups are not deleted by cluster id, or for one cluster when its id is not empty.
+func ListOmBackupCleanupStops(q *reform.Querier, clusterID string) (map[string]*OmBackupCleanupStop, error) {
+	rows, err := q.SelectAllFrom(OmBackupCleanupStopTable, "WHERE $1 = '' OR cluster_id::text = $1", clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list why old backups are not deleted: %w", err)
+	}
+	stops := make(map[string]*OmBackupCleanupStop, len(rows))
+	for _, row := range rows {
+		stop := row.(*OmBackupCleanupStop) //nolint:forcetypeassert
+		stops[stop.ClusterID] = stop
+	}
+	return stops, nil
+}
+
+// SaveOmBackupCleanupStop stores why the old backups of a cluster are not deleted, instead of an earlier reason.
+func SaveOmBackupCleanupStop(q *reform.Querier, stop *OmBackupCleanupStop) error {
+	err := q.Save(stop)
+	if err != nil {
+		return fmt.Errorf("failed to store why the old backups of cluster %s are not deleted: %w", stop.ClusterID, err)
+	}
+	return nil
+}
+
+// DeleteOmBackupCleanupStop forgets why the old backups of a cluster were not deleted.
+func DeleteOmBackupCleanupStop(q *reform.Querier, clusterID string) error {
+	_, err := q.DeleteFrom(OmBackupCleanupStopTable, "WHERE cluster_id = $1", clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to forget why the old backups of cluster %s were not deleted: %w", clusterID, err)
+	}
+	return nil
 }
 
 // ShareOmBackupSchedule returns a rule's schedule on a cluster, kept as it is until the transaction ends, or ErrNotFound

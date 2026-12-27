@@ -489,8 +489,10 @@ func TestReconcileBackups(t *testing.T) {
 		insert(5, func(backup *models.OmBackup) { backup.Status = models.OmBackupDone })
 		held := backupNameAt(time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC))
 		insertBackup(t, scan.db, scan.clusterID, held, func(backup *models.OmBackup) { backup.DeleteOperationID = &op.ID })
-		_, err := scan.db.Exec("INSERT INTO om_backups (id, cluster_id, name, backup_type, origin, status, pbm_status, warnings, started_at, first_seen_at, created_at, updated_at) "+
-			"SELECT gen_random_uuid(), $1, to_char(at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), 'logical', 'found', 'done', 'done', '[]', at, now() - interval '1 hour', now(), now() "+
+		_, err := scan.db.Exec("INSERT INTO om_backups (id, cluster_id, name, backup_type, origin, status, pbm_status, warnings, started_at, first_seen_at, "+
+			"cleanup_unconfirmed, created_at, updated_at) "+
+			"SELECT gen_random_uuid(), $1, to_char(at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), 'logical', 'found', 'done', 'done', '[]', at, now() - interval '1 hour', "+
+			"false, now(), now() "+
 			"FROM (SELECT timestamp '2021-01-01' + n * interval '1 minute' AS at FROM generate_series(1, 2000) n) s", scan.clusterID)
 		require.NoError(t, err)
 		scan.read(t, now, []any{}, map[string]any{factPbmClusterBackupsTruncated: true})

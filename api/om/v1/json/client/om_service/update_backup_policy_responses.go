@@ -204,6 +204,9 @@ type UpdateBackupPolicyBody struct {
 
 	// All rules the policy has from now on; a rule that is left out is removed.
 	Rules []*UpdateBackupPolicyParamsBodyRulesItems0 `json:"rules"`
+
+	// The digest of the backups the change may delete, as its preview returns it; unset is none.
+	ConfirmedDigest string `json:"confirmed_digest,omitempty"`
 }
 
 // Validate validates this update backup policy body

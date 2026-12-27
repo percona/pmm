@@ -221,7 +221,7 @@ func recordPbmOperation(
 		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
 	}
 	actor := operationPrincipal
-	if trigger == models.OmTriggerSchedule {
+	if trigger != models.OmTriggerUser {
 		actor = string(trigger)
 	}
 	operationID := uuid.New().String()

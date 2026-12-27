@@ -88,7 +88,7 @@ func (s *Service) CreateBackupPolicy(ctx context.Context, req *omv1.CreateBackup
 		if err != nil {
 			return err
 		}
-		err = writePolicyRules(tx, policy.ID, nil, inputs, false)
+		_, err = writePolicyRules(tx, policy.ID, nil, inputs, false)
 		if err != nil {
 			return err
 		}
@@ -103,19 +103,57 @@ func (s *Service) CreateBackupPolicy(ctx context.Context, req *omv1.CreateBackup
 
 // UpdateBackupPolicy changes a backup policy and replaces its rules, keeping the ids of the rules that stay.
 func (s *Service) UpdateBackupPolicy(ctx context.Context, req *omv1.UpdateBackupPolicyRequest) (*omv1.UpdateBackupPolicyResponse, error) {
+	var updated *omv1.BackupPolicy
+	err := s.changeBackupPolicy(ctx, req, func(tx *reform.TX, deletions *omv1.PreviewBackupPolicyUpdateResponse) error {
+		if deletions.GetDigest() != req.GetConfirmedDigest() {
+			return status.Errorf(codes.FailedPrecondition, "this change deletes %d backups, now or after the next good one, and not the ones confirmed; preview it again",
+				deletions.GetTotalBackups())
+		}
+		var err error
+		updated, err = s.readBackupPolicy(tx.Querier, req.GetPolicyId())
+		return err
+	})
+	if err != nil {
+		return nil, backupPolicyError(err)
+	}
+	return &omv1.UpdateBackupPolicyResponse{Policy: updated}, nil
+}
+
+// errOnlyPreviewed undoes a change to a backup policy that was only to be previewed.
+var errOnlyPreviewed = errors.New("the change was only previewed")
+
+// PreviewBackupPolicyUpdate makes a change to a backup policy, counts the backups it deletes and undoes it.
+func (s *Service) PreviewBackupPolicyUpdate(
+	ctx context.Context, req *omv1.PreviewBackupPolicyUpdateRequest,
+) (*omv1.PreviewBackupPolicyUpdateResponse, error) {
+	var counted *omv1.PreviewBackupPolicyUpdateResponse
+	err := s.changeBackupPolicy(ctx, req.GetUpdate(), func(_ *reform.TX, deletions *omv1.PreviewBackupPolicyUpdateResponse) error {
+		counted = deletions
+		return errOnlyPreviewed
+	})
+	if !errors.Is(err, errOnlyPreviewed) {
+		return nil, backupPolicyError(err)
+	}
+	return counted, nil
+}
+
+// changeBackupPolicy changes a backup policy and its rules, and commits when finish, which gets what the change deletes,
+// returns no error.
+func (s *Service) changeBackupPolicy(
+	ctx context.Context, req *omv1.UpdateBackupPolicyRequest, finish func(*reform.TX, *omv1.PreviewBackupPolicyUpdateResponse) error,
+) error {
 	inputs, err := policyRuleInputs(req.GetRules())
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var name string
 	if req.Name != nil {
 		name, err = policyName(req.GetName())
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	var updated *omv1.BackupPolicy
-	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+	return s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		policy, err := models.LockOmBackupPolicy(tx, req.GetPolicyId())
 		if err != nil {
 			return err
@@ -124,6 +162,10 @@ func (s *Service) UpdateBackupPolicy(ctx context.Context, req *omv1.UpdateBackup
 			return status.Error(codes.Aborted, "the backup policy changed since it was read; read it again and repeat the change")
 		}
 		rules, err := models.ListOmBackupPolicyRules(tx.Querier, policy.ID)
+		if err != nil {
+			return err
+		}
+		deletionsNow, err := s.watchPolicy(tx.Querier, policy.ID, rules)
 		if err != nil {
 			return err
 		}
@@ -142,7 +184,7 @@ func (s *Service) UpdateBackupPolicy(ctx context.Context, req *omv1.UpdateBackup
 		if err != nil {
 			return err
 		}
-		err = writePolicyRules(tx, policy.ID, rules, inputs, switchedOn)
+		moved, err := writePolicyRules(tx, policy.ID, rules, inputs, switchedOn)
 		if err != nil {
 			return err
 		}
@@ -150,13 +192,16 @@ func (s *Service) UpdateBackupPolicy(ctx context.Context, req *omv1.UpdateBackup
 		if err != nil {
 			return err
 		}
-		updated, err = s.readBackupPolicy(tx.Querier, policy.ID)
-		return err
+		err = models.UnjudgeOmBackupSchedulesOfRules(tx, moved)
+		if err != nil {
+			return err
+		}
+		deletions, err := deletionsNow(tx)
+		if err != nil {
+			return err
+		}
+		return finish(tx, deletions)
 	})
-	if err != nil {
-		return nil, backupPolicyError(err)
-	}
-	return &omv1.UpdateBackupPolicyResponse{Policy: updated}, nil
 }
 
 // DeleteBackupPolicy deletes a backup policy that no scope uses; its rows stay, so its backups can still name its rules.
@@ -281,13 +326,16 @@ func intOf(v *int32) *int {
 }
 
 // writePolicyRules makes the requested rules the policy's: it changes the ones named by id, adds the ones without an id
-// and removes the rest; with switchedOn, the policy was off until now.
-func writePolicyRules(tx *reform.TX, policyID string, current []*models.OmBackupPolicyRule, inputs []policyRuleInput, switchedOn bool) error {
+// and removes the rest, and returns the ids of those whose schedule counts from now; with switchedOn, the policy was off.
+func writePolicyRules(
+	tx *reform.TX, policyID string, current []*models.OmBackupPolicyRule, inputs []policyRuleInput, switchedOn bool,
+) ([]string, error) {
 	now := models.Now()
 	stored := make(map[string]*models.OmBackupPolicyRule, len(current))
 	for _, rule := range current {
 		stored[rule.ID] = rule
 	}
+	var moved []string
 	for position, input := range inputs {
 		if input.id == "" {
 			rule := &models.OmBackupPolicyRule{
@@ -297,33 +345,34 @@ func writePolicyRules(tx *reform.TX, policyID string, current []*models.OmBackup
 			input.applyTo(rule, position)
 			err := tx.Insert(rule)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			continue
 		}
 		rule, ok := stored[input.id]
 		if !ok {
-			return status.Errorf(codes.InvalidArgument, "rule '%s': rule_id is not a rule of this policy", input.name)
+			return nil, status.Errorf(codes.InvalidArgument, "rule '%s': rule_id is not a rule of this policy", input.name)
 		}
 		delete(stored, input.id)
 		wasOn, cron, zone := rule.Enabled, rule.Cron, rule.TimeZone
 		input.applyTo(rule, position)
 		if switchedOn || (!wasOn && rule.Enabled) || rule.Cron != cron || rule.TimeZone != zone {
 			rule.ScheduleSince = now
+			moved = append(moved, rule.ID)
 		}
 		err := tx.Update(rule)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	for _, rule := range stored {
 		rule.RemovedAt = &now
 		err := tx.Update(rule)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return moved, nil
 }
 
 // applyTo sets what the request says on a rule and leaves what it does not say.

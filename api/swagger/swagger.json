@@ -35896,7 +35896,7 @@
         }
       },
       "put": {
-        "description": "Changes a backup policy for every cluster it applies to, refusing a change based on an older version and a rule due more often than once an hour.",
+        "description": "Changes a backup policy for every cluster it applies to, refusing one that deletes other backups than confirmed.",
         "tags": [
           "OmService"
         ],
@@ -36003,6 +36003,11 @@
                     }
                   },
                   "x-order": 4
+                },
+                "confirmed_digest": {
+                  "description": "The digest of the backups the change may delete, as its preview returns it; unset is none.",
+                  "type": "string",
+                  "x-order": 5
                 }
               }
             }
@@ -36207,6 +36212,233 @@
             "schema": {
               "description": "DeleteBackupPolicyResponse acknowledges the deletion.",
               "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/backupPolicies/{update.policy_id}:previewUpdate": {
+      "post": {
+        "description": "Returns how many backups of which clusters a change to a backup policy would delete, now or after the next good one.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Preview a change to a backup policy",
+        "operationId": "PreviewBackupPolicyUpdate",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "update.policy_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "PreviewBackupPolicyUpdateRequest asks what a change to a backup policy would delete, now or after the next good backup.",
+              "type": "object",
+              "properties": {
+                "update": {
+                  "description": "The change, as UpdateBackupPolicy would get it.",
+                  "type": "object",
+                  "title": "The change, as UpdateBackupPolicy would get it.",
+                  "properties": {
+                    "version": {
+                      "description": "The version the change is based on; an older one than the policy has is refused.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 0
+                    },
+                    "name": {
+                      "description": "The new name; unset leaves it as it is.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 1
+                    },
+                    "description": {
+                      "description": "The new description; unset leaves it as it is.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 2
+                    },
+                    "enabled": {
+                      "description": "Whether the policy's rules take backups; unset leaves it as it is.",
+                      "type": "boolean",
+                      "x-nullable": true,
+                      "x-order": 3
+                    },
+                    "rules": {
+                      "description": "All rules the policy has from now on; a rule that is left out is removed.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyRuleInput is one rule of a policy as a create or an update sends it.",
+                        "type": "object",
+                        "properties": {
+                          "rule_id": {
+                            "description": "The rule to keep and change; empty for a new rule.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "name": {
+                            "description": "The rule's name; no other rule of the policy has it.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "enabled": {
+                            "description": "Whether the rule takes backups; unset leaves it as it is, and a new rule on.",
+                            "type": "boolean",
+                            "x-nullable": true,
+                            "x-order": 2
+                          },
+                          "cron": {
+                            "description": "When the rule is due: minute, hour, day of month, month and day of week; at most once an hour.",
+                            "type": "string",
+                            "x-order": 3
+                          },
+                          "time_zone": {
+                            "description": "The IANA time zone cron is read in, such as Europe/Warsaw.",
+                            "type": "string",
+                            "x-order": 4
+                          },
+                          "type": {
+                            "description": "The kind of backup; empty or \"logical\".",
+                            "type": "string",
+                            "x-order": 5
+                          },
+                          "keep_last": {
+                            "description": "Keep this many of the rule's newest good backups; set this or keep_days.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 6
+                          },
+                          "keep_days": {
+                            "description": "Keep the rule's backups for this many days; set this or keep_last.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 7
+                          },
+                          "start_limit_minutes": {
+                            "description": "How many minutes after its due time a backup may still start; unset leaves it as it is, and a new rule at 240.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 8
+                          }
+                        }
+                      },
+                      "x-order": 4
+                    },
+                    "confirmed_digest": {
+                      "description": "The digest of the backups the change may delete, as its preview returns it; unset is none.",
+                      "type": "string",
+                      "x-order": 5
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "PreviewBackupPolicyUpdateResponse is what a change to a backup policy would delete, now or after the next good backup.",
+              "type": "object",
+              "properties": {
+                "clusters": {
+                  "description": "The clusters that lose backups.",
+                  "type": "array",
+                  "items": {
+                    "description": "BackupPolicyDeletions is how many backups of a cluster a change to a backup policy deletes, now or after the next good one.",
+                    "type": "object",
+                    "properties": {
+                      "cluster_id": {
+                        "description": "The managed cluster.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "cluster_name": {
+                        "description": "The cluster's name.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "backups": {
+                        "description": "How many of its backups go, now or after the next good one.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 2
+                      },
+                      "oldest_at": {
+                        "description": "When the oldest of them began.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      },
+                      "newest_at": {
+                        "description": "When the newest of them began.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 4
+                      },
+                      "backups_now": {
+                        "description": "How many of them go now; the others go after the next good one.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 5
+                      }
+                    }
+                  },
+                  "x-order": 0
+                },
+                "total_backups": {
+                  "description": "How many backups they lose together.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 1
+                },
+                "digest": {
+                  "description": "The digest of these backups that UpdateBackupPolicy takes as confirmed_digest, empty when there are none.",
+                  "type": "string",
+                  "x-order": 2
+                }
+              }
             }
           },
           "default": {
@@ -37011,8 +37243,138 @@
                     }
                   },
                   "x-order": 3
+                },
+                "undeletable_backups": {
+                  "description": "How many backups the rules no longer keep that PMM failed to delete three times or more; it tries again once a day.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 4
+                },
+                "unconfirmed_backups": {
+                  "description": "How many backups stay until ConfirmBackupDeletions, as a rule does not keep them or will not after the next good one.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 5
+                },
+                "unconfirmed_digest": {
+                  "description": "The digest of these backups that ConfirmBackupDeletions takes, empty when there are none.",
+                  "type": "string",
+                  "x-order": 6
+                },
+                "unjudged_backups": {
+                  "description": "How many backups of the rules PMM cannot judge and never deletes, as PBM shows them with an error; a person deletes them.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 7
+                },
+                "cleanup_stopped_since": {
+                  "description": "Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 8
+                },
+                "cleanup_stopped_detail": {
+                  "description": "The reason, empty when there is none.",
+                  "type": "string",
+                  "x-order": 9
+                },
+                "unconfirmed_oldest_at": {
+                  "description": "When the oldest backup that waits for ConfirmBackupDeletions began.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 10
+                },
+                "unconfirmed_newest_at": {
+                  "description": "When the newest of them began.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 11
+                },
+                "unconfirmed_now": {
+                  "description": "How many of them go once confirmed; the others go after the next good one.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 12
                 }
               }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}/backupSchedule:confirmDeletions": {
+      "post": {
+        "description": "Lets the backup policy delete the backups it did not keep when it began to apply to the cluster.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Confirm the deletion of old backups",
+        "operationId": "ConfirmBackupDeletions",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "ConfirmBackupDeletionsRequest confirms which backups of a cluster its backup policy may delete.",
+              "type": "object",
+              "properties": {
+                "digest": {
+                  "description": "The unconfirmed_digest that GetBackupSchedule returned; refused when other backups wait by now.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ConfirmBackupDeletionsResponse is the response for ConfirmBackupDeletions.",
+              "type": "object"
             }
           },
           "default": {
@@ -37214,6 +37576,27 @@
                         "description": "The name of that rule.",
                         "type": "string",
                         "x-order": 17
+                      },
+                      "cleanup_tries": {
+                        "description": "How often PMM failed to delete the backup, which the rule no longer keeps.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 18
+                      },
+                      "cleanup_error": {
+                        "description": "Why the last of these tries failed.",
+                        "type": "string",
+                        "x-order": 19
+                      },
+                      "cleanup_unconfirmed": {
+                        "description": "Whether the backup stays until ConfirmBackupDeletions, as its rule does not keep it or will not after the next good one.",
+                        "type": "boolean",
+                        "x-order": 20
+                      },
+                      "cleanup_unjudged": {
+                        "description": "Whether PMM cannot judge the backup for its rule and so never deletes it, as PBM shows it with an error.",
+                        "type": "boolean",
+                        "x-order": 21
                       }
                     }
                   },
