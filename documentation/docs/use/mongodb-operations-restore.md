@@ -60,9 +60,9 @@ PMM first checks what the restore would change. The check changes nothing. To re
 
 You can close the dialog at any time after that, and PMM goes on with the restore. To open it again, open the actions menu in the cluster's **Backup** column and click **Show restore**. After the restore has ended, click **Show last restore** in the same menu. PMM shows its result until a newer restore begins. While the restore runs, the cluster shows **Restoring**, and its MongoDB monitoring is off.
 
-Right before the restore starts, PMM checks the cluster once more. If there is a database that you didn't confirm, or something that prevents the restore, the restore fails without changing the data.
+Right before the restore starts, PMM checks the cluster once more. If there is a database that you didn't confirm, or something that prevents the restore, the restore fails without changing the data. PMM reads the list of databases again after it blocks writes, so that it also finds a database that an application created in the meantime. On a cluster with very many collections, this can take several minutes, and writes stay blocked while it runs.
 
-If a member takes longer over a step than the step can need, the dialog names it and says since when. Before PMM sends the restore to PBM, each step has 10 minutes, and the one that reads what the cluster holds has 20. After that the restore fails, nothing is restored, and PMM allows writes again as described in [Write block](#write-block). After PMM has sent the restore, it waits for the member.
+If a member takes longer over a step than the step can need, the dialog names it and says since when. Before PMM sends the restore to PBM, each step has 10 minutes, and the ones that read what the cluster holds have 20. After that the restore fails, nothing is restored, and PMM allows writes again as described in [Write block](#write-block). After PMM has sent the restore, it waits for the member.
 
 ## Renamed and dropped collections
 
@@ -172,4 +172,5 @@ Restores of managed clusters have the following limitations:
 - You can restore full logical backups only, not selected databases or collections.
 - You can restore a backup only to the cluster that it belongs to.
 - You can't restore to a point in time between two backups.
+- You can't restore a cluster with more databases than PMM can read, because PMM can't say which ones the restore would delete.
 - You can't cancel a restore that has started.

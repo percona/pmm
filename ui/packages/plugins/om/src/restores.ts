@@ -98,7 +98,7 @@ export const databaseGaps = (
 ): string[] => [
   ...(leavesOpen(comparison, [DATABASES_CUT])
     ? [
-        'The cluster has more databases than PMM reads. The restore drops those too.',
+        'This list is not complete: the cluster has more databases than PMM can read.',
       ]
     : []),
   ...(leavesOpen(comparison, BACKUP_UNKNOWN)

@@ -76,6 +76,9 @@ const restoreListedDifferences = 1000
 // restoreClientNameLimit is how much of the name a client gives itself a finding shows.
 const restoreClientNameLimit = 64
 
+// restoreDatabasesCutText says why a cluster whose list of databases is not complete is not restored.
+const restoreDatabasesCutText = "this cluster has more databases than PMM can read, so PMM cannot say which ones the restore would delete"
+
 // restoreMemberState matches a member state as MongoDB names it.
 var restoreMemberState = regexp.MustCompile(`^[A-Z0-9_]{1,20}$`)
 
@@ -90,7 +93,7 @@ var restoreNotComparedTexts = map[string]string{
 	compareBackupNamesCut: "the record of the backup does not list all of its namespaces, so PMM cannot tell which ones of the " +
 		"cluster the backup lacks",
 	compareClusterNamesCut:   "the cluster has more namespaces than PMM reads, so PMM cannot tell which ones of the backup it lacks",
-	compareDatabasesCut:      "the cluster has more databases than PMM reads, and a restore drops those that are not listed too",
+	compareDatabasesCut:      "the cluster has more databases than PMM can read, so those it lists are not all of them",
 	compareOptionsAndIndexes: "only the names of namespaces were compared, not their options and indexes",
 	compareSomeOptions:       "the options and indexes of some namespaces are not known, so only their names were compared",
 	compareUnsettled:         "PMM cannot tell from the changes made while the backup ran whether a restore leaves some namespaces",
@@ -605,6 +608,9 @@ func (r *restoreReading) addCluster(params pbmParams) {
 	if len(down) > 0 {
 		r.add(true, restoreFindingMemberDown, fmt.Sprintf("%s; a restore needs every data-bearing member as PRIMARY or SECONDARY. "+
 			"Repair the member, then check again", pbmNamedHosts(down)))
+	}
+	if inventory.databasesCut() {
+		r.add(true, compareDatabasesCut, restoreDatabasesCutText+"; check again once it has fewer")
 	}
 	switch {
 	case inventory.Clients == nil:

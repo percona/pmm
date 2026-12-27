@@ -30,12 +30,12 @@ import (
 // restoreBeginWithin is how long each step before the send of a restore may take, its repeats included.
 const restoreBeginWithin = 10 * time.Minute
 
-// restoreInventoryWithin is the same for the inventory, which one member may read for half of it.
+// restoreInventoryWithin is the same for a step that reads the inventory, which one member may do for half of it.
 const restoreInventoryWithin = 20 * time.Minute
 
 // beginWithin returns how long a step before the send of a restore may take, its repeats included.
 func beginWithin(step string) time.Duration {
-	if step == restoreInventoryStep {
+	if step == restoreInventoryStep || step == restoreStartStep {
 		return restoreInventoryWithin
 	}
 	return restoreBeginWithin
@@ -120,7 +120,7 @@ func (r *restoreRun) mustBegin(step string) bool {
 		return r.p.Phase != phaseAgents
 	case restoreStartStep:
 		return r.row.State == models.OmRestorePlanned &&
-			slices.Contains([]string{phaseRead, phaseAgents, phaseClock}, r.p.Phase)
+			slices.Contains([]string{phaseRead, phaseAgents, phaseDatabases, phaseClock}, r.p.Phase)
 	}
 	return false
 }

@@ -517,6 +517,8 @@ type restoreProgress struct {
 	// SendBefore is when the host stops to send the current start, by its own clock, and ReadyAt when PMM had that time.
 	SendBefore int64      `json:"send_before,omitempty"`
 	ReadyAt    *time.Time `json:"ready_at,omitempty"`
+	// DatabasesAt is when PMM asked for the databases that it last compared with the confirmed ones.
+	DatabasesAt *time.Time `json:"databases_at,omitempty"`
 	// ReadLate says that a lookup's next reading begins after the last moment the host can have sent the start.
 	ReadLate bool `json:"read_late,omitempty"`
 	// Send numbers the sends that surely differ, SentAt is when the current one began, and Submits how often it left PMM.

@@ -139,6 +139,9 @@ func TestRestoreGivesUpBeforeTheSend(t *testing.T) {
 		"while it reads the host's clock": {
 			step: restoreStartStep, phase: phaseClock, kind: pbmHostStepRestoreState, blocks: true, writes: "PMM allows writes again by itself. ",
 		},
+		"while it reads the databases again": {
+			step: restoreStartStep, phase: phaseDatabases, kind: pbmHostStepInventory, blocks: true, writes: "PMM allows writes again by itself. ",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRestoreRun(t)
@@ -152,7 +155,7 @@ func TestRestoreGivesUpBeforeTheSend(t *testing.T) {
 			silentOn(r.sim, tc.kind, tc.action)
 			r.untilStep(t, tc.step)
 			within, minutes := restoreBeginWithin, "10"
-			if tc.step == restoreInventoryStep {
+			if tc.step == restoreInventoryStep || tc.step == restoreStartStep {
 				within, minutes = restoreInventoryWithin, "20"
 			}
 			r.ages(t, within-time.Minute)

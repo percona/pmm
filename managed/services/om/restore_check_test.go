@@ -1061,6 +1061,26 @@ func TestRestoreCompareStep(t *testing.T) {
 		assert.Equal(t, check, again, "a step run again keeps the report")
 	})
 
+	for name, cut := range map[string]func(*clusterInventory){
+		"cut":                    func(i *clusterInventory) { i.DatabasesTruncated = true },
+		"shorter than the count": func(i *clusterInventory) { i.DatabaseCount++ },
+	} {
+		t.Run("a list of the databases that is "+name+" blocks", func(t *testing.T) {
+			run := newRestoreCheck(t)
+			run.applyTestStorage(t)
+			run.recordTestManifest(t, nil)
+			reading := read(t)
+			cut(reading.Inventory)
+			report := compare(t, run, reading)
+			assert.False(t, report.Restorable)
+			assert.Equal(t, []string{"!cluster_databases_cut"}, codesOf(report))
+			assert.Equal(t, "this cluster has more databases than PMM can read, so PMM cannot say which ones the restore would delete; "+
+				"check again once it has fewer", report.Findings[0].Text)
+			_, err := checkedPlan(run.db.Querier, report.BackupId, run.op.ID)
+			assertStatus(t, err, codes.FailedPrecondition, "restore check "+run.op.ID+" found something that blocks a restore")
+		})
+	}
+
 	t.Run("reports differences, clients and what was not compared", func(t *testing.T) {
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)

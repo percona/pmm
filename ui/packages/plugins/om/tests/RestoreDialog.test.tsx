@@ -255,7 +255,7 @@ describe('the report', () => {
       }),
     });
     const part = screen.getByTestId('om-restore-databases');
-    expect(part).toHaveTextContent(/The restore drops those too/);
+    expect(part).toHaveTextContent(/This list is not complete/);
     expect(part).toHaveTextContent(/does not know all that the backup holds/);
   });
 

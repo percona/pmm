@@ -408,6 +408,35 @@ func (r *restoreRunTest) passes(t *testing.T, d time.Duration) {
 	require.NoError(t, r.db.Update(restore))
 }
 
+// createsLate has an application create the database "late"; answers given before do not have it.
+func (r *restoreRunTest) createsLate() {
+	inventory := *r.sim.inventory
+	inventory.Databases = append(slices.Clone(inventory.Databases), inventoryDatabase{Name: "late"})
+	inventory.DatabaseCount++
+	r.sim.inventory = &inventory
+}
+
+// databasesAge makes the last list of the databases that much older.
+func (r *restoreRunTest) databasesAge(t *testing.T, d time.Duration) {
+	t.Helper()
+	restore, progress := r.restore(t), r.progress(t)
+	progress.DatabasesAt = new(progress.DatabasesAt.Add(-d))
+	restore.Progress = encodeJSON(progress)
+	require.NoError(t, r.db.Update(restore))
+}
+
+// reportedDatabases returns the databases the restore's own report names.
+func (r *restoreRunTest) reportedDatabases(t *testing.T) []string {
+	t.Helper()
+	report, err := r.svc.GetRestoreCheck(t.Context(), &omv1.GetRestoreCheckRequest{OperationId: r.op.ID})
+	require.NoError(t, err)
+	names := make([]string, 0, len(report.Comparison.DatabasesDropped))
+	for _, database := range report.Comparison.DatabasesDropped {
+		names = append(names, database.Name)
+	}
+	return names
+}
+
 // failsLate ticks the operation until it failed, with minutes between the ticks.
 func (r *restoreRunTest) failsLate(t *testing.T) *omv1.Operation {
 	t.Helper()
@@ -670,6 +699,127 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock))
 		assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
 	})
+
+	for name, tc := range map[string]struct {
+		cannotBlock bool
+		// late is when an application creates a database: in the phase of the step before PMM reads the databases again.
+		step, phase string
+	}{
+		"before PMM blocks writes":      {step: restoreGuardOnStep, phase: phaseSwitch},
+		"where PMM cannot block writes": {cannotBlock: true, step: restoreStartStep, phase: phaseDatabases},
+	} {
+		t.Run("a database made after the check ends it, "+name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.canSwitch = !tc.cannotBlock
+			r.driveTo(t, tc.step, tc.phase)
+			r.createsLate()
+			failed := r.drive(t, models.OmOperationFailed)
+			assert.Equal(t, "databases_changed", failed.GetFailureReason())
+			assert.Equal(t, "the cluster has a database that was not there when the restore was checked, so the restore was not started; "+
+				"nothing was restored. Restore again: the new check shows it", failed.GetErrorDetail())
+			assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+			assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
+			assert.Contains(t, r.reportedDatabases(t), "late")
+			require.Error(t, r.resume(t))
+
+			(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).reconcileRestores(t.Context())
+			for range 10 {
+				r.runner.Tick(t.Context())
+			}
+			assert.Equal(t, writeBlockModeOff, r.sim.mode)
+			assert.False(t, r.blocked(t))
+		})
+	}
+
+	for name, cut := range map[string]func(*clusterInventory){
+		"the list is cut":                   func(i *clusterInventory) { i.DatabasesTruncated = true },
+		"the count is larger than the list": func(i *clusterInventory) { i.DatabaseCount++ },
+		"the cut list has a new database too": func(i *clusterInventory) {
+			i.Databases, i.DatabasesTruncated = append(slices.Clone(i.Databases), inventoryDatabase{Name: "late"}), true
+		},
+	} {
+		// cutsList makes the cluster answer with a list of databases that is not complete.
+		cutsList := func(r *restoreRunTest) {
+			inventory := *r.sim.inventory
+			cut(&inventory)
+			r.sim.inventory = &inventory
+		}
+		t.Run("databases PMM cannot read end it before anything changes, "+name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			cutsList(r)
+			failed := r.drive(t, models.OmOperationFailed)
+			assert.Equal(t, "restore_not_ready", failed.GetFailureReason())
+			assert.Equal(t, "the cluster or the backup is not ready for a restore (cluster_databases_cut), so nothing was changed; the restore's "+
+				"check says more. Restore again once that is solved", failed.GetErrorDetail())
+			assert.Zero(t, r.sim.count(pbmHostStepWriteBlock))
+		})
+		t.Run("databases PMM cannot read right before the send end it, "+name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.driveTo(t, restoreStartStep, phaseDatabases)
+			cutsList(r)
+			failed := r.drive(t, models.OmOperationFailed)
+			assert.Equal(t, "cluster_databases_cut", failed.GetFailureReason())
+			assert.Equal(t, "this cluster has more databases than PMM can read, so PMM cannot say which ones the restore would delete; "+
+				"nothing was restored. Restore again once it has fewer, or abandon this restore", failed.GetErrorDetail())
+			assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+			assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
+			report, err := r.svc.GetRestoreCheck(t.Context(), &omv1.GetRestoreCheckRequest{OperationId: r.op.ID})
+			require.NoError(t, err)
+			assert.False(t, report.Restorable)
+		})
+	}
+
+	t.Run("a database made while PMM was away ends it", func(t *testing.T) {
+		for name, phase := range map[string]string{"before the clock is read": phaseClock, "before the send": phaseSend} {
+			t.Run(name, func(t *testing.T) {
+				r := newRestoreRun(t)
+				r.driveTo(t, restoreStartStep, phase)
+				r.createsLate()
+				r.databasesAge(t, 15*time.Minute)
+				failed := r.drive(t, models.OmOperationFailed)
+				assert.Equal(t, "databases_changed", failed.GetFailureReason())
+				assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+				assert.Contains(t, r.reportedDatabases(t), "late")
+			})
+		}
+	})
+
+	t.Run("a list of the databases that is hours old starts nothing", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreStartStep, phaseDatabases)
+		r.runner.Tick(t.Context())
+		require.NotEmpty(t, r.progress(t).Ref.SubmissionID)
+		r.createsLate()
+		r.ages(t, 5*time.Hour)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, restoreReasonTooSlow, failed.GetFailureReason())
+		assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("a new try of the start reads the databases again", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			r.createsLate()
+			return simEnds(hostStepObserveFailed, restoreReasonTooLate, nil)
+		}
+		assert.Equal(t, "databases_changed", r.drive(t, models.OmOperationFailed).GetFailureReason())
+		assert.Equal(t, 1, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	for reason, text := range map[string]string{
+		restoreReasonInventoryUnreadable: "PMM could not read which databases the cluster has",
+		restoreReasonInventoryTimedOut:   "reading which databases the cluster has took too long",
+	} {
+		t.Run("starts nothing without the databases: "+reason, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.driveTo(t, restoreStartStep, phaseDatabases)
+			r.sim.answer[pbmHostStepInventory] = simFails(reason)
+			failed := r.drive(t, models.OmOperationFailed)
+			assert.Equal(t, reason, failed.GetFailureReason())
+			assert.Equal(t, text+", so the restore was not started; nothing was restored. Restore again once that is solved", failed.GetErrorDetail())
+			assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+		})
+	}
 
 	t.Run("goes on without a block where MongoDB cannot block writes", func(t *testing.T) {
 		r := newRestoreRun(t)

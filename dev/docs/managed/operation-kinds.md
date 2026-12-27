@@ -568,7 +568,7 @@ else is a finding with a code, a text and whether it blocks a restore:
 
 | | Codes |
 |-|-------|
-| Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `reading_incomplete` |
+| Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `cluster_databases_cut`, `reading_incomplete` |
 | Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
@@ -583,6 +583,8 @@ else is a finding with a code, a text and whether it blocks a restore:
 - **The storage** PBM uses, as the last managed scan read it, is compared with the applied one, since
   PBM restores from its own. A reading older than the settings, or stale, gives `storage_unchecked`,
   whose text says which it is; `storage_read_at` says when the reading was made.
+- **The databases** must all be listed, as a restore deletes every one. A list that PMM Extensions cut, or that is shorter than the
+  count of the databases, blocks (`cluster_databases_cut`).
 - **A member whose pmm-agent is away** cannot be scanned, so the readiness check would wait for it until
   the deadline. It fails instead once a data-bearing member's pmm-agent is not connected for one minute
   (`AgentNodes`): `no_agent_connected` when none is, else `target_unavailable`, which names the member.
@@ -692,21 +694,30 @@ result, in a transaction that checks the leader epoch, so a pmm-managed that sto
 rules, as pure functions) and `restore_monitoring.go`.
 
 - **`restore_inventory`**, **`restore_preflight`**, **`restore_ready`** repeat the check on live readings. A finding that
-  blocks, or a database that is not in the plan, ends the restore before it changes anything.
+  blocks, or a database that is not in the plan, ends the restore before it changes anything. `restore_start` compares the
+  databases once more.
 - **`restore_guard_on`** tries the login of every monitoring user (`user_login`), then blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The row
   in `om_write_blocks` is committed before the block is switched on. A block that is on without a row is someone else's
   and stays; where MongoDB cannot block writes, the restore goes on with a warning, as it does with a
   block past which a client that logs in may write, by what the switch itself says of authentication. A switch
   without a good answer may have worked, so its failure says that writes may be blocked, and the row stays until a lift.
-- **The time before the send.** Each of the steps up to here, and `restore_start` until it sends, has 10 minutes with all its
-  repeats, and `restore_inventory` has 20 (`restore_begin.go`), as a member that froze can leave a host step without an answer for an
-  hour. Then PMM looks once more for the answer to the host step in flight and takes one that is there. A step that still has not
+- **The time before the send.** Each of the steps up to here has 10 minutes with all its repeats, and `restore_inventory` and
+  `restore_start` until it sends have 20, as both read the inventory (`restore_begin.go`), because a member that froze can leave a
+  host step without an answer for an hour. Then PMM looks once more for the answer to the host step in flight and takes one that is there. A step that still has not
   ended fails the restore with `not_ready_in_time`, restores nothing, and names the member whose answer is overdue: by a minute more
   than PMM Extensions lets such a host step run. A switch of the write
   block that has no answer by then counts as one that may have worked: its row stays for the same 20 minutes, and PMM lifts the
   block by itself. No such limit holds from the send on. `GetRestore` gives that member in `unanswered_host` and since when in
   `unanswered_since` while any step waits.
-- **`restore_start`** sends the restore. The state `sending` is committed first, and one idempotency key covers the
+- **`restore_start`** first reads the inventory again. Writes are blocked by then; where PMM cannot block them, this is as late as
+  the list can be read. A database that is not in the plan ends the restore with `databases_changed` before anything is sent, and the
+  restore's own report names it. A list that is cut, or shorter than the count of the databases, ends it with `cluster_databases_cut`,
+  which also blocks in the check: PMM cannot say which databases the restore would delete. A list that PMM asked for 15 minutes or more before the send is read again, as after an outage of
+  PMM, and so is the list before each new try. The reading can take up to 9 minutes on a cluster with very many collections, as it also
+  reads every collection's indexes; writes stay blocked meanwhile. A database that is created after that reading is not found. That
+  takes a user who can bypass the block, a cluster without one, a person who lifts the block after the reading, or a late switch off. The
+  list can be about 20 minutes old when the host sends: 15 until PMM submits the start, and 5 until the host refuses.
+  Then the step sends the restore. The state `sending` is committed first, and one idempotency key covers the
   send, so it leaves PMM once. A start can reach its host many minutes late, so the last reading before it runs on the same
   host, the primary's, and returns that host's time; five minutes after it the host refuses to send (`start_too_late`,
   after which PMM reads and sends anew, three times at most). The host's answer is not a start: only PBM's record of the
@@ -792,7 +803,7 @@ and the new restore: resume it, or abandon it, first. `pbm.install`, `pbm.uninst
 | any step before the send | `not_ready_in_time` |
 | `restore_ready` | `restore_not_ready`, `databases_changed` |
 | `restore_guard_on`, `restore_guard_off` | those of `allow_writes` |
-| `restore_start` | `restore_waiting`, `pbm_busy`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
+| `restore_start` | `databases_changed`, `cluster_databases_cut`, `inventory_unreadable`, `inventory_timed_out`, `restore_waiting`, `pbm_busy`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
 | `restore_observe` | `restore_failed`, `restore_lost`, `restore_record_gone`, `restore_waiting`, `pbm_busy` |
 | `restore_users` | `users_not_restored` |
 | `restore_verify` | `restore_check_failed` |

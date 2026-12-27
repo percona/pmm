@@ -29,6 +29,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"gopkg.in/reform.v1"
 
+	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -50,6 +51,8 @@ const (
 	restoreSettleFor = 30 * time.Second
 	// The host sends no restore later than this after its clock was read.
 	restoreSendWithin = 5 * time.Minute
+	// A list of the databases that was asked for longer ago is read again before the send, which leaves time for the longest read.
+	restoreDatabasesFor = 15 * time.Minute
 	// A lost start is looked for this long after that reading: until the host stops to send, plus the time the step may run.
 	restoreLookupFor = 10 * time.Minute
 	// A start is sent again, under its first key, only while PMM Extensions surely remembers the key.
@@ -64,22 +67,23 @@ const (
 
 // Phases of a restore's steps.
 const (
-	phaseRead     = "read"
-	phaseClock    = "clock"
-	phaseSwitch   = "switch"
-	phaseAgents   = "agents"
-	phaseSend     = "send"
-	phaseLookup   = "lookup"
-	phaseConfirm  = "confirm"
-	phaseWithdraw = "withdraw"
-	phaseRestart  = "restart"
-	phaseSettle   = "settle"
-	phaseWatch    = "watch"
-	phaseFence    = "fence"
-	phaseReread   = "reread"
-	phaseQuiet    = "quiet"
-	phaseUsers    = "users"
-	phaseLifted   = "lifted"
+	phaseRead      = "read"
+	phaseDatabases = "databases"
+	phaseClock     = "clock"
+	phaseSwitch    = "switch"
+	phaseAgents    = "agents"
+	phaseSend      = "send"
+	phaseLookup    = "lookup"
+	phaseConfirm   = "confirm"
+	phaseWithdraw  = "withdraw"
+	phaseRestart   = "restart"
+	phaseSettle    = "settle"
+	phaseWatch     = "watch"
+	phaseFence     = "fence"
+	phaseReread    = "reread"
+	phaseQuiet     = "quiet"
+	phaseUsers     = "users"
+	phaseLifted    = "lifted"
 )
 
 // Reasons a restore's steps end with, some named by om_backup and some by pmm-managed.
@@ -527,14 +531,9 @@ func (r *restoreRun) ready(ctx context.Context) (StepResultKind, error) {
 	if err != nil {
 		return "", err
 	}
-	check.Report, err = protojson.Marshal(report)
+	err = r.storeReport(check, report)
 	if err != nil {
-		return "", fmt.Errorf("%s %s: failed to encode the report: %w", r.op.Kind, r.op.ID, err)
-	}
-	check.CapturedAt = report.CapturedAt.AsTime()
-	err = r.db.Update(check)
-	if err != nil {
-		return "", fmt.Errorf("%s %s: failed to store the report: %w", r.op.Kind, r.op.ID, err)
+		return "", err
 	}
 	r.ref.Names = nil
 	for _, finding := range report.Findings {
@@ -545,12 +544,33 @@ func (r *restoreRun) ready(ctx context.Context) (StepResultKind, error) {
 	if !report.Restorable {
 		return r.fail(restoreReasonNotReady)
 	}
-	for _, database := range reading.Inventory.Databases {
-		if !slices.ContainsFunc(r.params.Restore.Databases, func(agreed inventoryDatabase) bool { return agreed.Name == database.Name }) {
-			return r.fail(restoreReasonDatabasesChanged)
-		}
+	if !r.agreedToDrop(reading.Inventory) {
+		return r.fail(restoreReasonDatabasesChanged)
 	}
 	return StepResultOk, nil
+}
+
+// storeReport stores a report made just before the start, which says why the restore did not start.
+func (r *restoreRun) storeReport(check *models.OmRestoreCheck, report *omv1.GetRestoreCheckResponse) error {
+	var err error
+	check.Report, err = protojson.Marshal(report)
+	if err != nil {
+		return fmt.Errorf("%s %s: failed to encode the report: %w", r.op.Kind, r.op.ID, err)
+	}
+	check.CapturedAt = report.CapturedAt.AsTime()
+	err = r.db.Update(check)
+	if err != nil {
+		return fmt.Errorf("%s %s: failed to store the report: %w", r.op.Kind, r.op.ID, err)
+	}
+	return nil
+}
+
+// agreedToDrop reports whether the person who confirmed the restore saw every database the cluster has, which a list that is cut
+// cannot show.
+func (r *restoreRun) agreedToDrop(inventory *clusterInventory) bool {
+	return !inventory.databasesCut() && !slices.ContainsFunc(inventory.Databases, func(database inventoryDatabase) bool {
+		return !slices.ContainsFunc(r.params.Restore.Databases, func(agreed inventoryDatabase) bool { return agreed.Name == database.Name })
+	})
 }
 
 // guardOn tries the monitoring users, blocks the writes of applications, unless MongoDB cannot or someone else does already, and
@@ -699,6 +719,8 @@ func (r *restoreRun) start(ctx context.Context) (StepResultKind, error) {
 		return r.startRead(ctx)
 	case phaseAgents:
 		return r.startAgents(ctx)
+	case phaseDatabases:
+		return r.startDatabases(ctx)
 	case phaseClock:
 		return r.startClock(ctx)
 	case phaseSend:
@@ -733,7 +755,7 @@ func (r *restoreRun) startRead(ctx context.Context) (StepResultKind, error) {
 		return "", err
 	}
 	if len(state.waiting(recorded)) == 0 {
-		r.enter(phaseClock)
+		r.enter(phaseDatabases)
 		return StepResultTimedOut, nil
 	}
 	r.p.Agents = nil
@@ -751,8 +773,39 @@ func (r *restoreRun) startAgents(ctx context.Context) (StepResultKind, error) {
 		return r.failWaiting(kind, waiting)
 	}
 	r.p.Settled = settled
-	r.enter(phaseClock)
+	r.enter(phaseDatabases)
 	return StepResultTimedOut, nil
+}
+
+// startDatabases reads the databases again once writes are blocked, or as late as it can where they are not, and ends the restore
+// when nobody agreed to drop one of them.
+func (r *restoreRun) startDatabases(ctx context.Context) (StepResultKind, error) {
+	kind, found, err := r.send(ctx, extensionsPbmHostStepRequest{StepKind: pbmHostStepInventory}, backupReadSoon)
+	if err != nil || found == nil {
+		return kind, err
+	}
+	if r.agreedToDrop(found.Inventory) {
+		r.p.DatabasesAt = r.ref.SubmittedAt
+		r.enter(phaseClock)
+		return StepResultTimedOut, nil
+	}
+	check, reading, err := loadRestoreCheck(r.db.Querier, r.op.ID)
+	if err != nil {
+		return "", err
+	}
+	reading.Inventory = found.Inventory
+	report, err := r.restoreReport(ctx, r.params, reading)
+	if err != nil {
+		return "", err
+	}
+	err = r.storeReport(check, report)
+	if err != nil {
+		return "", err
+	}
+	if found.Inventory.databasesCut() {
+		return r.fail(compareDatabasesCut)
+	}
+	return r.fail(restoreReasonDatabasesChanged)
 }
 
 // startClock reads the restores again, on the host the start will run on: its clock says until when it may send, and a command
@@ -850,8 +903,9 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 		r.enter(phaseLookup)
 		return StepResultTimedOut, nil
 	}
-	if r.p.Submits == 0 && since(r.p.ReadyAt) >= restoreSendWithin {
-		// Nothing was sent, and the host would refuse to by its clock.
+	tooOld := since(r.p.ReadyAt) >= restoreSendWithin || r.p.DatabasesAt == nil || since(r.p.DatabasesAt) >= restoreDatabasesFor
+	if r.p.Submits == 0 && tooOld {
+		// Nothing was sent, and the host would refuse to by its clock or the databases can have changed.
 		r.p.Send++
 		r.enter(phaseRead)
 		return StepResultTimedOut, nil
@@ -1825,11 +1879,13 @@ var restoreNothingSentReasons = map[string]string{
 	restoreReasonAgentNotReady: "the backup agent on the primary is not ready",
 	restoreReasonWaiting: "a restore waits in PBM that was sent outside PMM or whose record is gone, and it may still run; restarting " +
 		"pbm-agent on every member settles it",
-	pbmReasonPbmBusy:         "PBM is running another operation on the cluster",
-	pbmReasonNotConfigured:   "PBM on the cluster has no storage configured",
-	restoreReasonNotRecorded: "the host could not note the start on its disk, which may be full or read-only",
-	restoreReasonTooLate:     "the start reached the host too late every time, by that host's clock",
-	restoreReasonRefused:     "PBM refused to start the restore",
+	pbmReasonPbmBusy:                 "PBM is running another operation on the cluster",
+	pbmReasonNotConfigured:           "PBM on the cluster has no storage configured",
+	restoreReasonNotRecorded:         "the host could not note the start on its disk, which may be full or read-only",
+	restoreReasonTooLate:             "the start reached the host too late every time, by that host's clock",
+	restoreReasonRefused:             "PBM refused to start the restore",
+	restoreReasonInventoryUnreadable: "PMM could not read which databases the cluster has",
+	restoreReasonInventoryTimedOut:   "reading which databases the cluster has took too long",
 }
 
 // restoreAbandonFirstReasons are solved by applying the backup settings or installing PBM, which PMM refuses while a restore is open.
@@ -1866,8 +1922,10 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 		return fmt.Sprintf("the cluster or the backup is not ready for a restore (%s), so nothing was changed; the restore's check says more. %s",
 			strings.Join(ref.Names, ", "), restoreAgainAdvice(ref.Names...))
 	case restoreReasonDatabasesChanged:
-		return "the cluster has a database that was not there when the restore was checked, so nothing was changed. Restore again: " +
-			"the new check shows it"
+		return "the cluster has a database that was not there when the restore was checked, so the restore was not started; " +
+			"nothing was restored. Restore again: the new check shows it"
+	case compareDatabasesCut:
+		return restoreDatabasesCutText + "; nothing was restored. Restore again once it has fewer, or abandon this restore"
 	case restoreReasonNotStarted:
 		return "PBM did not start the restore. Nothing was changed. Restore again, or abandon this restore"
 	case restoreReasonStartUnknown:

@@ -242,6 +242,11 @@ type namespaceIndex struct {
 	Fields    []string `json:"fields,omitempty"`
 }
 
+// databasesCut reports whether the cluster has databases that the inventory does not list.
+func (i *clusterInventory) databasesCut() bool {
+	return i.DatabasesTruncated || len(i.Databases) < int(i.DatabaseCount)
+}
+
 // compareWithBackup returns how a cluster differs from a backup, nil when PMM knows nothing of what it holds; a name one
 // side does not list counts as absent there only when that side's list is complete.
 func compareWithBackup(backup *backupContents, cluster clusterInventory) backupComparison {
@@ -249,7 +254,7 @@ func compareWithBackup(backup *backupContents, cluster clusterInventory) backupC
 	for _, database := range cluster.Databases {
 		out.DatabasesDropped = append(out.DatabasesDropped, database.Name)
 	}
-	if cluster.DatabasesTruncated || len(cluster.Databases) < int(cluster.DatabaseCount) {
+	if cluster.databasesCut() {
 		out.skip(compareDatabasesCut)
 	}
 	if backup == nil {
