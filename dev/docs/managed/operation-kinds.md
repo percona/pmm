@@ -737,7 +737,8 @@ process. A resync, which ends every `pbm.configure`, deletes the records of rest
 `om_restore_commands` keeps, per cluster and beyond the operation, the ids of the commands that a reading showed with a
 record; they are settled, and are passed to each step that refuses because of waiting commands. An id is dropped once its command
 is gone from PBM. A command without a record that is not among them is settled only when every member's agent started later.
-Otherwise the restore ends with `restore_waiting`.
+Otherwise the restore ends with `restore_waiting`. A member that cannot be read counts as one that may take any command; when
+only such members keep the commands from being settled, the error names them and says how writes stand and how to go on.
 
 **After a failure** the operation keeps its locks and the write block. A resume looks for one that may have been sent,
 watches one that may still run, and repeats only what comes after one that is done; it never sends a restore again, also when the failure came

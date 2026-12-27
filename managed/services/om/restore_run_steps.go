@@ -278,6 +278,62 @@ func (r *restoreRun) fail(reason string) (StepResultKind, error) {
 	return StepResultFailed, nil
 }
 
+// failWaiting ends the step over restores that wait in PBM, naming the members that could not be read when only they keep
+// PMM from ruling those out; read is how the reading of the waiting ones ended.
+func (r *restoreRun) failWaiting(read StepResultKind, waiting []restoreCommand) (StepResultKind, error) {
+	kind, err := r.fail(restoreReasonWaiting)
+	if err != nil || read != StepResultOk {
+		return kind, err
+	}
+	var unread []string
+	var known []*agentProcess
+	for i, agent := range r.p.Agents {
+		if agent == nil {
+			unread = append(unread, r.params.Members[i].Host)
+			continue
+		}
+		known = append(known, agent)
+	}
+	_, open := settledCommands(waiting, known)
+	if len(unread) == 0 || (len(known) > 0 && len(open) > 0) {
+		return kind, nil
+	}
+	r.ref.Unread = unread
+	block, err := findWriteBlock(r.db.Querier, r.params.ClusterID)
+	if err != nil {
+		return "", err
+	}
+	stays, err := writeBlockStays(r.db.Querier, r.row)
+	if err != nil {
+		return "", err
+	}
+	r.ref.WritesBlocked, r.ref.BlockStays = block != nil && block.OnSince != nil, stays != ""
+	return kind, nil
+}
+
+// restoreUnreadDetail says that members that could not be read keep PMM from ruling out a waiting restore, how writes stand and
+// how to go on.
+func restoreUnreadDetail(step string, ref pbmStepRef) string {
+	hosts := pbmNamedHosts(ref.Unread)
+	if step == restoreObserveStep {
+		text := fmt.Sprintf("PBM finished the restore, but PMM could not read pbm-agent on %s, so it cannot rule out that another restore, which "+
+			"waits in PBM, still replaces the data. ", hosts)
+		if ref.WritesBlocked {
+			text += "Writes stay blocked meanwhile. "
+		}
+		return text + "Resume once PMM can read every member again"
+	}
+	text := fmt.Sprintf("PMM could not read pbm-agent on %s, so it cannot rule out that a restore that waits in PBM still runs. This restore was "+
+		"not started; nothing was restored. ", hosts)
+	switch {
+	case ref.WritesBlocked && ref.BlockStays:
+		text += "Writes stay blocked until a restore succeeds or somebody allows them. "
+	case ref.WritesBlocked:
+		text += "PMM allows writes again by itself. "
+	}
+	return text + "Restore again once PMM can read every member"
+}
+
 // describeFailure adds what the text of a failure needs to the step's reference, which viewers read: no namespace or client.
 func (r *restoreRun) describeFailure() {
 	r.ref.Dropped, r.ref.ErrorCode, r.ref.Nodes = r.row.DataDropped, r.p.ErrorCode, nil
@@ -624,7 +680,7 @@ func (r *restoreRun) startAgents(ctx context.Context) (StepResultKind, error) {
 		return kind, err
 	}
 	if len(waiting) > 0 {
-		return r.fail(restoreReasonWaiting)
+		return r.failWaiting(kind, waiting)
 	}
 	r.p.Settled = settled
 	r.enter(phaseClock)
@@ -1249,7 +1305,7 @@ func (r *restoreRun) quiet(ctx context.Context) (StepResultKind, error) {
 			return kind, err
 		}
 		if kind != StepResultOk || len(waiting) > 0 {
-			return r.fail(restoreReasonWaiting)
+			return r.failWaiting(kind, waiting)
 		}
 		r.p.Settled = settled
 		r.enter(phaseQuiet)
@@ -1717,6 +1773,9 @@ var restoreUnreadTexts = map[string]string{
 
 // restoreReasonDetail is pmm-managed's text for the reason a restore's step ended with, or empty for one of another step.
 func restoreReasonDetail(step string, ref pbmStepRef) string {
+	if ref.Reason == restoreReasonWaiting && len(ref.Unread) > 0 {
+		return restoreUnreadDetail(step, ref)
+	}
 	switch ref.Reason {
 	case restoreReasonNotReady:
 		return fmt.Sprintf("the cluster or the backup is not ready for a restore (%s), so nothing was changed; the restore's check says more. %s",

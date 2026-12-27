@@ -80,6 +80,16 @@ func simFails(reason string) func(extensionsPbmHostStepRequest) *extensionsPbmHo
 	}
 }
 
+// failsOn is an answer that no step on the node gets through.
+func failsOn(nodeID string) func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+	return func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+		if req.NodeID != nodeID {
+			return nil
+		}
+		return simEnds(hostStepObserveFailed, "no_connection", nil)
+	}
+}
+
 // simLogin is a member's answer to a login.
 func simLogin(req extensionsPbmHostStepRequest, loggedIn, primary bool) *extensionsPbmHostStepObservation {
 	result := &pbmHostStepResult{Username: req.Params.Username, LoggedIn: &loggedIn, Primary: &primary}
@@ -858,6 +868,64 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		}
 		r.drive(t, models.OmOperationSucceeded)
 		assert.Equal(t, 2, r.sim.count(pbmHostStepRestoreStart))
+	})
+
+	t.Run("a member that cannot be read is named when only it keeps an old command from being ruled out", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			kept, cannotBlock bool
+			writes            string
+		}{
+			"PMM allows writes": {writes: "PMM allows writes again by itself. "},
+			"a kept block":      {kept: true, writes: "Writes stay blocked until a restore succeeds or somebody allows them. "},
+			"no block":          {cannotBlock: true},
+		} {
+			t.Run(name, func(t *testing.T) {
+				r := newRestoreRun(t)
+				down := pbmParamsOf(r.op).Members[1]
+				r.sim.canSwitch = !tc.cannotBlock
+				r.sim.send("2026-12-01T00:00:00Z")
+				r.sim.name, r.sim.agentsSince = "", time.Now().Unix()+3600
+				r.sim.answer[pbmHostStepAgentRestart] = failsOn(down.NodeID)
+				if tc.kept {
+					r.driveTo(t, restoreStartStep, phaseRead)
+					_, err := r.db.Exec("UPDATE om_restores SET progress = jsonb_set(progress, '{keep_block}', 'true') WHERE operation_id = $1", r.op.ID)
+					require.NoError(t, err)
+				}
+				failed := r.drive(t, models.OmOperationFailed)
+				assert.Equal(t, "restore_waiting", failed.GetFailureReason())
+				assert.Equal(t, "PMM could not read pbm-agent on "+down.Host+", so it cannot rule out that a restore that waits in PBM still runs. "+
+					"This restore was not started; nothing was restored. "+tc.writes+"Restore again once PMM can read every member", failed.GetErrorDetail())
+				assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+
+				// PMM stopped after it stored the verdict and before it stored the step's end.
+				_, err := r.db.Exec("UPDATE om_operation_steps SET status = 'running', finished_at = NULL, result = NULL "+
+					"WHERE operation_id = $1 AND step = $2", r.op.ID, restoreStartStep)
+				require.NoError(t, err)
+				_, err = r.db.Exec("UPDATE om_operations SET status = 'running', finished_at = NULL WHERE id = $1", r.op.ID)
+				require.NoError(t, err)
+				assert.Equal(t, failed.GetErrorDetail(), r.drive(t, models.OmOperationFailed).GetErrorDetail())
+			})
+		}
+
+		t.Run("not when PBM's commands cannot be read either", func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.send("2026-12-01T00:00:00Z")
+			r.sim.name, r.sim.agentsSince = "", time.Now().Unix()+3600
+			r.sim.answer[pbmHostStepAgentRestart] = failsOn(pbmParamsOf(r.op).Members[1].NodeID)
+			r.driveTo(t, restoreStartStep, phaseAgents)
+			r.sim.answer[pbmHostStepRestoreState] = simFails("no_connection")
+			failed := r.drive(t, models.OmOperationFailed)
+			assert.Equal(t, "restore_waiting", failed.GetFailureReason())
+			assert.Contains(t, failed.GetErrorDetail(), "a restore waits in PBM that was sent outside PMM")
+		})
+
+		t.Run("not when another agent may take it too", func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.send("2026-12-01T00:00:00Z")
+			r.sim.name = ""
+			r.sim.answer[pbmHostStepAgentRestart] = failsOn(pbmParamsOf(r.op).Members[1].NodeID)
+			assert.Contains(t, r.drive(t, models.OmOperationFailed).GetErrorDetail(), "a restore waits in PBM that was sent outside PMM")
+		})
 	})
 
 	t.Run("a command that an agent may still take blocks it", func(t *testing.T) {
@@ -1876,6 +1944,28 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		assert.False(t, shown())
 		r.drive(t, models.OmOperationSucceeded)
 		assert.False(t, shown())
+	})
+
+	t.Run("a member that cannot be read is named when only it keeps an old command from being ruled out", func(t *testing.T) {
+		r := newRestoreRun(t)
+		down := pbmParamsOf(r.op).Members[1]
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		name := r.sim.name
+		r.sim.send("2026-12-01T00:00:00Z")
+		r.sim.name = name
+		r.sim.agentsSince = time.Now().Unix() + 3600
+		r.sim.answer[pbmHostStepAgentRestart] = failsOn(down.NodeID)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_waiting", failed.GetFailureReason())
+		assert.True(t, r.blocked(t))
+		assert.Equal(t, "PBM finished the restore, but PMM could not read pbm-agent on "+down.Host+", so it cannot rule out that another "+
+			"restore, which waits in PBM, still replaces the data. Writes stay blocked meanwhile. Resume once PMM can read every member again",
+			failed.GetErrorDetail())
+
+		delete(r.sim.answer, pbmHostStepAgentRestart)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, r.blocked(t))
 	})
 
 	t.Run("another restore that can still run fails it", func(t *testing.T) {
