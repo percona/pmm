@@ -127,6 +127,12 @@ func TestCheckRestore(t *testing.T) {
 			change:   func(backup *models.OmBackup) { backup.Warnings = []byte(`["selective"]`) },
 			text:     "PMM restores full logical backups only; backup " + testBackupName + " is selective",
 		},
+		"a backup that a delete was sent for": {
+			versions: []string{current, current},
+			change:   func(backup *models.OmBackup) { backup.Warnings = []byte(`["delete_sent"]`) },
+			text: "a delete of backup " + testBackupName + " may have reached PBM and did not finish, so PMM does not know whether all of its files " +
+				"are still there; delete it again, or choose another backup",
+		},
 	} {
 		t.Run("refuses "+name, func(t *testing.T) {
 			db := lockTestDB(t)

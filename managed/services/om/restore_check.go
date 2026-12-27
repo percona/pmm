@@ -283,6 +283,10 @@ func refuseUnrestorable(tx *reform.TX, backup *models.OmBackup) error {
 	if err != nil {
 		return err
 	}
+	if slices.Contains(warnings, backupWarningDeleteSent) {
+		return status.Errorf(codes.FailedPrecondition, "a delete of backup %s may have reached PBM and did not finish, so PMM does not know whether "+
+			"all of its files are still there; delete it again, or choose another backup", backup.Name)
+	}
 	err = refuseRestoreType(backup.Name, backup.BackupType, slices.Contains(warnings, backupWarningSelective))
 	if err != nil {
 		return err

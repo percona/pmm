@@ -535,7 +535,10 @@ The steps:
   through members that are still the cluster's and fails with `backup_record_changed` when none is
   left, which does not say whether the backup is gone: after an abandon, the next scan shows
   whether PBM still lists it.
-- `OnSucceeded` marks the record deleted; `OnTerminal` frees it.
+- `OnSucceeded` marks the record deleted; `OnTerminal` frees it. These and `OnFailed` give the record the
+  warning `delete_sent` when a send may have reached PBM, that is unless PMM Extensions reported that the
+  host step deleted nothing. The list of backups does not say whether files of such a backup are gone, or
+  whether the storage refused to delete any, so PMM does not restore it, and nothing takes the warning off. A backup of which nothing was sent stays as good as it was.
 
 ### `restore.check`: what a restore would change
 
@@ -806,7 +809,7 @@ and the new restore: resume it, or abandon it, first. `pbm.install`, `pbm.uninst
 | any step before the send | `not_ready_in_time` |
 | `restore_ready` | `restore_not_ready`, `databases_changed` |
 | `restore_guard_on`, `restore_guard_off` | those of `allow_writes` |
-| `restore_start` | `databases_changed`, `cluster_databases_cut`, `inventory_unreadable`, `inventory_timed_out`, `restore_waiting`, `pbm_busy`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
+| `restore_start` | `backup_doubtful`, `databases_changed`, `cluster_databases_cut`, `inventory_unreadable`, `inventory_timed_out`, `restore_waiting`, `pbm_busy`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
 | `restore_observe` | `restore_failed`, `restore_lost`, `restore_record_gone`, `restore_waiting`, `pbm_busy` |
 | `restore_users` | `users_not_restored` |
 | `restore_verify` | `restore_check_failed` |
@@ -891,8 +894,8 @@ or when it brought no read although a member has answered since. While no member
   backup can have is left out until a read gives a usable one.
 - A deleted record that a complete read made over 2 min after the delete still lists is shown again.
 - A backup PMM does not know is recorded only once its name is at most 5 min ahead of PMM's clock.
-- Found records are dropped once missing for 30 days, and beyond the newest 2000 of a cluster; one a
-  delete holds stays and does not count.
+- Found records are dropped once missing for 30 days, and beyond the newest 2000 of a cluster; one that
+  a delete holds or that has `delete_sent` stays and does not count, as it would come back without the warning.
 
 | `status` | Meaning |
 |----------|---------|
@@ -922,6 +925,7 @@ The warnings PMM gives a record itself; the lists of `om_backup` cannot set them
 | `selective` | the backup holds some namespaces only |
 | `incompatible` | the backup is complete, but PBM says it does not fit the cluster as it is now |
 | `namespaces_missing` | the backup lacks a namespace that existed when it ended |
+| `delete_sent` | a delete of the backup may have reached PBM and did not succeed, so PMM does not know whether all of its files are there |
 | `cluster_partly_restored` | the backup was taken outside PMM while the cluster was only partly restored |
 
 A scan that overlaps a backup or a delete reports it as running until the next scan. `read_at` is when

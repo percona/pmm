@@ -203,6 +203,12 @@ describe('restoreRefusal', () => {
     ],
     ['it is physical', { type: 'physical' }, gate(), /full logical backups/],
     ['it is selective', { warnings: ['selective'] }, gate(), /full logical/],
+    [
+      'a delete of it was sent',
+      { warnings: ['delete_sent'] },
+      gate(),
+      /delete of this backup did not finish/,
+    ],
     ['a backup runs', {}, busy('backup.run'), /is backing up this cluster/],
     ['a restore runs', {}, busy('restore.run'), /is restoring this cluster/],
     ['a delete failed', {}, busy('backup.delete', 'failed'), /did not finish/],
@@ -449,6 +455,7 @@ describe('backupWarnings', () => {
       'PMM could not check whether collections or indexes were changed while this backup ran',
     ],
     ['namespaces_truncated', /namespace list is incomplete/],
+    ['delete_sent', /does not know whether all of its files/],
     ['new_code', /new_code/],
   ])('puts %s in words', (code, text) => {
     expect(backupWarnings(aBackup({ warnings: [code] }))).toEqual([
@@ -456,7 +463,7 @@ describe('backupWarnings', () => {
     ]);
   });
 
-  it.each(['stalled', 'namespaces_missing'])(
+  it.each(['stalled', 'namespaces_missing', 'delete_sent'])(
     'shows %s as a warning, not as information',
     (code) => {
       expect(backupWarnings(aBackup({ warnings: [code] }))[0].severity).toBe(

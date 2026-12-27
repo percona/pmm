@@ -784,6 +784,19 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		}
 	})
 
+	t.Run("a backup that is in doubt right before the send ends it", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreStartStep, phaseSend)
+		_, err := r.svc.db.Exec("UPDATE om_backups SET warnings = '[\"delete_sent\"]'")
+		require.NoError(t, err)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "backup_doubtful", failed.GetFailureReason())
+		assert.Equal(t, "PMM no longer knows whether all files of the backup are there; the list of backups says why. Nothing was restored. "+
+			"Abandon this restore and choose another backup", failed.GetErrorDetail())
+		assert.Zero(t, r.sim.count(pbmHostStepRestoreStart))
+		assert.Equal(t, models.OmRestorePlanned, r.restore(t).State)
+	})
+
 	t.Run("a list of the databases that is hours old starts nothing", func(t *testing.T) {
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreStartStep, phaseDatabases)

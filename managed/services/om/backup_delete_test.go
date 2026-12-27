@@ -833,6 +833,31 @@ func TestBackupDeleteHooks(t *testing.T) {
 		assert.Empty(t, listed)
 	})
 
+	sent := &backupSendRef{SentAt: time.Now(), Sends: 1}
+	for name, tc := range map[string]struct {
+		ended    models.OmStepStatus
+		ref      pbmStepRef
+		warnings string
+	}{
+		"that ran":                       {models.OmStepSucceeded, pbmStepRef{Sent: sent}, `["delete_sent"]`},
+		"whose step ran into its limit":  {models.OmStepFailed, pbmStepRef{Sent: sent}, `["delete_sent"]`},
+		"whose earlier send was lost":    {models.OmStepFailed, pbmStepRef{SendLost: true, Reason: "target_unavailable"}, `["delete_sent"]`},
+		"that PBM refused":               {models.OmStepFailed, pbmStepRef{Sent: sent, SubmissionID: "sub-1", Reason: "pitr_base"}, `[]`},
+		"whose member left after a send": {models.OmStepFailed, pbmStepRef{Sent: sent, Reason: "no_agent_connected"}, `["delete_sent"]`},
+		"that was not sent":              {models.OmStepFailed, pbmStepRef{Reason: "backup_kept"}, `[]`},
+		"that found the backup gone":     {models.OmStepSucceeded, pbmStepRef{}, `[]`},
+	} {
+		for end, hook := range map[string]func(*reform.TX, *models.OmOperation) error{"failed": kind.OnFailed, "given up": kind.OnTerminal, "done": kind.OnSucceeded} {
+			t.Run("marks what a delete "+name+" may have left, "+end, func(t *testing.T) {
+				run, backup := newBackupDelete(t)
+				run.attempt(t, backupDeleteStep, tc.ended, tc.ref)
+				require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return hook(tx, run.op) }))
+				require.NoError(t, run.db.Reload(backup))
+				assert.JSONEq(t, tc.warnings, string(backup.Warnings))
+			})
+		}
+	}
+
 	t.Run("any other end frees the record", func(t *testing.T) {
 		run, backup := newBackupDelete(t)
 		require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return kind.OnTerminal(tx, run.op) }))

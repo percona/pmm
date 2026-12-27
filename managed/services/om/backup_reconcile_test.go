@@ -260,6 +260,31 @@ func TestReconcileBackups(t *testing.T) {
 		})
 	}
 
+	marked := func(backup *models.OmBackup) { backup.Warnings = []byte(`["delete_sent"]`) }
+	t.Run("keeps the mark of a delete that may have reached PBM", func(t *testing.T) {
+		scan := newBackupScan(t)
+		old(t, scan, marked)
+		for i, snapshots := range [][]any{{snapshot(testBackupName, "done")}, {}, {inError("failed")}, {snapshot(testBackupName, "done")}} {
+			scan.read(t, now.Add(time.Duration(i)*time.Hour), snapshots, nil)
+			assert.Contains(t, string(scan.backup(t, testBackupName).Warnings), `"delete_sent"`)
+		}
+		backup := scan.backup(t, testBackupName)
+		assert.Equal(t, models.OmBackupDone, backup.Status)
+		assert.JSONEq(t, `["delete_sent"]`, string(backup.Warnings))
+	})
+
+	t.Run("keeps the mark of a deleted backup that PBM lists again", func(t *testing.T) {
+		scan := newBackupScan(t)
+		old(t, scan, func(backup *models.OmBackup) {
+			marked(backup)
+			backup.Status, backup.DeletedAt = models.OmBackupDeleted, new(now.Add(-time.Hour))
+		})
+		scan.read(t, now, []any{snapshot(testBackupName, "done")}, nil)
+		backup := scan.backup(t, testBackupName)
+		assert.Equal(t, models.OmBackupDone, backup.Status)
+		assert.JSONEq(t, `["delete_sent"]`, string(backup.Warnings))
+	})
+
 	t.Run("keeps the mark of a backup that lacks a namespace after its operation is abandoned", func(t *testing.T) {
 		scan := newBackupScan(t)
 		op := insertPbmOp(t, scan.db, scan.pbmCluster, backupRunKind, models.OmOperationAbandoned)
@@ -435,12 +460,18 @@ func TestReconcileBackups(t *testing.T) {
 			return name
 		}
 		longAgo := new(now.Add(-31 * 24 * time.Hour))
+		deleteSent := []byte(`["delete_sent"]`)
 		insert(1, func(backup *models.OmBackup) { backup.MissingSince = longAgo })
 		kept := []string{
 			insert(3, func(backup *models.OmBackup) {
 				backup.MissingSince, backup.Origin, backup.OperationID = longAgo, models.OmBackupOnDemand, &op.ID
 			}),
 			insert(2, func(backup *models.OmBackup) { backup.MissingSince, backup.DeleteOperationID = longAgo, &op.ID }),
+			insert(7, func(backup *models.OmBackup) {
+				backup.Status, backup.Warnings = models.OmBackupDone, deleteSent
+				backup.StartedAt = new(time.Date(2023, 1, 1, 0, 0, 0, 0, time.UTC))
+			}),
+			insert(6, func(backup *models.OmBackup) { backup.MissingSince, backup.Warnings = longAgo, deleteSent }),
 		}
 		insert(4, func(backup *models.OmBackup) { backup.MissingSince = new(now.Add(-time.Hour)) })
 		insert(5, func(backup *models.OmBackup) { backup.Status = models.OmBackupDone })
@@ -453,10 +484,11 @@ func TestReconcileBackups(t *testing.T) {
 		scan.read(t, now, []any{}, map[string]any{factPbmClusterBackupsTruncated: true})
 		listed, total, err := models.ListOmBackups(scan.db.Querier, scan.clusterID, 0, 0)
 		require.NoError(t, err)
-		require.Equal(t, 2003, total, "one a delete holds takes no other's place")
-		assert.Equal(t, held, listed[0].Name)
-		assert.Equal(t, kept[0], listed[2001].Name)
-		assert.Equal(t, kept[1], listed[2002].Name)
+		require.Equal(t, 2005, total, "one a delete holds or may have damaged takes no other's place")
+		assert.Equal(t, []string{kept[2], held}, []string{listed[0].Name, listed[1].Name})
+		for i, name := range []string{kept[3], kept[0], kept[1]} {
+			assert.Equal(t, name, listed[2002+i].Name)
+		}
 	})
 
 	t.Run("leaves the backup an open operation watches to it, but for when it was seen", func(t *testing.T) {

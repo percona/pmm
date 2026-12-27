@@ -90,6 +90,7 @@ const (
 const (
 	restoreReasonNotReady         = "restore_not_ready"
 	restoreReasonDatabasesChanged = "databases_changed"
+	restoreReasonBackupDoubtful   = "backup_doubtful"
 	restoreReasonWaiting          = "restore_waiting"
 	restoreReasonAgentNotReady    = "agent_not_ready"
 	restoreReasonRefused          = "restore_refused"
@@ -918,6 +919,15 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 		r.enter(phaseRead)
 		return StepResultTimedOut, nil
 	}
+	if r.p.Submits == 0 {
+		doubtful, err := r.backupDoubtful()
+		if err != nil {
+			return "", err
+		}
+		if doubtful {
+			return r.fail(restoreReasonBackupDoubtful)
+		}
+	}
 	if r.row.State == models.OmRestorePlanned {
 		r.row.State, r.p.SentAt = models.OmRestoreSending, new(time.Now().UTC())
 		r.p.From, r.p.Until = nil, nil
@@ -966,6 +976,16 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 		return kind, nil
 	}
 	return r.notSent(r.ref.Reason)
+}
+
+// backupDoubtful reports whether PMM does not know that all files of the backup are there.
+func (r *restoreRun) backupDoubtful() (bool, error) {
+	backup, err := models.FindOmBackupByID(r.db.Querier, r.params.Check.BackupID)
+	if err != nil {
+		return false, fmt.Errorf("%s %s: failed to read the backup's record: %w", r.op.Kind, r.op.ID, err)
+	}
+	warnings, err := backup.WarningCodes()
+	return slices.Contains(warnings, backupWarningDeleteSent), err
 }
 
 // unsubmitted takes back that a submit may have come through.
@@ -1929,6 +1949,9 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 	case restoreReasonNotReady:
 		return fmt.Sprintf("the cluster or the backup is not ready for a restore (%s), so nothing was changed; the restore's check says more. %s",
 			strings.Join(ref.Names, ", "), restoreAgainAdvice(ref.Names...))
+	case restoreReasonBackupDoubtful:
+		return "PMM no longer knows whether all files of the backup are there; the list of backups says why. Nothing was restored. Abandon this " +
+			"restore and choose another backup"
 	case restoreReasonDatabasesChanged:
 		return "the cluster has a database that was not there when the restore was checked, so the restore was not started; " +
 			"nothing was restored. Restore again: the new check shows it"

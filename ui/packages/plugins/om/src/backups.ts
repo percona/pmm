@@ -175,6 +175,10 @@ const BACKUP_WARNING: Partial<Record<string, Omit<BackupWarning, 'code'>>> = {
     severity: 'warning',
     text: 'This backup was taken while the cluster was, or may have been, only partly restored. Do not rely on it',
   },
+  delete_sent: {
+    severity: 'warning',
+    text: 'A delete of this backup did not finish, and PMM does not know whether all of its files are still there, so PMM does not restore it. Delete it again',
+  },
   start_adopted: {
     severity: 'info',
     text: "PBM did not confirm this backup's start; PMM found it in PBM's list",
@@ -564,6 +568,9 @@ export function restoreRefusal(
   }
   if (backup.type !== 'logical' || backup.warnings?.includes('selective')) {
     return 'PMM restores full logical backups only.';
+  }
+  if (backup.warnings?.includes('delete_sent')) {
+    return 'A delete of this backup did not finish, so PMM does not know whether all of its files are still there. Choose another backup.';
   }
   if (
     isFailedRestore(openRestoreOf(input.operations, input.clusterId)) &&

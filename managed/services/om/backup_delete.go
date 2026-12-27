@@ -95,6 +95,7 @@ func BackupDeleteKind() OperationKind {
 		Subjects:       pbmSubjects,
 		ReopenOnResume: backupDeleteReopenOnResume,
 		OnSucceeded:    backupDeleteOnSucceeded,
+		OnFailed:       backupDeleteOnFailed,
 		OnTerminal:     backupDeleteOnTerminal,
 	}
 }
@@ -127,7 +128,8 @@ func backupDeleteReopenOnResume(q *reform.Querier, op *models.OmOperation) ([]St
 	return keys, nil
 }
 
-// backupDeleteOnSucceeded marks the record deleted, which keeps it out of the list, and drops its restore checks.
+// backupDeleteOnSucceeded marks the record deleted, which keeps it out of the list until PBM lists the backup again, and
+// drops its restore checks.
 func backupDeleteOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	err := changeDeletedBackup(tx, op, func(backup *models.OmBackup) {
 		backup.Status, backup.DeletedAt, backup.MissingSince = models.OmBackupDeleted, new(models.Now()), nil
@@ -138,12 +140,18 @@ func backupDeleteOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	return dropOrphanedRestoreChecks(tx, pbmParamsOf(op).ClusterID)
 }
 
-// backupDeleteOnTerminal frees the record of a delete that was given up.
+// backupDeleteOnFailed keeps the record held, as a resume can still delete the backup, and marks it when the delete was sent.
+func backupDeleteOnFailed(tx *reform.TX, op *models.OmOperation) error {
+	return changeDeletedBackup(tx, op, func(*models.OmBackup) {})
+}
+
+// backupDeleteOnTerminal frees the record of a delete that was given up; one that was sent leaves its mark on it.
 func backupDeleteOnTerminal(tx *reform.TX, op *models.OmOperation) error {
 	return changeDeletedBackup(tx, op, func(backup *models.OmBackup) { backup.DeleteOperationID = nil })
 }
 
-// changeDeletedBackup changes the record a delete holds, under the cluster's lock.
+// changeDeletedBackup changes the record a delete holds, under the cluster's lock, and marks it when the delete may have
+// removed files of the backup.
 func changeDeletedBackup(tx *reform.TX, op *models.OmOperation, change func(*models.OmBackup)) error {
 	params := pbmParamsOf(op)
 	if params.Delete == nil {
@@ -158,6 +166,21 @@ func changeDeletedBackup(tx *reform.TX, op *models.OmOperation, change func(*mod
 		return fmt.Errorf("%s %s: failed to read the backup's record: %w", op.Kind, op.ID, err)
 	}
 	change(backup)
+	var reached bool
+	// A failure that om_backup reported for its host step proves that no send under that key deleted anything.
+	err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = $1 AND step = $2 "+
+		"AND (result->>'send_lost' = 'true' OR (result->'sent' IS NOT NULL "+
+		"AND (status <> 'failed' OR COALESCE(result->>'reason', '') = '' OR COALESCE(result->>'submission_id', '') = ''))))",
+		op.ID, backupDeleteStep).Scan(&reached)
+	if err != nil {
+		return fmt.Errorf("%s %s: failed to read the delete step: %w", op.Kind, op.ID, err)
+	}
+	if reached {
+		err = setBackupWarning(backup, backupWarningDeleteSent, true)
+		if err != nil {
+			return err
+		}
+	}
 	return saveBackup(tx, backup)
 }
 

@@ -43,6 +43,8 @@ const (
 	backupWarningNamespacesMissing = backupReasonNamespacesMissing
 	// A backup that was taken outside PMM while a restore had left the cluster half done.
 	backupWarningPartlyRestored = "cluster_partly_restored"
+	// A backup of which PMM sent a delete that did not succeed, so that PMM does not know whether all of its files are there.
+	backupWarningDeleteSent = "delete_sent"
 )
 
 // Warning codes of a manifest: collections or indexes were changed while the backup ran, or that could not be told.
@@ -61,7 +63,7 @@ const (
 // backupRecordWarnings are the codes that the warnings of a manifest neither give nor take off.
 var backupRecordWarnings = []string{
 	backupWarningAdopted, backupWarningSelective, backupWarningIncompatible, backupWarningStalled, backupWarningNamespacesMissing,
-	backupWarningPartlyRestored,
+	backupWarningPartlyRestored, backupWarningDeleteSent,
 }
 
 // backupVersion matches the version of a PBM or MongoDB release or package.

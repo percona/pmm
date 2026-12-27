@@ -30,6 +30,7 @@ To restore a backup, you need the [Admin role](../admin/roles/index.md). Other s
 Before you restore a cluster, make sure that:
 
 - The backup is a full logical backup with the status **Done** or **Incomplete**. A restore of an incomplete backup doesn't bring back the collections that the backup lacks.
+- No delete of the backup from PMM is unfinished. After such a delete, PMM doesn't know whether all files of the backup are still there, and it doesn't restore the backup.
 - PMM installed Percona Backup for MongoDB (PBM) on the cluster, and every member that holds data runs the same PBM version, 2.18.0 or later. If a member runs an older one, uninstall PBM and install it again from PMM, then apply the backup settings. The settings and the backups are kept. If the PBM package was already updated on a host, only restart `pbm-agent` there.
 - The storage settings are applied to PBM, and no other backup operation is open on the cluster.
 - Every member is up, `pbm-agent` runs on every member that holds data, and the cluster has a primary.
