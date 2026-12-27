@@ -50,6 +50,24 @@ const currentStep = (steps: OmOperationStep[]): string => {
   return current ? (PBM_STEP_LABEL[current.step] ?? '') : '';
 };
 
+/** The applications that were connected while the restore ran; nothing when none was seen. */
+const ClientsDuringRestore = ({
+  restore,
+}: {
+  restore: OmRestore | undefined;
+}) =>
+  restore?.clients?.length ? (
+    <RestorePart
+      title="Applications were connected during the restore"
+      testId="om-restore-clients"
+    >
+      <Alert severity="warning">
+        What they wrote can be lost or stay in the cluster.
+      </Alert>
+      <ClientsTable clients={restore.clients} />
+    </RestorePart>
+  ) : null;
+
 /** A restore at work: what it does, what it did to the data and what PMM is not sure of. */
 export const RestoreRunning = ({
   clusterId,
@@ -67,7 +85,6 @@ export const RestoreRunning = ({
   const label = currentStep(steps);
   const elapsed = formatRunElapsed(operation.started_at ?? '', null, now);
   const unsure = restore && unsureText(restore, now);
-  const clients = restore?.clients ?? [];
   return (
     <Stack sx={{ gap: 1.5 }}>
       <Typography variant="body1" data-testid="om-restore-step">
@@ -89,17 +106,7 @@ export const RestoreRunning = ({
           <DbText value={unsure} />
         </Alert>
       )}
-      {clients.length > 0 && (
-        <RestorePart
-          title="Applications were connected during the restore"
-          testId="om-restore-clients"
-        >
-          <Alert severity="warning">
-            What they wrote can be lost or stay in the cluster.
-          </Alert>
-          <ClientsTable clients={clients} />
-        </RestorePart>
-      )}
+      <ClientsDuringRestore restore={restore} />
       <PbmProgress clusterId={clusterId} operation={operation} steps={steps} />
     </Stack>
   );
@@ -160,6 +167,7 @@ export const RestoreDone = ({
           : 'Check the users before applications start.'}
       </Alert>
       <RestoreFindings findings={warnings} testId="om-restore-warnings" />
+      <ClientsDuringRestore restore={restore} />
       <Typography variant="body2">
         PMM compared collections, indexes and the names of users, not documents.
       </Typography>

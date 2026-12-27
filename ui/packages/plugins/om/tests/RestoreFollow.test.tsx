@@ -173,8 +173,29 @@ describe('a finished restore', () => {
       /are those of the backup.*Applications can write now: check the users first/
     );
     expect(screen.queryByTestId('om-restore-warnings')).toBeNull();
+    expect(screen.queryByTestId('om-restore-clients')).toBeNull();
     expect(screen.getByText(/PMM compared .* not documents\.$/)).toBeVisible();
     expect(document.body.textContent).not.toMatch(/data match/i);
+  });
+
+  it('names the applications that were connected meanwhile', async () => {
+    show(
+      { status: 'succeeded' },
+      {
+        state: 'RESTORE_STATE_DONE',
+        warnings: [
+          { code: 'clients_during_restore', blocking: false, text: 'seen' },
+        ],
+        clients: [
+          { application: 'web', user: 'shop', connections: 2, active: 1 },
+        ],
+      }
+    );
+    await screen.findByTestId('om-restore-done');
+    expect(screen.getByTestId('om-restore-warnings')).toHaveTextContent('seen');
+    expect(screen.getByTestId('om-restore-clients')).toHaveTextContent(
+      /connected during the restore.*web.*shop/
+    );
   });
 
   it('waits for the read that belongs to its end', async () => {
