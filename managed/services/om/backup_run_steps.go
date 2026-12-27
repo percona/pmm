@@ -487,6 +487,10 @@ func (e *pbmStepExecutor) submitBackupStep(
 		return "", fmt.Errorf("%s %s: failed to read the step reference: %w", e.op.Kind, e.op.ID, err)
 	}
 	*ref = next
+	if ref.SubmissionID != "" {
+		now := time.Now().UTC()
+		ref.SubmittedAt, ref.AnswerDue = &now, new(now.Add(answerWithin(req)))
+	}
 	return kind, nil
 }
 

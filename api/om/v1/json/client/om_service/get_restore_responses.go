@@ -505,6 +505,13 @@ type GetRestoreOKBody struct {
 	// Format: date-time
 	SentAt *strfmt.DateTime `json:"sent_at,omitempty"`
 
+	// The host whose answer to the running step is overdue, empty when none.
+	UnansweredHost string `json:"unanswered_host,omitempty"`
+
+	// Since when PMM waits for that answer.
+	// Format: date-time
+	UnansweredSince *strfmt.DateTime `json:"unanswered_since,omitempty"`
+
 	// comparison
 	Comparison *GetRestoreOKBodyComparison `json:"comparison,omitempty"`
 }
@@ -550,6 +557,10 @@ func (o *GetRestoreOKBody) Validate(formats strfmt.Registry) error {
 	}
 
 	if err := o.validateSentAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateUnansweredSince(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -839,6 +850,18 @@ func (o *GetRestoreOKBody) validateSentAt(formats strfmt.Registry) error {
 	}
 
 	if err := validate.FormatOf("getRestoreOk"+"."+"sent_at", "body", "date-time", o.SentAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *GetRestoreOKBody) validateUnansweredSince(formats strfmt.Registry) error {
+	if swag.IsZero(o.UnansweredSince) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("getRestoreOk"+"."+"unanswered_since", "body", "date-time", o.UnansweredSince.String(), formats); err != nil {
 		return err
 	}
 

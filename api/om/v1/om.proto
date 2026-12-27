@@ -1384,6 +1384,10 @@ message GetRestoreResponse {
   string write_block_stays_reason = 27;
   // When PMM began to send the restore to Percona Backup for MongoDB, unset while it surely did not.
   optional google.protobuf.Timestamp sent_at = 28;
+  // The host whose answer to the running step is overdue, empty when none.
+  string unanswered_host = 29;
+  // Since when PMM waits for that answer.
+  optional google.protobuf.Timestamp unanswered_since = 30;
 }
 
 // GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.

@@ -62,6 +62,8 @@ You can close the dialog at any time after that, and PMM goes on with the restor
 
 Right before the restore starts, PMM checks the cluster once more. If there is a database that you didn't confirm, or something that prevents the restore, the restore fails without changing the data.
 
+If a member takes longer over a step than the step can need, the dialog names it and says since when. Before PMM sends the restore to PBM, each step has 10 minutes, and the one that reads what the cluster holds has 20. After that the restore fails, nothing is restored, and PMM allows writes again as described in [Write block](#write-block). After PMM has sent the restore, it waits for the member.
+
 ## Renamed and dropped collections
 
 A collection that is renamed or dropped while a backup runs can affect a restore of that backup. PMM shows one or more of the following warnings in the report and in the confirmation:

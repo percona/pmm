@@ -9766,6 +9766,18 @@
                   "format": "date-time",
                   "x-nullable": true,
                   "x-order": 27
+                },
+                "unanswered_host": {
+                  "description": "The host whose answer to the running step is overdue, empty when none.",
+                  "type": "string",
+                  "x-order": 28
+                },
+                "unanswered_since": {
+                  "description": "Since when PMM waits for that answer.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 29
                 }
               }
             }

@@ -483,4 +483,18 @@ describe('the words of a restore', () => {
       /lost sight .* may still be running.*last looked .*2026/
     );
   });
+
+  it('names the member that does not answer', () => {
+    const since = '2026-12-24T10:00:00Z';
+    const waits = { unanswered_host: 'orders-2', unanswered_since: since };
+    const text = (over: Partial<OmRestore>) =>
+      unsureText(aRestore({ ...waits, ...over }), Date.parse(since));
+    expect(text({ state: 'RESTORE_STATE_PLANNED' })).toMatch(
+      /^PMM has had no answer from orders-2 since .*2026.*\. Nothing was restored yet\. If the step takes too long, PMM gives up without restoring anything\.$/
+    );
+    expect(text({ state: 'RESTORE_STATE_RUNNING' })).toMatch(
+      /^PMM has had no answer from orders-2 since .*2026.*\. PMM goes on when that member answers\.$/
+    );
+    expect(text({ silent: true })).toMatch(/lost sight/);
+  });
 });

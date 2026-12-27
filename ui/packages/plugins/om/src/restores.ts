@@ -511,6 +511,14 @@ export function unsureText(restore: OmRestore, now: number): string {
     const seen = exactTime(restore.updated_at);
     return `PMM has lost sight of the restore. It may still be running. PMM keeps looking${seen && `; last looked ${seen}`}.`;
   }
+  if (restore.unanswered_host) {
+    const since = exactTime(restore.unanswered_since);
+    return `PMM has had no answer from ${restore.unanswered_host}${since && ` since ${since}`}. ${
+      restore.state === 'RESTORE_STATE_PLANNED'
+        ? 'Nothing was restored yet. If the step takes too long, PMM gives up without restoring anything.'
+        : 'PMM goes on when that member answers.'
+    }`;
+  }
   return restore.state === 'RESTORE_STATE_SENDING' &&
     restore.sent_at &&
     now - Date.parse(restore.sent_at) > SENDING_LONG_MS

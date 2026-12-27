@@ -299,6 +299,7 @@ func (c *backupClient) observeHostStep(ctx context.Context, submissionID string)
 type pbmStepRef struct {
 	RunID           string      `json:"run_id,omitempty"`
 	SubmissionID    string      `json:"submission_id,omitempty"`
+	SubmittedAt     *time.Time  `json:"submitted_at,omitempty"`
 	MemberIndex     int         `json:"member_index,omitempty"`
 	Tried           int         `json:"tried,omitempty"`
 	Dispatch        int         `json:"dispatch,omitempty"`
@@ -358,6 +359,11 @@ type pbmStepRef struct {
 	// MayBlock says that a switch of the write block may have worked, and BlockStays that only a person lifts it then.
 	MayBlock   bool `json:"may_block,omitempty"`
 	BlockStays bool `json:"block_stays,omitempty"`
+	// Unanswered is the member that had not answered when a restore ran out of time to begin, and BegunAt when its step began.
+	Unanswered string     `json:"unanswered,omitempty"`
+	BegunAt    *time.Time `json:"begun_at,omitempty"`
+	// AnswerDue is when a healthy member has answered the host step in flight.
+	AnswerDue *time.Time `json:"answer_due,omitempty"`
 	// WritesBlocked says that PMM's write block was on when the step failed.
 	WritesBlocked bool `json:"writes_blocked,omitempty"`
 	// Dropped says that a failed restore had begun to drop data, and ErrorCode is PBM's error of it.
@@ -662,9 +668,13 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 	case backupManifestStep:
 		return e.runBackupManifestStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case restorePreflightStep:
-		return e.runRestorePreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
+		return e.runBeforeRestore(ctx, plan.Step, step.ID, params, ref, func(ref pbmStepRef) (StepResultKind, []byte, error) {
+			return e.runRestorePreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
+		})
 	case restoreInventoryStep:
-		return e.runRestoreInventoryStep(ctx, idempotencyKey, step.Epoch, params, ref)
+		return e.runBeforeRestore(ctx, plan.Step, step.ID, params, ref, func(ref pbmStepRef) (StepResultKind, []byte, error) {
+			return e.runRestoreInventoryStep(ctx, idempotencyKey, step.Epoch, params, ref)
+		})
 	case restoreWriteBlockStep:
 		return e.runRestoreWriteBlockStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case restoreCompareStep:

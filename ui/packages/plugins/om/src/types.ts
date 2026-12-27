@@ -1407,6 +1407,10 @@ export interface OmRestore {
   silent: boolean;
   /** The host of the member it waits for. */
   waits_for: string;
+  /** The host whose answer to the running step is overdue. */
+  unanswered_host?: string;
+  /** Since when PMM waits for that answer. */
+  unanswered_since?: string | null;
   /** The namespace its error names. */
   error_namespace: string;
   /** How the cluster differs from the backup afterwards; unset until compared. */

@@ -10909,6 +10909,8 @@ func (m *GetRestoreResponse) validate(all bool) error {
 
 	// no validation rules for WriteBlockStaysReason
 
+	// no validation rules for UnansweredHost
+
 	if m.PbmName != nil {
 		// no validation rules for PbmName
 	}
@@ -11034,6 +11036,37 @@ func (m *GetRestoreResponse) validate(all bool) error {
 			if err := v.Validate(); err != nil {
 				return GetRestoreResponseValidationError{
 					field:  "SentAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.UnansweredSince != nil {
+		if all {
+			switch v := interface{}(m.GetUnansweredSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "UnansweredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "UnansweredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetUnansweredSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  "UnansweredSince",
 					reason: "embedded message failed validation",
 					cause:  err,
 				}

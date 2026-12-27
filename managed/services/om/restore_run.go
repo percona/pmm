@@ -437,6 +437,11 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 		SentAt:       optTimestamp(progress.SentAt),
 		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),
 	}
+	host, waitedSince, err := restoreWaitsFor(q, op)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	resp.UnansweredHost, resp.UnansweredSince = host, optTimestamp(waitedSince)
 	block, err := findWriteBlock(q, restore.ClusterID)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -518,6 +523,8 @@ type restoreProgress struct {
 	Send    int        `json:"send,omitempty"`
 	SentAt  *time.Time `json:"sent_at,omitempty"`
 	Submits int        `json:"submits,omitempty"`
+	// AttemptAt is when the attempt of the step began.
+	AttemptAt *time.Time `json:"attempt_at,omitempty"`
 	// Resumed says that a person resumed the restore, after which PMM only looks for what was sent.
 	Resumed bool `json:"resumed,omitempty"`
 	// SentSettled are the settled commands of the current send, as a repeat under its key must say the same.
