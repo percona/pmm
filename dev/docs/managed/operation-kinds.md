@@ -553,8 +553,10 @@ The steps:
   delete again on Resume. Any other end passes to the next step. When the check found the backup
   gone after an earlier attempt's send, the step passes without a send.
 - **`backup_delete_verify`** reads `pbm status` until PBM no longer lists the backup and runs no
-  delete, as one delete by hand removes several backups. After 10 min it fails with
-  `delete_not_done`, or, when only the wait for a delete is over, with `delete_still_running`; a
+  delete, as one delete by hand removes several backups. It fails with `delete_not_done` once three
+  reads in a row over at least 5 min show the backup and no operation, as when the storage refused the
+  delete, so the cluster is free again before a due backup has to start. After 10 min it fails with
+  `delete_not_done` in any case, or, when only the wait for a delete is over, with `delete_still_running`; a
   resume checks the backup and sends the delete again only if PBM still lists it. It does not
   wait for its own delete once that stalled, and notes that as `stalled_delete`. It notes `delete_over`
   once PBM names no operation. The list of a stalled `resync` proves nothing, so the step fails with

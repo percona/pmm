@@ -907,6 +907,34 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 		assert.Equal(t, "PBM on the cluster has no storage configured", run.failure(t, backupDeleteVerifyStep, ref))
 	})
 
+	t.Run("fails once PBM has listed the backup without running anything for five minutes", func(t *testing.T) {
+		run, _ := newBackupDelete(t)
+		run.attempt(t, backupDeleteStep, models.OmStepSucceeded, pbmStepRef{Sent: &backupSendRef{SentAt: time.Now(), Sends: 1}})
+		key := run.begin(t, backupDeleteVerifyStep)
+		reads := func(i int, result *pbmHostStepResult) (StepResultKind, pbmStepRef) {
+			run.readNow(t, key)
+			return run.reads(t, backupDeleteVerifyStep, key, fmt.Sprintf("%s/%d", key, i), extensionsPbmHostStepParams{}, result)
+		}
+		earlier := func() {
+			run.change(t, key, func(ref *pbmStepRef) { ref.StalledAt = new(ref.StalledAt.Add(-backupStalledFor)) })
+		}
+		reads(0, listing(testBackupName))
+		reads(1, stalled("delete", testBackupName))
+		earlier()
+		kind, ref := reads(2, deleting(testBackupName))
+		require.Equal(t, StepResultTimedOut, kind)
+		require.Zero(t, ref.StalledReads, "a delete that runs counts anew")
+
+		reads(3, listing(testBackupName))
+		reads(4, listing(testBackupName))
+		kind, _ = reads(5, listing(testBackupName))
+		require.Equal(t, StepResultTimedOut, kind, "three reads within moments prove nothing")
+		earlier()
+		kind, ref = reads(6, stalled("delete", testBackupName))
+		require.Equal(t, StepResultFailed, kind)
+		assert.Equal(t, "delete_not_done", ref.Reason)
+	})
+
 	t.Run("fails after ten minutes, and a resume deletes again", func(t *testing.T) {
 		t.Parallel()
 		run, _ := newBackupDelete(t)

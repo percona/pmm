@@ -50,7 +50,7 @@ const backupMaxFailedReads = 5
 // backupWatchPatience is how long the reads of a running backup must have failed before the watch of it does.
 const backupWatchPatience = 10 * time.Minute
 
-// A backup counts as stalled once this many status reads in a row, over this long, showed it so.
+// A backup counts as stalled, and a delete as over, once this many status reads in a row, over this long, showed it so.
 const (
 	backupStalledReads = 3
 	backupStalledFor   = 5 * time.Minute
@@ -588,8 +588,8 @@ func backupIsStalled(found *pbmHostStepResult, name string) bool {
 	})
 }
 
-// countStall counts the status reads in a row that show a backup stalled, and reports whether they have for long enough
-// that its agent is not merely slow.
+// countStall counts the status reads in a row that show no sign of an agent at work, and reports whether they have for long
+// enough that it is not merely slow.
 func countStall(ref *pbmStepRef, stalled bool) bool {
 	if !stalled {
 		ref.StalledAt, ref.StalledReads = nil, 0

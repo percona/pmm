@@ -664,6 +664,7 @@ func (e *pbmStepExecutor) runBackupDeleteVerifyStep(
 	if found.Configured && found.Running == nil && !ref.StalledDelete && age >= backupDeleteBegins {
 		ref.DeleteOver = true
 	}
+	over := countStall(&ref, listed && backupPbmBusy(found) == "")
 	switch {
 	case !found.Configured:
 		ref.Reason, kind = pbmReasonNotConfigured, StepResultFailed
@@ -671,7 +672,7 @@ func (e *pbmStepExecutor) runBackupDeleteVerifyStep(
 		ref.Reason, kind = pbmReasonResyncStalled, StepResultFailed
 	case backupListChanging(found):
 		kind = StepResultTimedOut
-	case listed && age >= backupDeleteWait:
+	case listed && (over || age >= backupDeleteWait):
 		ref.Reason, kind = backupReasonNotDeleted, StepResultFailed
 	case listed:
 		kind = StepResultTimedOut
