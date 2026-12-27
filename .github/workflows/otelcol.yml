@@ -1,0 +1,70 @@
+---
+name: OpenTelemetry Collector
+
+on:
+  push:
+    branches:
+      - main
+    paths: &paths
+      - ".github/workflows/otelcol.yml"
+      - "build/ansible/roles/clickhouse/files/users.d/**"
+      - "build/otelcol/**"
+      - "managed/services/otel/**"
+      - "qan-api2/Makefile"
+      - "qan-api2/migrations/**"
+      - "utils/logpatterns/**"
+
+  pull_request:
+    paths: *paths
+
+  schedule:
+    - cron: '0 6 * * 1' # weekly, to find vulnerabilities published after a merge
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and scan
+    runs-on: ubuntu-latest
+
+    env:
+      GOVULNCHECK_VERSION: v1.11.0
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The root go.mod has the Go version of the build image, so the scans see the standard library that ships.
+      - name: Setup Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: build/otelcol/go.sum
+
+      - name: Build the collector
+        run: build/otelcol/build.sh
+
+      - name: Check that the committed module is what the manifest generates
+        run: |
+          git add -N build/otelcol
+          git diff --exit-code build/otelcol
+
+      - name: Check the components
+        run: build/otelcol/check-components.sh _build/otelcol
+
+      - name: Run govulncheck
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          govulncheck -C build/otelcol ./...
+          govulncheck -mode=binary _build/otelcol
+
+      - name: Run Trivy
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/trivy.tar.gz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check
+          tar -C "${RUNNER_TEMP}" -xzf "${RUNNER_TEMP}/trivy.tar.gz" trivy
+          "${RUNNER_TEMP}/trivy" rootfs --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 _build/otelcol
