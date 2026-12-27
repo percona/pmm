@@ -91,8 +91,8 @@ All CI runs are GitHub Actions workflows under [.github/workflows/](../.github/w
 - `qa-lint.yml` — lint gate over `testing/` and the `qa-*` workflows (see [Linting](#linting) below).
 - `qa-nightly-test-suite.yml` — every GitHub Actions suite in one dispatch, for a release candidate or for the dev build (see [External orchestration](#external-orchestration) below).
 - `qa-pmm-version-getter.yml` — reusable version-discovery helper.
-- `qa-build-package-test-images.yml` — builds the `package_tests` client images and publishes them to GHCR (by hand from any branch; its schedule and push trigger still run in percona/pmm-qa).
-- `qa-build-prebaked-images.yml` — builds the pmm-framework database images and publishes them to GHCR from `main` (by hand; its schedule and push trigger still run in percona/pmm-qa); PRs only build and check. A Dockerfile change reaches CI only after it merges. See [ARCHITECTURE.md](qa-integration/pmm_qa/pmm-framework/ARCHITECTURE.md).
+- `qa-build-package-test-images.yml` — builds the `package_tests` client images and publishes them to GHCR (daily, on a push to `main` touching `testing/package/docker/**`, or by hand from any branch).
+- `qa-build-prebaked-images.yml` — builds the pmm-framework database images and publishes them to GHCR from `main` (nightly, on a push touching `images/**`, or by hand); PRs only build and check. A Dockerfile change reaches CI only after it merges. See [ARCHITECTURE.md](qa-integration/pmm_qa/pmm-framework/ARCHITECTURE.md).
 - `qa-pdpgsql.yml`, `qa-proxysql.yml`, `qa-psmdb-pbm-full.yml` — database-specific integration workflows (e.g. PDPGSQL, PROXYSQL, PSMDB PBM).
 
 To find the entry workflow for a suite, search `qa-runner-<suite>*.yml` in [.github/workflows/](../.github/workflows/).
