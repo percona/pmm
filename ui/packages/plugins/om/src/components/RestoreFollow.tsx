@@ -16,6 +16,7 @@
  */
 
 import { Alert, Button, Stack, Typography } from '@mui/material';
+import { AlertButton } from './AlertButton';
 import { DbText } from './DbText';
 import { OmError } from './OmError';
 import { PbmFailureCause } from './PbmNotices';
@@ -297,11 +298,12 @@ const LiftFollow = ({
 }) => {
   const read = useOmOperation(operationId, { pollAwaiting: true });
   const operation = read.data?.operation;
-  const allowWrites = onAllowWrites && (
-    <Button color="inherit" size="small" onClick={onAllowWrites}>
-      Allow writes
-    </Button>
-  );
+  const allowWrites = (severity: 'info' | 'warning') =>
+    onAllowWrites && (
+      <AlertButton severity={severity} onClick={onAllowWrites}>
+        Allow writes
+      </AlertButton>
+    );
   if (read.isError) {
     return (
       <OmError
@@ -322,7 +324,7 @@ const LiftFollow = ({
   }
   if (operation?.status === 'awaiting_confirmation') {
     return (
-      <Alert severity="info" action={allowWrites}>
+      <Alert severity="info" action={allowWrites('info')}>
         Allowing writes again awaits confirmation.
       </Alert>
     );
@@ -339,14 +341,14 @@ const LiftFollow = ({
   }
   if (operation?.status === 'cancelled') {
     return (
-      <Alert severity="warning" action={allowWrites}>
+      <Alert severity="warning" action={allowWrites('warning')}>
         Allowing writes again was cancelled.
       </Alert>
     );
   }
   if (operation?.status === 'abandoned' || operation?.status === 'failed') {
     return (
-      <Alert severity="warning" action={allowWrites}>
+      <Alert severity="warning" action={allowWrites('warning')}>
         PMM could not allow writes again. Applications may still be unable to
         write.
         <PbmFailureCause operation={operation} />
@@ -399,9 +401,9 @@ export const RestoreAbandoned = ({
           severity="warning"
           action={
             onAllowWrites && (
-              <Button color="inherit" size="small" onClick={onAllowWrites}>
+              <AlertButton severity="warning" onClick={onAllowWrites}>
                 Allow writes
-              </Button>
+              </AlertButton>
             )
           }
         >

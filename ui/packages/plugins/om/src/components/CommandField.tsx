@@ -30,6 +30,9 @@ export const CommandField = ({ command }: { command: string }) => {
       multiline
       fullWidth
       size="small"
+      sx={{
+        '& .MuiInputBase-root, & .MuiInputAdornment-root': { color: 'inherit' },
+      }}
       slotProps={{
         htmlInput: {
           readOnly: true,
@@ -39,6 +42,7 @@ export const CommandField = ({ command }: { command: string }) => {
           endAdornment: (
             <InputAdornment position="end">
               <IconButton
+                color="inherit"
                 edge="end"
                 size="small"
                 aria-label={label}

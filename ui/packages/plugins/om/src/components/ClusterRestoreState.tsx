@@ -25,6 +25,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useAuth } from '@pmm-extensions/api';
+import { AlertButton } from './AlertButton';
 import { CommandField } from './CommandField';
 import { OmError } from './OmError';
 import { ALLOW_WRITES, isFailedRestore, openRestoreOf } from '../backups';
@@ -194,9 +195,9 @@ export const ClusterRestoreNotices = ({
           action={
             canMutate &&
             open?.kind !== ALLOW_WRITES && (
-              <Button color="inherit" size="small" onClick={onAllowWrites}>
+              <AlertButton severity="warning" onClick={onAllowWrites}>
                 Allow writes
-              </Button>
+              </AlertButton>
             )
           }
         >
