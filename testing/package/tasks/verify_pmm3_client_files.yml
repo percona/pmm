@@ -33,3 +33,8 @@
     ## Bug PMM-9407 still open
     ##ls -la {{ path_base }}/collectors/custom-queries/postgresql/medium-resolution | grep -q "queries.yaml"
     ls -la {{ path_base }}/collectors/custom-queries/postgresql/low-resolution | grep -q "example-queries-postgres.yml"
+
+- name: Verify that the OpenTelemetry Collector runs
+  command: "{{ path_base }}/tools/otelcol --version"
+  changed_when: false
+  when: pmm_version is version('3.13.1', '>=')
