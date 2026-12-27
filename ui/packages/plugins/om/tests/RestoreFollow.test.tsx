@@ -692,6 +692,13 @@ describe('an abandon', () => {
     expect(screen.queryByText(/write/)).toBeNull();
   });
 
+  it('still says why an abandoned restore failed', async () => {
+    show({ status: 'abandoned', error_detail: 'PBM refused to start it' });
+    expect(await screen.findByTestId('om-pbm-failure-cause')).toHaveTextContent(
+      'Cause: PBM refused to start it'
+    );
+  });
+
   it('shows the lift of somebody else, and sees when writes are allowed', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     show({ status: 'abandoned' }, { write_block: 'WRITE_BLOCK_STATE_ON' });

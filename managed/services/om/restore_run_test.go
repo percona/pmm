@@ -2561,6 +2561,21 @@ func TestRunRestore(t *testing.T) {
 	})
 }
 
+func TestAbandonedRestoreKeepsItsCause(t *testing.T) {
+	r := newRestoreRun(t)
+	r.sim.answer[pbmHostStepRestoreStart] = simFails(restoreReasonRefused)
+	failed := r.drive(t, models.OmOperationFailed)
+	require.Equal(t, "restore_refused", failed.GetFailureReason())
+	_, err := r.svc.AbandonOperation(t.Context(), &omv1.AbandonOperationRequest{
+		OperationId: r.op.ID, Version: failed.Version, ConfirmPhrase: r.phrase(t),
+	})
+	require.NoError(t, err)
+	abandoned := r.operation(t)
+	assert.Equal(t, "abandoned", abandoned.Status)
+	assert.Equal(t, "restore_refused", abandoned.GetFailureReason())
+	assert.Equal(t, failed.GetErrorDetail(), abandoned.GetErrorDetail())
+}
+
 func TestAbandonRestoreWriteBlock(t *testing.T) {
 	refused := func(r *restoreRunTest) { r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy) }
 	endsWith := func(records ...restoreRecord) func(*restoreRunTest) {

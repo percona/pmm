@@ -381,7 +381,9 @@ type pbmFailureCause struct {
 // pbmFailureOf returns why a backup-agent operation failed, one of a kind that then ends by itself included: its failed step's
 // reason and text, or its error code when pmm-managed has no text for the reason; empty for any other operation.
 func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pbmFailureCause {
-	failed := op.Status == models.OmOperationFailed || (slices.Contains(pbmEndedKinds, op.Kind) && op.Status == models.OmOperationAbandoned)
+	// A restore that was abandoned stays readable, and with it why it failed.
+	ended := op.Status == models.OmOperationAbandoned && (slices.Contains(pbmEndedKinds, op.Kind) || op.Kind == restoreRunKind)
+	failed := op.Status == models.OmOperationFailed || ended
 	if !slices.Contains(pbmKinds, op.Kind) || !failed || op.ErrorCode == nil {
 		return pbmFailureCause{}
 	}

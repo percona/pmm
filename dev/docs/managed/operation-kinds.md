@@ -774,7 +774,7 @@ watches one that may still run, and repeats only what comes after one that is do
 while the start was on its way. One that is
 `failed` or `lost` cannot be resumed, and neither can one that surely never started (`planned`, `not_started`): PMM lifts its block
 by itself, so applications may have written since, and only a new check and a new confirmation show what a restore would drop now. A
-running restore goes on after a restart of pmm-managed whatever its state. It cannot be cancelled once it began. `AbandonOperation` ends it. With `allow_writes` true it
+running restore goes on after a restart of pmm-managed whatever its state. It cannot be cancelled once it began. `AbandonOperation` ends it, and the operation keeps its `failure_reason` and `error_detail`. With `allow_writes` true it
 opens a `cluster.allow_writes` that nobody has to confirm; with false the block stays until somebody allows writes. Unset, it lifts
 the block only when the cluster's data surely did not change: the restore ended without dropping any, or never started, no
 earlier one left the cluster partly restored, no abandoned one may still write, and the block was not kept before. The answer

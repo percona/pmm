@@ -412,6 +412,7 @@ export const RestoreAbandoned = ({
       ) : (
         <Alert severity="info">The restore is abandoned.</Alert>
       )}
+      <PbmFailureCause operation={operation} />
       {liftId && (
         <LiftFollow
           operationId={liftId}
