@@ -11,5 +11,5 @@ expected="$(dirname "$0")/expected-components.txt"
 
 "$1" components | awk '
     /^[a-z]+:/ { kind = $1; sub(":", "", kind); next }
-    /^    - (name|scheme): / { print kind ": " $3 }
+    /^    - (name|scheme|module): / { print kind ": " $3 }
 ' | LC_ALL=C sort | diff -u "${expected}" -

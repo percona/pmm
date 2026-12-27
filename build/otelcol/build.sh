@@ -1,8 +1,7 @@
 #!/bin/bash
 
-# Builds PMM's OpenTelemetry Collector into _build/otelcol at the repository root.
-# manifest.yaml pins the components. The builder generates go.mod, go.sum and the Go files next to it: commit them with
-# every change of the manifest.
+# Builds PMM's OpenTelemetry Collector from manifest.yaml into _build/otelcol at the repository root.
+# It regenerates go.mod, go.sum and the Go files here: commit them with every change of the manifest.
 
 set -o errexit
 set -o nounset
