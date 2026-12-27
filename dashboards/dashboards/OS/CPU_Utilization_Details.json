@@ -143,7 +143,7 @@
                     "step": 300
                 },
                 {
-                    "expr": "clamp_max(max by () ((sum  by (cpu) ( (clamp_max(rate(node_cpu_seconds_total{node_name=~\"$node_name\",mode!=\"idle\",mode!=\"iowait\"}[$interval]),1)) or (clamp_max(irate(node_cpu_seconds_total{node_name=~\"$node_name\",mode!=\"idle\",mode!=\"iowait\"}[5m]),1)) )*100) or sum by (cpu) (max_over_time(node_cpu_average{node_name=~\"$node_name\", mode=~\"user|system|steal|irq|nice\"}[$interval]) or max_over_time(node_cpu_average{node_name=~\"$node_name\", mode=~\"user|system|steal|irq|nice\"}[5m]))),100)",
+                    "expr": "clamp_max(max by () ((sum  by (cpu) ( (clamp_max(rate(node_cpu_seconds_total{node_name=~\"$node_name\",mode!=\"idle\",mode!=\"iowait\"}[$interval]),1)) or (clamp_max(irate(node_cpu_seconds_total{node_name=~\"$node_name\",mode!=\"idle\",mode!=\"iowait\"}[5m]),1)) )*100) or sum by (cpu) (avg_over_time(node_cpu_average{node_name=~\"$node_name\", mode=~\"user|system|steal|irq|nice\"}[$interval]) or avg_over_time(node_cpu_average{node_name=~\"$node_name\", mode=~\"user|system|steal|irq|nice\"}[5m]))),100)",
                     "format": "time_series",
                     "hide": false,
                     "interval": "$interval",
