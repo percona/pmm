@@ -756,7 +756,10 @@ rules, as pure functions) and `restore_monitoring.go`.
 
 The warning `clients_during_restore` and the clients that `GetRestore` returns leave out a client without a user while PMM's
 block was on for the whole restore, as such a client cannot write then and PBM's own connections can be among them. When there was
-no block, or the row or the block itself was gone before PMM lifted it, every client counts.
+no block, or the row or the block itself was gone before PMM lifted it, every client counts. PMM Extensions leaves out PBM and
+the monitoring that logs in as `pmm`. An imported cluster can have another monitoring user, so pmm-managed also leaves out, here
+and in the check, a client that has both the name and the user of a monitoring agent of the cluster's services. An application
+that logs in as that user under another name counts.
 
 **Commands that wait.** PBM keeps the commands it was sent, and an agent takes one that is at most a minute older than its own
 process. A resync, which ends every `pbm.configure`, deletes the records of restores and leaves their commands. So

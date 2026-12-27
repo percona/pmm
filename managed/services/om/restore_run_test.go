@@ -2202,6 +2202,23 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 }
 
+func TestMonitoringClient(t *testing.T) {
+	for agentType, want := range map[models.AgentType]string{
+		models.MongoDBExporterType:         "mongodb_exporter",
+		models.QANMongoDBProfilerAgentType: "QAN-mongodb-profiler-a1",
+		models.QANMongoDBMongologAgentType: "QAN-mongodb-mongolog-a1",
+		models.RTAMongoDBAgentType:         "rta-mongodb-a1",
+	} {
+		agent := &models.Agent{AgentID: "a1", AgentType: agentType, Username: new(models.AgentUsername("watcher"))}
+		application, user := monitoringClient(agent)
+		assert.Equal(t, want, application)
+		assert.Equal(t, "admin.watcher", user)
+		agent.MongoDBOptions.AuthenticationDatabase = "$external"
+		_, user = monitoringClient(agent)
+		assert.Equal(t, "$external.watcher", user)
+	}
+}
+
 func TestRestoreRunClients(t *testing.T) {
 	nameless, named := inventoryClient{Application: "pbm-agent", Connections: 2}, inventoryClient{Application: "orders", User: "shop.app", Connections: 1}
 	liftedDuring := func(t *testing.T, r *restoreRunTest) {
@@ -2255,6 +2272,33 @@ func TestRestoreRunClients(t *testing.T) {
 			assert.Equal(t, len(tc.want) > 0, slices.Contains(warningCodes(r.progress(t).Warnings), "clients_during_restore"))
 		})
 	}
+
+	t.Run("PMM's own monitoring does not count, but an application with its user or its name does", func(t *testing.T) {
+		r := newRestoreRun(t)
+		profiler := r.monitor(t, "pmm_monitor")
+		r.sim.state.Clients = []inventoryClient{
+			{Application: "mongodb_exporter", User: "admin.pmm_monitor", Connections: 2},
+			{Application: "QAN-mongodb-profiler-" + profiler, User: "admin.pmm_monitor", Connections: 1},
+			{Application: "reports", User: "admin.pmm_monitor", Connections: 1},
+			{Application: "mongodb_exporter", User: "shop.app", Connections: 1},
+			{Application: "QAN-mongodb-profiler-another", User: "admin.pmm_monitor", Connections: 1},
+		}
+		r.sim.inventory.Clients, r.sim.inventory.ClientConnections = r.sim.state.Clients, 6
+		r.driveTo(t, restoreStartStep, phaseRead)
+		_, reading, err := loadRestoreCheck(r.db.Querier, r.op.ID)
+		require.NoError(t, err)
+		assert.Equal(t, r.sim.state.Clients[2:], reading.Inventory.Clients)
+		assert.Equal(t, int32(3), reading.Inventory.ClientConnections)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, r.sim.state.Clients[2:], r.progress(t).Clients)
+	})
+
+	t.Run("does not warn of PMM's own monitoring alone", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.state.Clients = []inventoryClient{{Application: "mongodb_exporter", User: "admin.pmm_monitor", Connections: 2}}
+		r.drive(t, models.OmOperationSucceeded)
+		assert.NotContains(t, warningCodes(r.progress(t).Warnings), "clients_during_restore")
+	})
 
 	t.Run("every one counts once PMM no longer knows of its block", func(t *testing.T) {
 		r := newRestoreRun(t)

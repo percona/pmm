@@ -397,7 +397,11 @@ func (r *restoreRun) readState(ctx context.Context, interval time.Duration, targ
 	if primary >= 0 {
 		r.p.Primary = primary
 	}
-	r.p.keepClients(state.Clients)
+	clients, err := r.withoutMonitoring(r.params, state.Clients)
+	if err != nil {
+		return "", nil, err
+	}
+	r.p.keepClients(clients)
 	return kind, state, r.keepRecorded(state)
 }
 
@@ -794,6 +798,10 @@ func (r *restoreRun) startDatabases(ctx context.Context) (StepResultKind, error)
 		return "", err
 	}
 	reading.Inventory = found.Inventory
+	err = r.leaveOutMonitoring(r.params, reading.Inventory)
+	if err != nil {
+		return "", err
+	}
 	report, err := r.restoreReport(ctx, r.params, reading)
 	if err != nil {
 		return "", err

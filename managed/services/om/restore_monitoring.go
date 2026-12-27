@@ -83,6 +83,58 @@ func membersMonitoring(q *reform.Querier, params pbmParams) ([]*models.Agent, er
 	return found, nil
 }
 
+// monitoringClient returns how a monitoring agent names itself to MongoDB and its user, as a reading of the clients gives them.
+func monitoringClient(agent *models.Agent) (string, string) {
+	application := "mongodb_exporter"
+	switch agent.AgentType { //nolint:exhaustive
+	case models.QANMongoDBProfilerAgentType:
+		application = "QAN-mongodb-profiler-" + agent.AgentID
+	case models.QANMongoDBMongologAgentType:
+		application = "QAN-mongodb-mongolog-" + agent.AgentID
+	case models.RTAMongoDBAgentType:
+		application = "rta-mongodb-" + agent.AgentID
+	}
+	return application, cmp.Or(agent.MongoDBOptions.AuthenticationDatabase, "admin") + "." + agent.Username.Reveal()
+}
+
+// withoutMonitoring returns the clients without PMM's own monitoring, which a cluster PMM did not create can know under any user;
+// only the agent's name and user together tell it from an application.
+func (e *pbmStepExecutor) withoutMonitoring(params pbmParams, clients []inventoryClient) ([]inventoryClient, error) {
+	if len(clients) == 0 {
+		return clients, nil
+	}
+	agents, err := membersMonitoring(e.db.Querier, params)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(clients), func(client inventoryClient) bool {
+		return slices.ContainsFunc(agents, func(agent *models.Agent) bool {
+			application, user := monitoringClient(agent)
+			return client.Application == application && client.User == user
+		})
+	}), nil
+}
+
+// leaveOutMonitoring takes PMM's own monitoring out of the clients and the connections of an inventory.
+func (e *pbmStepExecutor) leaveOutMonitoring(params pbmParams, inventory *clusterInventory) error {
+	kept, err := e.withoutMonitoring(params, inventory.Clients)
+	if err != nil {
+		return err
+	}
+	inventory.ClientConnections -= connectionsOf(inventory.Clients) - connectionsOf(kept)
+	inventory.Clients = kept
+	return nil
+}
+
+// connectionsOf returns how many connections clients hold.
+func connectionsOf(clients []inventoryClient) int32 {
+	var sum int32
+	for _, client := range clients {
+		sum += client.Connections
+	}
+	return sum
+}
+
 // restoredUsers returns PMM's automation user, then the monitoring users of the members, once for each password PMM has for one,
 // and those left out because they are not users with a password in the admin database.
 func (e *pbmStepExecutor) restoredUsers(params pbmParams) ([]restoredUser, []restoredUser, error) {

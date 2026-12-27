@@ -338,6 +338,10 @@ func (e *pbmStepExecutor) runRestoreInventoryStep(
 		ref.Reason = ""
 	} else {
 		reading.Inventory = found.Inventory
+		err = e.leaveOutMonitoring(params, reading.Inventory)
+		if err != nil {
+			return "", nil, err
+		}
 	}
 	err = saveRestoreReading(e.db.Querier, e.op.ID, reading)
 	if err != nil {
