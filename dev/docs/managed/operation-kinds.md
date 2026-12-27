@@ -850,6 +850,10 @@ and marks `missing` those a complete read no longer lists. A read is complete wh
 and PBM is not reading its storage anew; one no newer than the record was last seen, or than two
 minutes after PMM learned of the backup, marks nothing.
 
+One member reads the state for the cluster every five minutes (`choosePbmReader`), and stays the reader while its reads work. The
+next member that answered the last scan takes over when a read failed, when the reader missed the last scan that others answered,
+or when it brought no read although a member has answered since. While no member answers, the reader stays.
+
 - A record a delete holds is left alone, and the backup an open `backup.run` watches only gets its
   `last_seen_at`; once that operation has failed, scans update the record.
 - A scan never moves a `done` record to `failed`: PBM shows a finished backup in error when it no
