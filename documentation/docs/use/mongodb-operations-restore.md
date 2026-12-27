@@ -17,7 +17,7 @@ A restore works on the whole cluster and replaces its current data with the back
 The restore changes the cluster as follows:
 
 - **Databases**: every database that the check lists is deleted. The ones that are also in the backup come back as they were at the restore point. The ones marked **Not in the backup** are deleted for good.
-- **Users and passwords**: they become those of the backup. Users deleted since then can log in again, changed passwords are the old ones again, and users created since then are gone.
+- **Users and passwords**: they become those of the backup. Users deleted since then can log in again, changed passwords are the old ones again, and users created since then are gone. Applications that stay connected during the restore can get `Unauthorized` errors until they log in again, so restart or reconnect them after the restore.
 - **Roles**: they become those of the backup, with the privileges that they had then.
 - **Collections of the `admin` database**: the ones that the backup doesn't have stay.
 
