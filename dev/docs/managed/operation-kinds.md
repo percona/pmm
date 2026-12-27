@@ -827,7 +827,10 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   (`on_since` unset), only a scan or a lift from 20 minutes after the last step of its restore ended removes the
   row, as the switch can reach the host late. PMM sends a switch without an answer again, so several can be on their way, and
   a block that is on does not say that all of them arrived. After one without an answer the row stays after a lift too, with
-  `on_since` unset, for those 20 minutes. A block that a switch puts on later still has no row then. Later restores keep that time, and only a switch of their own without an
+  `on_since` unset, for those 20 minutes. A block that a switch puts on later still has no row then: a
+  member that froze right before the switch and goes on after PMM gave up and the 20 minutes are over can cause that. PMM takes such a
+  block for somebody else's: it neither shows nor lifts it, `AllowWrites` refuses, and an admin lifts it with the command. In the same
+  way a late switch off, one of a lift that got no answer, can end the block of a later restore. Later restores keep that time, and only a switch of their own without an
   answer sets a later one. When every switch was answered, the row goes with the lift. A mode that was not read
   removes nothing, and raises `writes_blocked` for a block PMM saw on.
 - **`restore_incomplete`** marks a cluster that a restore left half done, or may have: when a restore that may still run or start was
