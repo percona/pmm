@@ -231,7 +231,7 @@ func (r *Runner) cancelUnconfirmed(ctx context.Context) {
 func (r *Runner) failOneExpired(ctx context.Context, op *models.OmOperation, epoch int64) error {
 	switch op.Status {
 	case models.OmOperationChecking:
-		_, err := failChecking(ctx, r.db, op, reasonOperationTimedOut, "")
+		_, err := failChecking(ctx, r.db, op, RuleResult{Reason: reasonOperationTimedOut})
 		return err
 	case models.OmOperationRunning:
 		return r.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -317,7 +317,7 @@ func (r *Runner) endUnreachable(ctx context.Context, op *models.OmOperation, kin
 	if len(gone) < len(nodes) {
 		reason, path = hostStepRefusalTargetUnavailable, slices.Min(gone)
 	}
-	_, err = failChecking(ctx, r.db, op, reason, path)
+	_, err = failChecking(ctx, r.db, op, RuleResult{Reason: reason, Path: path})
 	return err == nil, err
 }
 

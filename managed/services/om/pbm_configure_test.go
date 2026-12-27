@@ -1760,7 +1760,7 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 		_, err := db.Exec("UPDATE om_operations SET status = 'checking' WHERE id = $1", run.op.ID)
 		require.NoError(t, err)
 		run.op.Status = models.OmOperationChecking
-		_, err = failChecking(t.Context(), db, run.op, pbmReasonKeyFileTooOpen, run.memberIDs[1])
+		_, err = failChecking(t.Context(), db, run.op, RuleResult{Reason: pbmReasonKeyFileTooOpen, Path: run.memberIDs[1]})
 		require.NoError(t, err)
 		op, _, err := getOperation(db.Querier, run.op.ID)
 		require.NoError(t, err)
@@ -1770,5 +1770,40 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 		assert.Equal(t, "on "+pbmTestHosts[1]+", /etc/pbm-agent must be a directory (not a link) owned by root that only root can "+
 			"write, and the storage key file storage.env in it, if present, a regular file (not a link) owned by root with mode 0600",
 			*detail)
+	})
+
+	t.Run("a check for the release names each member with another one, and its version", func(t *testing.T) {
+		db := lockTestDB(t)
+		run := newPbmRun(t, db, restoreCheckKind)
+		_, err := db.Exec("UPDATE om_operations SET status = 'checking' WHERE id = $1", run.op.ID)
+		require.NoError(t, err)
+		run.op.Status = models.OmOperationChecking
+		params := pbmParamsOf(run.op)
+		for i := range params.Members {
+			params.Members[i].HostStep = true
+		}
+		detailFor := func(versions ...string) string {
+			facts := map[string]map[string]any{}
+			for i, version := range versions {
+				facts[params.Members[i].MemberID] = map[string]any{
+					factPbmHostInstalled: true, factPbmHostUnitActive: pbmUnitActive, factPbmHostPackageVersion: version,
+				}
+			}
+			block := pbmAgentsRule(params)(CheckContext{SubjectFacts: facts})
+			_, err := db.Exec("UPDATE om_operations SET status = 'checking', version = $1 WHERE id = $2", run.op.Version, run.op.ID)
+			require.NoError(t, err)
+			_, err = failChecking(t.Context(), db, run.op, block)
+			require.NoError(t, err)
+			op, _, err := getOperation(db.Querier, run.op.ID)
+			require.NoError(t, err)
+			detail, _ := pbmFailure(db.Querier, run.executor.l, op)
+			require.NotNil(t, detail)
+			return *detail
+		}
+		want := params.PbmVersion
+		assert.Equal(t, "every member must run PBM "+want+", the release PMM installed, but "+pbmTestHosts[1]+" runs 2.16.0-1.jammy; install PBM "+
+			want+" there, then try again", detailFor(want+"-1.jammy", "2.16.0-1.jammy"))
+		assert.Equal(t, "every member must run PBM "+want+", the release PMM installed, but "+pbmTestHosts[0]+" runs 2.16.0, "+pbmTestHosts[1]+
+			" runs an unknown version; install PBM "+want+" there, then try again", detailFor("2.16.0", "<no version>"))
 	})
 }

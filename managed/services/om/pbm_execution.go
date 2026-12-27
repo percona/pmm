@@ -457,21 +457,24 @@ var pbmConfigureCheckReasons = []string{
 // pbmCheckFailureDetail returns the text of such a readiness block, naming the member a storage key file check
 // failed on or whose pmm-agent is not connected.
 func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
+	var fields checkFailureFields
+	err := json.Unmarshal(op.ErrorFields, &fields)
+	if err != nil {
+		fields = checkFailureFields{}
+	}
 	switch *op.ErrorCode {
 	case pbmReasonKeyFileTooOpen, hostStepRefusalTargetUnavailable:
+	case pbmReasonVersionMismatch:
+		return pbmVersionMismatchDetail(params, fields.Versions)
 	case pbmReasonNoAgentConnected:
 		return pbmReasonTexts[pbmReasonNoAgentConnected] + "; check that pmm-agent runs on the members and reaches PMM, then try again"
 	default:
 		return pbmReasonTexts[*op.ErrorCode]
 	}
 	where := "a member"
-	var fields struct {
-		Path string `json:"path"`
-	}
-	if json.Unmarshal(op.ErrorFields, &fields) == nil {
-		if member, ok := pbmMemberByID(params, fields.Path); ok {
-			where = member.Host
-		}
+	member, ok := pbmMemberByID(params, fields.Path)
+	if ok {
+		where = member.Host
 	}
 	if *op.ErrorCode == hostStepRefusalTargetUnavailable {
 		return fmt.Sprintf("the pmm-agent of %s is not connected; check that it runs and reaches PMM, then try again", where)
@@ -479,6 +482,22 @@ func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 	return fmt.Sprintf("on %s, %s must be a directory (not a link) owned by root that only root can write, and the storage key "+
 		"file %s in it, if present, a regular file (not a link) owned by root with mode 0600",
 		where, path.Dir(pbmStorageKeyFile), path.Base(pbmStorageKeyFile))
+}
+
+// pbmVersionMismatchDetail names each member that runs another PBM release than the sealed one, with the version found there.
+func pbmVersionMismatchDetail(params pbmParams, versions map[string]string) string {
+	var found []string
+	for _, member := range params.Members {
+		version, other := versions[member.MemberID]
+		if other {
+			found = append(found, member.Host+" runs "+cmp.Or(version, "an unknown version"))
+		}
+	}
+	if len(found) == 0 {
+		return pbmReasonTexts[pbmReasonVersionMismatch]
+	}
+	return fmt.Sprintf("every member must run PBM %s, the release PMM installed, but %s; install PBM %s there, then try again",
+		params.PbmVersion, strings.Join(found, ", "), params.PbmVersion)
 }
 
 // pbmKnownReason reports whether pmm-managed has a text of its own for a step's reason.

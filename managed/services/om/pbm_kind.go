@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"encoding/json"
 	"time"
 
@@ -315,9 +316,10 @@ func pbmKeyFileRule(params pbmParams) BlockingRule {
 }
 
 // pbmAgentsRule blocks when a target member's backup agent is not installed and active, or runs another release than
-// the one PMM installed.
+// the one PMM installed, naming every member that does.
 func pbmAgentsRule(params pbmParams) BlockingRule {
 	return func(ctx CheckContext) RuleResult {
+		other := RuleResult{Blocked: true, Reason: pbmReasonVersionMismatch, Versions: map[string]string{}}
 		for _, member := range params.Members {
 			if !member.HostStep {
 				continue
@@ -327,9 +329,18 @@ func pbmAgentsRule(params pbmParams) BlockingRule {
 			if !installed || factString(facts, factPbmHostUnitActive) != pbmUnitActive {
 				return RuleResult{Blocked: true, Reason: pbmReasonAgentMissing, Path: member.MemberID}
 			}
-			if !pbmSameRelease(factString(facts, factPbmHostPackageVersion), params.PbmVersion) {
-				return RuleResult{Blocked: true, Reason: pbmReasonVersionMismatch, Path: member.MemberID}
+			version := factString(facts, factPbmHostPackageVersion)
+			if pbmSameRelease(version, params.PbmVersion) {
+				continue
 			}
+			if !backupVersion.MatchString(version) {
+				version = ""
+			}
+			other.Path = cmp.Or(other.Path, member.MemberID)
+			other.Versions[member.MemberID] = version
+		}
+		if len(other.Versions) > 0 {
+			return other
 		}
 		return RuleResult{}
 	}

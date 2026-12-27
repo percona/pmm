@@ -274,7 +274,8 @@ document with keys named by secret id, its version and its observable digest. Th
   an earlier check read; a resume and a return to `checking` do the same. The facts' 5-minute
   limit at Confirm then counts from that scan.
 - **The readiness check** blocks a member without a running agent PMM installed at its
-  release (`pbm_agent_missing`, `pbm_version_mismatch`), and one whose directory
+  release (`pbm_agent_missing`; `pbm_version_mismatch`, whose error names every such member
+  and its version through `versions`), and one whose directory
   `/etc/pbm-agent` is not a directory root owns that only root can write, with or without a
   file in it, or whose storage key file `storage.env` there is a link or not a regular file,
   is not owned by root, or is open to its group or others (`pbm_key_file_too_open`, naming the
