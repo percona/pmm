@@ -18,7 +18,6 @@
 import { Alert, Button, Stack, Typography } from '@mui/material';
 import { DbText } from './DbText';
 import { OmError } from './OmError';
-import { latestStep } from './OperationStepMatrix';
 import { PbmFailureCause } from './PbmNotices';
 import { PbmProgress } from './PbmProgress';
 import {
@@ -67,13 +66,7 @@ export const RestoreRunning = ({
   const now = useNow(true);
   const label = currentStep(steps);
   const elapsed = formatRunElapsed(operation.started_at ?? '', null, now);
-  const unsure =
-    restore &&
-    unsureText(
-      restore,
-      latestStep(steps, 'restore_start', null)?.dispatched_at,
-      now
-    );
+  const unsure = restore && unsureText(restore, now);
   const clients = restore?.clients ?? [];
   return (
     <Stack sx={{ gap: 1.5 }}>

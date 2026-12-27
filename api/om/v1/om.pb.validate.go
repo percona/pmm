@@ -11010,6 +11010,37 @@ func (m *GetRestoreResponse) validate(all bool) error {
 		}
 	}
 
+	if m.SentAt != nil {
+		if all {
+			switch v := interface{}(m.GetSentAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "SentAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "SentAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetSentAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  "SentAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
 	if len(errors) > 0 {
 		return GetRestoreResponseMultiError(errors)
 	}

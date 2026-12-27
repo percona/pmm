@@ -467,21 +467,20 @@ describe('the words of a restore', () => {
   it('says what it is not sure of', () => {
     const sent = '2026-12-24T10:00:00Z';
     const after = (minutes: number) => Date.parse(sent) + minutes * 60000;
-    const sending = aRestore({ state: 'RESTORE_STATE_SENDING' });
-    expect(unsureText(sending, sent, after(1))).toBe('');
-    expect(unsureText(sending, sent, after(3))).toMatch(/does not know yet/);
-    expect(unsureText(sending, null, after(3))).toBe('');
+    const sending = aRestore({ state: 'RESTORE_STATE_SENDING', sent_at: sent });
+    expect(unsureText(sending, after(1))).toBe('');
+    expect(unsureText(sending, after(3))).toMatch(/does not know yet/);
+    expect(unsureText({ ...sending, sent_at: null }, after(3))).toBe('');
     expect(
-      unsureText(
-        aRestore({ silent: true, waits_for: 'orders-2' }),
-        sent,
-        after(1)
-      )
+      unsureText({ ...sending, state: 'RESTORE_STATE_RUNNING' }, after(3))
+    ).toBe('');
+    expect(
+      unsureText(aRestore({ silent: true, waits_for: 'orders-2' }), after(1))
     ).toBe(
       'The restore waits for orders-2. It goes on when that member is back.'
     );
-    expect(
-      unsureText(aRestore({ silent: true, updated_at: sent }), null, 0)
-    ).toMatch(/lost sight .* may still be running.*last looked .*2026/);
+    expect(unsureText(aRestore({ silent: true, updated_at: sent }), 0)).toMatch(
+      /lost sight .* may still be running.*last looked .*2026/
+    );
   });
 });

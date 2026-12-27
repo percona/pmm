@@ -122,6 +122,22 @@ describe('a running restore', () => {
     );
   });
 
+  it('says when PMM does not know whether PBM started it', async () => {
+    server.steps = [
+      { ...aStep('restore_start', 'unknown'), dispatched_at: null },
+    ];
+    show(
+      { status: 'running' },
+      {
+        state: 'RESTORE_STATE_SENDING',
+        sent_at: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+      }
+    );
+    expect(await screen.findByTestId('om-restore-unsure')).toHaveTextContent(
+      'PMM does not know yet whether PBM started the restore.'
+    );
+  });
+
   it('keeps the steps when the restore cannot be read', async () => {
     server.failing[`/restores/${RESTORE}`] = 'no answer';
     running();

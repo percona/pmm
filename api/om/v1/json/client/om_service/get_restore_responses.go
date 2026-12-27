@@ -501,6 +501,10 @@ type GetRestoreOKBody struct {
 	// Why such an abandon would keep the block, empty when it would not.
 	WriteBlockStaysReason string `json:"write_block_stays_reason,omitempty"`
 
+	// When PMM began to send the restore to Percona Backup for MongoDB, unset while it surely did not.
+	// Format: date-time
+	SentAt *strfmt.DateTime `json:"sent_at,omitempty"`
+
 	// comparison
 	Comparison *GetRestoreOKBodyComparison `json:"comparison,omitempty"`
 }
@@ -542,6 +546,10 @@ func (o *GetRestoreOKBody) Validate(formats strfmt.Registry) error {
 	}
 
 	if err := o.validateWriteBlock(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateSentAt(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -819,6 +827,18 @@ func (o *GetRestoreOKBody) validateWriteBlock(formats strfmt.Registry) error {
 
 	// value enum
 	if err := o.validateWriteBlockEnum("getRestoreOk"+"."+"write_block", "body", *o.WriteBlock); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *GetRestoreOKBody) validateSentAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.SentAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("getRestoreOk"+"."+"sent_at", "body", "date-time", o.SentAt.String(), formats); err != nil {
 		return err
 	}
 

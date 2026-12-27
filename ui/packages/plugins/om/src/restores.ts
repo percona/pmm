@@ -503,11 +503,7 @@ export function stopRisk(
 const SENDING_LONG_MS = 2 * 60 * 1000;
 
 /** What PMM does not know for sure about a running restore, else empty. */
-export function unsureText(
-  restore: OmRestore,
-  sentAt: string | null | undefined,
-  now: number
-): string {
+export function unsureText(restore: OmRestore, now: number): string {
   if (restore.waits_for) {
     return `The restore waits for ${restore.waits_for}. It goes on when that member is back.`;
   }
@@ -516,8 +512,8 @@ export function unsureText(
     return `PMM has lost sight of the restore. It may still be running. PMM keeps looking${seen && `; last looked ${seen}`}.`;
   }
   return restore.state === 'RESTORE_STATE_SENDING' &&
-    sentAt &&
-    now - Date.parse(sentAt) > SENDING_LONG_MS
+    restore.sent_at &&
+    now - Date.parse(restore.sent_at) > SENDING_LONG_MS
     ? 'PMM does not know yet whether PBM started the restore. It is looking for it and does not send it twice.'
     : '';
 }

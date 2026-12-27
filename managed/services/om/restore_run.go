@@ -434,6 +434,7 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 		Notices: restoreFindings(notices), Warnings: restoreFindings(warnings), Clients: restoreClients(progress.writers()),
 		DataDropped: restore.DataDropped, Silent: progress.Silent, WaitsFor: progress.WaitsFor, ErrorNamespace: progress.ErrorNamespace,
 		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
+		SentAt:       optTimestamp(progress.SentAt),
 		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),
 	}
 	block, err := findWriteBlock(q, restore.ClusterID)

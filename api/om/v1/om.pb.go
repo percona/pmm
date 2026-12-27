@@ -6773,8 +6773,10 @@ type GetRestoreResponse struct {
 	AbandonAllowsWrites bool `protobuf:"varint,26,opt,name=abandon_allows_writes,json=abandonAllowsWrites,proto3" json:"abandon_allows_writes,omitempty"`
 	// Why such an abandon would keep the block, empty when it would not.
 	WriteBlockStaysReason string `protobuf:"bytes,27,opt,name=write_block_stays_reason,json=writeBlockStaysReason,proto3" json:"write_block_stays_reason,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// When PMM began to send the restore to Percona Backup for MongoDB, unset while it surely did not.
+	SentAt        *timestamppb.Timestamp `protobuf:"bytes,28,opt,name=sent_at,json=sentAt,proto3,oneof" json:"sent_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetRestoreResponse) Reset() {
@@ -6994,6 +6996,13 @@ func (x *GetRestoreResponse) GetWriteBlockStaysReason() string {
 		return x.WriteBlockStaysReason
 	}
 	return ""
+}
+
+func (x *GetRestoreResponse) GetSentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SentAt
+	}
+	return nil
 }
 
 // GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.
@@ -13732,7 +13741,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x12RunRestoreResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"?\n" +
 	"\x11GetRestoreRequest\x12*\n" +
-	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\x84\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\xca\n" +
 	"\n" +
 	"\x12GetRestoreResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
@@ -13772,12 +13781,15 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\n" +
 	"can_resume\x18\x19 \x01(\bR\tcanResume\x122\n" +
 	"\x15abandon_allows_writes\x18\x1a \x01(\bR\x13abandonAllowsWrites\x127\n" +
-	"\x18write_block_stays_reason\x18\x1b \x01(\tR\x15writeBlockStaysReasonB\v\n" +
+	"\x18write_block_stays_reason\x18\x1b \x01(\tR\x15writeBlockStaysReason\x128\n" +
+	"\asent_at\x18\x1c \x01(\v2\x1a.google.protobuf.TimestampH\x05R\x06sentAt\x88\x01\x01B\v\n" +
 	"\t_pbm_nameB\x11\n" +
 	"\x0f_confirm_phraseB\r\n" +
 	"\v_started_atB\x0e\n" +
 	"\f_finished_atB\r\n" +
-	"\v_updated_at\"=\n" +
+	"\v_updated_atB\n" +
+	"\n" +
+	"\b_sent_at\"=\n" +
 	"\x15GetBackupRisksRequest\x12$\n" +
 	"\tbackup_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\bbackupId\"\xde\x01\n" +
 	"\x16GetBackupRisksResponse\x127\n" +
@@ -14781,218 +14793,219 @@ var file_om_v1_om_proto_depIdxs = []int32{
 	191, // 75: om.v1.GetRestoreResponse.finished_at:type_name -> google.protobuf.Timestamp
 	191, // 76: om.v1.GetRestoreResponse.updated_at:type_name -> google.protobuf.Timestamp
 	12,  // 77: om.v1.GetRestoreResponse.write_block:type_name -> om.v1.WriteBlockState
-	103, // 78: om.v1.RestoreDifferences.items:type_name -> om.v1.RestoreDifference
-	104, // 79: om.v1.RestoreNotCompared.items:type_name -> om.v1.RestoreDifferences
-	13,  // 80: om.v1.RestoreComparison.result:type_name -> om.v1.RestoreComparisonResult
-	102, // 81: om.v1.RestoreComparison.databases_dropped:type_name -> om.v1.RestoreDatabase
-	104, // 82: om.v1.RestoreComparison.databases_not_in_backup:type_name -> om.v1.RestoreDifferences
-	104, // 83: om.v1.RestoreComparison.namespaces_missing:type_name -> om.v1.RestoreDifferences
-	104, // 84: om.v1.RestoreComparison.namespaces_extra:type_name -> om.v1.RestoreDifferences
-	104, // 85: om.v1.RestoreComparison.namespaces_kept:type_name -> om.v1.RestoreDifferences
-	104, // 86: om.v1.RestoreComparison.options_differ:type_name -> om.v1.RestoreDifferences
-	104, // 87: om.v1.RestoreComparison.indexes_missing:type_name -> om.v1.RestoreDifferences
-	104, // 88: om.v1.RestoreComparison.indexes_extra:type_name -> om.v1.RestoreDifferences
-	104, // 89: om.v1.RestoreComparison.indexes_differ:type_name -> om.v1.RestoreDifferences
-	104, // 90: om.v1.RestoreComparison.users_removed:type_name -> om.v1.RestoreDifferences
-	104, // 91: om.v1.RestoreComparison.users_returning:type_name -> om.v1.RestoreDifferences
-	104, // 92: om.v1.RestoreComparison.roles_removed:type_name -> om.v1.RestoreDifferences
-	104, // 93: om.v1.RestoreComparison.roles_returning:type_name -> om.v1.RestoreDifferences
-	105, // 94: om.v1.RestoreComparison.not_compared:type_name -> om.v1.RestoreNotCompared
-	191, // 95: om.v1.GetRestoreCheckResponse.captured_at:type_name -> google.protobuf.Timestamp
-	101, // 96: om.v1.GetRestoreCheckResponse.findings:type_name -> om.v1.RestoreFinding
-	106, // 97: om.v1.GetRestoreCheckResponse.comparison:type_name -> om.v1.RestoreComparison
-	107, // 98: om.v1.GetRestoreCheckResponse.clients:type_name -> om.v1.RestoreClient
-	191, // 99: om.v1.GetRestoreCheckResponse.restore_to:type_name -> google.protobuf.Timestamp
-	191, // 100: om.v1.GetRestoreCheckResponse.last_write:type_name -> google.protobuf.Timestamp
-	191, // 101: om.v1.GetRestoreCheckResponse.storage_read_at:type_name -> google.protobuf.Timestamp
-	173, // 102: om.v1.ConfirmUninstallLivePlanResponse.operation:type_name -> om.v1.Operation
-	113, // 103: om.v1.GetUninstallReportResponse.report:type_name -> om.v1.UninstallReport
-	114, // 104: om.v1.UninstallReport.members:type_name -> om.v1.UninstallReportMember
-	119, // 105: om.v1.GetImportReportResponse.report:type_name -> om.v1.ImportReport
-	120, // 106: om.v1.ImportReport.members:type_name -> om.v1.ImportReportMember
-	8,   // 107: om.v1.ImportReportMember.agent_elevation:type_name -> om.v1.AgentElevation
-	123, // 108: om.v1.PbmSummary.agents:type_name -> om.v1.PbmAgent
-	124, // 109: om.v1.PbmSummary.running:type_name -> om.v1.PbmRunningOp
-	125, // 110: om.v1.PbmSummary.pitr:type_name -> om.v1.PbmPitr
-	126, // 111: om.v1.PbmSummary.last_backup:type_name -> om.v1.PbmBackup
-	191, // 112: om.v1.PbmSummary.read_at:type_name -> google.protobuf.Timestamp
-	191, // 113: om.v1.PbmSummary.attempted_at:type_name -> google.protobuf.Timestamp
-	127, // 114: om.v1.PbmSummary.members:type_name -> om.v1.PbmMemberHost
-	122, // 115: om.v1.PbmSummary.configure:type_name -> om.v1.PbmConfigureState
-	191, // 116: om.v1.PbmSummary.partly_restored_since:type_name -> google.protobuf.Timestamp
-	191, // 117: om.v1.PbmSummary.writes_blocked_since:type_name -> google.protobuf.Timestamp
-	191, // 118: om.v1.PbmConfigureState.applied_at:type_name -> google.protobuf.Timestamp
-	121, // 119: om.v1.ListClusterPbmSummariesResponse.summaries:type_name -> om.v1.PbmSummary
-	130, // 120: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
-	130, // 121: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
-	130, // 122: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
-	131, // 123: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
-	130, // 124: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
-	191, // 125: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
-	191, // 126: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
-	133, // 127: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
-	133, // 128: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
-	45,  // 129: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	192, // 130: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
-	45,  // 131: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	193, // 132: om.v1.OmSetting.value:type_name -> google.protobuf.Value
-	14,  // 133: om.v1.OmSetting.source:type_name -> om.v1.OmSettingSource
-	144, // 134: om.v1.GetSettingsResponse.settings:type_name -> om.v1.OmSetting
-	144, // 135: om.v1.GetAdminSettingsResponse.settings:type_name -> om.v1.OmSetting
-	192, // 136: om.v1.UpdateSettingsRequest.values:type_name -> google.protobuf.Struct
-	144, // 137: om.v1.UpdateSettingsResponse.settings:type_name -> om.v1.OmSetting
-	15,  // 138: om.v1.BackupStorage.type:type_name -> om.v1.BackupStorageType
-	153, // 139: om.v1.BackupStorage.s3:type_name -> om.v1.BackupStorageS3
-	154, // 140: om.v1.BackupStorage.filesystem:type_name -> om.v1.BackupStorageFilesystem
-	16,  // 141: om.v1.BackupStorage.credential_source:type_name -> om.v1.BackupCredentialSource
-	155, // 142: om.v1.UpdateBackupStorageRequest.storage:type_name -> om.v1.BackupStorage
-	156, // 143: om.v1.UpdateBackupStorageRequest.credentials:type_name -> om.v1.BackupStorageCredentials
-	144, // 144: om.v1.UpdateBackupStorageResponse.settings:type_name -> om.v1.OmSetting
-	160, // 145: om.v1.GetBackupConfigurePlanResponse.changes:type_name -> om.v1.BackupConfigureChange
-	162, // 146: om.v1.ListProjectsResponse.projects:type_name -> om.v1.OmProject
-	162, // 147: om.v1.GetProjectResponse.project:type_name -> om.v1.OmProject
-	162, // 148: om.v1.CreateProjectResponse.project:type_name -> om.v1.OmProject
-	162, // 149: om.v1.UpdateProjectResponse.project:type_name -> om.v1.OmProject
-	191, // 150: om.v1.Operation.created_at:type_name -> google.protobuf.Timestamp
-	191, // 151: om.v1.Operation.started_at:type_name -> google.protobuf.Timestamp
-	191, // 152: om.v1.Operation.finished_at:type_name -> google.protobuf.Timestamp
-	191, // 153: om.v1.Operation.not_before:type_name -> google.protobuf.Timestamp
-	191, // 154: om.v1.Operation.deadline_at:type_name -> google.protobuf.Timestamp
-	174, // 155: om.v1.Operation.residual_hosts:type_name -> om.v1.ResidualHost
-	17,  // 156: om.v1.ResidualHost.status:type_name -> om.v1.ResidualHostStatus
-	191, // 157: om.v1.OperationStep.dispatched_at:type_name -> google.protobuf.Timestamp
-	191, // 158: om.v1.OperationStep.finished_at:type_name -> google.protobuf.Timestamp
-	173, // 159: om.v1.ListOperationsResponse.operations:type_name -> om.v1.Operation
-	173, // 160: om.v1.GetOperationResponse.operation:type_name -> om.v1.Operation
-	175, // 161: om.v1.GetOperationResponse.steps:type_name -> om.v1.OperationStep
-	173, // 162: om.v1.ConfirmOperationResponse.operation:type_name -> om.v1.Operation
-	173, // 163: om.v1.CancelOperationResponse.operation:type_name -> om.v1.Operation
-	173, // 164: om.v1.ResumeOperationResponse.operation:type_name -> om.v1.Operation
-	173, // 165: om.v1.AbandonOperationResponse.operation:type_name -> om.v1.Operation
-	65,  // 166: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
-	23,  // 167: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
-	31,  // 168: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
-	29,  // 169: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
-	33,  // 170: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
-	46,  // 171: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
-	48,  // 172: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
-	50,  // 173: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
-	52,  // 174: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
-	54,  // 175: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
-	56,  // 176: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
-	58,  // 177: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
-	60,  // 178: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
-	62,  // 179: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
-	64,  // 180: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
-	132, // 181: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
-	136, // 182: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
-	134, // 183: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
-	138, // 184: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
-	140, // 185: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
-	142, // 186: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
-	145, // 187: om.v1.OmService.GetSettings:input_type -> om.v1.GetSettingsRequest
-	147, // 188: om.v1.OmService.GetAdminSettings:input_type -> om.v1.GetAdminSettingsRequest
-	149, // 189: om.v1.OmService.UpdateSettings:input_type -> om.v1.UpdateSettingsRequest
-	157, // 190: om.v1.OmService.UpdateBackupStorage:input_type -> om.v1.UpdateBackupStorageRequest
-	159, // 191: om.v1.OmService.GetBackupConfigurePlan:input_type -> om.v1.GetBackupConfigurePlanRequest
-	151, // 192: om.v1.OmService.DeleteSettingOverride:input_type -> om.v1.DeleteSettingOverrideRequest
-	163, // 193: om.v1.OmService.ListProjects:input_type -> om.v1.ListProjectsRequest
-	165, // 194: om.v1.OmService.GetProject:input_type -> om.v1.GetProjectRequest
-	167, // 195: om.v1.OmService.CreateProject:input_type -> om.v1.CreateProjectRequest
-	169, // 196: om.v1.OmService.UpdateProject:input_type -> om.v1.UpdateProjectRequest
-	171, // 197: om.v1.OmService.DeleteProject:input_type -> om.v1.DeleteProjectRequest
-	176, // 198: om.v1.OmService.ListOperations:input_type -> om.v1.ListOperationsRequest
-	178, // 199: om.v1.OmService.GetOperation:input_type -> om.v1.GetOperationRequest
-	180, // 200: om.v1.OmService.ConfirmOperation:input_type -> om.v1.ConfirmOperationRequest
-	182, // 201: om.v1.OmService.CancelOperation:input_type -> om.v1.CancelOperationRequest
-	184, // 202: om.v1.OmService.ResumeOperation:input_type -> om.v1.ResumeOperationRequest
-	186, // 203: om.v1.OmService.AbandonOperation:input_type -> om.v1.AbandonOperationRequest
-	67,  // 204: om.v1.OmService.TriggerUninstall:input_type -> om.v1.TriggerUninstallRequest
-	109, // 205: om.v1.OmService.ConfirmUninstallLivePlan:input_type -> om.v1.ConfirmUninstallLivePlanRequest
-	111, // 206: om.v1.OmService.GetUninstallReport:input_type -> om.v1.GetUninstallReportRequest
-	115, // 207: om.v1.OmService.GetImportReport:input_type -> om.v1.GetImportReportRequest
-	117, // 208: om.v1.OmService.RevealImportCommand:input_type -> om.v1.RevealImportCommandRequest
-	128, // 209: om.v1.OmService.ListClusterPbmSummaries:input_type -> om.v1.ListClusterPbmSummariesRequest
-	69,  // 210: om.v1.OmService.TriggerImport:input_type -> om.v1.TriggerImportRequest
-	71,  // 211: om.v1.OmService.TriggerRelease:input_type -> om.v1.TriggerReleaseRequest
-	73,  // 212: om.v1.OmService.TriggerElevationFix:input_type -> om.v1.TriggerElevationFixRequest
-	75,  // 213: om.v1.OmService.InstallPbm:input_type -> om.v1.InstallPbmRequest
-	77,  // 214: om.v1.OmService.UninstallPbm:input_type -> om.v1.UninstallPbmRequest
-	79,  // 215: om.v1.OmService.ConfigurePbm:input_type -> om.v1.ConfigurePbmRequest
-	82,  // 216: om.v1.OmService.RunBackup:input_type -> om.v1.RunBackupRequest
-	84,  // 217: om.v1.OmService.ListBackups:input_type -> om.v1.ListBackupsRequest
-	86,  // 218: om.v1.OmService.DeleteBackup:input_type -> om.v1.DeleteBackupRequest
-	98,  // 219: om.v1.OmService.GetBackupRisks:input_type -> om.v1.GetBackupRisksRequest
-	88,  // 220: om.v1.OmService.CheckRestore:input_type -> om.v1.CheckRestoreRequest
-	100, // 221: om.v1.OmService.GetRestoreCheck:input_type -> om.v1.GetRestoreCheckRequest
-	94,  // 222: om.v1.OmService.RunRestore:input_type -> om.v1.RunRestoreRequest
-	96,  // 223: om.v1.OmService.GetRestore:input_type -> om.v1.GetRestoreRequest
-	90,  // 224: om.v1.OmService.AllowWrites:input_type -> om.v1.AllowWritesRequest
-	92,  // 225: om.v1.OmService.MarkClusterRepaired:input_type -> om.v1.MarkClusterRepairedRequest
-	24,  // 226: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
-	32,  // 227: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
-	30,  // 228: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
-	34,  // 229: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
-	47,  // 230: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
-	49,  // 231: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
-	51,  // 232: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
-	53,  // 233: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
-	55,  // 234: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
-	57,  // 235: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
-	59,  // 236: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
-	61,  // 237: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
-	63,  // 238: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
-	66,  // 239: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
-	133, // 240: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
-	137, // 241: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
-	135, // 242: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
-	139, // 243: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
-	141, // 244: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
-	143, // 245: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
-	146, // 246: om.v1.OmService.GetSettings:output_type -> om.v1.GetSettingsResponse
-	148, // 247: om.v1.OmService.GetAdminSettings:output_type -> om.v1.GetAdminSettingsResponse
-	150, // 248: om.v1.OmService.UpdateSettings:output_type -> om.v1.UpdateSettingsResponse
-	158, // 249: om.v1.OmService.UpdateBackupStorage:output_type -> om.v1.UpdateBackupStorageResponse
-	161, // 250: om.v1.OmService.GetBackupConfigurePlan:output_type -> om.v1.GetBackupConfigurePlanResponse
-	152, // 251: om.v1.OmService.DeleteSettingOverride:output_type -> om.v1.DeleteSettingOverrideResponse
-	164, // 252: om.v1.OmService.ListProjects:output_type -> om.v1.ListProjectsResponse
-	166, // 253: om.v1.OmService.GetProject:output_type -> om.v1.GetProjectResponse
-	168, // 254: om.v1.OmService.CreateProject:output_type -> om.v1.CreateProjectResponse
-	170, // 255: om.v1.OmService.UpdateProject:output_type -> om.v1.UpdateProjectResponse
-	172, // 256: om.v1.OmService.DeleteProject:output_type -> om.v1.DeleteProjectResponse
-	177, // 257: om.v1.OmService.ListOperations:output_type -> om.v1.ListOperationsResponse
-	179, // 258: om.v1.OmService.GetOperation:output_type -> om.v1.GetOperationResponse
-	181, // 259: om.v1.OmService.ConfirmOperation:output_type -> om.v1.ConfirmOperationResponse
-	183, // 260: om.v1.OmService.CancelOperation:output_type -> om.v1.CancelOperationResponse
-	185, // 261: om.v1.OmService.ResumeOperation:output_type -> om.v1.ResumeOperationResponse
-	187, // 262: om.v1.OmService.AbandonOperation:output_type -> om.v1.AbandonOperationResponse
-	68,  // 263: om.v1.OmService.TriggerUninstall:output_type -> om.v1.TriggerUninstallResponse
-	110, // 264: om.v1.OmService.ConfirmUninstallLivePlan:output_type -> om.v1.ConfirmUninstallLivePlanResponse
-	112, // 265: om.v1.OmService.GetUninstallReport:output_type -> om.v1.GetUninstallReportResponse
-	116, // 266: om.v1.OmService.GetImportReport:output_type -> om.v1.GetImportReportResponse
-	118, // 267: om.v1.OmService.RevealImportCommand:output_type -> om.v1.RevealImportCommandResponse
-	129, // 268: om.v1.OmService.ListClusterPbmSummaries:output_type -> om.v1.ListClusterPbmSummariesResponse
-	70,  // 269: om.v1.OmService.TriggerImport:output_type -> om.v1.TriggerImportResponse
-	72,  // 270: om.v1.OmService.TriggerRelease:output_type -> om.v1.TriggerReleaseResponse
-	74,  // 271: om.v1.OmService.TriggerElevationFix:output_type -> om.v1.TriggerElevationFixResponse
-	76,  // 272: om.v1.OmService.InstallPbm:output_type -> om.v1.InstallPbmResponse
-	78,  // 273: om.v1.OmService.UninstallPbm:output_type -> om.v1.UninstallPbmResponse
-	80,  // 274: om.v1.OmService.ConfigurePbm:output_type -> om.v1.ConfigurePbmResponse
-	83,  // 275: om.v1.OmService.RunBackup:output_type -> om.v1.RunBackupResponse
-	85,  // 276: om.v1.OmService.ListBackups:output_type -> om.v1.ListBackupsResponse
-	87,  // 277: om.v1.OmService.DeleteBackup:output_type -> om.v1.DeleteBackupResponse
-	99,  // 278: om.v1.OmService.GetBackupRisks:output_type -> om.v1.GetBackupRisksResponse
-	89,  // 279: om.v1.OmService.CheckRestore:output_type -> om.v1.CheckRestoreResponse
-	108, // 280: om.v1.OmService.GetRestoreCheck:output_type -> om.v1.GetRestoreCheckResponse
-	95,  // 281: om.v1.OmService.RunRestore:output_type -> om.v1.RunRestoreResponse
-	97,  // 282: om.v1.OmService.GetRestore:output_type -> om.v1.GetRestoreResponse
-	91,  // 283: om.v1.OmService.AllowWrites:output_type -> om.v1.AllowWritesResponse
-	93,  // 284: om.v1.OmService.MarkClusterRepaired:output_type -> om.v1.MarkClusterRepairedResponse
-	226, // [226:285] is the sub-list for method output_type
-	167, // [167:226] is the sub-list for method input_type
-	167, // [167:167] is the sub-list for extension type_name
-	167, // [167:167] is the sub-list for extension extendee
-	0,   // [0:167] is the sub-list for field type_name
+	191, // 78: om.v1.GetRestoreResponse.sent_at:type_name -> google.protobuf.Timestamp
+	103, // 79: om.v1.RestoreDifferences.items:type_name -> om.v1.RestoreDifference
+	104, // 80: om.v1.RestoreNotCompared.items:type_name -> om.v1.RestoreDifferences
+	13,  // 81: om.v1.RestoreComparison.result:type_name -> om.v1.RestoreComparisonResult
+	102, // 82: om.v1.RestoreComparison.databases_dropped:type_name -> om.v1.RestoreDatabase
+	104, // 83: om.v1.RestoreComparison.databases_not_in_backup:type_name -> om.v1.RestoreDifferences
+	104, // 84: om.v1.RestoreComparison.namespaces_missing:type_name -> om.v1.RestoreDifferences
+	104, // 85: om.v1.RestoreComparison.namespaces_extra:type_name -> om.v1.RestoreDifferences
+	104, // 86: om.v1.RestoreComparison.namespaces_kept:type_name -> om.v1.RestoreDifferences
+	104, // 87: om.v1.RestoreComparison.options_differ:type_name -> om.v1.RestoreDifferences
+	104, // 88: om.v1.RestoreComparison.indexes_missing:type_name -> om.v1.RestoreDifferences
+	104, // 89: om.v1.RestoreComparison.indexes_extra:type_name -> om.v1.RestoreDifferences
+	104, // 90: om.v1.RestoreComparison.indexes_differ:type_name -> om.v1.RestoreDifferences
+	104, // 91: om.v1.RestoreComparison.users_removed:type_name -> om.v1.RestoreDifferences
+	104, // 92: om.v1.RestoreComparison.users_returning:type_name -> om.v1.RestoreDifferences
+	104, // 93: om.v1.RestoreComparison.roles_removed:type_name -> om.v1.RestoreDifferences
+	104, // 94: om.v1.RestoreComparison.roles_returning:type_name -> om.v1.RestoreDifferences
+	105, // 95: om.v1.RestoreComparison.not_compared:type_name -> om.v1.RestoreNotCompared
+	191, // 96: om.v1.GetRestoreCheckResponse.captured_at:type_name -> google.protobuf.Timestamp
+	101, // 97: om.v1.GetRestoreCheckResponse.findings:type_name -> om.v1.RestoreFinding
+	106, // 98: om.v1.GetRestoreCheckResponse.comparison:type_name -> om.v1.RestoreComparison
+	107, // 99: om.v1.GetRestoreCheckResponse.clients:type_name -> om.v1.RestoreClient
+	191, // 100: om.v1.GetRestoreCheckResponse.restore_to:type_name -> google.protobuf.Timestamp
+	191, // 101: om.v1.GetRestoreCheckResponse.last_write:type_name -> google.protobuf.Timestamp
+	191, // 102: om.v1.GetRestoreCheckResponse.storage_read_at:type_name -> google.protobuf.Timestamp
+	173, // 103: om.v1.ConfirmUninstallLivePlanResponse.operation:type_name -> om.v1.Operation
+	113, // 104: om.v1.GetUninstallReportResponse.report:type_name -> om.v1.UninstallReport
+	114, // 105: om.v1.UninstallReport.members:type_name -> om.v1.UninstallReportMember
+	119, // 106: om.v1.GetImportReportResponse.report:type_name -> om.v1.ImportReport
+	120, // 107: om.v1.ImportReport.members:type_name -> om.v1.ImportReportMember
+	8,   // 108: om.v1.ImportReportMember.agent_elevation:type_name -> om.v1.AgentElevation
+	123, // 109: om.v1.PbmSummary.agents:type_name -> om.v1.PbmAgent
+	124, // 110: om.v1.PbmSummary.running:type_name -> om.v1.PbmRunningOp
+	125, // 111: om.v1.PbmSummary.pitr:type_name -> om.v1.PbmPitr
+	126, // 112: om.v1.PbmSummary.last_backup:type_name -> om.v1.PbmBackup
+	191, // 113: om.v1.PbmSummary.read_at:type_name -> google.protobuf.Timestamp
+	191, // 114: om.v1.PbmSummary.attempted_at:type_name -> google.protobuf.Timestamp
+	127, // 115: om.v1.PbmSummary.members:type_name -> om.v1.PbmMemberHost
+	122, // 116: om.v1.PbmSummary.configure:type_name -> om.v1.PbmConfigureState
+	191, // 117: om.v1.PbmSummary.partly_restored_since:type_name -> google.protobuf.Timestamp
+	191, // 118: om.v1.PbmSummary.writes_blocked_since:type_name -> google.protobuf.Timestamp
+	191, // 119: om.v1.PbmConfigureState.applied_at:type_name -> google.protobuf.Timestamp
+	121, // 120: om.v1.ListClusterPbmSummariesResponse.summaries:type_name -> om.v1.PbmSummary
+	130, // 121: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
+	130, // 122: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
+	130, // 123: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
+	131, // 124: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
+	130, // 125: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
+	191, // 126: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
+	191, // 127: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
+	133, // 128: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
+	133, // 129: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
+	45,  // 130: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	192, // 131: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
+	45,  // 132: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	193, // 133: om.v1.OmSetting.value:type_name -> google.protobuf.Value
+	14,  // 134: om.v1.OmSetting.source:type_name -> om.v1.OmSettingSource
+	144, // 135: om.v1.GetSettingsResponse.settings:type_name -> om.v1.OmSetting
+	144, // 136: om.v1.GetAdminSettingsResponse.settings:type_name -> om.v1.OmSetting
+	192, // 137: om.v1.UpdateSettingsRequest.values:type_name -> google.protobuf.Struct
+	144, // 138: om.v1.UpdateSettingsResponse.settings:type_name -> om.v1.OmSetting
+	15,  // 139: om.v1.BackupStorage.type:type_name -> om.v1.BackupStorageType
+	153, // 140: om.v1.BackupStorage.s3:type_name -> om.v1.BackupStorageS3
+	154, // 141: om.v1.BackupStorage.filesystem:type_name -> om.v1.BackupStorageFilesystem
+	16,  // 142: om.v1.BackupStorage.credential_source:type_name -> om.v1.BackupCredentialSource
+	155, // 143: om.v1.UpdateBackupStorageRequest.storage:type_name -> om.v1.BackupStorage
+	156, // 144: om.v1.UpdateBackupStorageRequest.credentials:type_name -> om.v1.BackupStorageCredentials
+	144, // 145: om.v1.UpdateBackupStorageResponse.settings:type_name -> om.v1.OmSetting
+	160, // 146: om.v1.GetBackupConfigurePlanResponse.changes:type_name -> om.v1.BackupConfigureChange
+	162, // 147: om.v1.ListProjectsResponse.projects:type_name -> om.v1.OmProject
+	162, // 148: om.v1.GetProjectResponse.project:type_name -> om.v1.OmProject
+	162, // 149: om.v1.CreateProjectResponse.project:type_name -> om.v1.OmProject
+	162, // 150: om.v1.UpdateProjectResponse.project:type_name -> om.v1.OmProject
+	191, // 151: om.v1.Operation.created_at:type_name -> google.protobuf.Timestamp
+	191, // 152: om.v1.Operation.started_at:type_name -> google.protobuf.Timestamp
+	191, // 153: om.v1.Operation.finished_at:type_name -> google.protobuf.Timestamp
+	191, // 154: om.v1.Operation.not_before:type_name -> google.protobuf.Timestamp
+	191, // 155: om.v1.Operation.deadline_at:type_name -> google.protobuf.Timestamp
+	174, // 156: om.v1.Operation.residual_hosts:type_name -> om.v1.ResidualHost
+	17,  // 157: om.v1.ResidualHost.status:type_name -> om.v1.ResidualHostStatus
+	191, // 158: om.v1.OperationStep.dispatched_at:type_name -> google.protobuf.Timestamp
+	191, // 159: om.v1.OperationStep.finished_at:type_name -> google.protobuf.Timestamp
+	173, // 160: om.v1.ListOperationsResponse.operations:type_name -> om.v1.Operation
+	173, // 161: om.v1.GetOperationResponse.operation:type_name -> om.v1.Operation
+	175, // 162: om.v1.GetOperationResponse.steps:type_name -> om.v1.OperationStep
+	173, // 163: om.v1.ConfirmOperationResponse.operation:type_name -> om.v1.Operation
+	173, // 164: om.v1.CancelOperationResponse.operation:type_name -> om.v1.Operation
+	173, // 165: om.v1.ResumeOperationResponse.operation:type_name -> om.v1.Operation
+	173, // 166: om.v1.AbandonOperationResponse.operation:type_name -> om.v1.Operation
+	65,  // 167: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
+	23,  // 168: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
+	31,  // 169: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
+	29,  // 170: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
+	33,  // 171: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
+	46,  // 172: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
+	48,  // 173: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
+	50,  // 174: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
+	52,  // 175: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
+	54,  // 176: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
+	56,  // 177: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
+	58,  // 178: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
+	60,  // 179: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
+	62,  // 180: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
+	64,  // 181: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
+	132, // 182: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
+	136, // 183: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
+	134, // 184: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
+	138, // 185: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
+	140, // 186: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
+	142, // 187: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
+	145, // 188: om.v1.OmService.GetSettings:input_type -> om.v1.GetSettingsRequest
+	147, // 189: om.v1.OmService.GetAdminSettings:input_type -> om.v1.GetAdminSettingsRequest
+	149, // 190: om.v1.OmService.UpdateSettings:input_type -> om.v1.UpdateSettingsRequest
+	157, // 191: om.v1.OmService.UpdateBackupStorage:input_type -> om.v1.UpdateBackupStorageRequest
+	159, // 192: om.v1.OmService.GetBackupConfigurePlan:input_type -> om.v1.GetBackupConfigurePlanRequest
+	151, // 193: om.v1.OmService.DeleteSettingOverride:input_type -> om.v1.DeleteSettingOverrideRequest
+	163, // 194: om.v1.OmService.ListProjects:input_type -> om.v1.ListProjectsRequest
+	165, // 195: om.v1.OmService.GetProject:input_type -> om.v1.GetProjectRequest
+	167, // 196: om.v1.OmService.CreateProject:input_type -> om.v1.CreateProjectRequest
+	169, // 197: om.v1.OmService.UpdateProject:input_type -> om.v1.UpdateProjectRequest
+	171, // 198: om.v1.OmService.DeleteProject:input_type -> om.v1.DeleteProjectRequest
+	176, // 199: om.v1.OmService.ListOperations:input_type -> om.v1.ListOperationsRequest
+	178, // 200: om.v1.OmService.GetOperation:input_type -> om.v1.GetOperationRequest
+	180, // 201: om.v1.OmService.ConfirmOperation:input_type -> om.v1.ConfirmOperationRequest
+	182, // 202: om.v1.OmService.CancelOperation:input_type -> om.v1.CancelOperationRequest
+	184, // 203: om.v1.OmService.ResumeOperation:input_type -> om.v1.ResumeOperationRequest
+	186, // 204: om.v1.OmService.AbandonOperation:input_type -> om.v1.AbandonOperationRequest
+	67,  // 205: om.v1.OmService.TriggerUninstall:input_type -> om.v1.TriggerUninstallRequest
+	109, // 206: om.v1.OmService.ConfirmUninstallLivePlan:input_type -> om.v1.ConfirmUninstallLivePlanRequest
+	111, // 207: om.v1.OmService.GetUninstallReport:input_type -> om.v1.GetUninstallReportRequest
+	115, // 208: om.v1.OmService.GetImportReport:input_type -> om.v1.GetImportReportRequest
+	117, // 209: om.v1.OmService.RevealImportCommand:input_type -> om.v1.RevealImportCommandRequest
+	128, // 210: om.v1.OmService.ListClusterPbmSummaries:input_type -> om.v1.ListClusterPbmSummariesRequest
+	69,  // 211: om.v1.OmService.TriggerImport:input_type -> om.v1.TriggerImportRequest
+	71,  // 212: om.v1.OmService.TriggerRelease:input_type -> om.v1.TriggerReleaseRequest
+	73,  // 213: om.v1.OmService.TriggerElevationFix:input_type -> om.v1.TriggerElevationFixRequest
+	75,  // 214: om.v1.OmService.InstallPbm:input_type -> om.v1.InstallPbmRequest
+	77,  // 215: om.v1.OmService.UninstallPbm:input_type -> om.v1.UninstallPbmRequest
+	79,  // 216: om.v1.OmService.ConfigurePbm:input_type -> om.v1.ConfigurePbmRequest
+	82,  // 217: om.v1.OmService.RunBackup:input_type -> om.v1.RunBackupRequest
+	84,  // 218: om.v1.OmService.ListBackups:input_type -> om.v1.ListBackupsRequest
+	86,  // 219: om.v1.OmService.DeleteBackup:input_type -> om.v1.DeleteBackupRequest
+	98,  // 220: om.v1.OmService.GetBackupRisks:input_type -> om.v1.GetBackupRisksRequest
+	88,  // 221: om.v1.OmService.CheckRestore:input_type -> om.v1.CheckRestoreRequest
+	100, // 222: om.v1.OmService.GetRestoreCheck:input_type -> om.v1.GetRestoreCheckRequest
+	94,  // 223: om.v1.OmService.RunRestore:input_type -> om.v1.RunRestoreRequest
+	96,  // 224: om.v1.OmService.GetRestore:input_type -> om.v1.GetRestoreRequest
+	90,  // 225: om.v1.OmService.AllowWrites:input_type -> om.v1.AllowWritesRequest
+	92,  // 226: om.v1.OmService.MarkClusterRepaired:input_type -> om.v1.MarkClusterRepairedRequest
+	24,  // 227: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
+	32,  // 228: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
+	30,  // 229: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
+	34,  // 230: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
+	47,  // 231: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
+	49,  // 232: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
+	51,  // 233: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
+	53,  // 234: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
+	55,  // 235: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
+	57,  // 236: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
+	59,  // 237: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
+	61,  // 238: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
+	63,  // 239: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
+	66,  // 240: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
+	133, // 241: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
+	137, // 242: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
+	135, // 243: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
+	139, // 244: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
+	141, // 245: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
+	143, // 246: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
+	146, // 247: om.v1.OmService.GetSettings:output_type -> om.v1.GetSettingsResponse
+	148, // 248: om.v1.OmService.GetAdminSettings:output_type -> om.v1.GetAdminSettingsResponse
+	150, // 249: om.v1.OmService.UpdateSettings:output_type -> om.v1.UpdateSettingsResponse
+	158, // 250: om.v1.OmService.UpdateBackupStorage:output_type -> om.v1.UpdateBackupStorageResponse
+	161, // 251: om.v1.OmService.GetBackupConfigurePlan:output_type -> om.v1.GetBackupConfigurePlanResponse
+	152, // 252: om.v1.OmService.DeleteSettingOverride:output_type -> om.v1.DeleteSettingOverrideResponse
+	164, // 253: om.v1.OmService.ListProjects:output_type -> om.v1.ListProjectsResponse
+	166, // 254: om.v1.OmService.GetProject:output_type -> om.v1.GetProjectResponse
+	168, // 255: om.v1.OmService.CreateProject:output_type -> om.v1.CreateProjectResponse
+	170, // 256: om.v1.OmService.UpdateProject:output_type -> om.v1.UpdateProjectResponse
+	172, // 257: om.v1.OmService.DeleteProject:output_type -> om.v1.DeleteProjectResponse
+	177, // 258: om.v1.OmService.ListOperations:output_type -> om.v1.ListOperationsResponse
+	179, // 259: om.v1.OmService.GetOperation:output_type -> om.v1.GetOperationResponse
+	181, // 260: om.v1.OmService.ConfirmOperation:output_type -> om.v1.ConfirmOperationResponse
+	183, // 261: om.v1.OmService.CancelOperation:output_type -> om.v1.CancelOperationResponse
+	185, // 262: om.v1.OmService.ResumeOperation:output_type -> om.v1.ResumeOperationResponse
+	187, // 263: om.v1.OmService.AbandonOperation:output_type -> om.v1.AbandonOperationResponse
+	68,  // 264: om.v1.OmService.TriggerUninstall:output_type -> om.v1.TriggerUninstallResponse
+	110, // 265: om.v1.OmService.ConfirmUninstallLivePlan:output_type -> om.v1.ConfirmUninstallLivePlanResponse
+	112, // 266: om.v1.OmService.GetUninstallReport:output_type -> om.v1.GetUninstallReportResponse
+	116, // 267: om.v1.OmService.GetImportReport:output_type -> om.v1.GetImportReportResponse
+	118, // 268: om.v1.OmService.RevealImportCommand:output_type -> om.v1.RevealImportCommandResponse
+	129, // 269: om.v1.OmService.ListClusterPbmSummaries:output_type -> om.v1.ListClusterPbmSummariesResponse
+	70,  // 270: om.v1.OmService.TriggerImport:output_type -> om.v1.TriggerImportResponse
+	72,  // 271: om.v1.OmService.TriggerRelease:output_type -> om.v1.TriggerReleaseResponse
+	74,  // 272: om.v1.OmService.TriggerElevationFix:output_type -> om.v1.TriggerElevationFixResponse
+	76,  // 273: om.v1.OmService.InstallPbm:output_type -> om.v1.InstallPbmResponse
+	78,  // 274: om.v1.OmService.UninstallPbm:output_type -> om.v1.UninstallPbmResponse
+	80,  // 275: om.v1.OmService.ConfigurePbm:output_type -> om.v1.ConfigurePbmResponse
+	83,  // 276: om.v1.OmService.RunBackup:output_type -> om.v1.RunBackupResponse
+	85,  // 277: om.v1.OmService.ListBackups:output_type -> om.v1.ListBackupsResponse
+	87,  // 278: om.v1.OmService.DeleteBackup:output_type -> om.v1.DeleteBackupResponse
+	99,  // 279: om.v1.OmService.GetBackupRisks:output_type -> om.v1.GetBackupRisksResponse
+	89,  // 280: om.v1.OmService.CheckRestore:output_type -> om.v1.CheckRestoreResponse
+	108, // 281: om.v1.OmService.GetRestoreCheck:output_type -> om.v1.GetRestoreCheckResponse
+	95,  // 282: om.v1.OmService.RunRestore:output_type -> om.v1.RunRestoreResponse
+	97,  // 283: om.v1.OmService.GetRestore:output_type -> om.v1.GetRestoreResponse
+	91,  // 284: om.v1.OmService.AllowWrites:output_type -> om.v1.AllowWritesResponse
+	93,  // 285: om.v1.OmService.MarkClusterRepaired:output_type -> om.v1.MarkClusterRepairedResponse
+	227, // [227:286] is the sub-list for method output_type
+	168, // [168:227] is the sub-list for method input_type
+	168, // [168:168] is the sub-list for extension type_name
+	168, // [168:168] is the sub-list for extension extendee
+	0,   // [0:168] is the sub-list for field type_name
 }
 
 func init() { file_om_v1_om_proto_init() }

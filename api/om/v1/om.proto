@@ -1382,6 +1382,8 @@ message GetRestoreResponse {
   bool abandon_allows_writes = 26;
   // Why such an abandon would keep the block, empty when it would not.
   string write_block_stays_reason = 27;
+  // When PMM began to send the restore to Percona Backup for MongoDB, unset while it surely did not.
+  optional google.protobuf.Timestamp sent_at = 28;
 }
 
 // GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.

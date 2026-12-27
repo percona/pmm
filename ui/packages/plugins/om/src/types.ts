@@ -1411,6 +1411,8 @@ export interface OmRestore {
   error_namespace: string;
   /** How the cluster differs from the backup afterwards; unset until compared. */
   comparison?: OmRestoreComparison | null;
+  /** When PMM began to send it to PBM, unset while it surely did not. */
+  sent_at?: string | null;
   updated_at?: string | null;
   /** Whether it may still be writing or may still start. */
   may_be_writing: boolean;
