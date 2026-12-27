@@ -300,6 +300,54 @@ func TestReconcileWriteBlocks(t *testing.T) {
 	}
 }
 
+func TestWritesBlockedElsewhere(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	for name, tc := range map[string]struct {
+		mode any
+		read time.Duration
+		// kind and status are of an operation on the cluster that ended at a time, or not at all.
+		kind   string
+		status models.OmOperationStatus
+		ended  time.Duration
+		own    bool
+		want   bool
+	}{
+		"nobody's restore":                   {mode: float64(2), want: true},
+		"writes that are not blocked":        {mode: float64(1)},
+		"a mode that was not read":           {mode: nil},
+		"a scan that is stale":               {mode: float64(2), read: -16 * time.Minute},
+		"PMM's own block":                    {mode: float64(2), own: true, kind: restoreRunKind, status: models.OmOperationFailed, ended: -time.Hour},
+		"a restore that runs":                {mode: float64(2), kind: restoreRunKind, status: models.OmOperationRunning},
+		"a restore that failed before":       {mode: float64(2), kind: restoreRunKind, status: models.OmOperationFailed, ended: -2 * time.Minute, want: true},
+		"a restore nobody confirmed":         {mode: float64(2), kind: restoreRunKind, status: models.OmOperationAwaitingConfirmation, want: true},
+		"a scan from before a restore's end": {mode: float64(2), kind: restoreRunKind, status: models.OmOperationSucceeded, ended: -30 * time.Second},
+		"a lift that runs":                   {mode: float64(2), kind: allowWritesKind, status: models.OmOperationRunning},
+		"a scan from before a lift's end":    {mode: float64(2), kind: allowWritesKind, status: models.OmOperationSucceeded, ended: -30 * time.Second},
+		"a lift that ended before the scan":  {mode: float64(2), kind: allowWritesKind, status: models.OmOperationSucceeded, ended: -2 * time.Minute, want: true},
+		"a backup that ended after the scan": {mode: float64(2), kind: backupRunKind, status: models.OmOperationSucceeded, ended: -30 * time.Second, want: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			scan := newBackupScan(t)
+			if tc.kind != "" {
+				op := insertPbmOp(t, scan.db, scan.pbmCluster, tc.kind, tc.status)
+				if tc.ended != 0 {
+					_, err := scan.db.Exec("UPDATE om_operations SET finished_at = $1 WHERE id = $2", now.Add(tc.ended), op.ID)
+					require.NoError(t, err)
+				}
+				if tc.own {
+					blockWrites(t, scan.db, scan.clusterID, op.ID, now.Add(-2*time.Hour))
+				}
+			}
+			scan.reader.facts[scan.clusterID] = map[string]any{
+				factPbmClusterWriteBlockMode: tc.mode, factPbmClusterAttemptedAt: now.Add(tc.read - time.Minute).Format(time.RFC3339Nano),
+			}
+			summary, _, err := buildPbmSummary(t.Context(), scan.reader, scan.db.Querier, scan.clusterID, now)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, summary.WritesBlockedElsewhere)
+		})
+	}
+}
+
 func TestPartlyRestoredCluster(t *testing.T) {
 	repair := func(t *testing.T, f configureFixture, phrase string) (string, error) {
 		t.Helper()

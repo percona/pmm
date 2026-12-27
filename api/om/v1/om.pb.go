@@ -8864,8 +8864,10 @@ type PbmSummary struct {
 	MarkRepairedPhrase *string `protobuf:"bytes,19,opt,name=mark_repaired_phrase,json=markRepairedPhrase,proto3,oneof" json:"mark_repaired_phrase,omitempty"`
 	// Whether PMM did not see that restore delete data, so that the cluster may still be whole.
 	PartlyRestoredUncertain bool `protobuf:"varint,20,opt,name=partly_restored_uncertain,json=partlyRestoredUncertain,proto3" json:"partly_restored_uncertain,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Whether the latest read found writes blocked on the cluster by someone other than PMM.
+	WritesBlockedElsewhere bool `protobuf:"varint,21,opt,name=writes_blocked_elsewhere,json=writesBlockedElsewhere,proto3" json:"writes_blocked_elsewhere,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *PbmSummary) Reset() {
@@ -9034,6 +9036,13 @@ func (x *PbmSummary) GetMarkRepairedPhrase() string {
 func (x *PbmSummary) GetPartlyRestoredUncertain() bool {
 	if x != nil {
 		return x.PartlyRestoredUncertain
+	}
+	return false
+}
+
+func (x *PbmSummary) GetWritesBlockedElsewhere() bool {
+	if x != nil {
+		return x.WritesBlockedElsewhere
 	}
 	return false
 }
@@ -13980,7 +13989,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\v_agent_userB\x16\n" +
 	"\x14_pbm_package_versionB\x12\n" +
 	"\x10_pbm_unit_activeB\x19\n" +
-	"\x17_pbm_uri_names_database\"\xa9\b\n" +
+	"\x17_pbm_uri_names_database\"\xe3\b\n" +
 	"\n" +
 	"PbmSummary\x12\x1d\n" +
 	"\n" +
@@ -14005,7 +14014,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x15partly_restored_since\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x13partlyRestoredSince\x88\x01\x01\x12Q\n" +
 	"\x14writes_blocked_since\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\x12writesBlockedSince\x88\x01\x01\x125\n" +
 	"\x14mark_repaired_phrase\x18\x13 \x01(\tH\x04R\x12markRepairedPhrase\x88\x01\x01\x12:\n" +
-	"\x19partly_restored_uncertain\x18\x14 \x01(\bR\x17partlyRestoredUncertainB\n" +
+	"\x19partly_restored_uncertain\x18\x14 \x01(\bR\x17partlyRestoredUncertain\x128\n" +
+	"\x18writes_blocked_elsewhere\x18\x15 \x01(\bR\x16writesBlockedElsewhereB\n" +
 	"\n" +
 	"\b_read_atB\x0f\n" +
 	"\r_attempted_atB\x18\n" +

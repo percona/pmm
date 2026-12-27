@@ -42,6 +42,30 @@ import type { OmOperation, OmPbmSummary } from '../types';
 const ALLOW_WRITES_COMMAND =
   'db.adminCommand({ setUserWriteBlockMode: 1, global: false })';
 
+const BLOCKED_ELSEWHERE = 'Writes are blocked on this cluster, not by PMM';
+
+const LiftByHand = ({
+  intro,
+  openRestore,
+}: {
+  intro: string;
+  openRestore: OmOperation | undefined;
+}) => (
+  <>
+    {isFailedRestore(openRestore) && (
+      <Typography variant="body2" sx={{ mt: 1 }}>
+        Do not lift it while a restore may still run. First click{' '}
+        <strong>Resume</strong> in the failed restore, or restart pbm-agent on
+        every member that holds data.
+      </Typography>
+    )}
+    <Typography variant="body2" sx={{ mt: 1, mb: 0.5 }}>
+      {intro}
+    </Typography>
+    <CommandField command={ALLOW_WRITES_COMMAND} />
+  </>
+);
+
 /** The statuses of a restore that has begun to change the cluster or may do so. */
 const RESTORING: readonly OmOperation['status'][] = [
   'queued',
@@ -70,8 +94,9 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
   const {
     partly_restored_since: partlySince,
     writes_blocked_since: blockedSince,
+    writes_blocked_elsewhere: blockedElsewhere,
   } = summary;
-  if (!partlySince && !blockedSince && !open) {
+  if (!partlySince && !blockedSince && !blockedElsewhere && !open) {
     return null;
   }
   return (
@@ -95,10 +120,14 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
         </Tooltip>
       )}
       {/* A running restore blocks writes itself. */}
-      {blockedSince && !restoring && (
+      {(blockedSince || blockedElsewhere) && !restoring && (
         <Tooltip
           describeChild
-          title={`PMM's write block is on since ${exactTime(blockedSince)}: ${WRITE_BLOCK_EFFECT}`}
+          title={`${
+            blockedSince
+              ? `PMM's write block is on since ${exactTime(blockedSince)}`
+              : BLOCKED_ELSEWHERE
+          }: ${WRITE_BLOCK_EFFECT}`}
         >
           <Chip
             tabIndex={0}
@@ -204,15 +233,24 @@ export const ClusterRestoreNotices = ({
           PMM's write block is on since a restore on {exactTime(blockedSince)}:{' '}
           {WRITE_BLOCK_EFFECT}
           {canMutate && (
-            <>
-              <Typography variant="body2" sx={{ mt: 1, mb: 0.5 }}>
-                Do it without PMM:
-              </Typography>
-              <CommandField command={ALLOW_WRITES_COMMAND} />
-            </>
+            <LiftByHand intro="Do it without PMM:" openRestore={openRestore} />
           )}
         </Alert>
       )}
+      {summary?.writes_blocked_elsewhere &&
+        !blockedSince &&
+        !isRestoring(openRestore) && (
+          <Alert severity="warning" data-testid="om-writes-blocked-elsewhere">
+            {BLOCKED_ELSEWHERE}: {WRITE_BLOCK_EFFECT} PMM does not lift this
+            block.
+            {canMutate && (
+              <LiftByHand
+                intro="If nobody blocks writes on purpose, lift it yourself:"
+                openRestore={openRestore}
+              />
+            )}
+          </Alert>
+        )}
     </>
   );
 };

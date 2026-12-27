@@ -36,6 +36,7 @@ afterEach(() => vi.unstubAllGlobals());
 const PARTLY = { partly_restored_since: '2026-12-24T10:10:00Z' };
 const MAYBE_PARTLY = { ...PARTLY, partly_restored_uncertain: true };
 const BLOCKED = { writes_blocked_since: '2026-12-24T10:00:00Z' };
+const ELSEWHERE = { writes_blocked_elsewhere: true };
 const restore = (status: 'failed' | 'running' | 'awaiting_confirmation') =>
   anOperation({ kind: 'restore.run', status });
 
@@ -82,7 +83,14 @@ describe('ClusterRestoreChips', () => {
       [restore('failed')],
       ['Partly restored', 'Write block on', 'Restore failed'],
     ],
+    ['writes someone else blocks', ELSEWHERE, [], ['Write block on']],
     ['a running restore', BLOCKED, [restore('running')], ['Restoring']],
+    [
+      'a running restore after such a block',
+      ELSEWHERE,
+      [restore('running')],
+      ['Restoring'],
+    ],
     [
       'a restore nobody confirmed yet',
       {},
@@ -164,9 +172,36 @@ describe('ClusterRestoreNotices', () => {
     );
   });
 
-  it('does not call writes blocked while a restore runs', () => {
-    const { container } = notices(BLOCKED, restore('running'));
-    expect(container).toBeEmptyDOMElement();
+  it.each([BLOCKED, ELSEWHERE])(
+    'does not call writes blocked while a restore runs, %o',
+    (summary) => {
+      const { container } = notices(summary, restore('running'));
+      expect(container).toBeEmptyDOMElement();
+    }
+  );
+
+  it.each([
+    ['om-writes-blocked-notice', BLOCKED],
+    ['om-writes-blocked-elsewhere', ELSEWHERE],
+  ])('warns in %s of a failed restore that may still run', (id, summary) => {
+    const warning =
+      /Do not lift it while a restore may still run\. First click Resume in the failed restore, or restart pbm-agent on every member that holds data\./;
+    const { unmount } = notices(summary);
+    expect(screen.getByTestId(id)).not.toHaveTextContent(warning);
+    unmount();
+    notices(summary, restore('failed'));
+    expect(screen.getByTestId(id)).toHaveTextContent(warning);
+  });
+
+  it('gives the command for a block that is not of PMM, and does not offer to lift it', () => {
+    notices(ELSEWHERE, restore('failed'));
+    expect(screen.getByTestId('om-writes-blocked-elsewhere')).toHaveTextContent(
+      /^Writes are blocked on this cluster, not by PMM: applications cannot write.* PMM does not lift this block\./
+    );
+    expect(
+      screen.getByDisplayValue(/setUserWriteBlockMode: 1, global: false/)
+    ).toBeVisible();
+    expect(names()).not.toContain('Allow writes');
   });
 
   it('offers what helps, and to mark as repaired only without an open restore', () => {

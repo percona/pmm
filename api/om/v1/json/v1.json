@@ -903,6 +903,11 @@
                         "description": "Whether PMM did not see that restore delete data, so that the cluster may still be whole.",
                         "type": "boolean",
                         "x-order": 19
+                      },
+                      "writes_blocked_elsewhere": {
+                        "description": "Whether the latest read found writes blocked on the cluster by someone other than PMM.",
+                        "type": "boolean",
+                        "x-order": 20
                       }
                     }
                   },

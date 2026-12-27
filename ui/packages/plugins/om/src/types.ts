@@ -1506,6 +1506,8 @@ export interface OmPbmSummary {
   partly_restored_uncertain?: boolean;
   /** Since when PMM's write block is on after a restore. */
   writes_blocked_since?: string | null;
+  /** Whether the latest read found writes blocked by someone other than PMM. */
+  writes_blocked_elsewhere?: boolean;
   /** What to type to mark a partly restored cluster as repaired. */
   mark_repaired_phrase?: string | null;
 }

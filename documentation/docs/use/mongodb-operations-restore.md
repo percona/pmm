@@ -111,6 +111,8 @@ If PMM can't lift the block, connect to the primary as a user with the `root` ro
 db.adminCommand({ setUserWriteBlockMode: 1, global: false })
 ```
 
+If the cluster shows that writes are blocked, but not by PMM, PMM doesn't offer **Allow writes**. Find out whether somebody blocked them on purpose. If nobody did, run the same command.
+
 ## After the restore
 
 When the restore is done, PMM compares collections, indexes, and the names of users and roles with the backup. It doesn't compare documents. The dialog says **The restore is done** and lists what to check.

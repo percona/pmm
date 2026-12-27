@@ -829,10 +829,13 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   a block that is on does not say that all of them arrived. After one without an answer the row stays after a lift too, with
   `on_since` unset, for those 20 minutes. A block that a switch puts on later still has no row then: a
   member that froze right before the switch and goes on after PMM gave up and the 20 minutes are over can cause that. PMM takes such a
-  block for somebody else's: it neither shows nor lifts it, `AllowWrites` refuses, and an admin lifts it with the command. In the same
+  block for somebody else's and does not lift it, `AllowWrites` refuses, and an admin lifts it with the command. In the same
   way a late switch off, one of a lift that got no answer, can end the block of a later restore. Later restores keep that time, and only a switch of their own without an
   answer sets a later one. When every switch was answered, the row goes with the lift. A mode that was not read
   removes nothing, and raises `writes_blocked` for a block PMM saw on.
+- **`PbmSummary.writes_blocked_elsewhere`** is true for a block that is on without a row, by the latest scan while that is not stale.
+  A scan that began before the last `restore.run` or `cluster.allow_writes` ended says nothing, as it may have read PMM's own block, and
+  neither does one while such an operation runs. The page then gives the command.
 - **`restore_incomplete`** marks a cluster that a restore left half done, or may have: when a restore that may still run or start was
   abandoned before PMM saw it drop data, `PbmSummary.partly_restored_uncertain` is true, until a later one drops data. `backup.run` is refused meanwhile, and a
   backup that a scan finds and that started meanwhile gets the warning `cluster_partly_restored`. A later restore

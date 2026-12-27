@@ -155,6 +155,10 @@ func buildPbmSummary(
 	if err != nil {
 		return nil, pbmMemberReads{}, err
 	}
+	summary.WritesBlockedElsewhere, err = writesBlockedElsewhere(q, clusterID, clusterFacts, now)
+	if err != nil {
+		return nil, pbmMemberReads{}, err
+	}
 	if attemptedAt, ok := factTime(clusterFacts, factPbmClusterAttemptedAt); ok {
 		summary.AttemptedAt = timestamppb.New(attemptedAt)
 	}

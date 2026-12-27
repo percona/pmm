@@ -519,6 +519,24 @@ func (s *ScanScheduler) reconcileWriteBlock(ctx context.Context, clusterID strin
 	})
 }
 
+// writesBlockedElsewhere reports whether a current scan read a write block that is not PMM's; one that began before PMM's last
+// restore or lift ended may have read PMM's own.
+func writesBlockedElsewhere(q *reform.Querier, clusterID string, facts map[string]any, now time.Time) (bool, error) {
+	mode, known := facts[factPbmClusterWriteBlockMode].(float64)
+	at, read := factTime(facts, factPbmClusterAttemptedAt)
+	if !known || !read || mode == writeBlockModeOff || now.Sub(at) > pbmStaleAfter {
+		return false, nil
+	}
+	var own bool
+	err := q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_write_blocks WHERE cluster_id = $1) OR EXISTS (SELECT 1 FROM om_operations "+
+		"WHERE cluster_id = $1 AND kind IN ($2, $3) AND (status IN ('queued', 'running', 'cancelling') OR finished_at >= $4))",
+		clusterID, restoreRunKind, allowWritesKind, at).Scan(&own)
+	if err != nil {
+		return false, fmt.Errorf("failed to look for PMM's write block on cluster %s: %w", clusterID, err)
+	}
+	return !own, nil
+}
+
 // settleIntendedBlock settles a write block that PMM meant to switch on and has not seen on, from a read at a time.
 func settleIntendedBlock(tx *reform.TX, block *models.OmWriteBlock, at time.Time, on bool) error {
 	if !at.After(block.IntendedAt) {

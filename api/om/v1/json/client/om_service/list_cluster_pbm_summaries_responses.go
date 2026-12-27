@@ -582,6 +582,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// Whether PMM did not see that restore delete data, so that the cluster may still be whole.
 	PartlyRestoredUncertain bool `json:"partly_restored_uncertain,omitempty"`
 
+	// Whether the latest read found writes blocked on the cluster by someone other than PMM.
+	WritesBlockedElsewhere bool `json:"writes_blocked_elsewhere,omitempty"`
+
 	// configure
 	Configure *ListClusterPbmSummariesOKBodySummariesItems0Configure `json:"configure,omitempty"`
 
