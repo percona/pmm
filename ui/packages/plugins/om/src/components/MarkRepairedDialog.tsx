@@ -29,6 +29,7 @@ import {
 import { ConfirmPhraseField } from './ConfirmPhraseField';
 import { OmError } from './OmError';
 import { useMarkRepaired } from '../restoreHooks';
+import { WRITE_BLOCK_EFFECT } from '../restores';
 
 /** Takes an admin's word that a partly restored cluster was repaired in another way. */
 export const MarkRepairedDialog = ({
@@ -64,7 +65,7 @@ export const MarkRepairedDialog = ({
             </Alert>
             {writesBlocked && (
               <Alert severity="warning">
-                Applications still cannot write to this cluster.
+                PMM's write block is still on: {WRITE_BLOCK_EFFECT}
               </Alert>
             )}
           </Stack>

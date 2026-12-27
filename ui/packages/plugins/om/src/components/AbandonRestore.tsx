@@ -98,7 +98,7 @@ export const AbandonRestore = ({
           )}
           {!allowWrites && (
             <Typography variant="body2">
-              Writes stay blocked until somebody allows them.
+              PMM's write block stays on until somebody allows writes.
               {stays && ` ${stays}`}
             </Typography>
           )}

@@ -45,7 +45,11 @@ const chips = () =>
 describe('ClusterRestoreChips', () => {
   it.each([
     ['om-partly-restored', 'Partly restored', /Do not use this cluster/],
-    ['om-writes-blocked', 'Writes blocked', /Applications cannot write/],
+    [
+      'om-writes-blocked',
+      'Write block on',
+      /: applications cannot write, except those that log in/,
+    ],
   ])('says since when to a keyboard on %s', async (id, label, text) => {
     renderWithClient(
       <ClusterRestoreChips summary={aSummary({ ...PARTLY, ...BLOCKED })} />
@@ -63,12 +67,12 @@ describe('ClusterRestoreChips', () => {
     ['no restore', {}, [], []],
     ['a partly restored cluster', PARTLY, [], ['Partly restored']],
     ['one that may be', MAYBE_PARTLY, [], ['May be partly restored']],
-    ['blocked writes', BLOCKED, [], ['Writes blocked']],
+    ['blocked writes', BLOCKED, [], ['Write block on']],
     [
       'both and a failed restore',
       { ...PARTLY, ...BLOCKED },
       [restore('failed')],
-      ['Partly restored', 'Writes blocked', 'Restore failed'],
+      ['Partly restored', 'Write block on', 'Restore failed'],
     ],
     ['a running restore', BLOCKED, [restore('running')], ['Restoring']],
     [
@@ -135,7 +139,7 @@ describe('ClusterRestoreNotices', () => {
       /Partly restored since .*2026.*: do not use this cluster/
     );
     expect(screen.getByTestId('om-writes-blocked-notice')).toHaveTextContent(
-      /cannot write to this cluster. PMM blocked writes for a restore on .*2026/
+      /write block is on since a restore on .*2026.*applications cannot write, except those that log in/
     );
     expect(
       screen.getByDisplayValue(/setUserWriteBlockMode: 1, global: false/)

@@ -401,14 +401,29 @@ describe('restoreOutcome', () => {
 
 describe('the words of a restore', () => {
   it('never takes an unknown write block for one that is off', () => {
-    expect(writesText('WRITE_BLOCK_STATE_ON')).toMatch(/cannot write/);
-    expect(writesText('WRITE_BLOCK_STATE_OFF')).toMatch(/does not block/);
+    const partial = {
+      code: 'write_block_partial',
+      blocking: false,
+      text: 'the cluster does not enforce authentication',
+    };
+    expect(
+      writesText({ write_block: 'WRITE_BLOCK_STATE_ON', warnings: null })
+    ).toBe(
+      "PMM's write block is on: applications cannot write, except those that log in to a cluster that does not enforce authentication."
+    );
+    expect(
+      writesText({ write_block: 'WRITE_BLOCK_STATE_ON', warnings: [partial] })
+    ).toBe(
+      "PMM's write block is on: only applications that log in may still write, as this cluster does not enforce authentication."
+    );
+    expect(
+      writesText({ write_block: 'WRITE_BLOCK_STATE_OFF', warnings: [partial] })
+    ).toMatch(/does not block/);
     for (const block of [
       'WRITE_BLOCK_STATE_UNKNOWN',
       'WRITE_BLOCK_STATE_UNSPECIFIED',
-      undefined,
     ] as const) {
-      expect(writesText(block)).toMatch(/does not know/);
+      expect(writesText({ write_block: block })).toMatch(/does not know/);
     }
   });
 

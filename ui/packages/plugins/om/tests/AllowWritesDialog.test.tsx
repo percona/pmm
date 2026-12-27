@@ -298,7 +298,11 @@ describe('MarkRepairedDialog', () => {
     const onAllowWrites = mark(true);
     type(PHRASE);
     press('Mark as repaired');
-    expect(await screen.findByText(/still cannot write/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        /write block is still on: applications cannot write/
+      )
+    ).toBeVisible();
     press('Allow writes');
     expect(onAllowWrites).toHaveBeenCalled();
   });

@@ -1399,7 +1399,7 @@ export interface OmRestore {
   state: OmRestoreState;
   /** What it found on its way. */
   warnings?: OmRestoreFinding[] | null;
-  /** The clients seen connected while it ran. */
+  /** The clients seen connected while the restore ran that may have written. */
   clients?: OmRestoreClient[] | null;
   /** Whether it began to drop data, so that the cluster is only partly restored unless it finished. */
   data_dropped: boolean;
@@ -1416,7 +1416,7 @@ export interface OmRestore {
   may_be_writing: boolean;
   /** Whether a new restore may replace this failed one. */
   can_restore_again: boolean;
-  /** Whether PMM blocks the writes of applications on the cluster now. */
+  /** Whether PMM's write block is on now. */
   write_block: OmWriteBlockState;
   /** Whether a resume is taken now. */
   can_resume: boolean;
@@ -1498,7 +1498,7 @@ export interface OmPbmSummary {
   partly_restored_since?: string | null;
   /** Whether PMM did not see that restore delete data, so that the cluster may still be whole. */
   partly_restored_uncertain?: boolean;
-  /** Since when PMM blocks the writes of applications after a restore. */
+  /** Since when PMM's write block is on after a restore. */
   writes_blocked_since?: string | null;
   /** What to type to mark a partly restored cluster as repaired. */
   mark_repaired_phrase?: string | null;

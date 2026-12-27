@@ -270,7 +270,7 @@ describe('a failed restore', () => {
     expect(what).toHaveTextContent('PBM stopped');
     expect(what).toHaveTextContent('The restore stopped at shop.aU+000Ab.');
     expect(screen.getByTestId('om-restore-writes')).toHaveTextContent(
-      /Applications cannot write/
+      /write block is on: applications cannot write, except/
     );
     expect(screen.getByTestId('om-restore-actions')).toHaveTextContent(
       /Restore again: .*Allow writes: .*Abandon: /
@@ -516,8 +516,8 @@ describe('an abandon', () => {
       write_block_stays_reason: 'data_may_have_changed',
     });
     expect(box()).not.toBeChecked();
-    expect(screen.getByText(/Writes stay blocked/)).toHaveTextContent(
-      'Writes stay blocked until somebody allows them. The data may have changed.'
+    expect(screen.getByText(/write block stays on/)).toHaveTextContent(
+      "PMM's write block stays on until somebody allows writes. The data may have changed."
     );
     typePhrase();
     expect(await send()).toMatchObject({ allow_writes: false });
@@ -644,7 +644,7 @@ describe('an abandon', () => {
   it('offers to allow writes when the block was kept', async () => {
     await abandonWith({ write_block_kept: true }, 'WRITE_BLOCK_STATE_ON');
     expect(
-      await screen.findByText(/Applications still cannot write/)
+      await screen.findByText(/write block is on: applications cannot/)
     ).toBeVisible();
     expect(button('Allow writes')).toBeEnabled();
   });
@@ -659,7 +659,7 @@ describe('an abandon', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     show({ status: 'abandoned' }, { write_block: 'WRITE_BLOCK_STATE_ON' });
     expect(
-      await screen.findByText(/Applications still cannot write/)
+      await screen.findByText(/write block is on: applications cannot/)
     ).toBeVisible();
     const lift = anOperation({ id: 'lift', kind: 'cluster.allow_writes' });
     server.operations = [lift, ...server.operations];
@@ -667,14 +667,18 @@ describe('an abandon', () => {
     expect(
       await screen.findByText('PMM is allowing writes again.')
     ).toBeVisible();
-    expect(screen.queryByText(/still cannot write/)).toBeNull();
+    expect(
+      screen.queryByText(/write block is on: applications cannot/)
+    ).toBeNull();
     server.operations = [
       { ...lift, status: 'succeeded' },
       server.operations[1],
     ];
     server.answers[`/restores/${RESTORE}`] = aRestore();
     await act(() => vi.advanceTimersByTimeAsync(31000));
-    expect(screen.queryByText(/still cannot write/)).toBeNull();
+    expect(
+      screen.queryByText(/write block is on: applications cannot/)
+    ).toBeNull();
     expect(button('Allow writes')).toBeNull();
   });
 

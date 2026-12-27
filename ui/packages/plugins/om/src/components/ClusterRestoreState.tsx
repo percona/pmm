@@ -30,7 +30,11 @@ import { OmError } from './OmError';
 import { ALLOW_WRITES, isFailedRestore, openRestoreOf } from '../backups';
 import { exactTime } from '../format';
 import { useOmOperations } from '../operationHooks';
-import { RESTART_AGENTS, partlyRestoredOf } from '../restores';
+import {
+  RESTART_AGENTS,
+  WRITE_BLOCK_EFFECT,
+  partlyRestoredOf,
+} from '../restores';
 import type { OmOperation, OmPbmSummary } from '../types';
 
 /** Lifts a write block without PMM, as pmm-managed names it. */
@@ -93,13 +97,13 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
       {blockedSince && !restoring && (
         <Tooltip
           describeChild
-          title={`Applications cannot write. Since ${exactTime(blockedSince)}`}
+          title={`PMM's write block is on since ${exactTime(blockedSince)}: ${WRITE_BLOCK_EFFECT}`}
         >
           <Chip
             tabIndex={0}
             size="small"
             color="warning"
-            label="Writes blocked"
+            label="Write block on"
             data-testid="om-writes-blocked"
           />
         </Tooltip>
@@ -196,8 +200,8 @@ export const ClusterRestoreNotices = ({
             )
           }
         >
-          Applications cannot write to this cluster. PMM blocked writes for a
-          restore on {exactTime(blockedSince)}.
+          PMM's write block is on since a restore on {exactTime(blockedSince)}:{' '}
+          {WRITE_BLOCK_EFFECT}
           {canMutate && (
             <>
               <Typography variant="body2" sx={{ mt: 1, mb: 0.5 }}>

@@ -701,7 +701,7 @@ export const PBM_STEP_LABEL: Record<string, string> = {
   restore_preflight: 'Reading the backup in PBM',
   restore_compare: 'Comparing the backup with the cluster',
   restore_ready: 'Checking that nothing has changed',
-  restore_guard_on: 'Blocking writes of applications',
+  restore_guard_on: 'Switching the write block on',
   restore_start: 'Starting the restore',
   restore_observe: 'Waiting for PBM to finish the restore',
   restore_users: "Bringing back PMM's users",

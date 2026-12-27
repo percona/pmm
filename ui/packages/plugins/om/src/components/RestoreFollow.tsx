@@ -37,6 +37,7 @@ import {
   failedHead,
   newDatabases,
   unsureText,
+  writesText,
   type RestoreOutcome,
 } from '../restores';
 import { useNow } from '../useNow';
@@ -403,10 +404,7 @@ export const RestoreAbandoned = ({
             )
           }
         >
-          The restore is abandoned.{' '}
-          {restore.write_block === 'WRITE_BLOCK_STATE_ON'
-            ? 'Applications still cannot write.'
-            : outcome?.writes}
+          The restore is abandoned. {writesText(restore)}
         </Alert>
       ) : (
         <Alert severity="info">The restore is abandoned.</Alert>

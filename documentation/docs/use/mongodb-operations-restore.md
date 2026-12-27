@@ -34,7 +34,7 @@ Before you restore a cluster, make sure that:
 - The storage settings are applied to PBM, and no other backup operation is open on the cluster.
 - Every member is up, `pbm-agent` runs on every member that holds data, and the cluster has a primary.
 - The cluster has the same feature compatibility version as when the backup was taken. If only the MongoDB major version differs, the report shows a warning and you can go on.
-- PMM can block writes during the restore. This needs feature compatibility version 6.0 or later, and PMM's user on the cluster must have the right to switch the block. Without it you can still restore, but nothing stops the writes of applications.
+- PMM can block writes during the restore. This needs feature compatibility version 6.0 or later, and PMM's user on the cluster must have the right to switch the block. Without it you can still restore, but nothing stops the writes of applications. If the cluster doesn't enforce authentication, applications that log in may still write past the block.
 
 You can restore a cluster even if **Back up this cluster** is off in its **Backup settings**.
 
@@ -53,7 +53,7 @@ PMM first checks what the restore would change. The check changes nothing. To re
 
 1. Go to **MongoDB > Operations > Fleet**, select the **Clusters** tab, and click **Backups** in the cluster's **Backup** column.
 2. Open the actions menu in the backup's row and click **Restore**. If the action is disabled, hover over it to see why.
-3. Read the report. It shows the time that the cluster goes back to, the databases that are deleted, the warnings, and how the cluster differs from the backup. If PMM can't block writes, or can't tell, the warnings say so. If the backup can't be restored now, the report lists what to solve first. Solve it, then click **Check again**.
+3. Read the report. It shows the time that the cluster goes back to, the databases that are deleted, the warnings, and how the cluster differs from the backup. If PMM can't block all writes, or can't tell, the warnings say so. If the backup can't be restored now, the report lists what to solve first. Solve it, then click **Check again**.
 4. Click **Continue**. PMM checks every member. If the check is more than an hour old, run it again first.
 5. Read the confirmation. If applications are connected, or if PMM can't tell, stop them and select the checkbox.
 6. Type the phrase that the dialog shows, then click **Restore**. If nobody confirms within an hour, PMM cancels the restore and changes nothing.
@@ -78,18 +78,19 @@ To see the names of the collections, open the actions menu in the backup's row a
 
 ## Write block
 
-PMM blocks the writes of applications before the restore starts and allows them again after a restore that succeeds. Until then, their writes fail with the error `UserWritesBlocked`. Applications can still read, but what they read during the restore is incomplete.
+PMM switches a write block on before the restore starts and off again after a restore that succeeds. Until then, the writes that it holds back fail with the error `UserWritesBlocked`. Applications can still read, but what they read during the restore is incomplete.
 
 The block has the following limits:
 
 - Users who can bypass it, such as users with the `root` role, can still write. What they write during the restore can be lost or stay in the cluster.
 - If the cluster's feature compatibility version is lower than 6.0, or PMM's user may not switch the block, the restore goes on without a block. The report and the confirmation say so before you start it, and also when PMM could not find out.
+- If the cluster doesn't enforce authentication, the block holds back only applications that connect without logging in. Applications that log in may still write, whatever their rights, so stop them before the restore. The report and the confirmation say so, and also when PMM could not find out.
 - PMM lifts only a block that it set itself.
 
 What happens to the block after a restore fails depends on the data:
 
 - **The restore surely never started**: PMM allows writes again by itself. It keeps the block if an earlier restore left the cluster partly restored, if an earlier abandoned restore may still run, or if the block was already kept on from an earlier restore.
-- **The data may have changed**: the block stays on until a new restore succeeds or you allow writes again. The cluster shows **Writes blocked**.
+- **The data may have changed**: the block stays on until a new restore succeeds or you allow writes again. The cluster shows **Write block on**.
 
 ### Allow writes again
 
@@ -100,7 +101,7 @@ Check the data first, because allowing writes doesn't repair it. To allow writes
 {.power-number}
 
 1. In the cluster's **Backup** column, click **Backups**.
-2. In the notice about blocked writes, click **Allow writes**, then confirm.
+2. In the notice about the write block, click **Allow writes**, then confirm.
 
 If PMM can't lift the block, connect to the primary as a user with the `root` role and run the following command. After a restore, this user has the password from the backup. PMM sees the change at its next scan:
 
@@ -142,7 +143,7 @@ The actions do the following:
 
 - **Resume** goes on where PMM stopped and never sends the restore a second time. PMM doesn't offer it for a restore that surely never started. In that state applications may have written to the cluster since, so a restore needs a new check and a new confirmation.
 - **Restore again** opens the list of backups. A new check and a new confirmation follow, and the new restore replaces the failed one.
-- **Abandon** ends PMM's work on the restore. It doesn't repair or undo anything, and it doesn't stop a restore that still runs. If writes are blocked, choose whether applications can write again.
+- **Abandon** ends PMM's work on the restore. It doesn't repair or undo anything, and it doesn't stop a restore that still runs. If the write block is on, choose whether applications can write again.
 
 #### Abandon a restore that may still run
 
@@ -151,7 +152,7 @@ If PMM doesn't know whether a restore has ended, the restore can still run or st
 
 1. Restart `pbm-agent` right away on every member that holds data, also if another user than the default one runs it. This stops a restore that still runs, so the cluster can be left only partly restored.
 2. If a host is down, restart `pbm-agent` there as soon as the host is back.
-3. Keep writes blocked until `pbm-agent` was restarted on every one of these members.
+3. Keep the write block on until `pbm-agent` was restarted on every one of these members.
 4. Restore a backup.
 
 ### Repair a partly restored cluster
@@ -160,7 +161,7 @@ A cluster that a restore left half done shows **Partly restored**. If PMM didn't
 
 To repair the cluster, restore a backup. If the last restore stopped at a collection, choose another backup. When the restore succeeds, the mark goes away.
 
-If you repaired the data in another way, for example from an export, abandon the failed restore, click **Mark as repaired** in the cluster's list of backups, and type the phrase. PMM doesn't check the data. If the restore may still run, first restart `pbm-agent` on every member that holds data, because PMM doesn't remind you of it after you mark the cluster. If writes are still blocked, also click **Allow writes**.
+If you repaired the data in another way, for example from an export, abandon the failed restore, click **Mark as repaired** in the cluster's list of backups, and type the phrase. PMM doesn't check the data. If the restore may still run, first restart `pbm-agent` on every member that holds data, because PMM doesn't remind you of it after you mark the cluster. If the write block is still on, also click **Allow writes**.
 
 ## Check what isn't supported yet
 

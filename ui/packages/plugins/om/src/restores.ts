@@ -28,7 +28,6 @@ import type {
   OmRestoreFinding,
   OmRestoreReport,
   OmRestoreState,
-  OmWriteBlockState,
 } from './types';
 
 /** How long the server takes a check as a base for a restore (ms). */
@@ -49,10 +48,16 @@ const RISK_FINDINGS = [
 export const isRiskFinding = ({ code }: OmRestoreFinding): boolean =>
   RISK_FINDINGS.includes(code);
 
-/** The findings that PMM cannot block writes during a restore, or could not find out. */
-const WRITE_BLOCK_FINDINGS = ['write_block_unavailable', 'write_block_unknown'];
+const WRITE_BLOCK_PARTIAL = 'write_block_partial';
 
-/** Whether PMM blocks writes during a restore, as far as its notices tell. */
+/** The findings that PMM cannot block all writes during a restore, or could not find out. */
+const WRITE_BLOCK_FINDINGS = [
+  'write_block_unavailable',
+  WRITE_BLOCK_PARTIAL,
+  'write_block_unknown',
+];
+
+/** Whether PMM blocks all writes during a restore, as far as its notices tell. */
 export const blocksWrites = (restore: OmRestore): boolean =>
   !restore.notices?.some(({ code }) => WRITE_BLOCK_FINDINGS.includes(code));
 
@@ -139,13 +144,21 @@ export interface RestoreOutcome {
   more: RestoreAction[];
 }
 
+/** What PMM's write block does on a cluster of which it is not known whether it enforces authentication. */
+export const WRITE_BLOCK_EFFECT =
+  'applications cannot write, except those that log in to a cluster that does not enforce authentication.';
+
 const WRITES_UNKNOWN = 'PMM does not know whether applications can write.';
 
-/** Whether applications can write, in words; only PMM's own block is known. */
-export function writesText(block: OmWriteBlockState | undefined): string {
-  switch (block) {
+/** Whether applications can write after a restore, in words. */
+export function writesText(
+  restore: Pick<OmRestore, 'write_block' | 'warnings'>
+): string {
+  switch (restore.write_block) {
     case 'WRITE_BLOCK_STATE_ON':
-      return 'Applications cannot write to this cluster. PMM blocks their writes.';
+      return restore.warnings?.some(({ code }) => code === WRITE_BLOCK_PARTIAL)
+        ? "PMM's write block is on: only applications that log in may still write, as this cluster does not enforce authentication."
+        : `PMM's write block is on: ${WRITE_BLOCK_EFFECT}`;
     case 'WRITE_BLOCK_STATE_OFF':
       return 'PMM does not block writes on this cluster.';
     default:
@@ -385,7 +398,7 @@ export function restoreOutcome(
       (!repairedSince && (leftPartly || restore.may_be_writing)) ||
       !!partlyRestored,
     repairedSince,
-    writes: writesText(restore.write_block),
+    writes: writesText(restore),
     actions: leading.map(action),
     more: ALL_ACTIONS.filter(
       (name) => taken[name] && !leading.includes(name)
