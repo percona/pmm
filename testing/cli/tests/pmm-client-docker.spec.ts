@@ -1,4 +1,4 @@
-import { expect, test } from '@helpers/test';
+import { expect, requirePmmClient, test } from '@helpers/test';
 import * as cli from '@helpers/cli-helper';
 import { getPmmAdminMinorVersion } from '@helpers/pmm-admin';
 import { clientDockerImage, dockerImage } from '@root/helpers/constants';
@@ -116,6 +116,13 @@ test.describe('PMM Client Docker CLI tests', { tag: '@client-docker' }, () => {
     const output = await cli.exec('docker exec pmm-client-1 pmm-admin remove postgresql postgres-16_2');
     await output.assertSuccess();
     await output.outContains('Service removed.');
+  });
+
+  test('Verify otelcol is shipped with PMM Client', async ({}) => {
+    await requirePmmClient('pmm-client-1', '3.13.1');
+    const output = await cli.exec('docker exec pmm-client-1 /usr/local/percona/pmm/tools/otelcol --version');
+    await output.assertSuccess();
+    expect(output.stdout).toMatch(/otelcol version \d+\.\d+\.\d+/);
   });
 
   test('@PMM-T2255 pmm-agent reconnects after bilateral iptables DROP', async () => {
