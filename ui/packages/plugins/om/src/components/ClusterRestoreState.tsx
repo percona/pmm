@@ -74,7 +74,7 @@ export const ClusterRestoreChips = ({ summary }: { summary: OmPbmSummary }) => {
     return null;
   }
   return (
-    <Stack direction="row" sx={{ gap: 0.5 }}>
+    <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
       {partlySince && (
         <Tooltip
           describeChild

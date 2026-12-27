@@ -63,6 +63,14 @@ describe('ClusterRestoreChips', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
   });
 
+  it('wraps chips that do not fit side by side', async () => {
+    renderWithClient(
+      <ClusterRestoreChips summary={aSummary({ ...PARTLY, ...BLOCKED })} />
+    );
+    const chip = await screen.findByTestId('om-writes-blocked');
+    expect(chip.parentElement).toHaveStyle({ flexWrap: 'wrap' });
+  });
+
   it.each([
     ['no restore', {}, [], []],
     ['a partly restored cluster', PARTLY, [], ['Partly restored']],
