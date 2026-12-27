@@ -271,7 +271,7 @@ func TestBackupPolicyClusters(t *testing.T) {
 		"b": {inProject: omv1.OmSettingSource_OM_SETTING_SOURCE_PROJECT, own: omv1.OmSettingSource_OM_SETTING_SOURCE_CLUSTER},
 	}, got)
 
-	resolved, err := models.ListOmClusterSettings(svc.db.Querier, svc.settingsRegistry, backupPolicyKey)
+	resolved, err := models.ListOmClusterSettings(svc.db.Querier, svc.settingsRegistry, backupPolicyKey, "")
 	require.NoError(t, err)
 	require.Len(t, resolved, 4)
 	for _, setting := range resolved {

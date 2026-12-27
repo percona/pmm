@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 )
 
@@ -81,6 +82,19 @@ func ListLiveOmBackupPolicyRules(q *reform.Querier) ([]*OmBackupPolicyRule, erro
 	return selectOmBackupPolicyRules(q, "WHERE removed_at IS NULL ORDER BY policy_id, position")
 }
 
+// FindOmBackupPolicyRules returns rules by id, removed ones included.
+func FindOmBackupPolicyRules(q *reform.Querier, ids []string) (map[string]*OmBackupPolicyRule, error) {
+	rules, err := selectOmBackupPolicyRules(q, "WHERE id::text = ANY($1)", pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*OmBackupPolicyRule, len(rules))
+	for _, rule := range rules {
+		out[rule.ID] = rule
+	}
+	return out, nil
+}
+
 // RemoveOmBackupPolicyRules marks every rule a policy still has as removed.
 func RemoveOmBackupPolicyRules(tx *reform.TX, policyID string, at time.Time) error {
 	_, err := tx.Exec("UPDATE om_backup_policy_rules SET removed_at = $1, updated_at = $1 WHERE policy_id = $2 AND removed_at IS NULL", at, policyID)
@@ -131,8 +145,9 @@ type OmClusterSetting struct {
 	Source      OmSettingSource
 }
 
-// ListOmClusterSettings resolves one setting that is not secret and allows every scope for all managed clusters, by name.
-func ListOmClusterSettings(q *reform.Querier, reg *OmSettingsRegistry, key string) ([]OmClusterSetting, error) {
+// ListOmClusterSettings resolves one setting that is not secret and allows every scope for all managed clusters, by name, or for
+// the one with the id unless that is empty.
+func ListOmClusterSettings(q *reform.Querier, reg *OmSettingsRegistry, key, clusterID string) ([]OmClusterSetting, error) {
 	def, ok := reg.Def(key)
 	if !ok {
 		return nil, fmt.Errorf("settings: unknown key '%s'", key)
@@ -144,8 +159,8 @@ func ListOmClusterSettings(q *reform.Querier, reg *OmSettingsRegistry, key strin
 			"LEFT JOIN om_settings cs ON cs.key = $1 AND cs.cluster_id = c.id "+
 			"LEFT JOIN om_settings ps ON ps.key = $1 AND ps.project_id = c.project_id "+
 			"LEFT JOIN om_settings gs ON gs.key = $1 AND gs.project_id IS NULL AND gs.cluster_id IS NULL "+
-			"WHERE c.status = $3 AND c.removed_at IS NULL ORDER BY c.name, c.id",
-		key, []byte(def.Default), OmClusterManaged)
+			"WHERE c.status = $3 AND c.removed_at IS NULL AND ($4 = '' OR c.id::text = $4) ORDER BY c.name, c.id",
+		key, []byte(def.Default), OmClusterManaged, clusterID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve setting %s: %w", key, err)
 	}

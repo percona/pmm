@@ -347,7 +347,7 @@ func UpdateOmSettings(
 		if err != nil {
 			return err
 		}
-		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys, nil)
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "update", keys, nil)
 	})
 }
 
@@ -482,9 +482,9 @@ func ApplyOmSettingsChange(
 	removed = append(removed, change.Dropped...)
 	switch {
 	case len(keys) > 0:
-		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys, removed)
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "update", keys, removed)
 	case len(removed) > 0:
-		return recordSettingsChange(tx.Querier, target, principal, who, "delete", removed, nil)
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "delete", removed, nil)
 	default:
 		return nil
 	}
@@ -748,7 +748,7 @@ func DeleteOmSettingOverride(
 		if err != nil || !removed {
 			return err
 		}
-		return recordSettingsChange(tx.Querier, target, principal, who, "delete", []string{key}, nil)
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "delete", []string{key}, nil)
 	})
 	return removed, err
 }
@@ -847,10 +847,10 @@ func deleteSettingRow(q *reform.Querier, target OmSettingTarget, key string) (sq
 	}
 }
 
-// recordSettingsChange writes one succeeded settings_change operation, with params holding the verb,
-// keys, removed keys and scope and never a value.
+// recordSettingsChange ends a settings write: it writes one succeeded settings_change operation, with params holding the
+// verb, keys, removed keys and scope and never a value, then runs what the registry has for a change.
 func recordSettingsChange(
-	q *reform.Querier, target OmSettingTarget, principal json.RawMessage, who, verb string, keys, removedKeys []string,
+	q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, principal json.RawMessage, who, verb string, keys, removedKeys []string,
 ) error {
 	paramsMap := map[string]any{"verb": verb, "keys": keys, "scope": target.scope}
 	if len(removedKeys) > 0 {
@@ -883,5 +883,8 @@ func recordSettingsChange(
 	if err != nil {
 		return fmt.Errorf("failed to record settings_change: %w", err)
 	}
-	return nil
+	if reg.changed == nil {
+		return nil
+	}
+	return reg.changed(q, slices.Concat(keys, removedKeys))
 }

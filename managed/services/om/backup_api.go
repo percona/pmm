@@ -35,8 +35,9 @@ var backupStatusToProto = map[models.OmBackupStatus]omv1.BackupStatus{
 }
 
 var backupOriginToProto = map[models.OmBackupOrigin]omv1.BackupOrigin{
-	models.OmBackupOnDemand: omv1.BackupOrigin_BACKUP_ORIGIN_ON_DEMAND,
-	models.OmBackupFound:    omv1.BackupOrigin_BACKUP_ORIGIN_FOUND,
+	models.OmBackupOnDemand:  omv1.BackupOrigin_BACKUP_ORIGIN_ON_DEMAND,
+	models.OmBackupScheduled: omv1.BackupOrigin_BACKUP_ORIGIN_SCHEDULED,
+	models.OmBackupFound:     omv1.BackupOrigin_BACKUP_ORIGIN_FOUND,
 }
 
 // ListBackups returns a page of the backups PMM knows of a managed cluster, newest first, without the storage location.
@@ -54,11 +55,25 @@ func (s *Service) ListBackups(_ context.Context, req *omv1.ListBackupsRequest) (
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	ruleIDs := make([]string, 0, len(records))
+	for _, record := range records {
+		if record.RuleID != nil {
+			ruleIDs = append(ruleIDs, *record.RuleID)
+		}
+	}
+	rules, err := models.FindOmBackupPolicyRules(s.db.Querier, ruleIDs)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	backups := make([]*omv1.Backup, len(records))
 	for i, record := range records {
 		backups[i], err = backupToProto(record)
 		if err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
+		}
+		rule := rules[backups[i].GetRuleId()]
+		if rule != nil {
+			backups[i].RuleName = rule.Name
 		}
 	}
 	pages := 1
@@ -95,5 +110,6 @@ func backupToProto(record *models.OmBackup) (*omv1.Backup, error) {
 		LastSeenAt:      optTimestamp(record.LastSeenAt),
 		MissingSince:    optTimestamp(record.MissingSince),
 		OpenOperationId: pointer.GetString(record.DeleteOperationID),
+		RuleId:          pointer.GetString(record.RuleID),
 	}, nil
 }

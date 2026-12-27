@@ -42,10 +42,11 @@ const (
 // OmBackupOrigin says how PMM came to know a backup.
 type OmBackupOrigin string
 
-// Backup origins: taken by a PMM operation, or seen in the cluster's storage.
+// Backup origins: taken by a PMM operation that a person or a schedule started, or seen in the cluster's storage.
 const (
-	OmBackupOnDemand = OmBackupOrigin("on_demand")
-	OmBackupFound    = OmBackupOrigin("found")
+	OmBackupOnDemand  = OmBackupOrigin("on_demand")
+	OmBackupScheduled = OmBackupOrigin("scheduled")
+	OmBackupFound     = OmBackupOrigin("found")
 )
 
 // omBackupNameLayout is the UTC time of its start that Percona Backup for MongoDB names a backup by.
@@ -80,8 +81,10 @@ type OmBackup struct {
 	MissingSince      *time.Time     `reform:"missing_since"`
 	DeleteOperationID *string        `reform:"delete_operation_id"`
 	DeletedAt         *time.Time     `reform:"deleted_at"`
-	CreatedAt         time.Time      `reform:"created_at"`
-	UpdatedAt         time.Time      `reform:"updated_at"`
+	// RuleID is the policy rule whose retention the backup is kept by.
+	RuleID    *string   `reform:"rule_id"`
+	CreatedAt time.Time `reform:"created_at"`
+	UpdatedAt time.Time `reform:"updated_at"`
 }
 
 // BeforeInsert implements reform.BeforeInserter.

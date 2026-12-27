@@ -146,6 +146,10 @@ func (s *Service) UpdateBackupPolicy(ctx context.Context, req *omv1.UpdateBackup
 		if err != nil {
 			return err
 		}
+		err = syncBackupSchedules(tx.Querier, s.settingsRegistry, models.Now)
+		if err != nil {
+			return err
+		}
 		updated, err = s.readBackupPolicy(tx.Querier, policy.ID)
 		return err
 	})
@@ -353,7 +357,7 @@ func (s *Service) readBackupPolicy(q *reform.Querier, policyID string) (*omv1.Ba
 
 // clustersByPolicy returns the managed clusters each policy applies to, by policy id.
 func (s *Service) clustersByPolicy(q *reform.Querier) (map[string][]models.OmClusterSetting, error) {
-	settings, err := models.ListOmClusterSettings(q, s.settingsRegistry, backupPolicyKey)
+	settings, err := models.ListOmClusterSettings(q, s.settingsRegistry, backupPolicyKey, "")
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +366,8 @@ func (s *Service) clustersByPolicy(q *reform.Querier) (map[string][]models.OmClu
 		var id string
 		err = json.Unmarshal(setting.Value, &id)
 		if err != nil {
-			return nil, fmt.Errorf("failed to read the backup policy of cluster %s: %w", setting.ClusterID, err)
+			// The cluster's schedule says so, and no policy applies there.
+			continue
 		}
 		out[id] = append(out[id], setting)
 	}

@@ -2130,6 +2130,37 @@ END $$`,
 )`,
 		`CREATE INDEX om_backup_policy_rules_policy ON om_backup_policy_rules (policy_id, position)`,
 	},
+	{
+		// Operations for MongoDB: since when a rule applies to a cluster, without a foreign key to the cluster, as inserting
+		// one would lock the cluster after the schedules; what became of each due time; and the rule a backup is kept by.
+		`CREATE TABLE om_backup_schedules (
+  id UUID PRIMARY KEY,
+  cluster_id UUID NOT NULL,
+  rule_id UUID NOT NULL REFERENCES om_backup_policy_rules (id),
+  active_since TIMESTAMPTZ NOT NULL,
+  CONSTRAINT om_backup_schedules_cluster_rule UNIQUE (cluster_id, rule_id)
+)`,
+		`CREATE TABLE om_backup_schedule_runs (
+  id UUID PRIMARY KEY,
+  cluster_id UUID NOT NULL REFERENCES om_clusters (id),
+  rule_id UUID NOT NULL REFERENCES om_backup_policy_rules (id),
+  due_at TIMESTAMPTZ NOT NULL,
+  start_by TIMESTAMPTZ NOT NULL,
+  state TEXT NOT NULL CONSTRAINT om_backup_schedule_runs_state_ck CHECK (state IN ('waiting', 'started', 'skipped', 'missed')),
+  reason TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  operation_id UUID REFERENCES om_operations (id),
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  CONSTRAINT om_backup_schedule_runs_due UNIQUE (cluster_id, rule_id, due_at),
+  CONSTRAINT om_backup_schedule_runs_operation_ck CHECK (state <> 'started' OR operation_id IS NOT NULL)
+)`,
+		`CREATE INDEX om_backup_schedule_runs_listed ON om_backup_schedule_runs (cluster_id, due_at DESC)`,
+		`CREATE INDEX om_backup_schedule_runs_waiting ON om_backup_schedule_runs (due_at) WHERE state = 'waiting'`,
+		`CREATE INDEX om_backup_schedule_runs_old ON om_backup_schedule_runs (due_at)`,
+		`ALTER TABLE om_backups ADD COLUMN rule_id UUID REFERENCES om_backup_policy_rules (id), DROP CONSTRAINT om_backups_origin_check,
+  ADD CONSTRAINT om_backups_origin_check CHECK (origin IN ('on_demand', 'scheduled', 'found'))`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

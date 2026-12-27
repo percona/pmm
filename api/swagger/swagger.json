@@ -36924,6 +36924,131 @@
         }
       }
     },
+    "/v1/om/clusters/{cluster_id}/backupSchedule": {
+      "get": {
+        "description": "Returns the backup policy that applies to the cluster, whether its rules take backups there, and when each is due next.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get a cluster's backup schedule",
+        "operationId": "GetBackupSchedule",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetBackupScheduleResponse returns the backup policy that applies to a cluster and when its rules are due.",
+              "type": "object",
+              "properties": {
+                "state": {
+                  "description": "BackupScheduleState says whether a cluster's backup policy takes backups there, or the first reason why not.",
+                  "type": "string",
+                  "default": "BACKUP_SCHEDULE_STATE_UNSPECIFIED",
+                  "enum": [
+                    "BACKUP_SCHEDULE_STATE_UNSPECIFIED",
+                    "BACKUP_SCHEDULE_STATE_ACTIVE",
+                    "BACKUP_SCHEDULE_STATE_NO_POLICY",
+                    "BACKUP_SCHEDULE_STATE_POLICY_OFF",
+                    "BACKUP_SCHEDULE_STATE_BACKUP_OFF",
+                    "BACKUP_SCHEDULE_STATE_PAUSED",
+                    "BACKUP_SCHEDULE_STATE_NOT_CONFIGURED",
+                    "BACKUP_SCHEDULE_STATE_NO_RULE_ON"
+                  ],
+                  "x-order": 0
+                },
+                "policy_id": {
+                  "description": "The policy that applies to the cluster.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "policy_name": {
+                  "description": "The policy's name.",
+                  "type": "string",
+                  "x-order": 2
+                },
+                "rules": {
+                  "description": "The policy's rules.",
+                  "type": "array",
+                  "items": {
+                    "description": "ScheduledRule is a rule of a cluster's backup policy as it applies to the cluster.",
+                    "type": "object",
+                    "properties": {
+                      "rule_id": {
+                        "description": "The rule's id.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "name": {
+                        "description": "The rule's name.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "enabled": {
+                        "description": "Whether the rule takes backups.",
+                        "type": "boolean",
+                        "x-order": 2
+                      },
+                      "next_due_at": {
+                        "description": "When the rule is due next on the cluster; unset while it takes no backups there.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 3
+                      },
+                      "schedule_error": {
+                        "description": "Why PMM cannot read the rule's schedule and takes no backups by it.",
+                        "type": "string",
+                        "x-order": 4
+                      }
+                    }
+                  },
+                  "x-order": 3
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/clusters/{cluster_id}/backups": {
       "get": {
         "description": "Returns the backups PMM took of the cluster and the ones it found in its storage, without the storage location.",
@@ -37010,7 +37135,8 @@
                         "enum": [
                           "BACKUP_ORIGIN_UNSPECIFIED",
                           "BACKUP_ORIGIN_ON_DEMAND",
-                          "BACKUP_ORIGIN_FOUND"
+                          "BACKUP_ORIGIN_FOUND",
+                          "BACKUP_ORIGIN_SCHEDULED"
                         ],
                         "x-order": 5
                       },
@@ -37078,6 +37204,174 @@
                         "description": "The open operation that deletes the backup.",
                         "type": "string",
                         "x-order": 15
+                      },
+                      "rule_id": {
+                        "description": "The backup policy rule whose retention the backup is kept by.",
+                        "type": "string",
+                        "x-order": 16
+                      },
+                      "rule_name": {
+                        "description": "The name of that rule.",
+                        "type": "string",
+                        "x-order": 17
+                      }
+                    }
+                  },
+                  "x-order": 0
+                },
+                "total_items": {
+                  "description": "Total number of results.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 1
+                },
+                "total_pages": {
+                  "description": "Total number of pages.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 2
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}/scheduledBackups": {
+      "get": {
+        "description": "Returns when the backup rules of the cluster were due, whether each backup started, and why one did not.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "List a cluster's scheduled backups",
+        "operationId": "ListScheduledBackupsMixin10",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum number of results per page.",
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Index of the requested page, starts from 0.",
+            "name": "page_index",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ListScheduledBackupsResponse returns the due times of a managed cluster's backup rules.",
+              "type": "object",
+              "properties": {
+                "scheduled_backups": {
+                  "description": "The due times, the latest first.",
+                  "type": "array",
+                  "items": {
+                    "description": "ScheduledBackup is a due time of a backup rule on a cluster and what became of it.",
+                    "type": "object",
+                    "properties": {
+                      "run_id": {
+                        "description": "PMM's id of the due time.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "rule_id": {
+                        "description": "The rule that was due.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "rule_name": {
+                        "description": "The rule's name.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "due_at": {
+                        "description": "When the backup was due.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      },
+                      "start_by": {
+                        "description": "Until when the backup may start.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 4
+                      },
+                      "state": {
+                        "description": "ScheduledBackupState is what became of a backup that was due.",
+                        "type": "string",
+                        "default": "SCHEDULED_BACKUP_STATE_UNSPECIFIED",
+                        "enum": [
+                          "SCHEDULED_BACKUP_STATE_UNSPECIFIED",
+                          "SCHEDULED_BACKUP_STATE_WAITING",
+                          "SCHEDULED_BACKUP_STATE_STARTED",
+                          "SCHEDULED_BACKUP_STATE_SKIPPED",
+                          "SCHEDULED_BACKUP_STATE_MISSED"
+                        ],
+                        "x-order": 5
+                      },
+                      "reason": {
+                        "description": "The code of why the backup has not started, empty when there is nothing to say.",
+                        "type": "string",
+                        "x-order": 6
+                      },
+                      "detail": {
+                        "description": "Why the backup has not started.",
+                        "type": "string",
+                        "x-order": 7
+                      },
+                      "operation_id": {
+                        "description": "The last operation PMM started for it.",
+                        "type": "string",
+                        "x-order": 8
+                      },
+                      "operation_status": {
+                        "description": "The status of that operation.",
+                        "type": "string",
+                        "x-order": 9
                       }
                     }
                   },
@@ -37622,7 +37916,15 @@
             "required": true,
             "schema": {
               "description": "RunBackupRequest asks for a logical backup of a managed cluster.",
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "rule_id": {
+                  "description": "The rule of the cluster's backup policy whose retention the backup is kept by.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 0
+                }
+              }
             }
           }
         ],

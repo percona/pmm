@@ -97,6 +97,7 @@ func BackupDeleteKind() OperationKind {
 		CheckSet:       func(op *models.OmOperation) CheckSet { return pbmConfigureCheckSet(pbmParamsOf(op)) },
 		Subjects:       pbmSubjects,
 		ReopenOnResume: backupDeleteReopenOnResume,
+		BeforeResolve:  backupDeleteBeforeResolve,
 		OnSucceeded:    backupDeleteOnSucceeded,
 		OnFailed:       backupDeleteOnFailed,
 		OnTerminal:     backupDeleteOnTerminal,
@@ -129,6 +130,12 @@ func backupDeleteReopenOnResume(q *reform.Querier, op *models.OmOperation) ([]St
 		keys = append(keys, pbmRunStep(params, backupDeleteStep).stepKey())
 	}
 	return keys, nil
+}
+
+// backupDeleteBeforeResolve locks the cluster before a person's action locks the delete, as whoever ends a delete for a new
+// backup does.
+func backupDeleteBeforeResolve(tx *reform.TX, op *models.OmOperation, _ ResolveAction) error {
+	return lockBackupRecords(tx, pbmParamsOf(op).ClusterID)
 }
 
 // backupDeleteOnSucceeded marks the record deleted, which keeps it out of the list until PBM lists the backup again, and

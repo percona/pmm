@@ -116,7 +116,7 @@ type pbmParams struct {
 	Members            []pbmMember `json:"members"`
 	// Configure is a configure's change and configuration, which name the storage location.
 	Configure *pbmConfigureParams `json:"configure,omitempty"`
-	// Run is an on-demand backup's plan.
+	// Run is a backup's plan.
 	Run *backupRunParams `json:"run,omitempty"`
 	// Delete is the backup a delete removes.
 	Delete *backupDeleteParams `json:"delete,omitempty"`

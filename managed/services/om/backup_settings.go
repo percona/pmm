@@ -233,6 +233,7 @@ func registerBackupSettings(reg *models.OmSettingsRegistry, typedKeys bool) erro
 			return err
 		}
 	}
+	reg.OnChange(syncOnSettingsChange(reg))
 	return nil
 }
 

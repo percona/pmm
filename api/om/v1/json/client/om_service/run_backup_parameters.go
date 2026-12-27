@@ -58,7 +58,7 @@ RunBackupParams contains all the parameters to send to the API endpoint
 */
 type RunBackupParams struct {
 	// Body.
-	Body any
+	Body RunBackupBody
 
 	/* ClusterID.
 
@@ -120,13 +120,13 @@ func (o *RunBackupParams) SetHTTPClient(client *http.Client) {
 }
 
 // WithBody adds the body to the run backup params
-func (o *RunBackupParams) WithBody(body any) *RunBackupParams {
+func (o *RunBackupParams) WithBody(body RunBackupBody) *RunBackupParams {
 	o.SetBody(body)
 	return o
 }
 
 // SetBody adds the body to the run backup params
-func (o *RunBackupParams) SetBody(body any) {
+func (o *RunBackupParams) SetBody(body RunBackupBody) {
 	o.Body = body
 }
 
@@ -147,10 +147,8 @@ func (o *RunBackupParams) WriteToRequest(r runtime.ClientRequest, reg strfmt.Reg
 		return err
 	}
 	var res []error
-	if o.Body != nil {
-		if err := r.SetBodyParam(o.Body); err != nil {
-			return err
-		}
+	if err := r.SetBodyParam(o.Body); err != nil {
+		return err
 	}
 
 	// path param cluster_id

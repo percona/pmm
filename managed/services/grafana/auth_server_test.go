@@ -304,6 +304,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/v1/om/clusters/cluster-1:runBackup", admin},
 		{http.MethodDelete, "/v1/om/backups/backup-1", admin},
 		{http.MethodGet, "/v1/om/clusters/cluster-1/backups", viewer},
+		{http.MethodGet, "/v1/om/clusters/cluster-1/backupSchedule", viewer},
+		{http.MethodGet, "/v1/om/clusters/cluster-1/scheduledBackups", viewer},
 		// The risks of a backup name collections.
 		{http.MethodGet, "/v1/om/backupRisks/backup-1", admin},
 		{http.MethodGet, "/v1/om/backupPolicies", viewer},

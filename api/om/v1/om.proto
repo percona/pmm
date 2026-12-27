@@ -1162,6 +1162,7 @@ enum BackupOrigin {
   BACKUP_ORIGIN_UNSPECIFIED = 0;
   BACKUP_ORIGIN_ON_DEMAND = 1;
   BACKUP_ORIGIN_FOUND = 2;
+  BACKUP_ORIGIN_SCHEDULED = 3;
 }
 
 // Backup is one backup of a managed cluster.
@@ -1198,18 +1199,121 @@ message Backup {
   optional google.protobuf.Timestamp missing_since = 15;
   // The open operation that deletes the backup.
   string open_operation_id = 16;
+  // The backup policy rule whose retention the backup is kept by.
+  string rule_id = 17;
+  // The name of that rule.
+  string rule_name = 18;
 }
 
 // RunBackupRequest asks for a logical backup of a managed cluster.
 message RunBackupRequest {
   // The managed replica-set cluster to back up.
   string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // The rule of the cluster's backup policy whose retention the backup is kept by.
+  optional string rule_id = 2;
 }
 
 // RunBackupResponse acknowledges a checking backup operation.
 message RunBackupResponse {
   // The backup operation's id; poll GetOperation for its progress.
   string operation_id = 1;
+}
+
+// BackupScheduleState says whether a cluster's backup policy takes backups there, or the first reason why not.
+enum BackupScheduleState {
+  BACKUP_SCHEDULE_STATE_UNSPECIFIED = 0;
+  BACKUP_SCHEDULE_STATE_ACTIVE = 1;
+  BACKUP_SCHEDULE_STATE_NO_POLICY = 2;
+  BACKUP_SCHEDULE_STATE_POLICY_OFF = 3;
+  BACKUP_SCHEDULE_STATE_BACKUP_OFF = 4;
+  BACKUP_SCHEDULE_STATE_PAUSED = 5;
+  BACKUP_SCHEDULE_STATE_NOT_CONFIGURED = 6;
+  BACKUP_SCHEDULE_STATE_NO_RULE_ON = 8;
+}
+
+// ScheduledRule is a rule of a cluster's backup policy as it applies to the cluster.
+message ScheduledRule {
+  // The rule's id.
+  string rule_id = 1;
+  // The rule's name.
+  string name = 2;
+  // Whether the rule takes backups.
+  bool enabled = 3;
+  // When the rule is due next on the cluster; unset while it takes no backups there.
+  optional google.protobuf.Timestamp next_due_at = 4;
+  // Why PMM cannot read the rule's schedule and takes no backups by it.
+  string schedule_error = 5;
+}
+
+// GetBackupScheduleRequest asks for the backup schedule of a managed cluster.
+message GetBackupScheduleRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetBackupScheduleResponse returns the backup policy that applies to a cluster and when its rules are due.
+message GetBackupScheduleResponse {
+  // Whether the policy takes backups of the cluster, or why not.
+  BackupScheduleState state = 1;
+  // The policy that applies to the cluster.
+  string policy_id = 2;
+  // The policy's name.
+  string policy_name = 3;
+  // The policy's rules.
+  repeated ScheduledRule rules = 4;
+}
+
+// ScheduledBackupState is what became of a backup that was due.
+enum ScheduledBackupState {
+  SCHEDULED_BACKUP_STATE_UNSPECIFIED = 0;
+  SCHEDULED_BACKUP_STATE_WAITING = 1;
+  SCHEDULED_BACKUP_STATE_STARTED = 2;
+  SCHEDULED_BACKUP_STATE_SKIPPED = 3;
+  SCHEDULED_BACKUP_STATE_MISSED = 4;
+}
+
+// ScheduledBackup is a due time of a backup rule on a cluster and what became of it.
+message ScheduledBackup {
+  // PMM's id of the due time.
+  string run_id = 1;
+  // The rule that was due.
+  string rule_id = 2;
+  // The rule's name.
+  string rule_name = 3;
+  // When the backup was due.
+  google.protobuf.Timestamp due_at = 4;
+  // Until when the backup may start.
+  google.protobuf.Timestamp start_by = 5;
+  // What became of the backup.
+  ScheduledBackupState state = 6;
+  // The code of why the backup has not started, empty when there is nothing to say.
+  string reason = 7;
+  // Why the backup has not started.
+  string detail = 8;
+  // The last operation PMM started for it.
+  string operation_id = 9;
+  // The status of that operation.
+  string operation_status = 10;
+}
+
+// ListScheduledBackupsRequest asks for the due times of a managed cluster's backup rules.
+message ListScheduledBackupsRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // Maximum number of results per page.
+  optional int32 page_size = 2 [(validate.rules).int32.gte = 1];
+  // Index of the requested page, starts from 0.
+  optional int32 page_index = 3 [(validate.rules).int32.gte = 0];
+}
+
+// ListScheduledBackupsResponse returns the due times of a managed cluster's backup rules.
+message ListScheduledBackupsResponse {
+  // The due times, the latest first.
+  repeated ScheduledBackup scheduled_backups = 1;
+  // Total number of results.
+  int32 total_items = 2;
+  // Total number of pages.
+  int32 total_pages = 3;
 }
 
 // ListBackupsRequest asks for the backups of a managed cluster.
@@ -3314,6 +3418,24 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "List a cluster's backups"
       description: "Returns the backups PMM took of the cluster and the ones it found in its storage, without the storage location."
+    };
+  }
+
+  // GetBackupSchedule returns the backup policy that applies to a managed cluster and when its rules are due.
+  rpc GetBackupSchedule(GetBackupScheduleRequest) returns (GetBackupScheduleResponse) {
+    option (google.api.http) = {get: "/v1/om/clusters/{cluster_id}/backupSchedule"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a cluster's backup schedule"
+      description: "Returns the backup policy that applies to the cluster, whether its rules take backups there, and when each is due next."
+    };
+  }
+
+  // ListScheduledBackups returns when the backup rules of a managed cluster were due and what became of each time.
+  rpc ListScheduledBackups(ListScheduledBackupsRequest) returns (ListScheduledBackupsResponse) {
+    option (google.api.http) = {get: "/v1/om/clusters/{cluster_id}/scheduledBackups"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List a cluster's scheduled backups"
+      description: "Returns when the backup rules of the cluster were due, whether each backup started, and why one did not."
     };
   }
 

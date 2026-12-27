@@ -1,0 +1,178 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package models
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"gopkg.in/reform.v1"
+)
+
+// omBackupSchedulesLock is the key of the advisory lock that every writer of om_backup_schedules holds.
+const omBackupSchedulesLock = 0x4f4d4253
+
+// OmScheduledRule names a rule on a cluster.
+type OmScheduledRule struct {
+	ClusterID string
+	RuleID    string
+}
+
+// SyncOmBackupSchedules makes the stored schedules the ones that apply, which it asks for once no other transaction
+// can change them, and gives the ones that were not there the time then; its transaction may lock nothing it could wait for after.
+func SyncOmBackupSchedules(q *reform.Querier, now func() time.Time, applying func(*reform.Querier) ([]OmScheduledRule, error)) error {
+	_, err := q.Exec("SELECT pg_advisory_xact_lock($1)", omBackupSchedulesLock)
+	if err != nil {
+		return fmt.Errorf("failed to lock the backup schedules: %w", err)
+	}
+	at := now()
+	wanted, err := applying(q)
+	if err != nil {
+		return err
+	}
+	schedules, err := ListOmBackupSchedules(q)
+	if err != nil {
+		return err
+	}
+	stored := make(map[OmScheduledRule]*OmBackupSchedule, len(schedules))
+	for _, schedule := range schedules {
+		stored[OmScheduledRule{ClusterID: schedule.ClusterID, RuleID: schedule.RuleID}] = schedule
+	}
+	for _, key := range wanted {
+		if stored[key] != nil {
+			delete(stored, key)
+			continue
+		}
+		err = q.Insert(&OmBackupSchedule{ClusterID: key.ClusterID, RuleID: key.RuleID, ActiveSince: at})
+		if err != nil {
+			return fmt.Errorf("failed to store the schedule of rule %s on cluster %s: %w", key.RuleID, key.ClusterID, err)
+		}
+	}
+	for _, schedule := range stored {
+		err = q.Delete(schedule)
+		if err != nil {
+			return fmt.Errorf("failed to delete the schedule of rule %s on cluster %s: %w", schedule.RuleID, schedule.ClusterID, err)
+		}
+	}
+	return nil
+}
+
+// ListOmBackupSchedules returns the rules that apply to clusters now.
+func ListOmBackupSchedules(q *reform.Querier) ([]*OmBackupSchedule, error) {
+	rows, err := q.SelectAllFrom(OmBackupScheduleTable, "ORDER BY cluster_id, rule_id")
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the backup schedules: %w", err)
+	}
+	schedules := make([]*OmBackupSchedule, len(rows))
+	for i, row := range rows {
+		schedules[i] = row.(*OmBackupSchedule) //nolint:forcetypeassert
+	}
+	return schedules, nil
+}
+
+// ShareOmBackupSchedule returns a rule's schedule on a cluster, kept as it is until the transaction ends, or ErrNotFound
+// when the rule does not apply there.
+func ShareOmBackupSchedule(tx *reform.TX, clusterID, ruleID string) (*OmBackupSchedule, error) {
+	schedule := &OmBackupSchedule{}
+	err := tx.SelectOneTo(schedule, "WHERE cluster_id = $1 AND rule_id = $2 FOR SHARE", clusterID, ruleID)
+	if errors.Is(err, reform.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the schedule of rule %s on cluster %s: %w", ruleID, clusterID, err)
+	}
+	return schedule, nil
+}
+
+// LatestOmBackupDueTimes returns the due time of the newest run of each rule on each cluster it applies to now.
+func LatestOmBackupDueTimes(q *reform.Querier) (map[OmScheduledRule]time.Time, error) {
+	rows, err := q.Query("SELECT s.cluster_id, s.rule_id, r.due_at FROM om_backup_schedules s CROSS JOIN LATERAL (" +
+		"SELECT due_at FROM om_backup_schedule_runs WHERE cluster_id = s.cluster_id AND rule_id = s.rule_id ORDER BY due_at DESC LIMIT 1) r")
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the latest scheduled backups: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck
+	latest := make(map[OmScheduledRule]time.Time)
+	for rows.Next() {
+		var key OmScheduledRule
+		var due time.Time
+		err = rows.Scan(&key.ClusterID, &key.RuleID, &due)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan a scheduled backup: %w", err)
+		}
+		latest[key] = due.UTC()
+	}
+	return latest, rows.Err()
+}
+
+// ListWaitingOmBackupRuns returns the scheduled backups that wait to start.
+func ListWaitingOmBackupRuns(q *reform.Querier) ([]*OmBackupScheduleRun, error) {
+	return selectOmBackupRuns(q, "WHERE state = $1 ORDER BY due_at, id", OmBackupRunWaiting)
+}
+
+// ListOmBackupRuns returns a page of a cluster's scheduled backups, the latest due first, and how many there are; a page
+// size of 0 returns them all.
+func ListOmBackupRuns(q *reform.Querier, clusterID string, pageIndex, pageSize int) ([]*OmBackupScheduleRun, int, error) {
+	total, err := q.Count(OmBackupScheduleRunTable, "WHERE cluster_id = $1", clusterID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count the scheduled backups of cluster %s: %w", clusterID, err)
+	}
+	tail, args := "WHERE cluster_id = $1 ORDER BY due_at DESC, id", []any{clusterID}
+	if pageSize > 0 {
+		tail += " LIMIT $2 OFFSET $3"
+		args = append(args, pageSize, int64(pageIndex)*int64(pageSize))
+	}
+	runs, err := selectOmBackupRuns(q, tail, args...)
+	return runs, total, err
+}
+
+// LockWaitingOmBackupRun returns a scheduled backup that still waits, locked, or ErrNotFound.
+func LockWaitingOmBackupRun(tx *reform.TX, id string) (*OmBackupScheduleRun, error) {
+	runs, err := selectOmBackupRuns(tx.Querier, "WHERE id = $1 AND state = $2 FOR UPDATE", id, OmBackupRunWaiting)
+	if err != nil {
+		return nil, err
+	}
+	if len(runs) == 0 {
+		return nil, ErrNotFound
+	}
+	return runs[0], nil
+}
+
+func selectOmBackupRuns(q *reform.Querier, tail string, args ...any) ([]*OmBackupScheduleRun, error) {
+	rows, err := q.SelectAllFrom(OmBackupScheduleRunTable, tail, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the scheduled backups: %w", err)
+	}
+	runs := make([]*OmBackupScheduleRun, len(rows))
+	for i, row := range rows {
+		runs[i] = row.(*OmBackupScheduleRun) //nolint:forcetypeassert
+	}
+	return runs, nil
+}
+
+// DeleteOldOmBackupRuns deletes the ended scheduled backups that were due before a time, except the newest of each rule on
+// each cluster while neither was removed.
+func DeleteOldOmBackupRuns(q *reform.Querier, before time.Time) error {
+	_, err := q.Exec("DELETE FROM om_backup_schedule_runs r WHERE due_at < $1 AND state <> $2 AND (EXISTS (SELECT 1 FROM om_backup_schedule_runs n "+
+		"WHERE n.cluster_id = r.cluster_id AND n.rule_id = r.rule_id AND n.due_at > r.due_at) "+
+		"OR EXISTS (SELECT 1 FROM om_backup_policy_rules u WHERE u.id = r.rule_id AND u.removed_at IS NOT NULL) "+
+		"OR EXISTS (SELECT 1 FROM om_clusters c WHERE c.id = r.cluster_id AND c.removed_at IS NOT NULL))", before, OmBackupRunWaiting)
+	if err != nil {
+		return fmt.Errorf("failed to delete old scheduled backups: %w", err)
+	}
+	return nil
+}

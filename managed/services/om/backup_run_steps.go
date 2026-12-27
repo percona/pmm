@@ -858,8 +858,8 @@ func (e *pbmStepExecutor) startedBackups(params pbmParams, listed []string, sent
 	}
 	slices.Sort(names)
 	rows, err := e.db.Query("SELECT name FROM om_backups WHERE cluster_id = $1 AND name = ANY($2) AND (deleted_at IS NOT NULL "+
-		"OR (operation_id IS DISTINCT FROM $3 AND (origin = $4 OR first_seen_at < $5)))",
-		params.ClusterID, pq.Array(names), e.op.ID, models.OmBackupOnDemand, sent.SentAt)
+		"OR (operation_id IS DISTINCT FROM $3 AND (origin <> $4 OR first_seen_at < $5)))",
+		params.ClusterID, pq.Array(names), e.op.ID, models.OmBackupFound, sent.SentAt)
 	if err != nil {
 		return nil, fmt.Errorf("%s %s: failed to read the known backups: %w", e.op.Kind, e.op.ID, err)
 	}

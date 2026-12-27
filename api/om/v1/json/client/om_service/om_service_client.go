@@ -93,6 +93,8 @@ type ClientService interface {
 
 	GetBackupRisks(params *GetBackupRisksParams, opts ...ClientOption) (*GetBackupRisksOK, error)
 
+	GetBackupSchedule(params *GetBackupScheduleParams, opts ...ClientOption) (*GetBackupScheduleOK, error)
+
 	GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error)
 
 	GetImportReport(params *GetImportReportParams, opts ...ClientOption) (*GetImportReportOK, error)
@@ -140,6 +142,8 @@ type ClientService interface {
 	ListOperations(params *ListOperationsParams, opts ...ClientOption) (*ListOperationsOK, error)
 
 	ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error)
+
+	ListScheduledBackups(params *ListScheduledBackupsParams, opts ...ClientOption) (*ListScheduledBackupsOK, error)
 
 	ListTopologyRuns(params *ListTopologyRunsParams, opts ...ClientOption) (*ListTopologyRunsOK, error)
 
@@ -1102,6 +1106,50 @@ func (a *Client) GetBackupRisks(params *GetBackupRisksParams, opts ...ClientOpti
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetBackupRisksDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetBackupSchedule gets a cluster s backup schedule
+
+Returns the backup policy that applies to the cluster, whether its rules take backups there, and when each is due next.
+*/
+func (a *Client) GetBackupSchedule(params *GetBackupScheduleParams, opts ...ClientOption) (*GetBackupScheduleOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetBackupScheduleParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetBackupSchedule",
+		Method:             "GET",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/backupSchedule",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetBackupScheduleReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetBackupScheduleOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetBackupScheduleDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -2158,6 +2206,50 @@ func (a *Client) ListProjects(params *ListProjectsParams, opts ...ClientOption) 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ListProjectsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ListScheduledBackups lists a cluster s scheduled backups
+
+Returns when the backup rules of the cluster were due, whether each backup started, and why one did not.
+*/
+func (a *Client) ListScheduledBackups(params *ListScheduledBackupsParams, opts ...ClientOption) (*ListScheduledBackupsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListScheduledBackupsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListScheduledBackups",
+		Method:             "GET",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/scheduledBackups",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListScheduledBackupsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListScheduledBackupsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListScheduledBackupsDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

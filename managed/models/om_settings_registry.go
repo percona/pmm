@@ -70,12 +70,19 @@ func (d OmSettingDef) AllowsScope(scope OmSettingScope) bool {
 // OmSettingsRegistry is the set of known Operations policy keys. This epic ships it empty; the
 // features register theirs. It is not safe for concurrent registration.
 type OmSettingsRegistry struct {
-	defs map[string]OmSettingDef
+	defs    map[string]OmSettingDef
+	changed func(*reform.Querier, []string) error
 }
 
 // NewOmSettingsRegistry returns an empty registry.
 func NewOmSettingsRegistry() *OmSettingsRegistry {
 	return &OmSettingsRegistry{defs: make(map[string]OmSettingDef)}
+}
+
+// OnChange sets what runs at the end of each transaction that set or removed values, with their keys; it may lock
+// nothing that a settings write locks.
+func (r *OmSettingsRegistry) OnChange(changed func(q *reform.Querier, keys []string) error) {
+	r.changed = changed
 }
 
 // Register adds a key definition, rejecting a blank key, a duplicate, an empty scope set, or a

@@ -76,6 +76,8 @@ const (
 	OmService_ConfigurePbm_FullMethodName                  = "/om.v1.OmService/ConfigurePbm"
 	OmService_RunBackup_FullMethodName                     = "/om.v1.OmService/RunBackup"
 	OmService_ListBackups_FullMethodName                   = "/om.v1.OmService/ListBackups"
+	OmService_GetBackupSchedule_FullMethodName             = "/om.v1.OmService/GetBackupSchedule"
+	OmService_ListScheduledBackups_FullMethodName          = "/om.v1.OmService/ListScheduledBackups"
 	OmService_DeleteBackup_FullMethodName                  = "/om.v1.OmService/DeleteBackup"
 	OmService_GetBackupRisks_FullMethodName                = "/om.v1.OmService/GetBackupRisks"
 	OmService_CheckRestore_FullMethodName                  = "/om.v1.OmService/CheckRestore"
@@ -242,6 +244,10 @@ type OmServiceClient interface {
 	RunBackup(ctx context.Context, in *RunBackupRequest, opts ...grpc.CallOption) (*RunBackupResponse, error)
 	// ListBackups returns the backups PMM knows of a managed cluster, newest first.
 	ListBackups(ctx context.Context, in *ListBackupsRequest, opts ...grpc.CallOption) (*ListBackupsResponse, error)
+	// GetBackupSchedule returns the backup policy that applies to a managed cluster and when its rules are due.
+	GetBackupSchedule(ctx context.Context, in *GetBackupScheduleRequest, opts ...grpc.CallOption) (*GetBackupScheduleResponse, error)
+	// ListScheduledBackups returns when the backup rules of a managed cluster were due and what became of each time.
+	ListScheduledBackups(ctx context.Context, in *ListScheduledBackupsRequest, opts ...grpc.CallOption) (*ListScheduledBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
 	DeleteBackup(ctx context.Context, in *DeleteBackupRequest, opts ...grpc.CallOption) (*DeleteBackupResponse, error)
 	// GetBackupRisks returns the collections that were renamed or dropped while a backup ran.
@@ -828,6 +834,26 @@ func (c *omServiceClient) ListBackups(ctx context.Context, in *ListBackupsReques
 	return out, nil
 }
 
+func (c *omServiceClient) GetBackupSchedule(ctx context.Context, in *GetBackupScheduleRequest, opts ...grpc.CallOption) (*GetBackupScheduleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBackupScheduleResponse)
+	err := c.cc.Invoke(ctx, OmService_GetBackupSchedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ListScheduledBackups(ctx context.Context, in *ListScheduledBackupsRequest, opts ...grpc.CallOption) (*ListScheduledBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListScheduledBackupsResponse)
+	err := c.cc.Invoke(ctx, OmService_ListScheduledBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) DeleteBackup(ctx context.Context, in *DeleteBackupRequest, opts ...grpc.CallOption) (*DeleteBackupResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteBackupResponse)
@@ -1064,6 +1090,10 @@ type OmServiceServer interface {
 	RunBackup(context.Context, *RunBackupRequest) (*RunBackupResponse, error)
 	// ListBackups returns the backups PMM knows of a managed cluster, newest first.
 	ListBackups(context.Context, *ListBackupsRequest) (*ListBackupsResponse, error)
+	// GetBackupSchedule returns the backup policy that applies to a managed cluster and when its rules are due.
+	GetBackupSchedule(context.Context, *GetBackupScheduleRequest) (*GetBackupScheduleResponse, error)
+	// ListScheduledBackups returns when the backup rules of a managed cluster were due and what became of each time.
+	ListScheduledBackups(context.Context, *ListScheduledBackupsRequest) (*ListScheduledBackupsResponse, error)
 	// DeleteBackup deletes a backup from its cluster's storage with Percona Backup for MongoDB.
 	DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error)
 	// GetBackupRisks returns the collections that were renamed or dropped while a backup ran.
@@ -1312,6 +1342,14 @@ func (UnimplementedOmServiceServer) RunBackup(context.Context, *RunBackupRequest
 
 func (UnimplementedOmServiceServer) ListBackups(context.Context, *ListBackupsRequest) (*ListBackupsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListBackups not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetBackupSchedule(context.Context, *GetBackupScheduleRequest) (*GetBackupScheduleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBackupSchedule not implemented")
+}
+
+func (UnimplementedOmServiceServer) ListScheduledBackups(context.Context, *ListScheduledBackupsRequest) (*ListScheduledBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListScheduledBackups not implemented")
 }
 
 func (UnimplementedOmServiceServer) DeleteBackup(context.Context, *DeleteBackupRequest) (*DeleteBackupResponse, error) {
@@ -2374,6 +2412,42 @@ func _OmService_ListBackups_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_GetBackupSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBackupScheduleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetBackupSchedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetBackupSchedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetBackupSchedule(ctx, req.(*GetBackupScheduleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ListScheduledBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListScheduledBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ListScheduledBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ListScheduledBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ListScheduledBackups(ctx, req.(*ListScheduledBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_DeleteBackup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteBackupRequest)
 	if err := dec(in); err != nil {
@@ -2748,6 +2822,14 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListBackups",
 			Handler:    _OmService_ListBackups_Handler,
+		},
+		{
+			MethodName: "GetBackupSchedule",
+			Handler:    _OmService_GetBackupSchedule_Handler,
+		},
+		{
+			MethodName: "ListScheduledBackups",
+			Handler:    _OmService_ListScheduledBackups_Handler,
 		},
 		{
 			MethodName: "DeleteBackup",

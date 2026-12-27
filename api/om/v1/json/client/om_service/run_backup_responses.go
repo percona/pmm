@@ -185,6 +185,43 @@ func (o *RunBackupDefault) readResponse(response runtime.ClientResponse, consume
 }
 
 /*
+RunBackupBody RunBackupRequest asks for a logical backup of a managed cluster.
+swagger:model RunBackupBody
+*/
+type RunBackupBody struct {
+	// The rule of the cluster's backup policy whose retention the backup is kept by.
+	RuleID *string `json:"rule_id,omitempty"`
+}
+
+// Validate validates this run backup body
+func (o *RunBackupBody) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this run backup body based on context it is used
+func (o *RunBackupBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *RunBackupBody) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *RunBackupBody) UnmarshalBinary(b []byte) error {
+	var res RunBackupBody
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
 RunBackupDefaultBody run backup default body
 swagger:model RunBackupDefaultBody
 */

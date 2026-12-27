@@ -220,6 +220,10 @@ func recordPbmOperation(
 	if err != nil {
 		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
 	}
+	actor := operationPrincipal
+	if trigger == models.OmTriggerSchedule {
+		actor = string(trigger)
+	}
 	operationID := uuid.New().String()
 	now := models.Now()
 	err = tx.Insert(&models.OmOperation{
@@ -232,7 +236,7 @@ func recordPbmOperation(
 		Version:           1,
 		ParamsRevision:    1,
 		Trigger:           trigger,
-		Principal:         []byte(`{"actor":"operator"}`),
+		Principal:         encodeJSON(map[string]string{"actor": actor}),
 		Params:            encoded,
 		ErrorFields:       []byte("{}"),
 		CreatedAt:         now,
