@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -147,7 +148,7 @@ func (s *Service) StartDump(params *Params) (string, error) {
 	go func() {
 		defer pReader.Close() //nolint:errcheck
 
-		err := s.persistLogs(dump.ID, pReader)
+		err := s.persistLogs(dump.ID, pReader, params.EncryptionPassword)
 		if err != nil && !errors.Is(err, context.Canceled) {
 			l.Errorf("Dump logs persisting failed: %v", err)
 		}
@@ -182,23 +183,12 @@ func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []
 		pmmDumpBin,
 		"export",
 		"--pmm-url=http://127.0.0.1:8080",
-		"--click-house-url="+urls.ClickhouseURL,
 		"--dump-path="+getDumpFilePath(dumpID, false))
-	// The VictoriaMetrics URL can carry its password, so it goes into this process's environment, not its command line.
-	cmd.Env = append(os.Environ(), "PMM_DUMP_VICTORIA_METRICS_URL="+urls.VMURL)
-
-	if params.Token != "" {
-		cmd.Args = append(cmd.Args, "--pmm-token="+params.Token)
-	}
-
-	if params.Cookie != "" {
-		cmd.Args = append(cmd.Args, "--pmm-cookie="+params.Cookie)
-	}
-
-	if params.User != "" {
-		cmd.Args = append(cmd.Args, "--pmm-user="+params.User)
-		cmd.Args = append(cmd.Args, "--pmm-pass="+params.Password)
-	}
+	// The ClickHouse and VictoriaMetrics URLs can carry passwords, so they go into this process's environment, not its command line.
+	cmd.Env = append(os.Environ(),
+		"PMM_DUMP_CLICK_HOUSE_URL="+urls.ClickhouseURL,
+		"PMM_DUMP_VICTORIA_METRICS_URL="+urls.VMURL)
+	cmd.Env = append(cmd.Env, pmmDumpCredentials(params)...)
 
 	for _, instance := range instances {
 		cmd.Args = append(cmd.Args, "--instance="+instance)
@@ -221,8 +211,8 @@ func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []
 	}
 
 	if params.EnableEncryption {
-		cmd.Args = append(cmd.Args, "--encryption")
-		cmd.Args = append(cmd.Args, "--pass="+params.EncryptionPassword)
+		// Without --no-just-key, pmm-dump logs only errors and the password of an encrypted export.
+		cmd.Args = append(cmd.Args, "--encryption", "--no-just-key")
 	} else {
 		cmd.Args = append(cmd.Args, "--no-encryption")
 	}
@@ -290,13 +280,36 @@ func (s *Service) setDumpStatus(dumpID string, status models.DumpStatus) {
 	}
 }
 
-func (s *Service) persistLogs(dumpID string, r io.Reader) error {
+// pmmDumpCredentials passes credentials as environment variables, because pmm-dump records its arguments in the archive.
+func pmmDumpCredentials(params *Params) []string {
+	var env []string
+	if params.Token != "" {
+		env = append(env, "PMM_TOKEN="+params.Token)
+	}
+	if params.Cookie != "" {
+		env = append(env, "PMM_COOKIE="+params.Cookie)
+	}
+	if params.User != "" {
+		env = append(env, "PMM_USER="+params.User, "PMM_PASS="+params.Password)
+	}
+	if params.EnableEncryption {
+		env = append(env, "PMM_DUMP_PASS="+params.EncryptionPassword)
+	}
+	return env
+}
+
+// persistLogs saves pmm-dump output without the encryption password, which pmm-dump prints when it finishes.
+func (s *Service) persistLogs(dumpID string, r io.Reader, encryptionPassword string) error {
 	scanner := bufio.NewScanner(r)
 	var err error
 	var chunkN atomic.Uint32
 
 	for scanner.Scan() {
-		nErr := s.saveLogChunk(dumpID, chunkN.Add(1)-1, scanner.Text(), false)
+		line := scanner.Text()
+		if encryptionPassword != "" {
+			line = strings.ReplaceAll(line, encryptionPassword, "***")
+		}
+		nErr := s.saveLogChunk(dumpID, chunkN.Add(1)-1, line, false)
 		if nErr != nil {
 			s.l.Warnf("Failed to read pmm-dump logs: %v", nErr)
 			return nErr

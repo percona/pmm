@@ -26,6 +26,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/percona/pmm/api/agent/v1"
+	dumpv1beta1 "github.com/percona/pmm/api/dump/v1beta1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 )
@@ -380,6 +381,11 @@ func TestRedactMessage(t *testing.T) {
 			name:  "ServerMessage message with sensitive data",
 			input: getServerMessageMessage(t)[0],
 			want:  getServerMessageMessage(t)[1],
+		},
+		{
+			name:  "StartDumpRequest with an encryption password",
+			input: &dumpv1beta1.StartDumpRequest{EnableEncryption: true, EncryptionPassword: "Password1!"},
+			want:  &dumpv1beta1.StartDumpRequest{EnableEncryption: true, EncryptionPassword: maskedString},
 		},
 	}
 	for _, tt := range tests {

@@ -1,0 +1,276 @@
+# Publishes pmm-qa/<engine>:<version> to ghcr.io/percona/pmm/qa for ensure_image
+# in testing/qa-integration/pmm_qa/pmm-framework/lib/images.sh.
+name: "QA Build prebaked database images"
+
+on:
+  # The schedule and the push trigger move here when pmm-qa stops publishing (PMM-16230).
+  workflow_dispatch:
+    inputs:
+      engines:
+        description: "Comma-separated engines to rebuild, e.g. pdpgsql,pgsql; empty rebuilds every engine"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - testing/qa-integration/pmm_qa/pmm-framework/images/**
+      - testing/qa-integration/pmm_qa/pmm-framework/lib/images.sh
+      - testing/qa-integration/pmm_qa/pmm-framework/build_images
+      - testing/qa-integration/pmm_psmdb-pbm_setup/keyfile
+      - testing/qa-integration/pmm_psmdb-pbm_setup/conf/sysconfig/**
+      - testing/qa-integration/pmm_psmdb-pbm_setup/conf/krb/**
+      - testing/qa-integration/pmm_psmdb-pbm_setup/conf/mongos/mongos.service
+      - .github/workflows/qa-build-prebaked-images.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: build-prebaked-images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    # A fork's schedule must not try to publish into percona's registry.
+    if: github.repository == 'percona/pmm'
+    runs-on: ubuntu-latest
+    outputs:
+      engines: ${{ steps.pick.outputs.engines }}
+      tags: ${{ steps.pick.outputs.tags }}
+      cells: ${{ steps.pick.outputs.cells }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pick the engines to build
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          ENGINES: ${{ inputs.engines }}
+          DAILY: '0 0 * * 1-6'
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Tags come from the framework's catalogue (lib/config.sh). The 5.7 base
+          # images (PS, MySQL, PXC) are amd64-only, so 5.7 gets no arm64 build.
+          tags_of() {
+            local engine
+            for engine in $(jq -r '.[]' <<<"$1"); do
+              testing/qa-integration/pmm_qa/pmm-framework/build_images --tags "$engine" |
+                jq -R --arg e "$engine" '{engine: $e, version: ., arches: (if . == "5.7" then ["amd64"] else ["amd64", "arm64"] end)}'
+            done | jq -sc .
+          }
+          all='["ps","mysql","mariadb","pxc-proxysql","psmdb","haproxy","kerberos","external","valkey","pdpgsql","pgsql","ssl-pdpgsql","pcsm"]'
+          if [ -n "$ENGINES" ]; then
+            engines=$(jq -Rc 'split(",") | map(gsub(" "; "")) | map(select(. != ""))' <<<"$ENGINES")
+            if [ "$engines" = '[]' ]; then
+              echo "::error::engines must name at least one engine"
+              exit 1
+            fi
+          elif [ "$SCHEDULE" = "$DAILY" ]; then
+            # A whole engine rebuilds when one tag lags: cleanup keeps only the tags this run plans.
+            stale=()
+            while read -r engine version; do
+              if ! want=$(testing/qa-integration/pmm_qa/pmm-framework/upstream_version "$engine=$version"); then
+                echo "::warning::could not read the upstream version of $engine:$version"
+                continue
+              fi
+              have=$(docker buildx imagetools inspect "ghcr.io/percona/pmm/qa/$engine:$version" --format '{{json .Image}}' 2>/dev/null |
+                jq -r 'if has("config") then . else .["linux/amd64"] end | .config.Labels["pmm-qa.upstream-version"] // ""') || have=''
+              if [ "$want" != "$have" ]; then
+                echo "- \`$engine:$version\`: ${have:-unlabelled} -> $want" >>"$GITHUB_STEP_SUMMARY"
+                stale+=("\"$engine\"")
+              fi
+            done < <(tags_of "$all" | jq -r '.[] | "\(.engine) \(.version)"')
+            engines=$(printf '%s\n' "${stale[@]}" | sort -u | jq -sc .)
+          elif { [ "$EVENT" != push ] && [ "$EVENT" != pull_request ]; } || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            engines=$all
+          else
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            if grep -qE '^testing/qa-integration/pmm_qa/pmm-framework/(lib/images\.sh|build_images)$' <<<"$changed"; then
+              engines=$all
+            else
+              # Only the files each image bakes in: a setup.sh edit rebuilds nothing.
+              picked=()
+              images=testing/qa-integration/pmm_qa/pmm-framework/images
+              pick() { if grep -qE "$2" <<<"$changed"; then picked+=("\"$1\""); fi; }
+              pick ps "^$images/ps/"
+              pick mysql "^$images/mysql/Dockerfile$"
+              pick mariadb "^$images/mariadb/Dockerfile$"
+              pick pxc-proxysql "^$images/pxc-proxysql/(Dockerfile|pmm_pxc)$"
+              pick psmdb "^($images/psmdb/Dockerfile|testing/qa-integration/pmm_psmdb-pbm_setup/(keyfile|conf/(sysconfig|krb)/|conf/mongos/mongos\.service))"
+              pick haproxy "^$images/haproxy/Dockerfile$"
+              pick kerberos "^$images/kerberos/"
+              pick external "^$images/external/Dockerfile$"
+              pick valkey "^$images/valkey/Dockerfile$"
+              pick pdpgsql "^$images/pdpgsql/Dockerfile$"
+              pick ssl-pdpgsql "^$images/ssl-pdpgsql/"
+              pick pgsql "^$images/pgsql/(Dockerfile|pgss_setup\.sh|run_queries\.sh)$"
+              pick pcsm "^$images/pcsm/Dockerfile$"
+              engines="[$(IFS=,; echo "${picked[*]}")]"
+            fi
+          fi
+          tags=$(tags_of "$engines")
+          cells=$(jq -c '[.[] | {engine, version, arch: .arches[]}]' <<<"$tags")
+          {
+            echo "engines=$engines"
+            echo "tags=$tags"
+            echo "cells=$cells"
+          } >>"$GITHUB_OUTPUT"
+          echo "Building: \`$engines\`" >>"$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: ${{ matrix.engine }}:${{ matrix.version }} ${{ matrix.arch }}
+    needs: plan
+    if: needs.plan.outputs.cells != '[]'
+    # 22.04 until PSMDB ships 8.0.35: 8.0.32 won't start on the 24.04 images' kernel 7.0 (SERVER-121912)
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    strategy:
+      fail-fast: false
+      max-parallel: 5 # GHCR starts rejecting concurrent pushes beyond this
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.cells) }}
+    env:
+      IMAGE: pmm-qa/${{ matrix.engine }}:${{ matrix.version }}
+      ENGINE: ${{ matrix.engine }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: testing/qa-integration/pmm_qa/pmm-framework/build_images "$ENGINE=$VERSION"
+
+      - name: Start it and check it works
+        run: testing/qa-integration/pmm_qa/pmm-framework/check_image "$ENGINE=$VERSION"
+
+      # The daily plan compares this label with upstream_version.
+      - name: Label the upstream version
+        run: |
+          upstream=$(testing/qa-integration/pmm_qa/pmm-framework/upstream_version "$ENGINE=$VERSION")
+          echo "FROM $IMAGE" | docker build --label "pmm-qa.upstream-version=$upstream" -t "$IMAGE" -
+          echo "- \`$IMAGE\`: $upstream" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Log in to GHCR
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+      - name: Publish
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        id: push
+        env:
+          TAG: ${{ matrix.version }}-${{ matrix.arch }}
+        run: |
+          name="ghcr.io/percona/pmm/qa/${ENGINE}"
+          docker tag "$IMAGE" "${name}:${TAG}"
+
+          for attempt in 1 2 3 4 5; do
+            if docker push "${name}:${TAG}"; then
+              break
+            fi
+            [ "$attempt" -lt 5 ] || { echo "push failed after 5 attempts"; exit 1; }
+            echo "push failed, retrying in $((attempt * 20))s"
+            sleep "$((attempt * 20))"
+          done
+
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "${name}:${TAG}")
+          digest=${digest#*@}
+          echo "name=${name}" >>"$GITHUB_OUTPUT"
+          echo "digest=${digest}" >>"$GITHUB_OUTPUT"
+          echo "- \`${name}:${TAG}\` \`${digest}\`" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Attest build provenance
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          # Kept in GitHub's attestation store only; pushing them to GHCR adds
+          # a sha256-<digest> package version for every image built.
+          push-to-registry: false
+
+  # always(): an architecture whose build failed this run keeps its previous image.
+  manifest:
+    name: ${{ matrix.engine }}:${{ matrix.version }}
+    needs: [plan, build]
+    if: always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.plan.result == 'success' && needs.plan.outputs.tags != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.tags) }}
+    steps:
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+      - name: Publish the multi-arch tag
+        env:
+          NAME: ghcr.io/percona/pmm/qa/${{ matrix.engine }}
+          VERSION: ${{ matrix.version }}
+          ARCHES: ${{ join(matrix.arches, ' ') }}
+        run: |
+          sources=()
+          for arch in $ARCHES; do
+            if docker buildx imagetools inspect "$NAME:$VERSION-$arch" >/dev/null 2>&1; then
+              sources+=("$NAME:$VERSION-$arch")
+            else
+              echo "::warning::$NAME:$VERSION-$arch is not published, so $VERSION leaves out $arch"
+            fi
+          done
+          [ "${#sources[@]}" -gt 0 ] || { echo "nothing published for $NAME:$VERSION"; exit 1; }
+          for attempt in 1 2 3; do
+            docker buildx imagetools create -t "$NAME:$VERSION" "${sources[@]}" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 20
+          done
+          echo "- \`$NAME:$VERSION\`: ${sources[*]}" >>"$GITHUB_STEP_SUMMARY"
+
+  # A push never overwrites: the digest a tag moved off stays until deleted.
+  cleanup:
+    name: prune ${{ matrix.engine }}
+    needs: [plan, build, manifest]
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.plan.outputs.engines != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ${{ fromJSON(needs.plan.outputs.engines) }}
+    steps:
+      - name: Delete the versions no current tag points at
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: orgs/${{ github.repository_owner }}/packages/container/pmm%2Fqa%2F${{ matrix.engine }}/versions
+          ENGINE: ${{ matrix.engine }}
+          TAGS: ${{ needs.plan.outputs.tags }}
+        run: |
+          keep=$(jq -c --arg e "$ENGINE" '[.[] | select(.engine == $e) | .version, .version + "-" + .arches[]]' <<<"$TAGS")
+          [ "$keep" != "[]" ] || { echo "no current tags for $ENGINE; refusing to delete"; exit 1; }
+          gh api --paginate "$VERSIONS" |
+            jq -r --argjson keep "$keep" '.[] | select(all(.metadata.container.tags[]; IN($keep[]) | not)) | .id' |
+            while read -r id; do
+              gh api -X DELETE "$VERSIONS/$id"
+              echo "deleted version $id"
+            done

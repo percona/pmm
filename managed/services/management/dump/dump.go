@@ -79,7 +79,7 @@ func (s *Service) StartDump(ctx context.Context, req *dumpv1beta1.StartDumpReque
 	// Here we're trying to extract authentication credentials from incoming request. We need to forward them to pmm-dump tool.
 	authHeader, cookieHeader := md.Get("grpcgateway-authorization"), md.Get("grpcgateway-cookie")
 
-	// pmm-dump supports user/pass authentication, API token or cookie.
+	// pmm-dump accepts only one of user/pass authentication, API token or cookie, so header credentials take precedence over the cookie.
 	var token, cookie, user, password string
 	if len(authHeader) != 0 {
 		// If auth header type is `Basic`, try to extract the user and password.
@@ -102,8 +102,7 @@ func (s *Service) StartDump(ctx context.Context, req *dumpv1beta1.StartDumpReque
 		}
 	}
 
-	// If auth cookie is present try to extract cookie value.
-	if len(cookieHeader) != 0 {
+	if len(cookieHeader) != 0 && token == "" && user == "" {
 		cookies := strings.SplitSeq(cookieHeader[0], ";")
 		for c := range cookies {
 			// The name of the cookie is defined in `./build/ansible/roles/grafana/files/grafana.ini`.
