@@ -49,7 +49,7 @@ import {
 } from '../backups';
 import { useOmOperations } from '../operationHooks';
 import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
-import { useOmAdminSettings } from '../settingsHooks';
+import { useOmAdminSettings, writeErrorText } from '../settingsHooks';
 import type {
   OmBackupPolicyRule,
   OmBackupSchedule,
@@ -280,7 +280,10 @@ export const RunBackupDialog = ({
               <OmError
                 placement="item"
                 title="Could not start the backup"
-                messages={trigger.error.message}
+                messages={writeErrorText(
+                  trigger.error,
+                  'PMM did not answer, so it is not known whether the backup started.'
+                )}
               />
             )}
           </Stack>

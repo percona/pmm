@@ -34,6 +34,7 @@ import {
 } from './BackupOperation';
 import { OmError } from './OmError';
 import { useClusterBackups, useDeleteBackup } from '../backupHooks';
+import { writeErrorText } from '../settingsHooks';
 import { isFoundBackup, takenByText } from '../backups';
 import { formatBytes } from '../format';
 import type { OmBackup } from '../types';
@@ -132,7 +133,10 @@ export const DeleteBackupDialog = ({
             <OmError
               placement="item"
               title="Could not delete the backup"
-              messages={trigger.error.message}
+              messages={writeErrorText(
+                trigger.error,
+                'PMM did not answer, so it is not known whether the delete started.'
+              )}
             />
           )}
         </Stack>

@@ -26,7 +26,7 @@ import {
 import { request } from './api';
 import { OPERATIONS_KEY } from './operationHooks';
 import { PBM_KEY } from './pbmHooks';
-import { useInvalidateSettings } from './settingsHooks';
+import { requestWrite, useInvalidateSettings } from './settingsHooks';
 import type {
   OmDeleteBackupResponse,
   OmListBackupsResponse,
@@ -114,13 +114,13 @@ export function useRunBackup() {
     Error,
     { clusterId: string; ruleId: string }
   >({
+    // Offline it fails at once: a paused write would be sent much later.
+    networkMode: 'always',
     mutationFn: ({ clusterId, ruleId }) =>
-      request<OmRunBackupResponse>(
+      requestWrite<OmRunBackupResponse>(
+        'POST',
         `/clusters/${encodeURIComponent(clusterId)}:runBackup`,
-        {
-          method: 'POST',
-          body: JSON.stringify(ruleId ? { rule_id: ruleId } : {}),
-        }
+        ruleId ? { rule_id: ruleId } : {}
       ),
     onSettled: invalidate,
   });
@@ -130,10 +130,12 @@ export function useRunBackup() {
 export function useDeleteBackup() {
   const invalidate = useInvalidateBackups();
   return useMutation<OmDeleteBackupResponse, Error, string>({
+    // Offline it fails at once: a paused write would be sent much later.
+    networkMode: 'always',
     mutationFn: (backupId) =>
-      request<OmDeleteBackupResponse>(
-        `/backups/${encodeURIComponent(backupId)}`,
-        { method: 'DELETE' }
+      requestWrite<OmDeleteBackupResponse>(
+        'DELETE',
+        `/backups/${encodeURIComponent(backupId)}`
       ),
     onSettled: invalidate,
   });

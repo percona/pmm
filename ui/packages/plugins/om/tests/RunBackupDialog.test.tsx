@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { QueryClient } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RunBackupDialog } from '../src/components/RunBackupDialog';
@@ -43,6 +43,7 @@ vi.mock('../src/inventoryHooks', async (importOriginal) => ({
 
 beforeEach(resetServer);
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -242,6 +243,21 @@ describe('RunBackupDialog before a backup', () => {
     fireEvent.click(button('Back up now'));
     expect(await screen.findByText('PBM is busy')).toBeVisible();
     await waitFor(() => expect(button('Back up now')).toBeEnabled());
+  });
+
+  it('is sent at once or not at all, and says when PMM did not answer', async () => {
+    server.failing[`/clusters/${CLUSTER}:runBackup`] = 'gateway timeout';
+    server.unanswered = [`/clusters/${CLUSTER}:runBackup`];
+    open();
+    await waitFor(() => expect(button('Back up now')).toBeEnabled());
+    onlineManager.setOnline(false);
+    fireEvent.click(button('Back up now'));
+    expect(
+      await screen.findByText(
+        'PMM did not answer, so it is not known whether the backup started.'
+      )
+    ).toBeVisible();
+    expect(server.writes).toEqual([`POST /clusters/${CLUSTER}:runBackup`]);
   });
 
   it('reads the cluster again after a refusal', async () => {

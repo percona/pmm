@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteBackupDialog } from '../src/components/DeleteBackupDialog';
@@ -31,7 +32,10 @@ import {
 } from './backupServer';
 
 beforeEach(resetServer);
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  onlineManager.setOnline(true);
+  vi.unstubAllGlobals();
+});
 
 const open = (
   props: {
@@ -91,6 +95,20 @@ describe('DeleteBackupDialog', () => {
     fireEvent.click(button('Delete backup'));
     expect(
       await screen.findByText('Backup 2026-12-24T08:00:00Z is deleted.')
+    ).toBeVisible();
+    expect(server.writes).toEqual(['DELETE /backups/b-1']);
+  });
+
+  it('is sent at once or not at all, and says when PMM did not answer', async () => {
+    server.failing['/backups/b-1'] = 'gateway timeout';
+    server.unanswered = ['/backups/b-1'];
+    open({ backup: aBackup() });
+    onlineManager.setOnline(false);
+    fireEvent.click(button('Delete backup'));
+    expect(
+      await screen.findByText(
+        'PMM did not answer, so it is not known whether the delete started.'
+      )
     ).toBeVisible();
     expect(server.writes).toEqual(['DELETE /backups/b-1']);
   });
