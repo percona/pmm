@@ -16,6 +16,7 @@ header:
       - "**/ammodels/**"
       - "qan-api2/migrations/**"
       - "managed/pi/common/severity_string.go"
+      - "build/otelcol/*.go"
     license:
       spdx-id: AGPL-3.0-or-later
       copyright-owner: Percona LLC

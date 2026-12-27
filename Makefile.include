@@ -59,9 +59,10 @@ check-all: check-license check    ## Run linter and license checks
 check-new:
 	bin/golangci-lint run -c=.golangci.yml --new-from-rev=origin/main --new
 
-# Files passed to the Go formatters: the FILES override if given, the whole tree otherwise.
+# Files passed to the Go formatters: the FILES override if given, the whole tree otherwise,
+# without the files that build/otelcol/build.sh generates.
 FILES ?=
-GO_FILES = $(if $(strip $(FILES)),$(FILES),$(shell find . -type f -name '*.go'))
+GO_FILES = $(if $(strip $(FILES)),$(FILES),$(shell find . -type f -name '*.go' -not -path './build/otelcol/main*.go' -not -path './build/otelcol/components.go'))
 
 format:               ## Format source code; pass FILES="a.go b.go" to format only those files
 	make -C api format
