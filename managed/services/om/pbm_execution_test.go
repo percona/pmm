@@ -1637,7 +1637,8 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &pbmHostStepResult{
 		Configured: true, Agents: []pbmAgent{{Node: "node-c:27018", Role: "A"}},
-		Kind: "pbm_status", Running: &backupRunning{Type: "backup"}, Snapshots: []backupSnapshot{{Name: "2026-12-09T13:47:28Z"}},
+		Kind: "pbm_status", Running: &backupRunning{Type: "backup"},
+		Snapshots: []backupSnapshot{{Name: "2026-12-09T13:47:28Z", Status: "running"}},
 	}, obs.Result)
 }
 

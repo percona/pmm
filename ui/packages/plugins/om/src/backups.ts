@@ -175,6 +175,10 @@ const BACKUP_WARNING: Partial<Record<string, Omit<BackupWarning, 'code'>>> = {
     severity: 'warning',
     text: 'This backup was taken while the cluster was, or may have been, only partly restored. Do not rely on it',
   },
+  pbm_error: {
+    severity: 'warning',
+    text: 'PBM shows this backup with an error, for example because files of it are missing, so PMM does not restore it. Take a new backup',
+  },
   delete_sent: {
     severity: 'warning',
     text: 'A delete of this backup did not finish, and PMM does not know whether all of its files are still there, so PMM does not restore it. Delete it again',

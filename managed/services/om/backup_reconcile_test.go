@@ -224,6 +224,13 @@ func TestReconcileBackups(t *testing.T) {
 		assert.Equal(t, now, *backup.LastSeenAt)
 	})
 
+	t.Run("takes the warning off once PBM shows the backup as done again", func(t *testing.T) {
+		scan := newBackupScan(t)
+		old(t, scan, func(backup *models.OmBackup) { backup.Warnings = []byte(`["pbm_error"]`) })
+		scan.read(t, now, []any{snapshot(testBackupName, "done")}, nil)
+		assert.JSONEq(t, `[]`, string(scan.backup(t, testBackupName).Warnings))
+	})
+
 	inError := func(code string) map[string]any {
 		entry := snapshot(testBackupName, "error")
 		entry["error_code"] = code
@@ -236,12 +243,12 @@ func TestReconcileBackups(t *testing.T) {
 		want     models.OmBackupStatus
 		warnings string
 	}{
-		"keeps a done backup done":                     {before: models.OmBackupDone, want: models.OmBackupDone, warnings: `[]`},
+		"keeps a done backup done":                     {before: models.OmBackupDone, want: models.OmBackupDone, warnings: `["pbm_error"]`},
 		"keeps a done backup done and marks it":        {before: models.OmBackupDone, code: "incompatible", want: models.OmBackupDone, warnings: `["incompatible"]`},
-		"keeps a done backup that was missing done":    {before: models.OmBackupMissing, restored: true, want: models.OmBackupDone, warnings: `[]`},
+		"keeps a done backup that was missing done":    {before: models.OmBackupMissing, restored: true, want: models.OmBackupDone, warnings: `["pbm_error"]`},
 		"takes a backup that ended for done":           {before: models.OmBackupRunning, code: "incompatible", want: models.OmBackupDone, warnings: `["incompatible"]`},
 		"marks a backup that stalled":                  {before: models.OmBackupRunning, code: "stalled", want: models.OmBackupFailed, warnings: `["stalled"]`},
-		"keeps a done backup it calls stalled done":    {before: models.OmBackupDone, code: "stalled", want: models.OmBackupDone, warnings: `[]`},
+		"keeps a done backup it calls stalled done":    {before: models.OmBackupDone, code: "stalled", want: models.OmBackupDone, warnings: `["pbm_error"]`},
 		"fails a backup PBM gives an unknown code for": {before: models.OmBackupRunning, code: "new", want: models.OmBackupFailed, warnings: `[]`},
 	} {
 		t.Run(name+" when PBM lists it in error", func(t *testing.T) {
@@ -296,8 +303,9 @@ func TestReconcileBackups(t *testing.T) {
 		}))
 		for i, snapshots := range [][]any{{snapshot(testBackupName, "done")}, {}, {inError("stalled")}, {snapshot(testBackupName, "done")}} {
 			scan.read(t, now.Add(time.Duration(i)*time.Hour), snapshots, nil)
-			assert.JSONEq(t, `["namespaces_missing"]`, string(scan.backup(t, testBackupName).Warnings))
+			assert.Contains(t, string(scan.backup(t, testBackupName).Warnings), `"namespaces_missing"`)
 		}
+		assert.JSONEq(t, `["namespaces_missing"]`, string(scan.backup(t, testBackupName).Warnings))
 		assert.Equal(t, models.OmBackupDone, scan.backup(t, testBackupName).Status)
 	})
 

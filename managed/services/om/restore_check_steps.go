@@ -43,6 +43,7 @@ const (
 	restoreFindingGone              = "backup_gone"
 	restoreFindingNotRestorable     = "backup_not_restorable"
 	restoreFindingIncompatible      = "backup_incompatible"
+	restoreFindingPbmError          = "backup_in_error"
 	restoreFindingFCV               = "fcv_differs"
 	restoreFindingMajor             = "mongodb_major_differs"
 	restoreFindingReplicaSet        = "replica_set_missing"
@@ -273,8 +274,12 @@ func (r *restoreReading) addStatus(found *pbmHostStepResult, params pbmParams) b
 		return false
 	}
 	snapshot := found.Snapshots[i]
-	if snapshot.ErrorCode == backupErrorIncompatible {
+	switch {
+	case snapshot.ErrorCode == backupErrorIncompatible:
 		r.add(true, restoreFindingIncompatible, fmt.Sprintf("PBM lists backup %s as one it cannot restore to this cluster", name))
+	case backupRecordStatus(snapshot.Status) == models.OmBackupFailed:
+		r.add(true, restoreFindingPbmError, fmt.Sprintf("PBM shows backup %s with an error, for example because files of "+
+			"it are missing; choose another backup", name))
 	}
 	r.addType(name, cmp.Or(snapshot.Type, backupTypeLogical), snapshot.Selective)
 	return true
@@ -294,7 +299,8 @@ func (r *restoreReading) addType(name, backupType string, selective *bool) {
 // addDescribed records what PBM says of the backup.
 func (r *restoreReading) addDescribed(found *pbmHostStepResult, name string) {
 	status := backupRecordStatus(found.Status)
-	if status != models.OmBackupDone {
+	inError := status == models.OmBackupFailed && r.has(restoreFindingPbmError)
+	if status != models.OmBackupDone && !inError {
 		r.add(true, restoreFindingNotRestorable, fmt.Sprintf("backup %s is %s; only a finished backup can be restored", name, status))
 	}
 	r.addType(name, backupTypeLogical, found.Selective)

@@ -538,7 +538,9 @@ The steps:
 - `OnSucceeded` marks the record deleted; `OnTerminal` frees it. These and `OnFailed` give the record the
   warning `delete_sent` when a send may have reached PBM, that is unless PMM Extensions reported that the
   host step deleted nothing. The list of backups does not say whether files of such a backup are gone, or
-  whether the storage refused to delete any, so PMM does not restore it, and nothing takes the warning off. A backup of which nothing was sent stays as good as it was.
+  whether the storage refused to delete any, so PMM does not restore it, and nothing takes the warning
+  off: also after PBM has read the storage again, an agent that was only frozen may go on with the delete.
+  Deleting the backup again is the only way out. A backup of which nothing was sent stays as good as it was.
 
 ### `restore.check`: what a restore would change
 
@@ -571,7 +573,7 @@ else is a finding with a code, a text and whether it blocks a restore:
 
 | | Codes |
 |-|-------|
-| Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `cluster_databases_cut`, `reading_incomplete` |
+| Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_in_error`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `cluster_databases_cut`, `reading_incomplete` |
 | Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
@@ -924,6 +926,7 @@ The warnings PMM gives a record itself; the lists of `om_backup` cannot set them
 | `start_adopted` | the start was not confirmed, and PMM took the backup from PBM's list |
 | `selective` | the backup holds some namespaces only |
 | `incompatible` | the backup is complete, but PBM says it does not fit the cluster as it is now |
+| `pbm_error` | the backup finished, but PBM shows it with an error, for example because files of it are missing; goes once PBM shows it as done |
 | `namespaces_missing` | the backup lacks a namespace that existed when it ended |
 | `delete_sent` | a delete of the backup may have reached PBM and did not succeed, so PMM does not know whether all of its files are there |
 | `cluster_partly_restored` | the backup was taken outside PMM while the cluster was only partly restored |

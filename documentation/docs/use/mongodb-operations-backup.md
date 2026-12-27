@@ -53,7 +53,7 @@ The **Status** column shows one of the following states:
 | **Not in PBM's current storage** | PBM no longer lists the backup, for example because it was deleted outside PMM or the cluster's storage changed. |
 | **Deleting** | PMM is deleting the backup. |
 
-An icon in the **Warnings** column means that there is something to know before you rely on the backup, for example that a collection was dropped or renamed while the backup ran. Hover over the icon to read it. The list doesn't show when PMM could not tell whether a backup has a risk, so a backup without an icon can still have one. The check before a restore says so. For the warnings about renamed collections, see [Renamed and dropped collections](mongodb-operations-restore.md#renamed-and-dropped-collections).
+An icon in the **Warnings** column means that there is something to know before you rely on the backup, for example that a collection was dropped or renamed while the backup ran, or that PBM shows the finished backup with an error, for example because files of it are missing. Hover over the icon to read it. The list doesn't show when PMM could not tell whether a backup has a risk, so a backup without an icon can still have one. The check before a restore says so. For the warnings about renamed collections, see [Renamed and dropped collections](mongodb-operations-restore.md#renamed-and-dropped-collections).
 
 PMM updates the list each time it scans the cluster, so a change made outside PMM shows after the next scan. A backup that PMM found in the storage leaves the list once it has been missing for 30 days. PMM keeps at most the newest 2000 of these backups for each cluster. Neither limit applies to a backup whose delete from PMM didn't finish: it stays in the list with its warning.
 
@@ -110,7 +110,7 @@ If you abandon a backup that PBM is still running, another one can start once it
 
 If a delete fails because PBM is still running a delete, resume the operation once that delete has ended. If PBM keeps reporting the delete, abandon the operation. The next scan then shows the backup as **Not in PBM's current storage**. As long as PBM reports a running delete, PMM starts no backup and no other delete on the cluster.
 
-If a delete may have reached PBM but doesn't finish, PMM doesn't know whether all files of the backup are still there. PMM shows a warning on the backup and doesn't restore it, even if you abandon the delete. Delete the backup again.
+If a delete may have reached PBM but doesn't finish, PMM doesn't know whether all files of the backup are still there. PMM shows a warning on the backup and doesn't restore it, even if you abandon the delete. The only way out is to delete the backup again.
 
 ## Check what isn't supported yet
 

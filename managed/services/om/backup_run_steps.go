@@ -224,6 +224,7 @@ type backupRunning struct {
 type backupSnapshot struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
+	Status    string `json:"status,omitempty"`
 	Selective *bool  `json:"selective,omitempty"`
 	ErrorCode string `json:"error_code,omitempty"`
 }

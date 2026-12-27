@@ -456,6 +456,7 @@ describe('backupWarnings', () => {
     ],
     ['namespaces_truncated', /namespace list is incomplete/],
     ['delete_sent', /does not know whether all of its files/],
+    ['pbm_error', /shows this backup with an error, for example because files of it are missing/],
     ['new_code', /new_code/],
   ])('puts %s in words', (code, text) => {
     expect(backupWarnings(aBackup({ warnings: [code] }))).toEqual([
@@ -463,7 +464,7 @@ describe('backupWarnings', () => {
     ]);
   });
 
-  it.each(['stalled', 'namespaces_missing', 'delete_sent'])(
+  it.each(['stalled', 'namespaces_missing', 'delete_sent', 'pbm_error'])(
     'shows %s as a warning, not as information',
     (code) => {
       expect(backupWarnings(aBackup({ warnings: [code] }))[0].severity).toBe(

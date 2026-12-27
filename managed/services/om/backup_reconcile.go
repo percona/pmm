@@ -334,7 +334,13 @@ func applyScannedBackup(backup *models.OmBackup, scanned scannedBackup) error {
 	if err != nil {
 		return err
 	}
-	err = setBackupWarning(backup, backupWarningIncompatible, scanned.errorCode == backupErrorIncompatible)
+	incompatible := scanned.errorCode == backupErrorIncompatible
+	err = setBackupWarning(backup, backupWarningIncompatible, incompatible)
+	if err != nil {
+		return err
+	}
+	inError := backup.Status == models.OmBackupDone && backupRecordStatus(scanned.status) == models.OmBackupFailed && !incompatible
+	err = setBackupWarning(backup, backupWarningPbmError, inError)
 	if err != nil || scanned.selective == nil {
 		return err
 	}

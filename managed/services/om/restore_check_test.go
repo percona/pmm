@@ -509,6 +509,13 @@ func TestRestorePreflightStep(t *testing.T) {
 			describe: true, want: []string{"!backup_incompatible"},
 			text: "PBM lists backup " + testBackupName + " as one it cannot restore to this cluster",
 		},
+		"a backup that PBM shows with an error": {
+			change: func(result *pbmHostStepResult) {
+				result.Snapshots[0].Status, result.Snapshots[0].ErrorCode = "error", "failed"
+			},
+			describe: true, want: []string{"!backup_in_error"},
+			text: "PBM shows backup " + testBackupName + " with an error, for example because files of it are missing; choose another backup",
+		},
 		"a selective physical backup": {
 			change: func(result *pbmHostStepResult) {
 				result.Snapshots[0].Type, result.Snapshots[0].Selective = "physical", new(true)
@@ -541,6 +548,20 @@ func TestRestorePreflightStep(t *testing.T) {
 		run.sends(key+"/1", run.memberAt(t, key), pbmHostStepDescribeBackup, named, accepted("sub-describe"))
 		run.tick(t, restorePreflightStep, key)
 	}
+
+	t.Run("finds a backup that PBM shows with an error in its list and in its description once", func(t *testing.T) {
+		run := newRestoreCheck(t)
+		key := run.begin(t, restorePreflightStep)
+		status := listing(testBackupName)
+		status.Snapshots[0].Status, status.Snapshots[0].ErrorCode = "error", "failed"
+		listed(t, run, key, status)
+		found := describedBackup()
+		found.Status = "error"
+		run.ends("sub-describe", hostStepObserveOk, "", found)
+		kind, _ := run.tick(t, restorePreflightStep, key)
+		require.Equal(t, StepResultOk, kind)
+		assert.Equal(t, []string{"!backup_in_error"}, findingCodes(run.readingOf(t).Findings))
+	})
 
 	t.Run("finds an unfinished selective backup", func(t *testing.T) {
 		run := newRestoreCheck(t)
