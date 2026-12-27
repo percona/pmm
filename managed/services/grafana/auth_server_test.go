@@ -306,6 +306,11 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodGet, "/v1/om/clusters/cluster-1/backups", viewer},
 		// The risks of a backup name collections.
 		{http.MethodGet, "/v1/om/backupRisks/backup-1", admin},
+		{http.MethodGet, "/v1/om/backupPolicies", viewer},
+		{http.MethodGet, "/v1/om/backupPolicies/policy-1", viewer},
+		{http.MethodPost, "/v1/om/backupPolicies", admin},
+		{http.MethodPut, "/v1/om/backupPolicies/policy-1", admin},
+		{http.MethodDelete, "/v1/om/backupPolicies/policy-1", admin},
 		// A restore check runs on the cluster's hosts, and its report names users, databases and clients, so both are admin.
 		{http.MethodPost, "/v1/om/backups/backup-1:checkRestore", admin},
 		{http.MethodGet, "/v1/om/restoreChecks/op-1", admin},

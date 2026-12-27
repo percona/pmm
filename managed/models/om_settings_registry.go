@@ -20,6 +20,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"gopkg.in/reform.v1"
 )
 
 // OmSettingScope is where a setting value lives: global, per project, or per cluster.
@@ -52,6 +54,8 @@ type OmSettingDef struct {
 	Secret      bool
 	Description string
 	Validate    func(json.RawMessage) error
+	// Check refuses with an InvalidArgumentError a value the database does not allow, in the transaction that writes it.
+	Check func(*reform.Querier, json.RawMessage) error
 	// AdminRead keeps the value to admin reads; the viewer read reports only where it is set.
 	AdminRead bool
 	// ConvergesOntoHosts marks a key only its operation writes, through ApplyOmSettingsChange.

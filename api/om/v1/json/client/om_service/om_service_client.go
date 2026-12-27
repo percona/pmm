@@ -67,9 +67,13 @@ type ClientService interface {
 
 	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
 
+	CreateBackupPolicy(params *CreateBackupPolicyParams, opts ...ClientOption) (*CreateBackupPolicyOK, error)
+
 	CreateProject(params *CreateProjectParams, opts ...ClientOption) (*CreateProjectOK, error)
 
 	DeleteBackup(params *DeleteBackupParams, opts ...ClientOption) (*DeleteBackupOK, error)
+
+	DeleteBackupPolicy(params *DeleteBackupPolicyParams, opts ...ClientOption) (*DeleteBackupPolicyOK, error)
 
 	DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error)
 
@@ -84,6 +88,8 @@ type ClientService interface {
 	GetAdminSettings(params *GetAdminSettingsParams, opts ...ClientOption) (*GetAdminSettingsOK, error)
 
 	GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, opts ...ClientOption) (*GetBackupConfigurePlanOK, error)
+
+	GetBackupPolicy(params *GetBackupPolicyParams, opts ...ClientOption) (*GetBackupPolicyOK, error)
 
 	GetBackupRisks(params *GetBackupRisksParams, opts ...ClientOption) (*GetBackupRisksOK, error)
 
@@ -116,6 +122,8 @@ type ClientService interface {
 	GetUninstallReport(params *GetUninstallReportParams, opts ...ClientOption) (*GetUninstallReportOK, error)
 
 	InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*InstallPbmOK, error)
+
+	ListBackupPolicies(params *ListBackupPoliciesParams, opts ...ClientOption) (*ListBackupPoliciesOK, error)
 
 	ListBackups(params *ListBackupsParams, opts ...ClientOption) (*ListBackupsOK, error)
 
@@ -160,6 +168,8 @@ type ClientService interface {
 	TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error)
 
 	UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) (*UninstallPbmOK, error)
+
+	UpdateBackupPolicy(params *UpdateBackupPolicyParams, opts ...ClientOption) (*UpdateBackupPolicyOK, error)
 
 	UpdateBackupStorage(params *UpdateBackupStorageParams, opts ...ClientOption) (*UpdateBackupStorageOK, error)
 
@@ -525,6 +535,50 @@ func (a *Client) ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams
 }
 
 /*
+CreateBackupPolicy creates a backup policy
+
+Creates a named set of backup rules, which applies to no cluster until the backup.policy setting names it.
+*/
+func (a *Client) CreateBackupPolicy(params *CreateBackupPolicyParams, opts ...ClientOption) (*CreateBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewCreateBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "CreateBackupPolicy",
+		Method:             "POST",
+		PathPattern:        "/v1/om/backupPolicies",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &CreateBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*CreateBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*CreateBackupPolicyDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 CreateProject creates a project
 
 Creates a project. The name must be non-blank and unique among live projects.
@@ -608,6 +662,50 @@ func (a *Client) DeleteBackup(params *DeleteBackupParams, opts ...ClientOption) 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*DeleteBackupDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+DeleteBackupPolicy deletes a backup policy
+
+Deletes a backup policy that no backup.policy setting names and keeps its backups.
+*/
+func (a *Client) DeleteBackupPolicy(params *DeleteBackupPolicyParams, opts ...ClientOption) (*DeleteBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeleteBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeleteBackupPolicy",
+		Method:             "DELETE",
+		PathPattern:        "/v1/om/backupPolicies/{policy_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeleteBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeleteBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeleteBackupPolicyDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -916,6 +1014,50 @@ func (a *Client) GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, op
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetBackupConfigurePlanDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetBackupPolicy gets a backup policy
+
+Returns one backup policy with its rules, when each is due next, and the managed clusters it applies to.
+*/
+func (a *Client) GetBackupPolicy(params *GetBackupPolicyParams, opts ...ClientOption) (*GetBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetBackupPolicy",
+		Method:             "GET",
+		PathPattern:        "/v1/om/backupPolicies/{policy_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetBackupPolicyDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -1620,6 +1762,50 @@ func (a *Client) InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*In
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*InstallPbmDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ListBackupPolicies lists backup policies
+
+Returns every backup policy with its rules, when each is due next, and the managed clusters it applies to.
+*/
+func (a *Client) ListBackupPolicies(params *ListBackupPoliciesParams, opts ...ClientOption) (*ListBackupPoliciesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListBackupPoliciesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListBackupPolicies",
+		Method:             "GET",
+		PathPattern:        "/v1/om/backupPolicies",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListBackupPoliciesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListBackupPoliciesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListBackupPoliciesDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -2588,6 +2774,50 @@ func (a *Client) UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*UninstallPbmDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+UpdateBackupPolicy changes a backup policy
+
+Changes a backup policy for every cluster it applies to, refusing a change based on an older version and a rule due more often than once an hour.
+*/
+func (a *Client) UpdateBackupPolicy(params *UpdateBackupPolicyParams, opts ...ClientOption) (*UpdateBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUpdateBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UpdateBackupPolicy",
+		Method:             "PUT",
+		PathPattern:        "/v1/om/backupPolicies/{policy_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UpdateBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UpdateBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UpdateBackupPolicyDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

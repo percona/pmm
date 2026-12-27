@@ -43,3 +43,38 @@ func TestUpdateBackupStorage(t *testing.T) {
 	_, err := omClient.Default.OMService.UpdateBackupStorage(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
+
+func TestBackupPolicies(t *testing.T) {
+	t.Parallel()
+
+	const policyID = "00000000-0000-0000-0000-000000000000"
+	keepLast := int32(7)
+
+	_, err := omClient.Default.OMService.ListBackupPolicies(&omservice.ListBackupPoliciesParams{Context: pmmapitests.Context})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+
+	_, err = omClient.Default.OMService.GetBackupPolicy(&omservice.GetBackupPolicyParams{PolicyID: policyID, Context: pmmapitests.Context})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+
+	_, err = omClient.Default.OMService.CreateBackupPolicy(&omservice.CreateBackupPolicyParams{
+		Body: omservice.CreateBackupPolicyBody{
+			Name:  "nightly",
+			Rules: []*omservice.CreateBackupPolicyParamsBodyRulesItems0{{Name: "daily", Cron: "0 2 * * *", TimeZone: "UTC", KeepLast: &keepLast}},
+		},
+		Context: pmmapitests.Context,
+	})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+
+	_, err = omClient.Default.OMService.UpdateBackupPolicy(&omservice.UpdateBackupPolicyParams{
+		PolicyID: policyID,
+		Body: omservice.UpdateBackupPolicyBody{
+			Version: "1",
+			Rules:   []*omservice.UpdateBackupPolicyParamsBodyRulesItems0{{Name: "daily", Cron: "0 2 * * *", TimeZone: "UTC", KeepLast: &keepLast}},
+		},
+		Context: pmmapitests.Context,
+	})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+
+	_, err = omClient.Default.OMService.DeleteBackupPolicy(&omservice.DeleteBackupPolicyParams{PolicyID: policyID, Context: pmmapitests.Context})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}

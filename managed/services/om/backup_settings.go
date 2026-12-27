@@ -41,7 +41,12 @@ const (
 	backupAllowedKey     = "backup.allowed"
 	backupStorageKey     = "backup.storage"
 	backupCredentialsKey = "backup.storage.credentials"
+	backupPolicyKey      = "backup.policy"
+	backupPausedKey      = "backup.schedules_paused"
 )
+
+// backupPolicyNone is backup.policy's value for no policy; at a project or a cluster it switches an inherited one off.
+const backupPolicyNone = "none"
 
 // Storage types and credential sources as backup.storage stores them.
 const (
@@ -205,6 +210,15 @@ func registerBackupSettings(reg *models.OmSettingsRegistry, typedKeys bool) erro
 			Validate:    validateBackupStorage(typedKeys),
 			Description: "Where the clusters in this scope store their backups.",
 		},
+		{
+			Key: backupPolicyKey, Default: encodeJSON(backupPolicyNone), Scopes: allScopes,
+			Validate: validateBackupPolicy, Check: checkBackupPolicy,
+			Description: "The backup policy of the clusters in this scope, by its id; none for no scheduled backups.",
+		},
+		{
+			Key: backupPausedKey, Default: json.RawMessage(`false`), Scopes: allScopes, Validate: validateJSONBool,
+			Description: "Whether the scheduled backups of the clusters in this scope are paused.",
+		},
 	}
 	if typedKeys {
 		defs = append(defs, models.OmSettingDef{
@@ -230,6 +244,33 @@ func validateJSONBool(raw json.RawMessage) error {
 	default:
 		return errors.New("the value must be true or false")
 	}
+}
+
+// validateBackupPolicy accepts "none" or a policy id in its canonical form.
+func validateBackupPolicy(raw json.RawMessage) error {
+	var id string
+	err := json.Unmarshal(raw, &id)
+	if err != nil || (id != backupPolicyNone && (!models.IsUUID(id) || strings.ToLower(id) != id)) {
+		return errors.New(`the value must be a backup policy id or "none"`)
+	}
+	return nil
+}
+
+// checkBackupPolicy refuses the id of a policy that does not exist and keeps the policy from being deleted meanwhile.
+func checkBackupPolicy(q *reform.Querier, raw json.RawMessage) error {
+	var id string
+	err := json.Unmarshal(raw, &id)
+	if err != nil || id == backupPolicyNone {
+		return err
+	}
+	exists, err := models.ShareOmBackupPolicy(q, id)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return models.NewInvalidArgumentError("there is no backup policy with this id")
+	}
+	return nil
 }
 
 // decodeStrictObject decodes one JSON object into v, refusing unknown fields and trailing data; its errors never

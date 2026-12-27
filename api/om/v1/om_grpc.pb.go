@@ -46,6 +46,11 @@ const (
 	OmService_UpdateBackupStorage_FullMethodName           = "/om.v1.OmService/UpdateBackupStorage"
 	OmService_GetBackupConfigurePlan_FullMethodName        = "/om.v1.OmService/GetBackupConfigurePlan"
 	OmService_DeleteSettingOverride_FullMethodName         = "/om.v1.OmService/DeleteSettingOverride"
+	OmService_ListBackupPolicies_FullMethodName            = "/om.v1.OmService/ListBackupPolicies"
+	OmService_GetBackupPolicy_FullMethodName               = "/om.v1.OmService/GetBackupPolicy"
+	OmService_CreateBackupPolicy_FullMethodName            = "/om.v1.OmService/CreateBackupPolicy"
+	OmService_UpdateBackupPolicy_FullMethodName            = "/om.v1.OmService/UpdateBackupPolicy"
+	OmService_DeleteBackupPolicy_FullMethodName            = "/om.v1.OmService/DeleteBackupPolicy"
 	OmService_ListProjects_FullMethodName                  = "/om.v1.OmService/ListProjects"
 	OmService_GetProject_FullMethodName                    = "/om.v1.OmService/GetProject"
 	OmService_CreateProject_FullMethodName                 = "/om.v1.OmService/CreateProject"
@@ -176,6 +181,16 @@ type OmServiceClient interface {
 	GetBackupConfigurePlan(ctx context.Context, in *GetBackupConfigurePlanRequest, opts ...grpc.CallOption) (*GetBackupConfigurePlanResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
 	DeleteSettingOverride(ctx context.Context, in *DeleteSettingOverrideRequest, opts ...grpc.CallOption) (*DeleteSettingOverrideResponse, error)
+	// ListBackupPolicies returns the backup policies.
+	ListBackupPolicies(ctx context.Context, in *ListBackupPoliciesRequest, opts ...grpc.CallOption) (*ListBackupPoliciesResponse, error)
+	// GetBackupPolicy returns one backup policy.
+	GetBackupPolicy(ctx context.Context, in *GetBackupPolicyRequest, opts ...grpc.CallOption) (*GetBackupPolicyResponse, error)
+	// CreateBackupPolicy creates a backup policy.
+	CreateBackupPolicy(ctx context.Context, in *CreateBackupPolicyRequest, opts ...grpc.CallOption) (*CreateBackupPolicyResponse, error)
+	// UpdateBackupPolicy changes a backup policy and its rules.
+	UpdateBackupPolicy(ctx context.Context, in *UpdateBackupPolicyRequest, opts ...grpc.CallOption) (*UpdateBackupPolicyResponse, error)
+	// DeleteBackupPolicy deletes a backup policy nothing uses.
+	DeleteBackupPolicy(ctx context.Context, in *DeleteBackupPolicyRequest, opts ...grpc.CallOption) (*DeleteBackupPolicyResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
 	ListProjects(ctx context.Context, in *ListProjectsRequest, opts ...grpc.CallOption) (*ListProjectsResponse, error)
 	// GetProject returns one project by id.
@@ -507,6 +522,56 @@ func (c *omServiceClient) DeleteSettingOverride(ctx context.Context, in *DeleteS
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteSettingOverrideResponse)
 	err := c.cc.Invoke(ctx, OmService_DeleteSettingOverride_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ListBackupPolicies(ctx context.Context, in *ListBackupPoliciesRequest, opts ...grpc.CallOption) (*ListBackupPoliciesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBackupPoliciesResponse)
+	err := c.cc.Invoke(ctx, OmService_ListBackupPolicies_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetBackupPolicy(ctx context.Context, in *GetBackupPolicyRequest, opts ...grpc.CallOption) (*GetBackupPolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBackupPolicyResponse)
+	err := c.cc.Invoke(ctx, OmService_GetBackupPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) CreateBackupPolicy(ctx context.Context, in *CreateBackupPolicyRequest, opts ...grpc.CallOption) (*CreateBackupPolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateBackupPolicyResponse)
+	err := c.cc.Invoke(ctx, OmService_CreateBackupPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) UpdateBackupPolicy(ctx context.Context, in *UpdateBackupPolicyRequest, opts ...grpc.CallOption) (*UpdateBackupPolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateBackupPolicyResponse)
+	err := c.cc.Invoke(ctx, OmService_UpdateBackupPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) DeleteBackupPolicy(ctx context.Context, in *DeleteBackupPolicyRequest, opts ...grpc.CallOption) (*DeleteBackupPolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteBackupPolicyResponse)
+	err := c.cc.Invoke(ctx, OmService_DeleteBackupPolicy_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -938,6 +1003,16 @@ type OmServiceServer interface {
 	GetBackupConfigurePlan(context.Context, *GetBackupConfigurePlanRequest) (*GetBackupConfigurePlanResponse, error)
 	// DeleteSettingOverride reverts one Operations setting to its inherited value.
 	DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error)
+	// ListBackupPolicies returns the backup policies.
+	ListBackupPolicies(context.Context, *ListBackupPoliciesRequest) (*ListBackupPoliciesResponse, error)
+	// GetBackupPolicy returns one backup policy.
+	GetBackupPolicy(context.Context, *GetBackupPolicyRequest) (*GetBackupPolicyResponse, error)
+	// CreateBackupPolicy creates a backup policy.
+	CreateBackupPolicy(context.Context, *CreateBackupPolicyRequest) (*CreateBackupPolicyResponse, error)
+	// UpdateBackupPolicy changes a backup policy and its rules.
+	UpdateBackupPolicy(context.Context, *UpdateBackupPolicyRequest) (*UpdateBackupPolicyResponse, error)
+	// DeleteBackupPolicy deletes a backup policy nothing uses.
+	DeleteBackupPolicy(context.Context, *DeleteBackupPolicyRequest) (*DeleteBackupPolicyResponse, error)
 	// ListProjects returns the projects clusters can be grouped under.
 	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
 	// GetProject returns one project by id.
@@ -1117,6 +1192,26 @@ func (UnimplementedOmServiceServer) GetBackupConfigurePlan(context.Context, *Get
 
 func (UnimplementedOmServiceServer) DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSettingOverride not implemented")
+}
+
+func (UnimplementedOmServiceServer) ListBackupPolicies(context.Context, *ListBackupPoliciesRequest) (*ListBackupPoliciesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBackupPolicies not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetBackupPolicy(context.Context, *GetBackupPolicyRequest) (*GetBackupPolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBackupPolicy not implemented")
+}
+
+func (UnimplementedOmServiceServer) CreateBackupPolicy(context.Context, *CreateBackupPolicyRequest) (*CreateBackupPolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateBackupPolicy not implemented")
+}
+
+func (UnimplementedOmServiceServer) UpdateBackupPolicy(context.Context, *UpdateBackupPolicyRequest) (*UpdateBackupPolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateBackupPolicy not implemented")
+}
+
+func (UnimplementedOmServiceServer) DeleteBackupPolicy(context.Context, *DeleteBackupPolicyRequest) (*DeleteBackupPolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteBackupPolicy not implemented")
 }
 
 func (UnimplementedOmServiceServer) ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error) {
@@ -1735,6 +1830,96 @@ func _OmService_DeleteSettingOverride_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(OmServiceServer).DeleteSettingOverride(ctx, req.(*DeleteSettingOverrideRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ListBackupPolicies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBackupPoliciesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ListBackupPolicies(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ListBackupPolicies_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ListBackupPolicies(ctx, req.(*ListBackupPoliciesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetBackupPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBackupPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetBackupPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetBackupPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetBackupPolicy(ctx, req.(*GetBackupPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_CreateBackupPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateBackupPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).CreateBackupPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_CreateBackupPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).CreateBackupPolicy(ctx, req.(*CreateBackupPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_UpdateBackupPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateBackupPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).UpdateBackupPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_UpdateBackupPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).UpdateBackupPolicy(ctx, req.(*UpdateBackupPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_DeleteBackupPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteBackupPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).DeleteBackupPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_DeleteBackupPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).DeleteBackupPolicy(ctx, req.(*DeleteBackupPolicyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2443,6 +2628,26 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteSettingOverride",
 			Handler:    _OmService_DeleteSettingOverride_Handler,
+		},
+		{
+			MethodName: "ListBackupPolicies",
+			Handler:    _OmService_ListBackupPolicies_Handler,
+		},
+		{
+			MethodName: "GetBackupPolicy",
+			Handler:    _OmService_GetBackupPolicy_Handler,
+		},
+		{
+			MethodName: "CreateBackupPolicy",
+			Handler:    _OmService_CreateBackupPolicy_Handler,
+		},
+		{
+			MethodName: "UpdateBackupPolicy",
+			Handler:    _OmService_UpdateBackupPolicy_Handler,
+		},
+		{
+			MethodName: "DeleteBackupPolicy",
+			Handler:    _OmService_DeleteBackupPolicy_Handler,
 		},
 		{
 			MethodName: "ListProjects",

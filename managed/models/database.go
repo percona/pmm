@@ -2097,6 +2097,39 @@ END $$`,
 		// Operations for MongoDB: the namespaces that were renamed or dropped while a backup ran.
 		`ALTER TABLE om_backup_manifests ADD COLUMN namespaces_at_risk JSONB, ADD COLUMN restore_may_stop JSONB`,
 	},
+	{
+		// Operations for MongoDB: the named backup policies and their rules.
+		`CREATE TABLE om_backup_policies (
+  id UUID PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL,
+  version BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  removed_at TIMESTAMPTZ
+)`,
+		`CREATE UNIQUE INDEX om_backup_policies_live_name ON om_backup_policies (name) WHERE removed_at IS NULL`,
+		`CREATE TABLE om_backup_policy_rules (
+  id UUID PRIMARY KEY,
+  policy_id UUID NOT NULL REFERENCES om_backup_policies (id),
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL,
+  cron TEXT NOT NULL,
+  time_zone TEXT NOT NULL,
+  backup_type TEXT NOT NULL CONSTRAINT om_backup_policy_rules_type_ck CHECK (backup_type = 'logical'),
+  keep_last INTEGER CONSTRAINT om_backup_policy_rules_keep_last_ck CHECK (keep_last >= 1),
+  keep_days INTEGER CONSTRAINT om_backup_policy_rules_keep_days_ck CHECK (keep_days >= 1),
+  start_limit_minutes INTEGER NOT NULL CONSTRAINT om_backup_policy_rules_start_limit_ck CHECK (start_limit_minutes BETWEEN 15 AND 1440),
+  schedule_since TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  removed_at TIMESTAMPTZ,
+  CONSTRAINT om_backup_policy_rules_retention_ck CHECK (num_nonnulls(keep_last, keep_days) = 1)
+)`,
+		`CREATE INDEX om_backup_policy_rules_policy ON om_backup_policy_rules (policy_id, position)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

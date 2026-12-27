@@ -82,6 +82,11 @@ var rules = map[string]role{
 	"/om.v1.OmService/UpdateSettings":                admin,
 	"/om.v1.OmService/DeleteSettingOverride":         admin,
 	"/om.v1.OmService/UpdateBackupStorage":           admin,
+	"/om.v1.OmService/ListBackupPolicies":            viewer,
+	"/om.v1.OmService/GetBackupPolicy":               viewer,
+	"/om.v1.OmService/CreateBackupPolicy":            admin,
+	"/om.v1.OmService/UpdateBackupPolicy":            admin,
+	"/om.v1.OmService/DeleteBackupPolicy":            admin,
 	"/om.v1.OmService/ConfirmOperation":              admin,
 	"/om.v1.OmService/CancelOperation":               admin,
 	"/om.v1.OmService/ResumeOperation":               admin,
@@ -225,6 +230,11 @@ var methodRules = map[string]role{
 	http.MethodPost + " /v1/om/projects":    admin,
 	http.MethodPut + " /v1/om/projects/":    admin,
 	http.MethodDelete + " /v1/om/projects/": admin,
+
+	// Backup policy writes share /v1/om/backupPolicies (GET lists them) and sit under it.
+	http.MethodPost + " /v1/om/backupPolicies":    admin,
+	http.MethodPut + " /v1/om/backupPolicies/":    admin,
+	http.MethodDelete + " /v1/om/backupPolicies/": admin,
 
 	// OM operation actions are colon verbs under /v1/om/operations/, whose GET reads are viewer.
 	http.MethodPost + " /v1/om/operations/": admin,

@@ -2253,6 +2253,178 @@ message GetBackupConfigurePlanResponse {
   bool current_unknown = 8;
 }
 
+// BackupPolicyRule says when a policy backs up its clusters and which of those backups are kept.
+message BackupPolicyRule {
+  // The rule's id, which stays the same when the rule changes.
+  string rule_id = 1;
+  // The rule's name.
+  string name = 2;
+  // Whether the rule takes backups.
+  bool enabled = 3;
+  // When the rule is due: minute, hour, day of month, month and day of week.
+  string cron = 4;
+  // The IANA time zone cron is read in.
+  string time_zone = 5;
+  // The kind of backup, such as "logical".
+  string type = 6;
+  // How many of the rule's newest good backups are kept; unset when the rule keeps by age.
+  optional int32 keep_last = 7;
+  // For how many days the rule's backups are kept; unset when the rule keeps by number.
+  optional int32 keep_days = 8;
+  // How many minutes after its due time a backup may still start.
+  int32 start_limit_minutes = 9;
+  // When the rule is due next; unset while the rule or its policy is off, or its time zone is unknown.
+  optional google.protobuf.Timestamp next_due_at = 10;
+}
+
+// BackupPolicyCluster is a managed cluster that a policy applies to.
+message BackupPolicyCluster {
+  // The cluster's id.
+  string cluster_id = 1;
+  // The cluster's name.
+  string name = 2;
+  // The scope that sets the policy for the cluster.
+  OmSettingSource source = 3;
+}
+
+// BackupPolicy is a named set of backup rules that clusters take through the backup.policy setting.
+message BackupPolicy {
+  // The policy's id, which backup.policy names.
+  string policy_id = 1;
+  // The policy's name.
+  string name = 2;
+  // What the policy is for.
+  string description = 3;
+  // Whether the policy's rules take backups.
+  bool enabled = 4;
+  // The number of the policy's last change, which an update sends back.
+  int64 version = 5;
+  // The policy's rules.
+  repeated BackupPolicyRule rules = 6;
+  // The managed clusters the policy applies to.
+  repeated BackupPolicyCluster clusters = 7;
+}
+
+// BackupPolicyRuleInput is one rule of a policy as a create or an update sends it.
+message BackupPolicyRuleInput {
+  // The rule to keep and change; empty for a new rule.
+  string rule_id = 1;
+  // The rule's name; no other rule of the policy has it.
+  string name = 2 [(validate.rules).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // Whether the rule takes backups; unset leaves it as it is, and a new rule on.
+  optional bool enabled = 3;
+  // When the rule is due: minute, hour, day of month, month and day of week; at most once an hour.
+  string cron = 4 [(validate.rules).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  // The IANA time zone cron is read in, such as Europe/Warsaw.
+  string time_zone = 5 [(validate.rules).string = {
+    min_len: 1
+    max_len: 64
+  }];
+  // The kind of backup; empty or "logical".
+  string type = 6 [(validate.rules).string = {
+    in: [
+      "",
+      "logical"
+    ]
+  }];
+  // Keep this many of the rule's newest good backups; set this or keep_days.
+  optional int32 keep_last = 7 [(validate.rules).int32 = {
+    gte: 1
+    lte: 1000
+  }];
+  // Keep the rule's backups for this many days; set this or keep_last.
+  optional int32 keep_days = 8 [(validate.rules).int32 = {
+    gte: 1
+    lte: 3650
+  }];
+  // How many minutes after its due time a backup may still start; unset leaves it as it is, and a new rule at 240.
+  optional int32 start_limit_minutes = 9 [(validate.rules).int32 = {
+    gte: 15
+    lte: 1440
+  }];
+}
+
+// ListBackupPoliciesRequest is the request for ListBackupPolicies.
+message ListBackupPoliciesRequest {}
+
+// ListBackupPoliciesResponse returns the backup policies.
+message ListBackupPoliciesResponse {
+  repeated BackupPolicy policies = 1;
+}
+
+// GetBackupPolicyRequest is the request for GetBackupPolicy.
+message GetBackupPolicyRequest {
+  string policy_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetBackupPolicyResponse returns one backup policy.
+message GetBackupPolicyResponse {
+  BackupPolicy policy = 1;
+}
+
+// CreateBackupPolicyRequest is the request for CreateBackupPolicy.
+message CreateBackupPolicyRequest {
+  // The policy's name; no other policy has it.
+  string name = 1 [(validate.rules).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // What the policy is for.
+  string description = 2 [(validate.rules).string.max_len = 1000];
+  // Whether the policy's rules take backups; unset means on.
+  optional bool enabled = 3;
+  // The policy's rules.
+  repeated BackupPolicyRuleInput rules = 4 [(validate.rules).repeated = {
+    min_items: 1
+    max_items: 20
+  }];
+}
+
+// CreateBackupPolicyResponse returns the created policy.
+message CreateBackupPolicyResponse {
+  BackupPolicy policy = 1;
+}
+
+// UpdateBackupPolicyRequest is the request for UpdateBackupPolicy.
+message UpdateBackupPolicyRequest {
+  string policy_id = 1 [(validate.rules).string.min_len = 1];
+  // The version the change is based on; an older one than the policy has is refused.
+  int64 version = 2 [(validate.rules).int64.gte = 1];
+  // The new name; unset leaves it as it is.
+  optional string name = 3 [(validate.rules).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // The new description; unset leaves it as it is.
+  optional string description = 4 [(validate.rules).string.max_len = 1000];
+  // Whether the policy's rules take backups; unset leaves it as it is.
+  optional bool enabled = 5;
+  // All rules the policy has from now on; a rule that is left out is removed.
+  repeated BackupPolicyRuleInput rules = 6 [(validate.rules).repeated = {
+    min_items: 1
+    max_items: 20
+  }];
+}
+
+// UpdateBackupPolicyResponse returns the policy as it now stands.
+message UpdateBackupPolicyResponse {
+  BackupPolicy policy = 1;
+}
+
+// DeleteBackupPolicyRequest is the request for DeleteBackupPolicy.
+message DeleteBackupPolicyRequest {
+  string policy_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// DeleteBackupPolicyResponse acknowledges the deletion.
+message DeleteBackupPolicyResponse {}
+
 // OmProject is a configuration-grouping project for managed clusters.
 message OmProject {
   // The project's ID.
@@ -2817,6 +2989,57 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Revert an Operations setting"
       description: "Removes a scope's override for one setting. Idempotent: removing an absent override changes nothing."
+    };
+  }
+
+  // ListBackupPolicies returns the backup policies.
+  rpc ListBackupPolicies(ListBackupPoliciesRequest) returns (ListBackupPoliciesResponse) {
+    option (google.api.http) = {get: "/v1/om/backupPolicies"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List backup policies"
+      description: "Returns every backup policy with its rules, when each is due next, and the managed clusters it applies to."
+    };
+  }
+
+  // GetBackupPolicy returns one backup policy.
+  rpc GetBackupPolicy(GetBackupPolicyRequest) returns (GetBackupPolicyResponse) {
+    option (google.api.http) = {get: "/v1/om/backupPolicies/{policy_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a backup policy"
+      description: "Returns one backup policy with its rules, when each is due next, and the managed clusters it applies to."
+    };
+  }
+
+  // CreateBackupPolicy creates a backup policy.
+  rpc CreateBackupPolicy(CreateBackupPolicyRequest) returns (CreateBackupPolicyResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/backupPolicies"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a backup policy"
+      description: "Creates a named set of backup rules, which applies to no cluster until the backup.policy setting names it."
+    };
+  }
+
+  // UpdateBackupPolicy changes a backup policy and its rules.
+  rpc UpdateBackupPolicy(UpdateBackupPolicyRequest) returns (UpdateBackupPolicyResponse) {
+    option (google.api.http) = {
+      put: "/v1/om/backupPolicies/{policy_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Change a backup policy"
+      description: "Changes a backup policy for every cluster it applies to, refusing a change based on an older version and a rule due more often than once an hour."
+    };
+  }
+
+  // DeleteBackupPolicy deletes a backup policy nothing uses.
+  rpc DeleteBackupPolicy(DeleteBackupPolicyRequest) returns (DeleteBackupPolicyResponse) {
+    option (google.api.http) = {delete: "/v1/om/backupPolicies/{policy_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a backup policy"
+      description: "Deletes a backup policy that no backup.policy setting names and keeps its backups."
     };
   }
 

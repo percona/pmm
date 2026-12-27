@@ -908,6 +908,35 @@ buckets are compared by name alone.
   and the storage of a PBM that PMM did not configure.
 - `PbmSummary` gives a text that names no other cluster, as viewers read it.
 
+### Backup policies
+
+A policy is a named set of rules (`backup_policy.go`). A rule says when to back up, what to keep and how
+late a backup may start. Clusters take a policy through the `backup.policy` setting, resolved cluster,
+project, global; `none` at a lower scope switches an inherited policy off. `backup.schedules_paused`
+pauses at a scope. Both are written at once, without an operation, as no host learns of them. Every role
+reads policies, admins change them.
+
+- **Ids stay.** An update sends all rules: one with its id is changed, one without is new, one left out is
+  removed. A removed rule and a deleted policy keep their rows, so that a backup can still name its rule. A
+  removed id is never accepted again.
+- **Versions.** An update names the version it was based on, and an older one is refused with `Aborted`.
+- **`schedule_since`** is where the schedule of a rule starts to count: when the rule was made, when its cron
+  or time zone last changed, or when the rule or its policy was last switched on. A time before it is not due.
+- **Due times** (package `duetime`) come from a five-field cron expression read in an IANA time zone, and
+  at most once an hour. When the clocks change, the cron library would skip a 02:30 run on one night and
+  repeat it on the other, so `Next` reads the expression as wall times and maps each one itself: a time the
+  clock skips is due right after the gap, and one that comes twice is due the first time. Only a rule due in
+  all 24 hours of the day runs in both passes of a repeated hour, so that it runs every real hour. Two due
+  times are never closer than an hour, which leaves one interval of 90 minutes where the clocks move by 30.
+  The time zone data is the image's own `tzdata`.
+- **Deleting a policy** is refused while a scope names it; settings of removed clusters do not count. An
+  assignment share-locks the policy's row until it commits (`Check` of the key), a delete locks it for
+  update and then counts, so one of the two always sees the other.
+
+**Lock order** of everything that writes settings: the row of the project or cluster, then the advisory lock
+of the settings scope (cluster, project, global), then the policy's row, then the settings rows. A settings
+write takes the cluster's row first because a release holds it while it deletes the cluster's settings.
+
 ### Backup records and scans
 
 The scan scheduler's leader brings `om_backups` in line with each new cluster read

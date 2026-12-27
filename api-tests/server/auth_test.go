@@ -318,6 +318,37 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		// every role reads the backup policies, and only an admin changes them
+		{name: "list backup policies", url: "/v1/om/backupPolicies", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "get backup policy", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "create backup policy", url: "/v1/om/backupPolicies", method: "POST", body: `{"name": "auth-test", "rules": [{"name": "daily", "cron": "0 2 * * *", "time_zone": "UTC", "type": "logical", "keep_last": 7}]}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "update backup policy", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000", method: "PUT", body: `{"version": 1, "rules": [{"name": "daily", "cron": "0 2 * * *", "time_zone": "UTC", "type": "logical", "keep_last": 7}]}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "delete backup policy", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000", method: "DELETE", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		{name: "check restore", url: "/v1/om/backups/00000000-0000-0000-0000-000000000000:checkRestore", method: "POST", body: `{}`, userCase: []userCase{
 			{userType: "default", login: none, statusCode: 403},
 			{userType: "viewer", login: viewer, statusCode: 403},

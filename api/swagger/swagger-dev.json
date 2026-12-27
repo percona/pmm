@@ -36206,6 +36206,1016 @@
         }
       }
     },
+    "/v1/om/backupPolicies": {
+      "get": {
+        "description": "Returns every backup policy with its rules, when each is due next, and the managed clusters it applies to.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "List backup policies",
+        "operationId": "ListBackupPolicies",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ListBackupPoliciesResponse returns the backup policies.",
+              "type": "object",
+              "properties": {
+                "policies": {
+                  "type": "array",
+                  "items": {
+                    "description": "BackupPolicy is a named set of backup rules that clusters take through the backup.policy setting.",
+                    "type": "object",
+                    "properties": {
+                      "policy_id": {
+                        "description": "The policy's id, which backup.policy names.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "name": {
+                        "description": "The policy's name.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "description": {
+                        "description": "What the policy is for.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "enabled": {
+                        "description": "Whether the policy's rules take backups.",
+                        "type": "boolean",
+                        "x-order": 3
+                      },
+                      "version": {
+                        "description": "The number of the policy's last change, which an update sends back.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 4
+                      },
+                      "rules": {
+                        "description": "The policy's rules.",
+                        "type": "array",
+                        "items": {
+                          "description": "BackupPolicyRule says when a policy backs up its clusters and which of those backups are kept.",
+                          "type": "object",
+                          "properties": {
+                            "rule_id": {
+                              "description": "The rule's id, which stays the same when the rule changes.",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "name": {
+                              "description": "The rule's name.",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "enabled": {
+                              "description": "Whether the rule takes backups.",
+                              "type": "boolean",
+                              "x-order": 2
+                            },
+                            "cron": {
+                              "description": "When the rule is due: minute, hour, day of month, month and day of week.",
+                              "type": "string",
+                              "x-order": 3
+                            },
+                            "time_zone": {
+                              "description": "The IANA time zone cron is read in.",
+                              "type": "string",
+                              "x-order": 4
+                            },
+                            "type": {
+                              "description": "The kind of backup, such as \"logical\".",
+                              "type": "string",
+                              "x-order": 5
+                            },
+                            "keep_last": {
+                              "description": "How many of the rule's newest good backups are kept; unset when the rule keeps by age.",
+                              "type": "integer",
+                              "format": "int32",
+                              "x-nullable": true,
+                              "x-order": 6
+                            },
+                            "keep_days": {
+                              "description": "For how many days the rule's backups are kept; unset when the rule keeps by number.",
+                              "type": "integer",
+                              "format": "int32",
+                              "x-nullable": true,
+                              "x-order": 7
+                            },
+                            "start_limit_minutes": {
+                              "description": "How many minutes after its due time a backup may still start.",
+                              "type": "integer",
+                              "format": "int32",
+                              "x-order": 8
+                            },
+                            "next_due_at": {
+                              "description": "When the rule is due next; unset while the rule or its policy is off, or its time zone is unknown.",
+                              "type": "string",
+                              "format": "date-time",
+                              "x-nullable": true,
+                              "x-order": 9
+                            }
+                          }
+                        },
+                        "x-order": 5
+                      },
+                      "clusters": {
+                        "description": "The managed clusters the policy applies to.",
+                        "type": "array",
+                        "items": {
+                          "description": "BackupPolicyCluster is a managed cluster that a policy applies to.",
+                          "type": "object",
+                          "properties": {
+                            "cluster_id": {
+                              "description": "The cluster's id.",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "name": {
+                              "description": "The cluster's name.",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "source": {
+                              "description": "OmSettingSource says where an effective setting value came from.",
+                              "type": "string",
+                              "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                              "enum": [
+                                "OM_SETTING_SOURCE_UNSPECIFIED",
+                                "OM_SETTING_SOURCE_CLUSTER",
+                                "OM_SETTING_SOURCE_GLOBAL",
+                                "OM_SETTING_SOURCE_DEFAULT",
+                                "OM_SETTING_SOURCE_PROJECT"
+                              ],
+                              "x-order": 2
+                            }
+                          }
+                        },
+                        "x-order": 6
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "description": "Creates a named set of backup rules, which applies to no cluster until the backup.policy setting names it.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Create a backup policy",
+        "operationId": "CreateBackupPolicy",
+        "parameters": [
+          {
+            "description": "CreateBackupPolicyRequest is the request for CreateBackupPolicy.",
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "CreateBackupPolicyRequest is the request for CreateBackupPolicy.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "description": "The policy's name; no other policy has it.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "description": {
+                  "description": "What the policy is for.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "enabled": {
+                  "description": "Whether the policy's rules take backups; unset means on.",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 2
+                },
+                "rules": {
+                  "description": "The policy's rules.",
+                  "type": "array",
+                  "items": {
+                    "description": "BackupPolicyRuleInput is one rule of a policy as a create or an update sends it.",
+                    "type": "object",
+                    "properties": {
+                      "rule_id": {
+                        "description": "The rule to keep and change; empty for a new rule.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "name": {
+                        "description": "The rule's name; no other rule of the policy has it.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "enabled": {
+                        "description": "Whether the rule takes backups; unset leaves it as it is, and a new rule on.",
+                        "type": "boolean",
+                        "x-nullable": true,
+                        "x-order": 2
+                      },
+                      "cron": {
+                        "description": "When the rule is due: minute, hour, day of month, month and day of week; at most once an hour.",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "time_zone": {
+                        "description": "The IANA time zone cron is read in, such as Europe/Warsaw.",
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "type": {
+                        "description": "The kind of backup; empty or \"logical\".",
+                        "type": "string",
+                        "x-order": 5
+                      },
+                      "keep_last": {
+                        "description": "Keep this many of the rule's newest good backups; set this or keep_days.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-nullable": true,
+                        "x-order": 6
+                      },
+                      "keep_days": {
+                        "description": "Keep the rule's backups for this many days; set this or keep_last.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-nullable": true,
+                        "x-order": 7
+                      },
+                      "start_limit_minutes": {
+                        "description": "How many minutes after its due time a backup may still start; unset leaves it as it is, and a new rule at 240.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-nullable": true,
+                        "x-order": 8
+                      }
+                    }
+                  },
+                  "x-order": 3
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "CreateBackupPolicyResponse returns the created policy.",
+              "type": "object",
+              "properties": {
+                "policy": {
+                  "description": "BackupPolicy is a named set of backup rules that clusters take through the backup.policy setting.",
+                  "type": "object",
+                  "properties": {
+                    "policy_id": {
+                      "description": "The policy's id, which backup.policy names.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "name": {
+                      "description": "The policy's name.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "description": {
+                      "description": "What the policy is for.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "enabled": {
+                      "description": "Whether the policy's rules take backups.",
+                      "type": "boolean",
+                      "x-order": 3
+                    },
+                    "version": {
+                      "description": "The number of the policy's last change, which an update sends back.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 4
+                    },
+                    "rules": {
+                      "description": "The policy's rules.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyRule says when a policy backs up its clusters and which of those backups are kept.",
+                        "type": "object",
+                        "properties": {
+                          "rule_id": {
+                            "description": "The rule's id, which stays the same when the rule changes.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "name": {
+                            "description": "The rule's name.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "enabled": {
+                            "description": "Whether the rule takes backups.",
+                            "type": "boolean",
+                            "x-order": 2
+                          },
+                          "cron": {
+                            "description": "When the rule is due: minute, hour, day of month, month and day of week.",
+                            "type": "string",
+                            "x-order": 3
+                          },
+                          "time_zone": {
+                            "description": "The IANA time zone cron is read in.",
+                            "type": "string",
+                            "x-order": 4
+                          },
+                          "type": {
+                            "description": "The kind of backup, such as \"logical\".",
+                            "type": "string",
+                            "x-order": 5
+                          },
+                          "keep_last": {
+                            "description": "How many of the rule's newest good backups are kept; unset when the rule keeps by age.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 6
+                          },
+                          "keep_days": {
+                            "description": "For how many days the rule's backups are kept; unset when the rule keeps by number.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 7
+                          },
+                          "start_limit_minutes": {
+                            "description": "How many minutes after its due time a backup may still start.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 8
+                          },
+                          "next_due_at": {
+                            "description": "When the rule is due next; unset while the rule or its policy is off, or its time zone is unknown.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-nullable": true,
+                            "x-order": 9
+                          }
+                        }
+                      },
+                      "x-order": 5
+                    },
+                    "clusters": {
+                      "description": "The managed clusters the policy applies to.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyCluster is a managed cluster that a policy applies to.",
+                        "type": "object",
+                        "properties": {
+                          "cluster_id": {
+                            "description": "The cluster's id.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "name": {
+                            "description": "The cluster's name.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "source": {
+                            "description": "OmSettingSource says where an effective setting value came from.",
+                            "type": "string",
+                            "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                            "enum": [
+                              "OM_SETTING_SOURCE_UNSPECIFIED",
+                              "OM_SETTING_SOURCE_CLUSTER",
+                              "OM_SETTING_SOURCE_GLOBAL",
+                              "OM_SETTING_SOURCE_DEFAULT",
+                              "OM_SETTING_SOURCE_PROJECT"
+                            ],
+                            "x-order": 2
+                          }
+                        }
+                      },
+                      "x-order": 6
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/backupPolicies/{policy_id}": {
+      "get": {
+        "description": "Returns one backup policy with its rules, when each is due next, and the managed clusters it applies to.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get a backup policy",
+        "operationId": "GetBackupPolicy",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "policy_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetBackupPolicyResponse returns one backup policy.",
+              "type": "object",
+              "properties": {
+                "policy": {
+                  "description": "BackupPolicy is a named set of backup rules that clusters take through the backup.policy setting.",
+                  "type": "object",
+                  "properties": {
+                    "policy_id": {
+                      "description": "The policy's id, which backup.policy names.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "name": {
+                      "description": "The policy's name.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "description": {
+                      "description": "What the policy is for.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "enabled": {
+                      "description": "Whether the policy's rules take backups.",
+                      "type": "boolean",
+                      "x-order": 3
+                    },
+                    "version": {
+                      "description": "The number of the policy's last change, which an update sends back.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 4
+                    },
+                    "rules": {
+                      "description": "The policy's rules.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyRule says when a policy backs up its clusters and which of those backups are kept.",
+                        "type": "object",
+                        "properties": {
+                          "rule_id": {
+                            "description": "The rule's id, which stays the same when the rule changes.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "name": {
+                            "description": "The rule's name.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "enabled": {
+                            "description": "Whether the rule takes backups.",
+                            "type": "boolean",
+                            "x-order": 2
+                          },
+                          "cron": {
+                            "description": "When the rule is due: minute, hour, day of month, month and day of week.",
+                            "type": "string",
+                            "x-order": 3
+                          },
+                          "time_zone": {
+                            "description": "The IANA time zone cron is read in.",
+                            "type": "string",
+                            "x-order": 4
+                          },
+                          "type": {
+                            "description": "The kind of backup, such as \"logical\".",
+                            "type": "string",
+                            "x-order": 5
+                          },
+                          "keep_last": {
+                            "description": "How many of the rule's newest good backups are kept; unset when the rule keeps by age.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 6
+                          },
+                          "keep_days": {
+                            "description": "For how many days the rule's backups are kept; unset when the rule keeps by number.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 7
+                          },
+                          "start_limit_minutes": {
+                            "description": "How many minutes after its due time a backup may still start.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 8
+                          },
+                          "next_due_at": {
+                            "description": "When the rule is due next; unset while the rule or its policy is off, or its time zone is unknown.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-nullable": true,
+                            "x-order": 9
+                          }
+                        }
+                      },
+                      "x-order": 5
+                    },
+                    "clusters": {
+                      "description": "The managed clusters the policy applies to.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyCluster is a managed cluster that a policy applies to.",
+                        "type": "object",
+                        "properties": {
+                          "cluster_id": {
+                            "description": "The cluster's id.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "name": {
+                            "description": "The cluster's name.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "source": {
+                            "description": "OmSettingSource says where an effective setting value came from.",
+                            "type": "string",
+                            "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                            "enum": [
+                              "OM_SETTING_SOURCE_UNSPECIFIED",
+                              "OM_SETTING_SOURCE_CLUSTER",
+                              "OM_SETTING_SOURCE_GLOBAL",
+                              "OM_SETTING_SOURCE_DEFAULT",
+                              "OM_SETTING_SOURCE_PROJECT"
+                            ],
+                            "x-order": 2
+                          }
+                        }
+                      },
+                      "x-order": 6
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "description": "Changes a backup policy for every cluster it applies to, refusing a change based on an older version and a rule due more often than once an hour.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Change a backup policy",
+        "operationId": "UpdateBackupPolicy",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "policy_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "UpdateBackupPolicyRequest is the request for UpdateBackupPolicy.",
+              "type": "object",
+              "properties": {
+                "version": {
+                  "description": "The version the change is based on; an older one than the policy has is refused.",
+                  "type": "string",
+                  "format": "int64",
+                  "x-order": 0
+                },
+                "name": {
+                  "description": "The new name; unset leaves it as it is.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "description": {
+                  "description": "The new description; unset leaves it as it is.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 2
+                },
+                "enabled": {
+                  "description": "Whether the policy's rules take backups; unset leaves it as it is.",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 3
+                },
+                "rules": {
+                  "description": "All rules the policy has from now on; a rule that is left out is removed.",
+                  "type": "array",
+                  "items": {
+                    "description": "BackupPolicyRuleInput is one rule of a policy as a create or an update sends it.",
+                    "type": "object",
+                    "properties": {
+                      "rule_id": {
+                        "description": "The rule to keep and change; empty for a new rule.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "name": {
+                        "description": "The rule's name; no other rule of the policy has it.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "enabled": {
+                        "description": "Whether the rule takes backups; unset leaves it as it is, and a new rule on.",
+                        "type": "boolean",
+                        "x-nullable": true,
+                        "x-order": 2
+                      },
+                      "cron": {
+                        "description": "When the rule is due: minute, hour, day of month, month and day of week; at most once an hour.",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "time_zone": {
+                        "description": "The IANA time zone cron is read in, such as Europe/Warsaw.",
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "type": {
+                        "description": "The kind of backup; empty or \"logical\".",
+                        "type": "string",
+                        "x-order": 5
+                      },
+                      "keep_last": {
+                        "description": "Keep this many of the rule's newest good backups; set this or keep_days.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-nullable": true,
+                        "x-order": 6
+                      },
+                      "keep_days": {
+                        "description": "Keep the rule's backups for this many days; set this or keep_last.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-nullable": true,
+                        "x-order": 7
+                      },
+                      "start_limit_minutes": {
+                        "description": "How many minutes after its due time a backup may still start; unset leaves it as it is, and a new rule at 240.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-nullable": true,
+                        "x-order": 8
+                      }
+                    }
+                  },
+                  "x-order": 4
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "UpdateBackupPolicyResponse returns the policy as it now stands.",
+              "type": "object",
+              "properties": {
+                "policy": {
+                  "description": "BackupPolicy is a named set of backup rules that clusters take through the backup.policy setting.",
+                  "type": "object",
+                  "properties": {
+                    "policy_id": {
+                      "description": "The policy's id, which backup.policy names.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "name": {
+                      "description": "The policy's name.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "description": {
+                      "description": "What the policy is for.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "enabled": {
+                      "description": "Whether the policy's rules take backups.",
+                      "type": "boolean",
+                      "x-order": 3
+                    },
+                    "version": {
+                      "description": "The number of the policy's last change, which an update sends back.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 4
+                    },
+                    "rules": {
+                      "description": "The policy's rules.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyRule says when a policy backs up its clusters and which of those backups are kept.",
+                        "type": "object",
+                        "properties": {
+                          "rule_id": {
+                            "description": "The rule's id, which stays the same when the rule changes.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "name": {
+                            "description": "The rule's name.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "enabled": {
+                            "description": "Whether the rule takes backups.",
+                            "type": "boolean",
+                            "x-order": 2
+                          },
+                          "cron": {
+                            "description": "When the rule is due: minute, hour, day of month, month and day of week.",
+                            "type": "string",
+                            "x-order": 3
+                          },
+                          "time_zone": {
+                            "description": "The IANA time zone cron is read in.",
+                            "type": "string",
+                            "x-order": 4
+                          },
+                          "type": {
+                            "description": "The kind of backup, such as \"logical\".",
+                            "type": "string",
+                            "x-order": 5
+                          },
+                          "keep_last": {
+                            "description": "How many of the rule's newest good backups are kept; unset when the rule keeps by age.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 6
+                          },
+                          "keep_days": {
+                            "description": "For how many days the rule's backups are kept; unset when the rule keeps by number.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-nullable": true,
+                            "x-order": 7
+                          },
+                          "start_limit_minutes": {
+                            "description": "How many minutes after its due time a backup may still start.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 8
+                          },
+                          "next_due_at": {
+                            "description": "When the rule is due next; unset while the rule or its policy is off, or its time zone is unknown.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-nullable": true,
+                            "x-order": 9
+                          }
+                        }
+                      },
+                      "x-order": 5
+                    },
+                    "clusters": {
+                      "description": "The managed clusters the policy applies to.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyCluster is a managed cluster that a policy applies to.",
+                        "type": "object",
+                        "properties": {
+                          "cluster_id": {
+                            "description": "The cluster's id.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "name": {
+                            "description": "The cluster's name.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "source": {
+                            "description": "OmSettingSource says where an effective setting value came from.",
+                            "type": "string",
+                            "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                            "enum": [
+                              "OM_SETTING_SOURCE_UNSPECIFIED",
+                              "OM_SETTING_SOURCE_CLUSTER",
+                              "OM_SETTING_SOURCE_GLOBAL",
+                              "OM_SETTING_SOURCE_DEFAULT",
+                              "OM_SETTING_SOURCE_PROJECT"
+                            ],
+                            "x-order": 2
+                          }
+                        }
+                      },
+                      "x-order": 6
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes a backup policy that no backup.policy setting names and keeps its backups.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Delete a backup policy",
+        "operationId": "DeleteBackupPolicy",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "policy_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "DeleteBackupPolicyResponse acknowledges the deletion.",
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/backupRisks/{backup_id}": {
       "get": {
         "description": "Returns, to admins only, the collections of which the backup may lack data and those that can stop its restore.",

@@ -26,6 +26,8 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 )
 
@@ -603,10 +605,25 @@ func refuseConvergingKey(reg *OmSettingsRegistry, key string) error {
 	return nil
 }
 
-// writeSettingValues stores validated values at one scope, a secret value encrypted by reference.
+// writeSettingValues checks validated values against the database and stores them at one scope, a secret value encrypted
+// by reference.
 func writeSettingValues(
 	q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, who string, keys []string, values map[string]json.RawMessage,
 ) error {
+	for _, key := range keys {
+		def, _ := reg.Def(key)
+		if def.Check == nil {
+			continue
+		}
+		err := def.Check(q, values[key])
+		var refused *InvalidArgumentError
+		switch {
+		case errors.As(err, &refused):
+			return fmt.Errorf("settings: value for '%s' is invalid: %s", key, refused.Details)
+		case err != nil:
+			return status.Errorf(codes.Internal, "failed to check the value of setting %s: %s", key, err)
+		}
+	}
 	for _, key := range keys {
 		def, _ := reg.Def(key)
 		var err error
