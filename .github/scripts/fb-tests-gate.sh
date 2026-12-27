@@ -44,7 +44,7 @@ query($owner: String!, $name: String!, $context: String!, $after: String) {
       nodes {
         number headRefName headRefOid
         headRepository { nameWithOwner }
-        files(first: 100) { totalCount nodes { path } }
+        files(first: 100) { totalCount nodes { path changeType } }
         timelineItems(itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT], last: 1) {
           nodes { ... on HeadRefForcePushedEvent { createdAt } }
         }
@@ -78,7 +78,7 @@ while :; do
     | ([.timelineItems.nodes[].createdAt] | max) as $forced
     | ($c.status.context // {}) as $s
     | (.files.totalCount <= 100 and .files.totalCount > 0
-       and all(.files.nodes[].path; test("^(documentation|\\.github)/"))) as $docs
+       and all(.files.nodes[]; .changeType != "RENAMED" and (.path | test("^(documentation|\\.github)/")))) as $docs
     | [.headRefOid, .number, .headRefName, ((.headRepository.nameWithOwner // "-") | ascii_downcase),
        (([$c.checkSuites.nodes[] | select(.branch.name == $branch) | .createdAt] | min) as $own
         | if $own then [$c.committedDate, $own, $forced] | max else "unknown" end),
