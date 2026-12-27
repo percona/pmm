@@ -198,6 +198,26 @@ When Growing InnoDB System Tablespace extend it by this size at the time.
 
 Whether InnoDB Double Write Buffer is enabled. Doing so doubles amount of writes InnoDB has to do to storage but is required to avoid potential data corruption during the crash on most storage subsystems.
 
+### Doublewrite Pages per Write
+
+Average number of pages InnoDB writes to the doublewrite buffer in each doublewrite write request. A higher value means pages are batched into fewer, larger sequential writes. Shows N/A when the doublewrite buffer is disabled.
+
+### Doublewrite Bandwidth
+
+Bytes per second InnoDB writes to the doublewrite buffer. With the doublewrite buffer enabled, every page flushed to a data file is written here first.
+
+### Doublewrite Write Requests
+
+Doublewrite write operations per second, which is the I/O operation cost of the doublewrite buffer.
+
+### InnoDB Doublewrite Activity
+
+Pages written to the doublewrite buffer and doublewrite write requests over time.
+
+### InnoDB Doublewrite Bandwidth
+
+Bytes written to the doublewrite buffer compared with bytes of pages written to the data files. With the doublewrite buffer enabled, the two lines follow each other closely.
+
 ### InnoDB Fast Shutdown
 
 Fast Shutdown means InnoDB will not perform complete Undo Space and Change Buffer cleanup on shutdown, which is faster but may interfere with certain major upgrade operations.
@@ -215,6 +235,14 @@ Portion of Allowed InnoDB Open Files Use.
 ### InnoDB IO Targets Write Load
 
 Write Load Includes both Write and fsync (referred as misc).
+
+### Write Bandwidth Mix by File Type
+
+Share of the bytes this MySQL server writes, by file type: InnoDB data files, the doublewrite buffer, the redo log, the binary and relay logs, temporary files and others. The legend shows bytes per second, and the stack shows each type's share of the total.
+
+### Write Operations Mix by File Type
+
+Share of write-side file operations, by file type and operation: _write_ is a write call, and _misc_ covers syncs and other metadata operations such as open and close. On storage limited by I/O operations rather than bandwidth, use this panel to see what drives the load.
 
 ## InnoDB Buffer Pool
 
