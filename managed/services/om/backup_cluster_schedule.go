@@ -42,6 +42,8 @@ type clusterSchedule struct {
 	state  omv1.BackupScheduleState
 	policy *models.OmBackupPolicy
 	rules  []*models.OmBackupPolicyRule
+	// hold is what a restore put the schedule on, or nil.
+	hold *models.OmBackupHold
 	// unread is why PMM cannot tell how the schedule stands, or nil; no rule applies then.
 	unread error
 }
@@ -118,6 +120,10 @@ func clusterSchedules(q *reform.Querier, reg *models.OmSettingsRegistry, cluster
 	if err != nil {
 		return nil, err
 	}
+	holds, err := models.ListOmBackupHolds(q, clusterID)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string]clusterSchedule, len(settings))
 	for _, setting := range settings {
 		var policyID string
@@ -127,7 +133,9 @@ func clusterSchedules(q *reform.Querier, reg *models.OmSettingsRegistry, cluster
 		} else if policyID != backupPolicyNone && byID[policyID] == nil {
 			unread[setting.ClusterID] = fmt.Errorf("the backup policy %s of cluster %s does not exist", policyID, setting.ClusterID)
 		}
-		schedule := clusterSchedule{policy: byID[policyID], rules: rulesOf[policyID], unread: unread[setting.ClusterID]}
+		schedule := clusterSchedule{
+			policy: byID[policyID], rules: rulesOf[policyID], hold: holds[setting.ClusterID], unread: unread[setting.ClusterID],
+		}
 		switch {
 		case schedule.unread != nil:
 			schedule.state = omv1.BackupScheduleState_BACKUP_SCHEDULE_STATE_UNSPECIFIED
@@ -143,6 +151,8 @@ func clusterSchedules(q *reform.Querier, reg *models.OmSettingsRegistry, cluster
 			schedule.state = omv1.BackupScheduleState_BACKUP_SCHEDULE_STATE_PAUSED
 		case !configured[setting.ClusterID]:
 			schedule.state = omv1.BackupScheduleState_BACKUP_SCHEDULE_STATE_NOT_CONFIGURED
+		case schedule.hold != nil:
+			schedule.state = omv1.BackupScheduleState_BACKUP_SCHEDULE_STATE_HELD
 		default:
 			schedule.state = omv1.BackupScheduleState_BACKUP_SCHEDULE_STATE_ACTIVE
 		}
@@ -195,7 +205,8 @@ func configuredClusters(q *reform.Querier, clusterID string) (map[string]bool, e
 
 // GetBackupSchedule returns the policy that applies to a managed cluster, whether it takes backups there, and when.
 func (s *Service) GetBackupSchedule(ctx context.Context, req *omv1.GetBackupScheduleRequest) (*omv1.GetBackupScheduleResponse, error) {
-	clusters, err := clusterSchedules(s.db.WithContext(ctx), s.settingsRegistry, req.GetClusterId())
+	q := s.db.WithContext(ctx)
+	clusters, err := clusterSchedules(q, s.settingsRegistry, req.GetClusterId())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -207,15 +218,18 @@ func (s *Service) GetBackupSchedule(ctx context.Context, req *omv1.GetBackupSche
 		return nil, status.Error(codes.Internal, schedule.unread.Error())
 	}
 	resp := &omv1.GetBackupScheduleResponse{State: schedule.state}
+	if schedule.hold != nil {
+		resp.HeldSince, resp.HeldByOperationId = timestamppb.New(schedule.hold.Since), schedule.hold.OperationID
+	}
 	if schedule.policy == nil {
 		return resp, nil
 	}
 	resp.PolicyId, resp.PolicyName = schedule.policy.ID, schedule.policy.Name
-	resp.UndeletableBackups, err = undeletableBackups(s.db.WithContext(ctx), req.GetClusterId())
+	resp.UndeletableBackups, err = undeletableBackups(q, req.GetClusterId())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	waiting, err := waitingBackups(s.db.WithContext(ctx), req.GetClusterId())
+	waiting, err := waitingBackups(q, req.GetClusterId())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -224,7 +238,7 @@ func (s *Service) GetBackupSchedule(ctx context.Context, req *omv1.GetBackupSche
 	resp.UnconfirmedOldestAt, resp.UnconfirmedNewestAt = backupsSpan(waiting.unconfirmed)
 	resp.UnjudgedBackups = int32(len(waiting.unjudged)) //nolint:gosec
 	now := models.Now()
-	stops, err := models.ListOmBackupCleanupStops(s.db.WithContext(ctx), req.GetClusterId())
+	stops, err := models.ListOmBackupCleanupStops(q, req.GetClusterId())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -232,8 +246,16 @@ func (s *Service) GetBackupSchedule(ctx context.Context, req *omv1.GetBackupSche
 	if cleanupStopLasts(stop, now) {
 		resp.CleanupStoppedSince, resp.CleanupStoppedDetail = timestamppb.New(stop.Since), stop.Detail
 	}
+	health, err := scheduleHealthOf(q, req.GetClusterId(), schedule, now)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	for _, rule := range schedule.rules {
-		scheduled := &omv1.ScheduledRule{RuleId: rule.ID, Name: rule.Name, Enabled: rule.Enabled}
+		scheduled := &omv1.ScheduledRule{RuleId: rule.ID, Name: rule.Name, Enabled: rule.Enabled, Overdue: health.overdue[rule.ID]}
+		problem, ok := health.problems[rule.ID]
+		if ok {
+			scheduled.LastProblem = problemToProto(&problem, schedule.rules)
+		}
 		parsed, err := duetime.Parse(rule.Cron, rule.TimeZone)
 		switch {
 		case err != nil:
@@ -288,14 +310,11 @@ func (s *Service) ListScheduledBackups(ctx context.Context, req *omv1.ListSchedu
 	out := make([]*omv1.ScheduledBackup, len(runs))
 	for i, run := range runs {
 		operationID := pointer.GetString(run.OperationID)
-		out[i] = &omv1.ScheduledBackup{
-			RunId: run.ID, RuleId: run.RuleID, DueAt: timestamppb.New(run.DueAt), StartBy: timestamppb.New(run.StartBy),
-			State: backupRunStateToProto[run.State], Reason: run.Reason, Detail: run.Detail,
-			OperationId: operationID, OperationStatus: statuses[operationID],
-		}
+		var ruleName string
 		if rules[run.RuleID] != nil {
-			out[i].RuleName = rules[run.RuleID].Name
+			ruleName = rules[run.RuleID].Name
 		}
+		out[i] = scheduledBackupToProto(run, ruleName, statuses[operationID])
 	}
 	pages := 1
 	if pageSize > 0 {
@@ -306,6 +325,14 @@ func (s *Service) ListScheduledBackups(ctx context.Context, req *omv1.ListSchedu
 		TotalItems:       int32(total), //nolint:gosec
 		TotalPages:       int32(pages),
 	}, nil
+}
+
+func scheduledBackupToProto(run *models.OmBackupScheduleRun, ruleName, operationStatus string) *omv1.ScheduledBackup {
+	return &omv1.ScheduledBackup{
+		RunId: run.ID, RuleId: run.RuleID, RuleName: ruleName, DueAt: timestamppb.New(run.DueAt), StartBy: timestamppb.New(run.StartBy),
+		State: backupRunStateToProto[run.State], Reason: run.Reason, Detail: run.Detail,
+		OperationId: pointer.GetString(run.OperationID), OperationStatus: operationStatus,
+	}
 }
 
 // operationStatuses returns the status of operations by id.

@@ -512,6 +512,9 @@ type GetRestoreOKBody struct {
 	// Format: date-time
 	UnansweredSince *strfmt.DateTime `json:"unanswered_since,omitempty"`
 
+	// Whether the cluster's scheduled backups go on when the restore succeeds; no until it is confirmed.
+	ResumeBackupSchedules bool `json:"resume_backup_schedules,omitempty"`
+
 	// comparison
 	Comparison *GetRestoreOKBodyComparison `json:"comparison,omitempty"`
 }

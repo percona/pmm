@@ -2172,6 +2172,16 @@ END $$`,
   since TIMESTAMPTZ NOT NULL
 )`,
 	},
+	{
+		// Operations for MongoDB: the clusters whose scheduled backups a restore put on hold, and whether they go on after it.
+		`CREATE TABLE om_backup_holds (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  operation_id UUID NOT NULL REFERENCES om_operations (id),
+  since TIMESTAMPTZ NOT NULL
+)`,
+		`ALTER TABLE om_restores ADD COLUMN resume_schedules BOOLEAN NOT NULL DEFAULT false`,
+		`ALTER TABLE om_restores ALTER COLUMN resume_schedules DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

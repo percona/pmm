@@ -200,3 +200,14 @@ func TestStartGateLockConflictQueues(t *testing.T) {
 	assert.Equal(t, string(models.OmOperationQueued), status)
 	assert.Equal(t, 0, locks)
 }
+
+func TestQueueAfterConflictTellsWhetherItQueued(t *testing.T) {
+	db := parallelTestDB(t)
+	op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
+	outcome, err := queueAfterConflict(t.Context(), db, op.ID, models.OmOperationChecking, 1, nil)
+	require.NoError(t, err)
+	assert.Equal(t, StartQueued, outcome)
+	outcome, err = queueAfterConflict(t.Context(), db, op.ID, models.OmOperationChecking, 1, nil)
+	require.NoError(t, err)
+	assert.Equal(t, StartRejected, outcome, "the first one queued it")
+}

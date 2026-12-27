@@ -1236,6 +1236,7 @@ enum BackupScheduleState {
   BACKUP_SCHEDULE_STATE_BACKUP_OFF = 4;
   BACKUP_SCHEDULE_STATE_PAUSED = 5;
   BACKUP_SCHEDULE_STATE_NOT_CONFIGURED = 6;
+  BACKUP_SCHEDULE_STATE_HELD = 7;
   BACKUP_SCHEDULE_STATE_NO_RULE_ON = 8;
 }
 
@@ -1251,6 +1252,10 @@ message ScheduledRule {
   optional google.protobuf.Timestamp next_due_at = 4;
   // Why PMM cannot read the rule's schedule and takes no backups by it.
   string schedule_error = 5;
+  // The rule's last due time when it got no good backup and there was none since.
+  ScheduledBackup last_problem = 6;
+  // Whether no backup of the rule succeeded for two due times.
+  bool overdue = 7;
 }
 
 // GetBackupScheduleRequest asks for the backup schedule of a managed cluster.
@@ -1275,6 +1280,10 @@ message GetBackupScheduleResponse {
   int32 unconfirmed_backups = 6;
   // The digest of these backups that ConfirmBackupDeletions takes, empty when there are none.
   string unconfirmed_digest = 7;
+  // Since when a restore holds the scheduled backups, unset when none does.
+  optional google.protobuf.Timestamp held_since = 8;
+  // The restore that holds them.
+  string held_by_operation_id = 9;
   // How many backups of the rules PMM cannot judge and never deletes, as PBM shows them with an error; a person deletes them.
   int32 unjudged_backups = 10;
   // Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.
@@ -1299,6 +1308,15 @@ message ConfirmBackupDeletionsRequest {
 
 // ConfirmBackupDeletionsResponse is the response for ConfirmBackupDeletions.
 message ConfirmBackupDeletionsResponse {}
+
+// ResumeBackupSchedulesRequest ends the hold that a restore put on a cluster's scheduled backups.
+message ResumeBackupSchedulesRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// ResumeBackupSchedulesResponse is the response for ResumeBackupSchedules.
+message ResumeBackupSchedulesResponse {}
 
 // ScheduledBackupState is what became of a backup that was due.
 enum ScheduledBackupState {
@@ -1529,6 +1547,8 @@ message GetRestoreResponse {
   string unanswered_host = 29;
   // Since when PMM waits for that answer.
   optional google.protobuf.Timestamp unanswered_since = 30;
+  // Whether the cluster's scheduled backups go on when the restore succeeds; no until it is confirmed.
+  bool resume_backup_schedules = 31;
 }
 
 // GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.
@@ -1903,6 +1923,28 @@ message PbmSummary {
   bool partly_restored_uncertain = 20;
   // Whether the latest read found writes blocked on the cluster by someone other than PMM.
   bool writes_blocked_elsewhere = 21;
+  // The cluster's scheduled backups; unset when PMM could not read them.
+  BackupScheduleSummary schedule = 22;
+}
+
+// BackupScheduleSummary is how the scheduled backups of a cluster stand.
+message BackupScheduleSummary {
+  // Whether the policy takes backups of the cluster, or why not.
+  BackupScheduleState state = 1;
+  // Since when a restore holds the scheduled backups, unset when none does.
+  optional google.protobuf.Timestamp held_since = 2;
+  // The restore that holds them.
+  string held_by_operation_id = 3;
+  // The newest of the rules' last problems.
+  ScheduledBackup last_problem = 4;
+  // Whether no backup of one of the rules succeeded for two due times.
+  bool overdue = 5;
+  // How many backups the rules no longer keep that PMM failed to delete three times or more; it tries again once a day.
+  int32 undeletable_backups = 6;
+  // How many rules that are on have a schedule PMM cannot read, so that they take no backups.
+  int32 unreadable_rules = 7;
+  // Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.
+  optional google.protobuf.Timestamp cleanup_stopped_since = 8;
 }
 
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
@@ -2805,6 +2847,8 @@ message ConfirmOperationRequest {
   // The server-validated confirm phrase, for a kind that seals one on the operation; a
   // kind that seals none ignores it.
   optional string confirm_phrase = 3;
+  // Whether the cluster's scheduled backups go on when the confirmed restore succeeds; refused for any other kind.
+  optional bool resume_backup_schedules = 4;
 }
 
 // ConfirmOperationResponse returns the operation as it now stands.
@@ -3522,6 +3566,18 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Confirm the deletion of old backups"
       description: "Lets the backup policy delete the backups it did not keep when it began to apply to the cluster."
+    };
+  }
+
+  // ResumeBackupSchedules lets the scheduled backups of a cluster go on that a restore put on hold.
+  rpc ResumeBackupSchedules(ResumeBackupSchedulesRequest) returns (ResumeBackupSchedulesResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}/backupSchedule:resume"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Resume a cluster's scheduled backups"
+      description: "Ends the hold that a restore put on the cluster's scheduled backups, which start again with their next due time."
     };
   }
 

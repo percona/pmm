@@ -64,7 +64,7 @@ type restoreRunParams struct {
 
 // RestoreRunKind returns the kind that restores a backup to its cluster under the cluster's lock; one that fails keeps its
 // locks until it is resumed or an admin ends it, as the cluster may be only partly restored.
-func RestoreRunKind() OperationKind {
+func RestoreRunKind(reg *models.OmSettingsRegistry) OperationKind {
 	return OperationKind{
 		Kind:           restoreRunKind,
 		Resumable:      true,
@@ -77,15 +77,27 @@ func RestoreRunKind() OperationKind {
 		LockSet: func(op *models.OmOperation) []LockResource {
 			return append([]LockResource{{Kind: "cluster", ID: pbmParamsOf(op).ClusterID, Mode: models.OmLockExclusive}}, pbmLockSet(op)...)
 		},
-		Steps:          restoreRunSteps,
-		CheckSet:       func(op *models.OmOperation) CheckSet { return pbmConfigureCheckSet(pbmParamsOf(op)) },
-		Subjects:       pbmSubjects,
-		AgentNodes:     pbmAgentNodes,
-		BeforeLocks:    restoreRunBeforeLocks,
-		OnEnterRunning: restoreRunOnEnterRunning,
-		BeforeResolve:  restoreRunBeforeResolve,
-		OnSucceeded:    restoreRunOnSucceeded,
-		OnFailed:       restoreRunOnFailed,
+		Steps:       restoreRunSteps,
+		CheckSet:    func(op *models.OmOperation) CheckSet { return pbmConfigureCheckSet(pbmParamsOf(op)) },
+		Subjects:    pbmSubjects,
+		AgentNodes:  pbmAgentNodes,
+		BeforeLocks: restoreRunBeforeLocks,
+		OnEnterRunning: func(tx *reform.TX, op *models.OmOperation) error {
+			err := restoreRunOnEnterRunning(tx, op)
+			if err != nil {
+				return err
+			}
+			return syncBackupSchedules(tx.Querier, reg, models.Now)
+		},
+		BeforeResolve: restoreRunBeforeResolve,
+		OnSucceeded: func(tx *reform.TX, op *models.OmOperation) error {
+			err := restoreRunOnSucceeded(tx, op)
+			if err != nil {
+				return err
+			}
+			return resumeSchedulesAfter(tx, reg, op)
+		},
+		OnFailed: restoreRunOnFailed,
 	}
 }
 
@@ -108,13 +120,19 @@ func restoreRunSteps(op *models.OmOperation) []StepPlan {
 	return plans
 }
 
-// restoreRunOnEnterRunning gives the restore its whole time, and settles the attention on a write block it needs.
+// restoreRunOnEnterRunning gives the restore its whole time, settles the attention on a write block it needs, and puts the
+// scheduled backups of the cluster on hold.
 func restoreRunOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 	err := restartDeadline(tx, op.ID, restoreDeadline)
 	if err != nil {
 		return err
 	}
-	return clearOnCluster(tx.Querier, pbmParamsOf(op).ClusterID, AttentionWritesBlocked)
+	clusterID := pbmParamsOf(op).ClusterID
+	err = clearOnCluster(tx.Querier, clusterID, AttentionWritesBlocked)
+	if err != nil {
+		return err
+	}
+	return models.HoldOmBackupSchedules(tx, clusterID, op.ID)
 }
 
 // restoreRunBeforeResolve holds the cluster's row while a person decides on a restore, and refuses while other work counts on
@@ -434,7 +452,7 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 		Notices: restoreFindings(notices), Warnings: restoreFindings(warnings), Clients: restoreClients(progress.writers()),
 		DataDropped: restore.DataDropped, Silent: progress.Silent, WaitsFor: progress.WaitsFor, ErrorNamespace: progress.ErrorNamespace,
 		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
-		SentAt:       optTimestamp(progress.SentAt),
+		SentAt: optTimestamp(progress.SentAt), ResumeBackupSchedules: restore.ResumeSchedules,
 		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),
 	}
 	host, waitedSince, err := restoreWaitsFor(q, op)

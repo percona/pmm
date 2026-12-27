@@ -274,7 +274,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the restore check operation kind")
 		return s
 	}
-	err = s.operationRegistry.Register(RestoreRunKind())
+	err = s.operationRegistry.Register(RestoreRunKind(s.settingsRegistry))
 	if err != nil {
 		s.l.WithError(err).Error("failed to register the restore operation kind")
 		return s

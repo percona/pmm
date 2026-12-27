@@ -9232,6 +9232,37 @@ func (m *ScheduledRule) validate(all bool) error {
 
 	// no validation rules for ScheduleError
 
+	if all {
+		switch v := interface{}(m.GetLastProblem()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ScheduledRuleValidationError{
+					field:  "LastProblem",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ScheduledRuleValidationError{
+					field:  "LastProblem",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLastProblem()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return ScheduledRuleValidationError{
+				field:  "LastProblem",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for Overdue
+
 	if m.NextDueAt != nil {
 		if all {
 			switch v := interface{}(m.GetNextDueAt()).(type) {
@@ -9522,11 +9553,44 @@ func (m *GetBackupScheduleResponse) validate(all bool) error {
 
 	// no validation rules for UnconfirmedDigest
 
+	// no validation rules for HeldByOperationId
+
 	// no validation rules for UnjudgedBackups
 
 	// no validation rules for CleanupStoppedDetail
 
 	// no validation rules for UnconfirmedNow
+
+	if m.HeldSince != nil {
+		if all {
+			switch v := interface{}(m.GetHeldSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetBackupScheduleResponseValidationError{
+						field:  "HeldSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetBackupScheduleResponseValidationError{
+						field:  "HeldSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetHeldSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetBackupScheduleResponseValidationError{
+					field:  "HeldSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
 
 	if m.CleanupStoppedSince != nil {
 		if all {
@@ -9928,6 +9992,223 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = ConfirmBackupDeletionsResponseValidationError{}
+
+// Validate checks the field values on ResumeBackupSchedulesRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ResumeBackupSchedulesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ResumeBackupSchedulesRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ResumeBackupSchedulesRequestMultiError, or nil if none found.
+func (m *ResumeBackupSchedulesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ResumeBackupSchedulesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := ResumeBackupSchedulesRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return ResumeBackupSchedulesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ResumeBackupSchedulesRequestMultiError is an error wrapping multiple
+// validation errors returned by ResumeBackupSchedulesRequest.ValidateAll() if
+// the designated constraints aren't met.
+type ResumeBackupSchedulesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ResumeBackupSchedulesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ResumeBackupSchedulesRequestMultiError) AllErrors() []error { return m }
+
+// ResumeBackupSchedulesRequestValidationError is the validation error returned
+// by ResumeBackupSchedulesRequest.Validate if the designated constraints
+// aren't met.
+type ResumeBackupSchedulesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ResumeBackupSchedulesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ResumeBackupSchedulesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ResumeBackupSchedulesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ResumeBackupSchedulesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ResumeBackupSchedulesRequestValidationError) ErrorName() string {
+	return "ResumeBackupSchedulesRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ResumeBackupSchedulesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sResumeBackupSchedulesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ResumeBackupSchedulesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ResumeBackupSchedulesRequestValidationError{}
+
+// Validate checks the field values on ResumeBackupSchedulesResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ResumeBackupSchedulesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ResumeBackupSchedulesResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// ResumeBackupSchedulesResponseMultiError, or nil if none found.
+func (m *ResumeBackupSchedulesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ResumeBackupSchedulesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return ResumeBackupSchedulesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ResumeBackupSchedulesResponseMultiError is an error wrapping multiple
+// validation errors returned by ResumeBackupSchedulesResponse.ValidateAll()
+// if the designated constraints aren't met.
+type ResumeBackupSchedulesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ResumeBackupSchedulesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ResumeBackupSchedulesResponseMultiError) AllErrors() []error { return m }
+
+// ResumeBackupSchedulesResponseValidationError is the validation error
+// returned by ResumeBackupSchedulesResponse.Validate if the designated
+// constraints aren't met.
+type ResumeBackupSchedulesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ResumeBackupSchedulesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ResumeBackupSchedulesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ResumeBackupSchedulesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ResumeBackupSchedulesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ResumeBackupSchedulesResponseValidationError) ErrorName() string {
+	return "ResumeBackupSchedulesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ResumeBackupSchedulesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sResumeBackupSchedulesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ResumeBackupSchedulesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ResumeBackupSchedulesResponseValidationError{}
 
 // Validate checks the field values on ScheduledBackup with the rules defined
 // in the proto definition for this message. If any rules are violated, the
@@ -12108,6 +12389,8 @@ func (m *GetRestoreResponse) validate(all bool) error {
 	// no validation rules for WriteBlockStaysReason
 
 	// no validation rules for UnansweredHost
+
+	// no validation rules for ResumeBackupSchedules
 
 	if m.PbmName != nil {
 		// no validation rules for PbmName
@@ -16008,6 +16291,35 @@ func (m *PbmSummary) validate(all bool) error {
 
 	// no validation rules for WritesBlockedElsewhere
 
+	if all {
+		switch v := interface{}(m.GetSchedule()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Schedule",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Schedule",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetSchedule()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PbmSummaryValidationError{
+				field:  "Schedule",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
 	if m.ReadAt != nil {
 		if all {
 			switch v := interface{}(m.GetReadAt()).(type) {
@@ -16212,6 +16524,209 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = PbmSummaryValidationError{}
+
+// Validate checks the field values on BackupScheduleSummary with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BackupScheduleSummary) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupScheduleSummary with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BackupScheduleSummaryMultiError, or nil if none found.
+func (m *BackupScheduleSummary) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupScheduleSummary) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for State
+
+	// no validation rules for HeldByOperationId
+
+	if all {
+		switch v := interface{}(m.GetLastProblem()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, BackupScheduleSummaryValidationError{
+					field:  "LastProblem",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, BackupScheduleSummaryValidationError{
+					field:  "LastProblem",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLastProblem()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return BackupScheduleSummaryValidationError{
+				field:  "LastProblem",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for Overdue
+
+	// no validation rules for UndeletableBackups
+
+	// no validation rules for UnreadableRules
+
+	if m.HeldSince != nil {
+		if all {
+			switch v := interface{}(m.GetHeldSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BackupScheduleSummaryValidationError{
+						field:  "HeldSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BackupScheduleSummaryValidationError{
+						field:  "HeldSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetHeldSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BackupScheduleSummaryValidationError{
+					field:  "HeldSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.CleanupStoppedSince != nil {
+		if all {
+			switch v := interface{}(m.GetCleanupStoppedSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BackupScheduleSummaryValidationError{
+						field:  "CleanupStoppedSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BackupScheduleSummaryValidationError{
+						field:  "CleanupStoppedSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetCleanupStoppedSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BackupScheduleSummaryValidationError{
+					field:  "CleanupStoppedSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return BackupScheduleSummaryMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupScheduleSummaryMultiError is an error wrapping multiple validation
+// errors returned by BackupScheduleSummary.ValidateAll() if the designated
+// constraints aren't met.
+type BackupScheduleSummaryMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupScheduleSummaryMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupScheduleSummaryMultiError) AllErrors() []error { return m }
+
+// BackupScheduleSummaryValidationError is the validation error returned by
+// BackupScheduleSummary.Validate if the designated constraints aren't met.
+type BackupScheduleSummaryValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupScheduleSummaryValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupScheduleSummaryValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupScheduleSummaryValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupScheduleSummaryValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupScheduleSummaryValidationError) ErrorName() string {
+	return "BackupScheduleSummaryValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BackupScheduleSummaryValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupScheduleSummary.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupScheduleSummaryValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupScheduleSummaryValidationError{}
 
 // Validate checks the field values on PbmConfigureState with the rules defined
 // in the proto definition for this message. If any rules are violated, the
@@ -26325,6 +26840,10 @@ func (m *ConfirmOperationRequest) validate(all bool) error {
 
 	if m.ConfirmPhrase != nil {
 		// no validation rules for ConfirmPhrase
+	}
+
+	if m.ResumeBackupSchedules != nil {
+		// no validation rules for ResumeBackupSchedules
 	}
 
 	if len(errors) > 0 {

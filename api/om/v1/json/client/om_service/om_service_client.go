@@ -153,6 +153,8 @@ type ClientService interface {
 
 	PreviewBackupPolicyUpdate(params *PreviewBackupPolicyUpdateParams, opts ...ClientOption) (*PreviewBackupPolicyUpdateOK, error)
 
+	ResumeBackupSchedules(params *ResumeBackupSchedulesParams, opts ...ClientOption) (*ResumeBackupSchedulesOK, error)
+
 	ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error)
 
 	RevealImportCommand(params *RevealImportCommandParams, opts ...ClientOption) (*RevealImportCommandOK, error)
@@ -2430,6 +2432,50 @@ func (a *Client) PreviewBackupPolicyUpdate(params *PreviewBackupPolicyUpdatePara
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*PreviewBackupPolicyUpdateDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ResumeBackupSchedules resumes a cluster s scheduled backups
+
+Ends the hold that a restore put on the cluster's scheduled backups, which start again with their next due time.
+*/
+func (a *Client) ResumeBackupSchedules(params *ResumeBackupSchedulesParams, opts ...ClientOption) (*ResumeBackupSchedulesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewResumeBackupSchedulesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ResumeBackupSchedules",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/backupSchedule:resume",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ResumeBackupSchedulesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ResumeBackupSchedulesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ResumeBackupSchedulesDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

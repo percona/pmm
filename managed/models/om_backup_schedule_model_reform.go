@@ -272,6 +272,132 @@ var (
 	_ fmt.Stringer  = (*OmBackupCleanupStop)(nil)
 )
 
+type omBackupHoldTableType struct {
+	s parse.StructInfo
+	z []interface{}
+}
+
+// Schema returns a schema name in SQL database ("").
+func (v *omBackupHoldTableType) Schema() string {
+	return v.s.SQLSchema
+}
+
+// Name returns a view or table name in SQL database ("om_backup_holds").
+func (v *omBackupHoldTableType) Name() string {
+	return v.s.SQLName
+}
+
+// Columns returns a new slice of column names for that view or table in SQL database.
+func (v *omBackupHoldTableType) Columns() []string {
+	return []string{
+		"cluster_id",
+		"operation_id",
+		"since",
+	}
+}
+
+// NewStruct makes a new struct for that view or table.
+func (v *omBackupHoldTableType) NewStruct() reform.Struct {
+	return new(OmBackupHold)
+}
+
+// NewRecord makes a new record for that table.
+func (v *omBackupHoldTableType) NewRecord() reform.Record {
+	return new(OmBackupHold)
+}
+
+// PKColumnIndex returns an index of primary key column for that table in SQL database.
+func (v *omBackupHoldTableType) PKColumnIndex() uint {
+	return uint(v.s.PKFieldIndex)
+}
+
+// OmBackupHoldTable represents om_backup_holds view or table in SQL database.
+var OmBackupHoldTable = &omBackupHoldTableType{
+	s: parse.StructInfo{
+		Type:    "OmBackupHold",
+		SQLName: "om_backup_holds",
+		Fields: []parse.FieldInfo{
+			{Name: "ClusterID", Type: "string", Column: "cluster_id"},
+			{Name: "OperationID", Type: "string", Column: "operation_id"},
+			{Name: "Since", Type: "time.Time", Column: "since"},
+		},
+		PKFieldIndex: 0,
+	},
+	z: new(OmBackupHold).Values(),
+}
+
+// String returns a string representation of this struct or record.
+func (s OmBackupHold) String() string {
+	res := make([]string, 3)
+	res[0] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
+	res[1] = "OperationID: " + reform.Inspect(s.OperationID, true)
+	res[2] = "Since: " + reform.Inspect(s.Since, true)
+	return strings.Join(res, ", ")
+}
+
+// Values returns a slice of struct or record field values.
+// Returned interface{} values are never untyped nils.
+func (s *OmBackupHold) Values() []interface{} {
+	return []interface{}{
+		s.ClusterID,
+		s.OperationID,
+		s.Since,
+	}
+}
+
+// Pointers returns a slice of pointers to struct or record fields.
+// Returned interface{} values are never untyped nils.
+func (s *OmBackupHold) Pointers() []interface{} {
+	return []interface{}{
+		&s.ClusterID,
+		&s.OperationID,
+		&s.Since,
+	}
+}
+
+// View returns View object for that struct.
+func (s *OmBackupHold) View() reform.View {
+	return OmBackupHoldTable
+}
+
+// Table returns Table object for that record.
+func (s *OmBackupHold) Table() reform.Table {
+	return OmBackupHoldTable
+}
+
+// PKValue returns a value of primary key for that record.
+// Returned interface{} value is never untyped nil.
+func (s *OmBackupHold) PKValue() interface{} {
+	return s.ClusterID
+}
+
+// PKPointer returns a pointer to primary key field for that record.
+// Returned interface{} value is never untyped nil.
+func (s *OmBackupHold) PKPointer() interface{} {
+	return &s.ClusterID
+}
+
+// HasPK returns true if record has non-zero primary key set, false otherwise.
+func (s *OmBackupHold) HasPK() bool {
+	return s.ClusterID != OmBackupHoldTable.z[OmBackupHoldTable.s.PKFieldIndex]
+}
+
+// SetPK sets record primary key, if possible.
+//
+// Deprecated: prefer direct field assignment where possible: s.ClusterID = pk.
+func (s *OmBackupHold) SetPK(pk interface{}) {
+	reform.SetPK(s, pk)
+}
+
+// check interfaces
+var (
+	_ reform.View   = OmBackupHoldTable
+	_ reform.Struct = (*OmBackupHold)(nil)
+	_ reform.Table  = OmBackupHoldTable
+	_ reform.Record = (*OmBackupHold)(nil)
+	_ fmt.Stringer  = (*OmBackupHold)(nil)
+)
+
 type omBackupScheduleRunTableType struct {
 	s parse.StructInfo
 	z []interface{}
@@ -441,5 +567,6 @@ var (
 func init() {
 	parse.AssertUpToDate(&OmBackupScheduleTable.s, new(OmBackupSchedule))
 	parse.AssertUpToDate(&OmBackupCleanupStopTable.s, new(OmBackupCleanupStop))
+	parse.AssertUpToDate(&OmBackupHoldTable.s, new(OmBackupHold))
 	parse.AssertUpToDate(&OmBackupScheduleRunTable.s, new(OmBackupScheduleRun))
 }

@@ -69,6 +69,22 @@ func (s *OmBackupCleanupStop) AfterFind() error {
 	return nil
 }
 
+// OmBackupHold says that a restore put the scheduled backups of a cluster on hold.
+//
+//reform:om_backup_holds
+type OmBackupHold struct {
+	ClusterID string `reform:"cluster_id,pk"`
+	// OperationID is the last restore that started while they were on hold.
+	OperationID string    `reform:"operation_id"`
+	Since       time.Time `reform:"since"`
+}
+
+// AfterFind implements reform.AfterFinder.
+func (h *OmBackupHold) AfterFind() error {
+	h.Since = h.Since.UTC()
+	return nil
+}
+
 // OmBackupScheduleRunState is what became of a scheduled backup that was due.
 type OmBackupScheduleRunState string
 
@@ -131,6 +147,7 @@ var (
 	_ reform.BeforeInserter = (*OmBackupSchedule)(nil)
 	_ reform.AfterFinder    = (*OmBackupSchedule)(nil)
 	_ reform.AfterFinder    = (*OmBackupCleanupStop)(nil)
+	_ reform.AfterFinder    = (*OmBackupHold)(nil)
 	_ reform.BeforeInserter = (*OmBackupScheduleRun)(nil)
 	_ reform.BeforeUpdater  = (*OmBackupScheduleRun)(nil)
 	_ reform.AfterFinder    = (*OmBackupScheduleRun)(nil)

@@ -107,14 +107,15 @@ func deleteClusterOwnSecrets(tx *reform.TX, clusterID string) error {
 	return err
 }
 
-// deleteClusterBackupSettings deletes the cluster's own backup settings, so a later import starts from the inherited
-// ones rather than a storage that pointed at the backup agent PMM handed over.
+// deleteClusterBackupSettings deletes the cluster's own backup settings and the hold on its schedules, so a later import starts
+// from the inherited ones rather than a storage that pointed at the backup agent PMM handed over.
 func deleteClusterBackupSettings(tx *reform.TX, clusterID string) error {
 	_, err := tx.Exec("DELETE FROM om_settings WHERE cluster_id = $1 AND key LIKE 'backup.%'", clusterID)
 	if err != nil {
 		return fmt.Errorf("failed to delete the backup settings of cluster %s: %w", clusterID, err)
 	}
-	return nil
+	_, err = models.ReleaseOmBackupSchedules(tx, clusterID)
+	return err
 }
 
 // handBackToMonitored returns the released cluster to monitored: an imported cluster tombstones so the

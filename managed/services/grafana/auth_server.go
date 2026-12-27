@@ -89,6 +89,7 @@ var rules = map[string]role{
 	"/om.v1.OmService/DeleteBackupPolicy":            admin,
 	"/om.v1.OmService/PreviewBackupPolicyUpdate":     admin,
 	"/om.v1.OmService/ConfirmBackupDeletions":        admin,
+	"/om.v1.OmService/ResumeBackupSchedules":         admin,
 	"/om.v1.OmService/ConfirmOperation":              admin,
 	"/om.v1.OmService/CancelOperation":               admin,
 	"/om.v1.OmService/ResumeOperation":               admin,
@@ -243,7 +244,7 @@ var methodRules = map[string]role{
 	http.MethodPost + " /v1/om/operations/": admin,
 
 	// TriggerUninstall, TriggerRelease, TriggerElevationFix, InstallPbm, UninstallPbm, ConfigurePbm, RunBackup, AllowWrites,
-	// MarkClusterRepaired and ConfirmBackupDeletions are cluster-scoped colon verbs under /v1/om/clusters/.
+	// MarkClusterRepaired, ConfirmBackupDeletions and ResumeBackupSchedules are cluster-scoped colon verbs under /v1/om/clusters/.
 	http.MethodPost + " /v1/om/clusters/": admin,
 	// TriggerImport is a collection colon verb at /v1/om/clusters:import, with no cluster id.
 	http.MethodPost + " /v1/om/clusters:import": admin,

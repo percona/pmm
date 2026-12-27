@@ -228,6 +228,10 @@ func (s *Service) MarkClusterRepaired(ctx context.Context, req *omv1.MarkCluster
 		if err != nil {
 			return status.Errorf(codes.Internal, "failed to record that the cluster is repaired: %s", err)
 		}
+		err = releaseWithoutPolicy(tx, s.settingsRegistry, cluster.ID)
+		if err != nil {
+			return status.Error(codes.Internal, err.Error())
+		}
 		return nil
 	})
 	if err != nil {

@@ -37114,6 +37114,133 @@
                         "description": "Whether the latest read found writes blocked on the cluster by someone other than PMM.",
                         "type": "boolean",
                         "x-order": 20
+                      },
+                      "schedule": {
+                        "description": "BackupScheduleSummary is how the scheduled backups of a cluster stand.",
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "description": "BackupScheduleState says whether a cluster's backup policy takes backups there, or the first reason why not.",
+                            "type": "string",
+                            "default": "BACKUP_SCHEDULE_STATE_UNSPECIFIED",
+                            "enum": [
+                              "BACKUP_SCHEDULE_STATE_UNSPECIFIED",
+                              "BACKUP_SCHEDULE_STATE_ACTIVE",
+                              "BACKUP_SCHEDULE_STATE_NO_POLICY",
+                              "BACKUP_SCHEDULE_STATE_POLICY_OFF",
+                              "BACKUP_SCHEDULE_STATE_BACKUP_OFF",
+                              "BACKUP_SCHEDULE_STATE_PAUSED",
+                              "BACKUP_SCHEDULE_STATE_NOT_CONFIGURED",
+                              "BACKUP_SCHEDULE_STATE_HELD",
+                              "BACKUP_SCHEDULE_STATE_NO_RULE_ON"
+                            ],
+                            "x-order": 0
+                          },
+                          "held_since": {
+                            "description": "Since when a restore holds the scheduled backups, unset when none does.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-nullable": true,
+                            "x-order": 1
+                          },
+                          "held_by_operation_id": {
+                            "description": "The restore that holds them.",
+                            "type": "string",
+                            "x-order": 2
+                          },
+                          "last_problem": {
+                            "description": "ScheduledBackup is a due time of a backup rule on a cluster and what became of it.",
+                            "type": "object",
+                            "properties": {
+                              "run_id": {
+                                "description": "PMM's id of the due time.",
+                                "type": "string",
+                                "x-order": 0
+                              },
+                              "rule_id": {
+                                "description": "The rule that was due.",
+                                "type": "string",
+                                "x-order": 1
+                              },
+                              "rule_name": {
+                                "description": "The rule's name.",
+                                "type": "string",
+                                "x-order": 2
+                              },
+                              "due_at": {
+                                "description": "When the backup was due.",
+                                "type": "string",
+                                "format": "date-time",
+                                "x-order": 3
+                              },
+                              "start_by": {
+                                "description": "Until when the backup may start.",
+                                "type": "string",
+                                "format": "date-time",
+                                "x-order": 4
+                              },
+                              "state": {
+                                "description": "ScheduledBackupState is what became of a backup that was due.",
+                                "type": "string",
+                                "default": "SCHEDULED_BACKUP_STATE_UNSPECIFIED",
+                                "enum": [
+                                  "SCHEDULED_BACKUP_STATE_UNSPECIFIED",
+                                  "SCHEDULED_BACKUP_STATE_WAITING",
+                                  "SCHEDULED_BACKUP_STATE_STARTED",
+                                  "SCHEDULED_BACKUP_STATE_SKIPPED",
+                                  "SCHEDULED_BACKUP_STATE_MISSED"
+                                ],
+                                "x-order": 5
+                              },
+                              "reason": {
+                                "description": "The code of why the backup has not started, empty when there is nothing to say.",
+                                "type": "string",
+                                "x-order": 6
+                              },
+                              "detail": {
+                                "description": "Why the backup has not started.",
+                                "type": "string",
+                                "x-order": 7
+                              },
+                              "operation_id": {
+                                "description": "The last operation PMM started for it.",
+                                "type": "string",
+                                "x-order": 8
+                              },
+                              "operation_status": {
+                                "description": "The status of that operation.",
+                                "type": "string",
+                                "x-order": 9
+                              }
+                            },
+                            "x-order": 3
+                          },
+                          "overdue": {
+                            "description": "Whether no backup of one of the rules succeeded for two due times.",
+                            "type": "boolean",
+                            "x-order": 4
+                          },
+                          "undeletable_backups": {
+                            "description": "How many backups the rules no longer keep that PMM failed to delete three times or more; it tries again once a day.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 5
+                          },
+                          "unreadable_rules": {
+                            "description": "How many rules that are on have a schedule PMM cannot read, so that they take no backups.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 6
+                          },
+                          "cleanup_stopped_since": {
+                            "description": "Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-nullable": true,
+                            "x-order": 7
+                          }
+                        },
+                        "x-order": 21
                       }
                     }
                   },
@@ -37192,6 +37319,7 @@
                     "BACKUP_SCHEDULE_STATE_BACKUP_OFF",
                     "BACKUP_SCHEDULE_STATE_PAUSED",
                     "BACKUP_SCHEDULE_STATE_NOT_CONFIGURED",
+                    "BACKUP_SCHEDULE_STATE_HELD",
                     "BACKUP_SCHEDULE_STATE_NO_RULE_ON"
                   ],
                   "x-order": 0
@@ -37239,6 +37367,78 @@
                         "description": "Why PMM cannot read the rule's schedule and takes no backups by it.",
                         "type": "string",
                         "x-order": 4
+                      },
+                      "last_problem": {
+                        "description": "ScheduledBackup is a due time of a backup rule on a cluster and what became of it.",
+                        "type": "object",
+                        "properties": {
+                          "run_id": {
+                            "description": "PMM's id of the due time.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "rule_id": {
+                            "description": "The rule that was due.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "rule_name": {
+                            "description": "The rule's name.",
+                            "type": "string",
+                            "x-order": 2
+                          },
+                          "due_at": {
+                            "description": "When the backup was due.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 3
+                          },
+                          "start_by": {
+                            "description": "Until when the backup may start.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 4
+                          },
+                          "state": {
+                            "description": "ScheduledBackupState is what became of a backup that was due.",
+                            "type": "string",
+                            "default": "SCHEDULED_BACKUP_STATE_UNSPECIFIED",
+                            "enum": [
+                              "SCHEDULED_BACKUP_STATE_UNSPECIFIED",
+                              "SCHEDULED_BACKUP_STATE_WAITING",
+                              "SCHEDULED_BACKUP_STATE_STARTED",
+                              "SCHEDULED_BACKUP_STATE_SKIPPED",
+                              "SCHEDULED_BACKUP_STATE_MISSED"
+                            ],
+                            "x-order": 5
+                          },
+                          "reason": {
+                            "description": "The code of why the backup has not started, empty when there is nothing to say.",
+                            "type": "string",
+                            "x-order": 6
+                          },
+                          "detail": {
+                            "description": "Why the backup has not started.",
+                            "type": "string",
+                            "x-order": 7
+                          },
+                          "operation_id": {
+                            "description": "The last operation PMM started for it.",
+                            "type": "string",
+                            "x-order": 8
+                          },
+                          "operation_status": {
+                            "description": "The status of that operation.",
+                            "type": "string",
+                            "x-order": 9
+                          }
+                        },
+                        "x-order": 5
+                      },
+                      "overdue": {
+                        "description": "Whether no backup of the rule succeeded for two due times.",
+                        "type": "boolean",
+                        "x-order": 6
                       }
                     }
                   },
@@ -37261,43 +37461,55 @@
                   "type": "string",
                   "x-order": 6
                 },
+                "held_since": {
+                  "description": "Since when a restore holds the scheduled backups, unset when none does.",
+                  "type": "string",
+                  "format": "date-time",
+                  "x-nullable": true,
+                  "x-order": 7
+                },
+                "held_by_operation_id": {
+                  "description": "The restore that holds them.",
+                  "type": "string",
+                  "x-order": 8
+                },
                 "unjudged_backups": {
                   "description": "How many backups of the rules PMM cannot judge and never deletes, as PBM shows them with an error; a person deletes them.",
                   "type": "integer",
                   "format": "int32",
-                  "x-order": 7
+                  "x-order": 9
                 },
                 "cleanup_stopped_since": {
                   "description": "Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.",
                   "type": "string",
                   "format": "date-time",
                   "x-nullable": true,
-                  "x-order": 8
+                  "x-order": 10
                 },
                 "cleanup_stopped_detail": {
                   "description": "The reason, empty when there is none.",
                   "type": "string",
-                  "x-order": 9
+                  "x-order": 11
                 },
                 "unconfirmed_oldest_at": {
                   "description": "When the oldest backup that waits for ConfirmBackupDeletions began.",
                   "type": "string",
                   "format": "date-time",
                   "x-nullable": true,
-                  "x-order": 10
+                  "x-order": 12
                 },
                 "unconfirmed_newest_at": {
                   "description": "When the newest of them began.",
                   "type": "string",
                   "format": "date-time",
                   "x-nullable": true,
-                  "x-order": 11
+                  "x-order": 13
                 },
                 "unconfirmed_now": {
                   "description": "How many of them go once confirmed; the others go after the next good one.",
                   "type": "integer",
                   "format": "int32",
-                  "x-order": 12
+                  "x-order": 14
                 }
               }
             }
@@ -37374,6 +37586,74 @@
             "description": "A successful response.",
             "schema": {
               "description": "ConfirmBackupDeletionsResponse is the response for ConfirmBackupDeletions.",
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/clusters/{cluster_id}/backupSchedule:resume": {
+      "post": {
+        "description": "Ends the hold that a restore put on the cluster's scheduled backups, which start again with their next due time.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Resume a cluster's scheduled backups",
+        "operationId": "ResumeBackupSchedules",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "ResumeBackupSchedulesRequest ends the hold that a restore put on a cluster's scheduled backups.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ResumeBackupSchedulesResponse is the response for ResumeBackupSchedules.",
               "type": "object"
             }
           },
@@ -43530,6 +43810,12 @@
                   "type": "string",
                   "x-nullable": true,
                   "x-order": 1
+                },
+                "resume_backup_schedules": {
+                  "description": "Whether the cluster's scheduled backups go on when the confirmed restore succeeds; refused for any other kind.",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 2
                 }
               }
             }
@@ -46442,6 +46728,11 @@
                   "format": "date-time",
                   "x-nullable": true,
                   "x-order": 29
+                },
+                "resume_backup_schedules": {
+                  "description": "Whether the cluster's scheduled backups go on when the restore succeeds; no until it is confirmed.",
+                  "type": "boolean",
+                  "x-order": 30
                 }
               }
             }

@@ -90,6 +90,11 @@ func TestBackupPolicies(t *testing.T) {
 	})
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 
+	_, err = omClient.Default.OMService.ResumeBackupSchedules(&omservice.ResumeBackupSchedulesParams{
+		ClusterID: policyID, Context: pmmapitests.Context,
+	})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+
 	_, err = omClient.Default.OMService.DeleteBackupPolicy(&omservice.DeleteBackupPolicyParams{PolicyID: policyID, Context: pmmapitests.Context})
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }

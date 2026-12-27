@@ -323,6 +323,8 @@ func TestResolveRule(t *testing.T) {
 		// Lifting a write block and the word that a cluster is repaired change what others may do to it, so both are admin.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:allowWrites", admin},
 		{http.MethodPost, "/v1/om/clusters/cluster-1:markRepaired", admin},
+		{http.MethodPost, "/v1/om/clusters/cluster-1/backupSchedule:resume", admin},
+		{http.MethodGet, "/v1/om/clusters/cluster-1/backupSchedule", viewer},
 		// The backup summaries are a read and stay viewer.
 		{http.MethodGet, "/v1/om/clusters/pbmSummaries", viewer},
 		// Collection only recomputes from data PMM already holds, so it stays viewer.

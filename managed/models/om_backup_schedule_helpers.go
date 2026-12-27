@@ -241,3 +241,127 @@ func DeleteOldOmBackupRuns(q *reform.Querier, before time.Time) error {
 	}
 	return nil
 }
+
+// HoldOmBackupSchedules puts the scheduled backups of a cluster on hold for a restore, and keeps since when they are.
+func HoldOmBackupSchedules(tx *reform.TX, clusterID, operationID string) error {
+	_, err := tx.Exec("INSERT INTO om_backup_holds (cluster_id, operation_id, since) VALUES ($1, $2, $3) "+
+		"ON CONFLICT (cluster_id) DO UPDATE SET operation_id = excluded.operation_id", clusterID, operationID, Now())
+	if err != nil {
+		return fmt.Errorf("failed to put the scheduled backups of cluster %s on hold: %w", clusterID, err)
+	}
+	return nil
+}
+
+// ReleaseOmBackupSchedules ends the hold on the scheduled backups of a cluster and reports whether there was one.
+func ReleaseOmBackupSchedules(tx *reform.TX, clusterID string) (bool, error) {
+	n, err := tx.DeleteFrom(OmBackupHoldTable, "WHERE cluster_id = $1", clusterID)
+	if err != nil {
+		return false, fmt.Errorf("failed to end the hold on the scheduled backups of cluster %s: %w", clusterID, err)
+	}
+	return n > 0, nil
+}
+
+// ListOmBackupHolds returns the holds by cluster id, or the one of a cluster when its id is not empty.
+func ListOmBackupHolds(q *reform.Querier, clusterID string) (map[string]*OmBackupHold, error) {
+	rows, err := q.SelectAllFrom(OmBackupHoldTable, "WHERE $1 = '' OR cluster_id::text = $1", clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the holds on scheduled backups: %w", err)
+	}
+	holds := make(map[string]*OmBackupHold, len(rows))
+	for _, row := range rows {
+		hold := row.(*OmBackupHold) //nolint:forcetypeassert
+		holds[hold.ClusterID] = hold
+	}
+	return holds, nil
+}
+
+// OmBackupRunOutcome is a scheduled backup that ended and the status of its operation, empty when it has none.
+type OmBackupRunOutcome struct {
+	*OmBackupScheduleRun
+
+	OperationStatus OmOperationStatus
+}
+
+// LatestOmBackupOutcomes returns the newest scheduled backup of each rule on a cluster that ended, by rule id, passing over
+// the ones that were skipped for one of the reasons.
+func LatestOmBackupOutcomes(q *reform.Querier, clusterID string, passedOver []string) (map[string]OmBackupRunOutcome, error) {
+	rows, err := q.Query("SELECT DISTINCT ON (r.rule_id) r.id, COALESCE(o.status, '') FROM om_backup_schedule_runs r "+
+		"LEFT JOIN om_operations o ON o.id = r.operation_id WHERE r.cluster_id = $1 AND ("+
+		"(r.state IN ('skipped', 'missed') AND r.reason <> ALL($2)) "+
+		"OR (r.state = 'started' AND o.status IN ('succeeded', 'failed', 'cancelled', 'rolled_back', 'abandoned'))) "+
+		"ORDER BY r.rule_id, r.due_at DESC", clusterID, pq.Array(passedOver))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read how the scheduled backups of cluster %s ended: %w", clusterID, err)
+	}
+	defer rows.Close() //nolint:errcheck
+	statuses := make(map[string]OmOperationStatus)
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		var opStatus OmOperationStatus
+		err = rows.Scan(&id, &opStatus)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan how a scheduled backup ended: %w", err)
+		}
+		statuses[id] = opStatus
+		ids = append(ids, id)
+	}
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read how the scheduled backups of cluster %s ended: %w", clusterID, err)
+	}
+	runs, err := selectOmBackupRuns(q, "WHERE id::text = ANY($1)", pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	outcomes := make(map[string]OmBackupRunOutcome, len(runs))
+	for _, run := range runs {
+		outcomes[run.RuleID] = OmBackupRunOutcome{OmBackupScheduleRun: run, OperationStatus: statuses[run.ID]}
+	}
+	return outcomes, nil
+}
+
+// OmBackupRunsUnderWay returns when the scheduled backups of a cluster that are being taken were due, by rule id.
+func OmBackupRunsUnderWay(q *reform.Querier, clusterID string) (map[string]time.Time, error) {
+	return ruleTimes(q, "SELECT r.rule_id, max(r.due_at) FROM om_backup_schedule_runs r JOIN om_operations o ON o.id = r.operation_id "+
+		"WHERE r.cluster_id = $1 AND r.state = 'started' AND o.status NOT IN ('succeeded', 'failed', 'cancelled', 'rolled_back', 'abandoned') "+
+		"GROUP BY r.rule_id", clusterID)
+}
+
+// LatestOmBackupsWithout returns when the newest backup of each rule on a cluster started that is done, for PBM too, has a
+// manifest and has none of the warnings, by rule id.
+func LatestOmBackupsWithout(q *reform.Querier, clusterID string, warnings []string) (map[string]time.Time, error) {
+	return ruleTimes(q, "SELECT rule_id, max(COALESCE(started_at, first_seen_at)) FROM om_backups b WHERE cluster_id = $1 AND status = 'done' "+
+		"AND pbm_status = 'done' AND rule_id IS NOT NULL AND EXISTS (SELECT 1 FROM om_backup_manifests m WHERE m.backup_id = b.id) "+
+		"AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(warnings) w WHERE w = ANY($2)) GROUP BY rule_id",
+		clusterID, pq.Array(warnings))
+}
+
+// LatestOmBackupRunsWith returns the newest due time of each rule on a cluster whose backup is done but has an error for PBM
+// or one of the warnings, by rule id.
+func LatestOmBackupRunsWith(q *reform.Querier, clusterID string, warnings []string) (map[string]time.Time, error) {
+	return ruleTimes(q, "SELECT r.rule_id, max(r.due_at) FROM om_backup_schedule_runs r JOIN om_backups b ON b.operation_id = r.operation_id "+
+		"AND b.cluster_id = r.cluster_id "+
+		"WHERE r.cluster_id = $1 AND b.status = 'done' AND (b.pbm_status <> 'done' "+
+		"OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(b.warnings) w WHERE w = ANY($2))) GROUP BY r.rule_id",
+		clusterID, pq.Array(warnings))
+}
+
+func ruleTimes(q *reform.Querier, query string, args ...any) (map[string]time.Time, error) {
+	rows, err := q.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the backups of a cluster's rules: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck
+	times := make(map[string]time.Time)
+	for rows.Next() {
+		var ruleID string
+		var at time.Time
+		err = rows.Scan(&ruleID, &at)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan a backup of a rule: %w", err)
+		}
+		times[ruleID] = at.UTC()
+	}
+	return times, rows.Err()
+}

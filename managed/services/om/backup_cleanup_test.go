@@ -646,6 +646,15 @@ func TestWhenAPersonIsAsked(t *testing.T) {
 				c.set(t, backupPausedKey, false)
 			}, before: 1,
 		},
+		"a long hold": {
+			olds: []time.Duration{day},
+			happens: func(t *testing.T, c *clockTest) {
+				t.Helper()
+				c.hold(t, models.OmOperationSucceeded)
+				c.passes(t, 60*day)
+				require.NoError(t, c.resumeSchedules(t))
+			}, before: 1,
+		},
 		"a changed schedule": {
 			olds: []time.Duration{60 * day},
 			happens: func(t *testing.T, c *clockTest) {
@@ -792,6 +801,9 @@ func TestGetBackupScheduleSaysWhyOldBackupsStay(t *testing.T) {
 	assert.Equal(t, "cluster "+c.clusterID+": restore.run operation "+restore.ID+" failed and is still open; end it first",
 		schedule.GetCleanupStoppedDetail())
 	assert.WithinDuration(t, time.Now().Add(-time.Hour), schedule.GetCleanupStoppedSince().AsTime(), time.Minute)
+	summaries, err := c.svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{ClusterId: &c.clusterID})
+	require.NoError(t, err)
+	assert.Equal(t, schedule.GetCleanupStoppedSince().AsTime(), summaries.GetSummaries()[0].GetSchedule().GetCleanupStoppedSince().AsTime())
 	c.pass(t, time.Now())
 	assert.Equal(t, schedule.GetCleanupStoppedSince(), c.schedule(t).GetCleanupStoppedSince(), "a restart does not count anew")
 	c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}

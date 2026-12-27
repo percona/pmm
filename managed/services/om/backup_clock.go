@@ -49,6 +49,7 @@ const (
 
 // Reasons why a scheduled backup did not start.
 const (
+	backupRunScheduleHeld    = "schedule_held"
 	backupRunNotReady        = "not_ready"
 	backupRunUnavailable     = "unavailable"
 	backupRunOutOfTime       = "out_of_time"
@@ -178,6 +179,10 @@ func (c *backupClock) settle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	holds, err := models.ListOmBackupHolds(q, "")
+	if err != nil {
+		return err
+	}
 	now := c.now()
 	var errs []error
 	for _, run := range waiting {
@@ -186,6 +191,8 @@ func (c *backupClock) settle(ctx context.Context) error {
 		switch {
 		case attempts[run.ID].counts:
 			state, reason, detail = models.OmBackupRunStarted, "", ""
+		case holds[run.ClusterID] != nil:
+			reason, detail = backupRunScheduleHeld, "a restore put the scheduled backups on hold before the backup could start"
 		case schedule == nil || rule == nil:
 			reason, detail = backupRunScheduleOff, "the schedule was switched off before the backup could start"
 		case !run.DueAt.After(laterOf(schedule.ActiveSince, rule.ScheduleSince)):

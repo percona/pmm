@@ -967,7 +967,7 @@ one. Only the order in which it tries the clusters is kept in memory, so a resta
   `started` again, and no other backup starts for it, when a person resumes or abandons that operation.
 - **Old runs** go after 90 days. The newest one of a rule on a cluster stays while neither is removed.
 - A rule whose expression or time zone cannot be read takes no backups, shows its error in
-  `GetBackupSchedule` and is logged once; the other rules go on.
+  `GetBackupSchedule`, counts in `unreadable_rules` of the summary and is logged once; the other rules go on.
 
 `GetBackupSchedule` returns the first of these that holds:
 
@@ -979,10 +979,11 @@ one. Only the order in which it tries the clusters is kept in memory, so a resta
 | `BACKUP_OFF` | `backup.enabled` is off for the cluster, or `backup.allowed` for this PMM |
 | `PAUSED` | the scheduled backups of the cluster are paused |
 | `NOT_CONFIGURED` | backup settings were never applied to PBM on the cluster |
+| `HELD` | a restore put the scheduled backups on hold |
 | `ACTIVE` | the policy's rules take backups when they are due |
 
 A cluster whose policy or pause cannot be read, or whose policy does not exist, has no state: no rule applies
-to it and `GetBackupSchedule` fails. The other clusters go on.
+to it, `GetBackupSchedule` fails and its summary has no schedule. The other clusters go on.
 
 What became of a due time (`ListScheduledBackups`):
 
@@ -1002,7 +1003,31 @@ What became of a due time (`ListScheduledBackups`):
 | `error` | PMM failed; its log says why |
 | `attempt_failed` | the operation failed before the backup began |
 | `schedule_off`, `schedule_changed` | the rule no longer applies, or counts from a later time |
+| `schedule_held` | a restore put the scheduled backups on hold while the backup waited |
 | `not_tried` | the start limit passed while the clock did not run, during the first try, or before a pass got to the cluster |
+
+**Hold.** A `restore.run` that starts puts the cluster's scheduled backups on hold in the same transaction
+(`om_backup_holds`): no rule applies, so nothing starts and nothing is deleted. The person who confirms the
+restore says with `resume_backup_schedules` whether they go on when it succeeds, and the choice is stored in
+the transaction that starts or queues the restore, so a confirmation that is refused chooses nothing;
+without that, and after a restore that failed, they stay on hold until an admin calls
+`ResumeBackupSchedules`, which is refused while a restore is open and while the cluster is partly restored.
+A restore of a cluster without a policy leaves no hold, and one that failed keeps it until the cluster is
+marked as repaired or the restore is abandoned with the cluster not partly restored. The rules count from
+the end of the hold. A release and an uninstall remove it.
+
+**Problems.** `GetBackupSchedule` per rule, and `ListClusterPbmSummaries` per cluster, compute on each read:
+
+- `last_problem`: the newest due time that ended, when its backup was skipped or missed for a reason other
+  than its schedule, its operation failed, was cancelled or was abandoned, or its operation succeeded but
+  the backup lacks namespaces or PBM shows it with an error. A good backup of the rule taken since clears
+  it.
+- `overdue`: no good backup of the rule started since the second latest due time, also when no run failed.
+  The latest does not count while its backup may still start or is being taken, and none does from before
+  the last configure of PBM that succeeded.
+- `cleanup_stopped_since`, in the summary: as below.
+
+They are not attention findings, so they hold up no other operation.
 
 ### Deleting old backups
 
@@ -1016,15 +1041,20 @@ After it started what is due, a pass of the clock deletes backups that no rule k
 - **What stays as it is.** A `stalled` backup, as PBM may still be taking it, and a finished one that PBM
   shows with an error, as its files may be back at the next read: neither is counted or deleted. A backup
   without a rule, or of a rule that does not apply to the cluster now.
-- **The first choice.** When a rule begins to apply to a cluster (an assignment, the end of a pause, a
-  change of its schedule), after each configure of PBM, and when a rule that keeps days gets a good backup after
-  a gap longer than these days with two or more due times missed, a person decides. The clock deletes nothing
+- **The first choice.** When a rule begins to apply to a cluster (an assignment, the end of a pause or a hold,
+  a change of its schedule), after each configure of PBM, and when a rule that keeps days gets a good backup after
+  a gap longer than these days with two or more due times missed, a person decides. The gap begins at the last good
+  backup or, when none is good any more (as after an upgrade), at the oldest one that may go, but not before the
+  last first choice, as what was there then has been asked about. The clock deletes nothing
   then; it marks (`cleanup_unconfirmed`) what the rule would not keep if every backup that may be good were
   good and another one were taken now, so also what the next good backup lets go. It stores that it did
   (`om_backup_schedules.judged_at`), so a restart marks nothing again; a configure and a change of the
   schedule reset that. A marked backup counts for nobody until `ConfirmBackupDeletions` names it, in a
   digest of exactly the ones that go, or until the rule keeps it again. `GetBackupSchedule` has their number
   and digest, when the oldest and the newest began, and how many go at once (`unconfirmed_now`). What ages out later goes without a question.
+  Two cases follow from counting the gap from the last first choice. When backups failed before that choice and go on failing after it,
+  only the time after it counts: if that is not longer than the days the rule keeps, the backups that the choice left unmarked can go
+  without a question. And when a person confirms a shorter retention while backups fail for long, the next good backup asks again.
 - **What PMM cannot judge.** The first choice also marks missing backups, the ones that PBM shows with an
   error and stalled ones, so that they do not go unasked once they are back. Nobody is asked about them before
   that: `unjudged_backups` counts them without the missing ones, and only a person deletes them.

@@ -419,7 +419,7 @@ swagger:model GetBackupScheduleOKBody
 */
 type GetBackupScheduleOKBody struct {
 	// BackupScheduleState says whether a cluster's backup policy takes backups there, or the first reason why not.
-	// Enum: ["BACKUP_SCHEDULE_STATE_UNSPECIFIED","BACKUP_SCHEDULE_STATE_ACTIVE","BACKUP_SCHEDULE_STATE_NO_POLICY","BACKUP_SCHEDULE_STATE_POLICY_OFF","BACKUP_SCHEDULE_STATE_BACKUP_OFF","BACKUP_SCHEDULE_STATE_PAUSED","BACKUP_SCHEDULE_STATE_NOT_CONFIGURED","BACKUP_SCHEDULE_STATE_NO_RULE_ON"]
+	// Enum: ["BACKUP_SCHEDULE_STATE_UNSPECIFIED","BACKUP_SCHEDULE_STATE_ACTIVE","BACKUP_SCHEDULE_STATE_NO_POLICY","BACKUP_SCHEDULE_STATE_POLICY_OFF","BACKUP_SCHEDULE_STATE_BACKUP_OFF","BACKUP_SCHEDULE_STATE_PAUSED","BACKUP_SCHEDULE_STATE_NOT_CONFIGURED","BACKUP_SCHEDULE_STATE_HELD","BACKUP_SCHEDULE_STATE_NO_RULE_ON"]
 	State *string `json:"state,omitempty"`
 
 	// The policy that applies to the cluster.
@@ -439,6 +439,13 @@ type GetBackupScheduleOKBody struct {
 
 	// The digest of these backups that ConfirmBackupDeletions takes, empty when there are none.
 	UnconfirmedDigest string `json:"unconfirmed_digest,omitempty"`
+
+	// Since when a restore holds the scheduled backups, unset when none does.
+	// Format: date-time
+	HeldSince *strfmt.DateTime `json:"held_since,omitempty"`
+
+	// The restore that holds them.
+	HeldByOperationID string `json:"held_by_operation_id,omitempty"`
 
 	// How many backups of the rules PMM cannot judge and never deletes, as PBM shows them with an error; a person deletes them.
 	UnjudgedBackups int32 `json:"unjudged_backups,omitempty"`
@@ -474,6 +481,10 @@ func (o *GetBackupScheduleOKBody) Validate(formats strfmt.Registry) error {
 		res = append(res, err)
 	}
 
+	if err := o.validateHeldSince(formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.validateCleanupStoppedSince(formats); err != nil {
 		res = append(res, err)
 	}
@@ -496,7 +507,7 @@ var getBackupScheduleOkBodyTypeStatePropEnum []any
 
 func init() {
 	var res []string
-	if err := json.Unmarshal([]byte(`["BACKUP_SCHEDULE_STATE_UNSPECIFIED","BACKUP_SCHEDULE_STATE_ACTIVE","BACKUP_SCHEDULE_STATE_NO_POLICY","BACKUP_SCHEDULE_STATE_POLICY_OFF","BACKUP_SCHEDULE_STATE_BACKUP_OFF","BACKUP_SCHEDULE_STATE_PAUSED","BACKUP_SCHEDULE_STATE_NOT_CONFIGURED","BACKUP_SCHEDULE_STATE_NO_RULE_ON"]`), &res); err != nil {
+	if err := json.Unmarshal([]byte(`["BACKUP_SCHEDULE_STATE_UNSPECIFIED","BACKUP_SCHEDULE_STATE_ACTIVE","BACKUP_SCHEDULE_STATE_NO_POLICY","BACKUP_SCHEDULE_STATE_POLICY_OFF","BACKUP_SCHEDULE_STATE_BACKUP_OFF","BACKUP_SCHEDULE_STATE_PAUSED","BACKUP_SCHEDULE_STATE_NOT_CONFIGURED","BACKUP_SCHEDULE_STATE_HELD","BACKUP_SCHEDULE_STATE_NO_RULE_ON"]`), &res); err != nil {
 		panic(err)
 	}
 	for _, v := range res {
@@ -526,6 +537,9 @@ const (
 
 	// GetBackupScheduleOKBodyStateBACKUPSCHEDULESTATENOTCONFIGURED captures enum value "BACKUP_SCHEDULE_STATE_NOT_CONFIGURED"
 	GetBackupScheduleOKBodyStateBACKUPSCHEDULESTATENOTCONFIGURED string = "BACKUP_SCHEDULE_STATE_NOT_CONFIGURED"
+
+	// GetBackupScheduleOKBodyStateBACKUPSCHEDULESTATEHELD captures enum value "BACKUP_SCHEDULE_STATE_HELD"
+	GetBackupScheduleOKBodyStateBACKUPSCHEDULESTATEHELD string = "BACKUP_SCHEDULE_STATE_HELD"
 
 	// GetBackupScheduleOKBodyStateBACKUPSCHEDULESTATENORULEON captures enum value "BACKUP_SCHEDULE_STATE_NO_RULE_ON"
 	GetBackupScheduleOKBodyStateBACKUPSCHEDULESTATENORULEON string = "BACKUP_SCHEDULE_STATE_NO_RULE_ON"
@@ -577,6 +591,18 @@ func (o *GetBackupScheduleOKBody) validateRules(formats strfmt.Registry) error {
 			}
 		}
 
+	}
+
+	return nil
+}
+
+func (o *GetBackupScheduleOKBody) validateHeldSince(formats strfmt.Registry) error {
+	if swag.IsZero(o.HeldSince) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("getBackupScheduleOk"+"."+"held_since", "body", "date-time", o.HeldSince.String(), formats); err != nil {
+		return err
 	}
 
 	return nil
@@ -696,6 +722,12 @@ type GetBackupScheduleOKBodyRulesItems0 struct {
 
 	// Why PMM cannot read the rule's schedule and takes no backups by it.
 	ScheduleError string `json:"schedule_error,omitempty"`
+
+	// Whether no backup of the rule succeeded for two due times.
+	Overdue bool `json:"overdue,omitempty"`
+
+	// last problem
+	LastProblem *GetBackupScheduleOKBodyRulesItems0LastProblem `json:"last_problem,omitempty"`
 }
 
 // Validate validates this get backup schedule OK body rules items0
@@ -703,6 +735,10 @@ func (o *GetBackupScheduleOKBodyRulesItems0) Validate(formats strfmt.Registry) e
 	var res []error
 
 	if err := o.validateNextDueAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateLastProblem(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -724,8 +760,64 @@ func (o *GetBackupScheduleOKBodyRulesItems0) validateNextDueAt(formats strfmt.Re
 	return nil
 }
 
-// ContextValidate validates this get backup schedule OK body rules items0 based on context it is used
+func (o *GetBackupScheduleOKBodyRulesItems0) validateLastProblem(formats strfmt.Registry) error {
+	if swag.IsZero(o.LastProblem) { // not required
+		return nil
+	}
+
+	if o.LastProblem != nil {
+		if err := o.LastProblem.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("last_problem")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("last_problem")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ContextValidate validate this get backup schedule OK body rules items0 based on the context it is used
 func (o *GetBackupScheduleOKBodyRulesItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateLastProblem(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *GetBackupScheduleOKBodyRulesItems0) contextValidateLastProblem(ctx context.Context, formats strfmt.Registry) error {
+	if o.LastProblem != nil {
+
+		if swag.IsZero(o.LastProblem) { // not required
+			return nil
+		}
+
+		if err := o.LastProblem.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("last_problem")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("last_problem")
+			}
+
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -740,6 +832,165 @@ func (o *GetBackupScheduleOKBodyRulesItems0) MarshalBinary() ([]byte, error) {
 // UnmarshalBinary interface implementation
 func (o *GetBackupScheduleOKBodyRulesItems0) UnmarshalBinary(b []byte) error {
 	var res GetBackupScheduleOKBodyRulesItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+GetBackupScheduleOKBodyRulesItems0LastProblem ScheduledBackup is a due time of a backup rule on a cluster and what became of it.
+swagger:model GetBackupScheduleOKBodyRulesItems0LastProblem
+*/
+type GetBackupScheduleOKBodyRulesItems0LastProblem struct {
+	// PMM's id of the due time.
+	RunID string `json:"run_id,omitempty"`
+
+	// The rule that was due.
+	RuleID string `json:"rule_id,omitempty"`
+
+	// The rule's name.
+	RuleName string `json:"rule_name,omitempty"`
+
+	// When the backup was due.
+	// Format: date-time
+	DueAt strfmt.DateTime `json:"due_at,omitempty"`
+
+	// Until when the backup may start.
+	// Format: date-time
+	StartBy strfmt.DateTime `json:"start_by,omitempty"`
+
+	// ScheduledBackupState is what became of a backup that was due.
+	// Enum: ["SCHEDULED_BACKUP_STATE_UNSPECIFIED","SCHEDULED_BACKUP_STATE_WAITING","SCHEDULED_BACKUP_STATE_STARTED","SCHEDULED_BACKUP_STATE_SKIPPED","SCHEDULED_BACKUP_STATE_MISSED"]
+	State *string `json:"state,omitempty"`
+
+	// The code of why the backup has not started, empty when there is nothing to say.
+	Reason string `json:"reason,omitempty"`
+
+	// Why the backup has not started.
+	Detail string `json:"detail,omitempty"`
+
+	// The last operation PMM started for it.
+	OperationID string `json:"operation_id,omitempty"`
+
+	// The status of that operation.
+	OperationStatus string `json:"operation_status,omitempty"`
+}
+
+// Validate validates this get backup schedule OK body rules items0 last problem
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateDueAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateStartBy(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateState(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) validateDueAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.DueAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("last_problem"+"."+"due_at", "body", "date-time", o.DueAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) validateStartBy(formats strfmt.Registry) error {
+	if swag.IsZero(o.StartBy) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("last_problem"+"."+"start_by", "body", "date-time", o.StartBy.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+var getBackupScheduleOkBodyRulesItems0LastProblemTypeStatePropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["SCHEDULED_BACKUP_STATE_UNSPECIFIED","SCHEDULED_BACKUP_STATE_WAITING","SCHEDULED_BACKUP_STATE_STARTED","SCHEDULED_BACKUP_STATE_SKIPPED","SCHEDULED_BACKUP_STATE_MISSED"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		getBackupScheduleOkBodyRulesItems0LastProblemTypeStatePropEnum = append(getBackupScheduleOkBodyRulesItems0LastProblemTypeStatePropEnum, v)
+	}
+}
+
+const (
+
+	// GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATEUNSPECIFIED captures enum value "SCHEDULED_BACKUP_STATE_UNSPECIFIED"
+	GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATEUNSPECIFIED string = "SCHEDULED_BACKUP_STATE_UNSPECIFIED"
+
+	// GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATEWAITING captures enum value "SCHEDULED_BACKUP_STATE_WAITING"
+	GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATEWAITING string = "SCHEDULED_BACKUP_STATE_WAITING"
+
+	// GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATESTARTED captures enum value "SCHEDULED_BACKUP_STATE_STARTED"
+	GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATESTARTED string = "SCHEDULED_BACKUP_STATE_STARTED"
+
+	// GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATESKIPPED captures enum value "SCHEDULED_BACKUP_STATE_SKIPPED"
+	GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATESKIPPED string = "SCHEDULED_BACKUP_STATE_SKIPPED"
+
+	// GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATEMISSED captures enum value "SCHEDULED_BACKUP_STATE_MISSED"
+	GetBackupScheduleOKBodyRulesItems0LastProblemStateSCHEDULEDBACKUPSTATEMISSED string = "SCHEDULED_BACKUP_STATE_MISSED"
+)
+
+// prop value enum
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) validateStateEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, getBackupScheduleOkBodyRulesItems0LastProblemTypeStatePropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) validateState(formats strfmt.Registry) error {
+	if swag.IsZero(o.State) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateStateEnum("last_problem"+"."+"state", "body", *o.State); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ContextValidate validates this get backup schedule OK body rules items0 last problem based on context it is used
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *GetBackupScheduleOKBodyRulesItems0LastProblem) UnmarshalBinary(b []byte) error {
+	var res GetBackupScheduleOKBodyRulesItems0LastProblem
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

@@ -63,8 +63,8 @@ func TestWriteBlockResultDecodes(t *testing.T) {
 func blockWrites(t *testing.T, db *reform.DB, clusterID, operationID string, since time.Time) {
 	t.Helper()
 	require.NoError(t, db.Insert(&models.OmWriteBlock{ClusterID: clusterID, OperationID: operationID, IntendedAt: since, OnSince: &since}))
-	_, err := db.Exec("INSERT INTO om_restores (operation_id, cluster_id, backup_id, backup_name, state, data_dropped, updated_at) "+
-		"VALUES ($1, $2, $1, 'backup', 'failed', TRUE, now()) ON CONFLICT DO NOTHING", operationID, clusterID)
+	_, err := db.Exec("INSERT INTO om_restores (operation_id, cluster_id, backup_id, backup_name, state, data_dropped, resume_schedules, updated_at) "+
+		"VALUES ($1, $2, $1, 'backup', 'failed', TRUE, FALSE, now()) ON CONFLICT DO NOTHING", operationID, clusterID)
 	require.NoError(t, err)
 }
 
