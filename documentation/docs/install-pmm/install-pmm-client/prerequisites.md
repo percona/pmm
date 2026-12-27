@@ -4,7 +4,7 @@ Before installing PMM Client, ensure your environment meets these requirements.
 
 ## Quick requirements checklist
 
-✓ **Hardware**: 64-bit system (x86_64 or ARM64) with at least 100 MB storage  
+✓ **Hardware**: 64-bit system (x86_64 or ARM64) with at least 600 MB storage  
 ✓ **OS**: Modern 64-bit Linux (Debian, Ubuntu, RHEL, Oracle Linux, Amazon Linux 2023)  
 ✓ **Network**: Connectivity to PMM Server (port 443)  
 ✓ **Software**: curl, gnupg, sudo, wget  
@@ -18,7 +18,7 @@ PMM Client is designed to be lightweight but requires:
 - **RAM**: Minimal (100-200 MB per monitored database instance)
 - **Storage**:
 
-    - 100 MB for installation
+    - 600 MB for installation
     - VM Agent reserves 1 GB for caching during network outages
 
 For comprehensive hardware specifications, see [Hardware and system requirements](../plan-pmm-installation/hardware_and_system.md#pmm-client).

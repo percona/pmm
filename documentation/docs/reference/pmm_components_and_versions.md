@@ -11,6 +11,7 @@ The following table lists all the PMM client/server components and their version
 | ClickHouse| 26.3.62.3 |[ClickHouse documentation](https://clickhouse.com/docs/en/)|[GitHub ClickHouse](https://github.com/ClickHouse/ClickHouse)|
 | PerconaToolkit  | 3.5.2    | [Percona Toolkit documentation](https://www.percona.com/doc/percona-toolkit/3.0/index.html)|[GitHub Percona Toolkit](https://github.com/percona/percona-toolkit)|
 | Nomad | v2.0.0 | [Nomad documentation](https://developer.hashicorp.com/nomad/docs) | [GitHub](https://github.com/hashicorp/nomad) |
+| OpenTelemetry Collector | v0.167.0 | [OpenTelemetry Collector documentation](https://opentelemetry.io/docs/collector/) | [GitHub](https://github.com/open-telemetry/opentelemetry-collector) |
 | MongoDB exporter  | 0.45.0   | |[GitHub MongoDB Exporter](https://github.com/percona/mongodb_exporter)|
 | MySQL exporter| v0.17.2* | [MySQL Server Exporter Documentation](https://grafana.com/oss/prometheus/exporters/mysql-exporter/)|[GitHub MySQL Server Exporter](https://github.com/percona/mysqld_exporter)    |
 | PostgreSQL exporter| v0.14.0* |            |[GitHub PostgreSQL Server Exporter](https://github.com/percona/postgres_exporter)    |
