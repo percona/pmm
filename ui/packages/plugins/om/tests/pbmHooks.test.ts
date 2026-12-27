@@ -164,7 +164,7 @@ describe('useRefreshPbmAfterOperation', () => {
     expect(invalidate).toHaveBeenLastCalledWith({ queryKey: PBM_KEY });
   });
 
-  it('re-reads the list of backups too once a backup settles', () => {
+  it('re-reads the backups and their schedule too once a backup settles', () => {
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     renderHook(
@@ -175,7 +175,12 @@ describe('useRefreshPbmAfterOperation', () => {
       }
     );
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(
-      [PBM_KEY, ['om:backups']]
+      [
+        PBM_KEY,
+        ['om:backups'],
+        ['om:backup-schedule'],
+        ['om:scheduled-backups'],
+      ]
     );
   });
 });

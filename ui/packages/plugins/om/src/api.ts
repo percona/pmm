@@ -51,11 +51,14 @@ const OM_BASE = '/v1/om';
  */
 export class OmApiError extends Error {
   readonly status: number;
+  /** The gRPC code, which tells apart what shares an HTTP status; unset when PMM sent none. */
+  readonly code?: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: number) {
     super(message);
     this.name = 'OmApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -78,10 +81,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // part worth showing, and its absence should not mask the status.
     const body = (await response.json().catch(() => null)) as {
       message?: string;
+      code?: number;
     } | null;
     throw new OmApiError(
       response.status,
-      body?.message ?? `Request failed with ${response.status}`
+      body?.message ?? `Request failed with ${response.status}`,
+      body?.code
     );
   }
   return (await response.json()) as T;

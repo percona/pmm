@@ -19,6 +19,7 @@ import { useLocation } from 'react-router-dom';
 import {
   OM_LEGACY_REDIRECTS,
   OM_ROUTE_AUTOMATIONS,
+  OM_ROUTE_BACKUP_POLICIES,
   OM_ROUTE_INSTALL,
   OM_ROUTE_NODES,
   OM_ROUTE_PROJECTS,
@@ -40,6 +41,7 @@ const CHILD_PATTERNS = [
   OM_ROUTE_NODES,
   OM_ROUTE_AUTOMATIONS,
   OM_ROUTE_PROJECTS,
+  OM_ROUTE_BACKUP_POLICIES,
   OM_ROUTE_SETTINGS,
   // The retired routes still resolve a base, so a redirect lands somewhere real.
   ...Object.keys(OM_LEGACY_REDIRECTS),

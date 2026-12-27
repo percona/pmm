@@ -54,6 +54,8 @@ export const OM_ROUTE_AUTOMATIONS = 'automations';
 export const OM_ROUTE_SETTINGS = 'settings';
 /** The projects management view. */
 export const OM_ROUTE_PROJECTS = 'projects';
+/** The backup policies that clusters share. */
+export const OM_ROUTE_BACKUP_POLICIES = 'backup-policies';
 
 /**
  * The routes that existed before the structure changed, kept only to redirect.

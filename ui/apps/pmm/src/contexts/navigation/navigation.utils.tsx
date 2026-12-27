@@ -426,6 +426,12 @@ export const addOm = (): NavItem => ({
       matches: [`${OM_PATH}/projects`],
     },
     {
+      id: 'om-backup-policies',
+      text: 'Backup policies',
+      url: `${OM_PATH}/backup-policies`,
+      matches: [`${OM_PATH}/backup-policies`],
+    },
+    {
       id: 'om-settings',
       text: 'Settings',
       url: `${OM_PATH}/settings`,
