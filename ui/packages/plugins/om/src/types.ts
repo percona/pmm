@@ -1205,6 +1205,8 @@ export interface OmPbmRunningOp {
   status: string;
   /** The backup the operation takes, restores or deletes. */
   name?: string;
+  /** Whether it gave no sign of life for more than 30 seconds, which does not prove that it ended. */
+  stalled?: boolean;
 }
 
 export interface OmPbmPitr {

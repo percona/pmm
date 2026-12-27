@@ -35630,7 +35630,7 @@
                         "x-order": 4
                       },
                       "running": {
-                        "description": "PbmRunningOp is a backup or restore in progress.",
+                        "description": "PbmRunningOp is an operation that PBM names as running.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -35647,6 +35647,11 @@
                             "description": "The backup the operation takes, restores or deletes.",
                             "type": "string",
                             "x-order": 2
+                          },
+                          "stalled": {
+                            "description": "Whether the operation gave no sign of life for more than 30 seconds, which does not prove that it ended.",
+                            "type": "boolean",
+                            "x-order": 3
                           }
                         },
                         "x-order": 5

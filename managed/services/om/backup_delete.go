@@ -44,6 +44,9 @@ var backupDeletableTypes = []string{backupTypeLogical, "physical", "external"}
 // backupDeleteWait bounds how long a delete waits for PBM to stop listing the backup.
 const backupDeleteWait = 10 * time.Minute
 
+// backupDeleteBegins is how long PBM may take to begin a delete that was sent.
+const backupDeleteBegins = time.Minute
+
 // Steps of a delete, each on the replica set.
 const (
 	backupDeleteCheckStep  = "backup_delete_check"
@@ -167,10 +170,7 @@ func changeDeletedBackup(tx *reform.TX, op *models.OmOperation, change func(*mod
 	}
 	change(backup)
 	var reached bool
-	// A failure that om_backup reported for its host step proves that no send under that key deleted anything.
-	err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = $1 AND step = $2 "+
-		"AND (result->>'send_lost' = 'true' OR (result->'sent' IS NOT NULL "+
-		"AND (status <> 'failed' OR COALESCE(result->>'reason', '') = '' OR COALESCE(result->>'submission_id', '') = ''))))",
+	err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operation_steps s WHERE s.operation_id = $1 AND s.step = $2 AND "+backupDeleteReached+")",
 		op.ID, backupDeleteStep).Scan(&reached)
 	if err != nil {
 		return fmt.Errorf("%s %s: failed to read the delete step: %w", op.Kind, op.ID, err)
@@ -392,13 +392,15 @@ func (e *pbmStepExecutor) runBackupDeleteCheckStep(
 	switch {
 	case !found.Configured:
 		ref.Reason = pbmReasonNotConfigured
-	case backupListChanging(found):
+	case backupListChanging(found) && !found.Running.Stalled:
 		return pbmStepResult(StepResultTimedOut, ref)
+	case backupListChanging(found):
+		ref.Reason = pbmReasonResyncStalled
 	case sent:
 		// The verify step waits for a delete that PBM still runs.
 		ref.Gone = true
-	case backupPbmBusy(found):
-		ref.Reason = pbmReasonPbmBusy
+	case backupPbmBusy(found) != "":
+		ref.Reason = backupPbmBusy(found)
 	case backupIsStalled(found, ref.Backup) && !countStall(&ref, true):
 		// An agent that is only slow may still write to the backup.
 		return pbmStepResult(StepResultTimedOut, ref)
@@ -618,9 +620,14 @@ func (e *pbmStepExecutor) runBackupDeleteVerifyStep(
 		return pbmStepResult(kind, ref)
 	}
 	listed := slices.ContainsFunc(found.Snapshots, func(snapshot backupSnapshot) bool { return snapshot.Name == ref.Backup })
+	if found.Configured && found.Running == nil && !ref.StalledDelete && age >= backupDeleteBegins {
+		ref.DeleteOver = true
+	}
 	switch {
 	case !found.Configured:
 		ref.Reason, kind = pbmReasonNotConfigured, StepResultFailed
+	case backupListChanging(found) && found.Running.Stalled && age >= backupDeleteWait:
+		ref.Reason, kind = pbmReasonResyncStalled, StepResultFailed
 	case backupListChanging(found):
 		kind = StepResultTimedOut
 	case listed && age >= backupDeleteWait:

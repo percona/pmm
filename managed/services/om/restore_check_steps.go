@@ -234,6 +234,8 @@ func (r *restoreReading) addStatus(found *pbmHostStepResult, params pbmParams) b
 		r.add(true, reason, "PBM on the cluster has no storage configured; apply the backup settings, then check again")
 	case pbmReasonPbmBusy:
 		r.add(true, reason, "PBM is running another operation on the cluster; check again once it has ended")
+	case pbmReasonResyncStalled, pbmReasonDeleteStalled, pbmReasonRestoreStalled, pbmReasonOtherStalled:
+		r.add(true, reason, pbmStalledText(reason, ""))
 	case pbmReasonStorageError:
 		r.add(true, reason, pbmStorageUnreachable(nodes)+"; restore their access, then check again")
 	case pbmReasonStorageNotInitialized:

@@ -33,6 +33,7 @@ Before you restore a cluster, make sure that:
 - No delete of the backup from PMM is unfinished. After such a delete, PMM doesn't know whether all files of the backup are still there, and it doesn't restore the backup.
 - PMM installed Percona Backup for MongoDB (PBM) on the cluster, and every member that holds data runs the same PBM version, 2.18.0 or later. If a member runs an older one, uninstall PBM and install it again from PMM, then apply the backup settings. The settings and the backups are kept. If the PBM package was already updated on a host, only restart `pbm-agent` there.
 - The storage settings are applied to PBM, and no other backup operation is open on the cluster.
+- PBM doesn't report an operation that gave no sign of life. If the report names one, see [Go on after an operation that stopped](mongodb-operations-backup.md#go-on-after-an-operation-that-stopped).
 - Every member is up, `pbm-agent` runs on every member that holds data, and the cluster has a primary.
 - The cluster has the same feature compatibility version as when the backup was taken. If only the MongoDB major version differs, the report shows a warning and you can go on.
 - PMM can block writes during the restore. This needs feature compatibility version 6.0 or later, and PMM's user on the cluster must have the right to switch the block. Without it you can still restore, but nothing stops the writes of applications. If the cluster doesn't enforce authentication, applications that log in may still write past the block.
@@ -158,7 +159,7 @@ If PMM doesn't know whether a restore has ended, the restore can still run or st
 1. Restart `pbm-agent` right away on every member that holds data, also if another user than the default one runs it. This stops a restore that still runs, so the cluster can be left only partly restored.
 2. If a host is down, restart `pbm-agent` there as soon as the host is back.
 3. Keep the write block on until `pbm-agent` was restarted on every one of these members.
-4. Restore a backup.
+4. Restore a backup. If the report says that a restore gave no sign of life, first apply the backup settings again. See [Go on after an operation that stopped](mongodb-operations-backup.md#go-on-after-an-operation-that-stopped).
 
 ### Repair a partly restored cluster
 

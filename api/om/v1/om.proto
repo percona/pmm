@@ -1730,7 +1730,7 @@ message PbmSummary {
   string storage_type = 4;
   // Each backup agent the read saw across the cluster's members.
   repeated PbmAgent agents = 5;
-  // The backup or restore in progress, when one is running.
+  // The operation PBM names as running, unless it holds up nothing.
   PbmRunningOp running = 6;
   // Point-in-time recovery's configured and running state.
   PbmPitr pitr = 7;
@@ -1792,7 +1792,7 @@ message PbmAgent {
   bool storage_error = 5;
 }
 
-// PbmRunningOp is a backup or restore in progress.
+// PbmRunningOp is an operation that PBM names as running.
 message PbmRunningOp {
   // The operation type the read reported (e.g. "backup" or "restore").
   string type = 1;
@@ -1800,6 +1800,8 @@ message PbmRunningOp {
   string status = 2;
   // The backup the operation takes, restores or deletes.
   string name = 3;
+  // Whether the operation gave no sign of life for more than 30 seconds, which does not prove that it ended.
+  bool stalled = 4;
 }
 
 // PbmPitr is point-in-time recovery's state.

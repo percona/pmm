@@ -1322,7 +1322,7 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0Pitr) UnmarshalBinary(b []b
 }
 
 /*
-ListClusterPbmSummariesOKBodySummariesItems0Running PbmRunningOp is a backup or restore in progress.
+ListClusterPbmSummariesOKBodySummariesItems0Running PbmRunningOp is an operation that PBM names as running.
 swagger:model ListClusterPbmSummariesOKBodySummariesItems0Running
 */
 type ListClusterPbmSummariesOKBodySummariesItems0Running struct {
@@ -1334,6 +1334,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0Running struct {
 
 	// The backup the operation takes, restores or deletes.
 	Name string `json:"name,omitempty"`
+
+	// Whether the operation gave no sign of life for more than 30 seconds, which does not prove that it ended.
+	Stalled bool `json:"stalled,omitempty"`
 }
 
 // Validate validates this list cluster pbm summaries OK body summaries items0 running

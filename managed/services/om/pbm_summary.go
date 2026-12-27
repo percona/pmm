@@ -131,6 +131,10 @@ func buildPbmSummary(
 	}
 	if summary.State == pbmStateRead {
 		pbmFillRead(summary, clusterFacts, now)
+		summary.Running, err = pbmHeldUpBy(q, clusterID, clusterFacts)
+		if err != nil {
+			return nil, pbmMemberReads{}, err
+		}
 		ended, err := pbmRunningEnded(q, summary, clusterFacts)
 		if err != nil {
 			return nil, pbmMemberReads{}, err
@@ -193,12 +197,11 @@ func pbmSummaryState(clusterFacts map[string]any, dataMembers int, allNotInstall
 	return pbmStateUnknown
 }
 
-// pbmFillRead fills a successful read's storage, agents, running operation, PITR, backups and read age.
+// pbmFillRead fills a successful read's storage, agents, PITR, backups and read age.
 func pbmFillRead(summary *omv1.PbmSummary, clusterFacts map[string]any, now time.Time) {
 	summary.StorageType = factString(clusterFacts, factPbmClusterStorageType)
 	summary.BackupCount = factInt32(clusterFacts, factPbmClusterBackupCount)
 	summary.Agents = pbmAgents(clusterFacts)
-	summary.Running = pbmRunning(clusterFacts)
 	summary.Pitr = pbmPitr(clusterFacts)
 	summary.LastBackup = pbmLastBackup(clusterFacts)
 	if readAt, ok := factTime(clusterFacts, factPbmClusterReadAt); ok {
@@ -304,7 +307,7 @@ func pbmRunning(clusterFacts map[string]any) *omv1.PbmRunningOp {
 	if named && stalled {
 		return nil
 	}
-	return &omv1.PbmRunningOp{Type: factString(fields, "type"), Status: factString(fields, "status"), Name: name}
+	return &omv1.PbmRunningOp{Type: factString(fields, "type"), Status: factString(fields, "status"), Name: name, Stalled: factBool(fields, "stalled")}
 }
 
 // pbmRunningEnded reports whether PMM's records show that the backup or the delete a scan found running has ended; one

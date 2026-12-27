@@ -8834,7 +8834,7 @@ type PbmSummary struct {
 	StorageType string `protobuf:"bytes,4,opt,name=storage_type,json=storageType,proto3" json:"storage_type,omitempty"`
 	// Each backup agent the read saw across the cluster's members.
 	Agents []*PbmAgent `protobuf:"bytes,5,rep,name=agents,proto3" json:"agents,omitempty"`
-	// The backup or restore in progress, when one is running.
+	// The operation PBM names as running, unless it holds up nothing.
 	Running *PbmRunningOp `protobuf:"bytes,6,opt,name=running,proto3" json:"running,omitempty"`
 	// Point-in-time recovery's configured and running state.
 	Pitr *PbmPitr `protobuf:"bytes,7,opt,name=pitr,proto3" json:"pitr,omitempty"`
@@ -9211,7 +9211,7 @@ func (x *PbmAgent) GetStorageError() bool {
 	return false
 }
 
-// PbmRunningOp is a backup or restore in progress.
+// PbmRunningOp is an operation that PBM names as running.
 type PbmRunningOp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The operation type the read reported (e.g. "backup" or "restore").
@@ -9219,7 +9219,9 @@ type PbmRunningOp struct {
 	// The operation's reported status.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// The backup the operation takes, restores or deletes.
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Whether the operation gave no sign of life for more than 30 seconds, which does not prove that it ended.
+	Stalled       bool `protobuf:"varint,4,opt,name=stalled,proto3" json:"stalled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9273,6 +9275,13 @@ func (x *PbmRunningOp) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *PbmRunningOp) GetStalled() bool {
+	if x != nil {
+		return x.Stalled
+	}
+	return false
 }
 
 // PbmPitr is point-in-time recovery's state.
@@ -14035,11 +14044,12 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12\x0e\n" +
 	"\x02ok\x18\x04 \x01(\bR\x02ok\x12#\n" +
-	"\rstorage_error\x18\x05 \x01(\bR\fstorageError\"N\n" +
+	"\rstorage_error\x18\x05 \x01(\bR\fstorageError\"h\n" +
 	"\fPbmRunningOp\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"C\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
+	"\astalled\x18\x04 \x01(\bR\astalled\"C\n" +
 	"\aPbmPitr\x12\x1e\n" +
 	"\n" +
 	"configured\x18\x01 \x01(\bR\n" +

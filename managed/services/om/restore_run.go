@@ -537,8 +537,9 @@ type restoreProgress struct {
 	Until *int64 `json:"until,omitempty"`
 	// Undeletable says that this MongoDB cannot take PMM's command back.
 	Undeletable bool `json:"undeletable,omitempty"`
-	// OwnCommand is the id of that command.
+	// OwnCommand is the id of that command, which its lock has too, and LockBeat the lock's last heartbeat before the restarts.
 	OwnCommand string `json:"own_command,omitempty"`
+	LockBeat   *int64 `json:"lock_beat,omitempty"`
 
 	Status      string     `json:"status,omitempty"`
 	StatusSince *time.Time `json:"status_since,omitempty"`
@@ -549,7 +550,11 @@ type restoreProgress struct {
 	// GoneReads is how many reads in a row had no record of the restore any more.
 	GoneReads int `json:"gone_reads,omitempty"`
 	// Fence are the members whose agents are restarted before the restore counts as over.
-	Fence          []int  `json:"fence,omitempty"`
+	Fence []int `json:"fence,omitempty"`
+	// ForeignAgent says that one of them also runs an agent of another user, which PMM did not restart.
+	ForeignAgent bool `json:"foreign_agent,omitempty"`
+	// Restarted says that the restore ended after every agent that may have run it was restarted.
+	Restarted      bool   `json:"restarted,omitempty"`
 	ErrorCode      string `json:"error_code,omitempty"`
 	ErrorNamespace string `json:"error_namespace,omitempty"`
 	// Failure is the reason to fail with once PMM's users are back.

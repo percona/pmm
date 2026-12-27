@@ -460,6 +460,16 @@ func TestRestorePreflightStep(t *testing.T) {
 			},
 			want: []string{"!pbm_busy"}, text: "PBM is running another operation on the cluster; check again once it has ended",
 		},
+		"a list that PBM stopped reading anew": {
+			change: func(result *pbmHostStepResult) {
+				result.Snapshots, result.Running = []backupSnapshot{}, &backupRunning{Type: pbmRunningResync, Stalled: true}
+			},
+			want: []string{"!pbm_resync_stalled"}, text: resyncStalledText + abandonOpenText + applyAgainText,
+		},
+		"a delete that PMM did not send": {
+			change:   func(result *pbmHostStepResult) { result.Running = &backupRunning{Type: "delete", Stalled: true} },
+			describe: true, want: []string{"!pbm_delete_stalled"}, text: deleteStalledText + abandonOpenText + applyAgainText,
+		},
 		"an old and a down agent": {
 			change: func(result *pbmHostStepResult) {
 				result.Agents[0].Version = "v2.17.0"

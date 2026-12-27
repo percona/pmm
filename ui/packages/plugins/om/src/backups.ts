@@ -252,7 +252,16 @@ const INSTALL_WAY_OUT: Partial<Record<string, WayOut>> = {
   pbm_version_too_old: 'abandon',
 };
 
+/** Work that an operation without a sign of life holds up; the settings can be applied again only once it is abandoned. */
+const STALLED_WAY_OUT: Partial<Record<string, WayOut>> = {
+  pbm_resync_stalled: 'abandon',
+  pbm_delete_stalled: 'abandon',
+  pbm_restore_stalled: 'abandon',
+  pbm_operation_stalled: 'abandon',
+};
+
 const RUN_WAY_OUT: Partial<Record<string, WayOut>> = {
+  ...STALLED_WAY_OUT,
   backup_failed: 'dismiss',
   backup_cancelled: 'dismiss',
   start_ambiguous: 'abandon',
@@ -260,6 +269,7 @@ const RUN_WAY_OUT: Partial<Record<string, WayOut>> = {
 };
 
 const DELETE_WAY_OUT: Partial<Record<string, WayOut>> = {
+  ...STALLED_WAY_OUT,
   backup_type_changed: 'abandon',
   backup_record_changed: 'abandon',
 };
@@ -522,12 +532,31 @@ export function backupRefusal(input: BackupGateInput): string {
   if (summary.state !== 'read' || !summary.read_at || summary.stale) {
     return '';
   }
+  if (summary.running?.stalled) {
+    return stalledRefusal(summary.running.type);
+  }
   if (summary.running) {
     return `PBM on this cluster is running a ${summary.running.type}.`;
   }
   return backupAgents(summary).some((agent) => agent.storage_error)
     ? 'The backup agents on this cluster cannot reach the storage.'
     : '';
+}
+
+/** Why an operation that gave no sign of life holds up a backup, and what to do. */
+function stalledRefusal(type: string): string {
+  const applyAgain =
+    'Apply the backup settings again with Configure PBM, even if they are unchanged: PBM then reads the storage anew and shows each backup that lacks files with an error.';
+  switch (type) {
+    case 'resync':
+      return `PBM was reading the storage anew and gave no sign of life since, so its list of backups may lack some. ${applyAgain}`;
+    case 'delete':
+    case 'deletePitr':
+    case 'cleanup':
+      return `A delete that PMM cannot match to one of its own gave no sign of life in PBM, so a backup may lack some of its files. ${applyAgain}`;
+    default:
+      return `PBM names a ${type} that gave no sign of life. Check the cluster and pbm-agent on its members. Once nothing runs any more, apply the backup settings again with Configure PBM, even if they are unchanged.`;
+  }
 }
 
 /** Whether an operation is a restore that failed, which another restore may repair. */

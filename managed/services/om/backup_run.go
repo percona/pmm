@@ -181,6 +181,9 @@ func (s *Service) refuseUnreadyBackup(ctx context.Context, clusterID string) err
 	if summary.State != pbmStateRead || summary.ReadAt == nil || summary.Stale {
 		return nil
 	}
+	if summary.Running != nil && summary.Running.Stalled {
+		return status.Errorf(codes.FailedPrecondition, "cluster %s: %s", clusterID, pbmStalledText(pbmStalledReason(summary.Running.Type), ""))
+	}
 	if summary.Running != nil {
 		return status.Errorf(codes.FailedPrecondition, "PBM on cluster %s is running a %s", clusterID, summary.Running.Type)
 	}

@@ -126,6 +126,16 @@ func (s *restoreState) lockOf(record restoreRecord) *restoreLock {
 	return &s.Locks[i]
 }
 
+// holds reports whether a lock is the one of the restore that PBM calls by the name.
+func (s *restoreState) holds(name string, lock restoreLock) bool {
+	record := s.record(name)
+	if record == nil {
+		record = &restoreRecord{Name: name}
+	}
+	own := s.lockOf(*record)
+	return own != nil && own.ID == lock.ID
+}
+
 // waiting returns the commands without a record but those whose ids are settled.
 func (s *restoreState) waiting(settled []string) []restoreCommand {
 	var waiting []restoreCommand

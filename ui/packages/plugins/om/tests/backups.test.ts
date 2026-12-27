@@ -160,6 +160,38 @@ describe('backupRefusal', () => {
   });
 });
 
+describe('backupRefusal of an operation without a sign of life', () => {
+  const again = /Configure PBM, even if they are unchanged/;
+
+  it.each([
+    ['resync', /^PBM was reading the storage anew and gave no sign of life/],
+    ['delete', /^A delete that PMM cannot match to one of its own gave/],
+    ['deletePitr', /^A delete that PMM cannot match to one of its own gave/],
+    ['cleanup', /^A delete that PMM cannot match to one of its own gave/],
+    [
+      'restore',
+      /^PBM names a restore that gave no sign of life\. Check the cluster and pbm-agent on its members\. Once nothing runs any more, apply/,
+    ],
+    ['replay', /^PBM names a replay that gave no sign of life\. Check the/],
+  ])('names what a %s left and the way out', (type, text) => {
+    const refusal = backupRefusal(
+      gate({ running: { type, status: '', stalled: true } })
+    );
+    expect(refusal).toMatch(text);
+    expect(refusal).toMatch(again);
+  });
+
+  it.each([
+    'pbm_resync_stalled',
+    'pbm_delete_stalled',
+    'pbm_restore_stalled',
+    'pbm_operation_stalled',
+  ])('lets an operation that failed with %s be abandoned only', (reason) => {
+    expect(wayOutOf(failed(reason, 'backup.run'))).toBe('abandon');
+    expect(wayOutOf(failed(reason, 'backup.delete'))).toBe('abandon');
+  });
+});
+
 describe('backupRefusal of a partly restored cluster', () => {
   it('comes before the open work', () => {
     const summary = { partly_restored_since: '2026-12-24T10:00:00Z' };
@@ -456,7 +488,10 @@ describe('backupWarnings', () => {
     ],
     ['namespaces_truncated', /namespace list is incomplete/],
     ['delete_sent', /does not know whether all of its files/],
-    ['pbm_error', /shows this backup with an error, for example because files of it are missing/],
+    [
+      'pbm_error',
+      /shows this backup with an error, for example because files of it are missing/,
+    ],
     ['new_code', /new_code/],
   ])('puts %s in words', (code, text) => {
     expect(backupWarnings(aBackup({ warnings: [code] }))).toEqual([

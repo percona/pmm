@@ -354,6 +354,12 @@ type pbmStepRef struct {
 	Gone bool `json:"gone,omitempty"`
 	// Listed says that PBM lists the backup a restore check describes next.
 	Listed bool `json:"listed,omitempty"`
+	// LockLeft says that a restore that did not start left its lock in PBM, which holds up backups.
+	LockLeft bool `json:"lock_left,omitempty"`
+	// StalledDelete says that PBM still named a delete PMM sent whose agent gave no sign of life.
+	StalledDelete bool `json:"stalled_delete,omitempty"`
+	// DeleteOver says that PBM named no delete any more some time after PMM sent one, so its lock is gone.
+	DeleteOver bool `json:"delete_over,omitempty"`
 	// Automation says that the write_block step logs in as PMM's automation user.
 	Automation bool `json:"automation,omitempty"`
 	// MayBlock says that a switch of the write block may have worked, and BlockStays that only a person lifts it then.

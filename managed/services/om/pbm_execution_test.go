@@ -1586,7 +1586,7 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 		case "GET /api/apps/om_backup/host-steps/10":
 			_, _ = w.Write([]byte(`{"status": "ok", "detail": null, "reason": null, "task_history_id": 14, "result": {"kind": "pbm_status", ` +
 				`"configured": true, "storage_not_initialized": null, "agents": [{"node": "node-c:27018", "version": null, "role": "A", ` +
-				`"ok": false, "storage_error": false}], "running": {"type": "backup", "name": null}, "snapshots": [{"name": ` +
+				`"ok": false, "storage_error": false}], "running": {"type": "delete", "name": null, "stalled": true}, "snapshots": [{"name": ` +
 				`"2026-12-09T13:47:28Z", "type": null, "status": "running", "pbm_status": "dumpDone", "size": null, "restore_to": null, ` +
 				`"pbm_version": null}]}}`))
 		default:
@@ -1637,7 +1637,7 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &pbmHostStepResult{
 		Configured: true, Agents: []pbmAgent{{Node: "node-c:27018", Role: "A"}},
-		Kind: "pbm_status", Running: &backupRunning{Type: "backup"},
+		Kind: "pbm_status", Running: &backupRunning{Type: "delete", Stalled: true},
 		Snapshots: []backupSnapshot{{Name: "2026-12-09T13:47:28Z", Status: "running"}},
 	}, obs.Result)
 }

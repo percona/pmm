@@ -781,6 +781,20 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 		assert.Equal(t, StepResultOk, kind)
 	})
 
+	t.Run("notes that PBM names no delete any more, but not before it can have begun", func(t *testing.T) {
+		run, _ := newBackupDelete(t)
+		key := run.begin(t, backupDeleteVerifyStep)
+		_, ref := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{}, listing(testBackupName))
+		assert.False(t, ref.DeleteOver)
+		run.change(t, key, func(ref *pbmStepRef) { ref.Since = new(ref.Since.Add(-backupDeleteBegins)) })
+		run.readNow(t, key)
+		_, ref = run.reads(t, backupDeleteVerifyStep, key, key+"/1", extensionsPbmHostStepParams{}, deleting(testBackupName))
+		assert.False(t, ref.DeleteOver)
+		run.readNow(t, key)
+		_, ref = run.reads(t, backupDeleteVerifyStep, key, key+"/2", extensionsPbmHostStepParams{}, listing(testBackupName))
+		assert.True(t, ref.DeleteOver)
+	})
+
 	t.Run("does not trust a list PBM is reading anew", func(t *testing.T) {
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)

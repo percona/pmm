@@ -15293,6 +15293,8 @@ func (m *PbmRunningOp) validate(all bool) error {
 
 	// no validation rules for Name
 
+	// no validation rules for Stalled
+
 	if len(errors) > 0 {
 		return PbmRunningOpMultiError(errors)
 	}

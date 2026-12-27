@@ -108,9 +108,30 @@ To deal with a failed operation, bring the host back if you can, open the operat
 
 If you abandon a backup that PBM is still running, another one can start once it ends. You can delete a stalled backup after you abandon its operation.
 
-If a delete fails because PBM is still running a delete, resume the operation once that delete has ended. If PBM keeps reporting the delete, abandon the operation. The next scan then shows the backup as **Not in PBM's current storage**. As long as PBM reports a running delete, PMM starts no backup and no other delete on the cluster.
+If a delete fails because PBM is still running a delete, resume the operation once that delete has ended. If PBM keeps reporting the delete, abandon the operation. The next scan then shows the backup as **Not in PBM's current storage**. As long as PBM reports a running delete, PMM starts no backup and no other delete on the cluster. If the `pbm-agent` that runs a delete from PMM stops, PMM no longer waits for that delete after the next scan.
 
 If a delete may have reached PBM but doesn't finish, PMM doesn't know whether all files of the backup are still there. PMM shows a warning on the backup and doesn't restore it, even if you abandon the delete. The only way out is to delete the backup again.
+
+### Go on after an operation that stopped
+
+If a `pbm-agent` stops while it runs an operation, PBM keeps naming that operation as running. A backup that stalled, or a delete that was started in PMM, doesn't hold up other work. A restore from PMM that stopped, and after which PMM restarted `pbm-agent`, doesn't hold up another restore. For any other operation, PMM says that it gave no sign of life, and starts no backup, delete, or restore on the cluster.
+
+What to do depends on the operation:
+
+- **PBM was reading the storage**: apply the backup settings again. Until then, PBM's list of backups can lack some.
+- **A delete that PMM can't match to one of its own**: apply the backup settings again. Until then, a backup can lack some of its files.
+- **A restore**: check the cluster and `pbm-agent` on its members. The cluster can be only partly restored. Once nothing runs any more, apply the backup settings again. Until then, PMM starts no backup, even after you mark the cluster as repaired.
+- **Another operation**: check the cluster and `pbm-agent` on its members in the same way, then apply the backup settings again.
+
+To apply the backup settings again:
+{.power-number}
+
+1. If a backup, a delete, or a restore failed for this reason, abandon its operation.
+2. Make sure that `pbm-agent` runs on every member that holds data.
+3. If **Back up this cluster** is off in the cluster's **Backup settings**, switch it on, because PMM doesn't apply the settings while it is off.
+4. Click **Configure PBM** in the actions menu, even if the settings are unchanged, then click **Approve and apply**. PBM reads the storage anew, and backups that lack files get a warning.
+
+If a delete from PMM doesn't finish and a later delete outside PMM stops, PMM can take the later one for its own. This is possible until a backup, a restore, or another delete from PMM finishes, or you apply the backup settings again. After you delete backups with the `pbm` command and `pbm-agent` stops, apply the settings again in any case.
 
 ## Check what isn't supported yet
 

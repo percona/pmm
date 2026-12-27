@@ -158,8 +158,11 @@ func TestReconcileBackups(t *testing.T) {
 	}{
 		"a cut list":             {snapshots: []any{}, facts: map[string]any{factPbmClusterBackupsTruncated: true}},
 		"a list being read anew": {snapshots: []any{}, facts: map[string]any{factPbmClusterRunning: map[string]any{"type": "resync"}}},
-		"a list not read":        {},
-		"a failed read":          {snapshots: []any{}, facts: map[string]any{factPbmClusterState: pbmStateUnreadable}},
+		"a list whose read stalled": {snapshots: []any{}, facts: map[string]any{
+			factPbmClusterRunning: map[string]any{"type": "resync", "name": nil, "status": nil, "stalled": true},
+		}},
+		"a list not read": {},
+		"a failed read":   {snapshots: []any{}, facts: map[string]any{factPbmClusterState: pbmStateUnreadable}},
 		"a read before the backup was seen last": {
 			snapshots: []any{}, change: func(backup *models.OmBackup) { backup.LastSeenAt = new(now.Add(time.Second)) },
 		},

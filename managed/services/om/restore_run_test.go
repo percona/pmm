@@ -133,6 +133,7 @@ func (s *restoreSim) act(req extensionsPbmHostStepRequest) *extensionsPbmHostSte
 	switch req.StepKind {
 	case pbmHostStepStatus:
 		result = listing(testBackupName)
+		result.Running = s.running()
 	case pbmHostStepDescribeBackup:
 		result = describedBackup()
 	case pbmHostStepInventory:
@@ -177,11 +178,28 @@ func (s *restoreSim) act(req extensionsPbmHostStepRequest) *extensionsPbmHostSte
 
 // send puts a restore command in PBM.
 func (s *restoreSim) send(backup string) {
+	// PBM replaces the lock of a dead operation.
+	s.state.Locks = []restoreLock{}
 	number := len(s.state.Commands) + 1
 	s.name = fmt.Sprintf("2026-12-26T10:31:%02d.178024080Z", number)
 	s.state.Commands = append([]restoreCommand{{
 		ID: fmt.Sprintf("command-%d", number), Name: s.name, Backup: backup, SentAt: time.Now().Unix(),
 	}}, s.state.Commands...)
+}
+
+// running names the restore whose lock is there as PBM's status does, by its backup.
+func (s *restoreSim) running() *backupRunning {
+	i := slices.IndexFunc(s.state.Locks, func(lock restoreLock) bool { return lock.Type == pbmLockRestore })
+	if i < 0 {
+		return nil
+	}
+	running := &backupRunning{Type: pbmLockRestore, Stalled: !s.state.fresh(s.state.Locks[i].HeartbeatAt, restoreSilentAfter)}
+	for _, record := range s.state.Records {
+		if record.ID == s.state.Locks[i].ID {
+			running.Name = record.Backup
+		}
+	}
+	return running
 }
 
 // clock returns the time by the hosts' clocks.
@@ -197,6 +215,10 @@ func (s *restoreSim) read() *restoreState {
 			s.script = s.script[1:]
 		}
 		record.ID, record.Name, record.Backup = s.state.Commands[i].ID, s.name, s.state.Commands[i].Backup
+		if record.Status == "starting" {
+			// PBM has not read the backup yet.
+			record.Backup = ""
+		}
 		if record.HeartbeatAt == nil {
 			record.HeartbeatAt = new(s.state.ClusterTime)
 		}
@@ -406,6 +428,28 @@ func (r *restoreRunTest) passes(t *testing.T, d time.Duration) {
 	}
 	restore.Progress = encodeJSON(progress)
 	require.NoError(t, r.db.Update(restore))
+}
+
+// change changes what the steps of the restore kept.
+func (r *restoreRunTest) change(t *testing.T, change func(progress *restoreProgress)) {
+	t.Helper()
+	restore, progress := r.restore(t), r.progress(t)
+	change(progress)
+	restore.Progress = encodeJSON(progress)
+	require.NoError(t, r.db.Update(restore))
+}
+
+// reaches lets time pass until the restore is in the phase.
+func (r *restoreRunTest) reaches(t *testing.T, phase string) {
+	t.Helper()
+	for range 60 {
+		if r.progress(t).Phase == phase {
+			return
+		}
+		r.passes(t, 3*time.Minute)
+		r.runner.Tick(t.Context())
+	}
+	require.Fail(t, "the restore did not reach the phase", phase)
 }
 
 // createsLate has an application create the database "late"; answers given before do not have it.
@@ -1607,8 +1651,9 @@ func TestRestoreRunThatFails(t *testing.T) {
 
 	t.Run("a dead one's lock names the one agent to restart", func(t *testing.T) {
 		r := newRestoreRun(t)
-		r.sim.state.Locks = []restoreLock{{ID: "command-1", Type: pbmLockRestore, Node: "node-b:27018", HeartbeatAt: new(int64(1))}}
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
+		r.driveTo(t, restoreObserveStep, phaseWatch)
+		r.sim.state.Locks = []restoreLock{{ID: "command-1", Type: pbmLockRestore, Node: "node-b:27018", HeartbeatAt: new(int64(1))}}
 		r.drive(t, models.OmOperationFailed)
 		var restarted []string
 		for _, req := range r.sim.requests {
@@ -3503,7 +3548,10 @@ func TestStorableUser(t *testing.T) {
 
 func TestRestoreAgainAdvice(t *testing.T) {
 	const abandon = "Abandon this restore first, as PMM does not install PBM or apply backup settings while it is open. Then solve that and restore again"
-	for _, finding := range []string{"not_configured", "storage_not_initialized", "storage_differs", "pbm_too_old", "pbm_versions_differ"} {
+	for _, finding := range []string{
+		"not_configured", "storage_not_initialized", "storage_differs", "pbm_too_old", "pbm_versions_differ",
+		"pbm_resync_stalled", "pbm_delete_stalled", "pbm_restore_stalled", "pbm_operation_stalled",
+	} {
 		assert.Equal(t, "the cluster or the backup is not ready for a restore (member_down, "+finding+"), so nothing was changed; the restore's check "+
 			"says more. "+abandon, restoreReasonDetail(restoreReadyStep, pbmStepRef{Reason: "restore_not_ready", Names: []string{"member_down", finding}}))
 	}

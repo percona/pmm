@@ -213,10 +213,11 @@ type backupStepResult struct {
 	Roles *[]string `json:"roles,omitempty"`
 }
 
-// backupRunning is the operation PBM runs.
+// backupRunning is the operation PBM names as running; Stalled says that its agents gave no sign of life for a while.
 type backupRunning struct {
-	Type string `json:"type"`
-	Name string `json:"name"`
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	Stalled bool   `json:"stalled,omitempty"`
 }
 
 // backupSnapshot is one backup PBM lists, whether it holds some namespaces only, when that is known, and why PBM shows
@@ -366,7 +367,8 @@ func (e *pbmStepExecutor) readBackup(
 	if kind == StepResultOk {
 		ref.Dispatch++
 		ref.ReadAt, ref.FailedReads, ref.FailingSince, ref.Blocked, ref.Reason = &now, 0, nil, nil, ""
-		return kind, result, nil
+		err = e.leaveOutOwn(result, params.ClusterID, ref)
+		return kind, result, err
 	}
 	ref.Reason = reason
 	if req.Params.Action == writeBlockOn && !slices.Contains(writeBlockUntouchedReasons, reason) {
@@ -550,8 +552,8 @@ func backupNotReady(found *pbmHostStepResult) (string, []string) {
 	switch {
 	case !found.Configured:
 		return pbmReasonNotConfigured, nil
-	case backupPbmBusy(found):
-		return pbmReasonPbmBusy, nil
+	case backupPbmBusy(found) != "":
+		return backupPbmBusy(found), nil
 	case storageError:
 		return pbmReasonStorageError, storage
 	case found.StorageNotInitialized != nil && *found.StorageNotInitialized:
@@ -562,10 +564,16 @@ func backupNotReady(found *pbmHostStepResult) (string, []string) {
 	return "", nil
 }
 
-// backupPbmBusy reports whether PBM runs an operation; it goes on naming a backup whose agent died, which holds up
-// nothing.
-func backupPbmBusy(found *pbmHostStepResult) bool {
-	return found.Running != nil && (found.Running.Name == "" || !backupIsStalled(found, found.Running.Name))
+// backupPbmBusy returns the reason for which an operation PBM names as running holds up other work, or empty; a backup whose
+// agent died holds up nothing.
+func backupPbmBusy(found *pbmHostStepResult) string {
+	switch {
+	case found.Running == nil || (found.Running.Name != "" && backupIsStalled(found, found.Running.Name)):
+		return ""
+	case found.Running.Stalled:
+		return pbmStalledReason(found.Running.Type)
+	}
+	return pbmReasonPbmBusy
 }
 
 // backupIsStalled reports whether PBM's status shows the backup without a sign of its agent.
@@ -821,7 +829,8 @@ func lostStartCandidates(found *pbmHostStepResult, named string) ([]string, []st
 	return listed, unproven
 }
 
-// backupListChanging reports whether PBM is reading its storage anew, while its list lacks backups the storage holds.
+// backupListChanging reports whether PBM is reading its storage anew or stalled at that, while its list lacks backups the
+// storage holds.
 func backupListChanging(found *pbmHostStepResult) bool {
 	return found.Running != nil && found.Running.Type == pbmRunningResync
 }
@@ -1093,6 +1102,9 @@ func backupReasonDetail(step string, ref pbmStepRef) string {
 	texts, ok := backupReasonTexts[step]
 	if !ok {
 		return ""
+	}
+	if pbmStalledProblems[ref.Reason] != "" {
+		return pbmStalledText(ref.Reason, "abandon this operation, then ")
 	}
 	switch ref.Reason {
 	case pbmReasonNotConfigured:

@@ -477,6 +477,29 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
   mark the record `failed`, so it can be deleted.
 - **A dead backup holds up nothing.** PBM goes on naming it as running; the trigger, the preflight
   and the check before a delete do not take it for a busy PBM, and `PbmSummary.running` leaves it out.
+- **Another stalled operation.** PMM Extensions gives the running operation `stalled` when its agents gave
+  no sign of life for more than 30 s, in the scan's facts and in the result of the status step. That is no
+  proof of death: a frozen agent may go on later, and a live operation can look stalled for a few seconds
+  after a long time without a primary. Without the field the operation counts as running.
+  - A stalled `delete` that PMM can have sent itself (`ownStalledDelete`) holds up nothing, as the record of
+    its backup has `delete_sent`. It counts as PMM's until `backup_delete_verify` sees, a minute or more after the
+    send, that PBM names no operation (`delete_over`), or until PMM sees a finished backup that began later, a
+    later finished restore, a later configure or a later delete that succeeded, as each of them drops the dead
+    lock. Until then, a delete by hand that stalls too cannot be told apart from it.
+  - A stalled `restore` does not hold up a restore check or a restore when it is the last one that PMM sent
+    and it ended as `lost` or `failed` after every agent that may have run it was restarted
+    (`ownDeadRestore`); an agent of another user, which PMM does not restart, rules that out. The same holds
+    for one that ended as `not_started` and left its lock. The check compares the backup, which PBM does not
+    name while the restore is `starting` or has no record, and the restore compares the lock's id before it
+    sends, with the id that PMM kept when PBM has no record or command of it any more. The next restore
+    replaces the lock. It goes on holding up backups and deletes, as the cluster can be partly restored.
+  - Every other stalled operation goes on holding up backups, deletes and restores, as nothing would show what
+    it left once the next operation has dropped its lock. The reasons are `pbm_resync_stalled`,
+    `pbm_delete_stalled`, `pbm_restore_stalled` and `pbm_operation_stalled`.
+  - After a stalled `resync` or `delete`, the way out is to apply the backup settings again: a configure does
+    not wait for either, and an apply of unchanged settings sends a `resync` too. The lock of another stalled
+    `restore` or of an unknown operation never goes by itself either: a person looks at the cluster and at
+    `pbm-agent` on its members, and applies the settings again once nothing runs any more.
 - **Records**: the start writes the backup to `om_backups`, claiming the record a scan made
   first, and fixes the storage path in the accepted state (`backup.prefix`) in one transaction.
   Each read updates the record; sizes and the last write only once the backup is done.
@@ -487,7 +510,7 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
 | Failed in | Reasons |
 |-----------|---------|
 | readiness check | those of `pbm.configure` |
-| `backup_preflight` | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready` |
+| `backup_preflight` | `not_configured`, `pbm_busy`, the four reasons of a stalled operation, `storage_error`, `storage_not_initialized`, `agents_not_ready` |
 | `backup_start` | `storage_path_shared`, `pbm_busy`, `backup_refused`, `not_configured`, `backup_not_started`, `start_ambiguous` |
 | `backup_observe` | `backup_failed`, `backup_cancelled`, `backup_stalled`, `backup_missing`, `not_configured` |
 | `backup_manifest` | `manifest_unreadable`, `namespaces_missing`, `backup_missing`, `not_configured` |
@@ -513,7 +536,8 @@ The steps:
 
 - **`backup_delete_check`** reads `pbm status` and passes only a backup of a type that stands alone.
   A backup shown as stalled passes once that has held as long as the watch asks for, since a slow
-  agent may still write to it. It fails with `backup_missing`, `backup_type_changed`, `pbm_busy` or `not_configured`. A resume
+  agent may still write to it. It fails with `backup_missing`, `backup_type_changed`, `pbm_busy`,
+  a reason of a stalled operation or `not_configured`. A resume
   that sends the delete again checks again; a backup an earlier send may have removed passes.
 - **`backup_delete`** goes to one member of the cluster that owns the record, checked with the
   record under the cluster's lock in the transaction that stores the send. It fails only when
@@ -529,9 +553,10 @@ The steps:
 - **`backup_delete_verify`** reads `pbm status` until PBM no longer lists the backup and runs no
   delete, as one delete by hand removes several backups. After 10 min it fails with
   `delete_not_done`, or, when only the wait for a delete is over, with `delete_still_running`; a
-  resume checks the backup and sends the delete again only if PBM still lists it. PBM also reports a
-  delete whose agent died, for which a resume does not help: an abandon ends the operation, and the
-  next scan then shows the backup as missing. The step reads only
+  resume checks the backup and sends the delete again only if PBM still lists it. It does not
+  wait for its own delete once that stalled, and notes that as `stalled_delete`. It notes `delete_over`
+  once PBM names no operation. The list of a stalled `resync` proves nothing, so the step fails with
+  `pbm_resync_stalled` after the 10 min. The step reads only
   through members that are still the cluster's and fails with `backup_record_changed` when none is
   left, which does not say whether the backup is gone: after an abandon, the next scan shows
   whether PBM still lists it.
@@ -573,7 +598,7 @@ else is a finding with a code, a text and whether it blocks a restore:
 
 | | Codes |
 |-|-------|
-| Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_in_error`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `cluster_databases_cut`, `reading_incomplete` |
+| Blocking | `not_configured`, `pbm_busy`, `pbm_resync_stalled`, `pbm_delete_stalled`, `pbm_restore_stalled`, `pbm_operation_stalled`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_in_error`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `cluster_databases_cut`, `reading_incomplete` |
 | Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
@@ -730,6 +755,12 @@ rules, as pure functions) and `restore_monitoring.go`.
   when the start left PMM more than once. It counts as not started only when a reading that began ten minutes after the
   host's time was read shows no new command, record or lock; otherwise it is `start_unknown`. When no record shows up within two minutes, PMM
   deletes its command, then restarts every backup agent, then looks once more: only then has the restore surely not started.
+  A restore lock then leaves it `start_unknown`, unless it is that of an earlier restore that is over or what an agent left that
+  ended before PBM had a record (`diedUnrecorded`). The latter has the id of PMM's command, which PMM keeps while it waits for the
+  record. Its node is a member that PMM restarted, its heartbeat is over 30 seconds old and the same as before the restarts, and
+  no member runs an agent of another user. PBM writes the record before it drops anything, so nothing was changed. The lock holds
+  up backups until the next restore or until the backup settings are applied again, which `error_detail` says. A resume of a
+  `start_unknown` goes the same way.
 - **`restore_observe`** reads the record every 15 seconds. Ages compare with MongoDB's cluster time only. A primary that
   cannot be read says nothing of the restore. After 30 seconds without a heartbeat the restore is `silent`; after 300, in three
   readings in a row, the agent that held its lock is restarted, and only then is the restore `lost`. When that restart is not
@@ -811,7 +842,7 @@ and the new restore: resume it, or abandon it, first. `pbm.install`, `pbm.uninst
 | any step before the send | `not_ready_in_time` |
 | `restore_ready` | `restore_not_ready`, `databases_changed` |
 | `restore_guard_on`, `restore_guard_off` | those of `allow_writes` |
-| `restore_start` | `backup_doubtful`, `databases_changed`, `cluster_databases_cut`, `inventory_unreadable`, `inventory_timed_out`, `restore_waiting`, `pbm_busy`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
+| `restore_start` | `backup_doubtful`, `databases_changed`, `cluster_databases_cut`, `inventory_unreadable`, `inventory_timed_out`, `restore_waiting`, `pbm_busy`, `pbm_resync_stalled`, `pbm_delete_stalled`, `pbm_restore_stalled`, `not_primary`, `agent_not_ready`, `restore_refused` and the other reasons of a send that did not happen; `restore_not_started`, `start_ambiguous`, `start_unknown` |
 | `restore_observe` | `restore_failed`, `restore_lost`, `restore_record_gone`, `restore_waiting`, `pbm_busy` |
 | `restore_users` | `users_not_restored` |
 | `restore_verify` | `restore_check_failed` |

@@ -115,6 +115,7 @@ const (
 var restoreUnsentReasons = []string{
 	restoreReasonNotPrimary, restoreFindingNoPrimary, pbmReasonLoginFailed, pbmReasonClusterUnreadable, pbmReasonNoConnection, "no_mongosh",
 	"no_tmpfs", restoreReasonAgentNotReady, restoreReasonWaiting, pbmReasonPbmBusy, pbmReasonNotConfigured, backupReasonMissing,
+	pbmReasonResyncStalled, pbmReasonDeleteStalled, pbmReasonRestoreStalled,
 	restoreReasonRefused, restoreReasonNotRecorded, restoreReasonTooLate,
 }
 
@@ -751,6 +752,13 @@ func (r *restoreRun) startRead(ctx context.Context) (StepResultKind, error) {
 	if state.busy() {
 		return r.fail(pbmReasonPbmBusy)
 	}
+	stalled, err := r.stalledWork(state)
+	if err != nil {
+		return "", err
+	}
+	if stalled != "" {
+		return r.fail(stalled)
+	}
 	if r.memberIndex(state.Member) < 0 {
 		return r.fail(restoreReasonNotPrimary)
 	}
@@ -831,6 +839,13 @@ func (r *restoreRun) startClock(ctx context.Context) (StepResultKind, error) {
 	if state.busy() {
 		return r.fail(pbmReasonPbmBusy)
 	}
+	stalled, err := r.stalledWork(state)
+	if err != nil {
+		return "", err
+	}
+	if stalled != "" {
+		return r.fail(stalled)
+	}
 	settled, err := r.settledIDs()
 	if err != nil {
 		return "", err
@@ -901,6 +916,13 @@ func (r *restoreRun) noteForeign(member int, agent *agentProcess) {
 	}
 	r.p.warn(restoreWarningForeignAgents, fmt.Sprintf("pbm-agent also runs on %s as a user PMM does not manage, and PMM does not restart that one; if it "+
 		"belongs to this cluster, stop it, as it can take a restore", r.params.Members[member].Host))
+}
+
+// noteRestarted keeps whether a member restarted in this phase also runs an agent of another user.
+func (r *restoreRun) noteRestarted(member int, agent *agentProcess) {
+	r.noteForeign(member, agent)
+	foreign := agent == nil || agent.ForeignProcesses > 0
+	r.p.ForeignAgent = foreign || (r.p.Member > 0 && r.p.ForeignAgent)
 }
 
 // startSend sends the restore under one key, after it committed that it may have been sent, and not any more after a resume.
@@ -1098,11 +1120,32 @@ func (r *restoreRun) startConfirm(ctx context.Context) (StepResultKind, error) {
 		r.row.State, r.row.StartedAt = models.OmRestoreRunning, new(models.Now())
 		return StepResultOk, nil
 	}
+	r.noteOwn(state)
 	if since(r.p.PhaseSince) >= restoreConfirmFor {
 		r.p.Undeletable = false
 		r.enter(phaseWithdraw)
 	}
 	return StepResultTimedOut, nil
+}
+
+// noteOwn keeps the id of PMM's command, which can be gone later, and the last heartbeat of its lock.
+func (r *restoreRun) noteOwn(state *restoreState) {
+	for _, command := range state.Commands {
+		if command.Name == *r.row.PbmName {
+			r.p.OwnCommand = command.ID
+		}
+	}
+	r.p.LockBeat = nil
+	for _, lock := range state.Locks {
+		if r.owns(lock) {
+			r.p.LockBeat = lock.HeartbeatAt
+		}
+	}
+}
+
+// owns reports whether a lock is the one of PMM's command.
+func (r *restoreRun) owns(lock restoreLock) bool {
+	return lock.Type == pbmLockRestore && r.p.OwnCommand != "" && lock.ID == r.p.OwnCommand
 }
 
 // startWithdraw deletes PMM's own command, before the agents are restarted, as one that has read it already is not stopped by that.
@@ -1164,7 +1207,7 @@ func (r *restoreRun) startRestart(ctx context.Context) (StepResultKind, error) {
 		return "", err
 	}
 	if found != nil {
-		r.noteForeign(r.p.Member, found.AgentProcess)
+		r.noteRestarted(r.p.Member, found.AgentProcess)
 		r.next()
 		return StepResultTimedOut, nil
 	}
@@ -1212,12 +1255,27 @@ func (r *restoreRun) startSettle(ctx context.Context) (StepResultKind, error) {
 		return r.confirmAgain()
 	}
 	command := slices.ContainsFunc(state.Commands, func(command restoreCommand) bool { return command.Name == *r.row.PbmName })
-	locked := slices.ContainsFunc(state.Locks, func(lock restoreLock) bool { return lock.Type == pbmLockRestore })
+	earlier, err := ownDeadRestore(r.db.Querier, r.params.ClusterID, r.op.ID)
+	if err != nil {
+		return "", fmt.Errorf("%s %s: %w", r.op.Kind, r.op.ID, err)
+	}
+	locked := slices.ContainsFunc(state.Locks, func(lock restoreLock) bool {
+		return lock.Type == pbmLockRestore && !earlier.holds(state, lock) && !r.diedUnrecorded(state, lock)
+	})
 	if locked || (command && !r.p.Undeletable) {
 		return r.startUnknown()
 	}
-	r.row.State = models.OmRestoreNotStarted
+	r.row.State, r.p.Restarted = models.OmRestoreNotStarted, slices.ContainsFunc(state.Locks, r.owns)
+	r.ref.LockLeft = r.p.Restarted
 	return r.fail(restoreReasonNotStarted)
+}
+
+// diedUnrecorded reports whether a lock is what is left of PMM's restore, whose agent on a restarted member ended before PBM had
+// a record of it: PBM writes the record before it drops anything, and an agent that is gone cannot go on.
+func (r *restoreRun) diedUnrecorded(state *restoreState, lock restoreLock) bool {
+	unmoved := r.p.LockBeat != nil && lock.HeartbeatAt != nil && *r.p.LockBeat == *lock.HeartbeatAt
+	restarted := r.memberIndex(lock.Node) >= 0
+	return r.owns(lock) && restarted && unmoved && !r.p.ForeignAgent && !state.fresh(lock.HeartbeatAt, restoreSilentAfter)
 }
 
 // observeRestore watches the restore until PBM ended it or it is surely over.
@@ -1410,7 +1468,7 @@ func (r *restoreRun) fence(ctx context.Context) (StepResultKind, error) {
 	}
 	switch {
 	case found != nil:
-		r.noteForeign(r.p.Fence[r.p.Member], found.AgentProcess)
+		r.noteRestarted(r.p.Fence[r.p.Member], found.AgentProcess)
 		r.next()
 		return StepResultTimedOut, nil
 	case r.ref.SubmissionID == "" && r.ref.Reason == restoreReasonBusyElsewhere:
@@ -1430,6 +1488,7 @@ func (r *restoreRun) fence(ctx context.Context) (StepResultKind, error) {
 // over ends a restore that did not finish; PMM's users are brought back first when PBM had begun to drop data, as they can be gone.
 func (r *restoreRun) over(state models.OmRestoreState, reason string) (StepResultKind, error) {
 	r.row.State, r.row.FinishedAt, r.p.Silent, r.p.WaitsFor = state, new(models.Now()), false, ""
+	r.p.Restarted = r.p.Phase == phaseReread && !r.p.ForeignAgent
 	if !r.row.DataDropped {
 		return r.fail(reason)
 	}
@@ -1919,6 +1978,7 @@ var restoreNothingSentReasons = map[string]string{
 // restoreAbandonFirstReasons are solved by applying the backup settings or installing PBM, which PMM refuses while a restore is open.
 var restoreAbandonFirstReasons = []string{
 	pbmReasonNotConfigured, pbmReasonStorageNotInitialized, restoreFindingStorage, restoreReasonTooOld, restoreReasonVersionsDiffer,
+	pbmReasonResyncStalled, pbmReasonDeleteStalled, pbmReasonRestoreStalled, pbmReasonOtherStalled,
 }
 
 // restoreAgainAdvice says what to do after a restore that found any of the reasons and changed nothing.
@@ -1958,7 +2018,11 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 	case compareDatabasesCut:
 		return restoreDatabasesCutText + "; nothing was restored. Restore again once it has fewer, or abandon this restore"
 	case restoreReasonNotStarted:
-		return "PBM did not start the restore. Nothing was changed. Restore again, or abandon this restore"
+		text := "PBM did not start the restore. Nothing was changed. Restore again, or abandon this restore"
+		if ref.LockLeft {
+			text += "; if you abandon it, apply the cluster's backup settings again before the next backup, even if they are unchanged"
+		}
+		return text
 	case restoreReasonStartUnknown:
 		return "PMM cannot tell whether the restore will still start. Check pbm-agent on every member, then resume"
 	case backupReasonStartAmbiguous:
@@ -1993,6 +2057,9 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 	}
 	switch step {
 	case restoreStartStep:
+		if pbmStalledProblems[ref.Reason] != "" {
+			return "The restore was not started, and nothing was restored: " + pbmStalledText(ref.Reason, "abandon this restore, then ")
+		}
 		text := restoreNothingSentReasons[ref.Reason]
 		if text != "" {
 			return text + ", so the restore was not started; nothing was restored. " + restoreAgainAdvice(ref.Reason)
