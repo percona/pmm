@@ -1037,8 +1037,8 @@ After it started what is due, a pass of the clock deletes backups that no rule k
 
 - **What goes.** A rule keeps its newest good backups by number, or those that started at most a number of
   days before its newest good one, so the newest good one always stays. Good is `done`, for PBM too, with a
-  manifest and without `namespaces_missing`, `incompatible` or `cluster_partly_restored`. A failed,
-  cancelled or incomplete backup goes once the rule has a newer good one, any other finished one when a
+  manifest and without `namespaces_missing`, `incompatible`, `cluster_partly_restored` or `delete_sent`. A
+  failed, cancelled or incomplete backup, or one with `delete_sent`, goes once the rule has a newer good one, any other finished one when a
   good one of its age would. One that PMM saw first after the newer ones stays, as clocks may be wrong.
 - **What stays as it is.** A `stalled` backup, as PBM may still be taking it, and a finished one that PBM
   shows with an error, as its files may be back at the next read: neither is counted or deleted. A backup

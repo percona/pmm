@@ -74,9 +74,9 @@ To see the reason, point to the message. To open the backup schedule, click it.
 
 ## How PMM deletes old backups
 
-PMM deletes a backup when its rule no longer keeps it. A rule that keeps a number of backups counts only good ones. A rule that keeps backups for days counts back from its newest good backup, not from today. The newest good backup of a rule therefore always stays, even if later backups fail. Failed and incomplete backups of a rule go once the rule has a newer good one.
+PMM deletes a backup when its rule no longer keeps it. A rule that keeps a number of backups counts only good ones. A rule that keeps backups for days counts back from its newest good backup, not from today. The newest good backup of a rule therefore always stays, even if later backups fail. Failed and incomplete backups of a rule, and the ones of which a delete didn't finish, go once the rule has a newer good one.
 
-A backup is good when Percona Backup for MongoDB (PBM) reports it as finished without an error and PMM read what it contains. If files disappear from the storage, PMM doesn't notice it until PBM reads the storage again.
+A backup is good when Percona Backup for MongoDB (PBM) reports it as finished without an error and PMM read what it contains. If files disappear from the storage, PMM doesn't notice it until PBM reads the storage again. The backup then has a warning in the list of backups, and PMM doesn't restore it as long as PBM shows it with an error.
 
 !!! caution ""
     A delete removes the backup from the storage and can't be undone.

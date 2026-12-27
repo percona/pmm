@@ -52,7 +52,7 @@ const (
 var errCleanupOver = errors.New("the backup is not to be deleted any more")
 
 // notGoodWarnings are what a finished backup has that cannot stand in for a good one of its rule.
-var notGoodWarnings = []string{backupWarningNamespacesMissing, backupWarningIncompatible, backupWarningPartlyRestored}
+var notGoodWarnings = []string{backupWarningNamespacesMissing, backupWarningIncompatible, backupWarningPartlyRestored, backupWarningDeleteSent}
 
 // backupWorth is what a backup is worth to the rule whose retention keeps it.
 type backupWorth int
@@ -87,7 +87,7 @@ func (b ruleBackup) worth() backupWorth {
 		switch {
 		case !b.seen:
 			return backupUnsettled
-		case b.has(backupWarningNamespacesMissing):
+		case b.has(backupWarningNamespacesMissing, backupWarningDeleteSent):
 			return backupWorthless
 		case b.has(backupWarningIncompatible):
 			return backupUncertain
@@ -112,7 +112,7 @@ func (b ruleBackup) worth() backupWorth {
 // mayBeGood reports whether a backup is good or may turn out to be.
 func (b ruleBackup) mayBeGood() bool {
 	return (b.Status == models.OmBackupDone || b.Status == models.OmBackupMissing) &&
-		!b.has(backupWarningNamespacesMissing, backupWarningPartlyRestored)
+		!b.has(backupWarningNamespacesMissing, backupWarningPartlyRestored, backupWarningDeleteSent)
 }
 
 // expiredBackup is a backup its rule does not keep, and the names of the newer good ones that is because of.

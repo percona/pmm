@@ -90,6 +90,11 @@ func TestNotKept(t *testing.T) {
 			rule:    last(1),
 			backups: []ruleBackup{done("a", day), ended("b", 2*day, models.OmBackupFailed, backupWarningStalled)},
 		},
+		"nor do ones that a delete may have left half": {
+			rule:    last(1),
+			backups: []ruleBackup{done("a", day, "delete_sent"), done("b", 2*day), but(done("c", 3*day, "delete_sent"), pbmError)},
+			expired: []string{"c for [b]"},
+		},
 		"one that no longer fits the cluster does not stand in for one that does": {
 			rule: last(1),
 			backups: []ruleBackup{
@@ -352,6 +357,11 @@ func TestBackupClockDeletesNothing(t *testing.T) {
 		"PBM was configured after the read": func(t *testing.T, c *clockTest, _ *models.OmBackup) {
 			t.Helper()
 			c.readAt(time.Now().Add(-time.Minute))
+		},
+		"a delete of the newer one did not finish": func(t *testing.T, c *clockTest, _ *models.OmBackup) {
+			t.Helper()
+			_, err := c.svc.db.Exec("UPDATE om_backups SET warnings = '[\"delete_sent\"]' WHERE started_at = (SELECT max(started_at) FROM om_backups)")
+			require.NoError(t, err)
 		},
 		"the list lacks the newer one": func(t *testing.T, c *clockTest, _ *models.OmBackup) {
 			t.Helper()
@@ -954,6 +964,17 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 		c.keepLast(t, 2)
 		c.pass(t, time.Now())
 		assert.Equal(t, expired[:2], c.unconfirmed(t))
+	})
+
+	t.Run("one that a delete may have left half does not stand in for a good one", func(t *testing.T) {
+		c := newCleanupTest(t)
+		c.keepLast(t, 2)
+		oldest := c.taken(t, 4*day, nil)
+		c.taken(t, 3*day, nil)
+		half := c.taken(t, 2*day, func(backup *models.OmBackup) { backup.Warnings = encodeJSON([]string{backupWarningDeleteSent}) })
+		c.judgeAgain(t)
+		c.pass(t, time.Now())
+		assert.Equal(t, []string{oldest.Name, half.Name}, c.unconfirmed(t), "the good one between them stays after the next good one")
 	})
 
 	t.Run("one that cannot be judged is not asked about until it can", func(t *testing.T) {
