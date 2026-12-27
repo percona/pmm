@@ -3,13 +3,27 @@
 name: "QA Build prebaked database images"
 
 on:
-  # The schedule and the push trigger move here when pmm-qa stops publishing (PMM-16230).
+  schedule:
+    - cron: '0 0 * * 0' # Sundays 00:00 UTC: everything, for base-image OS updates
+    - cron: '0 0 * * 1-6' # other days 00:00 UTC: engines whose upstream version moved (DAILY below)
   workflow_dispatch:
     inputs:
       engines:
         description: "Comma-separated engines to rebuild, e.g. pdpgsql,pgsql; empty rebuilds every engine"
         required: false
         default: ""
+  push:
+    branches: [main]
+    paths:
+      - testing/qa-integration/pmm_qa/pmm-framework/images/**
+      - testing/qa-integration/pmm_qa/pmm-framework/lib/images.sh
+      - testing/qa-integration/pmm_qa/pmm-framework/build_images
+      # The build context of images/psmdb/Dockerfile.
+      - testing/qa-integration/pmm_psmdb-pbm_setup/keyfile
+      - testing/qa-integration/pmm_psmdb-pbm_setup/conf/sysconfig/**
+      - testing/qa-integration/pmm_psmdb-pbm_setup/conf/krb/**
+      - testing/qa-integration/pmm_psmdb-pbm_setup/conf/mongos/mongos.service
+      - .github/workflows/qa-build-prebaked-images.yml
   pull_request:
     paths:
       - testing/qa-integration/pmm_qa/pmm-framework/images/**
