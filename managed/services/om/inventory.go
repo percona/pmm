@@ -1091,8 +1091,8 @@ func (s *Service) ListBootstrapRuns(ctx context.Context, req *omv1.ListBootstrap
 	return &omv1.ListBootstrapRunsResponse{Runs: proto}, nil
 }
 
-// bootstrapRunRegistered reports whether PMM has registered every host of the run. A missing config row means
-// the run was never registered, as MarkOmBootstrapRunRegistered is what creates it.
+// bootstrapRunRegistered reports whether PMM has no host of the run left to register, which a run without a
+// config row still has.
 func (s *Service) bootstrapRunRegistered(runID string) bool {
 	if s.db == nil {
 		return false
@@ -1140,9 +1140,8 @@ func (s *Service) confirmMonitoringLookup(ctx context.Context, statuses ...strin
 // has noticed the registered service. It is appended to finalize_steps so it renders wherever steps do.
 const confirmMonitoringStepName = "confirm_monitoring"
 
-// A registered run was confirmed once, before PMM marked it registered (see completeSucceededRun), so it stays
-// confirmed. Checking the live inventory instead would make it pending again as soon as the service is removed
-// by an uninstall, and the run would keep its node busy ("Installing") for good.
+// A registered run stays confirmed: read from the live inventory, it would turn pending once an uninstall removes the
+// service, and keep its node busy ("Installing") for good.
 func confirmMonitoringStep(runStatus, executorHost string, registered bool, hostsByExecutor map[string]extensionsHost) *omv1.BootstrapStep {
 	stepStatus := bootstrapStepPending
 	if runStatus == bootstrapRunSucceeded {

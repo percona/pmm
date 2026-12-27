@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 )
 
@@ -151,15 +152,51 @@ func AppendClusterState(tx *reform.TX, clusterID string, schemaVersion int32, do
 	return state, nil
 }
 
-// LinkInstalledMemberByHost connects a live, not-yet-linked installed member to the PMM node, service
-// and exporter registered for its host; a run that recorded no such member links nothing.
-func LinkInstalledMemberByHost(q *reform.Querier, host, nodeID, serviceID, exporterAgentID string) error {
+// FindOmClusterIDByInstallRun returns the cluster whose install marker names the om_bootstrap run, a removed
+// cluster included, or ErrNotFound for a run no finished install operation recorded.
+func FindOmClusterIDByInstallRun(q *reform.Querier, runID string) (string, error) {
+	var clusterID string
+	err := q.QueryRow(
+		"SELECT cluster_id FROM om_owned_items WHERE kind = 'marker' AND natural_key = 'install' AND spec->>'run_id' = $1",
+		runID).Scan(&clusterID)
+	if err != nil {
+		if errors.Is(err, reform.ErrNoRows) {
+			return "", ErrNotFound
+		}
+		return "", fmt.Errorf("failed to find the cluster of install run %s: %w", runID, err)
+	}
+	return clusterID, nil
+}
+
+// LockOmClusterStatus locks a cluster's row until the transaction ends and returns its status.
+func LockOmClusterStatus(tx *reform.TX, clusterID string) (OmClusterStatus, error) {
+	var status string
+	err := tx.QueryRow("SELECT status FROM om_clusters WHERE id = $1 FOR UPDATE", clusterID).Scan(&status)
+	if err != nil {
+		if errors.Is(err, reform.ErrNoRows) {
+			return "", ErrNotFound
+		}
+		return "", fmt.Errorf("failed to lock cluster %s: %w", clusterID, err)
+	}
+	return OmClusterStatus(status), nil
+}
+
+// ErrOmServiceLinked is returned when another live member already holds the service.
+var ErrOmServiceLinked = errors.New("another live cluster member holds the service")
+
+// LinkInstalledMember connects a cluster's live, not-yet-linked member on a host to the PMM node, service
+// and exporter registered for it, or returns ErrOmServiceLinked.
+func LinkInstalledMember(q *reform.Querier, clusterID, host, nodeID, serviceID, exporterAgentID string) error {
 	_, err := q.Exec(
 		"UPDATE om_cluster_members SET node_id = $1, service_id = NULLIF($2, ''), exporter_agent_id = NULLIF($3, '') "+
-			"WHERE host = $4 AND removed_at IS NULL AND node_id IS NULL",
-		nodeID, serviceID, exporterAgentID, host)
+			"WHERE cluster_id = $4 AND host = $5 AND removed_at IS NULL AND node_id IS NULL",
+		nodeID, serviceID, exporterAgentID, clusterID, host)
+	pqErr, ok := errors.AsType[*pq.Error](err)
+	if ok && pqErr.Code == "23505" && pqErr.Constraint == "om_members_live_service" {
+		return ErrOmServiceLinked
+	}
 	if err != nil {
-		return fmt.Errorf("failed to link the installed member on host %s: %w", host, err)
+		return fmt.Errorf("failed to link the member of cluster %s on host %s: %w", clusterID, host, err)
 	}
 	return nil
 }
