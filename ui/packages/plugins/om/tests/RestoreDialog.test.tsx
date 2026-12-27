@@ -33,6 +33,7 @@ import {
   CLUSTER,
   aBackup,
   aStep,
+  aSummary,
   anOperation,
   newClient,
   resetServer,
@@ -476,6 +477,77 @@ describe('the confirmation', () => {
       expect(server.writes).toEqual([`POST /operations/${RESTORE}:confirm`])
     );
     expect(server.bodies).toEqual([{ version: 4, confirm_phrase: PHRASE }]);
+  });
+
+  it.each([false, true])(
+    'asks whether the scheduled backups go on after it: %s',
+    async (resume) => {
+      server.summaries = [
+        aSummary({ schedule: { state: 'BACKUP_SCHEDULE_STATE_ACTIVE' } }),
+      ];
+      const { phrase } = await openConfirmation();
+      const tick = await screen.findByLabelText(
+        'Resume them when the restore succeeds'
+      );
+      expect(tick).not.toBeChecked();
+      if (resume) {
+        fireEvent.click(tick);
+      }
+      type(phrase, PHRASE);
+      fireEvent.click(restoreButton());
+      await waitFor(() =>
+        expect(server.bodies).toEqual([
+          {
+            version: 4,
+            confirm_phrase: PHRASE,
+            resume_backup_schedules: resume,
+          },
+        ])
+      );
+    }
+  );
+
+  it('says that backups go on hold when the schedule is not known', async () => {
+    server.summaries = [aSummary({ schedule: null })];
+    const { phrase } = await openConfirmation();
+    expect(await screen.findByTestId('om-restore-schedules')).toHaveTextContent(
+      'PMM could not read whether a backup policy applies to this cluster. If one does: PMM puts the scheduled backups of this cluster on hold'
+    );
+    type(phrase, PHRASE);
+    fireEvent.click(restoreButton());
+    await waitFor(() =>
+      expect(server.bodies).toEqual([
+        { version: 4, confirm_phrase: PHRASE, resume_backup_schedules: false },
+      ])
+    );
+  });
+
+  it('offers to resume the scheduled backups that it put on hold', async () => {
+    server.operations = [
+      anOperation({ id: RESTORE, kind: 'restore.run', status: 'succeeded' }),
+    ];
+    server.answers[`/restores/${RESTORE}`] = aRestore();
+    server.summaries = [
+      aSummary({
+        schedule: {
+          state: 'BACKUP_SCHEDULE_STATE_HELD',
+          held_since: '2026-12-24T03:00:00Z',
+          held_by_operation_id: RESTORE,
+        },
+      }),
+    ];
+    dialog({ operationId: RESTORE });
+    expect(await screen.findByTestId('om-schedule-hold')).toHaveTextContent(
+      'A restore put the scheduled backups of this cluster on hold'
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Resume scheduled backups' })
+    );
+    await waitFor(() =>
+      expect(server.writes).toEqual([
+        `POST /clusters/${CLUSTER}/backupSchedule:resume`,
+      ])
+    );
   });
 
   it.each([

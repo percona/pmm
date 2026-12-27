@@ -27,6 +27,7 @@ import {
   openWorkText,
   restoreRefusal,
   storageText,
+  takenByText,
   wayOutOf,
 } from '../src/backups';
 import type { OmOperationStep, OmPbmSummary, OmSetting } from '../src/types';
@@ -343,6 +344,8 @@ describe('wayOutOf', () => {
     ['backup.run', 'constructor', 'resume'],
     ['backup.delete', 'backup_record_changed', 'abandon'],
     ['backup.delete', 'backup_type_changed', 'abandon'],
+    ['backup.delete', 'newer_backup_gone', 'abandon'],
+    ['backup.delete', 'backup_kept', 'abandon'],
     ['backup.delete', 'delete_not_done', 'resume'],
   ])('of a failed %s with %s is %s', (kind, reason, wayOut) => {
     expect(wayOutOf(failed(reason, kind))).toBe(wayOut);
@@ -614,5 +617,58 @@ describe('storageText', () => {
     [undefined, ''],
   ])('names %j', (value, text) => {
     expect(storageText([setting('backup.storage', value)])).toBe(text);
+  });
+});
+
+describe('the rule that keeps a backup', () => {
+  it.each([
+    [{}, 'PMM'],
+    [{ rule_id: 'r', rule_name: 'daily' }, 'PMM (rule daily)'],
+    [
+      {
+        origin: 'BACKUP_ORIGIN_SCHEDULED' as const,
+        rule_id: 'r',
+        rule_name: 'daily',
+      },
+      'PMM, on schedule (rule daily)',
+    ],
+    [{ rule_id: 'r', rule_name: '' }, 'PMM (rule removed)'],
+    [{ origin: 'BACKUP_ORIGIN_FOUND' as const }, 'Found in storage'],
+  ])('names who took %o', (overrides, text) => {
+    expect(takenByText(aBackup(overrides))).toBe(text);
+  });
+
+  it('leaves one that PMM cannot judge to a person', () => {
+    expect(backupWarnings(aBackup({ cleanup_unjudged: true }))).toEqual([
+      {
+        code: 'cleanup_unjudged',
+        severity: 'info',
+        text: 'PMM cannot tell whether this backup is good, so it does not delete it for its rule. If you do not need it, delete it yourself',
+      },
+    ]);
+  });
+
+  it('warns about one that waits to be deleted, or could not be', () => {
+    expect(backupWarnings(aBackup())).toEqual([]);
+    expect(
+      backupWarnings(
+        aBackup({
+          cleanup_unconfirmed: true,
+          cleanup_tries: 3,
+          cleanup_error: 'storage unreachable',
+        })
+      )
+    ).toEqual([
+      {
+        code: 'cleanup_unconfirmed',
+        severity: 'info',
+        text: 'Its rule does not keep this backup, or will not after the next good one. PMM deletes it only after an admin allows that in the backup schedule',
+      },
+      {
+        code: 'cleanup_failed',
+        severity: 'warning',
+        text: 'Its rule does not keep this backup any more, but PMM could not delete it: storage unreachable',
+      },
+    ]);
   });
 });

@@ -57,7 +57,16 @@ const aDelete = (overrides: Parameters<typeof anOperation>[0] = {}) =>
 
 describe('DeleteBackupDialog', () => {
   it('names the backup, its size and that it cannot be undone', () => {
-    open({ backup: aBackup() });
+    open({
+      backup: aBackup({
+        origin: 'BACKUP_ORIGIN_SCHEDULED',
+        rule_id: 'rule-1',
+        rule_name: 'daily',
+      }),
+    });
+    expect(
+      screen.getByText('Taken by: PMM, on schedule (rule daily)')
+    ).toBeVisible();
     expect(screen.getByRole('dialog')).toHaveTextContent(
       /Delete backup 2026-12-24T08:00:00Z\? PBM removes it from the storage\. It cannot be undone\./
     );

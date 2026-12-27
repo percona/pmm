@@ -36,6 +36,7 @@ import {
 import { useAuth } from '@pmm-extensions/api';
 import { AbandonRestore } from './AbandonRestore';
 import { AllowWritesDialog } from './AllowWritesDialog';
+import { BackupScheduleHold } from './BackupScheduleHold';
 import { ConfirmPhraseField } from './ConfirmPhraseField';
 import { OmError } from './OmError';
 import { PbmFailureCause } from './PbmNotices';
@@ -64,6 +65,7 @@ import {
   useOmOperation,
   useOmOperations,
 } from '../operationHooks';
+import { NO_POLICY } from '../backupSchedule';
 import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
 import {
   useBackupRisks,
@@ -334,6 +336,8 @@ interface Consent {
   version: number;
   phrase: string;
   accepted: boolean;
+  /** Whether the scheduled backups go on after a good restore. */
+  resumeSchedules: boolean;
 }
 
 /** Everything a restore changes, for the admin who releases it. */
@@ -345,6 +349,8 @@ const RestoreConfirmation = ({
   deadline,
   consent,
   needsTick,
+  hasSchedule,
+  scheduleRead,
   onConsent,
 }: {
   clusterName: string | null;
@@ -355,6 +361,10 @@ const RestoreConfirmation = ({
   deadline: string;
   consent: Consent;
   needsTick: boolean;
+  /** Whether a backup policy applies to the cluster, or may. */
+  hasSchedule: boolean;
+  /** Whether PMM read how the schedule stands. */
+  scheduleRead: boolean;
   onConsent: (consent: Consent) => void;
 }) => {
   const notices = restore.notices ?? [];
@@ -411,6 +421,30 @@ const RestoreConfirmation = ({
           can be lost or stay in the cluster. Users with the root role can still
           write.
         </Typography>
+      )}
+      {hasSchedule && (
+        <Stack data-testid="om-restore-schedules">
+          <Typography variant="body2">
+            {!scheduleRead &&
+              'PMM could not read whether a backup policy applies to this cluster. If one does: '}
+            PMM puts the scheduled backups of this cluster on hold and deletes
+            no old backups until an admin resumes them.
+          </Typography>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={consent.resumeSchedules}
+                onChange={(event) =>
+                  onConsent({
+                    ...consent,
+                    resumeSchedules: event.target.checked,
+                  })
+                }
+              />
+            }
+            label="Resume them when the restore succeeds"
+          />
+        </Stack>
       )}
       {restore.confirm_phrase && (
         <ConfirmPhraseField
@@ -542,6 +576,9 @@ const RestoreOperationDialog = ({
   const cancelled = status === 'cancelled';
   const failed = status === 'failed';
   const point = restore ? restorePoint(from, name) : '';
+  const schedule = pbmByClusterId(summaries.data).get(clusterId)?.schedule;
+  // One that could not be read may well be on.
+  const hasSchedule = !summaries.isPending && schedule?.state !== NO_POLICY;
   const partlyRestored = partlyRestoredOf(
     pbmByClusterId(summaries.data).get(clusterId)
   );
@@ -568,7 +605,7 @@ const RestoreOperationDialog = ({
   const consent =
     given?.version === version
       ? given
-      : { version, phrase: '', accepted: false };
+      : { version, phrase: '', accepted: false, resumeSchedules: false };
   const needsTick =
     !report.data ||
     !clientsRead(report.data) ||
@@ -662,7 +699,14 @@ const RestoreOperationDialog = ({
                   color="error"
                   aria-describedby={note ? 'om-restore-note' : undefined}
                   disabled={busy || !confirmable.confirm_phrase || held !== ''}
-                  onClick={() => followed.onConfirm(consent.phrase)}
+                  onClick={() =>
+                    followed.onConfirm({
+                      confirmPhrase: consent.phrase,
+                      ...(hasSchedule && {
+                        resumeBackupSchedules: consent.resumeSchedules,
+                      }),
+                    })
+                  }
                 >
                   Restore
                 </Button>
@@ -716,6 +760,8 @@ const RestoreOperationDialog = ({
           deadline={exactTime(operation?.deadline_at)}
           consent={consent}
           needsTick={needsTick && !report.isPending}
+          hasSchedule={hasSchedule}
+          scheduleRead={!!schedule}
           onConsent={setGiven}
         />
       )}
@@ -791,6 +837,16 @@ const RestoreOperationDialog = ({
         />
       )}
       {!abandoning && refusal}
+      {hasSchedule &&
+        !awaiting &&
+        schedule?.held_by_operation_id === operationId &&
+        !(operation && isOperationProgressing(operation)) && (
+          <BackupScheduleHold
+            clusterId={clusterId}
+            since={schedule.held_since}
+            canMutate={canMutate && status !== 'failed'}
+          />
+        )}
       {!canMutate && operation && (
         <Typography variant="body2" color="text.secondary">
           {ADMIN_ONLY_TEXT}

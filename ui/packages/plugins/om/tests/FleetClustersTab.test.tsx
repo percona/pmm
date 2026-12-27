@@ -291,6 +291,48 @@ describe('FleetClustersTab', () => {
     expect(within(rowFor('bravo')).queryByTestId('om-pbm-state')).toBeNull();
   });
 
+  it.each([
+    [{ state: 'BACKUP_SCHEDULE_STATE_PAUSED' }, 'Backups paused'],
+    [{ state: 'BACKUP_SCHEDULE_STATE_NO_RULE_ON' }, 'No scheduled backups'],
+    [
+      { state: 'BACKUP_SCHEDULE_STATE_ACTIVE', unreadable_rules: 1 },
+      'Rule not read',
+    ],
+    [null, 'Schedule not read'],
+  ])('shows what is wrong with the schedule %o', (schedule, label) => {
+    useOmTopology.mockReturnValue({
+      data: topology([
+        {
+          env_name: 'production',
+          clusters: [
+            cluster({
+              name: 'alpha',
+              managed: true,
+              om_cluster_id: 'c-alpha',
+              services: [service({ service_name: 'alpha-1' })],
+            }),
+          ],
+        },
+      ]),
+      isPending: false,
+      isError: false,
+    });
+    pbmSummaries.current = [
+      {
+        cluster_id: 'c-alpha',
+        state: 'read',
+        reason: '',
+        storage_type: 's3',
+        backup_count: 1,
+        stale: false,
+        schedule,
+      },
+    ];
+    renderPage();
+
+    expect(screen.getByTestId('om-schedule-chips')).toHaveTextContent(label);
+  });
+
   it('offers a managed cluster its backup action, and warns where the password cannot be encrypted at rest', () => {
     useOmTopology.mockReturnValue({
       data: topology([

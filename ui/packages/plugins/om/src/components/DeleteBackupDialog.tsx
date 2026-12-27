@@ -34,7 +34,7 @@ import {
 } from './BackupOperation';
 import { OmError } from './OmError';
 import { useClusterBackups, useDeleteBackup } from '../backupHooks';
-import { isFoundBackup } from '../backups';
+import { isFoundBackup, takenByText } from '../backups';
 import { formatBytes } from '../format';
 import type { OmBackup } from '../types';
 
@@ -54,7 +54,8 @@ const DeleteBackupConfirm = ({ backup }: { backup: OmBackup }) => {
           Size: {formatBytes(backup.size_bytes) || 'not known'}
         </Typography>
         <Typography variant="body2">
-          Taken by: {found ? 'not PMM, found in the storage' : 'PMM'}
+          Taken by:{' '}
+          {found ? 'not PMM, found in the storage' : takenByText(backup)}
         </Typography>
       </Stack>
       {found && (
