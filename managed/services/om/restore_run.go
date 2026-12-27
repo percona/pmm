@@ -560,7 +560,11 @@ type restoreProgress struct {
 	Inherited bool `json:"inherited,omitempty"`
 	// KeepBlock says that only a person lifts the write block, as this restore or one before it ended with the block kept.
 	KeepBlock bool `json:"keep_block,omitempty"`
-	// LateSwitchUntil is until when a switch of the write block that got no answer can still turn it on.
+	// SwitchSent says that this restore may have sent a switch of the write block that has no answer.
+	SwitchSent bool `json:"switch_sent,omitempty"`
+	// PendingSwitchUntil is until when the last switch of the restore before this one can arrive, which had no answer.
+	PendingSwitchUntil *time.Time `json:"pending_switch_until,omitempty"`
+	// LateSwitchUntil is until when an earlier switch of the write block that got no answer can still turn it on.
 	LateSwitchUntil *time.Time `json:"late_switch_until,omitempty"`
 	// BlockHeld says that PMM's write block is on since before the restore was sent, as far as PMM knows.
 	BlockHeld bool              `json:"block_held,omitempty"`

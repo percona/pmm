@@ -803,7 +803,8 @@ restore, written before the block goes on. Without a row PMM never lifts a block
   `db.adminCommand({ setUserWriteBlockMode: 1, global: false })`. Of a block that PMM meant to switch on and never saw on
   (`on_since` unset), only a scan or a lift from 20 minutes after the last step of its restore ended removes the
   row, as the switch can reach the host late. When a restore switches the block on again after a switch without an answer, the
-  row stays after a lift too, with `on_since` unset, until the earlier switch cannot arrive any more. A mode that was not read
+  row stays after a lift too, with `on_since` unset, until the earlier switch cannot arrive any more. Later restores keep that
+  time, and only a switch of their own without an answer sets a later one. A mode that was not read
   removes nothing, and raises `writes_blocked` for a block PMM saw on.
 - **`restore_incomplete`** marks a cluster that a restore left half done, or may have: when a restore that may still run or start was
   abandoned before PMM saw it drop data, `PbmSummary.partly_restored_uncertain` is true, until a later one drops data. `backup.run` is refused meanwhile, and a

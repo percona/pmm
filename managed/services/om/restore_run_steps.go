@@ -567,7 +567,7 @@ func (r *restoreRun) guardOn(ctx context.Context) (StepResultKind, error) {
 		if err != nil {
 			return "", err
 		}
-		r.p.BlockHeld = blocksNow(found.Mode)
+		r.p.SwitchSent, r.p.BlockHeld = false, blocksNow(found.Mode)
 		r.p.warnOfPartialBlock(*found)
 		r.enter(phaseAgents)
 		return StepResultTimedOut, nil
@@ -619,17 +619,21 @@ func (r *restoreRun) planWriteBlock(ctx context.Context, found writeBlockResult)
 			r.p.BlockHeld = true
 			r.p.warnOfPartialBlock(found)
 		}
+		now := models.Now()
+		// The switch before this one got no answer, and can reach the host after it unless it did already.
+		switch {
+		case on && r.p.SwitchSent:
+			r.p.LateSwitchUntil = new(now.Add(writeBlockSettleFor))
+		case on && r.p.PendingSwitchUntil != nil:
+			r.p.LateSwitchUntil = r.p.PendingSwitchUntil
+		}
+		r.p.SwitchSent, r.p.PendingSwitchUntil = on, nil
+		err = r.save(tx)
+		if err != nil {
+			return err
+		}
 		if block == nil {
 			return tx.Insert(&models.OmWriteBlock{ClusterID: r.params.ClusterID, OperationID: r.op.ID})
-		}
-		now := models.Now()
-		if on && block.OnSince == nil {
-			// The switch before this one got no answer, and can reach the host after it.
-			r.p.LateSwitchUntil = new(now.Add(writeBlockSettleFor))
-			err = r.save(tx)
-			if err != nil {
-				return err
-			}
 		}
 		block.OperationID = r.op.ID
 		switch {
@@ -1856,7 +1860,7 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 		if !ref.Dropped {
 			return cause + "PBM had not begun to drop data. Restore again, or abandon this restore"
 		}
-		return cause + "The restore failed and the cluster is only partly restored. Restore this or another backup to repair it"
+		return cause + "The cluster is only partly restored. Restore this or another backup to repair it"
 	case restoreReasonLost:
 		text := "The restore stopped without an end"
 		if ref.Dropped {

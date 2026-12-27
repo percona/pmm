@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -288,9 +289,21 @@ func refuseLateSwitch(tx *reform.TX, block *models.OmWriteBlock) error {
 
 // writeBlockSettled returns the time after which the switch of a write block cannot reach the host, nil while that is not known.
 func writeBlockSettled(tx *reform.TX, block *models.OmWriteBlock) (*time.Time, error) {
+	restore, err := findRestore(tx.Querier, block.OperationID)
+	if err != nil {
+		return nil, err
+	}
+	progress, err := restoreProgressOf(restore)
+	if err != nil {
+		return nil, err
+	}
+	known := cmp.Or(progress.PendingSwitchUntil, progress.LateSwitchUntil)
+	if known != nil && !progress.SwitchSent {
+		return known, nil
+	}
 	// A failed restore has no end of its own while it can be resumed, but its steps have.
 	var ended *time.Time
-	err := tx.QueryRow("SELECT CASE WHEN EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = o.id "+
+	err = tx.QueryRow("SELECT CASE WHEN EXISTS (SELECT 1 FROM om_operation_steps WHERE operation_id = o.id "+
 		"AND status IN ('dispatching', 'running', 'unknown')) THEN o.finished_at "+
 		"ELSE COALESCE((SELECT MAX(finished_at) FROM om_operation_steps WHERE operation_id = o.id), o.finished_at) END "+
 		"FROM om_operations o WHERE o.id = $1", block.OperationID).Scan(&ended)

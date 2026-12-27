@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/lib/pq"
 	"google.golang.org/grpc/codes"
@@ -178,6 +179,15 @@ func takeOverWriteBlock(tx *reform.TX, clusterID, operationID string, replaced [
 	}
 	progress.KeepBlock = before.KeepBlock || (slices.Contains(replaced, earlier.OperationID) && !earlier.Untouched())
 	progress.LateSwitchUntil = before.LateSwitchUntil
+	if block.OnSince == nil && (before.SwitchSent || before.PendingSwitchUntil != nil) {
+		progress.PendingSwitchUntil, err = writeBlockSettled(tx, block)
+		if err != nil {
+			return err
+		}
+		if progress.PendingSwitchUntil == nil {
+			progress.PendingSwitchUntil = new(time.Now().UTC().Add(writeBlockSettleFor))
+		}
+	}
 	restore.Progress = encodeJSON(progress)
 	err = tx.Update(restore)
 	if err != nil {

@@ -1338,7 +1338,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 		}}
 		failed := r.drive(t, models.OmOperationFailed)
 		assert.Equal(t, "restore_failed", failed.GetFailureReason())
-		assert.Equal(t, "The restore stopped on an error in one namespace, which the restore's report names. The restore failed and the cluster is "+
+		assert.Equal(t, "The restore stopped on an error in one namespace, which the restore's report names. The cluster is "+
 			"only partly restored. Restore this or another backup to repair it", failed.GetErrorDetail())
 		assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
 		assert.Equal(t, 2, r.sim.count(pbmHostStepUsersUpsert))
@@ -2819,6 +2819,71 @@ func TestRestoreAgain(t *testing.T) {
 		read(writeBlockModeOff, time.Now().Add(21*time.Minute))
 		assert.False(t, r.blocked(t))
 		assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+	})
+
+	t.Run("restores that switch the block on well do not wait any longer for the switch of an earlier one", func(t *testing.T) {
+		r := newRestoreRun(t)
+		noAnswer := func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Params.Action == writeBlockOn {
+				return simEnds(hostStepObserveFailed, writeBlockReasonFailed, nil)
+			}
+			return nil
+		}
+		r.sim.answer[pbmHostStepWriteBlock] = noAnswer
+		r.drive(t, models.OmOperationFailed)
+		ended := time.Now().UTC().Add(-10 * time.Minute).Truncate(time.Microsecond)
+		_, err := r.db.Exec("UPDATE om_operation_steps SET finished_at = $1 WHERE operation_id = $2", ended, r.op.ID)
+		require.NoError(t, err)
+		clear(r.sim.answer)
+		until := ended.Add(20 * time.Minute)
+		for range 2 {
+			r.another(t)
+			r.drive(t, models.OmOperationSucceeded)
+			assert.True(t, r.blocked(t))
+			assert.Equal(t, until, r.progress(t).LateSwitchUntil.UTC())
+		}
+		settles := func(at time.Time) bool {
+			err := r.db.InTransaction(func(tx *reform.TX) error {
+				block, err := findWriteBlock(tx.Querier, r.clusterID)
+				require.NoError(t, err)
+				return settleIntendedBlock(tx, block, at, false)
+			})
+			require.NoError(t, err)
+			return !r.blocked(t)
+		}
+		assert.False(t, settles(until.Add(-time.Second)))
+		require.NoError(t, r.db.InTransaction(func(tx *reform.TX) error {
+			block, err := findWriteBlock(tx.Querier, r.clusterID)
+			require.NoError(t, err)
+			settled, err := writeBlockSettled(tx, block)
+			require.NoError(t, err)
+			assert.Equal(t, until, settled.UTC())
+			return nil
+		}))
+
+		r.sim.answer[pbmHostStepWriteBlock] = noAnswer
+		r.another(t)
+		r.drive(t, models.OmOperationFailed)
+		clear(r.sim.answer)
+		assert.False(t, settles(until.Add(time.Second)), "its own switch got no answer")
+		r.another(t)
+		assert.False(t, settles(until.Add(time.Second)))
+		r.drive(t, models.OmOperationSucceeded)
+		again := r.progress(t).LateSwitchUntil
+		assert.WithinDuration(t, time.Now().Add(20*time.Minute), *again, time.Minute)
+		assert.False(t, settles(again.Add(-time.Second)))
+		assert.True(t, settles(again.Add(time.Second)))
+	})
+
+	t.Run("a switch that is sent again waits for the first one", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.driveTo(t, restoreGuardOnStep, phaseSwitch)
+		assert.Nil(t, r.progress(t).LateSwitchUntil)
+		_, err := r.db.Exec("UPDATE om_restores SET progress = progress || '{\"attempt\": \"another\"}'")
+		require.NoError(t, err)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.WithinDuration(t, time.Now().Add(20*time.Minute), *r.progress(t).LateSwitchUntil, time.Minute)
+		assert.True(t, r.blocked(t))
 	})
 
 	for name, late := range map[string]bool{"goes": false, "stays for a late switch": true} {
