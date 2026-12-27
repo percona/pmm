@@ -412,6 +412,9 @@ type restoreReading struct {
 	Inventory *clusterInventory `json:"inventory,omitempty"`
 	// CanBlockWrites is nil when PMM could not read it.
 	CanBlockWrites *bool `json:"can_block_writes,omitempty"`
+	// PartialBlock says that the cluster does not enforce authentication, and AuthUnread that PMM could not find out whether it does.
+	PartialBlock bool `json:"partial_block,omitempty"`
+	AuthUnread   bool `json:"auth_unread,omitempty"`
 }
 
 // restoreFinding is one thing to know before a restore and whether it blocks one.

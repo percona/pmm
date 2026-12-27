@@ -79,6 +79,7 @@ const (
 	phaseReread   = "reread"
 	phaseQuiet    = "quiet"
 	phaseUsers    = "users"
+	phaseLifted   = "lifted"
 )
 
 // Reasons a restore's steps end with, some named by om_backup and some by pmm-managed.
@@ -319,7 +320,7 @@ func restoreUnreadDetail(step string, ref pbmStepRef) string {
 		text := fmt.Sprintf("PBM finished the restore, but PMM could not read pbm-agent on %s, so it cannot rule out that another restore, which "+
 			"waits in PBM, still replaces the data. ", hosts)
 		if ref.WritesBlocked {
-			text += "Writes stay blocked meanwhile. "
+			text += "PMM's write block stays on meanwhile. "
 		}
 		return text + "Resume once PMM can read every member again"
 	}
@@ -327,7 +328,7 @@ func restoreUnreadDetail(step string, ref pbmStepRef) string {
 		"not started; nothing was restored. ", hosts)
 	switch {
 	case ref.WritesBlocked && ref.BlockStays:
-		text += "Writes stay blocked until a restore succeeds or somebody allows them. "
+		text += "PMM's write block stays on until a restore succeeds or somebody allows writes. "
 	case ref.WritesBlocked:
 		text += "PMM allows writes again by itself. "
 	}
@@ -445,7 +446,8 @@ func (r *restoreRun) allMembers() []int {
 	return all
 }
 
-// keepClients adds the clients seen connected while the restore ran.
+// keepClients adds the clients seen connected while the restore ran; one with a user takes the place of one without when there
+// are too many, as only the block of writes holds the others back.
 func (p *restoreProgress) keepClients(clients []inventoryClient) {
 	for _, client := range clients {
 		client.Application = strings.ReplaceAll(client.Application, "\x00", "")
@@ -453,9 +455,44 @@ func (p *restoreProgress) keepClients(clients []inventoryClient) {
 		known := slices.ContainsFunc(p.Clients, func(other inventoryClient) bool {
 			return other.Application == client.Application && other.User == client.User
 		})
-		if !known && len(p.Clients) < restoreKeptClients {
-			p.Clients = append(p.Clients, client)
+		if known {
+			continue
 		}
+		if len(p.Clients) < restoreKeptClients {
+			p.Clients = append(p.Clients, client)
+			continue
+		}
+		nameless := slices.IndexFunc(p.Clients, func(other inventoryClient) bool { return other.User == "" })
+		if client.User != "" && nameless >= 0 {
+			p.Clients = append(slices.Delete(p.Clients, nameless, nameless+1), client)
+		}
+	}
+}
+
+// writers returns the clients seen that may have written: under PMM's write block, one without a user cannot, and PBM's own
+// connections can be such clients.
+func (p *restoreProgress) writers() []inventoryClient {
+	return slices.DeleteFunc(slices.Clone(p.Clients), func(client inventoryClient) bool { return p.BlockHeld && client.User == "" })
+}
+
+// warnOfClients replaces the warning of the clients that may have written while the restore ran.
+func (p *restoreProgress) warnOfClients() {
+	p.Warnings = slices.DeleteFunc(p.Warnings, func(finding restoreFinding) bool { return finding.Code == restoreWarningClients })
+	if len(p.writers()) > 0 {
+		p.warn(restoreWarningClients, "clients were connected while the restore ran, and what they wrote can be in the cluster; PMM does not "+
+			"compare documents")
+	}
+}
+
+// warnOfPartialBlock says whom the write block may let through, by what the step that found it on or switched it on says.
+func (p *restoreProgress) warnOfPartialBlock(found writeBlockResult) {
+	switch {
+	case found.partial():
+		p.warn(restoreFindingWriteBlockPartial, "the cluster does not enforce authentication, so PMM blocked the writes of clients that did not "+
+			"log in, but a client that logged in may still have written; what it wrote during the restore can be in the cluster")
+	case found.authUnread():
+		p.warn(restoreFindingWriteBlockUnread, "PMM blocked the writes of applications, but could not find out whether that held every client "+
+			"back; on a cluster that does not enforce authentication, what a client that logged in wrote during the restore can be in it")
 	}
 }
 
@@ -530,6 +567,8 @@ func (r *restoreRun) guardOn(ctx context.Context) (StepResultKind, error) {
 		if err != nil {
 			return "", err
 		}
+		r.p.BlockHeld = blocksNow(found.Mode)
+		r.p.warnOfPartialBlock(*found)
 		r.enter(phaseAgents)
 		return StepResultTimedOut, nil
 	}
@@ -572,10 +611,14 @@ func (r *restoreRun) planWriteBlock(ctx context.Context, found writeBlockResult)
 				"the restore can be in it")
 			return nil
 		case *found.Mode != writeBlockModeOff && block == nil:
-			r.p.warn("write_block_not_ours", "writes were blocked before the restore, not by PMM, so PMM leaves the block on")
+			r.p.warn("write_block_not_ours", "a write block was on before the restore, not PMM's, so PMM leaves it on")
 			return nil
 		}
 		on = *found.Mode == writeBlockModeOff
+		if !on {
+			r.p.BlockHeld = true
+			r.p.warnOfPartialBlock(found)
+		}
 		if block == nil {
 			return tx.Insert(&models.OmWriteBlock{ClusterID: r.params.ClusterID, OperationID: r.op.ID})
 		}
@@ -1581,10 +1624,12 @@ func (r *restoreRun) verify(ctx context.Context) (StepResultKind, error) {
 		return "", fmt.Errorf("%s %s: failed to encode the comparison: %w", r.op.Kind, r.op.ID, err)
 	}
 	r.p.Warnings = slices.DeleteFunc(r.p.Warnings, func(finding restoreFinding) bool { return slices.Contains(restoreVerifyWarnings, finding.Code) })
-	if len(r.p.Clients) > 0 {
-		r.p.warn(restoreWarningClients, "clients were connected while the restore ran, and what they wrote can be in the cluster; PMM does not "+
-			"compare documents")
+	block, err := findWriteBlock(r.db.Querier, r.params.ClusterID)
+	if err != nil {
+		return "", err
 	}
+	r.p.BlockHeld = r.p.BlockHeld && block != nil
+	r.p.warnOfClients()
 	r.p.warn(restoreWarningAccounts, "only the names of users and roles were compared, not passwords or rights")
 	risks, err := findBackupRisks(r.db.Querier, r.params.Check.BackupID)
 	if err != nil {
@@ -1627,8 +1672,7 @@ const (
 
 // restoreVerifyWarnings are the warnings a repeated comparison replaces.
 var restoreVerifyWarnings = []string{
-	restoreWarningClients, restoreWarningAccounts, restoreWarningUncertain, restoreWarningIncomplete, restoreWarningUnconfirmed,
-	restoreFindingRenamesUnknown,
+	restoreWarningAccounts, restoreWarningUncertain, restoreWarningIncomplete, restoreWarningUnconfirmed, restoreFindingRenamesUnknown,
 }
 
 // leaveOutOwn takes the users and roles that PMM itself keeps there out of both sides.
@@ -1705,23 +1749,37 @@ func (r *restoreRun) guardOff(ctx context.Context) (StepResultKind, error) {
 		r.enter(phaseSwitch)
 		return StepResultTimedOut, nil
 	}
+	if r.p.Phase == phaseLifted {
+		return StepResultOk, nil
+	}
 	block, err := findWriteBlock(r.db.Querier, r.params.ClusterID)
 	if err != nil {
 		return "", err
 	}
 	if block == nil {
+		// Without the row nothing says since when the block is off.
+		r.p.BlockHeld = false
+		r.p.warnOfClients()
 		return StepResultOk, nil
 	}
 	kind, found, err := r.writeBlock(ctx, r.key+"/"+r.p.Phase, r.epoch, r.params, &r.ref, writeBlockOff)
 	if err != nil || found == nil {
 		return kind, err
 	}
-	err = r.fenced(ctx, func(tx *reform.TX) error { return forgetLiftedBlock(tx, r.params.ClusterID) })
-	if err != nil {
-		return "", err
-	}
 	r.p.KeepBlock = false
-	return StepResultOk, nil
+	if !blocksNow(found.ModeBefore) {
+		// Somebody else lifted the block, and nothing says when.
+		r.p.BlockHeld = false
+		r.p.warnOfClients()
+	}
+	r.enter(phaseLifted)
+	return StepResultOk, r.fenced(ctx, func(tx *reform.TX) error {
+		err := forgetLiftedBlock(tx, r.params.ClusterID)
+		if err != nil {
+			return err
+		}
+		return r.save(tx)
+	})
 }
 
 // restoreErrorTexts says what each code of PBM's error of a restore means.

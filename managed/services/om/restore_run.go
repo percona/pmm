@@ -58,7 +58,7 @@ const restoreCheckMaxAge = time.Hour
 type restoreRunParams struct {
 	CheckID   string              `json:"check_id"`
 	Databases []inventoryDatabase `json:"databases"`
-	// WriteBlock is what the check says when PMM cannot block writes, or may not be able to; nil when it can.
+	// WriteBlock is what the check says when PMM cannot block all writes, or may not be able to; nil when it can.
 	WriteBlock *restoreFinding `json:"write_block,omitempty"`
 }
 
@@ -354,7 +354,7 @@ func checkedPlan(q *reform.Querier, backupID, checkID string) (*restoreRunParams
 		plan.Databases = append(plan.Databases, inventoryDatabase{Name: database.Name, Size: database.SizeBytes})
 	}
 	for _, finding := range report.Findings {
-		if finding.Code == writeBlockReasonUnavailable || finding.Code == restoreFindingWriteBlockUnread {
+		if slices.Contains(restoreWriteBlockFindings, finding.Code) {
 			plan.WriteBlock = &restoreFinding{Code: finding.Code, Text: finding.Text}
 		}
 	}
@@ -431,7 +431,7 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 	resp := &omv1.GetRestoreResponse{
 		OperationId: restore.OperationID, ClusterId: restore.ClusterID, BackupId: restore.BackupID, BackupName: restore.BackupName,
 		State: restoreStates[restore.State], PbmName: restore.PbmName, PbmStatus: progress.Status, ConfirmPhrase: op.ConfirmPhrase,
-		Notices: restoreFindings(notices), Warnings: restoreFindings(warnings), Clients: restoreClients(progress.Clients),
+		Notices: restoreFindings(notices), Warnings: restoreFindings(warnings), Clients: restoreClients(progress.writers()),
 		DataDropped: restore.DataDropped, Silent: progress.Silent, WaitsFor: progress.WaitsFor, ErrorNamespace: progress.ErrorNamespace,
 		StartedAt: optTimestamp(restore.StartedAt), FinishedAt: optTimestamp(restore.FinishedAt), UpdatedAt: optTimestamp(&restore.UpdatedAt),
 		MayBeWriting: !restore.Settled(), CanRestoreAgain: op.Status == models.OmOperationFailed && restore.Settled(),
@@ -561,9 +561,11 @@ type restoreProgress struct {
 	// KeepBlock says that only a person lifts the write block, as this restore or one before it ended with the block kept.
 	KeepBlock bool `json:"keep_block,omitempty"`
 	// LateSwitchUntil is until when a switch of the write block that got no answer can still turn it on.
-	LateSwitchUntil *time.Time        `json:"late_switch_until,omitempty"`
-	Clients         []inventoryClient `json:"clients,omitempty"`
-	Warnings        []restoreFinding  `json:"warnings,omitempty"`
+	LateSwitchUntil *time.Time `json:"late_switch_until,omitempty"`
+	// BlockHeld says that PMM's write block is on since before the restore was sent, as far as PMM knows.
+	BlockHeld bool              `json:"block_held,omitempty"`
+	Clients   []inventoryClient `json:"clients,omitempty"`
+	Warnings  []restoreFinding  `json:"warnings,omitempty"`
 }
 
 // restoreProgressOf decodes what a restore's steps kept.

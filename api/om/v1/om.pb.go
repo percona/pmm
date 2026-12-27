@@ -6741,7 +6741,7 @@ type GetRestoreResponse struct {
 	Notices []*RestoreFinding `protobuf:"bytes,10,rep,name=notices,proto3" json:"notices,omitempty"`
 	// What the restore found on its way.
 	Warnings []*RestoreFinding `protobuf:"bytes,11,rep,name=warnings,proto3" json:"warnings,omitempty"`
-	// The clients seen connected while the restore ran.
+	// The clients seen connected while the restore ran that may have written.
 	Clients []*RestoreClient `protobuf:"bytes,12,rep,name=clients,proto3" json:"clients,omitempty"`
 	// Whether the restore began to drop data, so that the cluster is only partly restored unless it finished.
 	DataDropped bool `protobuf:"varint,13,opt,name=data_dropped,json=dataDropped,proto3" json:"data_dropped,omitempty"`
@@ -6765,7 +6765,7 @@ type GetRestoreResponse struct {
 	CanRestoreAgain bool `protobuf:"varint,22,opt,name=can_restore_again,json=canRestoreAgain,proto3" json:"can_restore_again,omitempty"`
 	// The check the restore was started from; a later check of the backup replaces its report.
 	CheckOperationId string `protobuf:"bytes,23,opt,name=check_operation_id,json=checkOperationId,proto3" json:"check_operation_id,omitempty"`
-	// Whether PMM blocks the writes of applications on the restore's cluster now.
+	// Whether PMM's write block is on for the restore's cluster.
 	WriteBlock WriteBlockState `protobuf:"varint,24,opt,name=write_block,json=writeBlock,proto3,enum=om.v1.WriteBlockState" json:"write_block,omitempty"`
 	// Whether ResumeOperation takes this restore now.
 	CanResume bool `protobuf:"varint,25,opt,name=can_resume,json=canResume,proto3" json:"can_resume,omitempty"`
@@ -8831,7 +8831,7 @@ type PbmSummary struct {
 	Configure *PbmConfigureState `protobuf:"bytes,16,opt,name=configure,proto3" json:"configure,omitempty"`
 	// Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.
 	PartlyRestoredSince *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=partly_restored_since,json=partlyRestoredSince,proto3,oneof" json:"partly_restored_since,omitempty"`
-	// Since when PMM blocks the writes of applications after a restore, unset when it does not.
+	// Since when PMM's write block is on after a restore, unset when it is off.
 	WritesBlockedSince *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=writes_blocked_since,json=writesBlockedSince,proto3,oneof" json:"writes_blocked_since,omitempty"`
 	// What to type to mark a partly restored cluster as repaired; unset for any other cluster.
 	MarkRepairedPhrase *string `protobuf:"bytes,19,opt,name=mark_repaired_phrase,json=markRepairedPhrase,proto3,oneof" json:"mark_repaired_phrase,omitempty"`

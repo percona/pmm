@@ -815,6 +815,18 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 		})
 	}
 
+	for enforced, want := range map[string][2]bool{"true": {}, "false": {true, false}, "null": {false, true}} {
+		t.Run("keeps that authentication is enforced: "+enforced, func(t *testing.T) {
+			run := with(t, "8.0")
+			key := run.begin(t, restoreWriteBlockStep)
+			kind, _ := run.reads(t, restoreWriteBlockStep, key, key+"/0", read, writesAreWithAuth(1, 1, true, enforced))
+			require.Equal(t, StepResultOk, kind)
+			reading := run.readingOf(t)
+			assert.Equal(t, want, [2]bool{reading.PartialBlock, reading.AuthUnread})
+			assert.Equal(t, new(true), reading.CanBlockWrites)
+		})
+	}
+
 	t.Run("a feature compatibility version that is too old, or no reading of the cluster, asks nothing", func(t *testing.T) {
 		run := with(t, "5.0")
 		for _, inventory := range []*clusterInventory{run.readingOf(t).Inventory, nil} {
@@ -1117,6 +1129,23 @@ func TestRestoreCompareStep(t *testing.T) {
 			text: "PMM could not find out whether it can block the writes of applications during the restore: that needs feature compatibility " +
 				"version 6.0 and a right of the user it logs in as. If it cannot, the restore goes on without a block. Stop every application before " +
 				"you go on, as whatever they write meanwhile can stay in the cluster",
+		},
+		"a cluster that does not enforce authentication": {
+			change: func(reading *restoreReading) { reading.PartialBlock = true }, want: []string{"write_block_partial"},
+			text: "the cluster does not enforce authentication, so PMM blocks the writes of clients that did not log in, but a client that " +
+				"logs in may still write. Stop every application before you go on, as whatever they write meanwhile can stay in the cluster",
+		},
+		"a cluster of which it is not known whether it enforces authentication": {
+			change: func(reading *restoreReading) { reading.AuthUnread = true }, want: []string{"write_block_unknown"},
+			text: "PMM blocks the writes of applications during the restore, but could not find out whether that holds every client back: on a " +
+				"cluster that does not enforce authentication, a client that logs in may still write. Stop every application before you go on, as " +
+				"whatever they write meanwhile can stay in the cluster",
+		},
+		"users that may not block writes where authentication is not enforced": {
+			change: func(reading *restoreReading) { reading.CanBlockWrites, reading.PartialBlock = new(false), true },
+			want:   []string{"write_block_unavailable"},
+			text: "PMM cannot block the writes of applications during the restore: the user it logs in as has no right to do that on this cluster. " +
+				"Stop every application before you go on, as whatever they write meanwhile can stay in the cluster",
 		},
 		"another major version": {
 			change: func(reading *restoreReading) { reading.Inventory.MongodbVersion = "8.2.1" }, want: []string{"mongodb_major_differs"},

@@ -572,7 +572,7 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// Format: date-time
 	PartlyRestoredSince *strfmt.DateTime `json:"partly_restored_since,omitempty"`
 
-	// Since when PMM blocks the writes of applications after a restore, unset when it does not.
+	// Since when PMM's write block is on after a restore, unset when it is off.
 	// Format: date-time
 	WritesBlockedSince *strfmt.DateTime `json:"writes_blocked_since,omitempty"`
 

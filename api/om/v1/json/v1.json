@@ -887,7 +887,7 @@
                         "x-order": 16
                       },
                       "writes_blocked_since": {
-                        "description": "Since when PMM blocks the writes of applications after a restore, unset when it does not.",
+                        "description": "Since when PMM's write block is on after a restore, unset when it is off.",
                         "type": "string",
                         "format": "date-time",
                         "x-nullable": true,
@@ -9031,7 +9031,7 @@
                   "x-order": 10
                 },
                 "clients": {
-                  "description": "The clients seen connected while the restore ran.",
+                  "description": "The clients seen connected while the restore ran that may have written.",
                   "type": "array",
                   "items": {
                     "description": "RestoreClient is the connections one application holds to the primary as one user.",

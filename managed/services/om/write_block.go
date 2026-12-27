@@ -17,6 +17,7 @@ package om
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -96,6 +97,24 @@ type writeBlockResult struct {
 	ModeBefore *int `json:"mode_before"`
 	Mode       *int `json:"mode"`
 	CanSwitch  bool `json:"can_switch"`
+	// AuthEnforced is a boolean, null when the step could not read it, and missing from an older PMM Extensions.
+	AuthEnforced json.RawMessage `json:"auth_enforced"`
+}
+
+// partial reports whether a client that logs in may write past the block, as the cluster does not enforce authentication.
+func (r writeBlockResult) partial() bool {
+	return string(r.AuthEnforced) == "false"
+}
+
+// authUnread reports whether the step could not find out whether the cluster enforces authentication.
+func (r writeBlockResult) authUnread() bool {
+	enforced := string(r.AuthEnforced)
+	return enforced != "true" && enforced != "false"
+}
+
+// blocksNow reports whether a mode a write_block step gave is one that blocks writes.
+func blocksNow(mode *int) bool {
+	return mode != nil && *mode != writeBlockModeOff
 }
 
 // AllowWritesKind returns the kind that lifts PMM's write block; it takes no lock, as a failed restore holds both.
@@ -223,7 +242,7 @@ func writeBlockState(block *models.OmWriteBlock) omv1.WriteBlockState {
 	return omv1.WriteBlockState_WRITE_BLOCK_STATE_ON
 }
 
-// refuseWriteBlocked refuses to give up a cluster on which PMM still blocks writes, as only PMM knows that it is its own.
+// refuseWriteBlocked refuses to give up a cluster on which PMM's write block is still on, as only PMM knows that it is its own.
 func refuseWriteBlocked(tx *reform.TX, clusterID string) error {
 	block, err := findWriteBlock(tx.Querier, clusterID)
 	if err != nil {
@@ -239,7 +258,7 @@ func refuseWriteBlocked(tx *reform.TX, clusterID string) error {
 		}
 	}
 	return status.Errorf(codes.FailedPrecondition,
-		"PMM blocks the writes of applications on cluster %s since a restore; allow writes first", clusterID)
+		"PMM's write block is on for cluster %s since a restore; allow writes first", clusterID)
 }
 
 // refuseLateSwitch says what to wait for while a restore's switch of a write block can still reach the host.

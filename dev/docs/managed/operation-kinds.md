@@ -569,15 +569,17 @@ else is a finding with a code, a text and whether it blocks a restore:
 | | Codes |
 |-|-------|
 | Blocking | `not_configured`, `pbm_busy`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `reading_incomplete` |
-| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_unknown`, `restores_nothing_newer` |
+| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
   does not. Another major version only warns, unless PMM does not know whether both sides are at the
   same compatibility version. Data-bearing members that run more than one PBM release block
   (`pbm_versions_differ`); an unknown release is no difference but `pbm_version_unknown`.
 - **The write block** needs feature compatibility version 6.0 and a right of the user that PMM logs in as. The check says
-  `write_block_unavailable` when one is missing, and `write_block_unknown` when it could not read it. `RunRestore` seals the finding, and
-  `GetRestore` repeats it among the notices to confirm. Neither is there when PMM can block writes.
+  `write_block_unavailable` when one is missing, and `write_block_unknown` when it could not read it. Where the cluster does not
+  enforce authentication, a client that logs in may write past the block: `write_block_partial`, or `write_block_unknown` when
+  PMM Extensions could not read, or did not say, whether it does. `RunRestore` seals the finding, and `GetRestore` repeats it among the notices to
+  confirm. None is there when PMM can block writes.
 - **The storage** PBM uses, as the last managed scan read it, is compared with the applied one, since
   PBM restores from its own. A reading older than the settings, or stale, gives `storage_unchecked`,
   whose text says which it is; `storage_read_at` says when the reading was made.
@@ -693,7 +695,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   blocks, or a database that is not in the plan, ends the restore before it changes anything.
 - **`restore_guard_on`** tries the login of every monitoring user (`user_login`), then blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The row
   in `om_write_blocks` is committed before the block is switched on. A block that is on without a row is someone else's
-  and stays; where MongoDB cannot block writes, the restore goes on with a warning. A switch
+  and stays; where MongoDB cannot block writes, the restore goes on with a warning, as it does with a
+  block past which a client that logs in may write, by what the switch itself says of authentication. A switch
   without a good answer may have worked, so its failure says that writes may be blocked, and the row stays until a lift.
 - **`restore_start`** sends the restore. The state `sending` is committed first, and one idempotency key covers the
   send, so it leaves PMM once. A start can reach its host many minutes late, so the last reading before it runs on the same
@@ -731,6 +734,10 @@ rules, as pure functions) and `restore_monitoring.go`.
   names in `namespaces_at_risk`, the warning `data_not_confirmed` names them, however well the names of the cluster match; when
   the list is not known, the warning is `renames_unknown`.
 - **`restore_guard_off`** turns monitoring on and lifts the block if it is PMM's.
+
+The warning `clients_during_restore` and the clients that `GetRestore` returns leave out a client without a user while PMM's
+block was on for the whole restore, as such a client cannot write then and PBM's own connections can be among them. When there was
+no block, or the row or the block itself was gone before PMM lifted it, every client counts.
 
 **Commands that wait.** PBM keeps the commands it was sent, and an agent takes one that is at most a minute older than its own
 process. A resync, which ends every `pbm.configure`, deletes the records of restores and leaves their commands. So

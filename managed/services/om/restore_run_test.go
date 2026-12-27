@@ -743,6 +743,73 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		assert.Contains(t, warningCodes(r.progress(t).Warnings), "write_block_not_ours")
 	})
 
+	warningOf := func(r *restoreRunTest, code string) string {
+		for _, warning := range r.progress(t).Warnings {
+			if warning.Code == code {
+				return warning.Text
+			}
+		}
+		return ""
+	}
+
+	for name, tc := range map[string]struct {
+		enforced string
+		code     string
+		text     string
+	}{
+		"blocks writes where authentication is not enforced, and says whom that does not hold back": {
+			enforced: "false", code: "write_block_partial",
+			text: "the cluster does not enforce authentication, so PMM blocked the writes of clients that did not log in, but a client that " +
+				"logged in may still have written; what it wrote during the restore can be in the cluster",
+		},
+		"blocks writes where it could not read whether authentication is enforced, and says so": {
+			enforced: "null", code: "write_block_unknown",
+			text: "PMM blocked the writes of applications, but could not find out whether that held every client back; on a cluster that does not " +
+				"enforce authentication, what a client that logged in wrote during the restore can be in it",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+				// Only the switch's own answer counts, as the primary can be another one by then.
+				if req.Params.Action == writeBlockOn {
+					r.sim.mode = 2
+					return simEnds(hostStepObserveOk, "", writesAreWithAuth(1, 2, true, tc.enforced))
+				}
+				return nil
+			}
+			r.drive(t, models.OmOperationSucceeded)
+			assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+			assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOff))
+			assert.Equal(t, tc.text, warningOf(r, tc.code))
+		})
+	}
+
+	t.Run("says of a block that was on already whom that may let through", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.mode = 2
+		blockWrites(t, r.db, r.clusterID, r.op.ID, models.Now())
+		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Params.Action == writeBlockRead {
+				return simEnds(hostStepObserveOk, "", writesAreWithAuth(2, 2, true, "false"))
+			}
+			return nil
+		}
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Zero(t, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		assert.NotEmpty(t, warningOf(r, "write_block_partial"))
+	})
+
+	t.Run("says only that PMM cannot block writes when it may not, whatever the authentication", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			return simEnds(hostStepObserveOk, "", writesAreWithAuth(1, 1, false, "false"))
+		}
+		r.drive(t, models.OmOperationSucceeded)
+		assert.NotEmpty(t, warningOf(r, "write_block_unavailable"))
+		assert.Empty(t, warningOf(r, "write_block_partial"))
+	})
+
 	t.Run("a refused start changes nothing, and PMM lets everyone in again by itself", func(t *testing.T) {
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
@@ -876,7 +943,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 			writes            string
 		}{
 			"PMM allows writes": {writes: "PMM allows writes again by itself. "},
-			"a kept block":      {kept: true, writes: "Writes stay blocked until a restore succeeds or somebody allows them. "},
+			"a kept block":      {kept: true, writes: "PMM's write block stays on until a restore succeeds or somebody allows writes. "},
 			"no block":          {cannotBlock: true},
 		} {
 			t.Run(name, func(t *testing.T) {
@@ -1959,7 +2026,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		assert.Equal(t, "restore_waiting", failed.GetFailureReason())
 		assert.True(t, r.blocked(t))
 		assert.Equal(t, "PBM finished the restore, but PMM could not read pbm-agent on "+down.Host+", so it cannot rule out that another "+
-			"restore, which waits in PBM, still replaces the data. Writes stay blocked meanwhile. Resume once PMM can read every member again",
+			"restore, which waits in PBM, still replaces the data. PMM's write block stays on meanwhile. Resume once PMM can read every member again",
 			failed.GetErrorDetail())
 
 		delete(r.sim.answer, pbmHostStepAgentRestart)
@@ -1978,6 +2045,134 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		assert.Equal(t, "restore_waiting", failed.GetFailureReason())
 		assert.Equal(t, models.OmRestoreDone, r.restore(t).State)
 	})
+}
+
+func TestRestoreRunClients(t *testing.T) {
+	nameless, named := inventoryClient{Application: "pbm-agent", Connections: 2}, inventoryClient{Application: "orders", User: "shop.app", Connections: 1}
+	liftedDuring := func(t *testing.T, r *restoreRunTest) {
+		t.Helper()
+		r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			r.sim.mode = writeBlockModeOff
+			return nil
+		}
+	}
+	for name, tc := range map[string]struct {
+		clients []inventoryClient
+		prepare func(t *testing.T, r *restoreRunTest)
+		want    []string
+	}{
+		"one without a user cannot write past the block": {clients: []inventoryClient{nameless}},
+		"one with a user counts, whatever the block":     {clients: []inventoryClient{nameless, named}, want: []string{"orders"}},
+		"every one counts when PMM could not block writes": {
+			clients: []inventoryClient{nameless, named}, want: []string{"pbm-agent", "orders"},
+			prepare: func(_ *testing.T, r *restoreRunTest) { r.sim.canSwitch = false },
+		},
+		"every one counts when the block is not PMM's": {
+			clients: []inventoryClient{nameless}, want: []string{"pbm-agent"},
+			prepare: func(_ *testing.T, r *restoreRunTest) { r.sim.mode = 2 },
+		},
+		"every one counts when somebody lifted the block meanwhile": {
+			clients: []inventoryClient{nameless}, want: []string{"pbm-agent"}, prepare: liftedDuring,
+		},
+		"one without a user cannot write past a block that was on already": {
+			clients: []inventoryClient{nameless},
+			prepare: func(t *testing.T, r *restoreRunTest) {
+				t.Helper()
+				r.sim.mode = 2
+				blockWrites(t, r.db, r.clusterID, r.op.ID, models.Now())
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.state.Clients = tc.clients
+			if tc.prepare != nil {
+				tc.prepare(t, r)
+			}
+			r.drive(t, models.OmOperationSucceeded)
+			resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
+			require.NoError(t, err)
+			got := make([]string, 0, len(resp.Clients))
+			for _, client := range resp.Clients {
+				got = append(got, client.Application)
+			}
+			assert.ElementsMatch(t, tc.want, got)
+			assert.Equal(t, len(tc.want) > 0, slices.Contains(warningCodes(r.progress(t).Warnings), "clients_during_restore"))
+		})
+	}
+
+	t.Run("every one counts once PMM no longer knows of its block", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.state.Clients = []inventoryClient{nameless}
+		r.driveTo(t, restoreUsersStep, phaseUsers)
+		_, err := r.db.Exec("DELETE FROM om_write_blocks")
+		require.NoError(t, err)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Contains(t, warningCodes(r.progress(t).Warnings), "clients_during_restore")
+	})
+
+	t.Run("every one counts when the record of the block goes after the comparison", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.state.Clients = []inventoryClient{nameless}
+		r.driveTo(t, restoreGuardOffStep, phaseSwitch)
+		assert.NotContains(t, warningCodes(r.progress(t).Warnings), "clients_during_restore")
+		_, err := r.db.Exec("DELETE FROM om_write_blocks")
+		require.NoError(t, err)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Contains(t, warningCodes(r.progress(t).Warnings), "clients_during_restore")
+	})
+
+	t.Run("PMM forgets its block and stores what it found in one transaction", func(t *testing.T) {
+		r := newRestoreRun(t)
+		_, err := r.db.Exec(`CREATE FUNCTION check_lift() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+			IF NOT EXISTS (SELECT 1 FROM om_restores WHERE operation_id = OLD.operation_id AND progress->>'phase' = 'lifted') THEN
+				RAISE EXCEPTION 'the lift was not stored';
+			END IF;
+			RETURN NULL;
+		END $$`)
+		require.NoError(t, err)
+		_, err = r.db.Exec("CREATE CONSTRAINT TRIGGER lift AFTER DELETE ON om_write_blocks DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_lift()")
+		require.NoError(t, err)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.False(t, r.blocked(t))
+	})
+
+	for name, tc := range map[string]struct {
+		lifted bool
+		want   []string
+	}{
+		"finds nothing false after PMM's own lift":        {want: []string{"accounts_not_compared"}},
+		"keeps the finding after a lift by somebody else": {lifted: true, want: []string{"accounts_not_compared", "clients_during_restore"}},
+	} {
+		t.Run("a crash right after the lift "+name, func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.state.Clients = []inventoryClient{nameless}
+			r.driveTo(t, restoreGuardOffStep, phaseSwitch)
+			if tc.lifted {
+				r.sim.mode = writeBlockModeOff
+			}
+			r.drive(t, models.OmOperationSucceeded)
+			assert.False(t, r.blocked(t))
+			_, err := r.db.Exec("UPDATE om_operation_steps SET status = 'running', result = NULL, finished_at = NULL WHERE operation_id = $1 AND step = $2",
+				r.op.ID, restoreGuardOffStep)
+			require.NoError(t, err)
+			_, err = r.db.Exec("UPDATE om_operations SET status = 'running', finished_at = NULL WHERE id = $1", r.op.ID)
+			require.NoError(t, err)
+			r.drive(t, models.OmOperationSucceeded)
+			assert.ElementsMatch(t, tc.want, warningCodes(r.progress(t).Warnings))
+		})
+	}
+}
+
+func TestKeepClients(t *testing.T) {
+	p := &restoreProgress{BlockHeld: true}
+	for i := range restoreKeptClients {
+		p.keepClients([]inventoryClient{{Application: fmt.Sprintf("app-%d", i)}})
+	}
+	p.keepClients([]inventoryClient{{Application: "one-more"}, {Application: "orders", User: "shop.app"}})
+	assert.Len(t, p.Clients, restoreKeptClients)
+	assert.Equal(t, []inventoryClient{{Application: "orders", User: "shop.app"}}, p.writers())
+	assert.NotContains(t, p.Clients, inventoryClient{Application: "one-more"})
 }
 
 func TestJudgeRestore(t *testing.T) {
@@ -2121,7 +2316,7 @@ func TestRunRestore(t *testing.T) {
 		assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is busy with restore.run operation "+operationID)
 	})
 
-	for _, code := range []string{"write_block_unavailable", "write_block_unknown"} {
+	for _, code := range []string{"write_block_unavailable", "write_block_partial", "write_block_unknown"} {
 		t.Run("tells the person who confirms of a "+code, func(t *testing.T) {
 			db := lockTestDB(t)
 			f, _ := readyRestore(t, db, current, current)

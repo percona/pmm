@@ -16,6 +16,7 @@
 package om
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -31,11 +32,31 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// writesAre is the result of a write_block step that found one mode and left another.
+// writesAre is the result of a write_block step that found one mode and left another on a cluster that enforces authentication.
 func writesAre(before, after int, canSwitch bool) *pbmHostStepResult {
-	result := &pbmHostStepResult{WriteBlock: &writeBlockResult{ModeBefore: &before, Mode: &after, CanSwitch: canSwitch}}
+	result := &pbmHostStepResult{WriteBlock: &writeBlockResult{ModeBefore: &before, Mode: &after, CanSwitch: canSwitch, AuthEnforced: json.RawMessage("true")}}
 	result.Kind = pbmHostStepWriteBlock
 	return result
+}
+
+// writesAreWithAuth is writesAre with what the step says of whether the cluster enforces authentication, in JSON.
+func writesAreWithAuth(before, after int, canSwitch bool, enforced string) *pbmHostStepResult {
+	result := writesAre(before, after, canSwitch)
+	result.WriteBlock.AuthEnforced = json.RawMessage(enforced)
+	return result
+}
+
+func TestWriteBlockResultDecodes(t *testing.T) {
+	for sent, want := range map[string][2]bool{
+		`{"can_switch": true}`:                         {false, true},
+		`{"can_switch": true, "auth_enforced": true}`:  {false, false},
+		`{"can_switch": true, "auth_enforced": false}`: {true, false},
+		`{"can_switch": true, "auth_enforced": null}`:  {false, true},
+	} {
+		var result writeBlockResult
+		require.NoError(t, json.Unmarshal([]byte(sent), &result))
+		assert.Equal(t, want, [2]bool{result.partial(), result.authUnread()}, sent)
+	}
 }
 
 // blockWrites records PMM's write block on a cluster for a restore, one that failed unless it is recorded otherwise.
@@ -175,7 +196,7 @@ func TestAllowWrites(t *testing.T) {
 		f, _ := readyFixture(t, db)
 		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationAbandoned)
 		blockWrites(t, db, f.clusterID, restore.ID, time.Now())
-		text := "PMM blocks the writes of applications on cluster " + f.clusterID + " since a restore; allow writes first"
+		text := "PMM's write block is on for cluster " + f.clusterID + " since a restore; allow writes first"
 		_, err := f.svc.TriggerRelease(t.Context(), &omv1.TriggerReleaseRequest{ClusterId: f.clusterID})
 		assertStatus(t, err, codes.FailedPrecondition, text)
 		_, err = f.svc.UninstallPbm(callerContext(t), &omv1.UninstallPbmRequest{ClusterId: f.clusterID})
@@ -213,7 +234,7 @@ func TestRefuseLateSwitch(t *testing.T) {
 
 	step.FinishedAt = new(ended.Add(-21 * time.Minute))
 	require.NoError(t, db.Update(step))
-	refused(t, "PMM blocks the writes of applications on cluster "+f.clusterID+" since a restore; allow writes first")
+	refused(t, "PMM's write block is on for cluster "+f.clusterID+" since a restore; allow writes first")
 }
 
 func TestReconcileWriteBlocks(t *testing.T) {

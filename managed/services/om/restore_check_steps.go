@@ -40,27 +40,28 @@ import (
 
 // Codes of the findings of a restore check that no other step names.
 const (
-	restoreFindingGone             = "backup_gone"
-	restoreFindingNotRestorable    = "backup_not_restorable"
-	restoreFindingIncompatible     = "backup_incompatible"
-	restoreFindingFCV              = "fcv_differs"
-	restoreFindingMajor            = "mongodb_major_differs"
-	restoreFindingReplicaSet       = "replica_set_missing"
-	restoreFindingNoPrimary        = "no_primary"
-	restoreFindingMemberDown       = "member_down"
-	restoreFindingStorage          = "storage_differs"
-	restoreFindingStorageUnread    = "storage_unchecked"
-	restoreFindingVersionsUnread   = "versions_unknown"
-	restoreFindingWriteBlockUnread = "write_block_unknown"
-	restoreFindingSelective        = "selective_unknown"
-	restoreFindingTruncated        = "truncated"
-	restoreFindingNoManifest       = "no_manifest"
-	restoreFindingClients          = "clients_connected"
-	restoreFindingClientsUnread    = "clients_unknown"
-	restoreFindingNothingNewer     = "restores_nothing_newer"
-	restoreFindingFCVChanging      = "fcv_changing"
-	restoreFindingNotRead          = "reading_incomplete"
-	restoreFindingUnsettled        = "earlier_restore_unsettled"
+	restoreFindingGone              = "backup_gone"
+	restoreFindingNotRestorable     = "backup_not_restorable"
+	restoreFindingIncompatible      = "backup_incompatible"
+	restoreFindingFCV               = "fcv_differs"
+	restoreFindingMajor             = "mongodb_major_differs"
+	restoreFindingReplicaSet        = "replica_set_missing"
+	restoreFindingNoPrimary         = "no_primary"
+	restoreFindingMemberDown        = "member_down"
+	restoreFindingStorage           = "storage_differs"
+	restoreFindingStorageUnread     = "storage_unchecked"
+	restoreFindingVersionsUnread    = "versions_unknown"
+	restoreFindingWriteBlockUnread  = "write_block_unknown"
+	restoreFindingWriteBlockPartial = "write_block_partial"
+	restoreFindingSelective         = "selective_unknown"
+	restoreFindingTruncated         = "truncated"
+	restoreFindingNoManifest        = "no_manifest"
+	restoreFindingClients           = "clients_connected"
+	restoreFindingClientsUnread     = "clients_unknown"
+	restoreFindingNothingNewer      = "restores_nothing_newer"
+	restoreFindingFCVChanging       = "fcv_changing"
+	restoreFindingNotRead           = "reading_incomplete"
+	restoreFindingUnsettled         = "earlier_restore_unsettled"
 )
 
 // Reasons om_backup could not read what the cluster holds.
@@ -366,6 +367,7 @@ func (e *pbmStepExecutor) runRestoreWriteBlockStep(
 	}
 	if found != nil {
 		reading.CanBlockWrites = new(found.Mode != nil && found.CanSwitch)
+		reading.PartialBlock, reading.AuthUnread = found.partial(), found.authUnread()
 		err = saveRestoreReading(e.db.Querier, e.op.ID, reading)
 		if err != nil {
 			return "", nil, err
@@ -669,6 +671,9 @@ func restoreClientNames(clients []inventoryClient) string {
 // writeBlockOldestFCV is the oldest feature compatibility version at which MongoDB can block the writes of users.
 const writeBlockOldestFCV = "6.0"
 
+// restoreWriteBlockFindings are the codes of the findings that PMM may not hold every application back.
+var restoreWriteBlockFindings = []string{writeBlockReasonUnavailable, restoreFindingWriteBlockPartial, restoreFindingWriteBlockUnread}
+
 // restoreWithoutBlock is what a person has to do when PMM does not block writes.
 const restoreWithoutBlock = "Stop every application before you go on, as whatever they write meanwhile can stay in the cluster"
 
@@ -678,7 +683,7 @@ func (r *restoreReading) blocksNoWrites() bool {
 	return fcv != "" && goversion.Must(goversion.NewVersion(fcv)).LessThan(goversion.Must(goversion.NewVersion(writeBlockOldestFCV)))
 }
 
-// addWriteBlock records that PMM cannot block writes, or that it does not know whether it can.
+// addWriteBlock records that PMM cannot block all writes, or that it does not know whether it can.
 func (r *restoreReading) addWriteBlock() {
 	fcv := releaseSeries(r.Inventory.FCV)
 	switch {
@@ -689,6 +694,12 @@ func (r *restoreReading) addWriteBlock() {
 		r.add(false, restoreFindingWriteBlockUnread, fmt.Sprintf("PMM could not find out whether it can block the writes of applications during the "+
 			"restore: that needs feature compatibility version %s and a right of the user it logs in as. If it cannot, the restore goes on without a "+
 			"block. %s", writeBlockOldestFCV, restoreWithoutBlock))
+	case *r.CanBlockWrites && r.PartialBlock:
+		r.add(false, restoreFindingWriteBlockPartial, "the cluster does not enforce authentication, so PMM blocks the writes of clients that did not "+
+			"log in, but a client that logs in may still write. "+restoreWithoutBlock)
+	case *r.CanBlockWrites && r.AuthUnread:
+		r.add(false, restoreFindingWriteBlockUnread, "PMM blocks the writes of applications during the restore, but could not find out whether that "+
+			"holds every client back: on a cluster that does not enforce authentication, a client that logs in may still write. "+restoreWithoutBlock)
 	case *r.CanBlockWrites:
 	case fcv == "":
 		r.add(false, writeBlockReasonUnavailable, fmt.Sprintf("PMM cannot block the writes of applications during the restore: that needs feature "+

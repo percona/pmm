@@ -1350,7 +1350,7 @@ message GetRestoreResponse {
   repeated RestoreFinding notices = 10;
   // What the restore found on its way.
   repeated RestoreFinding warnings = 11;
-  // The clients seen connected while the restore ran.
+  // The clients seen connected while the restore ran that may have written.
   repeated RestoreClient clients = 12;
   // Whether the restore began to drop data, so that the cluster is only partly restored unless it finished.
   bool data_dropped = 13;
@@ -1374,7 +1374,7 @@ message GetRestoreResponse {
   bool can_restore_again = 22;
   // The check the restore was started from; a later check of the backup replaces its report.
   string check_operation_id = 23;
-  // Whether PMM blocks the writes of applications on the restore's cluster now.
+  // Whether PMM's write block is on for the restore's cluster.
   WriteBlockState write_block = 24;
   // Whether ResumeOperation takes this restore now.
   bool can_resume = 25;
@@ -1748,7 +1748,7 @@ message PbmSummary {
   PbmConfigureState configure = 16;
   // Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.
   optional google.protobuf.Timestamp partly_restored_since = 17;
-  // Since when PMM blocks the writes of applications after a restore, unset when it does not.
+  // Since when PMM's write block is on after a restore, unset when it is off.
   optional google.protobuf.Timestamp writes_blocked_since = 18;
   // What to type to mark a partly restored cluster as repaired; unset for any other cluster.
   optional string mark_repaired_phrase = 19;

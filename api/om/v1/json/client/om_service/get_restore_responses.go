@@ -452,7 +452,7 @@ type GetRestoreOKBody struct {
 	// What the restore found on its way.
 	Warnings []*GetRestoreOKBodyWarningsItems0 `json:"warnings"`
 
-	// The clients seen connected while the restore ran.
+	// The clients seen connected while the restore ran that may have written.
 	Clients []*GetRestoreOKBodyClientsItems0 `json:"clients"`
 
 	// Whether the restore began to drop data, so that the cluster is only partly restored unless it finished.
