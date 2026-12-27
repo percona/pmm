@@ -111,6 +111,7 @@ install -m 0755 bin/pt-mysql-summary $RPM_BUILD_ROOT/usr/local/percona/pmm/tools
 install -m 0755 bin/pt-mongodb-summary $RPM_BUILD_ROOT/usr/local/percona/pmm/tools
 install -m 0755 bin/pt-pg-summary $RPM_BUILD_ROOT/usr/local/percona/pmm/tools
 install -m 0755 bin/nomad $RPM_BUILD_ROOT/usr/local/percona/pmm/tools
+install -m 0755 bin/otelcol $RPM_BUILD_ROOT/usr/local/percona/pmm/tools
 install -m 0660 example.prom $RPM_BUILD_ROOT/usr/local/percona/pmm/collectors/textfile-collector/low-resolution/
 install -m 0660 example.prom $RPM_BUILD_ROOT/usr/local/percona/pmm/collectors/textfile-collector/medium-resolution/
 install -m 0660 example.prom $RPM_BUILD_ROOT/usr/local/percona/pmm/collectors/textfile-collector/high-resolution/
@@ -215,6 +216,9 @@ fi
 %attr(-,pmm-agent,pmm-agent) /usr/local/percona/pmm
 
 %changelog
+* Sun Dec 27 2026 PMM Automation <pmm-automation@percona.com>
+- PMM-15577 include otelcol into pmm client
+
 * Wed May 21 2025 Talha Bin Rizwan <talha.rizwan@percona.com>
 - PKG-521 include valkey_exporter into pmm client
 

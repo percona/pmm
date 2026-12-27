@@ -101,5 +101,6 @@ make rpmbuild-el9         # Build RPM build environment image
 - `build/scripts/build-server-binaries` — Server component binary builds (driver: container, S3 cache)
 - `build/scripts/server/` — One build recipe per server component
 - `build/scripts/build-pmm-local` — Build a PMM Server Docker image from source on a Linux host, without Jenkins
+- `build/otelcol/` — PMM's OpenTelemetry Collector: `manifest.yaml` pins its components, `build.sh` generates the Go module and builds it
 - `build/packer/pmm.json` — Machine image definitions
 - `build/scripts/` — Build scripts for all artifact types
