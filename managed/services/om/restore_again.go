@@ -179,7 +179,7 @@ func takeOverWriteBlock(tx *reform.TX, clusterID, operationID string, replaced [
 	}
 	progress.KeepBlock = before.KeepBlock || (slices.Contains(replaced, earlier.OperationID) && !earlier.Untouched())
 	progress.LateSwitchUntil = before.LateSwitchUntil
-	if block.OnSince == nil && (before.SwitchSent || before.PendingSwitchUntil != nil) {
+	if before.SwitchSent || before.PendingSwitchUntil != nil {
 		progress.PendingSwitchUntil, err = writeBlockSettled(tx, block)
 		if err != nil {
 			return err

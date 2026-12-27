@@ -16,7 +16,6 @@
 package om
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -297,7 +296,7 @@ func writeBlockSettled(tx *reform.TX, block *models.OmWriteBlock) (*time.Time, e
 	if err != nil {
 		return nil, err
 	}
-	known := cmp.Or(progress.PendingSwitchUntil, progress.LateSwitchUntil)
+	known := later(progress.PendingSwitchUntil, progress.LateSwitchUntil)
 	if known != nil && !progress.SwitchSent {
 		return known, nil
 	}
@@ -314,6 +313,14 @@ func writeBlockSettled(tx *reform.TX, block *models.OmWriteBlock) (*time.Time, e
 		return nil, nil //nolint:nilnil
 	}
 	return new(ended.Add(writeBlockSettleFor)), nil
+}
+
+// later returns the later of two times, either of which may be unknown.
+func later(a, b *time.Time) *time.Time {
+	if a == nil || (b != nil && b.After(*a)) {
+		return b
+	}
+	return a
 }
 
 // forgetWriteBlock records that PMM's write block of a cluster is off.
@@ -368,14 +375,22 @@ func letBlockGo(tx *reform.TX, operationID string) (*restoreProgress, error) {
 	return progress, nil
 }
 
-// forgetSeenBlock forgets a write block that was on and is off at a time, unless an earlier switch without an answer can still
+// forgetSeenBlock forgets a write block that was on and is off at a time, unless a switch without an answer can still
 // turn it on, for which its record stays as one that PMM has not seen on.
 func forgetSeenBlock(tx *reform.TX, block *models.OmWriteBlock, at time.Time) error {
 	progress, err := letBlockGo(tx, block.OperationID)
 	if err != nil {
 		return err
 	}
-	if progress.LateSwitchUntil == nil || at.After(*progress.LateSwitchUntil) {
+	settled := progress.LateSwitchUntil
+	unanswered := progress.SwitchSent || progress.PendingSwitchUntil != nil
+	if unanswered {
+		settled, err = writeBlockSettled(tx, block)
+		if err != nil {
+			return err
+		}
+	}
+	if (settled == nil && !unanswered) || (settled != nil && at.After(*settled)) {
 		return forgetWriteBlock(tx, block.ClusterID)
 	}
 	block.IntendedAt, block.OnSince = at, nil

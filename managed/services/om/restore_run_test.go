@@ -730,7 +730,12 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		_, err = r.db.Exec("UPDATE om_write_blocks SET on_since = now()")
 		require.NoError(t, err)
 		assert.Equal(t, 2, lifts())
-		assert.False(t, r.blocked(t))
+		assert.True(t, r.blocked(t), "another switch of the restore can still arrive")
+		_, err = r.db.Exec("UPDATE om_operations SET finished_at = finished_at - interval '6 minutes' WHERE kind = $1", allowWritesKind)
+		require.NoError(t, err)
+		_, err = r.db.Exec("UPDATE om_write_blocks SET intended_at = intended_at - interval '10 minutes'")
+		require.NoError(t, err)
+		assert.Equal(t, 2, lifts())
 	})
 
 	t.Run("leaves a block that is not PMM's alone", func(t *testing.T) {
@@ -2884,6 +2889,103 @@ func TestRestoreAgain(t *testing.T) {
 		r.drive(t, models.OmOperationSucceeded)
 		assert.WithinDuration(t, time.Now().Add(20*time.Minute), *r.progress(t).LateSwitchUntil, time.Minute)
 		assert.True(t, r.blocked(t))
+	})
+
+	switchFails := func(times int) func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+		return func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
+			if req.Params.Action != writeBlockOn || times == 0 {
+				return nil
+			}
+			times--
+			return simEnds(hostStepObserveFailed, pbmReasonStepLost, nil)
+		}
+	}
+	scan := func(t *testing.T, r *restoreRunTest, mode int, at time.Time) {
+		t.Helper()
+		facts := &fakeFactReader{facts: map[string]map[string]any{r.clusterID: {
+			factPbmClusterWriteBlockMode: float64(mode), factPbmClusterAttemptedAt: at.UTC().Format(time.RFC3339Nano),
+		}}}
+		(&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).WithReader(facts).reconcileWriteBlocks(t.Context())
+	}
+	// waits says that the block is off, that its record stays for a switch that can still arrive, and until when.
+	waits := func(t *testing.T, r *restoreRunTest) {
+		t.Helper()
+		assert.Equal(t, writeBlockModeOff, r.sim.mode)
+		block, err := findWriteBlock(r.db.Querier, r.clusterID)
+		require.NoError(t, err)
+		require.NotNil(t, block)
+		assert.Nil(t, block.OnSince)
+		scan(t, r, writeBlockModeOff, time.Now().Add(19*time.Minute))
+		assert.True(t, r.blocked(t))
+		scan(t, r, 2, time.Now().Add(19*time.Minute))
+		assert.True(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked), "the switch arrived late")
+		scan(t, r, writeBlockModeOff, time.Now().Add(21*time.Minute))
+		assert.False(t, r.blocked(t))
+	}
+
+	t.Run("a switch that worked only when it was sent again leaves the record for the lost one", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = switchFails(1)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 2, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		waits(t, r)
+	})
+
+	t.Run("a block that one of several lost switches turned on leaves the record for the others when it is lifted", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = switchFails(-1)
+		r.drive(t, models.OmOperationFailed)
+		require.Greater(t, r.sim.count(pbmHostStepWriteBlock, writeBlockOn), 1)
+		r.sim.mode = 2
+		scan(t, r, 2, time.Now().Add(time.Second))
+		require.True(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+		_, err := r.db.Exec("UPDATE om_write_blocks SET on_since = now()")
+		require.NoError(t, err)
+		r.allowWrites(t)
+		waits(t, r)
+	})
+
+	for name, seen := range map[string]bool{"by the next restore": false, "by a scan first": true} {
+		t.Run("a block found on "+name+" does not settle the switch of a second restore", func(t *testing.T) {
+			r := newRestoreRun(t)
+			r.sim.answer[pbmHostStepWriteBlock] = switchFails(-1)
+			r.drive(t, models.OmOperationFailed)
+			_, err := r.db.Exec("UPDATE om_operation_steps SET finished_at = finished_at - interval '10 minutes' WHERE operation_id = $1", r.op.ID)
+			require.NoError(t, err)
+			r.another(t)
+			r.drive(t, models.OmOperationFailed)
+			clear(r.sim.answer)
+			r.sim.mode = 2
+			if seen {
+				scan(t, r, 2, time.Now().Add(time.Second))
+				require.True(t, attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked))
+			}
+			r.another(t)
+			r.drive(t, models.OmOperationSucceeded)
+			waits(t, r)
+		})
+	}
+
+	t.Run("a block that a restore finds on after its own lost switches keeps its record", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.sim.answer[pbmHostStepWriteBlock] = switchFails(-1)
+		r.driveTo(t, restoreGuardOnStep, phaseSwitch)
+		_, err := r.db.Exec("UPDATE om_restores SET progress = progress || '{\"attempt\": \"another\"}'")
+		require.NoError(t, err)
+		clear(r.sim.answer)
+		clear(r.sim.outcomes)
+		r.sim.mode = 2
+		sent := r.sim.count(pbmHostStepWriteBlock, writeBlockOn)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, sent, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		waits(t, r)
+	})
+
+	t.Run("a block whose only switch was answered goes with its lift", func(t *testing.T) {
+		r := newRestoreRun(t)
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
+		assert.False(t, r.blocked(t))
 	})
 
 	for name, late := range map[string]bool{"goes": false, "stays for a late switch": true} {

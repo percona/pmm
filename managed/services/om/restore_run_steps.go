@@ -567,6 +567,9 @@ func (r *restoreRun) guardOn(ctx context.Context) (StepResultKind, error) {
 		if err != nil {
 			return "", err
 		}
+		if r.ref.MayBlock {
+			r.p.LateSwitchUntil = new(models.Now().Add(writeBlockSettleFor))
+		}
 		r.p.SwitchSent, r.p.BlockHeld = false, blocksNow(found.Mode)
 		r.p.warnOfPartialBlock(*found)
 		r.enter(phaseAgents)
@@ -620,12 +623,10 @@ func (r *restoreRun) planWriteBlock(ctx context.Context, found writeBlockResult)
 			r.p.warnOfPartialBlock(found)
 		}
 		now := models.Now()
-		// The switch before this one got no answer, and can reach the host after it unless it did already.
-		switch {
-		case on && r.p.SwitchSent:
+		// More than one switch can be without an answer, so a block that is on does not say that the last one arrived.
+		r.p.LateSwitchUntil = later(r.p.LateSwitchUntil, r.p.PendingSwitchUntil)
+		if r.p.SwitchSent {
 			r.p.LateSwitchUntil = new(now.Add(writeBlockSettleFor))
-		case on && r.p.PendingSwitchUntil != nil:
-			r.p.LateSwitchUntil = r.p.PendingSwitchUntil
 		}
 		r.p.SwitchSent, r.p.PendingSwitchUntil = on, nil
 		err = r.save(tx)

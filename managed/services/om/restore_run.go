@@ -564,7 +564,7 @@ type restoreProgress struct {
 	SwitchSent bool `json:"switch_sent,omitempty"`
 	// PendingSwitchUntil is until when the last switch of the restore before this one can arrive, which had no answer.
 	PendingSwitchUntil *time.Time `json:"pending_switch_until,omitempty"`
-	// LateSwitchUntil is until when an earlier switch of the write block that got no answer can still turn it on.
+	// LateSwitchUntil is until when any other switch of the write block that got no answer can still turn it on.
 	LateSwitchUntil *time.Time `json:"late_switch_until,omitempty"`
 	// BlockHeld says that PMM's write block is on since before the restore was sent, as far as PMM knows.
 	BlockHeld bool              `json:"block_held,omitempty"`
