@@ -1,4 +1,5 @@
-import pmmTest, { skipUnless } from '@fixtures/pmmTest';
+import pmmTest from '@fixtures/pmmTest';
+import { skipUnless } from '@helpers/skipUnless';
 import { expect } from '@playwright/test';
 
 let operationsFound: boolean | undefined;
