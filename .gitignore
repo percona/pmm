@@ -8,6 +8,7 @@ settings.json
 # Temporary (OS, build, config, etc)
 .DS_Store
 /tmp/
+/_build/
 .env
 .netrc
 .modules

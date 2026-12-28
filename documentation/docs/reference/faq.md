@@ -23,7 +23,7 @@ Quick reference for typical deployment (up to 30 nodes):
     - Supports x86_64 and ARM64 architectures
 - **Client**:
 
-    - Storage: 100 MB
+    - Storage: 600 MB
     - Supports x86_64 and ARM64 architectures
 
 !!! note alert alert-info "Note"

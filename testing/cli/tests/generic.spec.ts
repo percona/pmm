@@ -1,4 +1,4 @@
-import { expect, test } from '@helpers/test';
+import { expect, requirePmmClient, test } from '@helpers/test';
 import * as cli from '@helpers/cli-helper';
 import { getPmmAdminMinorVersion } from '@helpers/pmm-admin';
 import { readZipFile } from '@helpers/zip-helper';
@@ -49,6 +49,13 @@ test.describe('PMM Client "Generic" CLI tests', { tag: '@generic' }, () => {
       const ptMongoDbSummary = await cli.exec('sudo /usr/local/percona/pmm/tools/pt-mongodb-summary --version');
       await ptMongoDbSummary.assertSuccess();
     });
+  });
+
+  test('PMM-T00003 - Verify otelcol is shipped with PMM Client', async ({}) => {
+    await requirePmmClient('', '3.14.0');
+    const output = await cli.exec('sudo /usr/local/percona/pmm/tools/otelcol --version');
+    await output.assertSuccess();
+    expect(output.stdout).toMatch(/otelcol version \d+\.\d+\.\d+/);
   });
 
   test('PMM-T1258 Verify pmm-admin status shows node name', async ({}) => {

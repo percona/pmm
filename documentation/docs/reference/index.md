@@ -62,6 +62,7 @@ PMM Client includes the following components:
 - **`vmagent`** scrapes the local exporters and pushes the metrics to PMM Server in push mode, the default.
 - **Built-in agents** run inside the `pmm-agent` process, and collect query data or run on-demand tasks.
 - **`nomad-agent`** connects to the Nomad server when you [enable Nomad](nomad.md).
+- **`otelcol`** is an OpenTelemetry Collector for collecting logs. PMM doesn't start it yet.
 
 ### Exporters
 

@@ -63,7 +63,7 @@ To reduce storage usage, consider [disable table statistics](../install-pmm-clie
 
 ### PMM Client 
 
-- **Installation storage**: Requires 100 MB of storage for installation
+- **Installation storage**: Requires 600 MB of storage for installation
 - **Cache storage**: 
     - VM Agent reserves 1 GB of disk space for caching during network outages
     - Query Analytics (QAN) uses RAM instead of disk storage for its cache

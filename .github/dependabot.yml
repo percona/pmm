@@ -20,6 +20,17 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-patch"]
 
+# The module is generated from manifest.yaml, so these pull requests fail otelcol.yml: make the update in the manifest.
+  - package-ecosystem: "gomod"
+    directory: "/build/otelcol"
+    target-branch: "main"
+    schedule:
+      interval: "daily"
+    groups:
+      otelcol:
+        patterns:
+          - "*"
+
   - package-ecosystem: "docker"
     directory: "/"
     target-branch: "main"

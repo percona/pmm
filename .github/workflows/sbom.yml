@@ -43,3 +43,23 @@ jobs:
         uses: anchore/sbom-action/publish-sbom@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           sbom-artifact-match: ".*\\.spdx\\.json$"
+
+  otelcol:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write # to attach the SBOM to the release
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Create SBOM for otelcol
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ./build/otelcol
+          artifact-name: otelcol.spdx.json
+
+      - name: Publish SBOM for otelcol
+        uses: anchore/sbom-action/publish-sbom@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          sbom-artifact-match: ".*\\.spdx\\.json$"

@@ -1,0 +1,14 @@
+exporters: clickhouse
+exporters: otlp_http
+extensions: file_storage
+processors: filter
+processors: memory_limiter
+processors: probabilistic_sampler
+processors: redaction
+processors: resource
+processors: tail_sampling
+processors: transform
+providers: file
+receivers: file_log
+receivers: journald
+receivers: otlp
