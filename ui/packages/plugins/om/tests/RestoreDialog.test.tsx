@@ -455,7 +455,12 @@ describe('the confirmation', () => {
     expect(screen.getByTestId('om-restore-notices')).toHaveTextContent(
       'Stop every app.All users go back.'
     );
-    expect(screen.getByText(/root role can still write/)).toBeVisible();
+    // Shown with no connected application too: one can come back before the block.
+    expect(
+      screen.getByText(
+        /block starts about a minute after you confirm. What applications write until then can be lost or stay/
+      )
+    ).toHaveTextContent(/root role can still write/);
     expect(
       screen.getByText(/cannot be cancelled. Confirm before .*2026/)
     ).toBeVisible();

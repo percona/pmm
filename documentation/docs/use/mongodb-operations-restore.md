@@ -82,7 +82,7 @@ To see the names of the collections, open the actions menu in the backup's row a
 
 ## Write block
 
-PMM switches a write block on before the restore starts and off again after a restore that succeeds. Until then, the writes that it holds back fail with the error `UserWritesBlocked`. Applications can still read, but what they read during the restore is incomplete.
+PMM switches a write block on before the restore starts and off again after a restore that succeeds. The block usually starts about a minute after you confirm, because PMM checks the cluster once more first. What applications write until then can be lost or stay in the cluster, so stop them before you confirm. While the block is on, the writes that it holds back fail with the error `UserWritesBlocked`. Applications can still read, but what they read during the restore is incomplete.
 
 The block has the following limits:
 

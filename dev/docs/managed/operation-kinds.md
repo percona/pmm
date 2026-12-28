@@ -726,7 +726,8 @@ rules, as pure functions) and `restore_monitoring.go`.
 - **`restore_inventory`**, **`restore_preflight`**, **`restore_ready`** repeat the check on live readings. A finding that
   blocks, or a database that is not in the plan, ends the restore before it changes anything. `restore_start` compares the
   databases once more.
-- **`restore_guard_on`** tries the login of every monitoring user (`user_login`), then blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The row
+- **`restore_guard_on`** tries the login of every monitoring user (`user_login`), then blocks the writes of applications and turns off the monitoring agents that log in to MongoDB. The repeated checks come first, so writes
+  are still taken for about a minute after the confirmation; the dialog says so. The row
   in `om_write_blocks` is committed before the block is switched on. A block that is on without a row is someone else's
   and stays; where MongoDB cannot block writes, the restore goes on with a warning, as it does with a
   block past which a client that logs in may write, by what the switch itself says of authentication. A switch

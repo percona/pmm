@@ -406,8 +406,10 @@ const RestoreConfirmation = ({
       )}
       {blocksWrites(restore) && (
         <Typography variant="body2">
-          PMM blocks writes of applications during the restore. Users with the
-          root role can still write.
+          PMM blocks writes of applications during the restore. The block starts
+          about a minute after you confirm. What applications write until then
+          can be lost or stay in the cluster. Users with the root role can still
+          write.
         </Typography>
       )}
       {restore.confirm_phrase && (
