@@ -82,10 +82,11 @@ calls at source time, and they validate themselves with `lib/common.sh`'s
 `.github/workflows/qa-build-prebaked-images.yml` builds, starts and checks
 each image and publishes it to `ghcr.io/percona/pmm/qa/<engine>:<version>`,
 labelled `pmm-qa.upstream-version` with what `upstream_version` reported. A
-pull request builds and checks the images whose baked-in files changed
-without publishing them. Publishing is by hand, from `main`: with `engines`
-it builds those, without it everything. The daily rebuild and the build on a
-push to `main` still run in percona/pmm-qa, for its own copies.
+push to `main` rebuilds and publishes only the images whose baked-in files
+changed; a pull request builds and checks them without publishing. Daily at
+00:00 UTC it rebuilds the engines whose label no longer matches
+`upstream_version`, so a new database patch is baked within a day; on Sundays
+that run, like a manual one without `engines`, rebuilds everything, for base-image OS updates.
 
 ### One base: Oracle Linux 9 and systemd
 
