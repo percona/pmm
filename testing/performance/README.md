@@ -24,6 +24,7 @@ can import into any PMM Server.
 To run it alone, start the **QA Performance** workflow, or call the steps yourself:
 
 ```bash
+export LINODE_CLI_TOKEN=...   # Linodes, StackScripts and Firewalls, read/write
 export PERF_RUN_ID=myrun-01 PERF_CLIENTS=10 PERF_WARMUP_MIN=5 PERF_WINDOW_MIN=5
 for step in server clients baseline upgrade after report; do ./upgrade_under_load.sh $step || break; done
 ./upgrade_under_load.sh cleanup   # always: nothing else deletes the VMs before the next nightly

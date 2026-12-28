@@ -19,6 +19,7 @@ Steps, in order:
 
 Environment:
   PERF_RUN_ID      required; batch id, 1-23 of [A-Za-z0-9_.-]
+  LINODE_CLI_TOKEN required; Linodes, StackScripts and Firewalls, read/write
   PERF_DIR         state, report and evidence; default: perf-run
   FROM_TAG         percona/pmm-server and pmm-client tag to start on; default: 3 (last release)
   TO_TAG           perconalab/pmm-server and pmm-client tag to upgrade to; default: 3-dev-latest
@@ -31,6 +32,8 @@ EOF
 
 [ "$#" -eq 1 ] || usage
 : "${PERF_RUN_ID:?set PERF_RUN_ID}"
+# Without a token linode-cli waits for a browser login instead of failing.
+: "${LINODE_CLI_TOKEN:?set LINODE_CLI_TOKEN (in CI, the LINODE_TOKEN repository secret)}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUN_TAG="pmm-qa-perf-run:$PERF_RUN_ID"
 FROM_TAG=${FROM_TAG:-3}
