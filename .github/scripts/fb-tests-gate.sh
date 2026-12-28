@@ -78,7 +78,7 @@ while :; do
     | ([.timelineItems.nodes[].createdAt] | max) as $forced
     | ($c.status.context // {}) as $s
     | (.files.totalCount <= 100 and .files.totalCount > 0
-       and all(.files.nodes[]; .changeType != "RENAMED" and (.path | test("^(documentation|\\.github)/")))) as $docs
+       and all(.files.nodes[]; .changeType != "RENAMED" and (.path | test("^(documentation|testing|\\.github)/")))) as $docs
     | [.headRefOid, .number, .headRefName, ((.headRepository.nameWithOwner // "-") | ascii_downcase),
        (([$c.checkSuites.nodes[] | select(.branch.name == $branch) | .createdAt] | min) as $own
         | if $own then [$c.committedDate, $own, $forced] | max else "unknown" end),
@@ -199,7 +199,7 @@ evaluate() {
   fi
   gate_url="https://github.com/${FB_REPO}"
   if [[ "${docs_only}" = 1 ]]; then
-    gate_state=success gate_desc="Changes only documentation or .github: no feature build needed"
+    gate_state=success gate_desc="Changes only documentation, testing or .github: no feature build needed"
   else
     gate_state=pending gate_desc="No open feature build in ${FB_REPO} builds this branch"
   fi
