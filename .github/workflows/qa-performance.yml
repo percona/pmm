@@ -2,6 +2,8 @@
 name: "QA Performance"
 
 on:
+  pull_request: # TEMPORARY, to test before the merge
+    paths: ['.github/workflows/qa-performance.yml']
   workflow_call:
     inputs:
       to_tag:
@@ -27,10 +29,10 @@ jobs:
     env:
       PERF_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
       PERF_DIR: perf-run
-      TO_TAG: ${{ inputs.to_tag }}
+      TO_TAG: ${{ inputs.to_tag || '3.12.0-rc' }}
       # A release candidate gets the size of the manual release test.
-      PERF_CLIENTS: ${{ contains(inputs.to_tag, '-rc') && '300' || '50' }}
-      PERF_SERVER_TYPE: ${{ contains(inputs.to_tag, '-rc') && 'g6-dedicated-16' || 'g6-dedicated-8' }}
+      PERF_CLIENTS: ${{ contains(inputs.to_tag || '3.12.0-rc', '-rc') && '300' || '50' }}
+      PERF_SERVER_TYPE: ${{ contains(inputs.to_tag || '3.12.0-rc', '-rc') && 'g6-dedicated-16' || 'g6-dedicated-8' }}
       LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
     defaults:
       run:
@@ -44,7 +46,7 @@ jobs:
         run: pipx install linode-cli
 
       - name: Find the two releases before the release candidate
-        if: ${{ contains(inputs.to_tag, '-rc') }}
+        if: ${{ contains(inputs.to_tag || '3.12.0-rc', '-rc') }}
         run: |
           version=${TO_TAG%%-rc*}
           releases=$(git ls-remote --tags --refs origin 'v3.*' | sed -nE 's,.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$,\1,p')
@@ -64,11 +66,11 @@ jobs:
         run: testing/performance/upgrade_under_load.sh measure
 
       - name: Upgrade to the last release
-        if: ${{ contains(inputs.to_tag, '-rc') }}
+        if: ${{ contains(inputs.to_tag || '3.12.0-rc', '-rc') }}
         run: testing/performance/upgrade_under_load.sh upgrade percona "$LAST_RELEASE"
 
       - name: Measure the last release
-        if: ${{ contains(inputs.to_tag, '-rc') }}
+        if: ${{ contains(inputs.to_tag || '3.12.0-rc', '-rc') }}
         run: testing/performance/upgrade_under_load.sh measure
 
       - name: Upgrade to the build under test
