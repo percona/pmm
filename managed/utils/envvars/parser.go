@@ -124,6 +124,9 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 			"PMM_CLICKHOUSE_HOST", "PMM_CLICKHOUSE_PORT",
 			"PMM_CLICKHOUSE_IS_CLUSTER", "PMM_CLICKHOUSE_CLUSTER_NAME",
 			"PMM_CLICKHOUSE_NODES", "PMM_DISABLE_BUILTIN_CLICKHOUSE",
+			"PMM_CLICKHOUSE_OTEL_DATABASE",
+			"PMM_CLICKHOUSE_OTEL_WRITER_USER", "PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD",
+			"PMM_CLICKHOUSE_OTEL_READER_USER", "PMM_CLICKHOUSE_OTEL_READER_PASSWORD",
 			pkgenv.ClickHouseConfig:
 			continue
 		case "PMM_POSTGRES_ADDR",
@@ -367,7 +370,8 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 				continue
 			}
 
-			warns = append(warns, "unknown environment variable "+env)
+			// The name only: a misspelled variable can hold a password.
+			warns = append(warns, "unknown environment variable "+p[0])
 		}
 	}
 

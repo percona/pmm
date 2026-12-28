@@ -67,6 +67,8 @@ func TestPrepare(t *testing.T) {
 			GrafanaDBPassword:            "grafana",
 			ClickHousePassword:           "clickhouse",
 			ClickHouseDatasourcePassword: "grafana",
+			ClickHouseOtelWriterPassword: "otel_writer",
+			ClickHouseOtelReaderPassword: "otel_reader",
 		} {
 			assert.Equal(t, SourceDefault, m[name].Source, name)
 			assert.Equal(t, value, linked(t, opts, name), name)
@@ -97,6 +99,37 @@ func TestPrepare(t *testing.T) {
 		assert.Equal(t, SourceEnv, m[AdminPassword].Source)
 		assert.Equal(t, "admin-value", linked(t, opts, AdminPassword))
 		assert.False(t, m[AdminPassword].Padded)
+	})
+
+	t.Run("takes the OTEL passwords from the environment, a file and the secrets directory", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, string(ClickHouseOtelWriterPassword)), []byte("from-dir"), 0o440))
+		file := filepath.Join(t.TempDir(), "reader")
+		require.NoError(t, os.WriteFile(file, []byte("from-file"), 0o440))
+
+		opts := testOptions(t, map[string]string{
+			"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD": "s3cret",
+			"PMM_CLICKHOUSE_OTEL_READER_PASSWORD": "s3cret-too",
+		})
+		resolved, err := Prepare(opts)
+		require.NoError(t, err)
+		m := byName(t, resolved)
+		assert.Equal(t, SourceEnv, m[ClickHouseOtelWriterPassword].Source)
+		assert.Equal(t, "s3cret", linked(t, opts, ClickHouseOtelWriterPassword))
+		assert.Equal(t, SourceEnv, m[ClickHouseOtelReaderPassword].Source)
+		assert.Equal(t, "s3cret-too", linked(t, opts, ClickHouseOtelReaderPassword))
+
+		opts = testOptions(t, map[string]string{
+			SecretsDirEnvVar: dir,
+			"PMM_CLICKHOUSE_OTEL_READER_PASSWORD_FILE": file,
+		})
+		resolved, err = Prepare(opts)
+		require.NoError(t, err)
+		m = byName(t, resolved)
+		assert.Equal(t, SourceDir, m[ClickHouseOtelWriterPassword].Source)
+		assert.Equal(t, "from-dir", linked(t, opts, ClickHouseOtelWriterPassword))
+		assert.Equal(t, SourceFile, m[ClickHouseOtelReaderPassword].Source)
+		assert.Equal(t, "from-file", linked(t, opts, ClickHouseOtelReaderPassword))
 	})
 
 	t.Run("expands a value the way Grafana did", func(t *testing.T) {
@@ -705,6 +738,7 @@ func TestEnvVarNames(t *testing.T) {
 	names := EnvVarNames()
 	assert.Contains(t, names, SecretsDirEnvVar)
 	assert.Contains(t, names, "PMM_CLICKHOUSE_PASSWORD_FILE")
+	assert.Contains(t, names, "PMM_CLICKHOUSE_OTEL_READER_PASSWORD_FILE")
 	assert.NotContains(t, names, "PMM_CLICKHOUSE_PASSWORD")
 }
 

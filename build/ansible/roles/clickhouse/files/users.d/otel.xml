@@ -1,0 +1,54 @@
+<clickhouse>
+    <!-- The users of the otel database, loaded with every PMM_CLICKHOUSE_CONFIG profile. The limits keep log writes and
+         searches from starving QAN. -->
+    <profiles>
+        <otel_writer>
+            <max_memory_usage>1073741824</max_memory_usage>
+            <max_execution_time>60</max_execution_time>
+            <!-- One batch of a backfilled log file can hold more than the default 100 days. -->
+            <max_partitions_per_insert_block>400</max_partitions_per_insert_block>
+        </otel_writer>
+        <!-- Read-only, like the datasource profile. -->
+        <otel_reader>
+            <readonly>1</readonly>
+            <max_memory_usage>1073741824</max_memory_usage>
+            <max_memory_usage_for_user>1073741824</max_memory_usage_for_user>
+            <max_execution_time>60</max_execution_time>
+            <max_threads>2</max_threads>
+            <max_concurrent_queries_for_user>8</max_concurrent_queries_for_user>
+            <constraints>
+                <max_execution_time>
+                    <changeable_in_readonly/>
+                </max_execution_time>
+            </constraints>
+        </otel_reader>
+    </profiles>
+
+    <!-- The grants name the one table: otel.* would also let the writer change otel_schema_migrations. -->
+    <users>
+        <otel_writer>
+            <password_sha256_hex>7a2131fc497b31a2e4227eee7d46a6bc2b6c571a8effea881b91bc423586e2cd</password_sha256_hex>
+            <networks>
+                <ip>::1</ip>
+                <ip>127.0.0.1</ip>
+            </networks>
+            <profile>otel_writer</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT INSERT ON otel.logs</query>
+            </grants>
+        </otel_writer>
+        <otel_reader>
+            <password_sha256_hex>55369f59f93ce069ed5904a5fc3454d328268b572bb4c126c6531d94b0a73cbb</password_sha256_hex>
+            <networks>
+                <ip>::1</ip>
+                <ip>127.0.0.1</ip>
+            </networks>
+            <profile>otel_reader</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT SELECT ON otel.logs</query>
+            </grants>
+        </otel_reader>
+    </users>
+</clickhouse>

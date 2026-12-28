@@ -16,11 +16,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/sirupsen/logrus"
 
+	"github.com/percona/pmm/managed/utils/env"
 	"github.com/percona/pmm/managed/utils/secrets"
 )
 
@@ -47,6 +49,27 @@ func runSecrets() error {
 		if r.Dropped != "" {
 			logrus.Warnf("Credential %s: %s has a password but no username. VictoriaMetrics uses a password only together "+
 				"with a username, so PMM Server drops it. Remove the password from %s, or add the username.", r.Name, r.Dropped, r.Dropped)
+		}
+	}
+	// An unset or invalid value is false; the environment parser reports an invalid one.
+	return checkOtelPasswords(resolved, !env.GetBool("PMM_DISABLE_BUILTIN_CLICKHOUSE"), env.GetBool("PMM_ENABLE_OTEL"))
+}
+
+// checkOtelPasswords refuses OTEL passwords that the ClickHouse in use can't have or must not keep.
+func checkOtelPasswords(resolved []secrets.Resolved, builtIn, enableOtel bool) error {
+	for _, r := range resolved {
+		if r.Name != secrets.ClickHouseOtelWriterPassword && r.Name != secrets.ClickHouseOtelReaderPassword {
+			continue
+		}
+		isDefault := r.Source == secrets.SourceDefault
+		if builtIn && !isDefault {
+			// The built-in users have fixed passwords, so another one would only lock PMM out.
+			return fmt.Errorf("credential %s: the built-in ClickHouse accepts only the default password", r.Name)
+		}
+		if !builtIn && enableOtel && isDefault {
+			// The defaults equal the user names, and other hosts can reach an external ClickHouse.
+			return errors.New("PMM_ENABLE_OTEL: an external ClickHouse needs both OTEL passwords: " +
+				"set PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD and PMM_CLICKHOUSE_OTEL_READER_PASSWORD, or their _FILE variables")
 		}
 	}
 	return nil

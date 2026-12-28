@@ -39,6 +39,8 @@ install-race:                   ## Install qan-api2 binary with race detector
 
 TEST_CONTAINER_NAME := pmm-clickhouse-test
 TEST_IMAGE_NAME := clickhouse/clickhouse-server:26.3.62.3
+CLICKHOUSE_FILES := $(CURDIR)/../build/ansible/roles/clickhouse/files
+TEST_ACCESS_CONFIG := $(BIN_DIR)/clickhouse-test-access.xml
 
 start-clickhouse:
 	@if [ "$$(uname)" = "Darwin" ]; then \
@@ -47,12 +49,20 @@ start-clickhouse:
 		fi; \
 	fi
 	@echo "-> Starting Clickhouse container $(TEST_CONTAINER_NAME)"
+	@# The access rules and the otel users of PMM Server, so that the tests run with its restrictions.
+	@mkdir -p $(BIN_DIR)
+	@(echo '<clickhouse>'; \
+		sed -n '/<access_control_improvements>/,/<\/access_control_improvements>/p' $(CLICKHOUSE_FILES)/default-config.xml; \
+		echo '</clickhouse>') > $(TEST_ACCESS_CONFIG)
 	@docker run -d \
 		--name $(TEST_CONTAINER_NAME) \
+		-v $(TEST_ACCESS_CONFIG):/etc/clickhouse-server/config.d/access.xml:ro \
+		-v $(CLICKHOUSE_FILES)/users.d/otel.xml:/etc/clickhouse-server/users.d/otel.xml:ro \
 		-p 19000:9000 \
 		-p 18123:8123 \
 		-e CLICKHOUSE_USER=default \
 		-e CLICKHOUSE_PASSWORD=clickhouse \
+		-e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 \
 		$(TEST_IMAGE_NAME)
 	@echo "Waiting for Clickhouse container to become healthy..."
 	@timeout 60 sh -c 'until curl -fsS --max-time 1 http://127.0.0.1:18123/ping > /dev/null 2>&1; do sleep 1; done' || \

@@ -61,6 +61,8 @@ const (
 	GrafanaDBPassword            Name = "grafana-db-password"
 	ClickHousePassword           Name = "clickhouse-password"
 	ClickHouseDatasourcePassword Name = "clickhouse-datasource-password"
+	ClickHouseOtelWriterPassword Name = "clickhouse-otel-writer-password"
+	ClickHouseOtelReaderPassword Name = "clickhouse-otel-reader-password"
 	AdminPassword                Name = "admin-password"
 	GrafanaSecretKey             Name = "grafana-secret-key"
 	VMPassword                   Name = "vm-password"
@@ -156,6 +158,20 @@ var catalog = []spec{
 		providers:    []string{fileProvider},
 		padding:      refusePadding,
 		defaultValue: "grafana",
+	},
+	{
+		name:         ClickHouseOtelWriterPassword,
+		fileEnvs:     []string{"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD_FILE"},
+		valueEnvs:    []string{"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD"},
+		padding:      refusePadding,
+		defaultValue: "otel_writer",
+	},
+	{
+		name:         ClickHouseOtelReaderPassword,
+		fileEnvs:     []string{"PMM_CLICKHOUSE_OTEL_READER_PASSWORD_FILE"},
+		valueEnvs:    []string{"PMM_CLICKHOUSE_OTEL_READER_PASSWORD"},
+		padding:      refusePadding,
+		defaultValue: "otel_reader",
 	},
 	{
 		name:     AdminPassword,

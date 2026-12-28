@@ -64,8 +64,8 @@ func TestEnvVarValidator(t *testing.T) {
 		envs := []string{"UNKNOWN_VAR=VAL", "ANOTHER_UNKNOWN_VAR=VAL"}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 		expectedWarns := []string{
-			"unknown environment variable UNKNOWN_VAR=VAL",
-			"unknown environment variable ANOTHER_UNKNOWN_VAR=VAL",
+			"unknown environment variable UNKNOWN_VAR",
+			"unknown environment variable ANOTHER_UNKNOWN_VAR",
 		}
 
 		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
@@ -116,7 +116,6 @@ func TestEnvVarValidator(t *testing.T) {
 		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
 		assert.Equal(t, expectedEnvVars, gotEnvVars)
 		assert.Nil(t, gotErrs)
-		// An unrecognized variable is warned about as KEY=VALUE, which would leak the secrets above.
 		assert.Nil(t, gotWarns)
 	})
 
@@ -177,6 +176,11 @@ func TestEnvVarValidator(t *testing.T) {
 			"PMM_CLICKHOUSE_NODES=n1,n2",
 			"PMM_CLICKHOUSE_CONFIG=low-memory",
 			"PMM_DISABLE_BUILTIN_CLICKHOUSE=1",
+			"PMM_CLICKHOUSE_OTEL_DATABASE=otel",
+			"PMM_CLICKHOUSE_OTEL_WRITER_USER=otel_writer",
+			"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD=secret",
+			"PMM_CLICKHOUSE_OTEL_READER_USER=otel_reader",
+			"PMM_CLICKHOUSE_OTEL_READER_PASSWORD=secret",
 		}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 
