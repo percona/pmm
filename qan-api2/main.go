@@ -484,7 +484,7 @@ func main() {
 
 	if len(chNodes) > 0 {
 		wg.Go(func() {
-			runPmmRepairLoop(ctx, chNodes, []replicatedDB{{name: *clickhouseDatabaseF, rowsTable: "metrics"}, otelDB}, databasesChecked)
+			runPmmRepairLoop(ctx, haNodesURL, chNodes, []replicatedDB{{name: *clickhouseDatabaseF, rowsTable: "metrics"}, otelDB}, databasesChecked)
 		})
 	}
 

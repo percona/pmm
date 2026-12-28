@@ -270,10 +270,10 @@ func fixAll(ctx context.Context, l *logrus.Entry, nodes []chNode, dbs []replicat
 
 // runPmmRepairLoop lets the HA leader run fixPmm for each of dbs at start and then every pmmRepairInterval. It signals
 // checked after each pass, because a repair can create a database without its tables.
-func runPmmRepairLoop(ctx context.Context, nodes []chNode, dbs []replicatedDB, checked chan<- struct{}) {
+func runPmmRepairLoop(ctx context.Context, nodesURL string, nodes []chNode, dbs []replicatedDB, checked chan<- struct{}) {
 	l := logrus.WithField("component", "pmm-db")
 	for {
-		leader, err := isLeader(ctx, haNodesURL, os.Getenv("PMM_HA_NODE_ID"))
+		leader, err := isLeader(ctx, nodesURL, os.Getenv("PMM_HA_NODE_ID"))
 		if err != nil {
 			l.WithError(err).Warn("Cannot tell whether this node is the HA leader; skipped the database checks.")
 		}

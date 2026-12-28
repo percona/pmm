@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/jmoiron/sqlx"
@@ -84,6 +85,42 @@ func TestIsLeader(t *testing.T) {
 
 	_, err = isLeader(t.Context(), srv.URL+"/wrong", "pmm-0")
 	require.Error(t, err)
+}
+
+func TestRunPmmRepairLoopSignalsAfterThePassOfTheLeader(t *testing.T) {
+	const db = "pmm_repairloop_test"
+	node := testNode(t, db)
+	_, err := node.db.ExecContext(t.Context(), "CREATE DATABASE "+db)
+	require.NoError(t, err)
+
+	for role, want := range map[string]int{"LEADER": 1, "FOLLOWER": 0} {
+		t.Run(role, func(t *testing.T) {
+			t.Setenv("PMM_HA_NODE_ID", "pmm-0")
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(`{"nodes":[{"node_name":"pmm-0","role":"NODE_ROLE_` + role + `"}]}`))
+			}))
+			t.Cleanup(srv.Close)
+
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+			checked := make(chan struct{}, 1)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				runPmmRepairLoop(ctx, srv.URL, []chNode{node}, []replicatedDB{qanTestDB(db)}, checked)
+			}()
+			if want == 1 {
+				select {
+				case <-checked:
+				case <-ctx.Done():
+					assert.Fail(t, "the leader's pass sent no signal")
+				}
+				cancel()
+			}
+			<-done
+			assert.Empty(t, checked)
+		})
+	}
 }
 
 // testNode is the ClickHouse that `make test-env-up` starts, with database db dropped now and after the test.
