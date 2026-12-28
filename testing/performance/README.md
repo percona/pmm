@@ -8,14 +8,21 @@ and upgrade the PMM client across them.
 
 `qa-performance.yml`, a part of the nightly suite, runs the steps of `upgrade_under_load.sh`:
 
-1. PMM Server on the last release (8 vCPU, 16 GB) and one client VM with 50 `pmm-client`
-   containers, each its own node with one MySQL, PostgreSQL or MongoDB service (`clients/`).
-2. 20 minutes of load, then a 20 minute baseline.
-3. The server and every client are upgraded to the build under test: `3-dev-latest`, or the
-   release candidate.
-4. The same 20 + 20 minutes again, then `report.sh` compares the two windows.
+1. PMM Server on a release, and `pmm-client` containers on client VMs, each its own node with one
+   MySQL, PostgreSQL or MongoDB service (`clients/`).
+2. 20 minutes of load, then 20 minutes measured.
+3. The server and every client are upgraded, and measured the same way again.
+4. `report.sh` compares each version with the one before.
 
-It fails when a client, a service or its QAN data is missing in either window, or when a CPU
+| | Nightly | Release candidate (a tag with `-rc`) |
+| --- | --- | --- |
+| Upgrades | last release -> `3-dev-latest` | the two releases before it -> the candidate, e.g. 3.10.0 -> 3.11.0 -> 3.12.0-rc |
+| Clients | 50 | 300 |
+| PMM Server | 8 vCPU, 16 GB | 16 vCPU, 32 GB |
+| Time | about 1.5 hours | about 3 hours |
+
+The upgrade to the build under test decides the result; the one between two releases only gets a
+report. It fails when a client, a service or its QAN data is missing in either window, or when a CPU
 or memory check grows by more than 10% (25% for `pmm-managed`, whose memory swings by itself).
 The VMs are always deleted. A failed run uploads `performance-evidence`: PMM Server's logs, and
 its own metrics as a [pmm-dump](https://docs.percona.com/pmm-dump-documentation/) file that you
@@ -26,7 +33,7 @@ To run it alone, start the **QA Performance** workflow, or call the steps yourse
 ```bash
 export LINODE_CLI_TOKEN=...   # Linodes, StackScripts and Firewalls, read/write
 export PERF_RUN_ID=myrun-01 PERF_CLIENTS=10 PERF_WARMUP_MIN=5 PERF_WINDOW_MIN=5
-for step in server clients baseline upgrade after report; do ./upgrade_under_load.sh $step || break; done
+for step in server clients measure "upgrade perconalab 3-dev-latest" measure report; do ./upgrade_under_load.sh $step || break; done
 ./upgrade_under_load.sh cleanup   # always: nothing else deletes the VMs before the next nightly
 ```
 

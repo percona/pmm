@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs on the client VM. One MySQL, PostgreSQL and MongoDB, each with a light workload, and N
-# pmm-client containers that monitor them (2:2:1 MySQL:PostgreSQL:MongoDB).
+# pmm-client containers that monitor them, a third each.
 # The DB load stays light on purpose: what stresses PMM is the number of agents.
-#   load.sh start <count> | upgrade
+#   load.sh start <first> <count> | upgrade
 set -euo pipefail
 cd /root/perf || exit 1
 # Read, not sourced: the PMM password in this file may hold characters the shell would expand.
@@ -45,12 +45,12 @@ client_run() { # name node db
 }
 
 cmd_start() {
-  local count=$1 i db
+  local first=$1 count=$2 i db
   db_up
   docker pull -q "$CLIENT_IMAGE" >/dev/null
   : >containers.tsv
-  for i in $(seq "$count"); do
-    case $((i % 5)) in 1 | 3) db=mysql ;; 2 | 4) db=postgresql ;; 0) db=mongodb ;; esac
+  for i in $(seq "$first" $((first + count - 1))); do
+    case $((i % 3)) in 1) db=mysql ;; 2) db=postgresql ;; 0) db=mongodb ;; esac
     printf '%s\t%s\t%s\n' "$(printf 'pc%03d' "$i")" "$(printf 'pc-%03d' "$i")" "$db" >>containers.tsv
   done
   # Staggered, so the server sees a ramp rather than every agent registering at once.
@@ -67,7 +67,7 @@ cmd_upgrade() {
 }
 
 case ${1:-} in
-  start) cmd_start "$2" ;;
+  start) cmd_start "$2" "$3" ;;
   upgrade) cmd_upgrade ;;
-  *) echo "usage: load.sh start <count> | upgrade" >&2; exit 2 ;;
+  *) echo "usage: load.sh start <first> <count> | upgrade" >&2; exit 2 ;;
 esac

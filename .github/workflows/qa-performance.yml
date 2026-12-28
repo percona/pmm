@@ -4,29 +4,17 @@ name: "QA Performance"
 on:
   workflow_call:
     inputs:
-      from_tag:
-        type: string
-        default: '3'
       to_tag:
         type: string
         default: '3-dev-latest'
-      clients:
-        type: string
-        default: '50'
     secrets:
       LINODE_TOKEN:
         required: true
   workflow_dispatch:
     inputs:
-      from_tag:
-        description: 'percona/pmm-server and pmm-client tag to start on; 3 is the last release'
-        default: '3'
       to_tag:
-        description: 'perconalab/pmm-server and pmm-client tag to upgrade to, e.g. 3-dev-latest or 3.13.0-rc'
+        description: 'perconalab/pmm-server and pmm-client tag under test: 3-dev-latest, or a release candidate such as 3.13.0-rc for the big test'
         default: '3-dev-latest'
-      clients:
-        description: 'Number of PMM clients, up to about 75'
-        default: '50'
 
 permissions:
   contents: read
@@ -35,13 +23,14 @@ jobs:
   upgrade:
     name: Upgrade under load
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 220
     env:
       PERF_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
       PERF_DIR: perf-run
-      FROM_TAG: ${{ inputs.from_tag }}
       TO_TAG: ${{ inputs.to_tag }}
-      PERF_CLIENTS: ${{ inputs.clients }}
+      # A release candidate gets the size of the manual release test.
+      PERF_CLIENTS: ${{ contains(inputs.to_tag, '-rc') && '300' || '50' }}
+      PERF_SERVER_TYPE: ${{ contains(inputs.to_tag, '-rc') && 'g6-dedicated-16' || 'g6-dedicated-8' }}
       LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
     defaults:
       run:
@@ -54,20 +43,39 @@ jobs:
       - name: Install linode-cli
         run: pipx install linode-cli
 
-      - name: Start PMM Server on the last release
+      - name: Find the two releases before the release candidate
+        if: ${{ contains(inputs.to_tag, '-rc') }}
+        run: |
+          version=${TO_TAG%%-rc*}
+          releases=$(git ls-remote --tags --refs origin 'v3.*' | sed -nE 's,.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$,\1,p')
+          mapfile -t previous < <(printf '%s\n' "$releases" "$version" | sort -Vu | grep -Fx -B2 "$version" | head -n -1)
+          [ "${#previous[@]}" -eq 2 ]
+          echo "Upgrade path: ${previous[0]} -> ${previous[1]} -> $TO_TAG"
+          echo "FROM_TAG=${previous[0]}" >>"$GITHUB_ENV"
+          echo "LAST_RELEASE=${previous[1]}" >>"$GITHUB_ENV"
+
+      - name: Start PMM Server
         run: testing/performance/upgrade_under_load.sh server
 
       - name: Connect the clients
         run: testing/performance/upgrade_under_load.sh clients
 
-      - name: Measure before the upgrade
-        run: testing/performance/upgrade_under_load.sh baseline
+      - name: Measure the first version
+        run: testing/performance/upgrade_under_load.sh measure
 
-      - name: Upgrade PMM Server and the clients
-        run: testing/performance/upgrade_under_load.sh upgrade
+      - name: Upgrade to the last release
+        if: ${{ contains(inputs.to_tag, '-rc') }}
+        run: testing/performance/upgrade_under_load.sh upgrade percona "$LAST_RELEASE"
 
-      - name: Measure after the upgrade
-        run: testing/performance/upgrade_under_load.sh after
+      - name: Measure the last release
+        if: ${{ contains(inputs.to_tag, '-rc') }}
+        run: testing/performance/upgrade_under_load.sh measure
+
+      - name: Upgrade to the build under test
+        run: testing/performance/upgrade_under_load.sh upgrade perconalab "$TO_TAG"
+
+      - name: Measure the build under test
+        run: testing/performance/upgrade_under_load.sh measure
 
       - name: Compare
         run: testing/performance/upgrade_under_load.sh report
@@ -87,7 +95,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: performance-report
-          path: perf-run/perf-report.json
+          path: perf-run/perf-report-*.json
           if-no-files-found: ignore
 
       - name: Upload the logs and metrics
@@ -123,4 +131,7 @@ jobs:
         if: ${{ steps.report.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: testing/pages/performance/ci/publish_report.sh perf-report.json
+        run: |
+          for report in perf-report-*.json; do
+            testing/pages/performance/ci/publish_report.sh "$report"
+          done
