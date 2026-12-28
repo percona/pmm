@@ -135,10 +135,17 @@ func TestPatternHashMatchesRules(t *testing.T) {
 func TestPatternExprMasksVariableParts(t *testing.T) {
 	t.Parallel()
 
-	var got string
-	line := "'2026-10-11T10:00:00Z took 15ms id=3f2a9c1e7b user=''bob'''"
-	require.NoError(t, openTestDB(t, "default").Get(&got, "SELECT "+logpatterns.Expr(line)))
-	assert.Equal(t, "? took ? id=? user='?'", got)
+	db := openTestDB(t, "default")
+	for line, want := range map[string]string{
+		"2026-10-11T10:00:00Z took 15ms id=3f2a9c1e7b user='bob'": "? took ? id=? user='?'",
+		"Can't open file: './shop/orders.ibd' (errno: 2)":         "Can't open file: '?' (errno: ?)",
+		"Can't find record in 'users'":                            "Can't find record in '?'",
+		"'root'@'h' isn't 'it''s' or \"y\"'z'":                    "'?'@'?' isn't '?' or '?'",
+	} {
+		var got string
+		require.NoError(t, db.Get(&got, "SELECT "+logpatterns.Expr("line")+" FROM (SELECT ? AS line)", line))
+		assert.Equal(t, want, got, line)
+	}
 }
 
 func TestRunOtelKeepsItsOwnMigrationsTable(t *testing.T) {

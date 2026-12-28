@@ -51,3 +51,23 @@ func TestRulesCompile(t *testing.T) {
 		require.NoError(t, err, r[0])
 	}
 }
+
+func TestRulesMaskQuotedValues(t *testing.T) {
+	t.Parallel()
+
+	for line, want := range map[string]string{
+		"Can't open file: './shop/orders.ibd' (errno: 2)": "Can't open file: '?' (errno: ?)",
+		"Can't find record in 'users'":                    "Can't find record in '?'",
+		`Couldn't read "a b" or "c"`:                      "Couldn't read '?' or '?'",
+		"the servers' table 'x' isn't there":              "the servers' table '?' isn't there",
+		"'root'@'10.0.0.1' denied":                        "'?'@'?' denied",
+		"IN ('a','b', 'c')":                               "IN ('?')",
+		"name='it''s', x=\"y\"'z'":                        "name='?', x='?'",
+	} {
+		got := line
+		for _, r := range rules {
+			got = regexp.MustCompile(r[0]).ReplaceAllString(got, strings.ReplaceAll(r[1], `\1`, "${1}"))
+		}
+		assert.Equal(t, want, got, line)
+	}
+}
