@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+#
+# pmm-framework -- provision databases and register them with a PMM Server.
+#
+#   ./pmm-framework --database ps=8.4 --database psmdb,SETUP_TYPE=sharding
+#   ./pmm-framework --parallel --pmm-server-ip 10.0.0.5 --database valkey=8
+#   ./pmm-framework --help
+#
+# See ARCHITECTURE.md for the module map and how to add a database.
+
+set -euo pipefail
+
+# 5.1 for `wait -n -p`.
+if ((BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1))); then
+  printf 'ERROR: pmm-framework requires Bash 5.1 or newer (found %s).\n' \
+    "$BASH_VERSION" >&2
+  exit 1
+fi
+
+# A failing $(...) aborts instead of yielding ''.
+shopt -s inherit_errexit
+
+FRAMEWORK_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+PMM_QA_ROOT=$(cd "$FRAMEWORK_DIR/.." && pwd)
+QA_INTEGRATION_ROOT=$(cd "$PMM_QA_ROOT/.." && pwd)
+export FRAMEWORK_DIR PMM_QA_ROOT QA_INTEGRATION_ROOT
+
+# shellcheck source=lib/common.sh
+source "$FRAMEWORK_DIR/lib/common.sh"
+# shellcheck source=lib/config.sh
+source "$FRAMEWORK_DIR/lib/config.sh"
+# shellcheck source=lib/cli.sh
+source "$FRAMEWORK_DIR/lib/cli.sh"
+# shellcheck source=lib/pmm_server.sh
+source "$FRAMEWORK_DIR/lib/pmm_server.sh"
+# shellcheck source=lib/images.sh
+source "$FRAMEWORK_DIR/lib/images.sh"
+# shellcheck source=lib/run_helpers.sh
+source "$FRAMEWORK_DIR/lib/run_helpers.sh"
+# shellcheck source=lib/pmm_client.sh
+source "$FRAMEWORK_DIR/lib/pmm_client.sh"
+# shellcheck source=images/mysql/setup.sh
+source "$FRAMEWORK_DIR/images/mysql/setup.sh"
+# shellcheck source=images/pxc-proxysql/setup.sh
+source "$FRAMEWORK_DIR/images/pxc-proxysql/setup.sh"
+# shellcheck source=images/pdpgsql/setup.sh
+source "$FRAMEWORK_DIR/images/pdpgsql/setup.sh"
+# shellcheck source=images/pgsql/setup.sh
+source "$FRAMEWORK_DIR/images/pgsql/setup.sh"
+# shellcheck source=images/psmdb/setup.sh
+source "$FRAMEWORK_DIR/images/psmdb/setup.sh"
+# shellcheck source=images/pcsm/setup.sh
+source "$FRAMEWORK_DIR/images/pcsm/setup.sh"
+# shellcheck source=images/haproxy/setup.sh
+source "$FRAMEWORK_DIR/images/haproxy/setup.sh"
+# shellcheck source=images/external/setup.sh
+source "$FRAMEWORK_DIR/images/external/setup.sh"
+# shellcheck source=images/valkey/setup.sh
+source "$FRAMEWORK_DIR/images/valkey/setup.sh"
+# shellcheck source=lib/execution.sh
+source "$FRAMEWORK_DIR/lib/execution.sh"
+
+parse_args "$@"
+
+require_command docker
+require_command curl
+
+run_database_setups
