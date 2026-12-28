@@ -50,7 +50,12 @@ type chNode struct {
 	db   *sqlx.DB
 }
 
-// pmmCopy is one node's pmm database: its UUID ("" when the node has none) and metrics row count.
+// replicatedDB is a database that every node holds one copy of; the copy with the most rows in rowsTable is the one to keep.
+type replicatedDB struct {
+	name, rowsTable string
+}
+
+// pmmCopy is one node's copy of a replicatedDB: its UUID ("" when the node has none) and the row count of its rowsTable.
 type pmmCopy struct {
 	uuid string
 	rows uint64
@@ -79,7 +84,7 @@ func openNodes(dsn, list string) ([]chNode, error) {
 	return nodes, nil
 }
 
-// keptUUID returns the UUID of the copy with the most rows (the lowest UUID on a tie), or "" when no node has pmm.
+// keptUUID returns the UUID of the copy with the most rows (the lowest UUID on a tie), or "" when no node has one.
 func keptUUID(copies []pmmCopy) string {
 	var best pmmCopy
 	for _, c := range copies {
@@ -90,9 +95,9 @@ func keptUUID(copies []pmmCopy) string {
 	return best.uuid
 }
 
-func readCopy(ctx context.Context, node chNode, db string) (pmmCopy, error) {
+func readCopy(ctx context.Context, node chNode, db replicatedDB) (pmmCopy, error) {
 	var c pmmCopy
-	err := node.db.GetContext(ctx, &c.uuid, "SELECT toString(uuid) FROM system.databases WHERE name = ?", db)
+	err := node.db.GetContext(ctx, &c.uuid, "SELECT toString(uuid) FROM system.databases WHERE name = ?", db.name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, nil
 	}
@@ -100,7 +105,7 @@ func readCopy(ctx context.Context, node chNode, db string) (pmmCopy, error) {
 		return c, err
 	}
 
-	err = node.db.GetContext(ctx, &c.rows, "SELECT count() FROM "+db+".metrics")
+	err = node.db.GetContext(ctx, &c.rows, "SELECT count() FROM "+db.name+"."+db.rowsTable)
 	exception, ok := errors.AsType[*clickhouse.Exception](err)
 	if ok && exception.Code == unknownTableErrorCode {
 		return c, nil
@@ -108,9 +113,9 @@ func readCopy(ctx context.Context, node chNode, db string) (pmmCopy, error) {
 	return c, err
 }
 
-// fixPmm brings every node onto one pmm database: it creates pmm where it is missing and, with canDrop
+// fixPmm brings every node onto one copy of db: it creates db where it is missing and, with canDrop
 // (the HA leader only), replaces every other copy with the one with the most rows. See PMM-15785.
-func fixPmm(ctx context.Context, nodes []chNode, db string, canDrop bool) error {
+func fixPmm(ctx context.Context, nodes []chNode, db replicatedDB, canDrop bool) error {
 	l := logrus.WithField("component", "pmm-db")
 	copies := make([]pmmCopy, len(nodes))
 	for i, node := range nodes {
@@ -123,14 +128,14 @@ func fixPmm(ctx context.Context, nodes []chNode, db string, canDrop bool) error 
 
 	kept := keptUUID(copies)
 	if kept == "" {
-		// No node has pmm: the first node's UUID wins, so qan-api2s starting together all use the same one.
-		_, err := nodes[0].db.ExecContext(ctx, fmt.Sprintf("CREATE DATABASE IF NOT EXISTS %s UUID '%s' %s", db, uuid.NewString(), replicatedEngine))
+		// No node has the database: the first node's UUID wins, so qan-api2s starting together all use the same one.
+		_, err := nodes[0].db.ExecContext(ctx, fmt.Sprintf("CREATE DATABASE IF NOT EXISTS %s UUID '%s' %s", db.name, uuid.NewString(), replicatedEngine))
 		if err != nil {
-			return fmt.Errorf("create %s on %s: %w", db, nodes[0].host, err)
+			return fmt.Errorf("create %s on %s: %w", db.name, nodes[0].host, err)
 		}
 		copies[0], err = readCopy(ctx, nodes[0], db)
 		if err != nil {
-			return fmt.Errorf("read %s on %s after create: %w", db, nodes[0].host, err)
+			return fmt.Errorf("read %s on %s after create: %w", db.name, nodes[0].host, err)
 		}
 		kept = copies[0].uuid
 	}
@@ -143,20 +148,20 @@ func fixPmm(ctx context.Context, nodes []chNode, db string, canDrop bool) error 
 		ll := l.WithFields(logrus.Fields{"node": nodes[i].host, "uuid": kept, "old_uuid": c.uuid, "dropped_rows": c.rows})
 		err := replaceCopy(ctx, nodes[i], keeper, db, kept, c.uuid != "")
 		if err != nil {
-			ll.WithError(err).Error("Failed to recreate the pmm database.")
+			ll.WithError(err).Errorf("Failed to recreate the %s database.", db.name)
 			continue
 		}
 		if c.uuid == "" {
-			ll.Warn("Created the missing pmm database with the UUID of the copy with the most rows.")
+			ll.Warnf("Created the missing %s database with the UUID of the copy with the most rows.", db.name)
 			continue
 		}
-		ll.Warn("Recreated the pmm database with the UUID of the copy with the most rows.")
+		ll.Warnf("Recreated the %s database with the UUID of the copy with the most rows.", db.name)
 	}
 	return nil
 }
 
-// replaceCopy drops target's pmm (if drop) and creates pmm with id, clearing stale Keeper entries through keeper.
-func replaceCopy(ctx context.Context, target, keeper chNode, db, id string, drop bool) error {
+// replaceCopy drops target's copy of db (if drop) and creates it with id, clearing stale Keeper entries through keeper.
+func replaceCopy(ctx context.Context, target, keeper chNode, db replicatedDB, id string, drop bool) error {
 	if drop {
 		// Another pass (a new leader) may have changed the kept copy since this one read it.
 		k, err := readCopy(ctx, keeper, db)
@@ -166,13 +171,13 @@ func replaceCopy(ctx context.Context, target, keeper chNode, db, id string, drop
 		if k.uuid != id {
 			return fmt.Errorf("the kept copy on %s changed to '%s', not dropping", keeper.host, k.uuid)
 		}
-		_, err = target.db.ExecContext(ctx, "DROP DATABASE "+db+" SYNC")
+		_, err = target.db.ExecContext(ctx, "DROP DATABASE "+db.name+" SYNC")
 		if err != nil {
 			return err
 		}
 	}
 
-	create := fmt.Sprintf("CREATE DATABASE IF NOT EXISTS %s UUID '%s' %s", db, id, replicatedEngine)
+	create := fmt.Sprintf("CREATE DATABASE IF NOT EXISTS %s UUID '%s' %s", db.name, id, replicatedEngine)
 	_, err := target.db.ExecContext(ctx, create)
 	exception, ok := errors.AsType[*clickhouse.Exception](err)
 	if ok && exception.Code == replicaAlreadyExistsErrorCode {
@@ -182,8 +187,8 @@ func replaceCopy(ctx context.Context, target, keeper chNode, db, id string, drop
 		if err != nil {
 			return err
 		}
-		_, _ = keeper.db.ExecContext(ctx, fmt.Sprintf("SYSTEM DROP DATABASE REPLICA '%s' FROM SHARD '%s' FROM DATABASE %s", replica, shard, db))
-		_, _ = keeper.db.ExecContext(ctx, fmt.Sprintf("SYSTEM DROP REPLICA '%s' FROM DATABASE %s", replica, db))
+		_, _ = keeper.db.ExecContext(ctx, fmt.Sprintf("SYSTEM DROP DATABASE REPLICA '%s' FROM SHARD '%s' FROM DATABASE %s", replica, shard, db.name))
+		_, _ = keeper.db.ExecContext(ctx, fmt.Sprintf("SYSTEM DROP REPLICA '%s' FROM DATABASE %s", replica, db.name))
 		_, err = target.db.ExecContext(ctx, create)
 	}
 	if err != nil {
@@ -191,7 +196,7 @@ func replaceCopy(ctx context.Context, target, keeper chNode, db, id string, drop
 	}
 
 	// Wait until the new replica has created the tables, so migrations do not race it.
-	_, err = target.db.ExecContext(ctx, "SYSTEM SYNC DATABASE REPLICA "+db)
+	_, err = target.db.ExecContext(ctx, "SYSTEM SYNC DATABASE REPLICA "+db.name)
 	return err
 }
 
@@ -235,19 +240,26 @@ func isLeader(ctx context.Context, url, nodeID string) (bool, error) {
 	return false, nil
 }
 
-// runPmmRepairLoop lets the HA leader run fixPmm at start and then every pmmRepairInterval.
-func runPmmRepairLoop(ctx context.Context, nodes []chNode, db string) {
+// fixAll runs fixPmm for each of dbs; a failure of one does not skip the others.
+func fixAll(ctx context.Context, l *logrus.Entry, nodes []chNode, dbs []replicatedDB) {
+	for _, db := range dbs {
+		err := fixPmm(ctx, nodes, db, true)
+		if err != nil {
+			l.WithError(err).Warnf("Skipped the %s database check.", db.name)
+		}
+	}
+}
+
+// runPmmRepairLoop lets the HA leader run fixPmm for each of dbs at start and then every pmmRepairInterval.
+func runPmmRepairLoop(ctx context.Context, nodes []chNode, dbs []replicatedDB) {
 	l := logrus.WithField("component", "pmm-db")
 	for {
 		leader, err := isLeader(ctx, haNodesURL, os.Getenv("PMM_HA_NODE_ID"))
 		if err != nil {
-			l.WithError(err).Warn("Cannot tell whether this node is the HA leader; skipped the pmm database check.")
+			l.WithError(err).Warn("Cannot tell whether this node is the HA leader; skipped the database checks.")
 		}
 		if leader {
-			err = fixPmm(ctx, nodes, db, true)
-			if err != nil {
-				l.WithError(err).Warn("Skipped the pmm database check.")
-			}
+			fixAll(ctx, l, nodes, dbs)
 		}
 
 		t := time.NewTimer(pmmRepairInterval)

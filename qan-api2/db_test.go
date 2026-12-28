@@ -132,7 +132,7 @@ func TestCreateDbIfNotExists(t *testing.T) {
 			dsn = "clickhouse://default:clickhouse@127.0.0.1:19000/pmm_created_db"
 		}
 
-		err := createDB(dsn, "", nil)
+		err := createDB(t.Context(), dsn, qanTestDB("pmm_created_db"), "", nil)
 
 		require.NoError(t, err, "Check connection after we create database")
 	})

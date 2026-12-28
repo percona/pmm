@@ -61,6 +61,7 @@ The `metrics` table stores one row per query fingerprint per collection period:
 - **Tool**: `github.com/golang-migrate/migrate/v4` with ClickHouse driver
 - **Source**: Embedded SQL files (`migrations/sql/`) via `embed.FS`
 - **Templating**: `utils/templatefs` selects MergeTree vs ReplicatedMergeTree based on cluster config
+- **OTEL**: `migrations/otel/sql/` holds the `otel` database's own migrations, run by `migrations.RunOtel()` from `oteldb.go`; a failed one is run again until it succeeds, so it must be safe to repeat, and it never stops QAN
 - **Flow**: `migrations.Run()` in `db.go` runs `Up()` on startup; handles dirty-state recovery
 
 ### Data Retention
@@ -93,7 +94,8 @@ CLI flags (parsed via `kingpin`):
 - `--clickhouse-addr`, `--clickhouse-name`, `--clickhouse-user`, `--clickhouse-password` — ClickHouse connection parameters
 - `--clickhouse-cluster` — enable cluster mode
 - `--clickhouse-cluster-name` — cluster name for ReplicatedMergeTree
-- `--clickhouse-nodes` (`PMM_CLICKHOUSE_NODES`) — PMM HA ClickHouse replicas; keeps one `pmm` database on all of them (`pmmdb.go`)
+- `--clickhouse-nodes` (`PMM_CLICKHOUSE_NODES`) — PMM HA ClickHouse replicas; keeps one `pmm` and one `otel` database on all of them (`pmmdb.go`)
+- `--clickhouse-otel-name` (`PMM_CLICKHOUSE_OTEL_DATABASE`, default `otel`) — database for OpenTelemetry data
 - `--data-retention` — how long to keep data (default 30 days)
 - `--debug`, `--trace` — logging levels
 

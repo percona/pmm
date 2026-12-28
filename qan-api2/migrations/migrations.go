@@ -1,35 +1,50 @@
 package migrations
 
 import (
+	"context"
+	"database/sql"
 	"embed"
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
+	"io/fs"
+	"time"
 
 	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database"
+	chmigrate "github.com/golang-migrate/migrate/v4/database/clickhouse"
+	"github.com/golang-migrate/migrate/v4/source"
 	bindata "github.com/golang-migrate/migrate/v4/source/go_bindata"
 	"github.com/jmoiron/sqlx"
 	"github.com/sirupsen/logrus"
 
 	"github.com/percona/pmm/qan-api2/utils/templatefs"
-	"github.com/percona/pmm/utils/dsnutils"
 )
 
 const (
 	metricsEngineSimple           = "MergeTree"
 	metricsEngineCluster          = "ReplicatedMergeTree"
 	schemaMigrationsEngineCluster = "ReplicatedMergeTree ORDER BY version"
+	otelMigrationsTable           = "otel_schema_migrations"
 )
 
 //go:embed sql/*.sql
 var eFS embed.FS
 
+// The migrations of the otel database, separate from those of the QAN database.
+//
+//go:embed otel/sql/*.sql
+var otelFS embed.FS
+
 func IsClickhouseClusterReady(dsn string, clusterName string) (bool, error) {
+	return isClusterReady(dsn, clusterName, logrus.InfoLevel)
+}
+
+func isClusterReady(dsn string, clusterName string, level logrus.Level) (bool, error) {
 	var args []any
-	sql := "SELECT sum(is_local = 0) AS remote_hosts FROM system.clusters"
+	query := "SELECT sum(is_local = 0) AS remote_hosts FROM system.clusters"
 	if clusterName != "" {
-		sql = fmt.Sprintf("%s WHERE cluster = ?", sql)
+		query = fmt.Sprintf("%s WHERE cluster = ?", query)
 		args = append(args, clusterName)
 	}
 
@@ -39,8 +54,8 @@ func IsClickhouseClusterReady(dsn string, clusterName string) (bool, error) {
 	}
 	defer db.Close() //nolint:errcheck
 
-	logrus.WithField("component", "migrations").Printf("Executing query: %s; args: %v", sql, args)
-	rows, err := db.Queryx(fmt.Sprintf("%s;", sql), args...)
+	logrus.WithField("component", "migrations").Logf(level, "Executing query: %s; args: %v", query, args)
+	rows, err := db.Queryx(fmt.Sprintf("%s;", query), args...)
 	if err != nil {
 		return false, err
 	}
@@ -58,23 +73,6 @@ func IsClickhouseClusterReady(dsn string, clusterName string) (bool, error) {
 	return false, nil
 }
 
-// Force schema_migrations table cluster engine.
-func addSchemaMigrationsParams(dsn string) (string, error) {
-	u, err := url.Parse(dsn)
-	if err != nil {
-		return "", err
-	}
-
-	// Values prefixed with "x", such as "x-migrations-table-engine", are part of the query.
-	// Since x-migrations-table-engine contains special chars, it must not be escaped.
-	q := u.Query()
-	q.Set("x-migrations-table-engine", schemaMigrationsEngineCluster)
-	u.RawQuery = q.Encode()
-	logrus.Debugf("ClickHouse cluster detected, setting schema_migrations table engine to: %s", schemaMigrationsEngineCluster)
-
-	return u.String(), nil
-}
-
 func GetEngine(isCluster bool) string {
 	if isCluster {
 		return metricsEngineCluster
@@ -83,24 +81,43 @@ func GetEngine(isCluster bool) string {
 	return metricsEngineSimple
 }
 
+// chain is one set of migrations with the table that records them.
+type chain struct {
+	files embed.FS
+	dir   string
+	table string
+	level logrus.Level // of the lines that every run logs
+	up    func(conn *sql.DB, src source.Driver, dst database.Driver) error
+}
+
+// Run applies the migrations of the QAN database.
 func Run(dsn string, templateData map[string]any, isCluster bool, clusterName string) error {
+	c := chain{files: eFS, dir: "sql", table: "schema_migrations", level: logrus.InfoLevel, up: up}
+	return c.run(dsn, templateData, isCluster, clusterName)
+}
+
+// RunOtel applies the migrations of the otel database, which must exist. The caller retries it every minute, so it logs
+// nothing and continues after a failed migration.
+func RunOtel(dsn string, templateData map[string]any, isCluster bool, clusterName string) error {
+	c := chain{files: otelFS, dir: "otel/sql", table: otelMigrationsTable, level: logrus.DebugLevel, up: upOtel}
+	return c.run(dsn, templateData, isCluster, clusterName)
+}
+
+func (c chain) run(dsn string, templateData map[string]any, isCluster bool, clusterName string) error {
 	l := logrus.WithField("component", "migrations")
+	config := &chmigrate.Config{MigrationsTable: c.table}
 	if isCluster {
-		isClusterReady, err := IsClickhouseClusterReady(dsn, clusterName)
+		isClusterReady, err := isClusterReady(dsn, clusterName, c.level)
 		if err != nil {
 			return err
 		}
 		if isClusterReady {
-			l.Infof("ClickHouse cluster detected, adjusting DSN for migrations, original dsn: %s", dsnutils.RedactDSN(dsn))
-			dsn, err = addSchemaMigrationsParams(dsn)
-			if err != nil {
-				return err
-			}
-			l.Infof("Adjusted DSN for migrations: %s", dsnutils.RedactDSN(dsn))
+			l.Logf(c.level, "ClickHouse cluster detected, setting %s table engine to: %s", c.table, schemaMigrationsEngineCluster)
+			config.MigrationsTableEngine = schemaMigrationsEngineCluster
 		}
 	}
 
-	tfs := templatefs.NewTemplateFS(eFS, templateData, "sql")
+	tfs := templatefs.NewTemplateFS(c.files, templateData, c.dir)
 	names, err := tfs.Names()
 	if err != nil {
 		return err
@@ -110,7 +127,24 @@ func Run(dsn string, templateData map[string]any, isCluster bool, clusterName st
 		return err
 	}
 
-	m, err := migrate.NewWithSourceInstance("go-bindata", instance, dsn)
+	// The connection is opened here because the driver leaves its own one open when it fails to start, and the caller of
+	// RunOtel retries for as long as it takes.
+	conn, err := sql.Open("clickhouse", dsn)
+	if err != nil {
+		return err
+	}
+	defer conn.Close() //nolint:errcheck
+	driver, err := chmigrate.WithInstance(conn, config)
+	if err != nil {
+		return fmt.Errorf("failed to open database: %w", err)
+	}
+
+	return c.up(conn, instance, driver)
+}
+
+func up(_ *sql.DB, src source.Driver, dst database.Driver) error {
+	l := logrus.WithField("component", "migrations")
+	m, err := migrate.NewWithInstance("go-bindata", src, "clickhouse", dst)
 	if err != nil {
 		return err
 	}
@@ -142,4 +176,58 @@ func Run(dsn string, templateData map[string]any, isCluster bool, clusterName st
 	}
 
 	return err
+}
+
+// upOtel does what migrate.Migrate.Up does, which leaves a transaction and a buffer behind when it can't write the version.
+// It runs a migration that failed before again, so every migration of the otel database must be safe to repeat.
+func upOtel(conn *sql.DB, src source.Driver, dst database.Driver) error {
+	applied, dirty, err := dst.Version()
+	if err != nil {
+		return err
+	}
+	if dirty {
+		applied--
+	}
+
+	version, err := src.First()
+	for ; err == nil; version, err = src.Next(version) {
+		if int(version) <= applied {
+			continue
+		}
+		err = applyOtel(conn, src, dst, version)
+		if err != nil {
+			return err
+		}
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // no more migrations
+	}
+	return err
+}
+
+func applyOtel(conn *sql.DB, src source.Driver, dst database.Driver, version uint) error {
+	body, _, err := src.ReadUp(version)
+	if err != nil {
+		return err
+	}
+	defer body.Close() //nolint:errcheck
+
+	err = setOtelVersion(conn, version, true)
+	if err != nil {
+		return err
+	}
+	err = dst.Run(body)
+	if err != nil {
+		return err
+	}
+	return setOtelVersion(conn, version, false)
+}
+
+func setOtelVersion(conn *sql.DB, version uint, dirty bool) error {
+	_, err := conn.ExecContext(context.Background(), "INSERT INTO "+otelMigrationsTable+" (version, dirty, sequence) VALUES (?, ?, ?)",
+		int64(version), dirty, time.Now().UnixNano())
+	if err != nil {
+		return fmt.Errorf("failed to write migration version %d: %w", version, err)
+	}
+	return nil
 }

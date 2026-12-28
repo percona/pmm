@@ -17,13 +17,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/jmoiron/sqlx"
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -105,6 +109,10 @@ func testNode(t *testing.T, db string) chNode {
 	return node
 }
 
+func qanTestDB(name string) replicatedDB {
+	return replicatedDB{name: name, rowsTable: "metrics"}
+}
+
 func TestFixPmmChangesNothingWhenANodeDoesNotAnswer(t *testing.T) {
 	t.Parallel()
 
@@ -115,10 +123,10 @@ func TestFixPmmChangesNothingWhenANodeDoesNotAnswer(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, down.Close()) })
 
 	// The answering node comes first, so it has been read before the pass meets the silent one.
-	err = fixPmm(t.Context(), []chNode{node, {host: "127.0.0.1:1", db: down}}, db, true)
+	err = fixPmm(t.Context(), []chNode{node, {host: "127.0.0.1:1", db: down}}, qanTestDB(db), true)
 	require.ErrorContains(t, err, "127.0.0.1:1 does not answer, changing nothing")
 
-	c, err := readCopy(t.Context(), node, db)
+	c, err := readCopy(t.Context(), node, qanTestDB(db))
 	require.NoError(t, err)
 	assert.Empty(t, c.uuid, "nothing may be created while a node does not answer")
 }
@@ -134,7 +142,52 @@ func TestReadCopyDatabaseWithoutTables(t *testing.T) {
 	err = node.db.GetContext(t.Context(), &want, "SELECT toString(uuid) FROM system.databases WHERE name = ?", db)
 	require.NoError(t, err)
 
-	c, err := readCopy(t.Context(), node, db)
+	c, err := readCopy(t.Context(), node, qanTestDB(db))
 	require.NoError(t, err)
 	assert.Equal(t, pmmCopy{uuid: want, rows: 0}, c)
+}
+
+func TestReadCopyCountsTheRankingTable(t *testing.T) {
+	t.Parallel()
+
+	const db = "otel_readcopy_test"
+	node := testNode(t, db)
+	for _, q := range []string{
+		"CREATE DATABASE " + db,
+		"CREATE TABLE " + db + ".logs (x UInt8) ENGINE = Memory",
+		"INSERT INTO " + db + ".logs VALUES (1), (2)",
+	} {
+		_, err := node.db.ExecContext(t.Context(), q)
+		require.NoError(t, err, q)
+	}
+
+	c, err := readCopy(t.Context(), node, replicatedDB{name: db, rowsTable: "logs"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, c.uuid)
+	assert.Equal(t, uint64(2), c.rows)
+}
+
+func TestFixAllContinuesAfterAFailure(t *testing.T) {
+	t.Parallel()
+
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	nodes := []chNode{{host: "ch-0", db: sqlx.NewDb(sqlDB, "clickhouse")}}
+
+	const readUUID = `SELECT toString\(uuid\) FROM system\.databases`
+	uuids := []string{"uuid"}
+	mock.ExpectQuery(readUUID).WithArgs("pmm").WillReturnError(errors.New("no answer"))
+	mock.ExpectQuery(readUUID).WithArgs("otel").WillReturnRows(sqlmock.NewRows(uuids))
+	mock.ExpectExec("CREATE DATABASE IF NOT EXISTS otel UUID").WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(readUUID).WithArgs("otel").WillReturnRows(sqlmock.NewRows(uuids).AddRow("u1"))
+	mock.ExpectQuery(`SELECT count\(\) FROM otel\.logs`).WillReturnRows(sqlmock.NewRows([]string{"count()"}).AddRow(0))
+	mock.ExpectClose()
+
+	logger, hook := logrustest.NewNullLogger()
+	fixAll(t.Context(), logrus.NewEntry(logger), nodes, []replicatedDB{{name: "pmm", rowsTable: "metrics"}, {name: "otel", rowsTable: "logs"}})
+
+	require.Len(t, hook.AllEntries(), 1)
+	assert.Equal(t, "Skipped the pmm database check.", hook.LastEntry().Message)
+	require.NoError(t, sqlDB.Close())
+	require.NoError(t, mock.ExpectationsWereMet())
 }
