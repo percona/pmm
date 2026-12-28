@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ToggleButtonGroupProps } from '@mui/material';
 import { LabeledContentProps } from '../../../labeled-content';
 import {
@@ -11,7 +12,7 @@ export type ToggleButtonGroupInputProps<T extends FieldValues = FieldValues> = {
   /** Form field the selected value is stored under; also drives the test id. */
   name: FieldPath<T>;
   /** Heading shown above the group; without it only the buttons render. */
-  label?: string;
+  label?: ReactNode;
   /** Settings for the heading rendered by `LabeledContent`, such as a caption or required asterisk. */
   labelProps?: LabeledContentProps;
   /** react-hook-form control to bind to; the input still needs a `FormProvider` above it, because the selection is saved through the form context. */

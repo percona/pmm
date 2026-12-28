@@ -29,7 +29,6 @@ for (const instance of rdsPostgresqlInstances) {
 
       await pmmTest.step('Add the instance with auto-discovery limit 1', async () => {
         await addInstancePage.setAutoDiscoveryLimit('1');
-        await addInstancePage.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
         expect((await addInstancePage.addService()).status()).toEqual(200);
         await expect(servicesPage.builders.serviceRow(instance.serviceName)).toBeVisible({
           timeout: Timeouts.THIRTY_SECONDS,
@@ -88,7 +87,6 @@ pmmTest(
     });
 
     await pmmTest.step('Add the instance with collectors disabled', async () => {
-      await addInstancePage.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
       await addInstancePage.inputs.disableCollectors.fill('stat_database');
       expect((await addInstancePage.addService()).status()).toEqual(200);
       await expect(servicesPage.builders.serviceRow(rdsPostgresql16.serviceName)).toBeVisible({
@@ -132,7 +130,6 @@ for (const instance of rdsPostgresqlInstances) {
 
       await pmmTest.step('Add the instance', async () => {
         await addInstancePage.fillRdsInstanceForm(instance);
-        await addInstancePage.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
         expect((await addInstancePage.addService()).status()).toEqual(200);
         await expect(servicesPage.builders.serviceRow(instance.serviceName)).toBeVisible({
           timeout: Timeouts.THIRTY_SECONDS,

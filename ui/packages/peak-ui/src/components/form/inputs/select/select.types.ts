@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FormControlProps, SelectProps } from '@mui/material';
 import {
   Control,
@@ -14,7 +15,7 @@ export type SelectInputProps<T extends FieldValues = FieldValues> = {
   /** Form field the selected value is stored under; also drives the test ids. */
   name: FieldPath<T>;
   /** Floating label shown inside the field or at the top, depending on state. */
-  label?: string;
+  label?: ReactNode;
   /** Hint shown under the field. Validation errors only turn the field red, so pass the message here. */
   helperText?: React.ReactNode;
   /** MUI Select props forwarded to the dropdown, such as multiple or renderValue. */

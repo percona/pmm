@@ -6,8 +6,7 @@ import DialogContent from '@mui/material/DialogContent';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import Stack from '@mui/material/Stack';
-import { Dialog, DialogTitle, TextInput } from '@percona/peak-ui';
-import { SecretField } from 'components/secret-field';
+import { Dialog, DialogTitle, SecretInput, TextInput } from '@percona/peak-ui';
 import { useUploadDumps } from 'hooks/api/useDump';
 import { enqueueSnackbar } from 'notistack';
 import type { FC } from 'react';
@@ -106,10 +105,11 @@ export const SendToSupport: FC<SendToSupportProps> = ({
                   },
                 }}
               />
-              <SecretField
+              <SecretInput
                 name="password"
                 label={Messages.password}
                 testId="dump-support-password"
+                textFieldProps={{ autoComplete: 'off' }}
                 isRequired
               />
               <TextInput

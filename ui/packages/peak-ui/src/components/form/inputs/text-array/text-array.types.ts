@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Control } from 'react-hook-form';
 
 export type TextArrayProps = {
@@ -6,7 +7,7 @@ export type TextArrayProps = {
   /** Property of each row that holds the text, so a row is `{ [fieldKey]: string }`. */
   fieldKey: string;
   /** Heading shown above the list, next to the "Add new" button. */
-  label?: string;
+  label?: ReactNode;
   /** Placeholder shown in every empty text field. */
   placeholder?: string;
   /** react-hook-form control; outside a `FormProvider`, deleting a row does not re-validate the list. */

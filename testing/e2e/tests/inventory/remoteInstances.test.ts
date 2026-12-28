@@ -142,7 +142,7 @@ pmmTest(
     await expect(addInstancePage.inputs.metricsPath).toHaveValue('/metrics2');
     await expect(addInstancePage.inputs.port).toHaveValue(port);
     await expect(addInstancePage.inputs.username).toHaveValue('something');
-    await expect(addInstancePage.elements.schemaState).toHaveValue('https');
+    await expect(addInstancePage.elements.httpsScheme).toBeChecked();
   },
 );
 

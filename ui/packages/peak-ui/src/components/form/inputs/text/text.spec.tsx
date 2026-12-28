@@ -275,4 +275,35 @@ describe('TextInput', () => {
 
     expect(storedValue()).toBe('abc');
   });
+
+  it('renders a node as the label', () => {
+    render(
+      <Form>
+        <TextInput
+          name="host"
+          label={<span data-testid="custom-label">Host</span>}
+        />
+      </Form>
+    );
+
+    expect(
+      screen.getAllByTestId('custom-label')[0].closest('label')
+    ).not.toBeNull();
+  });
+
+  it('keeps the blur transform when the caller sets the htmlInput slot', () => {
+    render(
+      <Form
+        textFieldProps={{
+          onBlur: (event) => (event.target as HTMLInputElement).value.trim(),
+          slotProps: { htmlInput: { maxLength: 20 } },
+        }}
+      />
+    );
+
+    type('  abc  ');
+    fireEvent.blur(screen.getByTestId('text-input-host'));
+
+    expect(storedValue()).toBe('abc');
+  });
 });

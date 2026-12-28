@@ -431,7 +431,7 @@ After configuring your database server, add a MongoDB service with one of these 
 
     3. Click **Add service**.
 
-    ![!](../../../images/PMM_Add_Instance_MongoDB.jpg)
+    ![!](../../../images/PMM_Add_Instance_MongoDB.png)
 
 === "With environment variables"
     Use `--agent-env-vars` to pass environment variables from `pmm-agent` to `mongodb_exporter`:

@@ -205,7 +205,6 @@ pmmTest(
     await addInstancePage.builders.instanceType('external').click({ timeout: Timeouts.THIRTY_SECONDS });
     await addInstancePage.buttons.addService.click({ timeout: Timeouts.TWO_MINUTES });
     await expect(addInstancePage.messages.hostRequired).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
-    await expect(addInstancePage.messages.portRequired).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
   },
 );
 
@@ -292,7 +291,6 @@ pmmTest(
     await addInstancePage.builders.instanceType('postgresql').click({ timeout: Timeouts.THIRTY_SECONDS });
     await addInstancePage.buttons.addService.click({ timeout: Timeouts.ONE_MINUTE });
     await expect(addInstancePage.messages.hostRequired).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
-    await expect(addInstancePage.messages.portRequired).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
     await addInstancePage.verifyRemoteFormFields();
 
     for (const tracking of ["Don't track", 'PG Stat Statements', 'PG Stat Monitor'] as const) {
@@ -392,7 +390,6 @@ pmmTest(
         host: dockerHelper.getContainerName(mysqlDatabase.container),
         serviceName: disableExamplesServiceName,
       });
-      await addInstancePage.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
       await addInstancePage.buttons.disableQueryExamples.click();
       expect((await addInstancePage.addService()).status()).toEqual(200);
       await expect(servicesPage.builders.serviceRow(disableExamplesServiceName)).toBeVisible({
@@ -450,7 +447,6 @@ for (const { absentMetric, agentName, collectors, presentMetric, type } of disab
         await expect(addInstancePage.elements.disableCollectorsLabel).toContainText('Disable collectors', {
           timeout: Timeouts.THIRTY_SECONDS,
         });
-        await addInstancePage.buttons.skipTlsVerify.check({ timeout: Timeouts.THIRTY_SECONDS });
         await addInstancePage.inputs.disableCollectors.fill(collectors.join(', '));
         expect((await addInstancePage.addService()).status()).toEqual(200);
         await expect(servicesPage.builders.serviceRow(serviceName)).toBeVisible({

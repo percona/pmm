@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AutocompleteProps, TextFieldProps } from '@mui/material';
 import {
   Control,
@@ -19,7 +20,7 @@ export type AutoCompleteInputProps<
   /** Validation rules and other react-hook-form Controller settings for this field. */
   controllerProps?: Omit<UseControllerProps<TFieldValues>, 'name' | 'control'>;
   /** Floating label shown inside the field (that moves to the top when the field is focused/filled). */
-  label?: string;
+  label?: ReactNode;
   /** MUI Autocomplete props forwarded to the dropdown, such as multiple, freeSolo, or getOptionLabel. */
   autoCompleteProps?: Omit<
     AutocompleteProps<

@@ -38,6 +38,9 @@ export { default as RadioGroup } from './form/inputs/radio-group';
 export * from './form/inputs/switch';
 export { default as SwitchInput } from './form/inputs/switch';
 
+export * from './form/inputs/secret';
+export { default as SecretInput } from './form/inputs/secret';
+
 export * from './form/inputs/text';
 export { default as TextInput } from './form/inputs/text';
 
