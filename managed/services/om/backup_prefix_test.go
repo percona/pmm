@@ -91,8 +91,9 @@ func (f configureFixture) renameAll(t *testing.T) {
 }
 
 func TestFixedBackupPrefixRender(t *testing.T) {
+	t.Parallel()
 	t.Run("before the first backup a rename changes the path", func(t *testing.T) {
-		f := namedPrefixFixture(t, lockTestDB(t))
+		f := namedPrefixFixture(t, parallelTestDB(t))
 		_, before := f.configureState(t)
 		_, err := f.svc.db.Exec("UPDATE om_clusters SET name = 'renamed' WHERE id = $1", f.clusterID)
 		require.NoError(t, err)
@@ -103,7 +104,7 @@ func TestFixedBackupPrefixRender(t *testing.T) {
 	})
 
 	t.Run("after the first backup renames keep the path and the applied state", func(t *testing.T) {
-		f := namedPrefixFixture(t, lockTestDB(t))
+		f := namedPrefixFixture(t, parallelTestDB(t))
 		fixed := f.fixPrefix(t)
 		f.renameAll(t)
 
@@ -113,7 +114,7 @@ func TestFixedBackupPrefixRender(t *testing.T) {
 	})
 
 	t.Run("after the first backup a template change keeps the path and the applied state", func(t *testing.T) {
-		f := namedPrefixFixture(t, lockTestDB(t))
+		f := namedPrefixFixture(t, parallelTestDB(t))
 		fixed := f.fixPrefix(t)
 		storage := cloneStorage(hostStorageProto)
 		storage.PathTemplate = "elsewhere/{cluster_id}"
@@ -127,7 +128,7 @@ func TestFixedBackupPrefixRender(t *testing.T) {
 	})
 
 	t.Run("another bucket keeps the path, and the plan says so", func(t *testing.T) {
-		f := namedPrefixFixture(t, lockTestDB(t))
+		f := namedPrefixFixture(t, parallelTestDB(t))
 		f.fixPrefix(t)
 		f.renameAll(t)
 		storage := cloneStorage(hostStorageProto)
@@ -143,7 +144,8 @@ func TestFixedBackupPrefixRender(t *testing.T) {
 }
 
 func TestFixBackupPrefix(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := namedPrefixFixture(t, db)
 	fixed := f.fixPrefix(t)
 	assert.Equal(t, &fixed, acceptedPrefix(t, db, f.clusterID))
@@ -179,7 +181,8 @@ func TestFixBackupPrefix(t *testing.T) {
 }
 
 func TestAppliedBackupPrefix(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newFsConfigureRun(t, db, false)
 	params := pbmParamsOf(run.op)
 	config := params.Configure.Desired

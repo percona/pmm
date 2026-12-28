@@ -85,13 +85,14 @@ func storeResult(t *testing.T, db *reform.DB, key string, result []byte) {
 }
 
 func TestPbmRefreshStep(t *testing.T) {
+	t.Parallel()
 	started := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	scan := func(state string) *scanRun {
 		return &scanRun{RunID: "scan-1", Status: state, StartedAt: started}
 	}
 
 	t.Run("an install waits for readings collected after its scan, then succeeds", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, nil)
@@ -128,7 +129,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("an uninstall reads the members without a cluster read", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmUninstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, nil)
@@ -143,7 +144,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("does not read the readings while the scan runs", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
@@ -156,7 +157,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("requests a new scan at once for a failed run stored without its request time", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
@@ -171,7 +172,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("succeeds without a scan when no member took a host step", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmUninstallKind)
 		params := pbmParamsOf(run.op)
 		for i := range params.Members {
@@ -189,7 +190,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("fails once the wait is over, with the reason the operation shows", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, pbmStepRef{
@@ -217,7 +218,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("succeeds past the wait when the readings arrived", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, pbmStepRef{
@@ -241,7 +242,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	}
 
 	t.Run("requests no new scan within the floor after a failed one, then does", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, nil)
@@ -291,7 +292,7 @@ func TestPbmRefreshStep(t *testing.T) {
 
 	for _, state := range []string{scanRunPartial, scanRunFailed, scanRunSkipped} {
 		t.Run("requests a new scan when the scan is "+state+", and fails once the wait is over", func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			run := newPbmRun(t, db, pbmInstallKind)
 			plan := run.runPlan(-1, pbmRefreshStep)
 			key := run.step(t, db, plan, nil)
@@ -334,7 +335,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	}
 
 	t.Run("succeeds on a new scan after a failed one inside the wait", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, nil)
@@ -364,7 +365,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("retries a scan it could not request until the wait is over", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, nil)
@@ -396,7 +397,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("requests under a new key once a refused request's run reads failed", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, nil)
@@ -438,7 +439,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("a resume restarts the wait under a new key", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		requested := time.Now().Add(-pbmRefreshWait - time.Second)
@@ -469,7 +470,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("keeps waiting while the readings cannot be read, then fails", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
@@ -491,7 +492,7 @@ func TestPbmRefreshStep(t *testing.T) {
 	})
 
 	t.Run("keeps waiting while the scan cannot be read", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "scan-1", ScanStartedAt: &started, RequestedAt: new(time.Now())})
@@ -505,7 +506,8 @@ func TestPbmRefreshStep(t *testing.T) {
 }
 
 func TestPbmRefreshResume(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmInstallKind)
 	kind := PbmInstallKind()
 	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))
@@ -588,7 +590,8 @@ func TestPbmRefreshResume(t *testing.T) {
 }
 
 func TestPbmRefreshResumeAfterTimeout(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmInstallKind)
 	kind := PbmInstallKind()
 	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))
@@ -641,6 +644,7 @@ func TestPbmRefreshResumeAfterTimeout(t *testing.T) {
 }
 
 func TestPbmTimeoutFailure(t *testing.T) {
+	t.Parallel()
 	timedOut := func(t *testing.T, db *reform.DB, kind string, steps ...models.OmStepStatus) *models.OmOperation {
 		t.Helper()
 		run := newPbmRun(t, db, kind)
@@ -660,7 +664,7 @@ func TestPbmTimeoutFailure(t *testing.T) {
 	}
 
 	t.Run("names the refresh an uninstall timed out in", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		op := timedOut(t, db, pbmUninstallKind, models.OmStepFailed, models.OmStepUnknown)
 		detail, host := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
 		require.NotNil(t, detail)
@@ -669,7 +673,7 @@ func TestPbmTimeoutFailure(t *testing.T) {
 	})
 
 	t.Run("nothing for a timeout before the refresh", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		op := timedOut(t, db, pbmInstallKind, "")
 		detail, host := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
 		assert.Nil(t, detail)
@@ -677,7 +681,7 @@ func TestPbmTimeoutFailure(t *testing.T) {
 	})
 
 	t.Run("nothing once the refresh succeeded", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		op := timedOut(t, db, pbmInstallKind, models.OmStepFailed, models.OmStepSucceeded)
 		detail, _ := pbmFailure(db.Querier, logrus.WithField("test", t.Name()), op)
 		assert.Nil(t, detail)
@@ -700,7 +704,7 @@ func TestPbmTimeoutFailure(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			op := timedOut(t, db, pbmConfigureKind, models.OmStepFailed)
 			for i, stepStatus := range tc.applies {
 				require.NoError(t, db.Insert(&models.OmOperationStep{

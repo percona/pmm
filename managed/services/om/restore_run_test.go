@@ -266,7 +266,7 @@ type restoreRunTest struct {
 // newRestoreRun is a restore at its beginning, on hosts where it goes well.
 func newRestoreRun(t *testing.T) *restoreRunTest {
 	t.Helper()
-	run := newRestoreCheckOn(t, lockTestDB(t))
+	run := newRestoreCheckOn(t, parallelTestDB(t))
 	run.applyTestStorage(t)
 	run.recordTestManifest(t, nil)
 	r := &restoreRunTest{backupRun: run, updater: &fakeStateUpdater{}, sim: &restoreSim{
@@ -573,8 +573,10 @@ func noticeCodes(resp *omv1.GetRestoreResponse) []string {
 }
 
 func TestRestoreRunGoesWell(t *testing.T) {
+	t.Parallel()
 	for name, lose := range map[string]bool{"in one go": false, "although PMM stops after every send": true} {
 		t.Run("restores once and lets everyone in again "+name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.lose = lose
 			r.driveTo(t, restoreObserveStep, phaseWatch)
@@ -663,6 +665,7 @@ func (s stoppingExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 }
 
 func TestRestoreRunStops(t *testing.T) {
+	t.Parallel()
 	// stops is a restore during which PMM stops after every save.
 	stops := func(t *testing.T) *restoreRunTest {
 		t.Helper()
@@ -682,6 +685,7 @@ func TestRestoreRunStops(t *testing.T) {
 	both := []string{"exec-0", "exec-1"}
 
 	t.Run("each step reaches each member once when it goes well", func(t *testing.T) {
+		t.Parallel()
 		r := stops(t)
 		r.sim.send("2026-12-01T00:00:00Z")
 		r.sim.name, r.sim.agentsSince = "", time.Now().Unix()+3600
@@ -694,6 +698,7 @@ func TestRestoreRunStops(t *testing.T) {
 	})
 
 	t.Run("every agent is restarted before a dead one counts as lost", func(t *testing.T) {
+		t.Parallel()
 		r := stops(t)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
 		failed := r.drive(t, models.OmOperationFailed)
@@ -703,6 +708,7 @@ func TestRestoreRunStops(t *testing.T) {
 	})
 
 	t.Run("every agent is restarted before one that was withdrawn counts as not started", func(t *testing.T) {
+		t.Parallel()
 		r := stops(t)
 		r.sim.script = nil
 		r.driveTo(t, restoreStartStep, phaseConfirm)
@@ -713,6 +719,7 @@ func TestRestoreRunStops(t *testing.T) {
 	})
 
 	t.Run("a PMM that no longer leads stores nothing", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreObserveStep, phaseWatch)
 		r.runner.Tick(t.Context())
@@ -732,7 +739,9 @@ func TestRestoreRunStops(t *testing.T) {
 }
 
 func TestRestoreRunBeforeTheSend(t *testing.T) {
+	t.Parallel()
 	t.Run("a database nobody agreed to drop ends it before anything changes", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		params := pbmParamsOf(r.op)
 		params.Restore.Databases = params.Restore.Databases[:1]
@@ -753,6 +762,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		"where PMM cannot block writes": {cannotBlock: true, step: restoreStartStep, phase: phaseDatabases},
 	} {
 		t.Run("a database made after the check ends it, "+name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.canSwitch = !tc.cannotBlock
 			r.driveTo(t, tc.step, tc.phase)
@@ -789,6 +799,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 			r.sim.inventory = &inventory
 		}
 		t.Run("databases PMM cannot read end it before anything changes, "+name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			cutsList(r)
 			failed := r.drive(t, models.OmOperationFailed)
@@ -798,6 +809,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 			assert.Zero(t, r.sim.count(pbmHostStepWriteBlock))
 		})
 		t.Run("databases PMM cannot read right before the send end it, "+name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.driveTo(t, restoreStartStep, phaseDatabases)
 			cutsList(r)
@@ -816,6 +828,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	t.Run("a database made while PMM was away ends it", func(t *testing.T) {
 		for name, phase := range map[string]string{"before the clock is read": phaseClock, "before the send": phaseSend} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				r.driveTo(t, restoreStartStep, phase)
 				r.createsLate()
@@ -829,6 +842,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("a backup that is in doubt right before the send ends it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreStartStep, phaseSend)
 		_, err := r.svc.db.Exec("UPDATE om_backups SET warnings = '[\"delete_sent\"]'")
@@ -842,6 +856,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("a list of the databases that is hours old starts nothing", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreStartStep, phaseDatabases)
 		r.runner.Tick(t.Context())
@@ -854,6 +869,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("a new try of the start reads the databases again", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			r.createsLate()
@@ -868,6 +884,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		restoreReasonInventoryTimedOut:   "reading which databases the cluster has took too long",
 	} {
 		t.Run("starts nothing without the databases: "+reason, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.driveTo(t, restoreStartStep, phaseDatabases)
 			r.sim.answer[pbmHostStepInventory] = simFails(reason)
@@ -879,6 +896,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	}
 
 	t.Run("goes on without a block where MongoDB cannot block writes", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.canSwitch = false
 		r.drive(t, models.OmOperationSucceeded)
@@ -887,6 +905,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("knows its block though its row is gone", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			if req.Params.Action == writeBlockOn {
@@ -907,6 +926,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("PMM's own lift keeps the record of a block that a late switch can still turn on", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			if req.Params.Action == writeBlockOn {
@@ -946,6 +966,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("leaves a block that is not PMM's alone", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.mode = 2
 		r.drive(t, models.OmOperationSucceeded)
@@ -981,6 +1002,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 				// Only the switch's own answer counts, as the primary can be another one by then.
@@ -998,6 +1020,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	}
 
 	t.Run("says of a block that was on already whom that may let through", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.mode = 2
 		blockWrites(t, r.db, r.clusterID, r.op.ID, models.Now())
@@ -1013,6 +1036,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("says only that PMM cannot block writes when it may not, whatever the authentication", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			return simEnds(hostStepObserveOk, "", writesAreWithAuth(1, 1, false, "false"))
@@ -1023,6 +1047,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("a refused start changes nothing, and PMM lets everyone in again by itself", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1104,6 +1129,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			if tc.partly {
 				require.NoError(t, raiseOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete, time.Now()))
@@ -1137,6 +1163,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	}
 
 	t.Run("looks for the primary again when it moved", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			if req.Target == "exec-1" {
@@ -1159,6 +1186,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 			"no block":          {cannotBlock: true},
 		} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				down := pbmParamsOf(r.op).Members[1]
 				r.sim.canSwitch = !tc.cannotBlock
@@ -1187,6 +1215,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		}
 
 		t.Run("not when PBM's commands cannot be read either", func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.send("2026-12-01T00:00:00Z")
 			r.sim.name, r.sim.agentsSince = "", time.Now().Unix()+3600
@@ -1199,6 +1228,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 		})
 
 		t.Run("not when another agent may take it too", func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.send("2026-12-01T00:00:00Z")
 			r.sim.name = ""
@@ -1208,6 +1238,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("a command that an agent may still take blocks it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.send("2026-12-01T00:00:00Z")
 		r.sim.name = ""
@@ -1229,6 +1260,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 }
 
 func TestRestoreRunAfterAResync(t *testing.T) {
+	t.Parallel()
 	r := newRestoreRun(t)
 	r.sim.lose = true
 	r.drive(t, models.OmOperationSucceeded)
@@ -1258,6 +1290,7 @@ func TestRestoreRunAfterAResync(t *testing.T) {
 }
 
 func TestRestoreRunLostStart(t *testing.T) {
+	t.Parallel()
 	// unconfirmed answers a start as the host does when it cannot tell, after it sent or did not send.
 	unconfirmed := func(r *restoreRunTest, sends int) {
 		r.sim.answer[pbmHostStepRestoreStart] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
@@ -1272,6 +1305,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	}
 
 	t.Run("takes over the one command that is new", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		unconfirmed(r, 1)
 		r.drive(t, models.OmOperationSucceeded)
@@ -1279,6 +1313,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("more than one is ambiguous, and nothing is deleted or sent", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		unconfirmed(r, 2)
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1291,6 +1326,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("none within the time a start can take was not started", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		unconfirmed(r, 0)
 		r.driveTo(t, restoreStartStep, phaseLookup)
@@ -1306,6 +1342,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("a lost job was not started once a reading after the host's deadline shows nothing", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonStepLost)
 		r.driveTo(t, restoreStartStep, phaseLookup)
@@ -1333,6 +1370,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 		},
 	} {
 		t.Run("a lost job stays unknown while a new "+name+" is there", func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 				sign(r.sim)
@@ -1352,6 +1390,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	}
 
 	t.Run("a resume looks for a start that may have been sent and sends nothing", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreStartStep, phaseSend)
 		restore, progress := r.restore(t), r.progress(t)
@@ -1371,6 +1410,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 
 	for _, reason := range []string{restoreReasonNotPrimary, restoreReasonTooLate} {
 		t.Run("a resume does not send anew a start that ended with "+reason, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 				return simEnds(hostStepObserveInFlight, "", nil)
@@ -1393,6 +1433,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	}
 
 	t.Run("a refusal after a lost answer does not count, as another run may have sent it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.lose = true
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
@@ -1411,6 +1452,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	}
 
 	t.Run("the time to send it before is of the host's clock, and is the same for a repeat", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.lose, r.sim.behind = true, time.Hour
 		before := r.sim.clock()
@@ -1421,6 +1463,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("one that reached the host too late is sent anew with another time", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		late := true
 		r.sim.answer[pbmHostStepRestoreStart] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
@@ -1438,6 +1481,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("one that is always too late was not started", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(restoreReasonTooLate)
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1449,6 +1493,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("the clock is read again when it is too old to send", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreStartStep, phaseSend)
 		r.passes(t, 5*time.Minute)
@@ -1460,6 +1505,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("the host whose clock was read is the one that gets the start", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreStartStep, phaseClock)
 		r.sim.state.Member = "node-b:27018"
@@ -1472,6 +1518,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("warns of a backup agent of another user", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script, r.sim.foreign = nil, 1
 		r.driveTo(t, restoreStartStep, phaseConfirm)
@@ -1481,6 +1528,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("a command no agent takes is withdrawn before the agents are restarted", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = nil
 		r.driveTo(t, restoreStartStep, phaseConfirm)
@@ -1498,6 +1546,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("a command that cannot be deleted is settled by the restarts", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = nil
 		r.sim.answer[pbmHostStepRestoreWithdraw] = simFails(restoreReasonNoWithdraw)
@@ -1509,6 +1558,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("a restore that starts while it is withdrawn goes on", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		script := r.sim.script
 		r.sim.script = nil
@@ -1522,6 +1572,7 @@ func TestRestoreRunLostStart(t *testing.T) {
 	})
 
 	t.Run("an agent that cannot be restarted leaves it unknown", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = nil
 		r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
@@ -1532,7 +1583,9 @@ func TestRestoreRunLostStart(t *testing.T) {
 }
 
 func TestRestoreRunThatFails(t *testing.T) {
+	t.Parallel()
 	t.Run("before it dropped data", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "starting"}, {Status: pbmRestoreError, ErrorCode: new("backup_unreadable")}}
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1544,6 +1597,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("after it dropped data brings PMM's users back and keeps the block until someone allows writes", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {
 			Status: pbmRestoreError, DataDropped: true, ErrorCode: new("namespace_failed"), ErrorNamespace: new("shop.orders"),
@@ -1583,6 +1637,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("abandoned right after a lift that failed opens another one", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1601,6 +1656,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("abandoned while a lift is open leaves it to that one", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1624,6 +1680,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("abandoned with the block left on", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1638,6 +1695,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("a dead one is lost only after its agent was restarted", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.state.Locks = []restoreLock{}
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
@@ -1650,6 +1708,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("a dead one's lock names the one agent to restart", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
 		r.driveTo(t, restoreObserveStep, phaseWatch)
@@ -1665,6 +1724,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("a dead one whose host is gone may go on, and a resume tries again", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}}
 		r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
@@ -1679,6 +1739,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("one whose record is gone ends once its agent was restarted", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "running"}}
 		r.driveTo(t, restoreObserveStep, phaseWatch)
@@ -1714,6 +1775,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("one that hangs names the member it waits for", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}}
 		r.driveTo(t, restoreObserveStep, phaseWatch)
@@ -1735,6 +1797,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("one that was not sent leaves the block on while an earlier one left the cluster partly restored", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		require.NoError(t, raiseOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete, time.Now()))
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
@@ -1747,6 +1810,7 @@ func TestRestoreRunThatFails(t *testing.T) {
 	})
 
 	t.Run("a primary that cannot be read ends nothing", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreObserveStep, phaseWatch)
 		r.sim.answer[pbmHostStepRestoreState] = simFails(pbmReasonClusterUnreadable)
@@ -1761,7 +1825,9 @@ func TestRestoreRunThatFails(t *testing.T) {
 }
 
 func TestRestoreRunAfterTheRestore(t *testing.T) {
+	t.Parallel()
 	t.Run("only the users are repeated when they fail", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepUsersUpsert] = simFails(restoreReasonUsersNotRestored)
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1800,6 +1866,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	}
 
 	t.Run("a monitoring user who can still log in is left as it is", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.keepsLogins = true
 		r.drive(t, models.OmOperationSucceeded)
@@ -1809,6 +1876,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a monitoring user who could not log in before is not brought back", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepUserLogin] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			return simLogin(req, false, true)
@@ -1823,6 +1891,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("the answer for a user whose agent is gone counts for no other", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		second := r.monitor(t, "pmm_second")
 		var asked []string
@@ -1844,6 +1913,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a user added while the restore runs moves no other and is left out", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		added := false
 		r.sim.answer[pbmHostStepUsersUpsert] = func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
@@ -1865,6 +1935,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	t.Run("an answer for the name an agent had before is not used", func(t *testing.T) {
 		for _, kind := range []string{pbmHostStepUserLogin, pbmHostStepUsersUpsert} {
 			t.Run(kind, func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				r.driveTo(t, restoreUsersStep, phaseUsers)
 				r.sim.answer[kind] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
@@ -1888,6 +1959,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("agents of one user bring it back when the first of them is gone", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		second := r.monitor(t, "pmm_monitor")
 		r.driveTo(t, restoreObserveStep, phaseWatch)
@@ -1901,6 +1973,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	t.Run("of two passwords PMM has for a user the one that works is brought back", func(t *testing.T) {
 		for _, right := range []string{"monitor-secret", "other-secret", ""} {
 			t.Run(right, func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				r.monitorWith(t, "pmm_monitor", "other-secret")
 				r.sim.answer[pbmHostStepUserLogin] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
@@ -1923,6 +1996,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a user of another database is left out though its namesake came back", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		other, err := models.FindAgentByID(r.db.Querier, r.monitorWith(t, "pmm_monitor", "other-secret"))
 		require.NoError(t, err)
@@ -1935,6 +2009,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a login counts only from the primary", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		answers := 0
 		r.sim.answer[pbmHostStepUserLogin] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
@@ -1952,6 +2027,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a member that is never the primary fails it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepUserLogin] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			return simLogin(req, true, false)
@@ -1962,6 +2038,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a login that cannot be tried says nothing, and changes nothing", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepUserLogin] = simFails(pbmReasonClusterUnreadable)
 		failed := r.drive(t, models.OmOperationFailed)
@@ -1999,6 +2076,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	}
 
 	t.Run("names at risk are shown before it and it does not end without a warning", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		_, err := r.db.Exec(`UPDATE om_backup_manifests SET namespaces_at_risk = '["shop.a"]', restore_may_stop = '["shop.b"]'`)
 		require.NoError(t, err)
@@ -2023,6 +2101,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 			"no manifest":                  "DELETE FROM om_backup_manifests",
 		} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				_, err := r.db.Exec(statement)
 				require.NoError(t, err)
@@ -2041,6 +2120,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("only what can stop it is not known, which it does not warn of afterwards", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		_, err := r.db.Exec("UPDATE om_backup_manifests SET restore_may_stop = NULL")
 		require.NoError(t, err)
@@ -2053,6 +2133,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("risks that cannot be read are an error", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		backupID := pbmParamsOf(r.op).Check.BackupID
 		ctx, cancel := context.WithCancel(t.Context())
@@ -2067,6 +2148,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a resume keeps the warning of names at risk", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		_, err := r.db.Exec(`UPDATE om_backup_manifests SET namespaces_at_risk = '["shop.a"]'`)
 		require.NoError(t, err)
@@ -2083,6 +2165,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a missing namespace fails it even when its data was at risk", func(t *testing.T) {
+		t.Parallel()
 		r := restored(t, func(m *models.OmBackupManifest) {
 			m.NamespacesAtRisk = encodeJSON([]string{testInventory(t).Namespaces[0].Namespace})
 		})
@@ -2091,6 +2174,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a real difference fails it and names nothing", func(t *testing.T) {
+		t.Parallel()
 		r := restored(t, nil)
 		failed := r.drive(t, models.OmOperationFailed)
 		assert.Equal(t, "restore_check_failed", failed.GetFailureReason())
@@ -2153,9 +2237,11 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 			assert.False(t, r.blocked(t))
 		}
 		t.Run("a missing namespace when "+name, func(t *testing.T) {
+			t.Parallel()
 			ends(t, restored(t, tc.change), tc.missing, "1 missing namespace")
 		})
 		t.Run("an extra namespace when "+name, func(t *testing.T) {
+			t.Parallel()
 			r := restored(t, tc.change)
 			r.sim.inventory = testInventory(t)
 			r.sim.inventory.Namespaces = append(r.sim.inventory.Namespaces, backupNamespace{Namespace: "shop.extra", Type: "collection"})
@@ -2165,6 +2251,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	}
 
 	t.Run("a block that MongoDB does not lift fails it, and a resume lifts it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			if req.Params.Action == writeBlockOff {
@@ -2193,6 +2280,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		},
 	} {
 		t.Run("one that "+name+" ends shows at once that its block is on, without a scan", func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			fail(t, r)
 			r.drive(t, models.OmOperationFailed)
@@ -2206,6 +2294,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	}
 
 	t.Run("one that runs, or runs again, does not show its block", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		shown := func() bool { return attentionUp(t, r.db, r.clusterID, AttentionWritesBlocked) }
 		r.driveTo(t, restoreObserveStep, phaseWatch)
@@ -2227,6 +2316,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("a member that cannot be read is named when only it keeps an old command from being ruled out", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		down := pbmParamsOf(r.op).Members[1]
 		r.driveTo(t, restoreObserveStep, phaseWatch)
@@ -2249,6 +2339,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("another restore that can still run fails it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreObserveStep, phaseWatch)
 		name := r.sim.name
@@ -2278,6 +2369,7 @@ func TestMonitoringClient(t *testing.T) {
 }
 
 func TestRestoreRunClients(t *testing.T) {
+	t.Parallel()
 	nameless, named := inventoryClient{Application: "pbm-agent", Connections: 2}, inventoryClient{Application: "orders", User: "shop.app", Connections: 1}
 	liftedDuring := func(t *testing.T, r *restoreRunTest) {
 		t.Helper()
@@ -2314,6 +2406,7 @@ func TestRestoreRunClients(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.state.Clients = tc.clients
 			if tc.prepare != nil {
@@ -2332,6 +2425,7 @@ func TestRestoreRunClients(t *testing.T) {
 	}
 
 	t.Run("PMM's own monitoring does not count, but an application with its user or its name does", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		profiler := r.monitor(t, "pmm_monitor")
 		r.sim.state.Clients = []inventoryClient{
@@ -2352,6 +2446,7 @@ func TestRestoreRunClients(t *testing.T) {
 	})
 
 	t.Run("does not warn of PMM's own monitoring alone", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.state.Clients = []inventoryClient{{Application: "mongodb_exporter", User: "admin.pmm_monitor", Connections: 2}}
 		r.drive(t, models.OmOperationSucceeded)
@@ -2359,6 +2454,7 @@ func TestRestoreRunClients(t *testing.T) {
 	})
 
 	t.Run("every one counts once PMM no longer knows of its block", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.state.Clients = []inventoryClient{nameless}
 		r.driveTo(t, restoreUsersStep, phaseUsers)
@@ -2369,6 +2465,7 @@ func TestRestoreRunClients(t *testing.T) {
 	})
 
 	t.Run("every one counts when the record of the block goes after the comparison", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.state.Clients = []inventoryClient{nameless}
 		r.driveTo(t, restoreGuardOffStep, phaseSwitch)
@@ -2380,6 +2477,7 @@ func TestRestoreRunClients(t *testing.T) {
 	})
 
 	t.Run("PMM forgets its block and stores what it found in one transaction", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		_, err := r.db.Exec(`CREATE FUNCTION check_lift() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
 			IF NOT EXISTS (SELECT 1 FROM om_restores WHERE operation_id = OLD.operation_id AND progress->>'phase' = 'lifted') THEN
@@ -2402,6 +2500,7 @@ func TestRestoreRunClients(t *testing.T) {
 		"keeps the finding after a lift by somebody else": {lifted: true, want: []string{"accounts_not_compared", "clients_during_restore"}},
 	} {
 		t.Run("a crash right after the lift "+name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.state.Clients = []inventoryClient{nameless}
 			r.driveTo(t, restoreGuardOffStep, phaseSwitch)
@@ -2521,6 +2620,7 @@ func TestRestoreStateResultDecodes(t *testing.T) {
 }
 
 func TestRunRestore(t *testing.T) {
+	t.Parallel()
 	const current = "2.18.0"
 	report := func(change func(*omv1.GetRestoreCheckResponse)) *omv1.GetRestoreCheckResponse {
 		r := &omv1.GetRestoreCheckResponse{Restorable: true, Comparison: &omv1.RestoreComparison{
@@ -2548,7 +2648,8 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	t.Run("seals what the check showed, and needs a typed confirmation and both locks", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(), map[string]string{backupAllowedKey: "false"})
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -2575,7 +2676,8 @@ func TestRunRestore(t *testing.T) {
 
 	for _, code := range []string{"write_block_unavailable", "write_block_partial", "write_block_unknown"} {
 		t.Run("tells the person who confirms of a "+code, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			f, _ := readyRestore(t, db, current, current)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 			checkID := checked(t, db, f, backup.ID, time.Now().UTC(), report(func(r *omv1.GetRestoreCheckResponse) {
@@ -2599,7 +2701,8 @@ func TestRunRestore(t *testing.T) {
 		"a check that blocks it": {change: func(r *omv1.GetRestoreCheckResponse) { r.Restorable = false }, text: "restore check %s found something that blocks a restore"},
 	} {
 		t.Run("refuses "+name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			f, _ := readyRestore(t, db, current, current)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 			checkID := checked(t, db, f, backup.ID, time.Now().UTC().Add(-tc.age), report(tc.change))
@@ -2609,7 +2712,8 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	t.Run("refuses the check of another backup", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		other := insertSeenBackup(t, db, f.clusterID, "2026-12-10T13:47:28Z", nil)
@@ -2620,6 +2724,7 @@ func TestRunRestore(t *testing.T) {
 }
 
 func TestAbandonedRestoreKeepsItsCause(t *testing.T) {
+	t.Parallel()
 	r := newRestoreRun(t)
 	r.sim.answer[pbmHostStepRestoreStart] = simFails(restoreReasonRefused)
 	failed := r.drive(t, models.OmOperationFailed)
@@ -2635,6 +2740,7 @@ func TestAbandonedRestoreKeepsItsCause(t *testing.T) {
 }
 
 func TestAbandonRestoreWriteBlock(t *testing.T) {
+	t.Parallel()
 	refused := func(r *restoreRunTest) { r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy) }
 	endsWith := func(records ...restoreRecord) func(*restoreRunTest) {
 		return func(r *restoreRunTest) { r.sim.script = records }
@@ -2670,6 +2776,7 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			if tc.earlier {
 				require.NoError(t, raiseOnCluster(r.db.Querier, r.clusterID, AttentionRestoreIncomplete, time.Now()))
@@ -2709,6 +2816,7 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 		models.OmRestoreUnknown: true,
 	} {
 		t.Run("one that is "+string(state)+" and dropped nothing that PMM saw", func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			refused(r)
 			r.drive(t, models.OmOperationFailed)
@@ -2745,6 +2853,7 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 	}
 
 	t.Run("the mark is not made when the abandon is refused", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		refused(r)
 		r.drive(t, models.OmOperationFailed)
@@ -2760,6 +2869,7 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 	})
 
 	t.Run("without a block there is nothing to keep or to lift", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.mode = 2
 		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
@@ -2771,6 +2881,7 @@ func TestAbandonRestoreWriteBlock(t *testing.T) {
 }
 
 func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
+	t.Parallel()
 	get := func(t *testing.T, r *restoreRunTest) *omv1.GetRestoreResponse {
 		t.Helper()
 		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: r.op.ID})
@@ -2779,6 +2890,7 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 	}
 
 	t.Run("names its check and follows the write block", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		resp := get(t, r)
 		assert.Equal(t, pbmParamsOf(r.op).Restore.CheckID, resp.CheckOperationId)
@@ -2800,6 +2912,7 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 		models.OmRestoreLost, models.OmRestoreUnfenced, models.OmRestoreNotStarted, models.OmRestoreUnknown,
 	} {
 		t.Run("says of one that is "+string(state)+" what a resume answers", func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
 			r.drive(t, models.OmOperationFailed)
@@ -2828,6 +2941,7 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 	} {
 		for _, dropped := range []bool{false, true} {
 			t.Run(fmt.Sprintf("says of one that is %s whether an abandon allows writes, data dropped %t", state, dropped), func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
 				r.drive(t, models.OmOperationFailed)
@@ -2845,6 +2959,7 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 	}
 
 	t.Run("stays readable after its end, also once a newer one replaced it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		script := r.sim.script
 		r.sim.script = []restoreRecord{{Status: pbmRestoreError, DataDropped: true}}
@@ -2872,6 +2987,7 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 	})
 
 	t.Run("cannot be resumed while a lift of the block is open", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.script = []restoreRecord{{Status: "running"}, {Status: "running", HeartbeatAt: new(int64(1))}}
 		r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
@@ -2884,6 +3000,7 @@ func TestGetRestoreWhatIsLeftToDo(t *testing.T) {
 }
 
 func TestRestoreAgain(t *testing.T) {
+	t.Parallel()
 	// failedOnce is a restore that failed after it dropped data, and hosts on which the next one goes well.
 	failedOnce := func(t *testing.T) (*restoreRunTest, string) {
 		t.Helper()
@@ -2902,6 +3019,7 @@ func TestRestoreAgain(t *testing.T) {
 	}
 
 	t.Run("takes over the locks, the write block and the monitoring", func(t *testing.T) {
+		t.Parallel()
 		r, first := failedOnce(t)
 		resp, err := r.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: first})
 		require.NoError(t, err)
@@ -2930,6 +3048,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("brings back who could log in before the failed one", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		script := r.sim.script
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreError, DataDropped: true}}
@@ -2944,6 +3063,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("warns of an abandoned one that may still run until another one is done", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		warned := func() bool {
 			resp, err := r.svc.GetRestoreCheck(t.Context(), &omv1.GetRestoreCheckRequest{OperationId: r.op.ID})
@@ -2999,6 +3119,7 @@ func TestRestoreAgain(t *testing.T) {
 		"one that was not sent and is replaced":           {first: notSent, state: models.OmRestorePlanned, replaced: true},
 	} {
 		t.Run("a restore that is not sent has the block of "+name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			facts := &fakeFactReader{facts: map[string]map[string]any{}}
 			scheduler := (&ScanScheduler{db: r.db, l: logrus.WithField("test", t.Name())}).WithReader(facts)
@@ -3061,6 +3182,7 @@ func TestRestoreAgain(t *testing.T) {
 	}
 
 	t.Run("keeps the record of its block while the switch of the one before can still arrive", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			if req.Params.Action == writeBlockOn {
@@ -3098,6 +3220,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("restores that switch the block on well do not wait any longer for the switch of an earlier one", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		noAnswer := func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			if req.Params.Action == writeBlockOn {
@@ -3152,6 +3275,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("a switch that is sent again waits for the first one", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.driveTo(t, restoreGuardOnStep, phaseSwitch)
 		assert.Nil(t, r.progress(t).LateSwitchUntil)
@@ -3195,6 +3319,7 @@ func TestRestoreAgain(t *testing.T) {
 	}
 
 	t.Run("a switch that worked only when it was sent again leaves the record for the lost one", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = switchFails(1)
 		r.drive(t, models.OmOperationSucceeded)
@@ -3203,6 +3328,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("a block that one of several lost switches turned on leaves the record for the others when it is lifted", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = switchFails(-1)
 		r.drive(t, models.OmOperationFailed)
@@ -3218,6 +3344,7 @@ func TestRestoreAgain(t *testing.T) {
 
 	for name, seen := range map[string]bool{"by the next restore": false, "by a scan first": true} {
 		t.Run("a block found on "+name+" does not settle the switch of a second restore", func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.sim.answer[pbmHostStepWriteBlock] = switchFails(-1)
 			r.drive(t, models.OmOperationFailed)
@@ -3238,6 +3365,7 @@ func TestRestoreAgain(t *testing.T) {
 	}
 
 	t.Run("a block that a restore finds on after its own lost switches keeps its record", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = switchFails(-1)
 		r.driveTo(t, restoreGuardOnStep, phaseSwitch)
@@ -3253,6 +3381,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("a block whose only switch was answered goes with its lift", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.drive(t, models.OmOperationSucceeded)
 		assert.Equal(t, 1, r.sim.count(pbmHostStepWriteBlock, writeBlockOn))
@@ -3261,6 +3390,7 @@ func TestRestoreAgain(t *testing.T) {
 
 	for name, late := range map[string]bool{"goes": false, "stays for a late switch": true} {
 		t.Run("a block that a person lifted is not kept any more when its record "+name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			if late {
 				r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
@@ -3296,6 +3426,7 @@ func TestRestoreAgain(t *testing.T) {
 	}
 
 	t.Run("a block that never was seen on is not kept any more once a person lifted it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepWriteBlock] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			if req.Params.Action == writeBlockOn {
@@ -3315,6 +3446,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("a restore that succeeds lets a kept block go", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		notSent(r)
 		failed := r.drive(t, models.OmOperationFailed)
@@ -3332,6 +3464,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("sees on the block that the one before never saw on", func(t *testing.T) {
+		t.Parallel()
 		r, _ := failedOnce(t)
 		_, err := r.db.Exec("UPDATE om_write_blocks SET on_since = NULL")
 		require.NoError(t, err)
@@ -3347,6 +3480,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("a block whose stay cannot be stored is an error", func(t *testing.T) {
+		t.Parallel()
 		r, first := failedOnce(t)
 		_, err := r.db.Exec("ALTER TABLE om_restores ADD CONSTRAINT test_no_keep CHECK (progress->'keep_block' IS NULL)")
 		require.NoError(t, err)
@@ -3362,6 +3496,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("other work that holds the cluster refuses it although a restore failed", func(t *testing.T) {
+		t.Parallel()
 		r, first := failedOnce(t)
 		backup, err := models.FindOmBackupByID(r.db.Querier, pbmParamsOf(r.op).Check.BackupID)
 		require.NoError(t, err)
@@ -3376,6 +3511,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("brings back who could log in before one that was abandoned", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		script := r.sim.script
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreError, DataDropped: true}}
@@ -3398,6 +3534,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("warns of names at risk as well", func(t *testing.T) {
+		t.Parallel()
 		r, _ := failedOnce(t)
 		_, err := r.db.Exec(`UPDATE om_backup_manifests SET namespaces_at_risk = '["shop.a"]'`)
 		require.NoError(t, err)
@@ -3407,6 +3544,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("brings back the password from before the first, not the backup's", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		current := r.monitorWith(t, "pmm_monitor", "current-secret")
 		right := "current-secret"
@@ -3434,6 +3572,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("does not count a login from before one whose cluster was repaired since", func(t *testing.T) {
+		t.Parallel()
 		r, _ := failedOnce(t)
 		require.NoError(t, r.db.InTransaction(func(tx *reform.TX) error {
 			return clearOnCluster(tx.Querier, r.clusterID, AttentionRestoreIncomplete)
@@ -3444,6 +3583,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("does not count a login from before one that dropped nothing", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepRestoreStart] = simFails(pbmReasonPbmBusy)
 		r.drive(t, models.OmOperationFailed)
@@ -3458,6 +3598,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("the failed one stays as it is until the new one starts", func(t *testing.T) {
+		t.Parallel()
 		r, first := failedOnce(t)
 		old := statusOf(t, r, first)
 		r.another(t)
@@ -3489,6 +3630,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("is refused while the failed one may still write", func(t *testing.T) {
+		t.Parallel()
 		r, first := failedOnce(t)
 		_, err := r.db.Exec("UPDATE om_restores SET state = 'unfenced' WHERE operation_id = $1", first)
 		require.NoError(t, err)
@@ -3508,7 +3650,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("a check after a failed restore takes no lock", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, "2.18.0", "2.18.0")
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)

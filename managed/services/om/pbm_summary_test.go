@@ -31,7 +31,8 @@ import (
 )
 
 func TestBuildPbmSummaryReadMapsTheClusterRead(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	memberID := scanMember(t, db, clusterID, uuid.New().String())
 	now := time.Now()
@@ -79,7 +80,8 @@ func TestBuildPbmSummaryReadMapsTheClusterRead(t *testing.T) {
 }
 
 func TestBuildPbmSummaryMarksAStaleRead(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	scanMember(t, db, clusterID, uuid.New().String())
 	now := time.Now()
@@ -97,6 +99,7 @@ func TestBuildPbmSummaryMarksAStaleRead(t *testing.T) {
 }
 
 func TestBuildPbmSummaryLeavesOutWhatEndedAfterTheRead(t *testing.T) {
+	t.Parallel()
 	readAt := time.Now().UTC().Add(-3 * time.Minute)
 	before, after := readAt.Add(-time.Second), readAt.Add(time.Second)
 	stalled := encodeJSON([]string{backupWarningStalled})
@@ -137,7 +140,7 @@ func TestBuildPbmSummaryLeavesOutWhatEndedAfterTheRead(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			clusterID := lockCluster(t, db.Querier)
 			tc.record.ID, tc.record.ClusterID, tc.record.Name = uuid.NewString(), clusterID, testBackupName
 			tc.record.BackupType, tc.record.Origin = backupTypeLogical, models.OmBackupFound
@@ -154,7 +157,7 @@ func TestBuildPbmSummaryLeavesOutWhatEndedAfterTheRead(t *testing.T) {
 	}
 
 	t.Run("counts no backup of another cluster", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		clusterID := lockCluster(t, db.Querier)
 		require.NoError(t, db.Insert(&models.OmBackup{
 			ID: uuid.NewString(), ClusterID: newOtherCluster(t, db, "other", models.OmClusterManaged), Name: testBackupName,
@@ -186,7 +189,8 @@ func TestPbmReasonSafe(t *testing.T) {
 }
 
 func TestBuildPbmSummaryWithholdsUnsafeReasons(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	memberID := scanMember(t, db, clusterID, uuid.New().String())
 	now := time.Now()
@@ -204,7 +208,8 @@ func TestBuildPbmSummaryWithholdsUnsafeReasons(t *testing.T) {
 }
 
 func TestBuildPbmSummaryUnreadableCarriesTheReason(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	scanMember(t, db, clusterID, uuid.New().String())
 	now := time.Now()
@@ -220,7 +225,8 @@ func TestBuildPbmSummaryUnreadableCarriesTheReason(t *testing.T) {
 }
 
 func TestBuildPbmSummaryNotInstalledWhenNoMemberHasTheAgent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	memberA := scanMember(t, db, clusterID, uuid.New().String())
 	memberB := scanMember(t, db, clusterID, uuid.New().String())
@@ -235,13 +241,14 @@ func TestBuildPbmSummaryNotInstalledWhenNoMemberHasTheAgent(t *testing.T) {
 }
 
 func TestBuildPbmSummaryNotInstalledOverAnOlderRead(t *testing.T) {
+	t.Parallel()
 	for _, clusterFacts := range []map[string]any{
 		{factPbmClusterState: pbmStateNotConfigured},
 		{factPbmClusterState: pbmStateUnreadable, factPbmClusterReason: "no_connection_string"},
 		{factPbmClusterState: pbmStateRead, factPbmClusterStorageType: "filesystem"},
 	} {
 		t.Run(factString(clusterFacts, factPbmClusterState), func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			clusterID := lockCluster(t, db.Querier)
 			memberA := scanMember(t, db, clusterID, uuid.New().String())
 			memberB := scanMember(t, db, clusterID, uuid.New().String())
@@ -259,6 +266,7 @@ func TestBuildPbmSummaryNotInstalledOverAnOlderRead(t *testing.T) {
 }
 
 func TestBuildPbmSummaryNeedsEveryMemberToReportNoAgent(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name         string
 		clusterFacts map[string]any
@@ -268,7 +276,7 @@ func TestBuildPbmSummaryNeedsEveryMemberToReportNoAgent(t *testing.T) {
 		{name: "without a read the state is unknown", want: pbmStateUnknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			clusterID := lockCluster(t, db.Querier)
 			unreported := scanMember(t, db, clusterID, uuid.New().String())
 			memberB := scanMember(t, db, clusterID, uuid.New().String())
@@ -290,7 +298,8 @@ func TestBuildPbmSummaryNeedsEveryMemberToReportNoAgent(t *testing.T) {
 }
 
 func TestBuildPbmSummaryKeepsTheReadWithoutDataMembers(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	arbiter := scanMember(t, db, clusterID, uuid.New().String())
 	_, err := db.Exec("UPDATE om_cluster_members SET is_arbiter = true WHERE id = $1", arbiter)
@@ -305,7 +314,8 @@ func TestBuildPbmSummaryKeepsTheReadWithoutDataMembers(t *testing.T) {
 }
 
 func TestBuildPbmSummaryUnknownWhenAMemberLacksFacts(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	memberA := scanMember(t, db, clusterID, uuid.New().String())
 	scanMember(t, db, clusterID, uuid.New().String())
@@ -319,7 +329,8 @@ func TestBuildPbmSummaryUnknownWhenAMemberLacksFacts(t *testing.T) {
 }
 
 func TestListClusterPbmSummariesCoversManagedClusters(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	l := logrus.WithField("test", t.Name())
 	managed := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
 	memberID := scanMember(t, db, managed, uuid.New().String())
@@ -339,7 +350,8 @@ func TestListClusterPbmSummariesCoversManagedClusters(t *testing.T) {
 }
 
 func TestListClusterPbmSummariesIsolatesAFailedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	l := logrus.WithField("test", t.Name())
 	good := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
 	bad := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
@@ -365,7 +377,8 @@ func TestListClusterPbmSummariesIsolatesAFailedCluster(t *testing.T) {
 }
 
 func TestListClusterPbmSummariesWithoutAReaderFails(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	l := logrus.WithField("test", t.Name())
 	svc := New(db, nil, nil, l)
 

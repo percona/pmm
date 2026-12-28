@@ -64,8 +64,9 @@ func (f configureFixture) deleteBackup(t *testing.T, backupID string) (string, e
 }
 
 func TestDeleteBackup(t *testing.T) {
+	t.Parallel()
 	t.Run("seals the backup, holds its record, and returns the open delete, with backups switched off for the cluster", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID), map[string]string{backupEnabledKey: "false"})
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -133,7 +134,7 @@ func TestDeleteBackup(t *testing.T) {
 		},
 	} {
 		t.Run("refuses "+name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			f, _ := readyFixture(t, db)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, tc.change)
 			_, err := f.deleteBackup(t, backup.ID)
@@ -142,7 +143,7 @@ func TestDeleteBackup(t *testing.T) {
 	}
 
 	t.Run("refuses a backup last listed before a configure that failed on the storage", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		op := insertClusterOp(t, db, f.clusterID, pbmConfigureKind, models.OmOperationAbandoned, s3Location("another", "path"))
@@ -155,7 +156,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("fails when it cannot read when PBM was configured", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		_, err := db.Exec("ALTER TABLE om_operation_steps RENAME TO elsewhere")
@@ -165,7 +166,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses while no storage is applied", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		_, err := f.deleteBackup(t, backup.ID)
@@ -173,7 +174,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses a found backup, not one it took, while the path overlaps another cluster's", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		found := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		taken := insertSeenBackup(t, db, f.clusterID, "2026-12-10T13:47:28Z", func(backup *models.OmBackup) {
@@ -193,7 +194,7 @@ func TestDeleteBackup(t *testing.T) {
 
 	for name, warnings := range map[string]string{"failed": `[]`, "stalled": `["stalled"]`} {
 		t.Run("takes a "+name+" backup", func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			f, _ := readyFixture(t, db)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, func(backup *models.OmBackup) {
 				backup.Status, backup.Warnings = models.OmBackupFailed, []byte(warnings)
@@ -204,7 +205,7 @@ func TestDeleteBackup(t *testing.T) {
 	}
 
 	t.Run("refuses an unknown backup", func(t *testing.T) {
-		f, _ := readyFixture(t, lockTestDB(t))
+		f, _ := readyFixture(t, parallelTestDB(t))
 		for _, id := range []string{uuid.NewString(), testBackupName} {
 			_, err := f.deleteBackup(t, id)
 			assertStatus(t, err, codes.NotFound, "backup "+id+" was not found")
@@ -212,7 +213,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses a cluster PMM installed no PBM on", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -224,7 +225,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses while backup is switched off for this PMM", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(), map[string]string{backupAllowedKey: "false"})
@@ -233,7 +234,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses while a backup is open", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		operationID, err := f.runBackup(t)
@@ -251,6 +252,7 @@ func deleting(names ...string) *pbmHostStepResult {
 }
 
 func TestBackupDeleteCheckStep(t *testing.T) {
+	t.Parallel()
 	listed := func(change func(*backupSnapshot)) *pbmHostStepResult {
 		result := listing(testBackupName)
 		change(&result.Snapshots[0])
@@ -368,6 +370,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 }
 
 func TestBackupDeleteStep(t *testing.T) {
+	t.Parallel()
 	named := extensionsPbmHostStepParams{Name: testBackupName}
 	absent := func() *pbmHostStepResult {
 		result := &pbmHostStepResult{}
@@ -701,6 +704,7 @@ func TestBackupDeleteStep(t *testing.T) {
 }
 
 func TestBackupDeleteVerifyStep(t *testing.T) {
+	t.Parallel()
 	t.Run("waits until PBM no longer lists the backup", func(t *testing.T) {
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
@@ -835,6 +839,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 }
 
 func TestBackupDeleteHooks(t *testing.T) {
+	t.Parallel()
 	kind := BackupDeleteKind()
 	t.Run("success marks the record deleted and hides it", func(t *testing.T) {
 		run, backup := newBackupDelete(t)

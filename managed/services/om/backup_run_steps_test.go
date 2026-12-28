@@ -55,7 +55,7 @@ func newBackupRun(t *testing.T) backupRun {
 // newBackupOperation is a running operation of the kind on a cluster PMM installed PBM on.
 func newBackupOperation(t *testing.T, kind string) backupRun {
 	t.Helper()
-	db := lockTestDB(t)
+	db := parallelTestDB(t)
 	run := backupRun{pbmRun: newPbmRun(t, db, kind), db: db}
 	appendAcceptedState(t, db, run.pbmCluster, backupOwnerOperations)
 	return run
@@ -261,6 +261,7 @@ func backupNameAt(at time.Time) string {
 }
 
 func TestBackupPreflightStep(t *testing.T) {
+	t.Parallel()
 	t.Run("passes a healthy cluster, whose arbiter runs no agent and whose storage state was not read", func(t *testing.T) {
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
@@ -350,6 +351,7 @@ func TestBackupPreflightStep(t *testing.T) {
 }
 
 func TestReadBackup(t *testing.T) {
+	t.Parallel()
 	t.Run("reads again, through the next member, after a failed read, and fails after five in a row", func(t *testing.T) {
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
@@ -400,6 +402,7 @@ func TestReadBackup(t *testing.T) {
 }
 
 func TestBackupStartStep(t *testing.T) {
+	t.Parallel()
 	t.Run("starts one backup, records it and fixes the storage path", func(t *testing.T) {
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
@@ -654,6 +657,7 @@ func TestBackupStartStep(t *testing.T) {
 }
 
 func TestBackupLostStart(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Second)
 
 	// lose starts a backup whose outcome ends with status and reason, and returns the step's key.
@@ -988,6 +992,7 @@ func TestBackupLostStart(t *testing.T) {
 }
 
 func TestBackupObserveStep(t *testing.T) {
+	t.Parallel()
 	watch := func(t *testing.T) (backupRun, string) {
 		t.Helper()
 		run := newBackupRun(t)
@@ -1279,6 +1284,7 @@ func TestBackupReadInterval(t *testing.T) {
 }
 
 func TestBackupManifestStep(t *testing.T) {
+	t.Parallel()
 	finished := func(t *testing.T) (backupRun, string, *models.OmBackup) {
 		t.Helper()
 		run := newBackupRun(t)
@@ -1500,6 +1506,7 @@ func (r backupRun) readNow(t *testing.T, key string) {
 }
 
 func TestBackupStepsScrubThePassword(t *testing.T) {
+	t.Parallel()
 	run := newBackupRun(t)
 	leak := `Post "x": mongodb://om_pbm:` + run.password + `@127.0.0.1:27018 ` + run.password
 	for step, stepKind := range map[string]string{backupPreflightStep: pbmHostStepStatus, backupStartStep: pbmHostStepBackupStart} {
@@ -1526,6 +1533,7 @@ type assertError string
 func (e assertError) Error() string { return string(e) }
 
 func TestBackupDeadline(t *testing.T) {
+	t.Parallel()
 	timedOut := func(t *testing.T, step string, stepStatus models.OmStepStatus) *string {
 		t.Helper()
 		run := newBackupRun(t)

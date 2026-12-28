@@ -57,10 +57,12 @@ func readyRestore(t *testing.T, db *reform.DB, versions ...string) (configureFix
 }
 
 func TestCheckRestore(t *testing.T) {
+	t.Parallel()
 	current := "v" + defaultPBMVersion
 
 	t.Run("seals the backup and returns the open check, with backups switched off for the cluster", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, "2.18.0-1")
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID), map[string]string{backupEnabledKey: "false"})
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -135,7 +137,8 @@ func TestCheckRestore(t *testing.T) {
 		},
 	} {
 		t.Run("refuses "+name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			f, facts := readyRestore(t, db, tc.versions...)
 			if tc.facts != nil {
 				tc.facts(facts)
@@ -159,7 +162,8 @@ func TestCheckRestore(t *testing.T) {
 		"no scan has read agents":        {change: func(facts map[string]any) { delete(facts, factPbmClusterState) }},
 	} {
 		t.Run("leaves the releases to the check when "+name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			f, facts := readyRestore(t, db, tc.versions...)
 			tc.change(facts)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -169,7 +173,8 @@ func TestCheckRestore(t *testing.T) {
 	}
 
 	t.Run("a restore stays possible while backup is switched off for this PMM", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(), map[string]string{backupAllowedKey: "false"})
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -181,7 +186,8 @@ func TestCheckRestore(t *testing.T) {
 	})
 
 	t.Run("a new check replaces the finished ones of its backup", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		other := insertSeenBackup(t, db, f.clusterID, "2026-12-10T13:47:28Z", nil)
@@ -193,7 +199,8 @@ func TestCheckRestore(t *testing.T) {
 	})
 
 	t.Run("refuses while the backup settings are not applied", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		f.setStorage(t, fsStorageProto)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -202,7 +209,8 @@ func TestCheckRestore(t *testing.T) {
 	})
 
 	t.Run("refuses a cluster whose backup agent is not PMM's", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(), map[string]string{backupAllowedKey: "false"})
 		appendAcceptedState(t, db, f.pbmCluster, "")
@@ -213,7 +221,8 @@ func TestCheckRestore(t *testing.T) {
 	})
 
 	t.Run("refuses a found backup while the path overlaps another cluster's", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return refuseUnrestorable(tx, backup) })
@@ -226,7 +235,8 @@ func TestCheckRestore(t *testing.T) {
 	})
 
 	t.Run("does not find an unknown backup", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, current, current)
 		_, err := f.checkRestore(t, "nothing")
 		assertStatus(t, err, codes.NotFound, "backup nothing was not found")
@@ -286,7 +296,8 @@ func TestRestoreVersionsDiffer(t *testing.T) {
 }
 
 func TestGetRestoreCheck(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newRestoreCheckOn(t, db)
 	svc := &Service{db: db}
 	get := func(operationID string) (*omv1.GetRestoreCheckResponse, error) {
@@ -338,7 +349,8 @@ func restoreCheckIDs(t *testing.T, db *reform.DB) []string {
 }
 
 func TestReportsGoWithTheirBackup(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newRestoreCheckOn(t, db)
 	in := func(work func(tx *reform.TX) error) {
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, work))
@@ -379,7 +391,7 @@ func newRestoreCheckOn(t *testing.T, db *reform.DB) backupRun {
 
 func newRestoreCheck(t *testing.T) backupRun {
 	t.Helper()
-	return newRestoreCheckOn(t, lockTestDB(t))
+	return newRestoreCheckOn(t, parallelTestDB(t))
 }
 
 // readingOf returns what the check has stored.
@@ -412,9 +424,11 @@ func describedBackup() *pbmHostStepResult {
 }
 
 func TestRestorePreflightStep(t *testing.T) {
+	t.Parallel()
 	named := extensionsPbmHostStepParams{Name: testBackupName, WithNamespaces: true}
 
 	t.Run("reads the status, then the backup, without a wait between", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		require.NoError(t, saveRestoreReading(run.db.Querier, run.op.ID, restoreReading{Inventory: testInventory(t)}))
 		key := run.begin(t, restorePreflightStep)
@@ -432,6 +446,7 @@ func TestRestorePreflightStep(t *testing.T) {
 	})
 
 	t.Run("does not ask for the names of a backup PMM has a manifest of", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.recordTestManifest(t, nil)
 		key := run.begin(t, restorePreflightStep)
@@ -535,6 +550,7 @@ func TestRestorePreflightStep(t *testing.T) {
 		},
 	} {
 		t.Run("finds "+name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			key := run.begin(t, restorePreflightStep)
 			status := listing(testBackupName)
@@ -560,6 +576,7 @@ func TestRestorePreflightStep(t *testing.T) {
 	}
 
 	t.Run("finds a backup that PBM shows with an error in its list and in its description once", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		key := run.begin(t, restorePreflightStep)
 		status := listing(testBackupName)
@@ -574,6 +591,7 @@ func TestRestorePreflightStep(t *testing.T) {
 	})
 
 	t.Run("finds an unfinished selective backup", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		key := run.begin(t, restorePreflightStep)
 		listed(t, run, key, listing(testBackupName))
@@ -588,6 +606,7 @@ func TestRestorePreflightStep(t *testing.T) {
 	})
 
 	t.Run("finds a backup that goes away between the two reads", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		key := run.begin(t, restorePreflightStep)
 		listed(t, run, key, listing(testBackupName))
@@ -599,6 +618,7 @@ func TestRestorePreflightStep(t *testing.T) {
 	})
 
 	t.Run("goes on without the backup's details once something blocks a restore", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		key := run.begin(t, restorePreflightStep)
 		status := listing(testBackupName)
@@ -613,6 +633,7 @@ func TestRestorePreflightStep(t *testing.T) {
 	})
 
 	t.Run("fails when PBM's answers cannot be read", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		key := run.begin(t, restorePreflightStep)
 		var kind StepResultKind
@@ -681,7 +702,9 @@ func TestFailedReadsWithoutAPrimary(t *testing.T) {
 }
 
 func TestRestoreInventoryStep(t *testing.T) {
+	t.Parallel()
 	t.Run("keeps the reading out of the step's reference", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		require.NoError(t, saveRestoreReading(run.db.Querier, run.op.ID, restoreReading{Backup: &restoreBackup{FCV: "8.0"}}))
 		key := run.begin(t, restoreInventoryStep)
@@ -741,6 +764,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	}
 
 	t.Run("the last known primary is asked first", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.executor.metrics = &fakeMetricsFactReader{facts: map[string]map[string]any{
 			pbmParamsOf(run.op).Members[1].ServiceID: {fieldState: memberStatePrimary},
@@ -751,6 +775,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 
 	t.Run("a replica set two members know no primary of has none, and nothing asks PBM", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		asked, kind := answers(t, run, run.begin(t, restoreInventoryStep), "no_primary", "no_primary")
 		require.Equal(t, StepResultOk, kind)
@@ -764,6 +789,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 
 	t.Run("a member that is cut off, or asked while the primary changes, does not settle it", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		_, kind := answers(t, run, run.begin(t, restoreInventoryStep), "no_primary", "")
 		require.Equal(t, StepResultOk, kind)
@@ -772,6 +798,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 
 	t.Run("a member that says so twice counts once every other one was asked in vain", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		_, kind := answers(t, run, run.begin(t, restoreInventoryStep), "no_primary", "inventory_unreadable", "no_primary")
 		require.Equal(t, StepResultOk, kind)
@@ -779,6 +806,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 
 	t.Run("the only data-bearing member is asked twice", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		params := pbmParamsOf(run.op)
 		params.Members = params.Members[:1]
@@ -790,6 +818,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 
 	t.Run("an answer without a list is not an empty cluster", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		key := run.begin(t, restoreInventoryStep)
 		inventory := testInventory(t)
@@ -801,6 +830,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 
 	t.Run("a cluster that takes too long to read fails the check", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		key := run.begin(t, restoreInventoryStep)
 		run.sends(key+"/0", run.memberAt(t, key), pbmHostStepInventory, extensionsPbmHostStepParams{}, accepted("sub-1"))
@@ -813,6 +843,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 	})
 
 	t.Run("a cluster that cannot be read is not", func(t *testing.T) {
+		t.Parallel()
 		run, kind, ref := fails(t, "inventory_unreadable")
 		require.Equal(t, StepResultFailed, kind)
 		assert.Equal(t, "PMM could not reach the primary, log in to it or read all of it; check that the primary answers, then try again",
@@ -821,6 +852,7 @@ func TestRestoreInventoryStep(t *testing.T) {
 }
 
 func TestRestoreWriteBlockStep(t *testing.T) {
+	t.Parallel()
 	read := extensionsPbmHostStepParams{Action: "read"}
 	// with is a check that has read a cluster at the feature compatibility version.
 	with := func(t *testing.T, fcv string) backupRun {
@@ -842,6 +874,7 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 		"a MongoDB that has no write block": {result: noMode},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := with(t, "8.0")
 			key := run.begin(t, restoreWriteBlockStep)
 			kind, _ := run.reads(t, restoreWriteBlockStep, key, key+"/0", read, tc.result)
@@ -854,6 +887,7 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 
 	for enforced, want := range map[string][2]bool{"true": {}, "false": {true, false}, "null": {false, true}} {
 		t.Run("keeps that authentication is enforced: "+enforced, func(t *testing.T) {
+			t.Parallel()
 			run := with(t, "8.0")
 			key := run.begin(t, restoreWriteBlockStep)
 			kind, _ := run.reads(t, restoreWriteBlockStep, key, key+"/0", read, writesAreWithAuth(1, 1, true, enforced))
@@ -865,6 +899,7 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 	}
 
 	t.Run("a feature compatibility version that is too old, or no reading of the cluster, asks nothing", func(t *testing.T) {
+		t.Parallel()
 		run := with(t, "5.0")
 		for _, inventory := range []*clusterInventory{run.readingOf(t).Inventory, nil} {
 			require.NoError(t, saveRestoreReading(run.db.Querier, run.op.ID, restoreReading{Inventory: inventory}))
@@ -876,6 +911,7 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 	})
 
 	t.Run("asks as the automation user when the agent's user cannot log in", func(t *testing.T) {
+		t.Parallel()
 		run := with(t, "8.0")
 		key := run.begin(t, restoreWriteBlockStep)
 		run.sends(key+"/0", 1, pbmHostStepWriteBlock, read, accepted("sub-1"))
@@ -894,6 +930,7 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 	})
 
 	t.Run("one that cannot be read stays unknown and does not fail the check", func(t *testing.T) {
+		t.Parallel()
 		run := with(t, "8.0")
 		key := run.begin(t, restoreWriteBlockStep)
 		var kind StepResultKind
@@ -923,6 +960,7 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := with(t, "8.0")
 			key := run.begin(t, restoreWriteBlockStep)
 			params := read
@@ -942,6 +980,7 @@ func TestRestoreWriteBlockStep(t *testing.T) {
 }
 
 func TestInventoryResultDecodes(t *testing.T) {
+	t.Parallel()
 	var obs extensionsPbmHostStepObservation
 	require.NoError(t, json.Unmarshal([]byte(`{"status": "ok", "reason": null, "result": {"kind": "cluster_inventory", "member": "node00:27017",
 		"replica_set": "rs9", "read_started_at": 1798238868, "read_ended_at": 1798238869, "mongodb_version": "7.0.50-26", "fcv": "7.0",
@@ -1696,6 +1735,7 @@ func TestEveryCodeNotComparedHasAText(t *testing.T) {
 }
 
 func TestRestoreCheckDriven(t *testing.T) {
+	t.Parallel()
 	ok := func(result *pbmHostStepResult) extensionsPbmHostStepObservation {
 		return extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: result}
 	}
@@ -1740,6 +1780,7 @@ func TestRestoreCheckDriven(t *testing.T) {
 	}
 
 	t.Run("reads PBM, the backup and the cluster, and reports", func(t *testing.T) {
+		t.Parallel()
 		run, hosts, drive := start(t, map[string][]extensionsPbmHostStepObservation{
 			pbmHostStepStatus:         {ok(listing(testBackupName))},
 			pbmHostStepDescribeBackup: {ok(describedBackup())},
@@ -1762,6 +1803,7 @@ func TestRestoreCheckDriven(t *testing.T) {
 	})
 
 	t.Run("a check that fails while running ends by itself and holds nothing", func(t *testing.T) {
+		t.Parallel()
 		unread := extensionsPbmHostStepObservation{Status: hostStepObserveFailed, Reason: new("inventory_unreadable")}
 		run, _, drive := start(t, map[string][]extensionsPbmHostStepObservation{
 			pbmHostStepStatus:         {ok(listing(testBackupName))},
@@ -1777,6 +1819,7 @@ func TestRestoreCheckDriven(t *testing.T) {
 	})
 
 	t.Run("a check that runs out of time ends by itself and holds nothing", func(t *testing.T) {
+		t.Parallel()
 		run, _, drive := start(t, map[string][]extensionsPbmHostStepObservation{
 			pbmHostStepStatus: slices.Repeat([]extensionsPbmHostStepObservation{{Status: hostStepObserveInFlight}}, 40),
 		}, fakeCheckProvider{})
@@ -1788,6 +1831,7 @@ func TestRestoreCheckDriven(t *testing.T) {
 	})
 
 	t.Run("a check without a primary reports it and asks PBM nothing", func(t *testing.T) {
+		t.Parallel()
 		run, hosts, drive := start(t, map[string][]extensionsPbmHostStepObservation{
 			pbmHostStepInventory: {
 				{Status: hostStepObserveFailed, Reason: new("no_primary")}, {Status: hostStepObserveFailed, Reason: new("no_primary")},
@@ -1802,6 +1846,7 @@ func TestRestoreCheckDriven(t *testing.T) {
 	})
 
 	t.Run("a check whose readiness is blocked ends by itself and holds nothing", func(t *testing.T) {
+		t.Parallel()
 		blocked := fakeCheckProvider{set: CheckSet{Rules: []BlockingRule{func(CheckContext) RuleResult {
 			return RuleResult{Blocked: true, Reason: pbmReasonAgentMissing}
 		}}}}
@@ -1815,7 +1860,8 @@ func TestRestoreCheckDriven(t *testing.T) {
 }
 
 func TestRunnerEndsOnlyTheFailuresOfKindsThatAskForIt(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	kept := failedOp(t, db.Querier, clusterID, 1)
 	ended := failedOp(t, db.Querier, clusterID, 1)
@@ -1898,7 +1944,8 @@ func TestManifestContentsOfTheLiveCluster(t *testing.T) {
 }
 
 func TestRestoreCheckErrors(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newRestoreCheckOn(t, db)
 	id := run.op.ID
 	_, err := db.Exec(`UPDATE om_restore_checks SET reading = '[]' WHERE operation_id = $1`, id)

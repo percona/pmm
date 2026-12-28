@@ -38,6 +38,14 @@ func lockTestDB(t *testing.T) *reform.DB {
 	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 }
 
+// parallelTestDB is lockTestDB for tests that run in parallel.
+func parallelTestDB(t *testing.T) *reform.DB {
+	t.Helper()
+	sqlDB := testdb.OpenParallel(t)
+	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
+	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+}
+
 func lockCluster(t *testing.T, q *reform.Querier) string {
 	t.Helper()
 	c := &models.OmCluster{

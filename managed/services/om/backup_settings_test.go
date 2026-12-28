@@ -411,6 +411,7 @@ func applyBackupSettings(t *testing.T, db *reform.DB, reg *models.OmSettingsRegi
 }
 
 func TestResolveBackupStorage(t *testing.T) {
+	t.Parallel()
 	const (
 		pmmStorage  = `{"type":"s3_compatible","s3":{"endpoint":"https://minio.lab:9000","bucket":"pmm"},"credential_source":"pmm"}`
 		hostStorage = `{"type":"s3","s3":{"region":"us-east-1","bucket":"pmm"},"credential_source":"host","path_template":"backups/{cluster_id}"}`
@@ -678,6 +679,7 @@ func storageSetting(t *testing.T, db *reform.DB, reg *models.OmSettingsRegistry,
 }
 
 func TestReadBackupStorageCredentialsRefusals(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	db, reg := svc.db, svc.settingsRegistry
 	_, err := db.Exec("DELETE FROM om_settings")

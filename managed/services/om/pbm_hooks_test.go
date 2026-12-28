@@ -110,8 +110,9 @@ func runHook(t *testing.T, db *reform.DB, hook OperationHook, op *models.OmOpera
 }
 
 func TestPbmInstallOnSucceeded(t *testing.T) {
+	t.Parallel()
 	t.Run("records PMM as the backup owner in a new accepted-state version", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		appendAcceptedState(t, db, run.pbmCluster, "")
 
@@ -126,7 +127,7 @@ func TestPbmInstallOnSucceeded(t *testing.T) {
 	})
 
 	t.Run("leaves a cluster with no accepted state for its first write", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 
 		runHook(t, db, pbmInstallOnSucceeded, run.op)
@@ -136,7 +137,7 @@ func TestPbmInstallOnSucceeded(t *testing.T) {
 	})
 
 	t.Run("leaves the owner of a cluster that is no longer managed", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		appendAcceptedState(t, db, run.pbmCluster, "")
 		_, err := db.Exec("UPDATE om_clusters SET status = $1 WHERE id = $2", models.OmClusterMonitored, run.clusterID)
@@ -150,7 +151,8 @@ func TestPbmInstallOnSucceeded(t *testing.T) {
 }
 
 func TestPbmUninstallOnEnterRunning(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmUninstallKind)
 	_, err := db.Exec("UPDATE om_operations SET deadline_at = now() - interval '1 hour' WHERE id = $1", run.op.ID)
 	require.NoError(t, err)
@@ -162,6 +164,7 @@ func TestPbmUninstallOnEnterRunning(t *testing.T) {
 }
 
 func TestPbmHookReadErrors(t *testing.T) {
+	t.Parallel()
 	op := &models.OmOperation{ID: "op-1", Params: []byte(`{"cluster_id": "c-1"}`)}
 
 	t.Run("an install that cannot read the cluster's status", func(t *testing.T) {
@@ -193,8 +196,9 @@ func TestPbmHookReadErrors(t *testing.T) {
 }
 
 func TestPbmInstallOnTerminal(t *testing.T) {
+	t.Parallel()
 	t.Run("deletes the secret when the user was never planned", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 
 		runHook(t, db, pbmInstallOnTerminal, run.op)
@@ -203,7 +207,7 @@ func TestPbmInstallOnTerminal(t *testing.T) {
 	})
 
 	t.Run("keeps the secret a user may already hold", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
 			return recordPbmItems(tx, run.op, pbmParamsOf(run.op), models.OmOwnedPlanned, pbmUserItems(pbmParamsOf(run.op)))
@@ -216,7 +220,8 @@ func TestPbmInstallOnTerminal(t *testing.T) {
 }
 
 func TestPbmUninstallOnSucceeded(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmUninstallKind)
 	params := pbmParamsOf(run.op)
 	params.Members[1].HostStep = false
@@ -242,7 +247,8 @@ func TestPbmUninstallOnSucceeded(t *testing.T) {
 }
 
 func TestReleaseHandsOverTheBackupAgent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmInstallKind)
 	appendAcceptedState(t, db, run.pbmCluster, "operations")
 	_, err := db.Exec("UPDATE om_operations SET status = 'succeeded' WHERE id = $1", run.op.ID)
@@ -269,7 +275,8 @@ func TestReleaseHandsOverTheBackupAgent(t *testing.T) {
 }
 
 func TestPbmSummaryShowsPMMsInstall(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmInstallKind)
 	reader := &fakeFactReader{facts: map[string]map[string]any{}}
 
@@ -302,7 +309,8 @@ func TestPbmSummaryShowsPMMsInstall(t *testing.T) {
 }
 
 func TestRecordPbmConnectionFileIgnoresAnUnknownForm(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmInstallKind)
 
 	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {

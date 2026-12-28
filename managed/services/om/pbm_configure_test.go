@@ -146,7 +146,8 @@ func countConfigures(t *testing.T, db *reform.DB) int {
 }
 
 func TestUpdateBackupStorageProposesAConfigure(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 
 	op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials})
@@ -213,7 +214,8 @@ func TestUpdateBackupStorageProposesAConfigure(t *testing.T) {
 }
 
 func TestUpdateBackupStorageWithNoChangeOpensNothing(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID),
 		map[string]string{backupStorageKey: storageJSON(t, hostStorageProto)})
@@ -228,6 +230,7 @@ func TestUpdateBackupStorageWithNoChangeOpensNothing(t *testing.T) {
 }
 
 func TestConfigurePbmRefusals(t *testing.T) {
+	t.Parallel()
 	cluster := func(f configureFixture) string { return "cluster " + f.clusterID }
 	incomplete := func(f configureFixture, why string) string {
 		return "the backup storage of cluster " + f.clusterID + " is not complete: " + why
@@ -239,7 +242,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	}
 
 	t.Run("R1 an unknown cluster", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		unknown := uuid.NewString()
 		_, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: unknown})
@@ -247,7 +250,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R2 a cluster PMM did not install PBM on", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		appendAcceptedState(t, db, f.pbmCluster, backupOwnerExternal)
 		want := "the backup storage of " + cluster(f) + " can change only once PMM has installed PBM on it"
@@ -258,7 +261,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R3 backup switched off", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(), map[string]string{backupAllowedKey: "false"})
 		_, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
@@ -266,7 +269,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R4 another backup-agent operation is open", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		open := insertPbmOp(t, db, f.pbmCluster, pbmUninstallKind, models.OmOperationAwaitingConfirmation)
 		_, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
@@ -274,7 +277,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R5 no storage is set", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		_, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
 		assertStatus(t, err, codes.FailedPrecondition, incomplete(f, "no storage is set"))
@@ -282,7 +285,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R5 the storage keys are not set", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID),
 			map[string]string{backupStorageKey: storageJSON(t, pmmStorageProto)})
@@ -291,7 +294,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R5 typed keys are closed", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID), map[string]string{
 			backupStorageKey: storageJSON(t, pmmStorageProto), backupCredentialsKey: keysJSON(canaryAccessKeyID, canarySecretAccessKey),
@@ -302,7 +305,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R7 a template variable a path cannot carry", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		_, err := db.Exec("UPDATE om_clusters SET name = 'rs 0' WHERE id = $1", f.clusterID)
 		require.NoError(t, err)
@@ -314,7 +317,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R8 a release older than the oldest PMM configures", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, "2.12.0")
 		_, err := f.svc.UpdateBackupStorage(callerContext(t), &omv1.UpdateBackupStorageRequest{ClusterId: &f.clusterID, Storage: hostStorageProto})
 		assertStatus(t, err, codes.FailedPrecondition,
@@ -322,7 +325,7 @@ func TestConfigurePbmRefusals(t *testing.T) {
 	})
 
 	t.Run("R9 typed keys sent while closed", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		closeTypedKeys(t, f)
 		_, err := f.svc.UpdateBackupStorage(callerContext(t), &omv1.UpdateBackupStorageRequest{
@@ -333,7 +336,8 @@ func TestConfigurePbmRefusals(t *testing.T) {
 }
 
 func TestConfigurePbmWithNothingPending(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID),
 		map[string]string{backupStorageKey: storageJSON(t, hostStorageProto)})
@@ -352,8 +356,9 @@ func TestConfigurePbmWithNothingPending(t *testing.T) {
 }
 
 func TestPbmConfigureOnEnterRunning(t *testing.T) {
+	t.Parallel()
 	t.Run("writes the proposal and promotes its keys in one change", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials})
 		held := pendingKeys(t, db, op.ID)
@@ -389,7 +394,7 @@ func TestPbmConfigureOnEnterRunning(t *testing.T) {
 	})
 
 	t.Run("refuses inputs changed since the proposal and writes nothing", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(),
 			map[string]string{backupStorageKey: storageJSON(t, hostStorageProto)})
@@ -412,7 +417,7 @@ func TestPbmConfigureOnEnterRunning(t *testing.T) {
 	})
 
 	t.Run("refuses a proposal whose path changed under it", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		named := cloneStorage(pmmStorageProto)
 		named.PathTemplate = "{cluster_name}"
@@ -426,7 +431,7 @@ func TestPbmConfigureOnEnterRunning(t *testing.T) {
 	})
 
 	t.Run("refuses once PMM no longer owns the backup agent", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})
 		appendAcceptedState(t, db, f.pbmCluster, backupOwnerExternal)
@@ -436,7 +441,7 @@ func TestPbmConfigureOnEnterRunning(t *testing.T) {
 	})
 
 	t.Run("refuses an operation with no sealed configuration", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := insertPbmOp(t, db, f.pbmCluster, pbmConfigureKind, models.OmOperationAwaitingConfirmation)
 
@@ -488,8 +493,9 @@ func (f configureFixture) applied(t *testing.T) {
 }
 
 func TestClusterScopeProposals(t *testing.T) {
+	t.Parallel()
 	t.Run("inherit removes the storage and keys in one change and plans the inherited storage", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.GlobalSettingTarget(),
 			map[string]string{backupStorageKey: storageJSON(t, hostStorageProto)})
@@ -531,7 +537,7 @@ func TestClusterScopeProposals(t *testing.T) {
 	})
 
 	t.Run("clear_credentials removes keys a host storage does not use", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		target := models.ClusterSettingTarget(f.clusterID)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, target, map[string]string{
@@ -555,7 +561,7 @@ func TestClusterScopeProposals(t *testing.T) {
 	})
 
 	t.Run("a host storage drops keys stored while typed keys were open", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID), map[string]string{
 			backupStorageKey: storageJSON(t, pmmStorageProto), backupCredentialsKey: keysJSON(canaryAccessKeyID, canarySecretAccessKey),
@@ -581,7 +587,8 @@ func TestClusterScopeProposals(t *testing.T) {
 }
 
 func TestPbmConfigureApprovalWindow(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	reg := NewOperationRegistry()
 	require.NoError(t, reg.Register(PbmConfigureKind(f.svc.settingsRegistry)))
@@ -625,6 +632,7 @@ func TestPbmConfigureApprovalWindow(t *testing.T) {
 }
 
 func TestPbmConfigureFailedInCheckingDropsItsKeys(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		ago    string
 		locked bool
@@ -636,7 +644,7 @@ func TestPbmConfigureFailedInCheckingDropsItsKeys(t *testing.T) {
 		"failed for the window but holding locks":    {ago: "25 hours", locked: true, status: models.OmOperationFailed, keys: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			f := newConfigureFixture(t, db, defaultPBMVersion)
 			reg := NewOperationRegistry()
 			require.NoError(t, reg.Register(PbmConfigureKind(f.svc.settingsRegistry)))
@@ -664,6 +672,7 @@ func TestPbmConfigureFailedInCheckingDropsItsKeys(t *testing.T) {
 }
 
 func TestPbmConfigureStaleConfirmIsJudgedAgain(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		change func(facts map[string]any)
 		status models.OmOperationStatus
@@ -679,7 +688,7 @@ func TestPbmConfigureStaleConfirmIsJudgedAgain(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			f := newConfigureFixture(t, db, defaultPBMVersion)
 			reg := NewOperationRegistry()
 			require.NoError(t, reg.Register(PbmConfigureKind(f.svc.settingsRegistry)))
@@ -745,7 +754,8 @@ func TestPbmConfigureStaleConfirmIsJudgedAgain(t *testing.T) {
 }
 
 func TestPbmConfigureDigestCoversAgentFacts(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})
 	kind := PbmConfigureKind(f.svc.settingsRegistry)
@@ -770,8 +780,9 @@ func TestPbmConfigureDigestCoversAgentFacts(t *testing.T) {
 }
 
 func TestPbmConfigureOnSucceededAndOnTerminal(t *testing.T) {
+	t.Parallel()
 	t.Run("success records the configuration it applied", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})
 		_, before := backupOwner(t, db, f.clusterID)
@@ -797,7 +808,7 @@ func TestPbmConfigureOnSucceededAndOnTerminal(t *testing.T) {
 	})
 
 	t.Run("success records nothing once PMM no longer owns the agent", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})
 		appendAcceptedState(t, db, f.pbmCluster, backupOwnerExternal)
@@ -820,7 +831,7 @@ func TestPbmConfigureOnSucceededAndOnTerminal(t *testing.T) {
 	})
 
 	t.Run("a terminal deletes only its own pending keys", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials})
 		require.Len(t, pendingKeys(t, db, op.ID), 1)
@@ -839,7 +850,8 @@ func TestPbmConfigureOnSucceededAndOnTerminal(t *testing.T) {
 }
 
 func TestGetBackupConfigurePlan(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 
 	t.Run("an id that is no configure is not found", func(t *testing.T) {
@@ -919,7 +931,8 @@ func TestGetBackupConfigurePlan(t *testing.T) {
 }
 
 func TestPbmConfigureState(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	reader := &fakeFactReader{facts: map[string]map[string]any{}, at: map[string]time.Time{}, errs: map[string]error{}}
 	reads := pbmMemberReads{memberIDs: f.memberIDs, readAt: map[string]time.Time{}}
@@ -1136,6 +1149,7 @@ func (f configureFixture) configureStateOf(t *testing.T) *omv1.PbmConfigureState
 }
 
 func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
+	t.Parallel()
 	const unknownText = "an earlier change of the backup settings did not finish but may have reached PBM, so PMM does not know " +
 		"which settings PBM has; apply the backup settings again"
 	assertUnknown := func(t *testing.T, f configureFixture) {
@@ -1160,7 +1174,8 @@ func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
 		"an apply of the settings PBM has now": {storage: hostStorageProto, ref: &pbmStepRef{SubmissionID: "sub-1", MayHaveReached: true}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+			t.Parallel()
+			f := newConfigureFixture(t, parallelTestDB(t), defaultPBMVersion)
 			f.setStorage(t, hostStorageProto)
 			f.applied(t)
 			f.abandoned(t, tc.storage, tc.ref)
@@ -1176,7 +1191,8 @@ func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
 	}
 
 	t.Run("only a configure that succeeds settles it", func(t *testing.T) {
-		f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+		t.Parallel()
+		f := newConfigureFixture(t, parallelTestDB(t), defaultPBMVersion)
 		f.setStorage(t, hostStorageProto)
 		f.applied(t)
 		f.abandoned(t, movedStorage(), &pbmStepRef{MayHaveReached: true})
@@ -1191,7 +1207,8 @@ func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
 
 	for name, unsettled := range map[string]bool{"a pending doubt": true, "no doubt": false} {
 		t.Run(name+" outlives an uninstall and an install", func(t *testing.T) {
-			f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+			t.Parallel()
+			f := newConfigureFixture(t, parallelTestDB(t), defaultPBMVersion)
 			f.setStorage(t, hostStorageProto)
 			f.applied(t)
 			if unsettled {
@@ -1212,7 +1229,8 @@ func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
 	}
 
 	t.Run("another cluster's configure does not count", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		f.setStorage(t, hostStorageProto)
 		f.applied(t)
@@ -1223,10 +1241,11 @@ func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
 	})
 
 	t.Run("a database error and a broken record", func(t *testing.T) {
+		t.Parallel()
 		_, err := unsettledConfigs(closedOmDB(t).Querier, uuid.NewString(), nil, nil)
 		require.EqualError(t, err, "failed to read the configures that may have reached PBM: sql: database is closed")
 
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		f.setStorage(t, hostStorageProto)
 		f.abandoned(t, movedStorage(), &pbmStepRef{MayHaveReached: true})
@@ -1239,7 +1258,8 @@ func TestPbmConfigureStateAfterAnAbandonedApply(t *testing.T) {
 }
 
 func TestGetBackupConfigurePlanAfterAnAbandonedApply(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	f.setStorage(t, hostStorageProto)
 	f.applied(t)
@@ -1287,12 +1307,14 @@ func TestPbmConfigChangesWithTheAppliedConfigurationUnknown(t *testing.T) {
 }
 
 func TestGetBackupConfigurePlanNamesWhatAnUnknownConfigurationLoses(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct{ applied, abandoned *omv1.BackupStorage }{
 		"of the last applied one": {applied: fsStorageProto, abandoned: movedStorage()},
 		"of the one PBM may have": {applied: hostStorageProto, abandoned: fsStorageProto},
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := newConfigureFixture(t, lockTestDB(t), defaultPBMVersion)
+			t.Parallel()
+			f := newConfigureFixture(t, parallelTestDB(t), defaultPBMVersion)
 			f.setStorage(t, tc.applied)
 			f.applied(t)
 			f.abandoned(t, tc.abandoned, &pbmStepRef{MayHaveReached: true})
@@ -1310,7 +1332,8 @@ func TestGetBackupConfigurePlanNamesWhatAnUnknownConfigurationLoses(t *testing.T
 }
 
 func TestGetBackupConfigurePlanLeavesItsOwnApplyOut(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	f.setStorage(t, hostStorageProto)
 	f.applied(t)
@@ -1329,7 +1352,8 @@ func TestGetBackupConfigurePlanLeavesItsOwnApplyOut(t *testing.T) {
 }
 
 func TestListClusterPbmSummariesCarriesTheConfigureState(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	reader := &fakeFactReader{facts: map[string]map[string]any{
 		f.clusterID: {factPbmClusterState: pbmStateNotConfigured},
@@ -1389,7 +1413,8 @@ func TestListClusterPbmSummariesCarriesTheConfigureState(t *testing.T) {
 }
 
 func TestPbmConfigureReadsTakeNoScopeLock(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 	f.svc.pbmFactReader = &fakeFactReader{facts: map[string]map[string]any{
 		f.clusterID: {factPbmClusterState: pbmStateNotConfigured},
@@ -1438,6 +1463,7 @@ func TestPbmConfigureReadsTakeNoScopeLock(t *testing.T) {
 }
 
 func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
+	t.Parallel()
 	q := closedOmDB(t).Querier
 	clusterID := uuid.NewString()
 
@@ -1465,7 +1491,8 @@ func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
 }
 
 func TestPbmConfigureReopenOnResume(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmConfigureKind)
 	apply, refresh := pbmConfigureSteps(run.op)[1], pbmConfigureSteps(run.op)[2]
 	require.Equal(t, []string{pbmConfigApplyStep, pbmRefreshStep}, []string{apply.Step, refresh.Step})
@@ -1514,7 +1541,8 @@ func TestPbmConfigureReopenOnResume(t *testing.T) {
 }
 
 func TestPbmConfigureReadErrors(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmConfigureKind)
 
 	run.op.CreatedAt = time.Now().Add(-time.Hour)
@@ -1535,7 +1563,8 @@ func TestPbmConfigureReadErrors(t *testing.T) {
 }
 
 func TestPbmConfigureFailsOnBrokenRecords(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 
 	t.Run("a proposal that does not encode", func(t *testing.T) {
@@ -1625,7 +1654,8 @@ func TestPbmConfigureAgentsRule(t *testing.T) {
 }
 
 func TestPbmFailureOfReason(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmConfigureKind)
 	apply := run.runPlan(-1, pbmConfigApplyStep)
 	key := run.step(t, db, apply, pbmStepRef{Reason: pbmReasonPbmBusy, MemberIndex: 1})
@@ -1693,6 +1723,7 @@ func TestPbmStorageUnreachable(t *testing.T) {
 }
 
 func TestPbmFailureConfigureTexts(t *testing.T) {
+	t.Parallel()
 	for code, text := range map[string]string{
 		pbmReasonPbmBusy:            "PBM was running another operation on the cluster and refused the new configuration or the storage resync after it",
 		pbmReasonConfigRefused:      "PBM refused the configuration",
@@ -1728,7 +1759,7 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 	})
 
 	t.Run("checking codes", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		for code, text := range map[string]string{
 			pbmReasonAgentMissing:    "a member has no running backup agent installed by PMM",
@@ -1744,7 +1775,7 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 	})
 
 	t.Run("an install of a release PMM does not install", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := insertPbmOp(t, db, f.pbmCluster, pbmInstallKind, models.OmOperationFailed)
 		op.Params, op.ErrorCode = []byte(`{"pbm_version": "2.17.0"}`), new(pbmReasonVersionTooOld)
@@ -1755,7 +1786,7 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 	})
 
 	t.Run("a storage key file check that failed names its member", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmConfigureKind)
 		_, err := db.Exec("UPDATE om_operations SET status = 'checking' WHERE id = $1", run.op.ID)
 		require.NoError(t, err)
@@ -1773,7 +1804,7 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 	})
 
 	t.Run("a check for the release names each member with another one, and its version", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, restoreCheckKind)
 		_, err := db.Exec("UPDATE om_operations SET status = 'checking' WHERE id = $1", run.op.ID)
 		require.NoError(t, err)

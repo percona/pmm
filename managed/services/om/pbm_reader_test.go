@@ -69,7 +69,7 @@ type pbmReaderTest struct {
 
 func newPbmReaderTest(t *testing.T) *pbmReaderTest {
 	t.Helper()
-	db := lockTestDB(t)
+	db := parallelTestDB(t)
 	r := &pbmReaderTest{
 		clusterID: clusterWithStatus(t, db.Querier, models.OmClusterManaged),
 		facts:     &fakeFactReader{facts: map[string]map[string]any{}, at: map[string]time.Time{}},
@@ -90,6 +90,7 @@ func newPbmReaderTest(t *testing.T) *pbmReaderTest {
 }
 
 func TestPbmReaderIsAMemberThatCanRead(t *testing.T) {
+	t.Parallel()
 	r := newPbmReaderTest(t)
 	assert.Empty(t, r.tickReader(t), "no member has facts")
 	r.answers(time.Now(), 0, 1, 2)
@@ -99,6 +100,7 @@ func TestPbmReaderIsAMemberThatCanRead(t *testing.T) {
 }
 
 func TestPbmReaderStaysWhileItReads(t *testing.T) {
+	t.Parallel()
 	r := newPbmReaderTest(t)
 	at := time.Now()
 	r.answers(at, 0, 1, 2)
@@ -110,6 +112,7 @@ func TestPbmReaderStaysWhileItReads(t *testing.T) {
 }
 
 func TestPbmReaderYields(t *testing.T) {
+	t.Parallel()
 	at := time.Now()
 	next := at.Add(time.Minute)
 	for name, tc := range map[string]struct {
@@ -128,6 +131,7 @@ func TestPbmReaderYields(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newPbmReaderTest(t)
 			r.answers(at, 0, 1, 2)
 			r.read(at, pbmStateRead, 0)
@@ -140,6 +144,7 @@ func TestPbmReaderYields(t *testing.T) {
 }
 
 func TestPbmReaderAfterARestart(t *testing.T) {
+	t.Parallel()
 	r := newPbmReaderTest(t)
 	at := time.Now()
 	r.answers(at, 0, 1, 2)
@@ -149,6 +154,7 @@ func TestPbmReaderAfterARestart(t *testing.T) {
 }
 
 func TestPbmReaderIsAskedOncePerInterval(t *testing.T) {
+	t.Parallel()
 	r := newPbmReaderTest(t)
 	r.answers(time.Now(), 0, 1, 2)
 	r.requester.err = assert.AnError
@@ -170,6 +176,7 @@ func TestPbmReaderIsAskedOncePerInterval(t *testing.T) {
 }
 
 func TestPbmReaderOffWithoutFacts(t *testing.T) {
+	t.Parallel()
 	r := newPbmReaderTest(t)
 	r.scheduler.reader = nil
 	assert.Empty(t, r.tickReader(t))

@@ -41,7 +41,7 @@ type backupScan struct {
 
 func newBackupScan(t *testing.T) backupScan {
 	t.Helper()
-	db := lockTestDB(t)
+	db := parallelTestDB(t)
 	scan := backupScan{pbmCluster: newPbmCluster(t, db), db: db, reader: &fakeFactReader{facts: map[string]map[string]any{}}}
 	scan.scheduler = NewScanScheduler(db, logrus.WithField("test", t.Name()), &fakeClusterScanRequester{}).WithReader(scan.reader)
 	return scan
@@ -72,6 +72,7 @@ func snapshot(name, status string) map[string]any {
 }
 
 func TestReconcileBackups(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	// old records a backup PMM learned of well before the reads.
 	old := func(t *testing.T, scan backupScan, change func(*models.OmBackup)) *models.OmBackup {
@@ -543,6 +544,7 @@ func TestReconcileBackups(t *testing.T) {
 }
 
 func TestReconcileBackupsFailsOnDatabaseErrors(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		refuse string
 		text   string
@@ -576,6 +578,7 @@ func TestReconcileBackupsFailsOnDatabaseErrors(t *testing.T) {
 }
 
 func TestReconcileBackupsForgetsClusters(t *testing.T) {
+	t.Parallel()
 	scan := newBackupScan(t)
 	scan.read(t, time.Now(), []any{}, nil)
 	assert.Equal(t, []string{scan.clusterID}, slices.Collect(maps.Keys(scan.scheduler.backupsReconciled)))

@@ -17,6 +17,8 @@ package testdb
 
 import (
 	"database/sql"
+	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -78,4 +80,27 @@ func TestOpenShared(t *testing.T) {
 			require.NoError(t, again.Close())
 		})
 	}
+}
+
+func TestOpenParallel(t *testing.T) {
+	const tests = 3
+	var used sync.Map
+	t.Run("group", func(t *testing.T) {
+		for i := range tests * maxParallel {
+			t.Run(strconv.Itoa(i), func(t *testing.T) {
+				t.Parallel()
+				db := OpenParallel(t)
+				name := queryStrings(t, db, "SELECT current_database()")[0]
+				_, taken := used.LoadOrStore(name, true)
+				require.False(t, taken, "another test uses the database")
+				t.Cleanup(func() { used.Delete(name) })
+
+				assert.NotEqual(t, testDatabase, name)
+				assert.Equal(t, []string{"0"}, queryStrings(t, db, "SELECT count(*)::text FROM roles WHERE title = 'r'"))
+				_, err := db.ExecContext(t.Context(),
+					"INSERT INTO roles (title, filter, description, created_at, updated_at) VALUES ('r', '', '', now(), now())")
+				require.NoError(t, err)
+			})
+		}
+	})
 }

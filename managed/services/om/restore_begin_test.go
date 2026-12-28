@@ -115,6 +115,7 @@ func (r *restoreRunTest) shown(t *testing.T) *omv1.GetRestoreResponse {
 }
 
 func TestRestoreGivesUpBeforeTheSend(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		step, phase, kind, action string
 		// waits puts a command in PBM that no agent takes any more.
@@ -144,6 +145,7 @@ func TestRestoreGivesUpBeforeTheSend(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			if tc.waits {
 				r.sim.send("2026-12-01T00:00:00Z")
@@ -196,6 +198,7 @@ func TestRestoreGivesUpBeforeTheSend(t *testing.T) {
 }
 
 func TestRestoreGivesUpASwitch(t *testing.T) {
+	t.Parallel()
 	r := newRestoreRun(t)
 	silentOn(r.sim, pbmHostStepWriteBlock, writeBlockOn)
 	r.driveTo(t, restoreGuardOnStep, phaseSwitch)
@@ -225,6 +228,7 @@ func (r *restoreRunTest) answersLast() {
 }
 
 func TestRestoreTakesAnAnswerThatIsThereAtTheLimit(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct{ step, phase, kind, action string }{
 		"what the cluster holds": {step: restoreInventoryStep, kind: pbmHostStepInventory},
 		"the backup":             {step: restorePreflightStep, kind: pbmHostStepDescribeBackup},
@@ -232,6 +236,7 @@ func TestRestoreTakesAnAnswerThatIsThereAtTheLimit(t *testing.T) {
 		"the host's clock":       {step: restoreStartStep, phase: phaseClock, kind: pbmHostStepRestoreState},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			if tc.phase != "" {
 				r.driveTo(t, tc.step, tc.phase)
@@ -247,11 +252,13 @@ func TestRestoreTakesAnAnswerThatIsThereAtTheLimit(t *testing.T) {
 }
 
 func TestRestoreBlamesNobodyWhoAnsweredAtTheLimit(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct{ step, phase, kind string }{
 		"PBM's state": {step: restorePreflightStep, kind: pbmHostStepStatus},
 		"a login":     {step: restoreGuardOnStep, phase: phaseUsers, kind: pbmHostStepUserLogin},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			if tc.phase != "" {
 				r.driveTo(t, tc.step, tc.phase)
@@ -280,6 +287,7 @@ func (unreachableExtensions) observeHostStep(context.Context, string) (*extensio
 }
 
 func TestRestoreGivesUpWhenNothingCanBeSent(t *testing.T) {
+	t.Parallel()
 	r := newRestoreRun(t)
 	r.executor.backup = unreachableExtensions{}
 	r.untilStep(t, restoreInventoryStep)
@@ -296,6 +304,7 @@ func TestRestoreGivesUpWhenNothingCanBeSent(t *testing.T) {
 }
 
 func TestRestoreGivesUpTheGuardWhenPMMExtensionsGoAway(t *testing.T) {
+	t.Parallel()
 	r := newRestoreRun(t)
 	r.driveTo(t, restoreGuardOnStep, phaseSwitch)
 	r.executor.backup = unreachableExtensions{}
@@ -310,8 +319,10 @@ func TestRestoreGivesUpTheGuardWhenPMMExtensionsGoAway(t *testing.T) {
 }
 
 func TestRestoreHasNoSuchLimitFromTheSend(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{phaseSend, phaseConfirm} {
 		t.Run(phase, func(t *testing.T) {
+			t.Parallel()
 			r := newRestoreRun(t)
 			r.driveTo(t, restoreStartStep, phase)
 			r.ages(t, time.Hour)
@@ -321,6 +332,7 @@ func TestRestoreHasNoSuchLimitFromTheSend(t *testing.T) {
 }
 
 func TestRestoreCheckHasNoSuchLimit(t *testing.T) {
+	t.Parallel()
 	r := newRestoreRun(t)
 	r.executor.op = &models.OmOperation{ID: r.op.ID, Kind: restoreCheckKind}
 	ran := false
@@ -370,6 +382,7 @@ func (l *lostFrom) dispatchHostStep(ctx context.Context, req extensionsPbmHostSt
 }
 
 func TestRestoreGivesUpAGuardThatNeverRan(t *testing.T) {
+	t.Parallel()
 	r := newRestoreRun(t)
 	r.executor.backup = &lostFrom{restoreSim: r.sim, kind: pbmHostStepRestoreState}
 	r.untilStep(t, restoreGuardOnStep)

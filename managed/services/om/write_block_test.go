@@ -86,9 +86,11 @@ func newAllowWrites(t *testing.T) backupRun {
 }
 
 func TestAllowWritesStep(t *testing.T) {
+	t.Parallel()
 	off := extensionsPbmHostStepParams{Action: "off"}
 
 	t.Run("lifts the block, forgets it and settles the attention", func(t *testing.T) {
+		t.Parallel()
 		run := newAllowWrites(t)
 		key := run.begin(t, allowWritesStep)
 		kind, _ := run.reads(t, allowWritesStep, key, key+"/0", off, writesAre(2, 1, true))
@@ -100,12 +102,14 @@ func TestAllowWritesStep(t *testing.T) {
 	})
 
 	t.Run("does nothing once the block is gone", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupOperation(t, allowWritesKind)
 		kind, _ := run.tick(t, allowWritesStep, run.begin(t, allowWritesStep))
 		assert.Equal(t, StepResultOk, kind)
 	})
 
 	t.Run("logs in as the automation user when the agent's user cannot", func(t *testing.T) {
+		t.Parallel()
 		run := newAllowWrites(t)
 		key := run.begin(t, allowWritesStep)
 		run.sends(key+"/0", 1, pbmHostStepWriteBlock, off, accepted("sub-1"))
@@ -132,6 +136,7 @@ func TestAllowWritesStep(t *testing.T) {
 	})
 
 	t.Run("keeps the automation password out of an error", func(t *testing.T) {
+		t.Parallel()
 		run := newAllowWrites(t)
 		key := run.begin(t, allowWritesStep)
 		storeResult(t, run.db, key, encodeJSON(pbmStepRef{Automation: true}))
@@ -142,6 +147,7 @@ func TestAllowWritesStep(t *testing.T) {
 }
 
 func TestAllowWrites(t *testing.T) {
+	t.Parallel()
 	allow := func(t *testing.T, f configureFixture) (string, error) {
 		t.Helper()
 		resp, err := f.svc.AllowWrites(callerContext(t), &omv1.AllowWritesRequest{ClusterId: f.clusterID})
@@ -149,7 +155,8 @@ func TestAllowWrites(t *testing.T) {
 	}
 
 	t.Run("takes the plan of the failed restore and awaits a confirmation without a lock", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
 		blockWrites(t, db, f.clusterID, restore.ID, time.Now())
@@ -169,7 +176,8 @@ func TestAllowWrites(t *testing.T) {
 	})
 
 	t.Run("refuses without a block of PMM's", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		_, err := allow(t, f)
 		assertStatus(t, err, codes.FailedPrecondition, "PMM does not block writes on cluster "+f.clusterID)
@@ -181,7 +189,8 @@ func TestAllowWrites(t *testing.T) {
 		models.OmOperationChecking, models.OmOperationAwaitingConfirmation, models.OmOperationRunning,
 	} {
 		t.Run("refuses while a restore is "+string(st), func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			f, _ := readyFixture(t, db)
 			failed := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
 			restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, st)
@@ -192,7 +201,8 @@ func TestAllowWrites(t *testing.T) {
 	}
 
 	t.Run("a cluster with PMM's block is neither released nor rid of its backup agent", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationAbandoned)
 		blockWrites(t, db, f.clusterID, restore.ID, time.Now())
@@ -205,7 +215,8 @@ func TestAllowWrites(t *testing.T) {
 }
 
 func TestRefuseLateSwitch(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	f, _ := readyFixture(t, db)
 	restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
 	blockWrites(t, db, f.clusterID, restore.ID, time.Now())
@@ -238,6 +249,7 @@ func TestRefuseLateSwitch(t *testing.T) {
 }
 
 func TestReconcileWriteBlocks(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	for name, tc := range map[string]struct {
 		mode    any
@@ -266,6 +278,7 @@ func TestReconcileWriteBlocks(t *testing.T) {
 		"keeps a running restore's block when it reads none": {mode: float64(1), read: now, restore: models.OmOperationRunning, kept: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			scan := newBackupScan(t)
 			restore := insertPbmOp(t, scan.db, scan.pbmCluster, restoreRunKind, tc.restore)
 			since := now.Add(-time.Minute)
@@ -301,6 +314,7 @@ func TestReconcileWriteBlocks(t *testing.T) {
 }
 
 func TestWritesBlockedElsewhere(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	for name, tc := range map[string]struct {
 		mode any
@@ -327,6 +341,7 @@ func TestWritesBlockedElsewhere(t *testing.T) {
 		"a backup that ended after the scan": {mode: float64(2), kind: backupRunKind, status: models.OmOperationSucceeded, ended: -30 * time.Second, want: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			scan := newBackupScan(t)
 			if tc.kind != "" {
 				op := insertPbmOp(t, scan.db, scan.pbmCluster, tc.kind, tc.status)
@@ -356,7 +371,7 @@ func TestPartlyRestoredCluster(t *testing.T) {
 	}
 
 	t.Run("takes no backup until an admin marks it as repaired", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		_, err := repair(t, f, "REPAIRED rs0")
 		assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is not partly restored")
@@ -395,7 +410,7 @@ func TestPartlyRestoredCluster(t *testing.T) {
 	})
 
 	t.Run("says when PMM only cannot rule it out", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		summary := func() *omv1.PbmSummary {
 			resp, err := f.svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{ClusterId: &f.clusterID})
@@ -419,7 +434,7 @@ func TestPartlyRestoredCluster(t *testing.T) {
 	})
 
 	t.Run("shows since when, anew each time", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		first, second := time.Now().UTC().Add(-2*time.Hour), time.Now().UTC().Add(-time.Hour)
 		since := func() *omv1.PbmSummary {

@@ -184,7 +184,7 @@ func TestOwnStalledDelete(t *testing.T) {
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			f := newPbmCluster(t, db)
 			tc.arrange(t, db, f)
 			own, err := ownStalledDelete(db.Querier, f.clusterID)
@@ -208,6 +208,7 @@ func TestOwnStalledDelete(t *testing.T) {
 }
 
 func TestStalledOperationHoldsUpBackups(t *testing.T) {
+	t.Parallel()
 	for opType, text := range map[string]string{
 		"resync":  resyncStalledText + abandonOpenText + applyAgainText,
 		"delete":  deleteStalledText + abandonOpenText + applyAgainText,
@@ -216,7 +217,8 @@ func TestStalledOperationHoldsUpBackups(t *testing.T) {
 		"backup":  "an operation gave no sign of life in PBM; " + abandonOpenText + lookYourselfText,
 	} {
 		t.Run(opType, func(t *testing.T) {
-			f, facts := readyFixture(t, lockTestDB(t))
+			t.Parallel()
+			f, facts := readyFixture(t, parallelTestDB(t))
 			facts[factPbmClusterRunning] = map[string]any{"type": opType, "name": nil, "status": nil, "stalled": true}
 			_, err := f.runBackup(t)
 			assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+": "+text)
@@ -226,7 +228,8 @@ func TestStalledOperationHoldsUpBackups(t *testing.T) {
 	}
 
 	t.Run("but not a delete that PMM sent", func(t *testing.T) {
-		f, facts := readyFixture(t, lockTestDB(t))
+		t.Parallel()
+		f, facts := readyFixture(t, parallelTestDB(t))
 		op := sentDelete(t, f.svc.db, f.pbmCluster, models.OmOperationAbandoned)
 		_, err := f.svc.db.Exec("UPDATE om_operation_steps SET finished_at = now() WHERE operation_id = $1", op.ID)
 		require.NoError(t, err, "the delete came after the last configure")
@@ -240,6 +243,7 @@ func TestStalledOperationHoldsUpBackups(t *testing.T) {
 }
 
 func TestStalledOperationInSteps(t *testing.T) {
+	t.Parallel()
 	first := "abandon this operation, then "
 	for name, tc := range map[string]struct {
 		opType, reason, text string
@@ -250,6 +254,7 @@ func TestStalledOperationInSteps(t *testing.T) {
 		"other":   {"new", "pbm_operation_stalled", "an operation gave no sign of life in PBM; " + first + lookYourselfText},
 	} {
 		t.Run("a "+name+" fails the preflight of a backup", func(t *testing.T) {
+			t.Parallel()
 			run := newBackupRun(t)
 			key := run.begin(t, backupPreflightStep)
 			kind, ref := run.reads(t, backupPreflightStep, key, key+"/0", extensionsPbmHostStepParams{}, stalled(tc.opType))
@@ -259,6 +264,7 @@ func TestStalledOperationInSteps(t *testing.T) {
 		})
 
 		t.Run("a "+name+" fails the check of a delete", func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := run.begin(t, backupDeleteCheckStep)
 			kind, ref := run.reads(t, backupDeleteCheckStep, key, key+"/0", extensionsPbmHostStepParams{}, stalled(tc.opType, testBackupName))
@@ -269,6 +275,7 @@ func TestStalledOperationInSteps(t *testing.T) {
 	}
 
 	t.Run("a delete that PMM sent does not fail the preflight of a backup", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		sentDelete(t, run.db, run.pbmCluster, models.OmOperationAbandoned)
 		key := run.begin(t, backupPreflightStep)
@@ -277,6 +284,7 @@ func TestStalledOperationInSteps(t *testing.T) {
 	})
 
 	t.Run("a verify does not wait for the operation's own delete, and notes that it stalled", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.attempt(t, backupDeleteStep, models.OmStepSucceeded, pbmStepRef{Sent: &backupSendRef{SentAt: time.Now(), Sends: 1}})
 		key := run.begin(t, backupDeleteVerifyStep)
@@ -291,6 +299,7 @@ func TestStalledOperationInSteps(t *testing.T) {
 	})
 
 	t.Run("a verify does not take the list of a stalled resync for proof", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		kind, _ := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{}, stalled("resync"))
@@ -304,6 +313,7 @@ func TestStalledOperationInSteps(t *testing.T) {
 }
 
 func TestStalledOperationEndsRestoreStart(t *testing.T) {
+	t.Parallel()
 	// The lock is there from this phase of a step on.
 	for phase, from := range map[string][2]string{
 		phaseRead:  {restoreGuardOnStep, phaseRead},
@@ -316,6 +326,7 @@ func TestStalledOperationEndsRestoreStart(t *testing.T) {
 				lookYourselfText,
 		} {
 			t.Run(opType+" at "+phase, func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				r.driveTo(t, from[0], from[1])
 				r.sim.state.Locks = []restoreLock{{ID: "command-9", Type: opType, HeartbeatAt: new(int64(1))}}
@@ -330,6 +341,7 @@ func TestStalledOperationEndsRestoreStart(t *testing.T) {
 	}
 
 	t.Run("but not a delete that PMM sent", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		sentDelete(t, r.db, r.pbmCluster, models.OmOperationAbandoned)
 		r.driveTo(t, restoreStartStep, phaseClock)
@@ -365,7 +377,7 @@ func TestOwnDeadRestoreIsLeftOut(t *testing.T) {
 		"one that may go on and has no name":           {state: models.OmRestoreUnfenced, progress: over, kind: restoreCheckKind, backup: unnamed},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			f := newPbmCluster(t, db)
 			insertRestoreRow(t, db, f, tc.state, tc.progress)
 			found := stalled(pbmLockRestore)
@@ -380,7 +392,7 @@ func TestOwnDeadRestoreIsLeftOut(t *testing.T) {
 	}
 
 	t.Run("but not one that is alive", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newPbmCluster(t, db)
 		insertRestoreRow(t, db, f, models.OmRestoreLost, over)
 		found := stalled(pbmLockRestore)
@@ -391,7 +403,7 @@ func TestOwnDeadRestoreIsLeftOut(t *testing.T) {
 	})
 
 	t.Run("nor an unnamed one when PMM sent none", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newPbmCluster(t, db)
 		found := stalled(pbmLockRestore)
 		executor := &pbmStepExecutor{db: db, op: &models.OmOperation{ID: uuid.NewString(), Kind: restoreCheckKind}}
@@ -432,6 +444,7 @@ func TestDiedUnrecordedMatchesTheMember(t *testing.T) {
 }
 
 func TestRestoreAfterOneThatDied(t *testing.T) {
+	t.Parallel()
 	dead := restoreRecord{Status: "running", DataDropped: true, HeartbeatAt: new(int64(1))}
 	lock := restoreLock{ID: "command-1", Type: pbmLockRestore, Node: "node-a:27018", HeartbeatAt: new(int64(1))}
 	died := func(t *testing.T) *restoreRunTest {
@@ -457,6 +470,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	}
 
 	t.Run("goes well", func(t *testing.T) {
+		t.Parallel()
 		r := died(t)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}}
 		r.drive(t, models.OmOperationSucceeded)
@@ -464,6 +478,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("goes well also after PBM gave up on the agent of the first", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		lost := restoreRecord{Status: pbmRestoreError, DataDropped: true, ErrorCode: new(restoreErrorAgentLost)}
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, lost}
@@ -491,6 +506,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	}
 
 	t.Run("goes well also when the first had not read its backup", func(t *testing.T) {
+		t.Parallel()
 		r := diedStarting(t, 0)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}}
 		r.drive(t, models.OmOperationSucceeded)
@@ -498,6 +514,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("is not sent over an unnamed one from outside PMM", func(t *testing.T) {
+		t.Parallel()
 		r := diedStarting(t, 0)
 		r.sim.state.Locks = []restoreLock{{ID: "command-9", Type: pbmLockRestore, HeartbeatAt: new(int64(1))}}
 		assert.Equal(t, "pbm_restore_stalled", r.drive(t, models.OmOperationFailed).GetFailureReason())
@@ -505,6 +522,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("is not sent while an agent of another user may still run the first", func(t *testing.T) {
+		t.Parallel()
 		r := diedStarting(t, 1)
 		failed := r.drive(t, models.OmOperationFailed)
 		assert.Equal(t, "restore_not_ready", failed.GetFailureReason())
@@ -513,6 +531,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("an agent of another user on any restarted member rules out that the first is over", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.sim.answer[pbmHostStepAgentRestart] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 			r.sim.foreign = 0
@@ -531,6 +550,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 
 	for name, foreign := range map[string]map[string]int{"first": {"exec-0": 1}, "last": {"exec-1": 1}} {
 		t.Run("one whose lock has no record stays unknown when the "+name+" member runs an agent of another user", func(t *testing.T) {
+			t.Parallel()
 			r := diedUnrecorded(t)
 			r.sim.answer[pbmHostStepAgentRestart] = func(req extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation {
 				r.sim.foreign = foreign[req.Target]
@@ -550,6 +570,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 		"cannot be matched to the command":  func(r *restoreRunTest) { r.change(t, func(p *restoreProgress) { p.OwnCommand = "" }) },
 	} {
 		t.Run("one stays unknown when its lock "+name, func(t *testing.T) {
+			t.Parallel()
 			r := diedUnrecorded(t)
 			r.reaches(t, phaseSettle)
 			change(r)
@@ -560,6 +581,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	}
 
 	t.Run("one stays unknown when its lock was alive right before the reading", func(t *testing.T) {
+		t.Parallel()
 		r := diedUnrecorded(t)
 		r.reaches(t, phaseSettle)
 		beat := r.sim.state.ClusterTime + 60 - restoreSilentAfter
@@ -570,6 +592,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("one whose record appears after the restarts is followed", func(t *testing.T) {
+		t.Parallel()
 		r := diedUnrecorded(t)
 		r.reaches(t, phaseSettle)
 		r.sim.state.Records = []restoreRecord{{ID: "command-1", Name: r.sim.name, Status: "running", HeartbeatAt: new(r.sim.state.ClusterTime + 3600)}}
@@ -581,6 +604,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("one that left only its lock did not start, and writes are allowed again", func(t *testing.T) {
+		t.Parallel()
 		r := diedUnrecorded(t)
 		failed := r.failsLate(t)
 		assert.Equal(t, "restore_not_started", failed.GetFailureReason())
@@ -613,12 +637,14 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	}
 
 	t.Run("goes well after one that left only its lock", func(t *testing.T) {
+		t.Parallel()
 		r := notStarted(t)
 		r.drive(t, models.OmOperationSucceeded)
 		assert.Equal(t, 2, r.sim.count(pbmHostStepRestoreStart))
 	})
 
 	t.Run("is not sent over a lock of another id after one that left only its lock", func(t *testing.T) {
+		t.Parallel()
 		r := notStarted(t)
 		r.sim.state.Locks = []restoreLock{{ID: "command-9", Type: pbmLockRestore, HeartbeatAt: new(int64(1))}}
 		assert.Equal(t, "pbm_restore_stalled", r.drive(t, models.OmOperationFailed).GetFailureReason())
@@ -630,6 +656,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 		"leaves it unknown without the id":                    {reason: "start_unknown"},
 	} {
 		t.Run("a resume after the command is gone "+name, func(t *testing.T) {
+			t.Parallel()
 			r := diedUnrecorded(t)
 			r.sim.answer[pbmHostStepAgentRestart] = simFails("agent_not_started")
 			require.Equal(t, "start_unknown", r.failsLate(t).GetFailureReason())
@@ -646,7 +673,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	}
 
 	t.Run("one that did not start and left no lock hides no earlier one", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newPbmCluster(t, db)
 		insertRestoreRow(t, db, f, models.OmRestoreLost, restoreProgress{Restarted: true, OwnCommand: "command-1"})
 		insertRestoreRow(t, db, f, models.OmRestoreNotStarted, restoreProgress{OwnCommand: "command-2"})
@@ -658,6 +685,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("is not sent over a dead one from outside PMM of the same backup", func(t *testing.T) {
+		t.Parallel()
 		r := died(t)
 		r.driveTo(t, restoreStartStep, phaseClock)
 		r.sim.state.Locks = []restoreLock{{ID: "command-9", Type: pbmLockRestore, HeartbeatAt: new(int64(1))}}
@@ -666,6 +694,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	})
 
 	t.Run("counts as not started though the lock of the first is there", func(t *testing.T) {
+		t.Parallel()
 		r := died(t)
 		r.driveTo(t, restoreStartStep, phaseConfirm)
 		r.sim.script, r.sim.state.Locks = nil, []restoreLock{lock}

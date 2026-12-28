@@ -59,9 +59,10 @@ func (f configureFixture) runBackup(t *testing.T) (string, error) {
 }
 
 func TestRunBackup(t *testing.T) {
+	t.Parallel()
 	for version, oplogSpan := range map[string]string{"2.17.0": "1440", "2.18.0": ""} {
 		t.Run("runs on a cluster PMM configured with PBM "+version, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			f, _ := readyFixtureOn(t, db, version)
 			assert.Equal(t, oplogSpan, pbmLeafJSON(acceptedConfig(t, db, f.clusterID).Document, "backup.oplogSpanMin"))
 			operationID, err := f.runBackup(t)
@@ -73,7 +74,7 @@ func TestRunBackup(t *testing.T) {
 	}
 
 	t.Run("seals the members, the release and the applied storage path, and returns the open backup", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		operationID, err := f.runBackup(t)
 		require.NoError(t, err)
@@ -98,7 +99,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("an unknown cluster", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		f.clusterID = uuid.NewString()
 		_, err := f.runBackup(t)
@@ -106,7 +107,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("takes no dead backup that PBM still names as running for a busy PBM", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, facts := readyFixture(t, db)
 		dead := snapshot(testBackupName, "error")
 		dead["error_code"] = "stalled"
@@ -117,7 +118,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("takes no backup that ended after the read for a busy PBM", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, facts := readyFixture(t, db)
 		facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 		_, err := f.runBackup(t)
@@ -131,7 +132,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("takes no storage error from an arbiter", func(t *testing.T) {
-		f, facts := readyFixture(t, lockTestDB(t))
+		f, facts := readyFixture(t, parallelTestDB(t))
 		facts[factPbmClusterAgents] = []any{map[string]any{"host": "node-c:27018", "role": "A", "ok": false, "storage_error": true}}
 		_, err := f.runBackup(t)
 		require.NoError(t, err)
@@ -213,7 +214,7 @@ func TestRunBackup(t *testing.T) {
 		},
 	} {
 		t.Run("refuses "+name, func(t *testing.T) {
-			f, facts := readyFixture(t, lockTestDB(t))
+			f, facts := readyFixture(t, parallelTestDB(t))
 			tc.change(t, f, facts)
 			_, err := f.runBackup(t)
 			assertStatus(t, err, codes.FailedPrecondition, strings.ReplaceAll(tc.text, "{id}", f.clusterID))
@@ -221,7 +222,7 @@ func TestRunBackup(t *testing.T) {
 	}
 
 	t.Run("refuses a cluster with no storage applied", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID), map[string]string{backupEnabledKey: "true"})
 		f.svc.pbmFactReader = &fakeFactReader{}
@@ -230,7 +231,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("refuses settings that cannot be applied", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		_, err := db.Exec("DELETE FROM om_settings WHERE key = $1", backupStorageKey)
 		require.NoError(t, err)
@@ -241,7 +242,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("does not refuse on a stale read", func(t *testing.T) {
-		f, facts := readyFixture(t, lockTestDB(t))
+		f, facts := readyFixture(t, parallelTestDB(t))
 		facts[factPbmClusterReadAt] = time.Now().UTC().Add(-pbmStaleAfter - time.Minute).Format(time.RFC3339Nano)
 		facts[factPbmClusterRunning] = map[string]any{"type": "restore"}
 		_, err := f.runBackup(t)
@@ -249,7 +250,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("one backup-agent operation is open at a time", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		configure := insertPbmOp(t, db, f.pbmCluster, pbmConfigureKind, models.OmOperationAwaitingConfirmation)
 		_, err := f.runBackup(t)
@@ -279,7 +280,7 @@ func TestRunBackup(t *testing.T) {
 	})
 
 	t.Run("names the other cluster when the applied storage path overlaps one of its", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		otherID := newOtherCluster(t, db, "orders", models.OmClusterManaged)
 		recordLocation(t, db, otherID, s3Location(hostStorageProto.S3.Bucket, ""), false)
@@ -291,6 +292,7 @@ func TestRunBackup(t *testing.T) {
 }
 
 func TestBackupRunCheckFailure(t *testing.T) {
+	t.Parallel()
 	run := newBackupRun(t)
 	for reason, text := range map[string]string{
 		pbmReasonAgentMissing:    "a member has no running backup agent installed by PMM",

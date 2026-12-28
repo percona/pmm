@@ -64,6 +64,7 @@ func (p pbmExecutorOf) Executor(op *models.OmOperation, _ OperationKind) (StepEx
 }
 
 func TestBackupRunDriven(t *testing.T) {
+	t.Parallel()
 	run := newBackupRun(t)
 	_, err := run.db.Exec("UPDATE om_operations SET status = 'checking', params = $1 WHERE id = $2", run.op.Params, run.op.ID)
 	require.NoError(t, err)

@@ -53,6 +53,11 @@ func postgresPassword() string {
 // Open recreates testing PostgreSQL database and returns an open connection to it.
 func Open(tb testing.TB, setupFixtures models.SetupFixturesMode, migrationVersion *int) *sql.DB {
 	tb.Helper()
+	return open(tb, testDatabase, setupFixtures, migrationVersion)
+}
+
+func open(tb testing.TB, name string, setupFixtures models.SetupFixturesMode, migrationVersion *int) *sql.DB {
+	tb.Helper()
 
 	setupParams := models.SetupDBParams{
 		Address:  "127.0.0.1:5432",
@@ -63,15 +68,15 @@ func Open(tb testing.TB, setupFixtures models.SetupFixturesMode, migrationVersio
 	db, err := models.OpenDB(setupParams)
 	require.NoError(tb, err)
 
-	_, err = db.Exec(`DROP DATABASE IF EXISTS "` + testDatabase + `"`)
+	_, err = db.ExecContext(tb.Context(), `DROP DATABASE IF EXISTS "`+name+`"`)
 	require.NoError(tb, err)
-	_, err = db.Exec(`CREATE DATABASE "` + testDatabase + `"`)
+	_, err = db.ExecContext(tb.Context(), `CREATE DATABASE "`+name+`"`)
 	require.NoError(tb, err)
 
 	err = db.Close()
 	require.NoError(tb, err)
 
-	setupParams.Name = testDatabase
+	setupParams.Name = name
 	db, err = models.OpenDB(setupParams)
 	require.NoError(tb, err)
 	SetupDB(tb, db, setupFixtures, migrationVersion)
