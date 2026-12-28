@@ -51,7 +51,7 @@ test.describe('PMM Client "Generic" CLI tests', { tag: '@generic' }, () => {
     });
   });
 
-  test('Verify otelcol is shipped with PMM Client', async ({}) => {
+  test('PMM-T00003 - Verify otelcol is shipped with PMM Client', async ({}) => {
     await requirePmmClient('', '3.13.1');
     const output = await cli.exec('sudo /usr/local/percona/pmm/tools/otelcol --version');
     await output.assertSuccess();

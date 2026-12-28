@@ -118,7 +118,7 @@ test.describe('PMM Client Docker CLI tests', { tag: '@client-docker' }, () => {
     await output.outContains('Service removed.');
   });
 
-  test('Verify otelcol is shipped with PMM Client', async ({}) => {
+  test('PMM-T00004 - Verify otelcol is shipped with PMM Client', async ({}) => {
     await requirePmmClient('pmm-client-1', '3.13.1');
     const output = await cli.exec('docker exec pmm-client-1 /usr/local/percona/pmm/tools/otelcol --version');
     await output.assertSuccess();
