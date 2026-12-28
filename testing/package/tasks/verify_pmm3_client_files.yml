@@ -37,4 +37,4 @@
 - name: Verify that the OpenTelemetry Collector runs
   command: "{{ path_base }}/tools/otelcol --version"
   changed_when: false
-  when: pmm_version is version('3.13.1', '>=')
+  when: pmm_version is version('3.14.0', '>=')

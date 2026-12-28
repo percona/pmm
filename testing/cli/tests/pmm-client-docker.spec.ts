@@ -119,7 +119,7 @@ test.describe('PMM Client Docker CLI tests', { tag: '@client-docker' }, () => {
   });
 
   test('PMM-T00004 - Verify otelcol is shipped with PMM Client', async ({}) => {
-    await requirePmmClient('pmm-client-1', '3.13.1');
+    await requirePmmClient('pmm-client-1', '3.14.0');
     const output = await cli.exec('docker exec pmm-client-1 /usr/local/percona/pmm/tools/otelcol --version');
     await output.assertSuccess();
     expect(output.stdout).toMatch(/otelcol version \d+\.\d+\.\d+/);
