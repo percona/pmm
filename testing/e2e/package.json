@@ -1,0 +1,51 @@
+{
+  "name": "e2e",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "hooks": "git config core.hooksPath testing/.husky",
+    "lint": "npm run lint:ts && npm run typecheck && echo 'Lint OK'",
+    "lint:ts": "eslint .",
+    "lint:ts:fix": "eslint --fix .",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "lint-staged": {
+    "*.{ts}": "eslint --fix"
+  },
+  "author": "",
+  "license": "AGPL-3.0-only",
+  "description": "",
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "@types/node": "^26.6.12",
+    "@types/shelljs": "^0.10.1",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "adm-zip": "^0.6.1",
+    "build-url-ts": "^6.3.0",
+    "dotenv": "^18.0.10",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-perfectionist": "^5.14.0",
+    "eslint-plugin-playwright": "^2.12.3",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-unicorn": "^81.0.2",
+    "glob": "^15.0.10",
+    "globals": "^17.15.1",
+    "husky": "^9.1.7",
+    "jiti": "^2.7.0",
+    "lint-staged": "^17.7.1",
+    "mongodb": "^7.10.1",
+    "mysql2": "^3.27.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "shelljs": "^0.10.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}
