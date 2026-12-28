@@ -7,12 +7,8 @@ on:
       - main
     paths: &paths
       - ".github/workflows/otelcol.yml"
-      - "build/ansible/roles/clickhouse/files/users.d/**"
       - "build/otelcol/**"
-      - "managed/services/otel/**"
-      - "qan-api2/Makefile"
-      - "qan-api2/migrations/**"
-      - "utils/logpatterns/**"
+      - "go.mod"
 
   pull_request:
     paths: *paths
