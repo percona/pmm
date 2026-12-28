@@ -18,7 +18,7 @@ export const QueryEditor = ({
     .getVariables()
     .map((variable) => ({
       value: variable.name,
-      label: variable.label || undefined,
+      label: variable.label || variable.name,
     }));
 
   const selectedOption = variablesOptions.find(

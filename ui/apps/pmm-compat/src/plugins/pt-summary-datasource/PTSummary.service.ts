@@ -17,6 +17,15 @@ import {
   type StartServiceActionResponse,
 } from './PTSummary.types';
 
+class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
 // Absolute /v1 paths reach the PMM API; getBackendSrv() would resolve them under /graph/.
 const request = async <T>(path: string, body?: unknown): Promise<T> => {
   const init: RequestInit =
@@ -33,8 +42,9 @@ const request = async <T>(path: string, body?: unknown): Promise<T> => {
   if (!response.ok) {
     const json = await response.json().catch(() => undefined);
 
-    throw new Error(
-      json?.message || response.statusText || `HTTP ${response.status}`
+    throw new HttpError(
+      json?.message || response.statusText || `HTTP ${response.status}`,
+      response.status
     );
   }
 
@@ -79,6 +89,7 @@ export const getActionResult = async (
   actionId: string
 ): Promise<ActionResult> => {
   let delay = ACTION_POLL_INITIAL_DELAY_MS;
+  let lastError = Messages.unknownError;
 
   for (let attempt = 1; attempt <= ACTION_POLL_ATTEMPTS; attempt++) {
     try {
@@ -89,8 +100,15 @@ export const getActionResult = async (
       if (result.done || result.error) {
         return { value: result.output ?? '', error: result.error ?? '' };
       }
-    } catch {
-      // A failed poll counts as an attempt.
+
+      lastError = Messages.unknownError;
+    } catch (error) {
+      // Retrying a 4xx, such as an expired session or an unknown action, gets the same answer.
+      if (error instanceof HttpError && error.status < 500) {
+        return { value: null, error: error.message };
+      }
+
+      lastError = error instanceof Error ? error.message : String(error);
     }
 
     if (attempt < ACTION_POLL_ATTEMPTS) {
@@ -99,5 +117,5 @@ export const getActionResult = async (
     }
   }
 
-  return { value: null, error: Messages.unknownError };
+  return { value: null, error: lastError };
 };

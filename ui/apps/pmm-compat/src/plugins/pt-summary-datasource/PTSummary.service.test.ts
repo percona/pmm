@@ -209,4 +209,64 @@ describe('getActionResult', () => {
     await expect(result).resolves.toEqual({ value: 'out', error: '' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('returns the last poll error after 10 failed polls', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const result = getActionResult('a1');
+    await jest.runAllTimersAsync();
+
+    await expect(result).resolves.toEqual({
+      value: null,
+      error: 'Failed to fetch',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+  });
+
+  it('retries a server error and returns its message', async () => {
+    fetchMock.mockResolvedValue(
+      failed(503, 'Service Unavailable', { message: 'Try again later' })
+    );
+
+    const result = getActionResult('a1');
+    await jest.runAllTimersAsync();
+
+    await expect(result).resolves.toEqual({
+      value: null,
+      error: 'Try again later',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+  });
+
+  it('returns the unknown error when the last poll is not done after an earlier failure', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(ok({ done: false }));
+
+    const result = getActionResult('a1');
+    await jest.runAllTimersAsync();
+
+    await expect(result).resolves.toEqual({
+      value: null,
+      error: 'Unknown error',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+  });
+
+  it.each([
+    [401, 'Unauthorized', 'Unauthorized'],
+    [403, 'Forbidden', 'Access denied'],
+    [404, 'Not Found', "ActionResult with ID 'a1' not found."],
+  ])(
+    'stops polling on %i and returns the server message',
+    async (status, statusText, message) => {
+      fetchMock.mockResolvedValue(failed(status, statusText, { message }));
+
+      const result = getActionResult('a1');
+      await jest.runAllTimersAsync();
+
+      await expect(result).resolves.toEqual({ value: null, error: message });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  );
 });
