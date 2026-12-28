@@ -280,6 +280,20 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 404},
 			{userType: "admin", login: admin, statusCode: 404},
 		}},
+		// viewers read Operations for MongoDB; it is off here, so a request that passes auth fails with 400
+		{name: "om inventory config", url: "/v1/om/inventory/config", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		// only admins change settings; Operations for MongoDB is off here, so an admin's request fails after passing auth
+		{name: "om inventory config update", url: "/v1/om/inventory/config", method: "PUT", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 	}
 
 	for _, test := range tests {
