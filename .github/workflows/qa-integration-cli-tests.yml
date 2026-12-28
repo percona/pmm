@@ -1,0 +1,621 @@
+name: "QA PMM Integration Tests"
+
+on:
+  workflow_dispatch:
+    inputs:
+      pmm_qa_branch:
+        description: 'pmm-qa repository branch (CLI tests)'
+        default: 'main'
+        required: false
+        type: string
+      pmm_server_image:
+        description: 'PMM Server docker image'
+        default: 'perconalab/pmm-server:3-dev-latest'
+        required: false
+        type: string
+      pmm_client_image:
+        description: 'pmm3-client docker image'
+        default: 'perconalab/pmm-client:3-dev-latest'
+        required: false
+        type: string
+      pmm_client_version:
+        description: 'PMM Client version (latest-tarball|pmm3-rc|x.xx.x|https...)'
+        default: 'latest-tarball'
+        required: false
+        type: string
+      sha:
+        description: "SHA (leave default if running manually)"
+        default: 'null'
+        required: false
+        type: string
+
+  workflow_call:
+    inputs:
+      pmm_qa_branch:
+        required: false
+        type: string
+      pmm_server_image:
+        required: true
+        type: string
+      pmm_client_image:
+        required: true
+        type: string
+      pmm_client_version:
+        required: true
+        type: string
+      sha:
+        required: false
+        type: string
+
+
+jobs:
+  # Canonical CLI tag mapping (defined in cli/tests/*.spec.ts):
+  # @help, @server-only, @client-docker, @generic, @unregister,
+  # @service-removal, @ps, @mysql, @mysql-conf-file, @mysql-rta-change-agent, @pdpgsql, @pdpgsql-change-agent, @pdpgsql-rta-agent,
+  # @psmdb, @shard-psmdb, @haproxy, @proxysql, @mongoDb, @valkey, @external, @pgsql-pgss, @pgsql-pgss-change-agent, @ssl-psmdb, @ssl-pdpgsql
+  help-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@help-cli'
+      test_name: 'help tests'
+
+  pmm-server-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@server-only'
+      test_name: 'pmm-server container'
+
+  pmm-client-container-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@client-docker'
+      services_list: '--help'
+      test_name: 'pmm-client docker'
+
+  generic-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@generic|@unregister'
+      services_list: '--database pdpgsql=16 --database ps,ENCRYPTED_CLIENT_CONFIG=true'
+      test_name: 'Generic'
+
+  remove-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@service-removal'
+      test_name: 'Remove'
+
+  ps-57-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@percona-server|@ps-slowlog-change-agent'
+      services_list: '--database ps=5.7,QUERY_SOURCE=slowlog'
+      test_name: 'Percona Server 5.7'
+
+  ps-80-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@percona-server|@ps-slowlog-change-agent'
+      services_list: '--database ps=8.0,QUERY_SOURCE=slowlog'
+      test_name: 'Percona Server 8.0'
+
+  ps-84-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@percona-server|@ps-slowlog-change-agent'
+      services_list: '--database ps=8.4,QUERY_SOURCE=slowlog'
+      test_name: 'Percona Server 8.4'
+
+  ps-97-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@percona-server|@ps-slowlog-change-agent'
+      services_list: '--database ps=9.7,QUERY_SOURCE=slowlog'
+      test_name: 'Percona Server 9.7'
+
+  mysql-80-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@mysql|@mysql-conf-file|@mysql-perfschema-change-agent|@mysql-rta-change-agent'
+      services_list: '--database mysql=8.0'
+      test_name: 'MySQL 8.0'
+
+  mysql-84-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@mysql|@mysql-conf-file|@mysql-perfschema-change-agent|@mysql-rta-change-agent'
+      services_list: '--database mysql=8.4'
+      test_name: 'MySQL 8.4'
+
+  mysql-97-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@mysql|@mysql-conf-file|@mysql-perfschema-change-agent|@mysql-rta-change-agent'
+      services_list: '--database mysql=9.7'
+      test_name: 'MySQL 9.7'
+
+  pdpgsql-14-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pdpgsql'
+      services_list: '--database pdpgsql=14'
+      test_name: 'PD PostgreSQL 14'
+
+  pdpgsql-15-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pdpgsql'
+      services_list: '--database pdpgsql=15'
+      test_name: 'PD PostgreSQL 15'
+
+  pdpgsql-16-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pdpgsql'
+      services_list: '--database pdpgsql=16'
+      test_name: 'PD PostgreSQL 16'
+
+  pdpgsql-17-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pdpgsql'
+      services_list: '--database pdpgsql=17'
+      test_name: 'PD PostgreSQL 17'
+
+  pdpgsql-18-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pdpgsql'
+      services_list: '--database pdpgsql=18'
+      test_name: 'PD PostgreSQL 18'
+
+  # FIXME: PMM-12966
+  #  mongo-44-tests:
+  #    name: 'CLI / Integration'
+  #    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+  #    secrets: inherit
+  #    with:
+  #      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:dev-latest' }}
+  #      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:dev-latest' }}
+  #      pmm_client_version: ${{ inputs.pmm_client_version || 'dev-latest' }}
+  #      cli_tag: '@mongoDb'
+  #      services_list: '--modb-version=4.4 --addclient=modb,1'
+  #      test_name: 'MongoDB 4.4'
+
+  # FIXME: PMM-12966
+  #  mongo-5-tests:
+  #    name: 'CLI / Integration'
+  #    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+  #    secrets: inherit
+  #    with:
+  #      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:dev-latest' }}
+  #      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:dev-latest' }}
+  #      pmm_client_version: ${{ inputs.pmm_client_version || 'dev-latest' }}
+  #      cli_tag: '@mongoDb'
+  #      services_list: '--modb-version=5 --addclient=modb,1'
+  #      test_name: 'MongoDB 5.x'
+
+  # FIXME: PMM-12966
+  #  mongo-6-tests:
+  #    name: 'CLI / Integration'
+  #    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+  #    secrets: inherit
+  #    with:
+  #      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:dev-latest' }}
+  #      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:dev-latest' }}
+  #      pmm_client_version: ${{ inputs.pmm_client_version || 'dev-latest' }}
+  #      cli_tag: '@mongoDb'
+  #      services_list: '--modb-version=6 --addclient=modb,1'
+  #      test_name: 'MongoDB 6.x'
+  # FIXME: PMM-12966
+  #  mongo-7-tests:
+  #    name: 'CLI / Integration'
+  #    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+  #    secrets: inherit
+  #    with:
+  #      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+  #      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:dev-latest' }}
+  #      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:dev-latest' }}
+  #      pmm_client_version: ${{ inputs.pmm_client_version || 'dev-latest' }}
+  #      cli_tag: '@mongoDb'
+  #      services_list: '--modb-version=7 --addclient=modb,1'
+  #      test_name: 'MongoDB 7.x'
+
+  psmdb-6-replica-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@psmdb'
+      services_list: '--database psmdb=6.0,SETUP_TYPE=pss'
+      test_name: 'PSMDB Replica 6.x'
+
+  psmdb-7-replica-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@psmdb'
+      services_list: '--database psmdb=7.0,SETUP_TYPE=pss'
+      test_name: 'PSMDB Replica 7.x'
+
+  psmdb-8-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@psmdb'
+      services_list: '--database psmdb=8.0,SETUP_TYPE=pss'
+      test_name: 'PSMDB Replica 8.x'
+
+  psmdb-7-shard-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@shard-psmdb'
+      services_list: '--database psmdb=7.0,SETUP_TYPE=sharding,QUERY_SOURCE=mongolog'
+      test_name: 'PSMDB Shard 7.x'
+
+  psmdb-8-shard-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@shard-psmdb'
+      services_list: '--database psmdb=8.0,SETUP_TYPE=sharding,QUERY_SOURCE=mongolog'
+      test_name: 'PSMDB Shard 8.x'
+
+  psmdb-7-arbiter-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@arbiter-psmdb'
+      services_list: '--database psmdb=7.0,SETUP_TYPE=psa'
+      test_name: 'PSMDB Arbiter 7.x'
+
+  psmdb-8-arbiter-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@arbiter-psmdb'
+      services_list: '--database psmdb=8.0,SETUP_TYPE=psa'
+      test_name: 'PSMDB Arbiter 8.x'
+
+  psmdb-8-3-arbiter-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@arbiter-psmdb'
+      services_list: '--database psmdb=8.3,SETUP_TYPE=psa'
+      test_name: 'PSMDB Arbiter 8.3'
+
+  haproxy-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@haproxy'
+      services_list: '--database=haproxy'
+      test_name: 'HA Proxy'
+
+  pxc-57-proxysql-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@proxysql'
+      services_list: '--database pxc=5.7'
+      test_name: 'PXC 5.7'
+
+  pxc-80-proxysql-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@proxysql'
+      services_list: '--database pxc=8.0'
+      test_name: 'PXC 8.0'
+
+  pxc-84-proxysql-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@proxysql'
+      services_list: '--database pxc=8.4'
+      test_name: 'PXC 8.4'
+
+  pxc-97-proxysql-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@proxysql'
+      services_list: '--database pxc=9.7'
+      test_name: 'PXC 9.7'
+
+  valkey-7-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@valkey'
+      services_list: '--database valkey=7'
+      test_name: 'Valkey 7.x'
+
+  valkey-8-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@valkey'
+      services_list: '--database valkey=8'
+      test_name: 'Valkey 8.x'
+
+  pgsql-17-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pgsql-pgss'
+      services_list: '--database pgsql=17'
+      test_name: 'PostgreSQL 17'
+
+  external-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@external'
+      services_list: '--database external'
+      test_name: 'External'
+
+  ssl-psmdb-80-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@ssl-psmdb'
+      services_list: '--database ssl_psmdb=8.0'
+      test_name: 'TLS PSMDB 8.0'
+
+  ssl-pdpgsql-16-tests:
+    name: 'CLI / Integration'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@ssl-pdpgsql'
+      services_list: '--database ssl_pdpgsql=16'
+      test_name: 'TLS PDPGSQL 16'
+
+  pbm-external-replica-tests:
+    name: 'PBM external / Replica set and standalone'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pbm-external|@standalone-psmdb'
+      services_list: '--database psmdb,SETUP_TYPE=pss,EXTERNAL_PBM=true --database psmdb,SETUP_TYPE=standalone_no_pbm'
+      test_name: 'PBM external: replica set and standalone'
+
+  pbm-external-shard-tests:
+    name: 'PBM external / Sharded cluster'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pbm-metrics-shard'
+      services_list: '--database psmdb,SETUP_TYPE=sharding,EXTERNAL_PBM=true'
+      test_name: 'PBM external: sharded cluster'
+
+  pbm-arbiter-external-tests:
+    name: 'PBM external / Arbiter'
+    uses: ./.github/workflows/qa-runner-integration-cli-tests.yml
+    with:
+      sha: ${{ inputs.sha || github.event.pull_request.head.sha ||  'null' }}
+      pmm_qa_branch: ${{ inputs.pmm_qa_branch || 'main' }}
+      pmm_server_image: ${{ inputs.pmm_server_image || 'perconalab/pmm-server:3-dev-latest' }}
+      pmm_client_image: ${{ inputs.pmm_client_image || 'perconalab/pmm-client:3-dev-latest' }}
+      pmm_client_version: ${{ inputs.pmm_client_version || 'latest-tarball' }}
+      cli_tag: '@pbm-arbiter-external'
+      services_list: '--database psmdb,SETUP_TYPE=psa,EXTERNAL_PBM=true'
+      test_name: 'PBM external: arbiter'
