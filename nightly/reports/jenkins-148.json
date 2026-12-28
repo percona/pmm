@@ -4193,15 +4193,17 @@
       "link": "https://perconadev.atlassian.net/browse/PMM-16118",
       "by": "Investigator routine",
       "at": "2026-12-28T03:53:02Z"
-    }
-  ],
-  "claims": [
+    },
     {
-      "by": "Investigator routine",
-      "at": "2026-12-28T03:18:04Z",
       "suites": [
         "HA, OpenShift & GSSAPI"
-      ]
+      ],
+      "verdict": "product bug",
+      "summary": "OpenShift HA: PMM-T2371 found the kube-apiserver target down on all 3 attempts; matches PMM-15833 (vmagent's 16 MiB scrape limit). It is red again because the test's quarantine ended on 2026-12-26 while the fix, percona-helm-charts#1060, is still open. Matched by signature, not reproduced again.",
+      "link": "https://perconadev.atlassian.net/browse/PMM-15833",
+      "by": "Investigator routine",
+      "at": "2026-12-28T03:53:34Z"
     }
-  ]
+  ],
+  "claims": []
 }
