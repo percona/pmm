@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - "documentation/**"
       - "dashboards/**"
+      - "testing/**"
+      - ".github/workflows/qa-*"
 
 permissions:
   contents: read
