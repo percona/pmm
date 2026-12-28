@@ -46,6 +46,8 @@ pmmTest.describe('Capture dashboard screenshots @standalone', () => {
         await dashboard.loadAllPanels();
       }
 
+      await dashboard.elements.gridItems.last().scrollIntoViewIfNeeded();
+
       // Find the height of the dashboard content.
       const bottomPixel = await page.locator('#grafana-iframe').evaluate((iframe: HTMLIFrameElement) => {
         const h = Math.ceil(
