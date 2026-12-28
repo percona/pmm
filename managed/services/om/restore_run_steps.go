@@ -1998,6 +1998,34 @@ var restoreUnreadTexts = map[string]string{
 	restoreReasonInventoryTimedOut:   "reading what the cluster holds took too long",
 }
 
+// restoreGuardDetail is the text for the reason a step that switches the write block ended with, or empty for another one.
+func restoreGuardDetail(step string, ref pbmStepRef) string {
+	text := map[string]string{
+		writeBlockReasonFailed:      "MongoDB did not switch the write block",
+		writeBlockReasonUnavailable: "PMM may not switch the write block",
+		pbmReasonLoginFailed:        "PMM could not log in to the cluster",
+		pbmReasonClusterUnreadable:  "PMM could not reach the primary",
+		restoreFindingNoPrimary:     "the replica set has no primary",
+	}[ref.Reason]
+	mayBlock := step == restoreGuardOnStep && ref.MayBlock
+	if text == "" && mayBlock {
+		text = "PMM does not know whether MongoDB switched the write block"
+	}
+	switch {
+	case text == "":
+		return ""
+	case mayBlock:
+		lifts := "PMM allows them again by itself"
+		if ref.BlockStays {
+			lifts = "they stay so until somebody allows writes"
+		}
+		return text + ", so the restore was not started, but writes may be blocked; " + lifts + ". Restore again, or abandon this restore"
+	case step == restoreGuardOnStep:
+		return text + ", so the restore was not started; nothing was changed. Restore again, or abandon this restore"
+	}
+	return text + "; the data was restored, but applications may not be able to write. Resume to try again"
+}
+
 // restoreReasonDetail is pmm-managed's text for the reason a restore's step ended with, or empty for one of another step.
 func restoreReasonDetail(step string, ref pbmStepRef) string {
 	if ref.Reason == restoreReasonWaiting && len(ref.Unread) > 0 {
@@ -2055,6 +2083,11 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 	case restoreReasonUsersNotRestored:
 		return "The data was restored, but PMM cannot log in to the cluster yet. Resume to try again"
 	}
+	return restoreStepDetail(step, ref)
+}
+
+// restoreStepDetail is the text for a reason that means something else in each step, or empty for one of another step.
+func restoreStepDetail(step string, ref pbmStepRef) string {
 	switch step {
 	case restoreStartStep:
 		if pbmStalledProblems[ref.Reason] != "" {
@@ -2073,30 +2106,7 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 			return "PBM finished the restore and is running another operation on the cluster; resume once it has ended"
 		}
 	case restoreGuardOnStep, restoreGuardOffStep:
-		text := map[string]string{
-			writeBlockReasonFailed:      "MongoDB did not switch the write block",
-			writeBlockReasonUnavailable: "PMM may not switch the write block",
-			pbmReasonLoginFailed:        "PMM could not log in to the cluster",
-			pbmReasonClusterUnreadable:  "PMM could not reach the primary",
-			restoreFindingNoPrimary:     "the replica set has no primary",
-		}[ref.Reason]
-		mayBlock := step == restoreGuardOnStep && ref.MayBlock
-		if text == "" && mayBlock {
-			text = "PMM does not know whether MongoDB switched the write block"
-		}
-		switch {
-		case text == "":
-			return ""
-		case mayBlock:
-			lifts := "PMM allows them again by itself"
-			if ref.BlockStays {
-				lifts = "they stay so until somebody allows writes"
-			}
-			return text + ", so the restore was not started, but writes may be blocked; " + lifts + ". Restore again, or abandon this restore"
-		case step == restoreGuardOnStep:
-			return text + ", so the restore was not started; nothing was changed. Restore again, or abandon this restore"
-		}
-		return text + "; the data was restored, but applications may not be able to write. Resume to try again"
+		return restoreGuardDetail(step, ref)
 	}
 	text := restoreUnreadTexts[ref.Reason]
 	if text != "" && (step == restoreObserveStep || step == restoreVerifyStep) {
