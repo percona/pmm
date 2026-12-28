@@ -181,7 +181,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -192,8 +192,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -205,7 +205,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -215,6 +215,10 @@
                             "options": "Avg Execution Time"
                         },
                         "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 180
+                            },
                             {
                                 "id": "custom.cellOptions",
                                 "value": {
@@ -313,7 +317,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -324,8 +328,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -337,7 +341,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -347,6 +351,10 @@
                             "options": "Execution Time Summary"
                         },
                         "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 180
+                            },
                             {
                                 "id": "custom.cellOptions",
                                 "value": {
@@ -444,7 +452,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -455,8 +463,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -468,7 +476,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -478,6 +486,10 @@
                             "options": "Executed"
                         },
                         "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 180
+                            },
                             {
                                 "id": "custom.cellOptions",
                                 "value": {
@@ -575,7 +587,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -586,8 +598,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -599,7 +611,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -609,6 +621,10 @@
                             "options": "Affected Rows"
                         },
                         "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 180
+                            },
                             {
                                 "id": "custom.cellOptions",
                                 "value": {
@@ -706,7 +722,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -717,8 +733,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -730,7 +746,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -740,6 +756,10 @@
                             "options": "Rows Affected"
                         },
                         "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 180
+                            },
                             {
                                 "id": "custom.cellOptions",
                                 "value": {
@@ -848,8 +868,8 @@
                         },
                         "properties": [
                             {
-                                "id": "custom.minWidth",
-                                "value": 100
+                                "id": "custom.width",
+                                "value": 110
                             }
                         ]
                     },
@@ -861,7 +881,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 300
+                                "value": 150
                             }
                         ]
                     },
@@ -873,7 +893,7 @@
                         "properties": [
                             {
                                 "id": "custom.minWidth",
-                                "value": 500
+                                "value": 150
                             }
                         ]
                     },
@@ -883,6 +903,10 @@
                             "options": "Executed Queries"
                         },
                         "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 180
+                            },
                             {
                                 "id": "custom.cellOptions",
                                 "value": {
