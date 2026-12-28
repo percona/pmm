@@ -248,7 +248,8 @@ func TestRefuseLateSwitch(t *testing.T) {
 	refused(t, "PMM's write block is on for cluster "+f.clusterID+" since a restore; allow writes first")
 }
 
-func TestReconcileWriteBlocks(t *testing.T) {
+// TestReconcileWriteBlocks runs its cases one after the other, as they share one reading of the clock.
+func TestReconcileWriteBlocks(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	for name, tc := range map[string]struct {
@@ -312,7 +313,8 @@ func TestReconcileWriteBlocks(t *testing.T) {
 	}
 }
 
-func TestWritesBlockedElsewhere(t *testing.T) {
+// TestWritesBlockedElsewhere runs its cases one after the other, as they share one reading of the clock.
+func TestWritesBlockedElsewhere(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	for name, tc := range map[string]struct {
