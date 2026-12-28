@@ -63,7 +63,10 @@ tests may change, and a node gets them when it registers, for example with
 | `operations_e2e_fault=<fault>`  | A host broken in the one way its fault names, as below.          |
 
 The install, node and role tests skip without an empty install target, the fault tests without fault nodes, and the
-fault tests need every fault in [`operationsFaults`](./testdata/operationsFaults.ts):
+fault tests need every fault in [`operationsFaults`](./testdata/operationsFaults.ts). Only a first attempt skips: a
+retry that no longer finds the nodes it needs, or finds Operations off, fails.
+
+The faults:
 
 | Fault            | How the node is broken                                            |
 | ---------------- | ----------------------------------------------------------------- |
