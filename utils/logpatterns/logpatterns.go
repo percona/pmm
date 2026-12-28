@@ -20,14 +20,15 @@ import "strings"
 // rules replace the variable parts of a line, in order: they unquote logfmt msg values (also one nested, escaped
 // level) so the message text stays, then mask quoted strings, timestamps, UUIDs, hex IDs, IPv4 addresses,
 // underscore-joined numbers, numbers with a unit and whole numbers, and collapse lists of masked values.
-// A quote after a letter or digit doesn't open a string: it is an apostrophe (can't) or closes one.
+// A single quote after a letter or digit is an apostrophe (can't) or closes a string. It opens one only after the prefix
+// of an SQL literal, such as N'…' or _binary'…'.
 // A number inside a word (md5, rs103) is part of the word. Replacements use ClickHouse's \1 back-references.
 //
 // The table otel.logs stores the hash of the pattern, so a changed rule needs a new migration in qan-api2/migrations/otel.
 var rules = [][2]string{
 	{`\bmsg="((?:[^"\\]|\\.)*)"`, `msg=\1`},
 	{`\bmsg=\\"((?:[^"\\]|\\[^"])*)\\"`, `msg=\1`},
-	{`(^|\W)(?:'[^']*'|"[^"]*")+`, `\1'?'`},
+	{`((?:^|\W)(?:[BENXbenx]|_\w+)?)(?:'[^']*'|"[^"]*")+|"[^"]*"`, `\1'?'`},
 	{`\b[0-9]{4}[-/.][0-9]{2}[-/.][0-9]{2}[T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:?[0-9]{2})?`, `?`},
 	{`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`, `?`},
 	{`\b[0-9a-fA-F]{8,}\b`, `?`},

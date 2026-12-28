@@ -63,6 +63,10 @@ func TestRulesMaskQuotedValues(t *testing.T) {
 		"'root'@'10.0.0.1' denied":                        "'?'@'?' denied",
 		"IN ('a','b', 'c')":                               "IN ('?')",
 		"name='it''s', x=\"y\"'z'":                        "name='?', x='?'",
+		"N'Smith, J.' AND p = 'hunter two'":               "N'?' AND p = '?'",
+		"(E'al''ice', _binary'a b.', X'1F', b'101')":      "(E'?', _binary'?', X'?', b'?')",
+		`_utf8mb4"a b" isn't L"c d"`:                      "_utf8mb4'?' isn't L'?'",
+		"Can't find _id for 'users'":                      "Can't find _id for '?'",
 	} {
 		got := line
 		for _, r := range rules {

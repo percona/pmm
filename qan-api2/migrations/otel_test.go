@@ -137,10 +137,12 @@ func TestPatternExprMasksVariableParts(t *testing.T) {
 
 	db := openTestDB(t, "default")
 	for line, want := range map[string]string{
-		"2026-10-11T10:00:00Z took 15ms id=3f2a9c1e7b user='bob'": "? took ? id=? user='?'",
-		"Can't open file: './shop/orders.ibd' (errno: 2)":         "Can't open file: '?' (errno: ?)",
-		"Can't find record in 'users'":                            "Can't find record in '?'",
-		"'root'@'h' isn't 'it''s' or \"y\"'z'":                    "'?'@'?' isn't '?' or '?'",
+		"2026-10-11T10:00:00Z took 15ms id=3f2a9c1e7b user='bob'":   "? took ? id=? user='?'",
+		"Can't open file: './shop/orders.ibd' (errno: 2)":           "Can't open file: '?' (errno: ?)",
+		"Can't find record in 'users'":                              "Can't find record in '?'",
+		"'root'@'h' isn't 'it''s' or \"y\"'z'":                      "'?'@'?' isn't '?' or '?'",
+		"N'Smith, J.' AND p = 'hunter two'":                         "N'?' AND p = '?'",
+		"(E'al''ice', _binary'a b.', X'1F', b'101') isn't L\"c d\"": "(E'?', _binary'?', X'?', b'?') isn't L'?'",
 	} {
 		var got string
 		require.NoError(t, db.Get(&got, "SELECT "+logpatterns.Expr("line")+" FROM (SELECT ? AS line)", line))
