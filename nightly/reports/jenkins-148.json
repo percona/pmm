@@ -4162,6 +4162,16 @@
       "link": "https://github.com/Percona-Lab/jenkins-pipelines/pull/4802",
       "by": "Investigator routine",
       "at": "2026-12-28T03:51:31Z"
+    },
+    {
+      "suites": [
+        "Nightly Compatibility"
+      ],
+      "verdict": "setup bug",
+      "summary": "Client 3.8.1: download.docker.com reset one connection, so the pmm-client version lookup came back empty and dnf install pmm-client- failed 3 times, as on nights 87, 88 and 138; reproduced on a VM, and #4802 skips an unavailable repo. The re-run #1833 passed this setup stage.",
+      "link": "https://github.com/Percona-Lab/jenkins-pipelines/pull/4802",
+      "by": "Investigator routine",
+      "at": "2026-12-28T03:52:02Z"
     }
   ],
   "claims": [
@@ -4191,13 +4201,6 @@
       "at": "2026-12-28T03:18:04Z",
       "suites": [
         "Nightly"
-      ]
-    },
-    {
-      "by": "Investigator routine",
-      "at": "2026-12-28T03:18:04Z",
-      "suites": [
-        "Nightly Compatibility"
       ]
     }
   ]
