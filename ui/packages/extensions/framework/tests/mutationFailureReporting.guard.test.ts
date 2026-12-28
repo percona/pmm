@@ -129,6 +129,14 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
     'in-dialog OmError rendering the check and restore mutation errors; the refusal of a later action too',
   'plugins/om/src/restoreHooks.ts':
     'returns the refused confirm, cancel, resume or abandon, which RestoreDialog.tsx renders as an in-dialog OmError',
+  'plugins/om/src/BackupPoliciesPage.tsx':
+    'in-dialog OmError rendering the delete mutation error; BackupPolicyDialog.tsx renders the save',
+  'plugins/om/src/components/BackupPolicyDialog.tsx':
+    'in-dialog OmError above the buttons rendering the preview and save mutation errors',
+  'plugins/om/src/components/BackupScheduleDialog.tsx':
+    'in-dialog OmError rendering the settings mutation error and, once the confirmation closes, the refused deletion',
+  'plugins/om/src/components/BackupScheduleHold.tsx':
+    'OmError below the hold rendering the resume mutation error, in BackupScheduleDialog.tsx and RestoreDialog.tsx',
   'plugins/om/src/ProjectsPage.tsx':
     'inline OmError rendering the create, rename and delete mutation errors',
 };
