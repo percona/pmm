@@ -120,7 +120,8 @@ func TestReleaseOnEnterRunningCannotLockTheCluster(t *testing.T) {
 }
 
 func TestReleaseOnSucceededTombstonesImportedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newManagedCluster(t, db, models.OmClusterImported)
 	op := insertReleaseOp(t, db, models.OmClusterImported, fixture.clusterID)
 	raiseClusterAttention(t, db, fixture.clusterID)
@@ -153,7 +154,8 @@ func TestReleaseOnSucceededTombstonesImportedCluster(t *testing.T) {
 }
 
 func TestReleaseOnSucceededHandsInstalledToMonitored(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newManagedCluster(t, db, models.OmClusterInstalled)
 	op := insertReleaseOp(t, db, models.OmClusterInstalled, fixture.clusterID)
 
@@ -178,7 +180,8 @@ func TestReleaseOnSucceededHandsInstalledToMonitored(t *testing.T) {
 }
 
 func TestReleaseOnSucceededKeepsKeepItems(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newManagedCluster(t, db, models.OmClusterInstalled)
 	op := insertReleaseOp(t, db, models.OmClusterInstalled, fixture.clusterID)
 	keepID := uuid.New().String()
@@ -249,7 +252,8 @@ func TestReleaseOnSucceededLocksTheClusterFirst(t *testing.T) {
 }
 
 func TestReleaseOnSucceededDropsBackupSettings(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newManagedCluster(t, db, models.OmClusterInstalled)
 	secretID := seedClusterBackupSettings(t, db, fixture.clusterID)
 	global := "backup.enabled"
@@ -278,7 +282,8 @@ func TestReleaseOnSucceededDropsBackupSettings(t *testing.T) {
 }
 
 func TestReleaseOnSucceededDropsRestoreChecks(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newManagedCluster(t, db, models.OmClusterInstalled)
 	insertReport(t, db, fixture.clusterID, uuid.NewString())
 

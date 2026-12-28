@@ -40,7 +40,8 @@ func databaseRows(t *testing.T, db *sql.DB) map[string][]string {
 }
 
 func TestOpenShared(t *testing.T) {
-	db := OpenShared(t)
+	shared := &sharedDatabase{name: testDatabase}
+	db := shared.open(t)
 	want := databaseRows(t, db)
 	require.NotEmpty(t, want["settings"])
 	require.NotEmpty(t, want["roles"])
@@ -55,7 +56,7 @@ func TestOpenShared(t *testing.T) {
 		require.NoError(t, err)
 	}
 	require.NoError(t, db.Close())
-	db = OpenShared(t)
+	db = shared.open(t)
 	assert.Equal(t, want, databaseRows(t, db), "the rows are as the migrations left them")
 	assert.Equal(t, database, queryStrings(t, db, "SELECT oid::text FROM pg_database WHERE datname = current_database()"))
 
@@ -68,13 +69,13 @@ func TestOpenShared(t *testing.T) {
 		"DROP TRIGGER om_cluster_states_append_only ON om_cluster_states",
 	} {
 		t.Run(change, func(t *testing.T) {
-			changed := OpenShared(t)
+			changed := shared.open(t)
 			_, err := changed.ExecContext(t.Context(), change)
 			require.NoError(t, err)
 			require.NotEqual(t, shared.schema, queryStrings(t, changed, schemaQuery)[0])
 			require.NoError(t, changed.Close())
 
-			again := OpenShared(t)
+			again := shared.open(t)
 			assert.Equal(t, shared.schema, queryStrings(t, again, schemaQuery)[0])
 			assert.Len(t, databaseRows(t, again), len(want), "the schema is as the migrations left it")
 			require.NoError(t, again.Close())

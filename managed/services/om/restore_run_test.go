@@ -826,6 +826,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	}
 
 	t.Run("a database made while PMM was away ends it", func(t *testing.T) {
+		t.Parallel()
 		for name, phase := range map[string]string{"before the clock is read": phaseClock, "before the send": phaseSend} {
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
@@ -1177,6 +1178,7 @@ func TestRestoreRunBeforeTheSend(t *testing.T) {
 	})
 
 	t.Run("a member that cannot be read is named when only it keeps an old command from being ruled out", func(t *testing.T) {
+		t.Parallel()
 		for name, tc := range map[string]struct {
 			kept, cannotBlock bool
 			writes            string
@@ -1933,6 +1935,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("an answer for the name an agent had before is not used", func(t *testing.T) {
+		t.Parallel()
 		for _, kind := range []string{pbmHostStepUserLogin, pbmHostStepUsersUpsert} {
 			t.Run(kind, func(t *testing.T) {
 				t.Parallel()
@@ -1971,6 +1974,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("of two passwords PMM has for a user the one that works is brought back", func(t *testing.T) {
+		t.Parallel()
 		for _, right := range []string{"monitor-secret", "other-secret", ""} {
 			t.Run(right, func(t *testing.T) {
 				t.Parallel()
@@ -2096,6 +2100,7 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 	})
 
 	t.Run("renames that are not known are shown before it and it ends with a warning", func(t *testing.T) {
+		t.Parallel()
 		for name, statement := range map[string]string{
 			"a manifest without the lists": "UPDATE om_backup_manifests SET namespaces_at_risk = NULL, restore_may_stop = NULL",
 			"no manifest":                  "DELETE FROM om_backup_manifests",
@@ -3650,6 +3655,7 @@ func TestRestoreAgain(t *testing.T) {
 	})
 
 	t.Run("a check after a failed restore takes no lock", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyRestore(t, db, "2.18.0", "2.18.0")
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)

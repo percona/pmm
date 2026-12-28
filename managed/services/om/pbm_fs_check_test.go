@@ -856,6 +856,7 @@ func TestPbmFsCheckTexts(t *testing.T) {
 func TestPbmConfigureFsPlan(t *testing.T) {
 	t.Parallel()
 	t.Run("a filesystem configure seals the directory as set and checks it before the apply", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: fsStorageProto})
@@ -874,6 +875,7 @@ func TestPbmConfigureFsPlan(t *testing.T) {
 	})
 
 	t.Run("a filesystem configure is refused while a monitored member has no PBM installed by PMM", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		_, err := db.Exec("UPDATE om_owned_items SET state = 'removed' WHERE member_id = $1", f.memberIDs[1])
@@ -892,6 +894,7 @@ func TestPbmConfigureFsPlan(t *testing.T) {
 	})
 
 	t.Run("a filesystem configure leaves out a member whose service was removed from PMM", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		_, err := db.Exec("UPDATE om_owned_items SET state = 'removed' WHERE member_id = $1", f.memberIDs[1])
@@ -908,6 +911,7 @@ func TestPbmConfigureFsPlan(t *testing.T) {
 	})
 
 	t.Run("an S3 configure seals no directory and plans no check", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})
@@ -1174,6 +1178,7 @@ func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
 	}
 
 	t.Run("storage_agent_unmatched: a resume passes once the metrics name the members", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		kind := PbmConfigureKind(run.reg)
@@ -1194,6 +1199,7 @@ func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
 	})
 
 	t.Run("storage_members_unchecked from the verify: a resume fails again on the stopped agent's record", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		kind := PbmConfigureKind(run.reg)
@@ -1221,6 +1227,7 @@ func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
 	})
 
 	t.Run("storage_members_unchecked from the check: a resume fails again on the same sealed members", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		kind := PbmConfigureKind(run.reg)
@@ -1293,6 +1300,7 @@ func TestPbmUncheckedMembersFailureCause(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			run := newFsConfigureRun(t, db, false)
 			insertStepResult(t, db, run.op, tc.step, models.OmStepFailed, tc.ref)

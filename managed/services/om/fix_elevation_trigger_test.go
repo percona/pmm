@@ -29,7 +29,8 @@ import (
 )
 
 func TestTriggerElevationFixSealsAManagedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := releaseService(t, db)
 	fixture := newManagedCluster(t, db, models.OmClusterImported)
 
@@ -50,7 +51,8 @@ func TestTriggerElevationFixSealsAManagedCluster(t *testing.T) {
 }
 
 func TestTriggerElevationFixRefusesANonManagedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := releaseService(t, db)
 
 	insert := func(kind models.OmClusterKind, st models.OmClusterStatus) string {
@@ -86,7 +88,8 @@ func TestTriggerElevationFixRefusesANonManagedCluster(t *testing.T) {
 }
 
 func TestTriggerElevationFixIsIdempotent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := releaseService(t, db)
 	fixture := newManagedCluster(t, db, models.OmClusterImported)
 

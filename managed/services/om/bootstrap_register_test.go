@@ -57,7 +57,9 @@ func registerHost(t *testing.T, svc *Service, nodeID, host string, port uint32, 
 }
 
 func TestRegisterBootstrapHost(t *testing.T) {
+	t.Parallel()
 	t.Run("registers a service on the given port and an exporter agent for the node", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
@@ -75,6 +77,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("returns the node, service and exporter ids, and the same on a re-registration", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
@@ -95,6 +98,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("labels the service with the given environment and cluster", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
@@ -110,6 +114,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("leaves the service unlabelled when environment and cluster are blank", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
@@ -125,6 +130,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("registers every member of the same replica set under a distinct service name", func(t *testing.T) {
+		t.Parallel()
 		// Naming every member after the shared replica set collides on PMM's service-name uniqueness.
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
@@ -147,6 +153,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("is idempotent: a second call for an already-registered host is a no-op", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
@@ -160,6 +167,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("gives the exporter push metrics mode", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
@@ -183,6 +191,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("pushes a state update for the host's pmm-agent on a fresh registration", func(t *testing.T) {
+		t.Parallel()
 		// pmm-agent starts an exporter only in response to this push, not because its Agent row exists.
 		db := storeTestDB(t)
 		updater := &fakeStateUpdater{}
@@ -195,6 +204,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("also pushes a state update when the host was already registered", func(t *testing.T) {
+		t.Parallel()
 		// Self-healing: each tick revisiting a succeeded run pushes again, e.g. after a failover mid-registration.
 		db := storeTestDB(t)
 		updater := &fakeStateUpdater{}
@@ -208,6 +218,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("does not panic when no state updater is wired", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
@@ -218,6 +229,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("fails when the node has no running pmm-agent", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
@@ -230,6 +242,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	})
 
 	t.Run("refuses a port that does not fit a TCP port", func(t *testing.T) {
+		t.Parallel()
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")

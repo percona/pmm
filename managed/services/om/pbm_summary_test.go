@@ -248,6 +248,7 @@ func TestBuildPbmSummaryNotInstalledOverAnOlderRead(t *testing.T) {
 		{factPbmClusterState: pbmStateRead, factPbmClusterStorageType: "filesystem"},
 	} {
 		t.Run(factString(clusterFacts, factPbmClusterState), func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			clusterID := lockCluster(t, db.Querier)
 			memberA := scanMember(t, db, clusterID, uuid.New().String())
@@ -276,6 +277,7 @@ func TestBuildPbmSummaryNeedsEveryMemberToReportNoAgent(t *testing.T) {
 		{name: "without a read the state is unknown", want: pbmStateUnknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			clusterID := lockCluster(t, db.Querier)
 			unreported := scanMember(t, db, clusterID, uuid.New().String())

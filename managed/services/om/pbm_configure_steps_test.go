@@ -85,6 +85,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	}
 
 	t.Run("sends the filled document only as the secret, through a secondary first", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -110,6 +111,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("moves to another member while a member's pmm-agent is not connected", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -133,6 +135,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("scrubs every key and the agent password from a dispatch error", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -149,6 +152,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with settings_changed when the settings no longer give the approved configuration", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		moved := cloneStorage(pmmStorageProto)
@@ -165,6 +169,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with settings_changed when the stored keys are gone", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		_, err := db.Exec("DELETE FROM om_settings WHERE cluster_id = $1 AND key = $2", run.clusterID, backupCredentialsKey)
@@ -179,6 +184,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with typed_keys_closed once typed keys close", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		closed := models.NewOmSettingsRegistry()
@@ -194,6 +200,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with masked_value for a key that holds PBM's mask", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, pbmMaskedValue)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -206,6 +213,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("maps om_backup's outcome and keeps the member", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -228,6 +236,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a resumed apply goes to the member an earlier dispatch was accepted by", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -252,6 +261,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("records the member on the step before the dispatch is sent", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -274,6 +284,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a resumed apply stays on the member a dispatch with a lost outcome may have reached", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -299,6 +310,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a sealed member whose pmm-agent stays away blocks naming it", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -321,6 +333,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a refused dispatch does not seal its member", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -345,6 +358,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("scrubs the keys in each escaped form from an observe error", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		const key = "k/e<y>&+"
 		run := newConfigureRun(t, db, key)
@@ -360,6 +374,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("drops an observe error's text when the keys cannot be read", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		closed := models.NewOmSettingsRegistry()
@@ -374,6 +389,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("refuses an operation with no sealed configuration", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmConfigureKind)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -384,6 +400,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("refuses a plan with no member to apply through", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		params := pbmParamsOf(run.op)
@@ -401,6 +418,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a step reference that does not decode", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)

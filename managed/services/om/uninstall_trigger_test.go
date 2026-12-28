@@ -48,7 +48,8 @@ func insertUninstallMarker(t *testing.T, db *reform.DB, clusterID, runID string)
 }
 
 func TestTriggerUninstallRejectsIneligibleClusters(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 
 	insert := func(origin models.OmClusterOrigin, kind models.OmClusterKind, st models.OmClusterStatus) string {
@@ -89,7 +90,8 @@ func TestTriggerUninstallRejectsIneligibleClusters(t *testing.T) {
 }
 
 func TestTriggerUninstallRefusesWithoutMarker(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 
@@ -99,7 +101,8 @@ func TestTriggerUninstallRefusesWithoutMarker(t *testing.T) {
 }
 
 func TestTriggerUninstallIsIdempotentPerCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 
@@ -119,7 +122,8 @@ func TestTriggerUninstallIsIdempotentPerCluster(t *testing.T) {
 }
 
 func TestTriggerUninstallRefusesLockedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	insertUninstallMarker(t, db, clusterID, "run-1")
@@ -154,7 +158,8 @@ func insertPbmPackageItem(t *testing.T, db *reform.DB, clusterID string) {
 }
 
 func TestTriggerUninstallRefusesPbmWork(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	newCluster := func(t *testing.T) string {
 		t.Helper()
@@ -248,7 +253,8 @@ func TestRefuseInstalledPbmReadErrors(t *testing.T) {
 }
 
 func TestTriggerUninstallSealsRemovalPlan(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	opID := lockOperation(t, db.Querier, clusterID)
@@ -349,7 +355,8 @@ func insertDriftFailedUninstall(t *testing.T, db *reform.DB, clusterID string, m
 }
 
 func TestConfirmUninstallLivePlanAdoptsLivePackages(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	opID := insertDriftFailedUninstall(t, db, clusterID, []uninstallMember{
@@ -375,7 +382,8 @@ func TestConfirmUninstallLivePlanAdoptsLivePackages(t *testing.T) {
 }
 
 func TestConfirmUninstallLivePlanRejectsNonDrift(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	svc.uninstallFactReader = &fakeFactReader{}
 	clusterID := lockCluster(t, db.Querier)
@@ -396,7 +404,8 @@ func TestConfirmUninstallLivePlanRejectsNonDrift(t *testing.T) {
 }
 
 func TestConfirmUninstallLivePlanStaleVersionMovesNothing(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	opID := insertDriftFailedUninstall(t, db, clusterID, []uninstallMember{{MemberID: "member-a", Packages: []string{"percona-server-mongodb"}}})

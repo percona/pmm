@@ -213,6 +213,7 @@ func TestRefuseSharedLocation(t *testing.T) {
 		}},
 	} {
 		t.Run("a path another cluster has "+name, func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			cluster := newPbmCluster(t, db)
 			clusterStatus := models.OmClusterManaged
@@ -239,6 +240,7 @@ func TestRefuseSharedLocation(t *testing.T) {
 	}
 
 	t.Run("a cluster's own path", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		cluster := newPbmCluster(t, db)
 		recordLocation(t, db, cluster.clusterID, shared, true)
@@ -249,6 +251,7 @@ func TestRefuseSharedLocation(t *testing.T) {
 	})
 
 	t.Run("an old overlap ends for the cluster that moves away, not for the other one", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		cluster := newPbmCluster(t, db)
 		otherID := newOtherCluster(t, db, "orders", models.OmClusterManaged)
@@ -261,6 +264,7 @@ func TestRefuseSharedLocation(t *testing.T) {
 	})
 
 	t.Run("a path PBM got by a configure that was abandoned, until another one succeeds", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		cluster := newPbmCluster(t, db)
 		recordLocation(t, db, newOtherCluster(t, db, "orders", models.OmClusterManaged), shared, false)
@@ -303,6 +307,7 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 		"no pmm-agent, then changed settings":                     {sends: []string{unavailable, settingsChanged}, reason: "settings_changed"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			run := newConfigureRun(t, db, canarySecretAccessKey)
 			storage := pbmParamsOf(run.op).Configure.Desired.Document["storage"].(map[string]any)
@@ -362,6 +367,7 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 	}
 
 	t.Run("a request that never left keeps what another leader stored since", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -381,6 +387,7 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 	})
 
 	t.Run("an elevation that cannot be read stores no send", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -395,6 +402,7 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 	})
 
 	t.Run("a resume keeps the member a lost send named before the settings changed", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		params := extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version}
@@ -454,6 +462,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 	const template = "set a path template with {cluster_id} that leads outside that cluster's path"
 
 	t.Run("at the trigger and in the configure state", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		shared := f.shareStorage(t)
@@ -495,6 +504,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 	})
 
 	t.Run("at the confirmation", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		shared := f.shareStorage(t)
@@ -511,6 +521,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 	})
 
 	t.Run("at the apply", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		shared := f.shareStorage(t)
@@ -527,6 +538,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 	})
 
 	t.Run("advises another storage once a backup fixed the path", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := namedPrefixFixture(t, db)
 		prefix := f.fixPrefix(t)
@@ -538,6 +550,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 	})
 
 	t.Run("waits for another configure to seal its path", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		shared := f.shareStorage(t)
@@ -555,7 +568,8 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 			}()
 			require.Eventually(t, func() bool {
 				var waiting bool
-				err := db.QueryRow("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted)").Scan(&waiting)
+				err := db.QueryRow("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted " +
+					"AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))").Scan(&waiting)
 				return err == nil && waiting
 			}, 10*time.Second, 10*time.Millisecond)
 			return tx.Insert(&models.OmOperation{

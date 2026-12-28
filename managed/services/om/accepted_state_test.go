@@ -187,7 +187,8 @@ func TestBuildInstallAcceptedStateSkipsMonitoredArbiter(t *testing.T) {
 }
 
 func TestReconcileWritesAcceptedStateOnce(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	opID := uuid.New().String()
 
@@ -242,7 +243,8 @@ func TestReconcileWritesAcceptedStateOnce(t *testing.T) {
 }
 
 func TestReconcileRecordsPMMsBackupAgent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	opID := uuid.New().String()
 
@@ -296,7 +298,8 @@ func TestReconcileRecordsPMMsBackupAgent(t *testing.T) {
 }
 
 func TestReconcileWaitsForFacts(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
 
 	scheduler := NewScanScheduler(db, logrus.WithField("test", t.Name()), &fakeClusterScanRequester{}).

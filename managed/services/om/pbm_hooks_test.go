@@ -112,6 +112,7 @@ func runHook(t *testing.T, db *reform.DB, hook OperationHook, op *models.OmOpera
 func TestPbmInstallOnSucceeded(t *testing.T) {
 	t.Parallel()
 	t.Run("records PMM as the backup owner in a new accepted-state version", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		appendAcceptedState(t, db, run.pbmCluster, "")
@@ -127,6 +128,7 @@ func TestPbmInstallOnSucceeded(t *testing.T) {
 	})
 
 	t.Run("leaves a cluster with no accepted state for its first write", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 
@@ -137,6 +139,7 @@ func TestPbmInstallOnSucceeded(t *testing.T) {
 	})
 
 	t.Run("leaves the owner of a cluster that is no longer managed", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		appendAcceptedState(t, db, run.pbmCluster, "")
@@ -198,6 +201,7 @@ func TestPbmHookReadErrors(t *testing.T) {
 func TestPbmInstallOnTerminal(t *testing.T) {
 	t.Parallel()
 	t.Run("deletes the secret when the user was never planned", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 
@@ -207,6 +211,7 @@ func TestPbmInstallOnTerminal(t *testing.T) {
 	})
 
 	t.Run("keeps the secret a user may already hold", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {

@@ -84,7 +84,8 @@ func runImportEnterRunning(t *testing.T, db *reform.DB, op *models.OmOperation) 
 }
 
 func TestImportOnEnterRunningAdoptsTheCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	op := importOpForConfirm(t, db, importOriginImported, clusterID, []importMember{
 		{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0},
@@ -126,7 +127,8 @@ func TestImportOnEnterRunningAdoptsTheCluster(t *testing.T) {
 }
 
 func TestImportOnEnterRunningShowCommandReusesTheShownPassword(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	operationID := uuid.New().String()
 	params, err := json.Marshal(importParams{
@@ -165,7 +167,8 @@ func TestImportOnEnterRunningShowCommandReusesTheShownPassword(t *testing.T) {
 }
 
 func TestImportOnEnterRunningIsIdempotent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	op := importOpForConfirm(t, db, importOriginImported, clusterID,
 		[]importMember{{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0}})
@@ -185,7 +188,8 @@ func TestImportOnEnterRunningIsIdempotent(t *testing.T) {
 }
 
 func TestImportOnEnterRunningReuseBindsWithoutCreating(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	insertReusedCluster(t, db, clusterID)
 	op := importOpForConfirm(t, db, importOriginInstalled, clusterID, nil)
@@ -202,7 +206,8 @@ func TestImportOnEnterRunningReuseBindsWithoutCreating(t *testing.T) {
 }
 
 func TestImportOnSucceededManagesTheClusterAndAdoptsTheUser(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	op := importOpForConfirm(t, db, importOriginImported, clusterID,
 		[]importMember{{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0}})
@@ -244,7 +249,8 @@ func TestImportOnSucceededManagesTheClusterAndAdoptsTheUser(t *testing.T) {
 }
 
 func TestImportOnTerminalTombstonesImportedRows(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	op := importOpForConfirm(t, db, importOriginImported, clusterID,
 		[]importMember{{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0}})
@@ -282,7 +288,8 @@ func TestImportOnTerminalTombstonesImportedRows(t *testing.T) {
 }
 
 func TestImportOnTerminalPreservesTheReusedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	insertReusedCluster(t, db, clusterID)
 	op := importOpForConfirm(t, db, importOriginInstalled, clusterID, nil)

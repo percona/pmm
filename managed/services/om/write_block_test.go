@@ -278,7 +278,6 @@ func TestReconcileWriteBlocks(t *testing.T) {
 		"keeps a running restore's block when it reads none": {mode: float64(1), read: now, restore: models.OmOperationRunning, kept: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
 			scan := newBackupScan(t)
 			restore := insertPbmOp(t, scan.db, scan.pbmCluster, restoreRunKind, tc.restore)
 			since := now.Add(-time.Minute)
@@ -341,7 +340,6 @@ func TestWritesBlockedElsewhere(t *testing.T) {
 		"a backup that ended after the scan": {mode: float64(2), kind: backupRunKind, status: models.OmOperationSucceeded, ended: -30 * time.Second, want: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
 			scan := newBackupScan(t)
 			if tc.kind != "" {
 				op := insertPbmOp(t, scan.db, scan.pbmCluster, tc.kind, tc.status)
@@ -364,6 +362,7 @@ func TestWritesBlockedElsewhere(t *testing.T) {
 }
 
 func TestPartlyRestoredCluster(t *testing.T) {
+	t.Parallel()
 	repair := func(t *testing.T, f configureFixture, phrase string) (string, error) {
 		t.Helper()
 		resp, err := f.svc.MarkClusterRepaired(t.Context(), &omv1.MarkClusterRepairedRequest{ClusterId: f.clusterID, ConfirmPhrase: phrase})
@@ -371,6 +370,7 @@ func TestPartlyRestoredCluster(t *testing.T) {
 	}
 
 	t.Run("takes no backup until an admin marks it as repaired", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		_, err := repair(t, f, "REPAIRED rs0")
@@ -410,6 +410,7 @@ func TestPartlyRestoredCluster(t *testing.T) {
 	})
 
 	t.Run("says when PMM only cannot rule it out", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		summary := func() *omv1.PbmSummary {
@@ -434,6 +435,7 @@ func TestPartlyRestoredCluster(t *testing.T) {
 	})
 
 	t.Run("shows since when, anew each time", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		first, second := time.Now().UTC().Add(-2*time.Hour), time.Now().UTC().Add(-time.Hour)
@@ -454,6 +456,7 @@ func TestPartlyRestoredCluster(t *testing.T) {
 	})
 
 	t.Run("marks the backups others took meanwhile", func(t *testing.T) {
+		t.Parallel()
 		scan := newBackupScan(t)
 		now := time.Now().UTC().Truncate(time.Second)
 		require.NoError(t, raiseOnCluster(scan.db.Querier, scan.clusterID, AttentionRestoreIncomplete, now.Add(-time.Hour)))

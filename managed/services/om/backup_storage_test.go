@@ -619,6 +619,7 @@ func TestUpdateSettingsRefusesBackupStorage(t *testing.T) {
 
 // TestBackupStorageRequestLog runs the RPCs through the request-logging interceptor at debug level.
 func TestBackupStorageRequestLog(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	projectID := newProject(t, svc.db)
 	hooks := logrus.StandardLogger().ReplaceHooks(make(logrus.LevelHooks))

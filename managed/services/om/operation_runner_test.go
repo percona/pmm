@@ -95,7 +95,8 @@ func stepCount(t *testing.T, db *reform.DB, operationID string) int {
 }
 
 func TestRunnerDrivesCheckingThroughToSuccess(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -111,7 +112,8 @@ func TestRunnerDrivesCheckingThroughToSuccess(t *testing.T) {
 }
 
 func TestRunnerDrivesRunningToSuccess(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 
@@ -126,7 +128,8 @@ func TestRunnerDrivesRunningToSuccess(t *testing.T) {
 }
 
 func TestRunnerDrivesCancellingToCancelled(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 	kind := runnerKind()
@@ -148,7 +151,8 @@ func TestRunnerDrivesCancellingToCancelled(t *testing.T) {
 }
 
 func TestRunnerReprobesCancellingStuckStep(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 	kind := runnerKind()
@@ -178,7 +182,8 @@ func TestRunnerReprobesCancellingStuckStep(t *testing.T) {
 }
 
 func TestRunnerCancelsPastAPlannedStep(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 	kind := runnerKind()
@@ -207,7 +212,8 @@ func TestRunnerCancelsPastAPlannedStep(t *testing.T) {
 }
 
 func TestRunnerSkipsUnregisteredKind(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -222,7 +228,8 @@ func TestRunnerSkipsUnregisteredKind(t *testing.T) {
 }
 
 func TestRunnerNonLeaderDoesNothing(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 
@@ -238,7 +245,8 @@ func TestRunnerNonLeaderDoesNothing(t *testing.T) {
 }
 
 func TestRunnerExecutorErrorLeavesOperationRunning(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 
@@ -253,7 +261,8 @@ func TestRunnerExecutorErrorLeavesOperationRunning(t *testing.T) {
 }
 
 func TestRunnerCheckInputsErrorLeavesOperationChecking(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -268,6 +277,7 @@ func TestRunnerCheckInputsErrorLeavesOperationChecking(t *testing.T) {
 }
 
 func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
+	t.Parallel()
 	both, none := map[string]bool{"node-id-0": true, "node-id-1": true}, map[string]bool{}
 	first, second := map[string]bool{"node-id-0": true}, map[string]bool{"node-id-1": true}
 	waits := fakeCheckProvider{set: CheckSet{Facts: []CheckFact{{Name: "state"}}}}
@@ -327,6 +337,7 @@ func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			params := pbmParamsOf(run.op)
 			for i := range params.Members {
@@ -389,7 +400,8 @@ type connectedAgents []string
 func (c connectedAgents) IsConnected(id string) bool { return slices.Contains(c, id) }
 
 func TestTheRunnerReadsTheServicesAgents(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := &Service{db: db, l: logrus.WithField("test", t.Name()), settingsRegistry: models.NewOmSettingsRegistry(), operationRegistry: NewOperationRegistry()}
 	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "node-a"})
 	require.NoError(t, err)

@@ -62,7 +62,8 @@ func driveKind(confirms bool) OperationKind {
 }
 
 func TestDriveCheckingBlockingRuleFails(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -85,7 +86,8 @@ func TestDriveCheckingBlockingRuleFails(t *testing.T) {
 }
 
 func TestDriveCheckingAwaitsConfirmation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -101,6 +103,7 @@ func TestDriveCheckingAwaitsConfirmation(t *testing.T) {
 }
 
 func TestDriveCheckingVerifyGate(t *testing.T) {
+	t.Parallel()
 	minted := false
 	gated := driveKind(true)
 	gated.RequiresVerify = func(*models.OmOperation) bool { return true }
@@ -122,14 +125,14 @@ func TestDriveCheckingVerifyGate(t *testing.T) {
 
 	t.Run("checks passing enters verify_pending and mints the credential", func(t *testing.T) {
 		minted = false
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		op, _ := driveVerifyPending(t, db, fakeVerifier{ready: false})
 		assert.True(t, minted)
 		assert.Equal(t, models.OmOperationVerifyPending, op.Status)
 	})
 
 	t.Run("an unverified verify_pending operation stays verify_pending", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		op, _ := driveVerifyPending(t, db, fakeVerifier{ready: false})
 		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, fakeVerifier{ready: false})
 		require.NoError(t, err)
@@ -141,7 +144,7 @@ func TestDriveCheckingVerifyGate(t *testing.T) {
 	})
 
 	t.Run("a verified verify_pending operation awaits confirmation", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		op, _ := driveVerifyPending(t, db, fakeVerifier{ready: false})
 		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, fakeVerifier{ready: true})
 		require.NoError(t, err)
@@ -153,7 +156,7 @@ func TestDriveCheckingVerifyGate(t *testing.T) {
 	})
 
 	t.Run("a required gate with no verifier errors once verifying", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
 		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, nil)
 		require.NoError(t, err)
@@ -166,7 +169,8 @@ func TestDriveCheckingVerifyGate(t *testing.T) {
 }
 
 func TestDriveCheckingRunsWithoutConfirmation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -181,7 +185,8 @@ func TestDriveCheckingRunsWithoutConfirmation(t *testing.T) {
 }
 
 func TestDriveCheckingRechecksReadinessUnderLock(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -206,7 +211,8 @@ func TestDriveCheckingRechecksReadinessUnderLock(t *testing.T) {
 }
 
 func TestDriveCheckingRequestsRescanWhenStale(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	op.ReportDigest = new("stale-digest")
@@ -219,7 +225,8 @@ func TestDriveCheckingRequestsRescanWhenStale(t *testing.T) {
 }
 
 func TestDriveCheckingRequestsRescanWhenOverAge(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -239,7 +246,8 @@ func TestDriveCheckingRequestsRescanWhenOverAge(t *testing.T) {
 }
 
 func TestDriveCheckingWaitsForPostResumeScan(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	resumedAt := time.Now()
@@ -260,7 +268,8 @@ func TestDriveCheckingWaitsForPostResumeScan(t *testing.T) {
 }
 
 func TestDriveCheckingJudgesAfterPostResumeScan(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	resumedAt := time.Now().Add(-time.Hour)
@@ -389,7 +398,8 @@ func TestCheckScans(t *testing.T) {
 }
 
 func TestRunnerRescansACheckThatEndedPartial(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	kind := driveKind(true)

@@ -34,7 +34,8 @@ func heldLocks(t *testing.T, db *reform.DB, operationID string) int {
 }
 
 func TestExternalHoldIdempotentAndRelease(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	deadline := time.Now().Add(time.Minute)
 	resources := []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockShared}}
@@ -65,7 +66,8 @@ func TestExternalHoldIdempotentAndRelease(t *testing.T) {
 }
 
 func TestExternalHoldConflict(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	driverOp := lockOperation(t, db.Querier, clusterID)
 	require.NoError(t, acquireLocks(db.Querier, driverOp, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))

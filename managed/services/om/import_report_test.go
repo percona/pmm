@@ -56,7 +56,8 @@ func insertImportOpForReport(t *testing.T, db *reform.DB, st models.OmOperationS
 }
 
 func TestGetImportReportDescribesTheDiscoveredReplicaSet(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := importReportService(t, db)
 	nodeID := "node-1"
 	serviceID := "svc-1"
@@ -85,7 +86,8 @@ func TestGetImportReportDescribesTheDiscoveredReplicaSet(t *testing.T) {
 }
 
 func TestGetImportReportSurfacesMemberElevation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := importReportService(t, db)
 	user := "mongod"
 	op := insertImportOpForReport(t, db, models.OmOperationFailed, []importMember{
@@ -104,7 +106,8 @@ func TestGetImportReportSurfacesMemberElevation(t *testing.T) {
 }
 
 func TestGetImportReportIsNotReadyWhileChecking(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := importReportService(t, db)
 	op := insertImportOpForReport(t, db, models.OmOperationChecking,
 		[]importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
@@ -132,7 +135,8 @@ func insertShowCommandImportOp(t *testing.T, db *reform.DB, st models.OmOperatio
 }
 
 func TestRevealImportCommand(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := importReportService(t, db)
 
 	t.Run("verify_pending reveals the minted createUser command", func(t *testing.T) {
@@ -173,7 +177,8 @@ func TestRevealImportCommand(t *testing.T) {
 }
 
 func TestGetImportReportCarriesNoCredentialButFlagsAnOrphanRisk(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := importReportService(t, db)
 
 	t.Run("a verify_pending report carries neither the command nor a removal hint", func(t *testing.T) {
@@ -205,7 +210,8 @@ func TestGetImportReportCarriesNoCredentialButFlagsAnOrphanRisk(t *testing.T) {
 }
 
 func TestImportMintAutomationSecretIsIdempotent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := insertShowCommandImportOp(t, db, models.OmOperationVerifyPending)
 	mint := func() {
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -223,7 +229,8 @@ func TestImportMintAutomationSecretIsIdempotent(t *testing.T) {
 }
 
 func TestGetImportReportRefusesANonImportOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := importReportService(t, db)
 	op := &models.OmOperation{
 		ID: uuid.New().String(), Kind: uninstallKind, KindVersion: 1,

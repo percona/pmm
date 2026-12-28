@@ -1078,6 +1078,7 @@ func (r backupRun) applyTestStorageAt(t *testing.T, appliedAt time.Time) map[str
 }
 
 func TestRestoreCompareStep(t *testing.T) {
+	t.Parallel()
 	// compare runs the step over what the steps before it read and returns the report.
 	compare := func(t *testing.T, run backupRun, reading restoreReading) *omv1.GetRestoreCheckResponse {
 		t.Helper()
@@ -1104,6 +1105,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	}
 
 	t.Run("reports an unchanged cluster as matching, once", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, nil)
@@ -1142,6 +1144,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		"shorter than the count": func(i *clusterInventory) { i.DatabaseCount++ },
 	} {
 		t.Run("a list of the databases that is "+name+" blocks", func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, nil)
@@ -1158,6 +1161,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	}
 
 	t.Run("reports differences, clients and what was not compared", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, func(manifest *models.OmBackupManifest) { manifest.Users = nil })
@@ -1184,6 +1188,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("says nothing of the write block from the oldest version on that has one", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, nil)
@@ -1193,6 +1198,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("a write in the second the backup restores to may be newer", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, nil)
@@ -1300,6 +1306,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		},
 	} {
 		t.Run("finds "+name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, nil)
@@ -1313,6 +1320,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	}
 
 	t.Run("lists what blocks before what warns, and compares nothing without a reading of the cluster", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		reading := restoreReading{}
 		reading.add(true, restoreFindingNoPrimary, "no primary")
@@ -1323,6 +1331,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("a reading that is not whole never allows a restore", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, nil)
@@ -1338,6 +1347,7 @@ func TestRestoreCompareStep(t *testing.T) {
 			"not restore correctly",
 	} {
 		t.Run("a backup with the warning "+code, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, nil)
@@ -1382,6 +1392,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, tc.change)
@@ -1423,6 +1434,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, tc.change)
@@ -1464,6 +1476,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, func(manifest *models.OmBackupManifest) { manifest.NamespacesSource = models.OmBackupNamespacesLive })
@@ -1482,6 +1495,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	}
 
 	t.Run("a cluster with a view and a validator matches as far as PMM compares, and names them", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		var namespaces []backupNamespace
@@ -1501,6 +1515,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("says that the list of clients is cut", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, nil)
@@ -1514,6 +1529,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("a backup without a manifest", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		report := compare(t, run, read(t))
@@ -1549,6 +1565,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			run.applyTestStorage(t)
 			run.recordTestManifest(t, func(manifest *models.OmBackupManifest) {
@@ -1578,6 +1595,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	}
 
 	t.Run("a manifest that holds null is none", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, func(manifest *models.OmBackupManifest) {
@@ -1587,6 +1605,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("a backup of which PBM lists the names", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		described := describedBackup()
@@ -1600,6 +1619,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("a backup that lacks namespaces, and a manifest that lists too few", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		run.recordTestManifest(t, func(manifest *models.OmBackupManifest) { manifest.NamespaceCount, manifest.Truncated = 9, true })
@@ -1611,6 +1631,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("a backup whose record is gone", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.applyTestStorage(t)
 		_, err := run.db.Exec("DELETE FROM om_backups")
@@ -1658,6 +1679,7 @@ func TestRestoreCompareStep(t *testing.T) {
 		},
 	} {
 		t.Run("finds "+name, func(t *testing.T) {
+			t.Parallel()
 			run := newRestoreCheck(t)
 			reduced := run.applyTestStorage(t)
 			run.recordTestManifest(t, nil)
@@ -1672,6 +1694,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	}
 
 	t.Run("a change of PBM's settings beside the storage does not count", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		reduced := run.applyTestStorage(t)
 		run.recordTestManifest(t, nil)
@@ -1680,6 +1703,7 @@ func TestRestoreCompareStep(t *testing.T) {
 	})
 
 	t.Run("fails when the cluster's facts cannot be read", func(t *testing.T) {
+		t.Parallel()
 		run := newRestoreCheck(t)
 		run.reader.errs = map[string]error{run.clusterID: errors.New("no answer")}
 		_, _, err := run.executor.runRestoreCompareStep(t.Context(), pbmParamsOf(run.op), pbmStepRef{})

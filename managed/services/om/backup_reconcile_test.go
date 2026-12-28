@@ -563,6 +563,7 @@ func TestReconcileBackupsFailsOnDatabaseErrors(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			scan := newBackupScan(t)
 			_, err := scan.db.Exec("CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS " +
 				"$$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$")

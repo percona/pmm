@@ -34,13 +34,14 @@ import (
 
 func projectsService(t *testing.T) *Service {
 	t.Helper()
-	sqlDB := testdb.OpenShared(t)
+	sqlDB := testdb.OpenParallel(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 	return &Service{db: db, l: logrus.WithField("test", t.Name())}
 }
 
 func TestProjectsService(t *testing.T) {
+	t.Parallel()
 	s := projectsService(t)
 	ctx := t.Context()
 

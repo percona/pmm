@@ -55,7 +55,8 @@ func addMongoDBMember(t *testing.T, db *reform.DB, name, host, cluster, replicaS
 }
 
 func TestDiscoverReplicaSetMembers(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	seed := addMongoDBMember(t, db, "mongo-0", "10.0.0.1", "c1", "rs0")
 	addMongoDBMember(t, db, "mongo-1", "10.0.0.2", "c1", "rs0")
 	addMongoDBMember(t, db, "mongo-2", "10.0.0.3", "c1", "rs0")
@@ -86,7 +87,8 @@ func TestDiscoverReplicaSetMembers(t *testing.T) {
 }
 
 func TestDiscoverReplicaSetMembersRefusesAnUnlabelledSeed(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	seed := addMongoDBMember(t, db, "lonely", "10.0.0.1", "", "")
 
 	err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -97,6 +99,7 @@ func TestDiscoverReplicaSetMembersRefusesAnUnlabelledSeed(t *testing.T) {
 }
 
 func TestImportReusesTheRecordedClusterRows(t *testing.T) {
+	t.Parallel()
 	type releasedCluster struct {
 		svc          *Service
 		seedID       string
@@ -105,7 +108,7 @@ func TestImportReusesTheRecordedClusterRows(t *testing.T) {
 	}
 	setup := func(t *testing.T) releasedCluster {
 		t.Helper()
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		clusterID := uuid.New().String()
 		insertReusedCluster(t, db, clusterID)
 		replicaSetID, err := clusterReplicaSetID(db.Querier, clusterID)
@@ -131,6 +134,7 @@ func TestImportReusesTheRecordedClusterRows(t *testing.T) {
 	}
 
 	t.Run("the confirm locks the recorded members and the step targets the recorded replica set", func(t *testing.T) {
+		t.Parallel()
 		cluster := setup(t)
 		db := cluster.svc.db
 		resp, err := cluster.svc.TriggerImport(t.Context(), &omv1.TriggerImportRequest{SeedServiceId: cluster.seedID, AdminUsername: "admin"})
@@ -161,6 +165,7 @@ func TestImportReusesTheRecordedClusterRows(t *testing.T) {
 	})
 
 	t.Run("a member the cluster does not record refuses the import", func(t *testing.T) {
+		t.Parallel()
 		cluster := setup(t)
 		addMongoDBMember(t, cluster.svc.db, "mongo-2", "node-c", "c1", "rs0")
 		_, err := cluster.svc.TriggerImport(t.Context(), &omv1.TriggerImportRequest{SeedServiceId: cluster.seedID, AdminUsername: "admin"})

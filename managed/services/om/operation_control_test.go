@@ -37,7 +37,8 @@ func opWithStatus(t *testing.T, q *reform.Querier, clusterID string, status mode
 }
 
 func TestListAndGetOperations(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterA := lockCluster(t, db.Querier)
 	clusterB := lockCluster(t, db.Querier)
 	opA := lockOperation(t, db.Querier, clusterA)
@@ -67,7 +68,8 @@ func TestListAndGetOperations(t *testing.T) {
 }
 
 func TestCancelQueuedOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := opWithStatus(t, db.Querier, clusterID, models.OmOperationQueued)
 	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
@@ -94,7 +96,8 @@ func TestCancelQueuedOperation(t *testing.T) {
 }
 
 func TestCancelRunningOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 
 	t.Run("a cancellable kind moves to cancelling", func(t *testing.T) {
@@ -119,7 +122,8 @@ func TestCancelRunningOperation(t *testing.T) {
 }
 
 func TestCancelRunsOnTerminalHook(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := opWithStatus(t, db.Querier, clusterID, models.OmOperationQueued)
 

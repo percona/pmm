@@ -66,6 +66,7 @@ func (f configureFixture) deleteBackup(t *testing.T, backupID string) (string, e
 func TestDeleteBackup(t *testing.T) {
 	t.Parallel()
 	t.Run("seals the backup, holds its record, and returns the open delete, with backups switched off for the cluster", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID), map[string]string{backupEnabledKey: "false"})
@@ -134,6 +135,7 @@ func TestDeleteBackup(t *testing.T) {
 		},
 	} {
 		t.Run("refuses "+name, func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			f, _ := readyFixture(t, db)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, tc.change)
@@ -143,6 +145,7 @@ func TestDeleteBackup(t *testing.T) {
 	}
 
 	t.Run("refuses a backup last listed before a configure that failed on the storage", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -156,6 +159,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("fails when it cannot read when PBM was configured", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -166,6 +170,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses while no storage is applied", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -174,6 +179,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses a found backup, not one it took, while the path overlaps another cluster's", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		found := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -194,6 +200,7 @@ func TestDeleteBackup(t *testing.T) {
 
 	for name, warnings := range map[string]string{"failed": `[]`, "stalled": `["stalled"]`} {
 		t.Run("takes a "+name+" backup", func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			f, _ := readyFixture(t, db)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, func(backup *models.OmBackup) {
@@ -205,6 +212,7 @@ func TestDeleteBackup(t *testing.T) {
 	}
 
 	t.Run("refuses an unknown backup", func(t *testing.T) {
+		t.Parallel()
 		f, _ := readyFixture(t, parallelTestDB(t))
 		for _, id := range []string{uuid.NewString(), testBackupName} {
 			_, err := f.deleteBackup(t, id)
@@ -213,6 +221,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses a cluster PMM installed no PBM on", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -225,6 +234,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses while backup is switched off for this PMM", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -234,6 +244,7 @@ func TestDeleteBackup(t *testing.T) {
 	})
 
 	t.Run("refuses while a backup is open", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f, _ := readyFixture(t, db)
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
@@ -291,6 +302,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := run.begin(t, backupDeleteCheckStep)
 			kind, ref := run.reads(t, backupDeleteCheckStep, key, key+"/0", extensionsPbmHostStepParams{}, tc.result)
@@ -303,6 +315,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 	}
 
 	t.Run("passes a dead backup that PBM still names as running, once the stall has held for five minutes", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteCheckStep)
 		for i := range 3 {
@@ -317,6 +330,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 	})
 
 	t.Run("passes a backup while PBM still names another, dead one as running", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteCheckStep)
 		kind, _ := run.reads(t, backupDeleteCheckStep, key, key+"/0", extensionsPbmHostStepParams{},
@@ -325,6 +339,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 	})
 
 	t.Run("passes a backup an earlier delete of the operation may have removed", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.attempt(t, backupDeleteStep, models.OmStepFailed, pbmStepRef{Sent: &backupSendRef{SentAt: time.Now(), Sends: 1}})
 		key := run.begin(t, backupDeleteCheckStep)
@@ -334,6 +349,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 	})
 
 	t.Run("passes a backup a lost send may have removed though a later one found no pmm-agent", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.attempt(t, backupDeleteStep, models.OmStepFailed, pbmStepRef{SendLost: true, Reason: "no_agent_connected"})
 		key := run.begin(t, backupDeleteCheckStep)
@@ -343,6 +359,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 	})
 
 	t.Run("passes a backup an earlier delete removed while PBM still runs a delete", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.attempt(t, backupDeleteStep, models.OmStepSucceeded, pbmStepRef{Sent: &backupSendRef{SentAt: time.Now(), Sends: 1}})
 		key := run.begin(t, backupDeleteCheckStep)
@@ -358,6 +375,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 	})
 
 	t.Run("comes before every delete", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		check, send := run.runPlan(-1, backupDeleteCheckStep).stepKey(), run.runPlan(-1, backupDeleteStep).stepKey()
 		steps := backupDeleteSteps(run.op)
@@ -379,6 +397,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	}
 
 	t.Run("deletes the backup through one member", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		kind, _ := run.reads(t, backupDeleteStep, key, key+"/0", named, absent())
@@ -393,6 +412,7 @@ func TestBackupDeleteStep(t *testing.T) {
 		"not_configured": "PBM on the cluster has no storage configured",
 	} {
 		t.Run("fails on "+reason, func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := run.begin(t, backupDeleteStep)
 			run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, accepted("sub-1"))
@@ -405,6 +425,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	}
 
 	t.Run("leaves an outcome that proves nothing to the next step", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, accepted("sub-1"))
@@ -437,6 +458,7 @@ func TestBackupDeleteStep(t *testing.T) {
 		"fails on a backup PBM refuses to delete": {hostStepObserveFailed, "pitr_base", StepResultFailed},
 	} {
 		t.Run(name+" when a send to another member may have reached PBM", func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := lost(t, run)
 			run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, notConnected(1))
@@ -459,6 +481,7 @@ func TestBackupDeleteStep(t *testing.T) {
 		"blocks on a host that blocks it":      {hostStepObserveBlocked, "privilege", StepResultBlocked},
 	} {
 		t.Run(name+" when the repeated send found the step of the lost one", func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := lost(t, run)
 			run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, accepted("sub-1"))
@@ -472,6 +495,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	}
 
 	t.Run("fails on a busy PBM when the only member was away before it answered the repeated send", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := lost(t, run)
 		run.change(t, key, func(ref *pbmStepRef) { ref.Targets = []int{1} })
@@ -485,6 +509,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("counts no send that never left", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		run.neverLeaves(t, backupDeleteStep, key, key+"/0", pbmHostStepDeleteBackup, named)
@@ -494,6 +519,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("still counts a lost send after one that never left", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := lost(t, run)
 		run.neverLeaves(t, backupDeleteStep, key, key+"/0", pbmHostStepDeleteBackup, named)
@@ -503,6 +529,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("stores no send when the elevation cannot be read", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		run.reader.errs = map[string]error{run.memberIDs[1]: errConnectionReset}
@@ -516,6 +543,7 @@ func TestBackupDeleteStep(t *testing.T) {
 
 	for _, reason := range []string{"no_connection", "no_tmpfs"} {
 		t.Run("fails on a host with "+reason+" when it got the only send", func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := run.begin(t, backupDeleteStep)
 			run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, accepted("sub-1"))
@@ -529,6 +557,7 @@ func TestBackupDeleteStep(t *testing.T) {
 
 	privilege := &extensionsHostStepResponse{Refusal: &hostStepRefusal{Kind: "blocked", Reason: "privilege"}}
 	t.Run("leaves a lost send to the next step when the next is refused for its privilege", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := lost(t, run)
 		run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, privilege)
@@ -538,6 +567,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("blocks when its only send is refused for its privilege", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, privilege)
@@ -547,6 +577,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("sends to the next member on an unavailable target and still counts the lost send", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := lost(t, run)
 		run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, notConnected(1))
@@ -563,6 +594,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("counts no lost send when each was refused", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, notConnected(1))
@@ -577,6 +609,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("blocks after a lost send once no member has been connected for three minutes", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := lost(t, run)
 		run.change(t, key, func(ref *pbmStepRef) {
@@ -593,6 +626,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("fails on a host that blocks the only send", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, accepted("sub-1"))
@@ -615,6 +649,7 @@ func TestBackupDeleteStep(t *testing.T) {
 		},
 	} {
 		t.Run("leaves a lost send to the next step on "+reason, func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := lost(t, run)
 			change(t, run)
@@ -625,6 +660,7 @@ func TestBackupDeleteStep(t *testing.T) {
 		})
 
 		t.Run("counts no send when the first is refused for "+reason, func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			key := run.begin(t, backupDeleteStep)
 			change(t, run)
@@ -638,6 +674,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	}
 
 	t.Run("sends nothing for a backup the check found gone after an earlier send", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.attempt(t, backupDeleteCheckStep, models.OmStepSucceeded, pbmStepRef{Gone: true})
 		kind, ref := run.tick(t, backupDeleteStep, run.begin(t, backupDeleteStep))
@@ -646,6 +683,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("tries the next member when one is not connected", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		run.sends(key+"/0", 1, pbmHostStepDeleteBackup, named, notConnected(1))
@@ -657,6 +695,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("blocks once no member has been connected for three minutes", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteStep)
 		now := time.Now()
@@ -670,6 +709,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	})
 
 	t.Run("sends nothing while the path overlaps another cluster's", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		recordLocation(t, run.db, run.clusterID, s3Location("backups", "shared"), false)
 		recordLocation(t, run.db, newOtherCluster(t, run.db, "other", models.OmClusterRemoved), s3Location("backups", "shared"), false)
@@ -690,6 +730,7 @@ func TestBackupDeleteStep(t *testing.T) {
 		"the member is on another node now":     "UPDATE om_cluster_members SET node_id = NULL",
 	} {
 		t.Run("sends nothing once "+name, func(t *testing.T) {
+			t.Parallel()
 			run, _ := newBackupDelete(t)
 			require.NoError(t, run.db.Insert(&models.OmCluster{
 				ID: uuid.NewString(), Name: "other", Kind: models.OmClusterReplicaSet, Origin: models.OmClusterInstalled, Status: models.OmClusterManaged,
@@ -706,6 +747,7 @@ func TestBackupDeleteStep(t *testing.T) {
 func TestBackupDeleteVerifyStep(t *testing.T) {
 	t.Parallel()
 	t.Run("waits until PBM no longer lists the backup", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		kind, _ := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{}, listing(testBackupName))
@@ -723,6 +765,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	}
 
 	t.Run("reads through no member that left the cluster", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		leaves(t, run, 1)
 		key := run.begin(t, backupDeleteVerifyStep)
@@ -735,6 +778,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("drops a read through a member that left meanwhile", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		run.sends(key+"/0", 1, pbmHostStepStatus, extensionsPbmHostStepParams{}, accepted("sub-1"))
@@ -747,6 +791,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("fails once every member left the cluster", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		leaves(t, run, 0)
 		leaves(t, run, 1)
@@ -763,6 +808,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("waits while PBM still runs a delete, then fails without calling the backup kept", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		kind, _ := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{}, deleting())
@@ -778,6 +824,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("does not wait for another operation than a delete", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		kind, _ := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{},
@@ -786,6 +833,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("notes that PBM names no delete any more, but not before it can have begun", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		_, ref := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{}, listing(testBackupName))
@@ -800,6 +848,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("does not trust a list PBM is reading anew", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		kind, _ := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{},
@@ -808,6 +857,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("does not take an unconfigured PBM for proof", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		key := run.begin(t, backupDeleteVerifyStep)
 		kind, ref := run.reads(t, backupDeleteVerifyStep, key, key+"/0", extensionsPbmHostStepParams{},
@@ -817,6 +867,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("fails after ten minutes, and a resume deletes again", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.attempt(t, backupDeleteStep, models.OmStepSucceeded, pbmStepRef{Backup: testBackupName})
 		key := run.begin(t, backupDeleteVerifyStep)
@@ -842,6 +893,7 @@ func TestBackupDeleteHooks(t *testing.T) {
 	t.Parallel()
 	kind := BackupDeleteKind()
 	t.Run("success marks the record deleted and hides it", func(t *testing.T) {
+		t.Parallel()
 		run, backup := newBackupDelete(t)
 		require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return kind.OnSucceeded(tx, run.op) }))
 		require.NoError(t, run.db.Reload(backup))
@@ -878,6 +930,7 @@ func TestBackupDeleteHooks(t *testing.T) {
 	}
 
 	t.Run("any other end frees the record", func(t *testing.T) {
+		t.Parallel()
 		run, backup := newBackupDelete(t)
 		require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return kind.OnTerminal(tx, run.op) }))
 		require.NoError(t, run.db.Reload(backup))

@@ -42,7 +42,8 @@ func (f *fakeOperationEffects) SettleRemovedNodes(_ context.Context, nodeIDs []s
 }
 
 func TestUninstallOnEnterRunningRefusesPbm(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	enter := func(clusterID string) (string, error) {
 		op := &models.OmOperation{ID: lockOperation(t, db.Querier, clusterID), Params: []byte(`{"cluster_id":"` + clusterID + `"}`)}
 		return op.ID, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -113,7 +114,8 @@ func TestUninstallOnEnterRunningRefusesPbm(t *testing.T) {
 }
 
 func TestUninstallOnSucceededDropsBackupSettings(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	for _, finish := range []struct {
 		name string
 		hook func(tx *reform.TX, op *models.OmOperation) error
@@ -172,7 +174,8 @@ func TestUninstallAfterSucceededSkipsAMemberWithoutANode(t *testing.T) {
 }
 
 func TestDeregisterClusterServices(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	opID := uuid.New().String()
 

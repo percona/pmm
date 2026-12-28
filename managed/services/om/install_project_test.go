@@ -57,7 +57,8 @@ func clusterProjectID(t *testing.T, db *reform.DB, op *models.OmOperation) strin
 }
 
 func TestInstallPlacesClusterInChosenProject(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	project, err := models.CreateOmProject(db.Querier, "prod-east", nil)
 	require.NoError(t, err)
 	op := projectInstallOp(t, db, project.ID, "node-a")
@@ -66,14 +67,16 @@ func TestInstallPlacesClusterInChosenProject(t *testing.T) {
 }
 
 func TestInstallDefaultsToDefaultProject(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := checkingInstallOp(t, db, "node-a")
 
 	assert.Equal(t, models.DefaultOmProjectID, clusterProjectID(t, db, op))
 }
 
 func TestRefuseUnknownProject(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	s := &Service{db: db}
 	project, err := models.CreateOmProject(db.Querier, "prod-west", nil)
 	require.NoError(t, err)

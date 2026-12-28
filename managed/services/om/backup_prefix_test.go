@@ -93,6 +93,7 @@ func (f configureFixture) renameAll(t *testing.T) {
 func TestFixedBackupPrefixRender(t *testing.T) {
 	t.Parallel()
 	t.Run("before the first backup a rename changes the path", func(t *testing.T) {
+		t.Parallel()
 		f := namedPrefixFixture(t, parallelTestDB(t))
 		_, before := f.configureState(t)
 		_, err := f.svc.db.Exec("UPDATE om_clusters SET name = 'renamed' WHERE id = $1", f.clusterID)
@@ -104,6 +105,7 @@ func TestFixedBackupPrefixRender(t *testing.T) {
 	})
 
 	t.Run("after the first backup renames keep the path and the applied state", func(t *testing.T) {
+		t.Parallel()
 		f := namedPrefixFixture(t, parallelTestDB(t))
 		fixed := f.fixPrefix(t)
 		f.renameAll(t)
@@ -114,6 +116,7 @@ func TestFixedBackupPrefixRender(t *testing.T) {
 	})
 
 	t.Run("after the first backup a template change keeps the path and the applied state", func(t *testing.T) {
+		t.Parallel()
 		f := namedPrefixFixture(t, parallelTestDB(t))
 		fixed := f.fixPrefix(t)
 		storage := cloneStorage(hostStorageProto)
@@ -128,6 +131,7 @@ func TestFixedBackupPrefixRender(t *testing.T) {
 	})
 
 	t.Run("another bucket keeps the path, and the plan says so", func(t *testing.T) {
+		t.Parallel()
 		f := namedPrefixFixture(t, parallelTestDB(t))
 		f.fixPrefix(t)
 		f.renameAll(t)

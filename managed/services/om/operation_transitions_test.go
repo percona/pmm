@@ -47,7 +47,8 @@ func operationFailedResolved(t *testing.T, db *reform.DB, clusterID string) bool
 }
 
 func TestAbandonClearsAttentionAndReleasesLocks(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := failedOp(t, db.Querier, clusterID, 1)
 	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
@@ -69,7 +70,8 @@ func TestAbandonClearsAttentionAndReleasesLocks(t *testing.T) {
 }
 
 func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := failedOp(t, db.Querier, clusterID, 1)
 	_, err := db.Exec("UPDATE om_operations SET error_code = 'blocked' WHERE id = $1", op.ID)
@@ -96,7 +98,8 @@ func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
 }
 
 func TestResumeRestampsDeadlineAfterTimeout(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := failedOp(t, db.Querier, clusterID, 1)
 	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
@@ -116,7 +119,8 @@ func TestResumeRestampsDeadlineAfterTimeout(t *testing.T) {
 }
 
 func TestResumePreflightFailureReturnsToChecking(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := failedOp(t, db.Querier, clusterID, 1)
 	_, err := db.Exec("UPDATE om_operations SET error_code = 'agent_cannot_elevate' WHERE id = $1", op.ID)
@@ -141,7 +145,8 @@ func TestResumePreflightFailureReturnsToChecking(t *testing.T) {
 }
 
 func TestResumeWithoutClusterReturnsToChecking(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := &models.OmOperation{
 		ID: uuid.New().String(), Kind: "test", KindVersion: 1,
 		Status: models.OmOperationFailed, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
@@ -159,7 +164,8 @@ func TestResumeWithoutClusterReturnsToChecking(t *testing.T) {
 }
 
 func TestResumeKeepsAttentionWhileAnotherFailedOpRemains(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opA := failedOp(t, db.Querier, clusterID, 1)
 	failedOp(t, db.Querier, clusterID, 1)

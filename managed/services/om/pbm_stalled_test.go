@@ -70,6 +70,7 @@ func insertRestoreRow(t *testing.T, db *reform.DB, f pbmCluster, state models.Om
 }
 
 func TestOwnStalledDelete(t *testing.T) {
+	t.Parallel()
 	verified := func(t *testing.T, db *reform.DB, f pbmCluster, ref pbmStepRef) {
 		t.Helper()
 		op := sentDelete(t, db, f, models.OmOperationSucceeded)
@@ -184,6 +185,7 @@ func TestOwnStalledDelete(t *testing.T) {
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			f := newPbmCluster(t, db)
 			tc.arrange(t, db, f)
@@ -351,6 +353,7 @@ func TestStalledOperationEndsRestoreStart(t *testing.T) {
 }
 
 func TestOwnDeadRestoreIsLeftOut(t *testing.T) {
+	t.Parallel()
 	const unnamed = "unnamed"
 	over := restoreProgress{Restarted: true}
 	for name, tc := range map[string]struct {
@@ -377,6 +380,7 @@ func TestOwnDeadRestoreIsLeftOut(t *testing.T) {
 		"one that may go on and has no name":           {state: models.OmRestoreUnfenced, progress: over, kind: restoreCheckKind, backup: unnamed},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			db := parallelTestDB(t)
 			f := newPbmCluster(t, db)
 			insertRestoreRow(t, db, f, tc.state, tc.progress)
@@ -392,6 +396,7 @@ func TestOwnDeadRestoreIsLeftOut(t *testing.T) {
 	}
 
 	t.Run("but not one that is alive", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newPbmCluster(t, db)
 		insertRestoreRow(t, db, f, models.OmRestoreLost, over)
@@ -403,6 +408,7 @@ func TestOwnDeadRestoreIsLeftOut(t *testing.T) {
 	})
 
 	t.Run("nor an unnamed one when PMM sent none", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newPbmCluster(t, db)
 		found := stalled(pbmLockRestore)
@@ -673,6 +679,7 @@ func TestRestoreAfterOneThatDied(t *testing.T) {
 	}
 
 	t.Run("one that did not start and left no lock hides no earlier one", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newPbmCluster(t, db)
 		insertRestoreRow(t, db, f, models.OmRestoreLost, restoreProgress{Restarted: true, OwnCommand: "command-1"})

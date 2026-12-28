@@ -39,9 +39,6 @@ type sharedDatabase struct {
 	restore []string
 }
 
-// shared is the database of OpenShared, whose callers never run in parallel.
-var shared = &sharedDatabase{name: testDatabase}
-
 // maxParallel is how many databases OpenParallel creates at most.
 const maxParallel = 8
 
@@ -78,14 +75,8 @@ const otherSessionsQuery = `SELECT count(*)::text FROM pg_stat_activity
 // sessionsTimeout is how long the sessions of an earlier test may take to end, as long as DROP DATABASE waits for them.
 const sessionsTimeout = 5 * time.Second
 
-// OpenShared returns a connection to a testing database without fixtures in the state Open gives it, but reuses the one
-// of the process's earlier tests, which is much faster than a new one; a test that changed the schema costs a new one.
-func OpenShared(tb testing.TB) *sql.DB {
-	tb.Helper()
-	return shared.open(tb)
-}
-
-// OpenParallel is OpenShared for tests that run in parallel: each has a database to itself until it ends.
+// OpenParallel returns a connection to a testing database without fixtures in the state Open gives it, reused between tests
+// but with one test at a time.
 func OpenParallel(tb testing.TB) *sql.DB {
 	tb.Helper()
 	databases := parallel()
@@ -94,6 +85,7 @@ func OpenParallel(tb testing.TB) *sql.DB {
 	return database.open(tb)
 }
 
+// open returns a connection to the database in the state the migrations left, creating it anew after a schema change.
 func (d *sharedDatabase) open(tb testing.TB) *sql.DB {
 	tb.Helper()
 	var db *sql.DB

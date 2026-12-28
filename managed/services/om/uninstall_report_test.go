@@ -90,7 +90,8 @@ func insertUninstallOp(t *testing.T, db *reform.DB, clusterID string, st models.
 }
 
 func TestGetUninstallReportRejectsNonUninstall(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	svc.uninstallFactReader = &fakeFactReader{}
 	clusterID := lockCluster(t, db.Querier)
@@ -111,7 +112,8 @@ func TestGetUninstallReportRejectsNonUninstall(t *testing.T) {
 }
 
 func TestGetUninstallReportReady(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	member := uninstallMember{
 		MemberID: "member-a", Host: "node00", NodeID: "node-id-00",
@@ -148,7 +150,8 @@ func TestGetUninstallReportReady(t *testing.T) {
 }
 
 func TestGetUninstallReportDrifted(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	member := uninstallMember{MemberID: "member-a", Host: "node00", Packages: []string{"percona-server-mongodb"}}
 	svc.uninstallFactReader = &fakeFactReader{
@@ -175,7 +178,8 @@ func TestGetUninstallReportDrifted(t *testing.T) {
 }
 
 func TestGetUninstallReportStaleFactReadsAsChecking(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := uninstallService(t, db)
 	member := uninstallMember{MemberID: "member-a", Host: "node00", Packages: []string{"percona-server-mongodb"}}
 	svc.uninstallFactReader = &fakeFactReader{
