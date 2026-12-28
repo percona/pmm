@@ -1,0 +1,62 @@
+{
+  "query_block": {
+    "union_result": {
+      "table_name": "<union1,2>",
+      "access_type": "ALL",
+      "query_specifications": [
+        {
+          "query_block": {
+            "select_id": 1,
+            "cost": 0.0115068,
+            "nested_loop": [
+              {
+                "table": {
+                  "table_name": "orders",
+                  "access_type": "ALL",
+                  "loops": 1,
+                  "rows": 4,
+                  "cost": 0.0115068,
+                  "filtered": 100,
+                  "attached_condition": "orders.`status` = 'new'"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "query_block": {
+            "select_id": 2,
+            "operation": "UNION",
+            "cost": 0.00193929,
+            "nested_loop": [
+              {
+                "table": {
+                  "table_name": "customers",
+                  "access_type": "ref",
+                  "possible_keys": [
+                    "idx_region"
+                  ],
+                  "key": "idx_region",
+                  "key_length": "66",
+                  "used_key_parts": [
+                    "region"
+                  ],
+                  "ref": [
+                    "const"
+                  ],
+                  "loops": 1,
+                  "rows": 2,
+                  "cost": 0.00193929,
+                  "filtered": 100,
+                  "attached_condition": "customers.region = 'eu'",
+                  "using_index": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "warnings": []
+}

@@ -1,0 +1,54 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.00721801,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ref",
+          "possible_keys": [
+            "PRIMARY",
+            "idx_region"
+          ],
+          "key": "idx_region",
+          "key_length": "66",
+          "used_key_parts": [
+            "region"
+          ],
+          "ref": [
+            "const"
+          ],
+          "loops": 1,
+          "rows": 2,
+          "cost": 0.004452,
+          "filtered": 100,
+          "index_condition": "c.region = 'eu'"
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": [
+            "idx_customer"
+          ],
+          "key": "idx_customer",
+          "key_length": "4",
+          "used_key_parts": [
+            "customer_id"
+          ],
+          "ref": [
+            "shop.c.id"
+          ],
+          "loops": 2,
+          "rows": 1,
+          "cost": 0.00276601,
+          "filtered": 100,
+          "using_index": true
+        }
+      }
+    ]
+  },
+  "warnings": []
+}

@@ -1,0 +1,96 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.025624516,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "r",
+          "access_type": "index",
+          "possible_keys": [
+            "idx_customer"
+          ],
+          "key": "idx_customer",
+          "key_length": "4",
+          "used_key_parts": [
+            "customer_id"
+          ],
+          "loops": 1,
+          "rows": 4,
+          "cost": 0.00723266,
+          "filtered": 100,
+          "using_index": true
+        }
+      },
+      {
+        "table": {
+          "table_name": "<derived2>",
+          "access_type": "ref",
+          "possible_keys": [
+            "key1"
+          ],
+          "key": "key1",
+          "key_length": "4",
+          "used_key_parts": [
+            "customer_id"
+          ],
+          "ref": [
+            "shop.r.customer_id"
+          ],
+          "loops": 4,
+          "rows": 1,
+          "cost": 0.013994896,
+          "filtered": 100,
+          "materialized": {
+            "query_block": {
+              "select_id": 2,
+              "cost": 0.004088747,
+              "filesort": {
+                "sort_key": "orders.customer_id",
+                "temporary_table": {
+                  "nested_loop": [
+                    {
+                      "table": {
+                        "table_name": "orders",
+                        "access_type": "ALL",
+                        "possible_keys": [
+                          "idx_customer"
+                        ],
+                        "loops": 1,
+                        "rows": 4,
+                        "cost": 0.0115068,
+                        "filtered": 100
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "eq_ref",
+          "possible_keys": [
+            "PRIMARY"
+          ],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": [
+            "id"
+          ],
+          "ref": [
+            "shop.r.customer_id"
+          ],
+          "loops": 4,
+          "rows": 1,
+          "cost": 0.00439696,
+          "filtered": 100
+        }
+      }
+    ]
+  },
+  "warnings": []
+}

@@ -1,0 +1,1 @@
+{"ns":"shop.logs","op":"command","command":{"aggregate":"logs","pipeline":[{"$match":{"message":{"$ne":"zqdiskfail7781"},"severity":{"$gte":4417}}},{"$group":{"_id":"$host","n":{"$sum":1}}},{"$sort":{"n":-1}},{"$limit":7654}],"cursor":{},"$db":"shop"}}

@@ -1,0 +1,51 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.014184855,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "customers",
+          "access_type": "index",
+          "possible_keys": [
+            "PRIMARY"
+          ],
+          "key": "idx_region",
+          "key_length": "66",
+          "used_key_parts": [
+            "region"
+          ],
+          "loops": 1,
+          "rows": 3,
+          "cost": 0.007085975,
+          "filtered": 100,
+          "using_index": true
+        }
+      },
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "ref",
+          "possible_keys": [
+            "idx_customer"
+          ],
+          "key": "idx_customer",
+          "key_length": "4",
+          "used_key_parts": [
+            "customer_id"
+          ],
+          "ref": [
+            "shop.customers.id"
+          ],
+          "loops": 3,
+          "rows": 1,
+          "cost": 0.00709888,
+          "filtered": 100,
+          "attached_condition": "orders.total > 10",
+          "first_match": "customers"
+        }
+      }
+    ]
+  },
+  "warnings": []
+}

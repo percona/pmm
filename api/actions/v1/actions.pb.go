@@ -238,7 +238,7 @@ type StartMySQLExplainActionParams struct {
 	QueryId string `protobuf:"bytes,4,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
 	// Array of placeholder values
 	Placeholders []string `protobuf:"bytes,5,rep,name=placeholders,proto3" json:"placeholders,omitempty"`
-	// Database name. Required if it can't be deduced from the query ID.
+	// Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
 	Database      string `protobuf:"bytes,6,opt,name=database,proto3" json:"database,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -373,7 +373,7 @@ type StartMySQLExplainJSONActionParams struct {
 	QueryId string `protobuf:"bytes,4,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
 	// Array of placeholder values
 	Placeholders []string `protobuf:"bytes,5,rep,name=placeholders,proto3" json:"placeholders,omitempty"`
-	// Database name. Required if it can't be deduced from the query ID.
+	// Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
 	Database      string `protobuf:"bytes,6,opt,name=database,proto3" json:"database,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -508,7 +508,7 @@ type StartMySQLExplainTraditionalJSONActionParams struct {
 	QueryId string `protobuf:"bytes,4,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
 	// Array of placeholder values
 	Placeholders []string `protobuf:"bytes,5,rep,name=placeholders,proto3" json:"placeholders,omitempty"`
-	// Database name. Required if it can't be deduced from the query ID.
+	// Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
 	Database      string `protobuf:"bytes,6,opt,name=database,proto3" json:"database,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

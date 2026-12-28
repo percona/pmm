@@ -2432,7 +2432,7 @@ type StartServiceActionParamsBodyMysqlExplain struct {
 	// Array of placeholder values
 	Placeholders []string `json:"placeholders"`
 
-	// Database name. Required if it can't be deduced from the query ID.
+	// Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
 	Database string `json:"database,omitempty"`
 }
 
@@ -2481,7 +2481,7 @@ type StartServiceActionParamsBodyMysqlExplainJSON struct {
 	// Array of placeholder values
 	Placeholders []string `json:"placeholders"`
 
-	// Database name. Required if it can't be deduced from the query ID.
+	// Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
 	Database string `json:"database,omitempty"`
 }
 
@@ -2530,7 +2530,7 @@ type StartServiceActionParamsBodyMysqlExplainTraditionalJSON struct {
 	// Array of placeholder values
 	Placeholders []string `json:"placeholders"`
 
-	// Database name. Required if it can't be deduced from the query ID.
+	// Database (schema) to run the EXPLAIN in. Default: the one recorded for the query ID.
 	Database string `json:"database,omitempty"`
 }
 

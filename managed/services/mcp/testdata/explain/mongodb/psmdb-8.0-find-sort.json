@@ -1,0 +1,213 @@
+{
+  "explainVersion": "1",
+  "queryPlanner": {
+    "namespace": "shop.logs",
+    "parsedQuery": {
+      "message": {
+        "$eq": "zqdiskfail7781"
+      }
+    },
+    "indexFilterSet": false,
+    "queryHash": "134F2580",
+    "planCacheShapeHash": "134F2580",
+    "planCacheKey": "9E9F36E0",
+    "optimizationTimeMillis": {
+      "$numberInt": "0"
+    },
+    "maxIndexedOrSolutionsReached": false,
+    "maxIndexedAndSolutionsReached": false,
+    "maxScansToExplodeReached": false,
+    "prunedSimilarIndexes": false,
+    "winningPlan": {
+      "isCached": false,
+      "stage": "SORT",
+      "sortPattern": {
+        "severity": {
+          "$numberInt": "-1"
+        }
+      },
+      "memLimit": {
+        "$numberInt": "104857600"
+      },
+      "limitAmount": {
+        "$numberInt": "7654"
+      },
+      "type": "simple",
+      "inputStage": {
+        "stage": "COLLSCAN",
+        "filter": {
+          "message": {
+            "$eq": "zqdiskfail7781"
+          }
+        },
+        "direction": "forward"
+      }
+    },
+    "rejectedPlans": []
+  },
+  "executionStats": {
+    "executionSuccess": true,
+    "nReturned": {
+      "$numberInt": "0"
+    },
+    "executionTimeMillis": {
+      "$numberInt": "1"
+    },
+    "totalKeysExamined": {
+      "$numberInt": "0"
+    },
+    "totalDocsExamined": {
+      "$numberInt": "200"
+    },
+    "executionStages": {
+      "isCached": false,
+      "stage": "SORT",
+      "nReturned": {
+        "$numberInt": "0"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "0"
+      },
+      "works": {
+        "$numberInt": "202"
+      },
+      "advanced": {
+        "$numberInt": "0"
+      },
+      "needTime": {
+        "$numberInt": "201"
+      },
+      "needYield": {
+        "$numberInt": "0"
+      },
+      "saveState": {
+        "$numberInt": "0"
+      },
+      "restoreState": {
+        "$numberInt": "0"
+      },
+      "isEOF": {
+        "$numberInt": "1"
+      },
+      "sortPattern": {
+        "severity": {
+          "$numberInt": "-1"
+        }
+      },
+      "memLimit": {
+        "$numberInt": "104857600"
+      },
+      "limitAmount": {
+        "$numberInt": "7654"
+      },
+      "type": "simple",
+      "totalDataSizeSorted": {
+        "$numberInt": "0"
+      },
+      "usedDisk": false,
+      "spills": {
+        "$numberInt": "0"
+      },
+      "spilledDataStorageSize": {
+        "$numberInt": "0"
+      },
+      "inputStage": {
+        "stage": "COLLSCAN",
+        "filter": {
+          "message": {
+            "$eq": "zqdiskfail7781"
+          }
+        },
+        "nReturned": {
+          "$numberInt": "0"
+        },
+        "executionTimeMillisEstimate": {
+          "$numberInt": "0"
+        },
+        "works": {
+          "$numberInt": "201"
+        },
+        "advanced": {
+          "$numberInt": "0"
+        },
+        "needTime": {
+          "$numberInt": "200"
+        },
+        "needYield": {
+          "$numberInt": "0"
+        },
+        "saveState": {
+          "$numberInt": "0"
+        },
+        "restoreState": {
+          "$numberInt": "0"
+        },
+        "isEOF": {
+          "$numberInt": "1"
+        },
+        "direction": "forward",
+        "docsExamined": {
+          "$numberInt": "200"
+        }
+      }
+    },
+    "allPlansExecution": []
+  },
+  "queryShapeHash": "DC9820AB6B08A4AFC70E321234462669AFEA76EE7E80F7A795DD7E3825B68200",
+  "command": {
+    "find": "logs",
+    "filter": {
+      "message": "zqdiskfail7781"
+    },
+    "sort": {
+      "severity": {
+        "$numberInt": "-1"
+      }
+    },
+    "limit": {
+      "$numberInt": "7654"
+    },
+    "$db": "shop"
+  },
+  "serverInfo": {
+    "host": "78f91945ebee",
+    "port": {
+      "$numberInt": "27017"
+    },
+    "version": "8.0.40-17",
+    "gitVersion": "0baf6613f45a721ec814c754fca50582af50e9f4"
+  },
+  "serverParameters": {
+    "internalQueryFacetBufferSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryFacetMaxOutputDocSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalLookupStageIntermediateDocumentMaxSizeBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalDocumentSourceGroupMaxMemoryBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryMaxBlockingSortMemoryUsageBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryProhibitBlockingMergeOnMongoS": {
+      "$numberInt": "0"
+    },
+    "internalQueryMaxAddToSetBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalDocumentSourceSetWindowFieldsMaxMemoryBytes": {
+      "$numberInt": "104857600"
+    },
+    "internalQueryFrameworkControl": "trySbeRestricted",
+    "internalQueryPlannerIgnoreIndexWithCollationForRegex": {
+      "$numberInt": "1"
+    }
+  },
+  "ok": {
+    "$numberDouble": "1.0"
+  }
+}

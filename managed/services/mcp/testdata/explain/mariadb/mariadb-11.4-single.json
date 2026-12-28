@@ -1,0 +1,30 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.004452,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "ref",
+          "possible_keys": [
+            "idx_customer"
+          ],
+          "key": "idx_customer",
+          "key_length": "4",
+          "used_key_parts": [
+            "customer_id"
+          ],
+          "ref": [
+            "const"
+          ],
+          "loops": 1,
+          "rows": 2,
+          "cost": 0.004452,
+          "filtered": 100
+        }
+      }
+    ]
+  },
+  "warnings": []
+}

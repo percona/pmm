@@ -400,7 +400,7 @@ WHERE period_start >= :period_start_from AND period_start <= :period_start_to
 {{ end }}
 {{ if .Labels }}{{$i := 0}}
     AND ({{range $key, $vals := .Labels }}{{ $i = inc $i}}
-        {{ if gt $i 1}} OR {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
+        {{ if gt $i 1}} AND {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
     {{ end }})
 {{ end }}
 {{ if .LbacFilter }} AND ({{ .LbacFilter }}) {{ end }}
@@ -505,7 +505,7 @@ WHERE period_start >= :period_start_from AND period_start <= :period_start_to
 {{ end }}
 {{ if .Labels }}{{$i := 0}}
     AND ({{range $key, $vals := .Labels }}{{ $i = inc $i}}
-        {{ if gt $i 1}} OR {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
+        {{ if gt $i 1}} AND {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
     {{ end }})
 {{ end }}
 {{ if .LbacFilter }} AND ({{ .LbacFilter }}) {{ end }}
@@ -630,7 +630,7 @@ SELECT schema AS schema, tables, service_id, service_type, queryid, explain_fing
  {{ end }}
  {{ if .Labels }}{{$i := 0}}
     AND ({{range $key, $vals := .Labels }}{{ $i = inc $i}}
-        {{ if gt $i 1}} OR {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
+        {{ if gt $i 1}} AND {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
         {{ end }})
  {{ end }}
  {{ if .LbacFilter }} AND ({{ .LbacFilter }}) {{ end }}
@@ -971,7 +971,7 @@ WHERE period_start >= :period_start_from AND period_start <= :period_start_to
 {{ end }}
 {{ if .Labels }}{{$i := 0}}
     AND ({{range $key, $vals := .Labels }}{{ $i = inc $i}}
-        {{ if gt $i 1}} OR {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
+        {{ if gt $i 1}} AND {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')])
     {{ end }})
 {{ end }}
 AND queryid = :queryid
@@ -1257,7 +1257,7 @@ WHERE period_start >= :period_start_from AND period_start <= :period_start_to
 {{ end }} 
 {{ if .Labels }}{{$i := 0}}
     AND ({{range $key, $vals := .Labels }}{{ $i = inc $i}} 
-		{{ if gt $i 1}} OR {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')]) 
+		{{ if gt $i 1}} AND {{ end }} has(['{{ StringsJoin $vals "', '" }}'], labels.value[indexOf(labels.key, '{{ $key }}')]) 
 	{{ end }}) 
 {{ end }}
 {{ if .LbacFilter }} AND ({{ .LbacFilter }}) {{ end }}

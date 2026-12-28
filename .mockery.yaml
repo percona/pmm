@@ -9,6 +9,9 @@ filename: "mock_{{ .InterfaceName | snakecase }}_test.go"
 mockname: "mock{{ .InterfaceName | camelcase | firstUpper }}"
 packages:
   # managed
+  github.com/percona/pmm/managed/services/agents:
+    interfaces:
+      qanClient:
   github.com/percona/pmm/managed/services/backup:
     interfaces:
       agentService:
@@ -35,6 +38,9 @@ packages:
       prometheusService:
       serviceInfoBroker:
       versionCache:
+  github.com/percona/pmm/managed/services/mcp:
+    interfaces:
+      pmmAPI:
   github.com/percona/pmm/managed/services/management:
     interfaces:
       agentsRegistry:

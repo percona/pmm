@@ -1,0 +1,1 @@
+{"ns":"shop.logs","op":"query","command":{"find":"logs","filter":{"message":"zqdiskfail7781"},"sort":{"severity":-1},"limit":7654,"$db":"shop"}}

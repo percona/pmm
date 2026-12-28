@@ -16,11 +16,15 @@ package actions
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/percona/pmm/agent/tlshelpers"
 	agentv1 "github.com/percona/pmm/api/agent/v1"
+	"github.com/percona/pmm/utils/sqlrows"
 )
+
+var errNoTableDefinition = errors.New("SHOW CREATE TABLE returned no definition")
 
 type mysqlShowCreateTableAction struct {
 	id      string
@@ -67,13 +71,23 @@ func (a *mysqlShowCreateTableAction) Run(ctx context.Context) ([]byte, error) {
 	defer db.Close() //nolint:errcheck
 	defer tlshelpers.DeregisterMySQLCerts()
 
-	var tableName, tableDef string
-	row := db.QueryRowContext(ctx, prepareQueryWithDatabaseTableName("SHOW /* pmm-agent */ CREATE TABLE", a.params.Table))
-	err = row.Scan(&tableName, &tableDef)
+	rows, err := db.QueryContext(ctx, prepareQueryWithDatabaseTableName("SHOW /* pmm-agent */ CREATE TABLE", a.params.Table))
 	if err != nil {
 		return nil, err
 	}
-	return []byte(tableDef), nil
+	columns, dataRows, err := sqlrows.ReadRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	// The definition is the second column of a table's two and of a view's four.
+	if len(columns) < 2 || len(dataRows) == 0 {
+		return nil, errNoTableDefinition
+	}
+	definition, ok := dataRows[0][1].(string)
+	if !ok {
+		return nil, errNoTableDefinition
+	}
+	return []byte(definition), nil
 }
 
 func (a *mysqlShowCreateTableAction) sealed() {}
