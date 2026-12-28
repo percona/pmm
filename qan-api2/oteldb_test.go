@@ -150,8 +150,13 @@ func TestRunOtelSetupLoopRetriesUntilSuccess(t *testing.T) {
 		logger, hook := logrustest.NewNullLogger()
 		results := []error{errors.New("no right"), errors.New("no right"), errors.New("no answer"), errors.New("no right"), nil}
 		calls := 0
-		runOtelSetupLoop(t.Context(), logrus.NewEntry(logger), time.Millisecond, func(context.Context) error {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		runOtelSetupLoop(ctx, logrus.NewEntry(logger), time.Millisecond, nil, func(context.Context) error {
 			calls++
+			if calls == len(results) {
+				cancel() // the loop would wait for the next check
+			}
 			return results[calls-1]
 		})
 		assert.Equal(t, len(results), calls)
@@ -166,6 +171,45 @@ func TestRunOtelSetupLoopRetriesUntilSuccess(t *testing.T) {
 		assert.Equal(t, []string{"no right", "no answer", "no right"}, logged)
 	})
 
+	t.Run("again after each repair", func(t *testing.T) {
+		t.Parallel()
+
+		logger, hook := logrustest.NewNullLogger()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		recheck, called := make(chan struct{}), make(chan struct{})
+		results := []error{nil, nil, errors.New("no answer"), nil, nil}
+		calls := 0
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			runOtelSetupLoop(ctx, logrus.NewEntry(logger), time.Millisecond, recheck, func(context.Context) error {
+				calls++
+				called <- struct{}{}
+				return results[calls-1]
+			})
+		}()
+
+		<-called
+		recheck <- struct{}{}
+		<-called
+		recheck <- struct{}{}
+		<-called // fails, and is retried without a repair
+		<-called
+		recheck <- struct{}{}
+		<-called
+		cancel()
+		<-done
+
+		entries := hook.AllEntries()
+		messages := make([]string, 0, len(entries))
+		for _, e := range entries {
+			messages = append(messages, e.Message)
+		}
+		const ready = "The otel database is ready."
+		assert.Equal(t, []string{ready, "Failed to set up the otel database, so no logs can be stored; QAN is not affected.", ready}, messages)
+	})
+
 	t.Run("until shutdown", func(t *testing.T) {
 		t.Parallel()
 
@@ -174,7 +218,7 @@ func TestRunOtelSetupLoopRetriesUntilSuccess(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			runOtelSetupLoop(ctx, logrus.NewEntry(logger), time.Millisecond, func(context.Context) error {
+			runOtelSetupLoop(ctx, logrus.NewEntry(logger), time.Millisecond, nil, func(context.Context) error {
 				return errors.New("no right")
 			})
 		}()

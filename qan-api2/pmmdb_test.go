@@ -40,10 +40,13 @@ func TestKeptUUID(t *testing.T) {
 		want   string
 	}{
 		"no pmm anywhere":    {[]pmmCopy{{}, {}}, ""},
-		"most rows wins":     {[]pmmCopy{{"a", 5}, {"b", 9}, {}}, "b"},
-		"tie: lowest UUID":   {[]pmmCopy{{"b", 5}, {"a", 5}}, "a"},
-		"zero-row copies":    {[]pmmCopy{{"b", 0}, {"a", 0}}, "a"},
-		"missing is ignored": {[]pmmCopy{{}, {"b", 0}}, "b"},
+		"most rows wins":     {[]pmmCopy{{uuid: "a", rows: 5, hasTable: true}, {uuid: "b", rows: 9, hasTable: true}, {}}, "b"},
+		"tie: lowest UUID":   {[]pmmCopy{{uuid: "b", rows: 5, hasTable: true}, {uuid: "a", rows: 5, hasTable: true}}, "a"},
+		"zero-row copies":    {[]pmmCopy{{uuid: "b"}, {uuid: "a"}}, "a"},
+		"missing is ignored": {[]pmmCopy{{}, {uuid: "b"}}, "b"},
+		// Nothing writes logs yet, so a copy without the table must not win over one that has it.
+		"the table wins over a lower UUID":              {[]pmmCopy{{uuid: "b", hasTable: true}, {uuid: "a"}}, "b"},
+		"the table wins over a lower UUID, other order": {[]pmmCopy{{uuid: "a"}, {uuid: "b", hasTable: true}}, "b"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -165,6 +168,7 @@ func TestReadCopyCountsTheRankingTable(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, c.uuid)
 	assert.Equal(t, uint64(2), c.rows)
+	assert.True(t, c.hasTable)
 }
 
 func TestFixAllContinuesAfterAFailure(t *testing.T) {

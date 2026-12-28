@@ -56,19 +56,29 @@ func setupOtelDB(ctx context.Context, dsn string, db replicatedDB, isCluster boo
 	return migrations.RunOtel(dsn, map[string]any{"engine": migrations.GetEngine(isCluster)}, isCluster, clusterName)
 }
 
-// runOtelSetupLoop calls setup until it succeeds or ctx is canceled, and logs an error only when it differs from the
-// previous one: on an external ClickHouse, a missing right can stay missing for good.
-func runOtelSetupLoop(ctx context.Context, l *logrus.Entry, retry time.Duration, setup func(context.Context) error) {
+// runOtelSetupLoop calls setup until it succeeds, and again after each recheck signal, until ctx is canceled. It logs an
+// error only when it differs from the previous one: on an external ClickHouse, a missing right can stay missing for good.
+func runOtelSetupLoop(ctx context.Context, l *logrus.Entry, retry time.Duration, recheck <-chan struct{}, setup func(context.Context) error) {
+	var ready bool
 	var previous string
 	for {
 		err := setup(ctx)
 		if err == nil {
-			l.Info("The otel database is ready.")
-			return
+			if !ready {
+				l.Info("The otel database is ready.")
+			}
+			ready, previous = true, ""
+			select {
+			case <-ctx.Done():
+				return
+			case <-recheck:
+			}
+			continue
 		}
 		if ctx.Err() != nil {
 			return
 		}
+		ready = false
 		if err.Error() != previous {
 			l.WithError(err).WithField("retry_every", retry).Error("Failed to set up the otel database, so no logs can be stored; QAN is not affected.")
 			previous = err.Error()

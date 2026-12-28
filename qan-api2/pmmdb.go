@@ -50,7 +50,7 @@ type chNode struct {
 	db   *sqlx.DB
 }
 
-// replicatedDB is a database that every node holds one copy of; the copy with the most rows in rowsTable is the one to keep.
+// replicatedDB is a database that every node holds one copy of; rowsTable decides which copy to keep, see keptUUID.
 type replicatedDB struct {
 	name, rowsTable string
 }
@@ -59,6 +59,8 @@ type replicatedDB struct {
 type pmmCopy struct {
 	uuid string
 	rows uint64
+	// hasTable tells an empty rowsTable from a missing one.
+	hasTable bool
 }
 
 // openNodes opens a connection pool per host in the comma-separated list, with dsn's credentials.
@@ -84,11 +86,26 @@ func openNodes(dsn, list string) ([]chNode, error) {
 	return nodes, nil
 }
 
-// keptUUID returns the UUID of the copy with the most rows (the lowest UUID on a tie), or "" when no node has one.
+// keptUUID returns the UUID of the copy with the most rows, or "" when no node has one. On a tie, a copy that has the
+// table wins, then the lowest UUID.
 func keptUUID(copies []pmmCopy) string {
 	var best pmmCopy
 	for _, c := range copies {
-		if c.uuid != "" && (best.uuid == "" || c.rows > best.rows || (c.rows == best.rows && c.uuid < best.uuid)) {
+		if c.uuid == "" {
+			continue
+		}
+		var better bool
+		switch {
+		case best.uuid == "":
+			better = true
+		case c.rows != best.rows:
+			better = c.rows > best.rows
+		case c.hasTable != best.hasTable:
+			better = c.hasTable
+		default:
+			better = c.uuid < best.uuid
+		}
+		if better {
 			best = c
 		}
 	}
@@ -110,6 +127,7 @@ func readCopy(ctx context.Context, node chNode, db replicatedDB) (pmmCopy, error
 	if ok && exception.Code == unknownTableErrorCode {
 		return c, nil
 	}
+	c.hasTable = err == nil
 	return c, err
 }
 
@@ -250,8 +268,9 @@ func fixAll(ctx context.Context, l *logrus.Entry, nodes []chNode, dbs []replicat
 	}
 }
 
-// runPmmRepairLoop lets the HA leader run fixPmm for each of dbs at start and then every pmmRepairInterval.
-func runPmmRepairLoop(ctx context.Context, nodes []chNode, dbs []replicatedDB) {
+// runPmmRepairLoop lets the HA leader run fixPmm for each of dbs at start and then every pmmRepairInterval. It signals
+// checked after each pass, because a repair can create a database without its tables.
+func runPmmRepairLoop(ctx context.Context, nodes []chNode, dbs []replicatedDB, checked chan<- struct{}) {
 	l := logrus.WithField("component", "pmm-db")
 	for {
 		leader, err := isLeader(ctx, haNodesURL, os.Getenv("PMM_HA_NODE_ID"))
@@ -260,6 +279,10 @@ func runPmmRepairLoop(ctx context.Context, nodes []chNode, dbs []replicatedDB) {
 		}
 		if leader {
 			fixAll(ctx, l, nodes, dbs)
+			select {
+			case checked <- struct{}{}:
+			default: // the last signal is still waiting
+			}
 		}
 
 		t := time.NewTimer(pmmRepairInterval)

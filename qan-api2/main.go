@@ -476,14 +476,15 @@ func main() {
 	})
 
 	otelDB := replicatedDB{name: *clickhouseOtelDatabaseF, rowsTable: "logs"}
+	databasesChecked := make(chan struct{}, 1)
 	// Not in wg: its migrations can't be canceled, and a ClickHouse that doesn't answer must not hold up the shutdown.
-	go runOtelSetupLoop(ctx, logrus.WithField("component", "otel-db"), otelSetupRetryInterval, func(ctx context.Context) error {
+	go runOtelSetupLoop(ctx, logrus.WithField("component", "otel-db"), otelSetupRetryInterval, databasesChecked, func(ctx context.Context) error {
 		return setupOtelDB(ctx, dsn, otelDB, *clickhouseIsClusterF, *clickhouseClusterNameF, chNodes)
 	})
 
 	if len(chNodes) > 0 {
 		wg.Go(func() {
-			runPmmRepairLoop(ctx, chNodes, []replicatedDB{{name: *clickhouseDatabaseF, rowsTable: "metrics"}, otelDB})
+			runPmmRepairLoop(ctx, chNodes, []replicatedDB{{name: *clickhouseDatabaseF, rowsTable: "metrics"}, otelDB}, databasesChecked)
 		})
 	}
 
