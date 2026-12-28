@@ -2089,6 +2089,16 @@ message PbmMemberHost {
   optional string connection_form = 12;
 }
 
+// MemberStorageKeyState is how the storage key on a member compares to the one PMM applied.
+enum MemberStorageKeyState {
+  MEMBER_STORAGE_KEY_STATE_UNSPECIFIED = 0;
+  MEMBER_STORAGE_KEY_STATE_IN_PLACE = 1;
+  MEMBER_STORAGE_KEY_STATE_OTHER_KEY = 2;
+  MEMBER_STORAGE_KEY_STATE_MISSING = 3;
+  MEMBER_STORAGE_KEY_STATE_OVERRIDDEN = 4;
+  MEMBER_STORAGE_KEY_STATE_NOT_KNOWN = 5;
+}
+
 // ListClusterPbmSummariesRequest is the request for ListClusterPbmSummaries.
 message ListClusterPbmSummariesRequest {
   // When set, return only this cluster's summary; unset returns every managed cluster the caller may read.

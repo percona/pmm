@@ -59,7 +59,7 @@ func (f configureFixture) fixPrefix(t *testing.T) models.AcceptedBackupPrefix {
 func (f configureFixture) configureState(t *testing.T) (string, string) {
 	t.Helper()
 	state, err := pbmConfigureState(t.Context(), f.svc.db.Querier, logrus.WithField("test", t.Name()), f.svc.settingsRegistry, nil,
-		f.clusterID, pbmMemberReads{}, nil)
+		f.clusterID, pbmMemberReads{}, nil, storageKeyStore{})
 	require.NoError(t, err)
 	rendered, _, err := pbmRenderProposed(f.svc.db.Querier, f.svc.settingsRegistry,
 		pbmParams{ClusterID: f.clusterID, PbmVersion: defaultPBMVersion}, nil, withoutScopeLock)

@@ -342,12 +342,31 @@ describes the code behind it.
     flight under the epoch it was read with (`inLiveStep`).
   - A step that failed with a new key in place moves the keys it followed into `previous`. The item
     closes once a key is stored or removed, or the replaced one is back.
-  - Only a step on the host closes an item, for that host in every cluster. The end of a release, the
-    uninstall of the cluster and an abandoned operation leave them open, and a member that moved to
-    another node keeps the items of the former one. While one is open the cluster cannot be
+  - Only a step on the host or a later scan of it closes an item, for that host in every cluster.
+    The end of a release, the uninstall of the cluster and an abandoned operation leave them open,
+    and a member that moved to another node keeps the items of the former one. While one is open the cluster cannot be
     uninstalled before PBM is.
   - The step is told the proven key (`expected_ref`), which is what it may put back, only when that
     key was proven for the same storage.
+- **What the scans add** (`pbm_storage_key_state.go`): the managed scan names the key files on a
+  host, the id they name and the id pbm-agent runs with.
+  - A scan counts for a host once it is later than PMM's last record of it. To close a record it
+    must be later by twice the step's time limit, as the PMM Extensions server dates it when it
+    starts, and no operation that may change the keys may run on a cluster with a member or a record
+    there. A list the scan could not tell closes nothing, and neither does one without the files while
+    pbm-agent runs with a key or the scan could not tell which one it runs with.
+  - A scan that much later than the removal opens the record of a key PMM sent to the host again, as a
+    step that was thought lost can still end. That holds for a day after the removal. A key PMM did not
+    send is the host's own.
+  - One tick of the scan scheduler compares at most 20 members, one after the other over the ticks.
+  - A scan also settles which of the keys that were sent is in place. A step writes the key before
+    its id, so a key sent after the one named may be there too and stays in the record.
+  - A live record of a key other than the applied one, on a member a configure reaches, makes the
+    configure state `pending_apply` (`storage_change_unfinished`), which refuses a backup and a
+    restore. An applied state names `storage_key_missing` or `storage_key_not_running` and stays
+    `applied`, as one member's key does not tell whether backups fail. What is not known adds no
+    reason. A member whose MongoDB service left PMM counts in neither, as no configure has a step for
+    it.
 - **The shared-directory check** (`pbm_fs_check`) proves the backup agents of the sealed
   members, hidden and delayed ones included and arbiters never, see one directory and can
   each write in what the others create there: the directory the settings set, which the
@@ -491,8 +510,8 @@ describes the code behind it.
   | State | Reasons |
   |-------|---------|
   | `checking` | `members_unread`: members with no check reading since the check began, resumed or returned to `checking`, within 5 min, once a check scan begun since has ended; with none read for 2 min, those members whether or not a scan ended |
-  | `applied` | `members_unread`: members the configure could not read and no scan has read since |
-  | `pending_apply` | `config_unknown`: a configure since the last succeeded one may have reached PBM and never succeeded, with other settings than the applied ones |
+  | `applied` | `members_unread`: members the configure could not read and no scan has read since; `storage_key_missing`, `storage_key_not_running` |
+  | `pending_apply` | `config_unknown`: a configure since the last succeeded one may have reached PBM and never succeeded, with other settings than the applied ones; `storage_change_unfinished`; `storage_key_replaced`: the applied key is not in PMM any more |
   | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable`, `storage_path_shared` |
   | `failed`, readiness check | `agent_cannot_elevate`, `agent_sudo_limited`, `agent_no_new_privileges`, `pbm_agent_missing`, `pbm_version_mismatch`, `pbm_key_file_too_open`, `systemd_too_old`, `systemd_unknown` |
   | `failed`, `pbm_verify` | `agents_not_ready`, `agent_stale`, `agent_unconnected`, `agent_version`, `agents_missing`, `storage_members_unchecked`, `storage_agent_unmatched`, `no_connection`, `no_tmpfs`, `no_mongosh`, `agents_unread`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |

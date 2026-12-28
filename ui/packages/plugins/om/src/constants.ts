@@ -286,6 +286,25 @@ export const PBM_REASON_MEMBERS_UNREAD = 'members_unread';
 /** The reason settings wait to be applied while PMM does not know which ones PBM has. */
 export const PBM_REASON_CONFIG_UNKNOWN = 'config_unknown';
 
+/** The reason settings wait to be applied while a change of the storage key reached only some members. */
+export const PBM_REASON_KEY_CHANGE_UNFINISHED = 'storage_change_unfinished';
+
+/** What an applied configure state's reason says of the storage keys: the chip beside the backup state. */
+const PBM_APPLIED_KEY_CHIP: Partial<
+  Record<OmPbmConfigureReason, PbmConfigureChip>
+> = {
+  storage_key_missing: {
+    label: 'Storage key missing',
+    color: 'warning',
+    title: 'The storage key PMM applied is missing on some members.',
+  },
+  storage_key_not_running: {
+    label: 'Storage key not used',
+    color: 'warning',
+    title: 'pbm-agent does not run with the storage key on some members.',
+  },
+};
+
 /** The chip a configure state adds, by its reason when it failed; for applied, only while some members are unread; none for none or a state the UI does not know. */
 export const pbmConfigureChip = (
   configure: OmPbmConfigureState
@@ -299,7 +318,7 @@ export const pbmConfigureChip = (
           title:
             'PBM has the backup settings, but PMM has not read them on every member yet.',
         }
-      : undefined;
+      : ownValue(PBM_APPLIED_KEY_CHIP, reason);
   }
   if (state === 'failed') {
     return PBM_CONFIGURE_FAILED_CHIP[

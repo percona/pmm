@@ -361,7 +361,11 @@ func (s *Service) refuseUnappliedSettings(ctx context.Context, clusterID string,
 	if err != nil {
 		return status.Error(codes.Internal, err.Error())
 	}
-	configure, err := pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations)
+	keys, err := readStorageKeyStore(s.db.Querier)
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	configure, err := pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations, keys)
 	if err != nil {
 		return enactError(err)
 	}
@@ -377,7 +381,7 @@ func (s *Service) refuseUnappliedSettings(ctx context.Context, clusterID string,
 		}
 		return refusal
 	default:
-		if configure.Reason == pbmReasonConfigUnknown {
+		if configure.Reason == pbmReasonConfigUnknown || configure.Reason == pbmReasonKeyChangeUnfinished {
 			return status.Errorf(codes.FailedPrecondition, "cluster %s cannot be %s: %s", clusterID, done, configure.Detail)
 		}
 		return status.Errorf(codes.FailedPrecondition,

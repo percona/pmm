@@ -26,6 +26,7 @@ import {
 } from './backupSettings';
 import {
   PBM_REASON_CONFIG_UNKNOWN,
+  PBM_REASON_KEY_CHANGE_UNFINISHED,
   ownValue,
   pbmConfigureAbandonOnly,
 } from './constants';
@@ -625,6 +626,9 @@ function settingsRefusal(configure: OmPbmSummary['configure']): string {
         configure.detail ? `: ${configure.detail}` : ''
       }.`;
     default:
+      if (configure?.reason === PBM_REASON_KEY_CHANGE_UNFINISHED) {
+        return 'A change of the storage key did not finish on every member. Apply the backup settings again first, for which every member has to be connected.';
+      }
       return configure?.reason === PBM_REASON_CONFIG_UNKNOWN
         ? 'PMM does not know which backup settings PBM on this cluster has. Apply them again first.'
         : "This cluster's backup settings are not applied to PBM yet. Apply them first.";

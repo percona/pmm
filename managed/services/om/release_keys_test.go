@@ -223,6 +223,12 @@ func TestReleaseStorageKeyPlan(t *testing.T) {
 		assert.Empty(t, hosts(), "the scan is older than the removal")
 		r.reader.at[r.memberIDs[0]] = time.Now().Add(time.Minute)
 		assert.Equal(t, []string{"node-a"}, hosts())
+		for _, running := range []string{r.keyRef, "invalid"} {
+			r.reader.facts[r.memberIDs[0]] = hostKeyFacts("absent", running)
+			assert.Equal(t, []string{"node-a"}, hosts(), "pbm-agent still runs with it")
+		}
+		r.reader.facts[r.memberIDs[0]] = hostKeyFacts("absent", "absent")
+		assert.Empty(t, hosts())
 	})
 }
 

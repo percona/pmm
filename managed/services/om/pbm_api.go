@@ -46,6 +46,10 @@ func (s *Service) ListClusterPbmSummaries(ctx context.Context, req *omv1.ListClu
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	keys, err := readStorageKeyStore(s.db.Querier)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	schedules, err := clusterSchedules(s.db.Querier, s.settingsRegistry, req.GetClusterId())
 	if err != nil {
 		s.l.WithError(err).Warn("failed to read the backup schedules")
@@ -61,7 +65,7 @@ func (s *Service) ListClusterPbmSummaries(ctx context.Context, req *omv1.ListClu
 			continue
 		}
 		summary.Schedule = schedule
-		summary.Configure, err = pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations)
+		summary.Configure, err = pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations, keys)
 		if err != nil {
 			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read the backup configure state")
 		}

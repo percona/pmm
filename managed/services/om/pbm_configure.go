@@ -1095,10 +1095,10 @@ func pbmLocationChanges(applied, desired models.AcceptedBackupConfig) bool {
 }
 
 // pbmConfigureState returns how far a cluster's backup settings are applied: from its open configure, else by
-// what PMM applied, what PBM may hold instead, what the settings give, the member reads and all locations; it takes no locks.
+// what PMM applied, what PBM may hold instead, what the settings give, the member reads, all locations and the storage keys on all hosts; it takes no locks.
 func pbmConfigureState(
 	ctx context.Context, q *reform.Querier, l *logrus.Entry, reg *models.OmSettingsRegistry, reader factObservationReader,
-	clusterID string, reads pbmMemberReads, locations []backupLocation,
+	clusterID string, reads pbmMemberReads, locations []backupLocation, keys storageKeyStore,
 ) (*omv1.PbmConfigureState, error) {
 	var operationID string
 	err := q.QueryRow(
@@ -1145,13 +1145,23 @@ func pbmConfigureState(
 	if err != nil {
 		return nil, err
 	}
+	key, err := readClusterStorageKey(q, keys, clusterID, applied, reads.keys)
+	if err != nil {
+		return nil, err
+	}
 	switch {
 	case refusal != nil && (applied != nil || refusal.reason != backupStorageNotSet):
 		out.State, out.Reason, out.Detail = pbmConfigureCannotApply, refusal.reason, refusal.text
 	case version != "" && len(unsettled) > 0:
 		out.State, out.Reason, out.Detail = pbmConfigurePendingApply, pbmReasonConfigUnknown, pbmConfigUnknownText
+	case version != "" && applied != nil && key.changeUnfinished():
+		out.State, out.Reason, out.Detail = pbmConfigurePendingApply, pbmReasonKeyChangeUnfinished, pbmKeyChangeUnfinishedText
 	case applied != nil && version == applied.Version:
 		out.State = pbmConfigureApplied
+		out.Reason, out.Detail = key.gap()
+		if out.Reason != "" {
+			break
+		}
 		hosts, err := pbmAppliedUnread(q, reads, applied.OperationID)
 		if err != nil {
 			l.WithField("operation_id", applied.OperationID).WithError(err).Warn("failed to read the members the backup configure left unread")
@@ -1163,6 +1173,16 @@ func pbmConfigureState(
 		}
 	case version != "":
 		out.State = pbmConfigurePendingApply
+		if key.want == "" {
+			break
+		}
+		exists, err := storageKeyExists(q, key.want)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			out.Reason, out.Detail = pbmReasonKeyReplaced, pbmKeyReplacedText
+		}
 	}
 	return out, nil
 }

@@ -1751,6 +1751,10 @@ export type OmPbmConfigureStateName =
 export type OmPbmConfigureReason =
   | 'members_unread'
   | 'config_unknown'
+  | 'storage_change_unfinished'
+  | 'storage_key_replaced'
+  | 'storage_key_missing'
+  | 'storage_key_not_running'
   | 'storage_not_set'
   | 'credentials_not_set'
   | 'typed_keys_closed'

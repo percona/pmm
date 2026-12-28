@@ -61,6 +61,11 @@ type ScanScheduler struct {
 
 	// backupsReconciled is the time of the backup read each cluster's records were last reconciled with; only Tick uses it.
 	backupsReconciled map[string]time.Time
+
+	// keysReconciled is the last member whose storage key records were compared to its scan while more are left; only Tick uses it.
+	keysReconciled string
+	// keyReadsPerTick limits the hosts whose storage key records one tick compares to their scans.
+	keyReadsPerTick int
 }
 
 // pbmAsk is a read of a cluster's backup state that a member was asked for.
@@ -73,7 +78,9 @@ type pbmAsk struct {
 
 // NewScanScheduler builds a scheduler that requests managed scans on a default thirty-second cadence.
 func NewScanScheduler(db *reform.DB, l *logrus.Entry, scans clusterScanRequester) *ScanScheduler {
-	return &ScanScheduler{db: db, l: l, scans: scans, interval: defaultScanInterval, pbmAsked: map[string]*pbmAsk{}}
+	return &ScanScheduler{
+		db: db, l: l, scans: scans, interval: defaultScanInterval, pbmAsked: map[string]*pbmAsk{}, keyReadsPerTick: storageKeyReadsPerTick,
+	}
 }
 
 // WithLeader gates ticks on an HA leadership check; without one the scheduler treats itself as leader.
@@ -151,6 +158,7 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 	s.reconcileAcceptedStates(ctx)
 	s.reconcileMemberArbiters(ctx)
 	s.reconcileBackups(ctx, clusterIDs)
+	s.reconcileStorageKeys(ctx)
 	s.reconcileWriteBlocks(ctx)
 	s.reconcileRestores(ctx)
 }

@@ -1777,6 +1777,33 @@ describe('BackupSettingsDialog for an admin, with a configure', () => {
     ).toHaveLength(1);
   });
 
+  it.each([
+    [
+      'storage_key_missing',
+      'Some members of this cluster do not have the storage key.',
+    ],
+    [
+      'storage_key_not_running',
+      'pbm-agent does not use the storage key on every member.',
+    ],
+  ])(
+    'offers to configure applied settings again for %s',
+    async (reason, text) => {
+      fixture = { storage: OWN_S3 };
+      renderDialog('operations', {
+        state: 'applied',
+        operation_id: '',
+        reason,
+        detail: 'the reason from the server',
+      });
+
+      const notice = await screen.findByTestId('om-pbm-configure-notice');
+      expect(notice).toHaveTextContent(text);
+      expect(notice).toHaveTextContent('the reason from the server');
+      expect(screen.getByRole('button', { name: 'Configure' })).toBeEnabled();
+    }
+  );
+
   it('offers to apply the settings again while it is not known which ones PBM has', async () => {
     fixture = { storage: OWN_S3 };
     renderDialog('operations', {

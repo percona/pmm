@@ -106,6 +106,17 @@ describe('backupRefusal', () => {
       /does not know which backup settings PBM on this cluster has/,
     ],
     [
+      'a change of the storage key did not finish',
+      gate({
+        configure: {
+          state: 'pending_apply',
+          operation_id: '',
+          reason: 'storage_change_unfinished',
+        },
+      }),
+      /did not finish on every member\. Apply .* first, for which every member has to be connected/,
+    ],
+    [
       'the settings give no configuration',
       gate({
         configure: {

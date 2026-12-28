@@ -21,7 +21,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -122,12 +121,12 @@ func memberNode(member *models.OmClusterMember) string {
 
 // keyScan is what the last scan found of a typed storage key on a member's host.
 type keyScan struct {
-	// ref is the key the files name, empty when they name none.
+	// ref is the key the files name, or pbm-agent runs with, empty when none is named.
 	ref         string
 	collectedAt time.Time
 }
 
-// scanStorageKeys returns the members on whose hosts the last scan found files of a typed storage key.
+// scanStorageKeys returns the members on whose hosts the last scan found a typed storage key.
 func (s *Service) scanStorageKeys(ctx context.Context, q *reform.Querier, clusterID string) (map[string]keyScan, error) {
 	records, err := readStorageKeyRecords(q, clusterID)
 	if err != nil || s.pbmFactReader == nil {
@@ -142,15 +141,10 @@ func (s *Service) scanStorageKeys(ctx context.Context, q *reform.Querier, cluste
 		if err != nil {
 			return nil, fmt.Errorf("failed to read the last scan of member %s: %w", member.Host, err)
 		}
-		files, _ := facts[factPbmHostStorageKeyItems].([]any)
-		if len(files) == 0 {
-			continue
+		host := hostStorageKeyOf(facts, collectedAt)
+		if len(host.files) > 0 || host.runsKey() {
+			scans[member.ID] = keyScan{ref: cmp.Or(host.stored, host.running), collectedAt: collectedAt}
 		}
-		scan := keyScan{ref: factString(facts, factPbmHostStorageKeyRef), collectedAt: collectedAt}
-		if !models.IsUUID(scan.ref) {
-			scan.ref = ""
-		}
-		scans[member.ID] = scan
 	}
 	return scans, nil
 }
@@ -228,6 +222,15 @@ type storageKeyRecords struct {
 
 // readStorageKeyRecords reads a cluster's live storage key items and those any cluster left on its members' hosts.
 func readStorageKeyRecords(q *reform.Querier, clusterID string) (storageKeyRecords, error) {
+	store, err := readStorageKeyStore(q)
+	if err != nil {
+		return storageKeyRecords{}, err
+	}
+	return store.recordsOf(q, clusterID)
+}
+
+// recordsOf returns a cluster's live storage key items and those any cluster left on its members' hosts.
+func (s storageKeyStore) recordsOf(q *reform.Querier, clusterID string) (storageKeyRecords, error) {
 	records := storageKeyRecords{items: map[string][]storageKeyItem{}, others: map[string]bool{}}
 	rows, err := q.SelectAllFrom(models.OmClusterMemberTable,
 		"WHERE cluster_id = $1 AND removed_at IS NULL AND process = $2 ORDER BY id", clusterID, models.OmMemberMongod)
@@ -242,22 +245,12 @@ func readStorageKeyRecords(q *reform.Querier, clusterID string) (storageKeyRecor
 			onNode[*member.NodeID] = member.ID
 		}
 	}
-	itemRows, err := q.SelectAllFrom(models.OmOwnedItemTable,
-		"WHERE purpose = $1 AND state <> $2 AND (cluster_id = $3 OR spec->>'node_id' = ANY($4)) ORDER BY id",
-		storageKeyItemPurpose, models.OmOwnedRemoved, clusterID, pq.Array(slices.Collect(maps.Keys(onNode))))
-	if err != nil {
-		return records, fmt.Errorf("failed to read the storage key items of cluster %s: %w", clusterID, err)
-	}
-	inUse, err := managedMemberNodes(q, itemRows, clusterID)
-	if err != nil {
-		return records, err
-	}
-	for _, row := range itemRows {
-		item, err := decodeStorageKeyItem(row)
-		if err != nil {
-			return records, err
+	for _, item := range s.items {
+		_, onHost := onNode[item.spec.NodeID]
+		if item.row.ClusterID != clusterID && !onHost {
+			continue
 		}
-		if item.row.ClusterID != clusterID && inUse[*item.row.MemberID] == item.spec.NodeID {
+		if item.row.ClusterID != clusterID && s.managedNodes[*item.row.MemberID] == item.spec.NodeID {
 			records.others[item.spec.NodeID] = true
 			continue
 		}
@@ -277,24 +270,21 @@ func readStorageKeyRecords(q *reform.Querier, clusterID string) (storageKeyRecor
 	return records, nil
 }
 
-// managedMemberNodes returns the nodes of the live members of other managed clusters that the items name, by member id.
-func managedMemberNodes(q *reform.Querier, items []reform.Struct, clusterID string) (map[string]string, error) {
-	var memberIDs []string
-	for _, row := range items {
-		item := row.(*models.OmOwnedItem) //nolint:forcetypeassert
-		if item.ClusterID != clusterID {
-			memberIDs = append(memberIDs, *item.MemberID)
-		}
-	}
+// managedMemberNodes returns the nodes of the live members of managed clusters that the items name, by member id.
+func managedMemberNodes(q *reform.Querier, items []storageKeyItem) (map[string]string, error) {
 	nodes := map[string]string{}
-	if len(memberIDs) == 0 {
+	if len(items) == 0 {
 		return nodes, nil
+	}
+	memberIDs := make([]string, len(items))
+	for i, item := range items {
+		memberIDs[i] = *item.row.MemberID
 	}
 	rows, err := q.SelectAllFrom(models.OmClusterMemberTable,
 		"WHERE id = ANY($1) AND removed_at IS NULL AND cluster_id IN (SELECT id FROM om_clusters WHERE status = $2 AND removed_at IS NULL)",
 		pq.Array(memberIDs), models.OmClusterManaged)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the other clusters on the hosts of cluster %s: %w", clusterID, err)
+		return nil, fmt.Errorf("failed to read the managed clusters with a storage key: %w", err)
 	}
 	for _, row := range rows {
 		member := row.(*models.OmClusterMember) //nolint:forcetypeassert

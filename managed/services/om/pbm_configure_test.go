@@ -979,7 +979,7 @@ func TestPbmConfigureState(t *testing.T) {
 	logger, hook := logrustest.NewNullLogger()
 	state := func() *omv1.PbmConfigureState {
 		t.Helper()
-		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads, nil)
+		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads, nil, storageKeyStore{})
 		require.NoError(t, err)
 		return out
 	}
@@ -1143,7 +1143,7 @@ func TestPbmConfigureState(t *testing.T) {
 	})
 	closed := models.NewOmSettingsRegistry()
 	require.NoError(t, registerBackupSettings(closed, false))
-	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads, nil)
+	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads, nil, storageKeyStore{})
 	require.NoError(t, err)
 	assert.Equal(t, pbmConfigureCannotApply, got.State)
 	assert.Equal(t, backupTypedKeysClosed, got.Reason)
@@ -1183,7 +1183,7 @@ func (f configureFixture) abandoned(t *testing.T, storage *omv1.BackupStorage, r
 // configureStateOf returns the cluster's configure state, with no member read.
 func (f configureFixture) configureStateOf(t *testing.T) *omv1.PbmConfigureState {
 	t.Helper()
-	state, err := pbmConfigureState(t.Context(), f.svc.db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, nil)
+	state, err := pbmConfigureState(t.Context(), f.svc.db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, nil, storageKeyStore{})
 	require.NoError(t, err)
 	return state
 }
@@ -1522,7 +1522,7 @@ func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
 	require.EqualError(t, err, "failed to read the names of cluster "+clusterID+": sql: database is closed")
 
 	_, err = pbmConfigureState(t.Context(), q, logrus.WithField("test", t.Name()), models.NewOmSettingsRegistry(), nil, clusterID,
-		pbmMemberReads{}, nil)
+		pbmMemberReads{}, nil, storageKeyStore{})
 	require.EqualError(t, err, "failed to read the cluster's configure operation: sql: database is closed")
 
 	_, err = pbmConfigureReopenOnResume(q, &models.OmOperation{ID: clusterID, Kind: pbmConfigureKind})

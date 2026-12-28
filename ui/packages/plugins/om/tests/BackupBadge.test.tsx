@@ -265,6 +265,20 @@ describe('BackupBadge', () => {
     expect(await screen.findByText(detail)).toBeInTheDocument();
   });
 
+  it.each([
+    ['storage_key_missing', 'Storage key missing'],
+    ['storage_key_not_running', 'Storage key not used'],
+  ])('warns of %s beside applied settings', (reason, label) => {
+    render(
+      <BackupBadge
+        summary={summary({
+          configure: { state: 'applied', operation_id: '', reason },
+        })}
+      />
+    );
+    expect(screen.getByTestId('om-pbm-configure')).toHaveTextContent(label);
+  });
+
   it('shows applied settings some members have not been read with as not yet read, not as a failure', async () => {
     const detail =
       'PBM was configured, but PMM could not read the members on rocky-node02; the next scan checks them';

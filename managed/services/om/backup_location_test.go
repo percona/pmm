@@ -474,7 +474,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 		assertStatus(t, err, codes.FailedPrecondition, refusal(f, otherID, template))
 		locations, err := readBackupLocations(db.Querier)
 		require.NoError(t, err)
-		state, err := pbmConfigureState(t.Context(), db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, locations)
+		state, err := pbmConfigureState(t.Context(), db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, locations, storageKeyStore{})
 		require.NoError(t, err)
 		assert.Equal(t, pbmConfigureCannotApply, state.State)
 		assert.Equal(t, "storage_path_shared", state.Reason)
