@@ -2,8 +2,6 @@
 name: "QA Performance"
 
 on:
-  pull_request: # TEMPORARY, to test before the merge
-    paths: ['.github/workflows/qa-performance.yml']
   workflow_call:
     inputs:
       from_tag:
@@ -43,9 +41,7 @@ jobs:
       PERF_DIR: perf-run
       FROM_TAG: ${{ inputs.from_tag }}
       TO_TAG: ${{ inputs.to_tag }}
-      PERF_CLIENTS: '10'
-      PERF_WARMUP_MIN: '4'
-      PERF_WINDOW_MIN: '4'
+      PERF_CLIENTS: ${{ inputs.clients }}
       LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
     defaults:
       run:
