@@ -185,6 +185,83 @@ describe('RealtimeOverview details pane navigation', () => {
     });
   });
 
+  describe('auto-refresh', () => {
+    const expectAutoRefreshRunning = () =>
+      waitFor(() =>
+        expect(
+          screen.getByTestId('overview-table-pause-button')
+        ).toBeInTheDocument()
+      );
+
+    const expectAutoRefreshPaused = () =>
+      waitFor(() =>
+        expect(
+          screen.getByTestId('overview-table-resume-button')
+        ).toBeInTheDocument()
+      );
+
+    const navigateNextThenPrevious = async () => {
+      fireEvent.click(screen.getByTestId('details-pane-next-button'));
+      await waitFor(() => {
+        expect(getOperationId()).toHaveTextContent('query-2');
+      });
+      fireEvent.click(screen.getByTestId('details-pane-prev-button'));
+      await waitFor(() => {
+        expect(getOperationId()).toHaveTextContent('query-1');
+      });
+    };
+
+    it('resumes after prev/next and closing the pane with the close button', async () => {
+      renderComponent();
+      await expectAutoRefreshRunning();
+      await openDetailsPaneOnFirstQuery();
+      await expectAutoRefreshPaused();
+
+      await navigateNextThenPrevious();
+      fireEvent.click(screen.getByTestId('details-pane-close-button'));
+
+      await expectAutoRefreshRunning();
+    });
+
+    it('resumes after prev/next and closing the pane with Escape', async () => {
+      renderComponent();
+      await expectAutoRefreshRunning();
+      await openDetailsPaneOnFirstQuery();
+
+      await navigateNextThenPrevious();
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      await expectAutoRefreshRunning();
+    });
+
+    it('stays paused after prev/next and close when it was paused before opening', async () => {
+      renderComponent();
+      await expectAutoRefreshRunning();
+      fireEvent.click(screen.getByTestId('overview-table-pause-button'));
+      await expectAutoRefreshPaused();
+
+      await openDetailsPaneOnFirstQuery();
+      await navigateNextThenPrevious();
+      fireEvent.click(screen.getByTestId('details-pane-close-button'));
+
+      await expectAutoRefreshPaused();
+    });
+
+    it('does not resume a manually paused refresh on Escape with the pane closed', async () => {
+      renderComponent();
+      await expectAutoRefreshRunning();
+      await openDetailsPaneOnFirstQuery();
+      fireEvent.click(screen.getByTestId('details-pane-close-button'));
+      await expectAutoRefreshRunning();
+
+      fireEvent.click(screen.getByTestId('overview-table-pause-button'));
+      await expectAutoRefreshPaused();
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      await expectAutoRefreshPaused();
+    });
+  });
+
   it('navigates from where a finished statement was last seen', async () => {
     renderComponent();
     await openDetailsPaneOnFirstQuery();
