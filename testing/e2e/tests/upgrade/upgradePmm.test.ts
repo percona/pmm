@@ -18,14 +18,18 @@ pmmTest.describe('PMM server upgrade tests', () => {
   });
 
   pmmTest(
-    'PMM-T288 - Verify user can see Update widget before upgrade [critical] @pmm-upgrade',
-    async ({ page, updatesPage }) => {
-      await page.goto(updatesPage.homeUrl);
-      await updatesPage.verifyPreUpdateWidget();
-      await expect(updatesPage.elements.installedVersion).toHaveText(/\S/);
-      await expect(updatesPage.elements.latestVersion).not.toHaveText(
-        await updatesPage.elements.installedVersion.innerText(),
-      );
+    'PMM-T288 - Verify user can see the available update before upgrade [critical] @pmm-upgrade',
+    async ({ updatesPage }) => {
+      const { installed, latest } = await updatesPage.getUpdateInfo();
+      const installedVersion = installed?.version ?? '';
+      const latestVersion = latest?.version ?? '';
+
+      expect(installedVersion, 'PMM Server should report its installed version').not.toBe('');
+      expect(latestVersion, 'PMM Server should report the available version').not.toBe('');
+      await updatesPage.open();
+      await expect(updatesPage.elements.availableSection).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
+      await expect(updatesPage.elements.newVersionLine).toContainText(latestVersion);
+      await expect(updatesPage.elements.runningVersionLine).toContainText(installedVersion);
     },
   );
 

@@ -24,8 +24,6 @@ pmmTest.beforeAll(async () => {
 pmmTest.beforeEach(async ({ context, page }) => {
   await page.unroute(apiEndpoints.server.updates);
   await context.unroute(apiEndpoints.server.updates);
-  await page.unroute(apiEndpoints.users.me);
-  await context.unroute(apiEndpoints.users.me);
 });
 
 pmmTest(
@@ -55,21 +53,32 @@ pmmTest(
 );
 
 pmmTest(
-  "PMM-T2201 - Verify What's new link and release notes @post-release",
-  async ({ grafanaHelper, updatesPage }) => {
+  'PMM-T2201 - Verify the update dialog release notes link @post-release',
+  async ({ grafanaHelper, page, updatesPage }) => {
     await grafanaHelper.authorize();
-    await updatesPage.openHomeForWhatsNew();
 
-    await pmmTest.step("Verify What's new link on home page", async () => {
-      await expect(updatesPage.buttons.whatsNew).toBeVisible({ timeout: Timeouts.THIRTY_SECONDS });
-      await expect(updatesPage.buttons.whatsNew).toHaveAttribute(
-        'href',
-        new RegExp(`per\\.co\\.na/pmm/${expectedVersion.replaceAll('.', '\\.')}`),
-      );
+    const releaseNotesUrl = (await updatesPage.getUpdateInfo()).latest?.release_notes_url ?? '';
+
+    expect(releaseNotesUrl, 'The version service should report the release notes URL').not.toBe('');
+    // The dialog with the link shows only to a user who never snoozed an update, as the fixture's
+    // users/me mock reports, once the release is more than an hour old.
+    await page.route(apiEndpoints.server.updates, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { latest?: Record<string, unknown> };
+
+      await route.fulfill({
+        body: JSON.stringify({ ...body, latest: { ...body.latest, timestamp: new Date(0).toISOString() } }),
+        contentType: 'application/json',
+        response,
+      });
+    });
+    await page.goto(updatesPage.homeUrl);
+    await expect(updatesPage.buttons.releaseNotes).toHaveAttribute('href', releaseNotesUrl, {
+      timeout: Timeouts.THIRTY_SECONDS,
     });
 
     await pmmTest.step('Open release notes and verify the released version', async () => {
-      const { newTab } = await updatesPage.clickReleaseNotes(updatesPage.buttons.whatsNew);
+      const { newTab } = await updatesPage.clickReleaseNotes(updatesPage.buttons.releaseNotes);
 
       await expect(newTab).toHaveURL(
         `https://docs.percona.com/percona-monitoring-and-management/3/release-notes/${expectedVersion}.html`,
