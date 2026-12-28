@@ -7628,6 +7628,8 @@ func (m *TriggerReleaseRequest) validate(all bool) error {
 		errors = append(errors, err)
 	}
 
+	// no validation rules for KeepStorageKey
+
 	if len(errors) > 0 {
 		return TriggerReleaseRequestMultiError(errors)
 	}
@@ -7811,6 +7813,610 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = TriggerReleaseResponseValidationError{}
+
+// Validate checks the field values on ReleaseStorageKey with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ReleaseStorageKey) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ReleaseStorageKey with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ReleaseStorageKeyMultiError, or nil if none found.
+func (m *ReleaseStorageKey) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ReleaseStorageKey) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Scope
+
+	// no validation rules for OnEveryMember
+
+	if len(errors) > 0 {
+		return ReleaseStorageKeyMultiError(errors)
+	}
+
+	return nil
+}
+
+// ReleaseStorageKeyMultiError is an error wrapping multiple validation errors
+// returned by ReleaseStorageKey.ValidateAll() if the designated constraints
+// aren't met.
+type ReleaseStorageKeyMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ReleaseStorageKeyMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ReleaseStorageKeyMultiError) AllErrors() []error { return m }
+
+// ReleaseStorageKeyValidationError is the validation error returned by
+// ReleaseStorageKey.Validate if the designated constraints aren't met.
+type ReleaseStorageKeyValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ReleaseStorageKeyValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ReleaseStorageKeyValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ReleaseStorageKeyValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ReleaseStorageKeyValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ReleaseStorageKeyValidationError) ErrorName() string {
+	return "ReleaseStorageKeyValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ReleaseStorageKeyValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sReleaseStorageKey.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ReleaseStorageKeyValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ReleaseStorageKeyValidationError{}
+
+// Validate checks the field values on GetReleasePlanRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetReleasePlanRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetReleasePlanRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetReleasePlanRequestMultiError, or nil if none found.
+func (m *GetReleasePlanRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetReleasePlanRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := GetReleasePlanRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetReleasePlanRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetReleasePlanRequestMultiError is an error wrapping multiple validation
+// errors returned by GetReleasePlanRequest.ValidateAll() if the designated
+// constraints aren't met.
+type GetReleasePlanRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetReleasePlanRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetReleasePlanRequestMultiError) AllErrors() []error { return m }
+
+// GetReleasePlanRequestValidationError is the validation error returned by
+// GetReleasePlanRequest.Validate if the designated constraints aren't met.
+type GetReleasePlanRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetReleasePlanRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetReleasePlanRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetReleasePlanRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetReleasePlanRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetReleasePlanRequestValidationError) ErrorName() string {
+	return "GetReleasePlanRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetReleasePlanRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetReleasePlanRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetReleasePlanRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetReleasePlanRequestValidationError{}
+
+// Validate checks the field values on GetReleasePlanResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetReleasePlanResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetReleasePlanResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetReleasePlanResponseMultiError, or nil if none found.
+func (m *GetReleasePlanResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetReleasePlanResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetStorageKey()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetReleasePlanResponseValidationError{
+					field:  "StorageKey",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetReleasePlanResponseValidationError{
+					field:  "StorageKey",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStorageKey()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetReleasePlanResponseValidationError{
+				field:  "StorageKey",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if m.OperationId != nil {
+		// no validation rules for OperationId
+	}
+
+	if len(errors) > 0 {
+		return GetReleasePlanResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetReleasePlanResponseMultiError is an error wrapping multiple validation
+// errors returned by GetReleasePlanResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetReleasePlanResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetReleasePlanResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetReleasePlanResponseMultiError) AllErrors() []error { return m }
+
+// GetReleasePlanResponseValidationError is the validation error returned by
+// GetReleasePlanResponse.Validate if the designated constraints aren't met.
+type GetReleasePlanResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetReleasePlanResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetReleasePlanResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetReleasePlanResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetReleasePlanResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetReleasePlanResponseValidationError) ErrorName() string {
+	return "GetReleasePlanResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetReleasePlanResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetReleasePlanResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetReleasePlanResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetReleasePlanResponseValidationError{}
+
+// Validate checks the field values on GetReleaseReportRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetReleaseReportRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetReleaseReportRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetReleaseReportRequestMultiError, or nil if none found.
+func (m *GetReleaseReportRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetReleaseReportRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetOperationId()) < 1 {
+		err := GetReleaseReportRequestValidationError{
+			field:  "OperationId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetReleaseReportRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetReleaseReportRequestMultiError is an error wrapping multiple validation
+// errors returned by GetReleaseReportRequest.ValidateAll() if the designated
+// constraints aren't met.
+type GetReleaseReportRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetReleaseReportRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetReleaseReportRequestMultiError) AllErrors() []error { return m }
+
+// GetReleaseReportRequestValidationError is the validation error returned by
+// GetReleaseReportRequest.Validate if the designated constraints aren't met.
+type GetReleaseReportRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetReleaseReportRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetReleaseReportRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetReleaseReportRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetReleaseReportRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetReleaseReportRequestValidationError) ErrorName() string {
+	return "GetReleaseReportRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetReleaseReportRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetReleaseReportRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetReleaseReportRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetReleaseReportRequestValidationError{}
+
+// Validate checks the field values on GetReleaseReportResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetReleaseReportResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetReleaseReportResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetReleaseReportResponseMultiError, or nil if none found.
+func (m *GetReleaseReportResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetReleaseReportResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	// no validation rules for ClusterId
+
+	// no validation rules for KeepStorageKey
+
+	if all {
+		switch v := interface{}(m.GetStorageKey()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetReleaseReportResponseValidationError{
+					field:  "StorageKey",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetReleaseReportResponseValidationError{
+					field:  "StorageKey",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStorageKey()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetReleaseReportResponseValidationError{
+				field:  "StorageKey",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetReleaseReportResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetReleaseReportResponseMultiError is an error wrapping multiple validation
+// errors returned by GetReleaseReportResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetReleaseReportResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetReleaseReportResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetReleaseReportResponseMultiError) AllErrors() []error { return m }
+
+// GetReleaseReportResponseValidationError is the validation error returned by
+// GetReleaseReportResponse.Validate if the designated constraints aren't met.
+type GetReleaseReportResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetReleaseReportResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetReleaseReportResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetReleaseReportResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetReleaseReportResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetReleaseReportResponseValidationError) ErrorName() string {
+	return "GetReleaseReportResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetReleaseReportResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetReleaseReportResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetReleaseReportResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetReleaseReportResponseValidationError{}
 
 // Validate checks the field values on TriggerElevationFixRequest with the
 // rules defined in the proto definition for this message. If any rules are

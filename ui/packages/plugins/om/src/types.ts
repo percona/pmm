@@ -1028,6 +1028,40 @@ export interface OmTriggerUninstallResponse {
   operation_id: string;
 }
 
+/** What a release sends, to `POST /v1/om/clusters/{id}:release`; without a choice it removes the typed storage key. */
+export interface OmTriggerReleaseRequest {
+  cluster_id: string;
+  keep_storage_key: boolean;
+}
+
+/** The typed storage key a release removes from the hosts or leaves there. */
+export interface OmReleaseStorageKey {
+  hosts: string[];
+  scope: OmSettingSource;
+  project_names: string[];
+  /** Whether every data-bearing member is known to use the key. */
+  on_every_member: boolean;
+}
+
+/** What a person decides before a release starts, from `GET /v1/om/releasePlans/{cluster_id}`. */
+export interface OmReleasePlan {
+  storage_key?: OmReleaseStorageKey | null;
+  operation_id?: string | null;
+}
+
+/** What a release does, or did, with the storage key, from `GET /v1/om/releaseReports/{operation_id}`. */
+export interface OmReleaseReport {
+  operation_id: string;
+  cluster_id: string;
+  keep_storage_key: boolean;
+  storage_key?: OmReleaseStorageKey | null;
+  uncleaned_hosts: string[];
+  /** The hosts the release removed the key from. */
+  removed_hosts: string[];
+  /** The hosts from which the release could not remove the key. */
+  failed_hosts?: string[];
+}
+
 /** A checking release operation, from `POST /v1/om/clusters/{id}:release`. */
 export interface OmTriggerReleaseResponse {
   operation_id: string;

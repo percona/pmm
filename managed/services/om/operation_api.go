@@ -267,6 +267,9 @@ func confirmOutcomeError(outcome StartOutcome) error {
 // operationToProto maps an operation row to its wire form; secret-bearing params and report are withheld.
 func operationToProto(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) *omv1.Operation {
 	cause := pbmFailureOf(q, l, op)
+	if op.Kind == releaseKind {
+		cause = releaseFailureOf(q, l, op)
+	}
 	operation := &omv1.Operation{
 		Id:                op.ID,
 		Kind:              op.Kind,

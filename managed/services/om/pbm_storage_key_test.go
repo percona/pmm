@@ -767,6 +767,12 @@ func TestStorageKeyFailure(t *testing.T) {
 	assert.Equal(t, "pbm-agent on node-b could not reach the storage; node-b has the previous key again, which the storage refuses too; "+
 		"do not revoke the old key yet", detail(replace, 1, pbmReasonStorageUnreachable, previousKeyRestoredRefused))
 
+	assert.Equal(t, "PBM is running another operation on the cluster, so the storage key on node-a stays as it is; resume once it has ended",
+		detail(&remove, 0, pbmReasonPbmBusy, ""))
+	assert.Equal(t, "systemd on node-a could not load the storage key as a unit credential", detail(&remove, 0, pbmReasonNoCredentials, ""))
+	assert.Equal(t, "a later change of the storage key already ran on the member, or the clock of the PMM Extensions server or of the member is "+
+		"wrong, so this one changed nothing; check both clocks, abandon this operation, then configure PBM again", detail(&remove, 0, pbmReasonSuperseded, ""))
+
 	has(1, replace, &storageKeyResult{KeyRef: replace.KeyRef, Previous: previousKeyNotRestored}, pbmReasonPutBackFailed)
 	assert.Equal(t, "PMM could not put the previous storage key back on the member; resume to try again; "+
 		"pbm-agent on node-b has no proven storage key; do not revoke the old key yet",

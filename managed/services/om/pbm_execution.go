@@ -50,6 +50,8 @@ const (
 	pbmHostStepAgents      = "pbm_agents"
 	pbmHostStepConfigApply = "pbm_config_apply"
 	pbmHostStepStorageKey  = "pbm_storage_key"
+	// It counts or clears the keys in PBM's records, as PMM's automation user.
+	pbmHostStepCleanRecords = "clean_pbm_records"
 
 	pbmHostStepStatus         = "pbm_status"
 	pbmHostStepBackupStart    = "pbm_backup_start"
@@ -71,6 +73,7 @@ const (
 var pbmAnyMemberSteps = []string{
 	pbmHostStepAgents, pbmHostStepStatus, pbmHostStepBackupStart, pbmHostStepDescribeBackup, pbmHostStepManifest,
 	pbmHostStepDeleteBackup, pbmHostStepInventory, pbmHostStepWriteBlock, pbmHostStepRestoreState, pbmHostStepRestoreWithdraw,
+	pbmHostStepCleanRecords,
 }
 
 // hostStepRefusalTargetUnavailable is the refusal reason om_backup gives when the member's pmm-agent is not connected.
@@ -106,7 +109,11 @@ const (
 	pbmReasonStepLost         = "step_lost"
 	pbmReasonNoOutcome        = "no_outcome"
 	pbmReasonInvalidResult    = "invalid_result"
+	pbmReasonExtensionsTooOld = "extensions_too_old"
 )
+
+// extensionsTooOldText is the text of a step that PMM Extensions does not know.
+const extensionsTooOldText = "PMM Extensions is older than this PMM; update it, then resume"
 
 // pbmReasonTexts is pmm-managed's own text for each reason a backup-agent step ends with that names no field.
 var pbmReasonTexts = map[string]string{
@@ -117,9 +124,10 @@ var pbmReasonTexts = map[string]string{
 	"no_tmpfs":                       "the member has no tmpfs at /run for the step's temporary files",
 	"no_mongosh":                     "mongosh is not installed on the member",
 	"agents_unread":                  "mongosh could not read the backup agents on the member",
-	"no_credentials":                 "systemd on the member did not load the connection string as a unit credential",
+	pbmReasonNoCredentials:           "systemd on the member did not load the connection string as a unit credential",
 	pbmReasonNoOutcome:               "the step ended without reporting an outcome",
 	pbmReasonInvalidResult:           "the step reported a result that is not in the expected form",
+	pbmReasonExtensionsTooOld:        extensionsTooOldText,
 	"privilege":                      "pmm-agent cannot run the step as root",
 	hostStepRefusalTargetUnavailable: "pmm-agent is not connected",
 	"not_primary":                    "no member was the primary when the step ran",
@@ -145,8 +153,10 @@ var pbmReasonTexts = map[string]string{
 	pbmReasonSystemdTooOld:  pbmSystemdTooOldText,
 	pbmReasonRestoreWaiting: "PBM still holds a restore command that a backup agent may take when it starts; restart pbm-agent on every member, then resume",
 	pbmReasonStepRunning:    "another step still works on the member's storage key, so this one changed nothing; resume to try again",
-	pbmReasonSuperseded: "a later change of the storage key already ran on the member, so this one changed nothing; abandon this " +
-		"operation, then configure PBM again",
+	pbmReasonSuperseded: "a later change of the storage key already ran on the member, or the clock of the PMM Extensions server or of the " +
+		"member is wrong, so this one changed nothing; check both clocks, abandon this operation, then configure PBM again",
+	pbmReasonKeyUnproven:       "PMM cannot tell which storage key pbm-agent runs with on the member, so it removed nothing there",
+	pbmReasonKeyUndecided:      "PMM cannot tell which of two storage keys on the member works; make the storage reachable, or type a key again",
 	pbmReasonAgentNotNew:       "systemd did not start a new pbm-agent on the member",
 	pbmReasonLocationShared:    "the storage path overlaps a path of another cluster; choose a storage path no other cluster uses",
 	pbmReasonResyncNotFinished: "PBM did not finish reading the storage within 10 minutes",
@@ -247,6 +257,8 @@ type pbmHostStepResult struct {
 
 	// StorageKey is what a pbm_storage_key step did.
 	StorageKey *storageKeyResult `json:"-"`
+	// Records is what a clean_pbm_records step counted.
+	Records *cleanedRecords `json:"-"`
 
 	// Username is the user of a users_upsert or user_login step.
 	Username string `json:"username,omitempty"`
@@ -280,6 +292,9 @@ func (r *pbmHostStepResult) UnmarshalJSON(data []byte) error {
 	case pbmHostStepStorageKey:
 		r.Kind, r.StorageKey = tag.Kind, &storageKeyResult{}
 		return json.Unmarshal(data, r.StorageKey)
+	case pbmHostStepCleanRecords:
+		r.Kind, r.Records = tag.Kind, &cleanedRecords{}
+		return json.Unmarshal(data, r.Records)
 	}
 	type plain pbmHostStepResult
 	return json.Unmarshal(data, (*plain)(r))
@@ -362,6 +377,8 @@ type pbmStepRef struct {
 	SendLost bool `json:"send_lost,omitempty"`
 	// PreviousKey is what became of the storage key a failed storage key step was to replace.
 	PreviousKey string `json:"previous_key,omitempty"`
+	// KeyGone says that a failed removal of a storage key deleted its files and that pbm-agent does not run after it.
+	KeyGone bool `json:"key_gone,omitempty"`
 	// Backup is the backup a backup step started or adopted, Names the backups its failure names or its read listed, and
 	// Missing how many namespaces the backup lacks.
 	Backup  string   `json:"backup,omitempty"`
@@ -690,16 +707,9 @@ type pbmStepExecutor struct {
 func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey string) (StepResultKind, []byte, error) {
 	ctx = asService(ctx)
 	params := pbmParamsOf(e.op)
-	step, err := e.dispatchStep(idempotencyKey)
+	step, ref, err := e.readDispatch(idempotencyKey)
 	if err != nil {
 		return "", nil, err
-	}
-	ref := pbmStepRef{}
-	if len(step.Result) > 0 {
-		err = json.Unmarshal(step.Result, &ref)
-		if err != nil {
-			return "", nil, fmt.Errorf("%s %s: failed to read the step reference: %w", e.op.Kind, e.op.ID, err)
-		}
 	}
 	if pbmPutsKey(params) && ref.SubmissionID == "" && slices.Contains([]string{pbmVerifyStep, pbmConfigApplyStep}, plan.Step) {
 		_, reason, err := e.confirmedStorageKey(ctx, params)
@@ -725,13 +735,11 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		if !ok {
 			return "", nil, fmt.Errorf("%s %s: no sealed plan for member %s", e.op.Kind, e.op.ID, plan.TargetID)
 		}
-		return e.runMemberStep(ctx, plan.Step, idempotencyKey, step.Epoch, params, member, ref)
+		return e.runMemberStep(ctx, plan.Step, step, params, member, ref)
 	case pbmStorageKeyStep:
-		member, ok := pbmMemberByID(params, plan.TargetID)
-		if !ok || params.Keys == nil {
-			return "", nil, fmt.Errorf("%s %s: no sealed storage key plan for member %s", e.op.Kind, e.op.ID, plan.TargetID)
-		}
-		return e.runStorageKeyStep(ctx, step, params, member, ref)
+		return e.runMemberStorageKeyStep(ctx, step, params, plan.TargetID, ref)
+	case pbmRecordsCheckStep, pbmRecordsCleanStep:
+		return e.runRecordsStep(ctx, plan.Step, idempotencyKey, step.Epoch, params, ref)
 	case pbmVerifyStep:
 		return e.runVerifyStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case pbmFsCheckStep:
@@ -838,7 +846,11 @@ func (e *pbmStepExecutor) runUserStep(ctx context.Context, stepName, idempotency
 			if err != nil {
 				return err
 			}
-			return setBackupOwner(tx, params.ClusterID, "", e.op.ID)
+			err = setBackupOwner(tx, params.ClusterID, "", e.op.ID)
+			if err != nil {
+				return err
+			}
+			return deleteClusterStorageKey(tx, params.ClusterID)
 		})
 		if err != nil {
 			return "", nil, err
@@ -934,7 +946,7 @@ func (e *pbmStepExecutor) dispatchUser(
 
 // runMemberStep installs or removes the agent on one member's host, recording the items it puts there.
 func (e *pbmStepExecutor) runMemberStep(
-	ctx context.Context, stepName, idempotencyKey string, epoch int64, params pbmParams, member pbmMember, ref pbmStepRef,
+	ctx context.Context, stepName string, step *models.OmOperationStep, params pbmParams, member pbmMember, ref pbmStepRef,
 ) (StepResultKind, []byte, error) {
 	install := stepName == pbmInstallStep
 	var secret string
@@ -952,7 +964,7 @@ func (e *pbmStepExecutor) runMemberStep(
 		if err != nil || result != StepResultOk {
 			return result, encoded, err
 		}
-		err = e.inTransaction(ctx, func(tx *reform.TX) error {
+		err = e.inLiveStep(ctx, step, func(tx *reform.TX) error {
 			if !install {
 				err := removePbmItems(tx, e.op, params.ClusterID, member.MemberID, false)
 				if err != nil {
@@ -993,7 +1005,7 @@ func (e *pbmStepExecutor) runMemberStep(
 		req.Params.MongodPort = memberServicePort(e.db.Querier, e.l, &member.ServiceID)
 		req.Secret = &secret
 	}
-	return e.submit(ctx, req, idempotencyKey, epoch, member, ref, 1, secret)
+	return e.submit(ctx, req, step.IdempotencyKey, step.Epoch, member, ref, 1, secret)
 }
 
 // runVerifyStep reads the agents' heartbeats through one member at a time, a secondary first, and succeeds once
@@ -1377,6 +1389,20 @@ func pbmStepResult(kind StepResultKind, ref pbmStepRef) (StepResultKind, []byte,
 	return kind, encoded, nil
 }
 
+// readDispatch returns this dispatch's step row and the reference in it.
+func (e *pbmStepExecutor) readDispatch(idempotencyKey string) (*models.OmOperationStep, pbmStepRef, error) {
+	var ref pbmStepRef
+	step, err := e.dispatchStep(idempotencyKey)
+	if err != nil || len(step.Result) == 0 {
+		return step, ref, err
+	}
+	err = json.Unmarshal(step.Result, &ref)
+	if err != nil {
+		return nil, ref, fmt.Errorf("%s %s: failed to read the step reference: %w", e.op.Kind, e.op.ID, err)
+	}
+	return step, ref, nil
+}
+
 // dispatchStep reads this dispatch's step row, which holds the leader epoch and the reference a prior probe stored.
 func (e *pbmStepExecutor) dispatchStep(idempotencyKey string) (*models.OmOperationStep, error) {
 	row, err := e.db.SelectOneFrom(models.OmOperationStepTable, "WHERE idempotency_key = $1", idempotencyKey)
@@ -1424,9 +1450,13 @@ func (e *pbmStepExecutor) secretPayload(secretID string) (string, error) {
 // measuredElevation reads the member's current elevation from the operation's readiness scan, or none when no
 // fact is present, so om_backup's privilege gate refuses rather than assumes root.
 func (e *pbmStepExecutor) measuredElevation(ctx context.Context, memberID string) (string, error) {
-	profile := e.op.Kind + "_check"
-	if e.op.Kind == allowWritesKind {
-		profile = restoreRunProfile
+	profile := checkProfile(e.op)
+	if e.op.Kind == pbmUninstallKind {
+		// The check covers the members the uninstall steps on, while PBM's records are cleaned through any.
+		member, _ := pbmMemberByID(pbmParamsOf(e.op), memberID)
+		if !member.HostStep {
+			profile = scanProfileManaged
+		}
 	}
 	facts, _, err := e.reader.Observation(ctx, subjectKindMember, memberID, profile)
 	if err != nil {

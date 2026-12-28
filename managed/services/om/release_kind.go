@@ -30,6 +30,7 @@ const releaseKind = "release"
 const (
 	releaseRunPhase     = "run"
 	releaseDropUserStep = "drop_automation_user"
+	releaseKeyCheckStep = "storage_key_check"
 )
 
 // releaseDeadline bounds how long a release may stay queued and running before it is timed out.
@@ -56,6 +57,9 @@ type releaseParams struct {
 	AutomationSecretID string          `json:"automation_secret_id,omitempty"`
 	AutomationItemID   string          `json:"automation_item_id,omitempty"`
 	Members            []releaseMember `json:"members,omitempty"`
+	// KeepStorageKey leaves the typed storage key on the members, and Keys is where it is, nil when there is none.
+	KeepStorageKey bool         `json:"keep_storage_key,omitempty"`
+	Keys           *releaseKeys `json:"keys,omitempty"`
 }
 
 // releaseParamsOf reads a release operation's params, returning an empty value when they are unset or
@@ -70,11 +74,12 @@ func releaseParamsOf(op *models.OmOperation) releaseParams {
 
 // ReleaseKind returns the release kind: it locks the cluster and its members, exempts attention, confirms
 // before anything is removed, resumes a failed run, and needs no scan (its report is PMM's own records).
-func ReleaseKind() OperationKind {
+func ReleaseKind(s *Service) OperationKind {
 	return OperationKind{
 		Kind:        releaseKind,
 		Resumable:   true,
 		Deadline:    releaseDeadline,
+		DeadlineOf:  releaseDeadlineOf,
 		Attention:   AttentionPolicy{ExemptAll: true},
 		AuthMethods: []string{"admin"},
 		ConfirmsFor: func(models.OmOperationTrigger) bool { return true },
@@ -87,27 +92,32 @@ func ReleaseKind() OperationKind {
 			}
 			return resources
 		},
+		Replan:         s.replanRelease,
+		PlanStale:      s.releasePlanStale,
 		Steps:          releaseSteps,
 		OnEnterRunning: releaseOnEnterRunning,
 		OnSucceeded:    releaseOnSucceeded,
-		// Release needs no agent elevation today; a day-2 step that needs root (e.g. PBM removal) re-requires it here
-		// with factAgentElevation and a rule over the members via blockOnElevation, dispatched via a sudo interpreter.
-		CheckSet: func(*models.OmOperation) CheckSet { return CheckSet{} },
-		Subjects: func(*models.OmOperation) []CheckSubject { return nil },
+		CheckSet:       releaseCheckSet,
+		Subjects:       releaseSubjects,
+		AgentNodes:     releaseAgentNodes,
 	}
 }
 
-// releaseSteps returns the release's one run-level step when the cluster has a PMM automation user to drop;
-// a cluster whose automation secret is already gone dispatches none and finalises on an empty step set.
+// releaseSteps removes the storage key from each member that holds one, the primary last, or tidies up there when it stays, and
+// drops PMM's automation user last, as an abandoned release leaves a managed cluster; one without that user has no such step.
 func releaseSteps(op *models.OmOperation) []StepPlan {
 	params := releaseParamsOf(op)
-	if params.AutomationSecretID == "" {
-		return nil
+	plans := pbmKeySteps(params.keyParams())
+	if params.removesKeys() {
+		plans = append(plans, releaseRunStep(params, releaseKeyCheckStep))
 	}
-	return []StepPlan{{
-		Phase:      releaseRunPhase,
-		Step:       releaseDropUserStep,
-		TargetKind: models.OmStepTargetReplicaSet,
-		TargetID:   params.ReplicaSetID,
-	}}
+	if params.AutomationSecretID == "" {
+		return plans
+	}
+	return append(plans, releaseRunStep(params, releaseDropUserStep))
+}
+
+// releaseRunStep returns the named step on the replica set.
+func releaseRunStep(params releaseParams, step string) StepPlan {
+	return StepPlan{Phase: releaseRunPhase, Step: step, TargetKind: models.OmStepTargetReplicaSet, TargetID: params.ReplicaSetID}
 }

@@ -1091,12 +1091,64 @@ message TriggerImportResponse {
 message TriggerReleaseRequest {
   // The managed cluster to release.
   string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // Leave the backup storage key that PMM placed on the members there; PMM removes it otherwise.
+  bool keep_storage_key = 2;
 }
 
 // TriggerReleaseResponse acknowledges a checking release operation, before anything is removed.
 message TriggerReleaseResponse {
   // The release operation's id. Poll GetOperation for its progress.
   string operation_id = 1;
+}
+
+// ReleaseStorageKey is the backup storage key that PMM placed on a cluster's members, never its value or its id.
+message ReleaseStorageKey {
+  // The hosts that hold the key or may hold it.
+  repeated string hosts = 1;
+  // The scope the key was typed for.
+  OmSettingSource scope = 2;
+  // The projects the key was typed for.
+  repeated string project_names = 3;
+  // Whether every data-bearing member is known to use the key.
+  bool on_every_member = 4;
+}
+
+// GetReleasePlanRequest asks what releasing a cluster would have to decide.
+message GetReleasePlanRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetReleasePlanResponse is what a person decides before a release starts.
+message GetReleasePlanResponse {
+  // The storage key to remove or to keep; unset when no member holds one.
+  ReleaseStorageKey storage_key = 1;
+  // The cluster's open release, whose choice stands; unset when there is none.
+  optional string operation_id = 2;
+}
+
+// GetReleaseReportRequest asks what a release does with the backup storage key.
+message GetReleaseReportRequest {
+  // The release operation.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetReleaseReportResponse is what a release does, or did, with the backup storage key.
+message GetReleaseReportResponse {
+  // The release operation.
+  string operation_id = 1;
+  // The cluster it releases.
+  string cluster_id = 2;
+  // Whether the key stays on the members.
+  bool keep_storage_key = 3;
+  // The key and the members it is about; unset when none holds one.
+  ReleaseStorageKey storage_key = 4;
+  // The hosts that keep the key and that PMM could not clean up.
+  repeated string uncleaned_hosts = 5;
+  // The hosts the release removed the key from.
+  repeated string removed_hosts = 6;
+  // The hosts from which the release could not remove the key.
+  repeated string failed_hosts = 7;
 }
 
 message TriggerElevationFixRequest {
@@ -3511,7 +3563,25 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Release a managed cluster"
-      description: "Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress."
+      description: "Hands a managed cluster back to monitored once confirmed, and removes the storage key PMM placed on its members unless keep_storage_key is set."
+    };
+  }
+
+  // GetReleasePlan returns what a person decides before a cluster is released.
+  rpc GetReleasePlan(GetReleasePlanRequest) returns (GetReleasePlanResponse) {
+    option (google.api.http) = {get: "/v1/om/releasePlans/{cluster_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get what a release has to decide"
+      description: "Returns, to admins only, which members of a managed cluster hold a backup storage key that PMM placed there, and the cluster's open release, if any."
+    };
+  }
+
+  // GetReleaseReport returns what a release does with the backup storage key.
+  rpc GetReleaseReport(GetReleaseReportRequest) returns (GetReleaseReportResponse) {
+    option (google.api.http) = {get: "/v1/om/releaseReports/{operation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a release's report"
+      description: "Returns, to admins only, whether a release removes or keeps the storage key on the members, and which members PMM could not clean up."
     };
   }
 
@@ -3547,7 +3617,7 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Uninstall Percona Backup for MongoDB"
-      description: "Records a checking operation that, once confirmed, removes the backup agent PMM installed and its user, or returns the open one."
+      description: "Records a checking operation that, once confirmed, removes the backup agent, its user and all keys in PBM's records, or returns the open one."
     };
   }
 

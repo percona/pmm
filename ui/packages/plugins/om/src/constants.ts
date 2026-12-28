@@ -688,6 +688,8 @@ export const PBM_STEP_LABEL: Record<string, string> = {
   pbm_verify: 'Checking every agent reports',
   pbm_fs_check: 'Checking that members share the storage directory',
   pbm_uninstall: 'Stopping and removing pbm-agent',
+  pbm_records_check: 'Checking that PBM is idle',
+  pbm_records_clean: "Removing keys from PBM's records",
   drop_pbm_user: 'Dropping the om_pbm user',
   pbm_config_apply: 'Applying the configuration',
   refresh_backup_state: 'Refreshing the backup state',

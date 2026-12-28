@@ -19,16 +19,23 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Button,
+  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   LinearProgress,
   Stack,
   Typography,
 } from '@mui/material';
 import { OmError } from './OmError';
+import {
+  KeptStorageKeyText,
+  RemovedStorageKeyText,
+  StorageKeyResultText,
+} from './ReleaseStorageKey';
 import {
   isOperationBusy,
   useAbandonOperation,
@@ -36,20 +43,15 @@ import {
   useConfirmOperation,
   useOmOperation,
   useRefreshAfterOperation,
+  useReleasePlan,
+  useReleaseReport,
   useResumeOperation,
   useTriggerRelease,
 } from '../operationHooks';
 
 /**
- * The dialog that stops PMM managing a cluster and watches the release to a result.
- *
- * It follows the operation lifecycle rather than a one-shot call: opening it triggers the
- * release once (to `checking`), it polls to `awaiting_confirmation`, states what the release
- * removes, and a plain confirm releases it - there is no typed phrase, since the cluster keeps
- * running and nothing on the database is changed. Unlike an uninstall it watches the run here
- * rather than handing over: the one step (dropping PMM's automation user) is short. Dismissing
- * before it runs cancels the operation so it does not hold the cluster; dismissing a running one
- * leaves it alone.
+ * Releases a cluster and watches the operation: it asks first about a storage key PMM placed on the hosts, and otherwise
+ * starts the check on opening; dismissing it cancels a release that does not run yet.
  */
 export const ReleaseDialog = ({
   clusterId,
@@ -62,19 +64,31 @@ export const ReleaseDialog = ({
 }) => {
   const trigger = useTriggerRelease();
   const [operationId, setOperationId] = useState<string | null>(null);
-  const triggered = useRef(false);
+  const [removeKey, setRemoveKey] = useState(true);
+  const started = useRef(false);
+  const plan = useReleasePlan(clusterId);
+
+  const start = (keepStorageKey: boolean) => {
+    started.current = true;
+    trigger.mutate(
+      { cluster_id: clusterId, keep_storage_key: keepStorageKey },
+      { onSuccess: (response) => setOperationId(response.operation_id) }
+    );
+  };
 
   useEffect(() => {
-    if (triggered.current) {
+    if (started.current || !plan.data) {
       return;
     }
-    triggered.current = true;
-    trigger.mutate(clusterId, {
-      onSuccess: (response) => setOperationId(response.operation_id),
-    });
-    // The trigger fires exactly once per open; the mutation object is stable.
+    if (plan.data.operation_id) {
+      started.current = true;
+      setOperationId(plan.data.operation_id);
+    } else if (!plan.data.storage_key) {
+      start(false);
+    }
+    // It starts at most once per open; the mutation object is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clusterId]);
+  }, [plan.data]);
 
   const { data: opData } = useOmOperation(operationId);
   const operation = opData?.operation;
@@ -96,6 +110,36 @@ export const ReleaseDialog = ({
     status === 'cancelled' ||
     status === 'rolled_back' ||
     status === 'abandoned';
+
+  const {
+    data: report,
+    error: reportError,
+    refetch: refetchReport,
+  } = useReleaseReport(
+    operationId,
+    awaiting || status === 'succeeded' || failed,
+    operation?.version
+  );
+  const storageKey = plan.data?.storage_key ?? report?.storage_key;
+  const choosing = !operationId && Boolean(storageKey) && !trigger.isPending;
+
+  // Going back withdraws the waiting release, whose choice is fixed.
+  const onBack = () => {
+    if (!operation) {
+      return;
+    }
+    cancel.mutate(
+      { operationId: operation.id, version: operation.version },
+      {
+        onSuccess: () => {
+          setRemoveKey(!report?.keep_storage_key);
+          started.current = false;
+          setOperationId(null);
+          void plan.refetch();
+        },
+      }
+    );
+  };
 
   const dismiss = () => {
     // Cancel an operation still holding the cluster before it runs, so a dismissed trigger does
@@ -165,8 +209,16 @@ export const ReleaseDialog = ({
             {status === 'succeeded'
               ? `${clusterName ?? 'The cluster'} is no longer managed. It keeps running and returns to monitored.`
               : failed
-                ? 'The release did not finish. Its automation user may still be present. Resume to retry it, or abandon it.'
+                ? operation?.error_detail
+                  ? `The release did not finish. ${operation.error_detail}`
+                  : 'The release did not finish. Its automation user may still be present. Resume to retry it, or abandon it.'
                 : `The release is ${status?.replace('_', ' ')}.`}
+            {(status === 'succeeded' || failed) && report && (
+              <StorageKeyResultText
+                report={report}
+                finished={status === 'succeeded'}
+              />
+            )}
           </Alert>
         )}
 
@@ -185,11 +237,48 @@ export const ReleaseDialog = ({
           </Stack>
         )}
 
-        {!running && !terminal && !awaiting && (
-          <Stack alignItems="center" sx={{ py: 3 }}>
-            <CircularProgress aria-label="Preparing the release" />
+        {plan.isError && !operationId && (
+          <OmError
+            placement="item"
+            title="Could not read what this release has to do"
+            messages={plan.error.message}
+            action={
+              <Button size="small" onClick={() => void plan.refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        )}
+
+        {choosing && storageKey && (
+          <Stack spacing={1.5}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={removeKey}
+                  onChange={(event) => setRemoveKey(event.target.checked)}
+                />
+              }
+              label="Remove the storage key PMM placed on the hosts"
+            />
+            {removeKey ? (
+              <RemovedStorageKeyText />
+            ) : (
+              <KeptStorageKeyText storageKey={storageKey} />
+            )}
           </Stack>
         )}
+
+        {!running &&
+          !terminal &&
+          !awaiting &&
+          !choosing &&
+          !plan.isError &&
+          !trigger.isError && (
+            <Stack alignItems="center" sx={{ py: 3 }}>
+              <CircularProgress aria-label="Preparing the release" />
+            </Stack>
+          )}
 
         {awaiting && (
           <Stack spacing={1.5}>
@@ -200,9 +289,39 @@ export const ReleaseDialog = ({
               The cluster keeps running and its data is unchanged; it returns to
               monitored.
             </Typography>
-            <Alert severity="info">
-              No member is restarted and nothing on the database is changed.
-            </Alert>
+            {report?.storage_key && !report.keep_storage_key ? (
+              <Alert severity="warning">
+                <RemovedStorageKeyText hosts={report.storage_key.hosts} />
+              </Alert>
+            ) : (
+              <Alert severity="info">
+                The database is not restarted and its data is not changed.
+              </Alert>
+            )}
+            {report?.storage_key && report.keep_storage_key && (
+              <Alert severity="warning">
+                <KeptStorageKeyText storageKey={report.storage_key} />
+              </Alert>
+            )}
+            {reportError && (
+              <OmError
+                placement="item"
+                title="Could not read what this release does"
+                messages={reportError.message}
+                action={
+                  <Button size="small" onClick={() => void refetchReport()}>
+                    Try again
+                  </Button>
+                }
+              />
+            )}
+            {cancel.isError && (
+              <OmError
+                placement="item"
+                title="Could not go back"
+                messages={cancel.error.message}
+              />
+            )}
             {confirm.isError && (
               <OmError
                 placement="item"
@@ -217,11 +336,21 @@ export const ReleaseDialog = ({
         <Button onClick={dismiss} disabled={busy}>
           {terminal ? 'Close' : 'Cancel'}
         </Button>
+        {choosing && (
+          <Button variant="contained" onClick={() => start(!removeKey)}>
+            Continue
+          </Button>
+        )}
+        {awaiting && report?.storage_key && (
+          <Button disabled={busy} onClick={onBack}>
+            Back
+          </Button>
+        )}
         {awaiting && (
           <Button
             variant="contained"
             color="warning"
-            disabled={busy}
+            disabled={busy || !report}
             onClick={onConfirm}
           >
             Stop managing

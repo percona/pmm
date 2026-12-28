@@ -45,6 +45,8 @@ const { useOmInventoryHosts } = vi.hoisted(() => ({
   useOmInventoryHosts: vi.fn(),
 }));
 
+const { useOmSettings } = vi.hoisted(() => ({ useOmSettings: vi.fn() }));
+
 const { useClusterPbmSummaries, useRefreshPbmAfterOperation } = vi.hoisted(
   () => ({
     useClusterPbmSummaries: vi.fn(),
@@ -77,6 +79,13 @@ vi.mock('../src/inventoryHooks', async () => ({
     '../src/inventoryHooks'
   )),
   useOmInventoryHosts,
+}));
+
+vi.mock('../src/settingsHooks', async () => ({
+  ...(await vi.importActual<typeof import('../src/settingsHooks')>(
+    '../src/settingsHooks'
+  )),
+  useOmSettings,
 }));
 
 const triggerMutate = vi.fn();
@@ -162,6 +171,7 @@ beforeEach(() => {
   useResumeOperation.mockReturnValue(mutation(resumeMutate));
   useAbandonOperation.mockReturnValue(mutation(abandonMutate));
   useOmInventoryHosts.mockReturnValue({ data: [] });
+  useOmSettings.mockReturnValue({ data: [] });
   useClusterPbmSummaries.mockReturnValue({ data: [summary] });
   useRefreshPbmAfterOperation.mockReset();
 });
@@ -279,7 +289,7 @@ describe('UninstallPbmDialog', () => {
     expect(
       screen.getByText('Removing Percona Backup for MongoDB…')
     ).toBeInTheDocument();
-    expect(screen.getByText('1 of 4 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 6 steps done.')).toBeInTheDocument();
     expect(
       screen.getByLabelText('Stopping and removing pbm-agent: Succeeded')
     ).toBeInTheDocument();
@@ -294,6 +304,48 @@ describe('UninstallPbmDialog', () => {
     ).toHaveLength(2);
   });
 
+  it("says that it removes keys from PBM's records, the person's own included", () => {
+    open();
+    expect(
+      screen.getByText(
+        "PMM also removes storage keys and encryption keys from PBM's records in this cluster's database, including keys that you set yourself. If you encrypt backups with your own key, save it first: those backups cannot be read without it."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('says that it deletes a key typed for the cluster, and waits to know', () => {
+    const deletes = /PMM also deletes/;
+    const { rerender } = open();
+    expect(useOmSettings).toHaveBeenCalledWith({ cluster_id: 'cluster-1' });
+    const key = { key: 'backup.storage.credentials', is_set: true };
+    useOmSettings.mockReturnValue({
+      data: [{ ...key, source: 'OM_SETTING_SOURCE_PROJECT' }],
+    });
+    rerender(dialog());
+    expect(screen.queryByText(deletes)).toBeNull();
+    useOmSettings.mockReturnValue({
+      data: [{ ...key, source: 'OM_SETTING_SOURCE_CLUSTER' }],
+    });
+    rerender(dialog());
+    expect(
+      screen.getByText(
+        'PMM also deletes the storage key typed for this cluster. Type it again before you back up this cluster with PMM.'
+      )
+    ).toBeInTheDocument();
+    useOmSettings.mockReturnValue({ isError: true });
+    rerender(dialog());
+    expect(
+      screen.getByText(
+        'If a storage key was typed for this cluster, PMM also deletes it.'
+      )
+    ).toBeInTheDocument();
+    useOmSettings.mockReturnValue({ isLoading: true });
+    rerender(dialog());
+    expect(
+      screen.getByRole('button', { name: 'Uninstall PBM' })
+    ).toBeDisabled();
+  });
+
   it('shows no grid while the uninstall awaits confirmation with no step', () => {
     open();
     expect(screen.queryByText(/steps done/)).not.toBeInTheDocument();
@@ -302,14 +354,16 @@ describe('UninstallPbmDialog', () => {
   it('keeps the grid once the uninstall succeeded', () => {
     useOmOperation.mockReturnValue({
       data: operation({ status: 'succeeded' }, [
+        step('pbm_records_check', 'succeeded'),
         step('pbm_uninstall', 'succeeded', 'm-node00'),
         step('pbm_uninstall', 'succeeded', 'm-node01'),
+        step('pbm_records_clean', 'succeeded'),
         step('drop_pbm_user', 'succeeded'),
         step('refresh_backup_state', 'succeeded'),
       ]),
     });
     open();
-    expect(screen.getByText('4 of 4 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('6 of 6 steps done.')).toBeInTheDocument();
   });
 
   it.each(['succeeded', 'failed', 'cancelled'] as const)(

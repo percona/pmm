@@ -90,7 +90,7 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
   'plugins/om/src/components/ImportDialog.tsx':
     'in-dialog OmError rendering the trigger, confirm, resume and abandon mutation errors',
   'plugins/om/src/components/ReleaseDialog.tsx':
-    'in-dialog OmError rendering the trigger, confirm, resume and abandon mutation errors',
+    'in-dialog OmError rendering the trigger, confirm, cancel, resume and abandon mutation errors',
   'plugins/om/src/components/FixElevationDialog.tsx':
     'in-dialog OmError rendering the trigger, resume and abandon mutation errors',
   'plugins/om/src/components/ConfigForm.tsx':

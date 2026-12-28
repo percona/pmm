@@ -37,6 +37,8 @@ import (
 const (
 	storageKeyPut    = "put"
 	storageKeyRemove = "remove"
+	// It removes all but the key in use.
+	storageKeyTidy = "tidy"
 )
 
 // What a pbm_storage_key step did.
@@ -44,6 +46,7 @@ const (
 	storageKeyStored    = "stored"
 	storageKeyUnchanged = "unchanged"
 	storageKeyRemoved   = "removed"
+	storageKeyTidied    = "tidied"
 )
 
 // What became of the key a pbm_storage_key step replaced, when it did not succeed.
@@ -61,12 +64,15 @@ var previousKeyStates = []string{previousKeyRestored, previousKeyRestoredRefused
 const (
 	pbmReasonKeyRefused     = "storage_key_refused"
 	pbmReasonKeyOverridden  = "storage_key_overridden"
+	pbmReasonKeyUnproven    = "storage_key_unproven"
+	pbmReasonKeyUndecided   = "storage_key_undecided"
 	pbmReasonKeyLeftover    = "storage_key_leftover"
 	pbmReasonPutBackFailed  = "put_back_failed"
 	pbmReasonWriteFailed    = "write_failed"
 	pbmReasonSystemdTooOld  = "systemd_too_old"
 	pbmReasonRestoreWaiting = "restore_waiting"
 	pbmReasonAgentNotNew    = "agent_not_restarted"
+	pbmReasonNoCredentials  = "no_credentials"
 	pbmReasonStepRunning    = "step_running"
 	pbmReasonSuperseded     = "superseded"
 	pbmReasonKeyRefMissing  = "key_ref_missing"
@@ -117,6 +123,8 @@ type storageKeyResult struct {
 	Result   string `json:"result"`
 	KeyRef   string `json:"key_ref"`
 	Previous string `json:"previous"`
+	// NoKeyFiles says that the step looked for every file of a key as its last act and found none.
+	NoKeyFiles bool `json:"no_key_files"`
 }
 
 // pbmPutsKey reports whether an operation puts a typed storage key on its members.
@@ -278,9 +286,15 @@ func (s *Service) readPbmConfigure(ctx context.Context, clusterID string) pbmCon
 			reads.resync = pbmNeedsResync(facts)
 		}
 	}
+	reads.primaryMember = s.primaryMember(ctx, clusterID)
+	return reads
+}
+
+// primaryMember returns the member the replica set had as its primary, or empty when that is not known.
+func (s *Service) primaryMember(ctx context.Context, clusterID string) string {
 	members, err := pbmCandidateMembers(s.db.Querier, clusterID)
 	if err != nil || s.vmClient == nil {
-		return reads
+		return ""
 	}
 	serviceIDs := make([]string, 0, len(members))
 	for _, member := range members {
@@ -288,15 +302,15 @@ func (s *Service) readPbmConfigure(ctx context.Context, clusterID string) pbmCon
 	}
 	states, err := s.ServiceMetricsFacts(ctx, serviceIDs)
 	if err != nil {
-		l.WithError(err).Warn("failed to read the members' states; the configure takes them in order")
-		return reads
+		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read the members' states; the members are taken in order")
+		return ""
 	}
 	for _, member := range members {
 		if state, _ := states[*member.ServiceID][fieldState].(string); state == memberStatePrimary {
-			reads.primaryMember = member.ID
+			return member.ID
 		}
 	}
-	return reads
+	return ""
 }
 
 // confirmedStorageKey reads the key a plan puts on the members by the id that was confirmed, or returns why it cannot; it never
@@ -337,7 +351,19 @@ func (e *pbmStepExecutor) confirmedStorageKey(ctx context.Context, params pbmPar
 	return keys, reason, err
 }
 
-// runStorageKeyStep puts the confirmed key on one member's host, or removes PMM's key from it, and has pbm-agent restarted there.
+// runMemberStorageKeyStep runs the storage key step of the plan's member with the id.
+func (e *pbmStepExecutor) runMemberStorageKeyStep(
+	ctx context.Context, step *models.OmOperationStep, params pbmParams, memberID string, ref pbmStepRef,
+) (StepResultKind, []byte, error) {
+	member, ok := pbmMemberByID(params, memberID)
+	if !ok || params.Keys == nil {
+		return "", nil, fmt.Errorf("%s %s: no sealed storage key plan for member %s", e.op.Kind, e.op.ID, memberID)
+	}
+	return e.runStorageKeyStep(ctx, step, params, member, ref)
+}
+
+// runStorageKeyStep puts the confirmed key on one member's host, removes PMM's key from it or tidies up beside the key in
+// use, and has pbm-agent restarted there.
 func (e *pbmStepExecutor) runStorageKeyStep(
 	ctx context.Context, step *models.OmOperationStep, params pbmParams, member pbmMember, ref pbmStepRef,
 ) (StepResultKind, []byte, error) {
@@ -387,7 +413,12 @@ func (e *pbmStepExecutor) runStorageKeyStep(
 		},
 		Secret: secret,
 	}
-	return e.submit(ctx, req, fmt.Sprintf("%s/%d", step.IdempotencyKey, ref.Dispatch), step.Epoch, member, ref, 1, secrets...)
+	kind, encoded, err := e.submit(ctx, req, fmt.Sprintf("%s/%d", step.IdempotencyKey, ref.Dispatch), step.Epoch, member, ref, 1, secrets...)
+	if isUnknownStep(err) {
+		ref.Reason = pbmReasonExtensionsTooOld
+		return pbmStepResult(StepResultFailed, ref)
+	}
+	return kind, encoded, err
 }
 
 // inLiveStep runs a transaction that holds the step, unless another attempt or another leader has taken over, when what is known
@@ -426,9 +457,10 @@ func (e *pbmStepExecutor) finishStorageKeyStep(
 		result = finished.StorageKey
 	}
 	done := kind == StepResultOk && storageKeyDone(params.Keys, result)
+	ref.KeyGone = kind == StepResultFailed && storageKeyGone(params.Keys, result, reason)
 	if done || kind == StepResultFailed {
 		err = e.inLiveStep(ctx, step, func(tx *reform.TX) error {
-			return settleStorageKeyItems(tx, e.op, params, member, result, reason, done)
+			return settleStorageKeyItems(tx, e.op, params, member, result, reason, done || ref.KeyGone)
 		})
 		if err != nil {
 			return "", nil, fmt.Errorf("%s %s: %w", e.op.Kind, e.op.ID, err)
@@ -446,6 +478,9 @@ func (e *pbmStepExecutor) finishStorageKeyStep(
 
 // storageKeyDone reports whether a result says that the plan's action is done on the member.
 func storageKeyDone(plan *pbmKeyPlan, result *storageKeyResult) bool {
+	if result != nil && plan.Action == storageKeyTidy {
+		return result.Result == storageKeyTidied && (result.Previous == previousKeyNone || result.Previous == previousKeyRestored)
+	}
 	if result == nil || result.Previous != previousKeyNone {
 		return false
 	}
@@ -453,6 +488,12 @@ func storageKeyDone(plan *pbmKeyPlan, result *storageKeyResult) bool {
 		return result.Result == storageKeyRemoved && result.KeyRef == ""
 	}
 	return (result.Result == storageKeyStored || result.Result == storageKeyUnchanged) && result.KeyRef == plan.KeyRef
+}
+
+// storageKeyGone reports whether a failed removal deleted the key's files and only pbm-agent did not start after it.
+func storageKeyGone(plan *pbmKeyPlan, result *storageKeyResult, reason string) bool {
+	return plan.Action == storageKeyRemove && !plan.Check && reason == pbmReasonAgentNotNew &&
+		result != nil && result.NoKeyFiles && result.KeyRef == "" && result.Previous == previousKeyNone
 }
 
 // settledRestoreCommands returns the ids of the cluster's restore commands that no backup agent takes any more: those PBM has
@@ -488,6 +529,14 @@ func storageKeyFailure(ref pbmStepRef, kind string, params pbmParams, host strin
 		}
 	case pbmReasonStorageUnreachable:
 		text = "pbm-agent on " + host + " could not reach the storage"
+	case pbmReasonPbmBusy:
+		text = "PBM is running another operation on the cluster, so the storage key on " + host + " stays as it is; resume once it has ended"
+	case pbmReasonNoCredentials:
+		text = "systemd on " + host + " could not load the storage key as a unit credential"
+	case pbmReasonAgentNotNew:
+		if ref.KeyGone {
+			text = "the storage key was removed from " + host + ", but pbm-agent does not run there"
+		}
 	}
 	switch ref.PreviousKey {
 	case previousKeyRestored:

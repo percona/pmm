@@ -71,6 +71,8 @@ const (
 	OmService_ListClusterPbmSummaries_FullMethodName       = "/om.v1.OmService/ListClusterPbmSummaries"
 	OmService_TriggerImport_FullMethodName                 = "/om.v1.OmService/TriggerImport"
 	OmService_TriggerRelease_FullMethodName                = "/om.v1.OmService/TriggerRelease"
+	OmService_GetReleasePlan_FullMethodName                = "/om.v1.OmService/GetReleasePlan"
+	OmService_GetReleaseReport_FullMethodName              = "/om.v1.OmService/GetReleaseReport"
 	OmService_TriggerElevationFix_FullMethodName           = "/om.v1.OmService/TriggerElevationFix"
 	OmService_InstallPbm_FullMethodName                    = "/om.v1.OmService/InstallPbm"
 	OmService_UninstallPbm_FullMethodName                  = "/om.v1.OmService/UninstallPbm"
@@ -237,6 +239,10 @@ type OmServiceClient interface {
 	TriggerImport(ctx context.Context, in *TriggerImportRequest, opts ...grpc.CallOption) (*TriggerImportResponse, error)
 	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
 	TriggerRelease(ctx context.Context, in *TriggerReleaseRequest, opts ...grpc.CallOption) (*TriggerReleaseResponse, error)
+	// GetReleasePlan returns what a person decides before a cluster is released.
+	GetReleasePlan(ctx context.Context, in *GetReleasePlanRequest, opts ...grpc.CallOption) (*GetReleasePlanResponse, error)
+	// GetReleaseReport returns what a release does with the backup storage key.
+	GetReleaseReport(ctx context.Context, in *GetReleaseReportRequest, opts ...grpc.CallOption) (*GetReleaseReportResponse, error)
 	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
 	TriggerElevationFix(ctx context.Context, in *TriggerElevationFixRequest, opts ...grpc.CallOption) (*TriggerElevationFixResponse, error)
 	// InstallPbm installs Percona Backup for MongoDB on a managed replica set's data-bearing members.
@@ -793,6 +799,26 @@ func (c *omServiceClient) TriggerRelease(ctx context.Context, in *TriggerRelease
 	return out, nil
 }
 
+func (c *omServiceClient) GetReleasePlan(ctx context.Context, in *GetReleasePlanRequest, opts ...grpc.CallOption) (*GetReleasePlanResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetReleasePlanResponse)
+	err := c.cc.Invoke(ctx, OmService_GetReleasePlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetReleaseReport(ctx context.Context, in *GetReleaseReportRequest, opts ...grpc.CallOption) (*GetReleaseReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetReleaseReportResponse)
+	err := c.cc.Invoke(ctx, OmService_GetReleaseReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) TriggerElevationFix(ctx context.Context, in *TriggerElevationFixRequest, opts ...grpc.CallOption) (*TriggerElevationFixResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TriggerElevationFixResponse)
@@ -1119,6 +1145,10 @@ type OmServiceServer interface {
 	TriggerImport(context.Context, *TriggerImportRequest) (*TriggerImportResponse, error)
 	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
 	TriggerRelease(context.Context, *TriggerReleaseRequest) (*TriggerReleaseResponse, error)
+	// GetReleasePlan returns what a person decides before a cluster is released.
+	GetReleasePlan(context.Context, *GetReleasePlanRequest) (*GetReleasePlanResponse, error)
+	// GetReleaseReport returns what a release does with the backup storage key.
+	GetReleaseReport(context.Context, *GetReleaseReportRequest) (*GetReleaseReportResponse, error)
 	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
 	TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error)
 	// InstallPbm installs Percona Backup for MongoDB on a managed replica set's data-bearing members.
@@ -1367,6 +1397,14 @@ func (UnimplementedOmServiceServer) TriggerImport(context.Context, *TriggerImpor
 
 func (UnimplementedOmServiceServer) TriggerRelease(context.Context, *TriggerReleaseRequest) (*TriggerReleaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TriggerRelease not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetReleasePlan(context.Context, *GetReleasePlanRequest) (*GetReleasePlanResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReleasePlan not implemented")
+}
+
+func (UnimplementedOmServiceServer) GetReleaseReport(context.Context, *GetReleaseReportRequest) (*GetReleaseReportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReleaseReport not implemented")
 }
 
 func (UnimplementedOmServiceServer) TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error) {
@@ -2379,6 +2417,42 @@ func _OmService_TriggerRelease_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_GetReleasePlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReleasePlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetReleasePlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetReleasePlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetReleasePlan(ctx, req.(*GetReleasePlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetReleaseReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReleaseReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetReleaseReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetReleaseReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetReleaseReport(ctx, req.(*GetReleaseReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_TriggerElevationFix_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TriggerElevationFixRequest)
 	if err := dec(in); err != nil {
@@ -2913,6 +2987,14 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TriggerRelease",
 			Handler:    _OmService_TriggerRelease_Handler,
+		},
+		{
+			MethodName: "GetReleasePlan",
+			Handler:    _OmService_GetReleasePlan_Handler,
+		},
+		{
+			MethodName: "GetReleaseReport",
+			Handler:    _OmService_GetReleaseReport_Handler,
 		},
 		{
 			MethodName: "TriggerElevationFix",

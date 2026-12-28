@@ -268,8 +268,8 @@ func pbmUninstallOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 	return restartDeadline(tx, op.ID, pbmDeadline)
 }
 
-// pbmUninstallOnSucceeded settles the items of the members the plan stepped on and of the replica set, deletes
-// the user's secret and clears the cluster's backup owner.
+// pbmUninstallOnSucceeded settles the items of the members the plan stepped on and of the replica set, deletes the user's secret
+// and the storage key typed for the cluster, and clears the cluster's backup owner.
 func pbmUninstallOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	params := pbmParamsOf(op)
 	for _, member := range params.Members {
@@ -289,7 +289,11 @@ func pbmUninstallOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
-	return setBackupOwner(tx, params.ClusterID, "", op.ID)
+	err = setBackupOwner(tx, params.ClusterID, "", op.ID)
+	if err != nil {
+		return err
+	}
+	return deleteClusterStorageKey(tx, params.ClusterID)
 }
 
 // setBackupOwner appends an accepted-state version with backup.owner set, or cleared when owner is empty, keeping the

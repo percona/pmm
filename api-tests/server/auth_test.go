@@ -432,6 +432,19 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 403},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		// the plan and the report of a release name the hosts that hold a storage key
+		{name: "release plan", url: "/v1/om/releasePlans/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "release report", url: "/v1/om/releaseReports/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		// Operations settings are a viewer read, and their admin-only values an admin read
 		{name: "operations settings", url: "/v1/om/settings", method: "GET", userCase: []userCase{
 			{userType: "default", login: none, statusCode: 400},

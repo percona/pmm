@@ -64,6 +64,9 @@ const (
 	pbmFsCheckStep     = "pbm_fs_check"
 	pbmConfigApplyStep = "pbm_config_apply"
 	pbmStorageKeyStep  = "pbm_storage_key"
+
+	pbmRecordsCheckStep = "pbm_records_check"
+	pbmRecordsCleanStep = "pbm_records_clean"
 )
 
 // pbmReasonAgentPresent is the error code an install blocks with when a member runs a backup agent PMM did not install.
@@ -212,12 +215,12 @@ func pbmInstallSteps(op *models.OmOperation) []StepPlan {
 	return append(plans, pbmRunStep(params, pbmVerifyStep), pbmRunStep(params, pbmRefreshStep))
 }
 
-// pbmUninstallSteps removes the agent from each member PMM installed it on, drops the user, then refreshes the
-// backup state.
+// pbmUninstallSteps finds out that PBM is idle, removes the agent from each member PMM installed it on, clears the keys from PBM's
+// records, drops the user, then refreshes the backup state.
 func pbmUninstallSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
-	plans := pbmMemberSteps(params, pbmUninstallStep)
-	return append(plans, pbmRunStep(params, pbmDropUserStep), pbmRunStep(params, pbmRefreshStep))
+	plans := append([]StepPlan{pbmRunStep(params, pbmRecordsCheckStep)}, pbmMemberSteps(params, pbmUninstallStep)...)
+	return append(plans, pbmRunStep(params, pbmRecordsCleanStep), pbmRunStep(params, pbmDropUserStep), pbmRunStep(params, pbmRefreshStep))
 }
 
 // pbmConfigureSteps verifies the agents, checks that every member shares a filesystem storage's directory, changes the storage key

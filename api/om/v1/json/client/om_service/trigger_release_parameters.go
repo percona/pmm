@@ -58,7 +58,7 @@ TriggerReleaseParams contains all the parameters to send to the API endpoint
 */
 type TriggerReleaseParams struct {
 	// Body.
-	Body any
+	Body TriggerReleaseBody
 
 	/* ClusterID.
 
@@ -120,13 +120,13 @@ func (o *TriggerReleaseParams) SetHTTPClient(client *http.Client) {
 }
 
 // WithBody adds the body to the trigger release params
-func (o *TriggerReleaseParams) WithBody(body any) *TriggerReleaseParams {
+func (o *TriggerReleaseParams) WithBody(body TriggerReleaseBody) *TriggerReleaseParams {
 	o.SetBody(body)
 	return o
 }
 
 // SetBody adds the body to the trigger release params
-func (o *TriggerReleaseParams) SetBody(body any) {
+func (o *TriggerReleaseParams) SetBody(body TriggerReleaseBody) {
 	o.Body = body
 }
 
@@ -147,10 +147,8 @@ func (o *TriggerReleaseParams) WriteToRequest(r runtime.ClientRequest, reg strfm
 		return err
 	}
 	var res []error
-	if o.Body != nil {
-		if err := r.SetBodyParam(o.Body); err != nil {
-			return err
-		}
+	if err := r.SetBodyParam(o.Body); err != nil {
+		return err
 	}
 
 	// path param cluster_id

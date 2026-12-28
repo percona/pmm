@@ -102,6 +102,8 @@ var rules = map[string]role{
 	"/om.v1.OmService/TriggerImport":                 admin,
 	"/om.v1.OmService/RevealImportCommand":           admin,
 	"/om.v1.OmService/TriggerRelease":                admin,
+	"/om.v1.OmService/GetReleasePlan":                admin,
+	"/om.v1.OmService/GetReleaseReport":              admin,
 	"/om.v1.OmService/TriggerElevationFix":           admin,
 	"/om.v1.OmService/InstallPbm":                    admin,
 	"/om.v1.OmService/UninstallPbm":                  admin,
@@ -169,6 +171,8 @@ var rules = map[string]role{
 	"/v1/om/adminSettings":        admin,
 	"/v1/om/backupConfigurePlans": admin,
 	"/v1/om/backupRisks":          admin,
+	"/v1/om/releasePlans":         admin,
+	"/v1/om/releaseReports":       admin,
 	"/v1/om/restoreChecks":        admin,
 	"/v1/om/restores":             admin,
 

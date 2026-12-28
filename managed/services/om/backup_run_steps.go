@@ -102,6 +102,7 @@ var backupNotStartedReasons = []string{
 // backupFinalReasons are the reasons a read fails with that reading again does not change, or not before the deadline.
 var backupFinalReasons = []string{
 	pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable, restoreReasonInventoryTimedOut, writeBlockReasonUnavailable,
+	pbmReasonKeysLeft,
 }
 
 // backupReasonTexts is pmm-managed's text for each reason, by the backup step that ends with it.
@@ -132,6 +133,15 @@ var backupReasonTexts = map[string]map[string]string{
 		restoreReasonInventoryUnreadable: "PMM could not reach the primary, log in to it or read all of it; check that the primary " +
 			"answers, then try again",
 		restoreReasonInventoryTimedOut: "reading what the primary has took too long, as on one under load; try again later",
+	},
+	pbmRecordsCheckStep: {
+		pbmReasonPbmBusy:          "PBM is running an operation on the cluster, so nothing was removed; resume once it has ended",
+		pbmReasonExtensionsTooOld: extensionsTooOldText + ". Nothing was removed",
+	},
+	pbmRecordsCleanStep: {
+		pbmReasonPbmBusy: "a backup agent still works on the cluster, so the keys in PBM's records were not removed; stop every " +
+			"pbm-agent that PMM did not install, then resume",
+		pbmReasonKeysLeft: "PBM's records in the cluster's database still hold storage or encryption keys; resume to remove them",
 	},
 	allowWritesStep: {
 		writeBlockReasonFailed: "MongoDB did not lift the write block; try again, or run " + writeBlockByHand + " on the primary as a " +
@@ -358,7 +368,11 @@ func (e *pbmStepExecutor) readBackup(
 	if err != nil {
 		return "", nil, err
 	}
-	kind, reason, result, err := e.observeSubmission(ctx, ref.SubmissionID, secret)
+	secrets := []string{secret}
+	if req.Secret != nil {
+		secrets = append(secrets, *req.Secret)
+	}
+	kind, reason, result, err := e.observeSubmission(ctx, ref.SubmissionID, secrets...)
 	if err != nil || kind == StepResultTimedOut {
 		return kind, nil, err
 	}
@@ -449,6 +463,8 @@ func backupResultFits(result *pbmHostStepResult, stepKind string) bool {
 		return result.AgentProcess != nil && result.AgentProcess.ReadAt > 0
 	case stepKind == pbmHostStepUserLogin:
 		return result.Username != "" && result.LoggedIn != nil && result.Primary != nil
+	case stepKind == pbmHostStepCleanRecords:
+		return result.Records != nil && result.Records.complete()
 	case stepKind == pbmHostStepUsersUpsert:
 		return result.Username != ""
 	}

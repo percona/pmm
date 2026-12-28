@@ -49,6 +49,9 @@ import type {
   OmTriggerElevationFixResponse,
   OmTriggerImportRequest,
   OmTriggerImportResponse,
+  OmReleasePlan,
+  OmReleaseReport,
+  OmTriggerReleaseRequest,
   OmTriggerReleaseResponse,
   OmTriggerUninstallResponse,
   OmUninstallPbmResponse,
@@ -374,15 +377,47 @@ export function useTriggerImport() {
  */
 export function useTriggerRelease() {
   const queryClient = useQueryClient();
-  return useMutation<OmTriggerReleaseResponse, Error, string>({
-    mutationFn: (clusterId) =>
+  return useMutation<OmTriggerReleaseResponse, Error, OmTriggerReleaseRequest>({
+    mutationFn: ({ cluster_id, keep_storage_key }) =>
       request<OmTriggerReleaseResponse>(
-        `/clusters/${encodeURIComponent(clusterId)}:release`,
-        { method: 'POST' }
+        `/clusters/${encodeURIComponent(cluster_id)}:release`,
+        { method: 'POST', body: JSON.stringify({ keep_storage_key }) }
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
     },
+  });
+}
+
+/** What a person decides before a cluster's release starts; read anew each time, as a scan or a configure can change it. */
+export function useReleasePlan(clusterId: string) {
+  return useQuery<OmReleasePlan>({
+    queryKey: [...OPERATIONS_KEY, 'release-plan', clusterId],
+    queryFn: () =>
+      request<OmReleasePlan>(`/releasePlans/${encodeURIComponent(clusterId)}`),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** What a release does, or did, with the storage key on the hosts, for one version of the operation. */
+export function useReleaseReport(
+  operationId: string | null,
+  enabled: boolean,
+  operationVersion?: number
+) {
+  return useQuery<OmReleaseReport>({
+    queryKey: [
+      ...OPERATIONS_KEY,
+      operationId,
+      'release-report',
+      operationVersion,
+    ],
+    enabled: enabled && Boolean(operationId),
+    queryFn: () =>
+      request<OmReleaseReport>(
+        `/releaseReports/${encodeURIComponent(operationId ?? '')}`
+      ),
   });
 }
 

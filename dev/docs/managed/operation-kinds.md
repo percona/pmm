@@ -197,6 +197,16 @@ readiness. `Pending` takes precedence over `Changed`, and `Params` is read only 
 `Changed` false - or `params_revision` bumps every tick, the operation never converges, and
 every bump invalidates a confirm the operator raised.
 
+### A plan that follows PMM's records
+
+A `release` seals its plan at the trigger and works out again which members hold a typed storage
+key, as a `pbm.configure` can end while the release waits. Two optional hooks do that:
+
+- **`Replan`** runs on each checking tick, after `SealPlan` and before readiness is judged. It
+  returns the current plan, which bumps `params_revision`, or nil when it stays as it is.
+- **`PlanStale`** runs under the locks as the operation starts. When it returns true the operation
+  goes back to `checking` with its confirmation void, and is reviewed again with the new plan.
+
 ## Hooks
 
 Five in-transaction hooks (`OperationHook`, `operation_kind.go`), `BeforeResolve` and `ReopenOnResume` let a
@@ -321,8 +331,8 @@ describes the code behind it.
   operation that stalled. With `check`, pbm-agent proves its access to the storage as it starts.
   Before any step is sent PMM reads the key by the id that was confirmed, under its scope's lock,
   and never takes the scope's current key instead (`key_ref_missing`). A key that a
-  configuration PMM sent to PBM ever held is refused, also after PBM was uninstalled, as it
-  stays in the cluster's database.
+  configuration PMM sent to PBM ever held is refused, also after PBM was uninstalled, as
+  it was in the cluster's database.
 - **Where a typed key is** (`pbm_storage_key_items.go`): `om_owned_items` of the purpose
   `pbm_storage_key` name, per member, the id of the key found in place, the keys of the steps sent
   since (`pending`), the key pbm-agent was last proven to run with (`proven_ref`), and in the item
@@ -332,7 +342,7 @@ describes the code behind it.
     flight under the epoch it was read with (`inLiveStep`).
   - A step that failed with a new key in place moves the keys it followed into `previous`. The item
     closes once a key is stored or removed, or the replaced one is back.
-  - Only a step on the host closes an item, for that host in every cluster. A release, the
+  - Only a step on the host closes an item, for that host in every cluster. The end of a release, the
     uninstall of the cluster and an abandoned operation leave them open, and a member that moved to
     another node keeps the items of the former one. While one is open the cluster cannot be
     uninstalled before PBM is.
@@ -491,6 +501,48 @@ describes the code behind it.
   | `failed`, `pbm_fs_check` | `agent_not_running`, `agent_context_unsupported`, `storage_dir_missing`, `storage_dir_not_writable`, `storage_marker_exists`, `storage_not_shared`, `storage_not_readable`, `storage_owner_mismatch`, `storage_check_timed_out`, `storage_check_failed`, `storage_check_mixed`, `storage_members_unchecked`, `storage_directory_not_sealed`, `no_tmpfs`, `privilege`, `target_unavailable`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `state_not_refreshed` |
   | `failed`, otherwise | `operation_timed_out`; `failed` or `blocked` when PMM has no text for the failed step's reason |
+
+### `pbm.uninstall`: the backup agent leaves
+
+The steps are `pbm_records_check`, `pbm_uninstall` per member, `pbm_records_clean`,
+`drop_pbm_user` and `refresh_backup_state`.
+
+- The two records steps send `clean_pbm_records` with PMM's automation user, the primary first
+  and then any member with an executor, also one PMM did not install PBM on. The check only reads,
+  and stops an uninstall while PBM is at work (`pbm_busy`), before anything is removed. The clean
+  step removes every storage and encryption key from PBM's records in the cluster's database, a
+  person's own included, which the confirmation says. A key that is left fails it (`secrets_left`).
+  Its answer counts only with each of the three collections in it. PMM Extensions that does not know
+  the step ends it at once (`extensions_too_old`).
+- The storage key typed for the cluster itself is deleted with the agent's user. Its storage
+  settings stay, and so does a key of the project or of all clusters.
+
+### `release`: the cluster is handed back
+
+- `GetReleasePlan` names the hosts that hold a typed storage key: every live `om_owned_items` row of
+  the cluster, the rows any cluster left on a host its members run on, whatever a member's role, and
+  what the last scan found. A key that another managed cluster uses on the host is not this one's. A
+  scan older than the last removal on its host does not count, and a removal on a host without a row
+  records one. A plan needs each member's last scan, also when the cluster never had a key, so it
+  fails when a scan cannot be read.
+- The scope it names is the widest of the keys' and unspecified when PMM does not know that of one of
+  them: a row keeps the scope and the project of its key, which outlive the key in PMM, and a key
+  that only a scan saw has neither.
+- `keep_storage_key` false, the default, sends `pbm_storage_key` with `remove` to each of them, one
+  at a time, the primary last. pbm-agent restarts there, MongoDB does not. A member PMM cannot
+  reach stops the release in its check, and so does a host no member runs on any more
+  (`storage_key_host_gone`); a release that keeps the key is the way out.
+- `storage_key_check` then fails the release while a record of a key is left. It runs before
+  `drop_automation_user`, as a cluster whose user is gone can only be handed back.
+- A removal that ends `agent_not_restarted` with `no_key_files` deleted the files, so the host no longer
+  counts, but the release still fails, as pbm-agent does not run there. Without it the key may still be
+  there, whatever else the step says, and the record stays open.
+- `keep_storage_key` true sends `tidy`, which removes only what a replaced key left. It never stops
+  the release: a call of PMM Extensions that keeps failing for 2 minutes ends the step too.
+- `GetReleaseReport`, for admins, names the hosts the key was removed from, those the release could not
+  remove it from and those PMM could not clean up. The operation's own error, which viewers read, names
+  no host.
+- The choice is fixed when the release is triggered: a second trigger with the other one is refused.
 
 ### `backup.run`: a logical backup
 

@@ -17,6 +17,7 @@ package om
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -53,6 +54,9 @@ type placedStorageKey struct {
 	KeyRef    string                 `json:"key_ref"`
 	Scope     models.OmSettingSource `json:"scope,omitempty"`
 	StorageID string                 `json:"storage_id,omitempty"`
+	// ProjectID and ProjectName are the project a key of that scope was typed for.
+	ProjectID   string `json:"project_id,omitempty"`
+	ProjectName string `json:"project_name,omitempty"`
 }
 
 // storageKeyItemSpec is the spec of a storage key item.
@@ -125,10 +129,9 @@ func memberStorageKeyItems(tx *reform.TX, clusterID, memberID string) (map[strin
 func decodeStorageKeyItems(rows []reform.Struct) (map[string]map[string]storageKeyItem, error) {
 	members := map[string]map[string]storageKeyItem{}
 	for _, r := range rows {
-		item := storageKeyItem{row: r.(*models.OmOwnedItem)} //nolint:forcetypeassert
-		err := json.Unmarshal(item.row.Spec, &item.spec)
+		item, err := decodeStorageKeyItem(r)
 		if err != nil {
-			return nil, fmt.Errorf("failed to decode the storage key item %s: %w", item.row.ID, err)
+			return nil, err
 		}
 		memberID := *item.row.MemberID
 		if members[memberID] == nil {
@@ -137,6 +140,32 @@ func decodeStorageKeyItems(rows []reform.Struct) (map[string]map[string]storageK
 		members[memberID][item.row.NaturalKey] = item
 	}
 	return members, nil
+}
+
+// decodeStorageKeyItem returns the storage key item of the row.
+func decodeStorageKeyItem(row reform.Struct) (storageKeyItem, error) {
+	item := storageKeyItem{row: row.(*models.OmOwnedItem)} //nolint:forcetypeassert
+	err := json.Unmarshal(item.row.Spec, &item.spec)
+	if err != nil {
+		return item, fmt.Errorf("failed to decode the storage key item %s: %w", item.row.ID, err)
+	}
+	return item, nil
+}
+
+// storageKeyOwner returns the scope and the project a typed storage key belongs to, or nil when PMM does not have the key any more.
+func storageKeyOwner(q *reform.Querier, keyRef string) (*placedStorageKey, error) {
+	key := placedStorageKey{KeyRef: keyRef}
+	err := q.QueryRow("SELECT CASE WHEN s.cluster_id IS NOT NULL THEN $2 WHEN s.project_id IS NOT NULL THEN $3 ELSE $4 END, "+
+		"COALESCE(p.id::text, ''), COALESCE(p.name, '') FROM om_secrets s LEFT JOIN om_projects p ON p.id = s.project_id WHERE s.id = $1",
+		keyRef, models.OmSettingSourceCluster, models.OmSettingSourceProject, models.OmSettingSourceGlobal).
+		Scan(&key.Scope, &key.ProjectID, &key.ProjectName)
+	if errors.Is(err, reform.ErrNoRows) {
+		return nil, nil //nolint:nilnil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the scope of storage key %s: %w", keyRef, err)
+	}
+	return &key, nil
 }
 
 // setAsideStorageKeyItems gives a member's items of another host a name of their own, so that they stay open for that host.
@@ -199,13 +228,28 @@ func planStorageKeyItems(tx *reform.TX, op *models.OmOperation, params pbmParams
 	plan := params.Keys
 	credential, previous := items[storageKeyItemCredential].spec, items[storageKeyItemPrevious]
 	proven, found := findStorageKey(append(credential.keys(), previous.spec.keys()...), credential.ProvenRef)
+	if plan.Action == storageKeyTidy {
+		if proven.StorageID != plan.StorageID {
+			return "", nil
+		}
+		return proven.KeyRef, nil
+	}
+	key := placedStorageKey{KeyRef: plan.KeyRef, Scope: plan.Scope, StorageID: plan.StorageID}
+	if plan.Action == storageKeyPut {
+		owner, err := storageKeyOwner(tx.Querier, plan.KeyRef)
+		if err != nil {
+			return "", err
+		}
+		if owner != nil {
+			key.ProjectID, key.ProjectName = owner.ProjectID, owner.ProjectName
+		}
+	}
 	for _, naturalKey := range storageKeyItemsInUse {
 		item, ok := items[naturalKey]
 		if plan.Action == storageKeyRemove && !ok {
 			continue
 		}
 		if plan.Action == storageKeyPut {
-			key := placedStorageKey{KeyRef: plan.KeyRef, Scope: plan.Scope, StorageID: plan.StorageID}
 			// A key of the same id for another storage takes the place of what was known of it.
 			item.spec.Pending = append(slices.DeleteFunc(item.spec.Pending, func(k placedStorageKey) bool { return k.KeyRef == key.KeyRef }), key)
 		}
@@ -233,13 +277,21 @@ func settleStorageKeyItems(
 		return nil
 	}
 	if done && params.Keys.Action == storageKeyRemove {
-		return closeStorageKeyItems(tx, op, params.ClusterID, member.NodeID, "")
+		return recordStorageKeyRemoval(tx, op, params.ClusterID, member)
 	}
 	items, err := memberStorageKeyItems(tx, params.ClusterID, member.MemberID)
 	if err != nil {
 		return err
 	}
 	previous, kept := items[storageKeyItemPrevious]
+	if done && params.Keys.Action == storageKeyTidy && kept {
+		// It says nothing of whether the key in place works.
+		previous.row.RemovedByOperation = &op.ID
+		err = storeStorageKeyItem(tx, op, params.ClusterID, member, storageKeyItemPrevious, previous, models.OmOwnedRemoved)
+	}
+	if err != nil || (done && params.Keys.Action == storageKeyTidy && result.Previous == previousKeyNone) {
+		return err
+	}
 	credential := items[storageKeyItemCredential].spec
 	// The last one sent says which storage a key is for.
 	inPlace, known := findStorageKey(append(slices.Clone(credential.Pending), append(credential.keys(), previous.spec.keys()...)...), result.KeyRef)
@@ -264,7 +316,7 @@ func settleStorageKeyItems(
 	for _, naturalKey := range storageKeyItemsInUse {
 		item := items[naturalKey]
 		item.spec.Key, item.spec.Pending = &inPlace, nil
-		if done || (reason == pbmReasonKeyLeftover && params.Keys.Action == storageKeyPut) {
+		if (done && params.Keys.Action != storageKeyTidy) || (reason == pbmReasonKeyLeftover && params.Keys.Action == storageKeyPut) {
 			item.spec.ProvenRef = result.KeyRef
 		}
 		err = storeStorageKeyItem(tx, op, params.ClusterID, member, naturalKey, item, models.OmOwnedPresent)
@@ -272,7 +324,7 @@ func settleStorageKeyItems(
 			return err
 		}
 	}
-	if !done {
+	if !done || params.Keys.Action == storageKeyTidy {
 		return nil
 	}
 	return closeStorageKeyItems(tx, op, params.ClusterID, member.NodeID, member.MemberID)
@@ -282,6 +334,30 @@ func settleStorageKeyItems(
 func storageKeyResultCounts(result *storageKeyResult, reason string) bool {
 	return result != nil && reason != "" && reason != pbmReasonInvalidResult && reason != pbmReasonNoOutcome &&
 		slices.Contains([]string{previousKeyNone, previousKeyRestored, previousKeyRestoredRefused}, result.Previous)
+}
+
+// recordStorageKeyRemoval marks the storage key items of a member's host removed, and records the removal when there were none, as
+// a scan from before it can still show the key.
+func recordStorageKeyRemoval(tx *reform.TX, op *models.OmOperation, clusterID string, member pbmMember) error {
+	var recorded bool
+	err := tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_owned_items WHERE purpose = $1 AND state <> $2 AND spec->>'node_id' = $3)",
+		storageKeyItemPurpose, models.OmOwnedRemoved, member.NodeID).Scan(&recorded)
+	if err != nil {
+		return fmt.Errorf("failed to read the storage key items of node %s: %w", member.NodeID, err)
+	}
+	if recorded {
+		return closeStorageKeyItems(tx, op, clusterID, member.NodeID, "")
+	}
+	err = tx.Insert(&models.OmOwnedItem{
+		ID: uuid.NewString(), ClusterID: clusterID, MemberID: &member.MemberID, Kind: "file", NaturalKey: storageKeyItemCredential,
+		Action: models.OmOwnedCreated, Purpose: storageKeyItemPurpose, State: models.OmOwnedRemoved,
+		Spec:      encodeJSON(storageKeyItemSpec{Host: member.Host, NodeID: member.NodeID}),
+		OnRelease: models.OmOnReleaseAsk, CreatedByOperation: op.ID, RemovedByOperation: &op.ID,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to record that the storage key was removed from member %s: %w", member.MemberID, err)
+	}
+	return nil
 }
 
 // closeStorageKeyItems marks the storage key items of a host removed, whichever cluster recorded them, as a host has one backup
@@ -301,8 +377,8 @@ func closeStorageKeyItems(tx *reform.TX, op *models.OmOperation, clusterID, node
 
 // storageKeyMayBeOn reports whether a typed storage key may be on one of the given members' hosts.
 func storageKeyMayBeOn(q *reform.Querier, clusterID string, members []pbmMember) (bool, error) {
-	withItems, err := pbmItemMembers(q, clusterID, storageKeyItemPurpose)
-	return slices.ContainsFunc(members, func(m pbmMember) bool { return m.HostStep && withItems[m.MemberID] }), err
+	records, err := readStorageKeyRecords(q, clusterID)
+	return slices.ContainsFunc(members, func(m pbmMember) bool { return m.HostStep && len(records.items[m.MemberID]) > 0 }), err
 }
 
 // storageKeyUse is which typed keys the members of a storage key plan have, by PMM's records.

@@ -88,11 +88,13 @@ func TestPbmKinds(t *testing.T) {
 		require.NoError(t, ensureDistinctStepKeys(install.Kind, steps))
 	})
 
-	t.Run("uninstall removes from each host-step member, drops the user, then refreshes", func(t *testing.T) {
+	t.Run("uninstall checks first, removes from each host-step member, cleans the records, drops the user, then refreshes", func(t *testing.T) {
 		steps := uninstall.Steps(pbmTestOp(t, pbmUninstallKind, pbmTestParams()))
 		assert.Equal(t, []StepPlan{
+			{Phase: "run", Step: "pbm_records_check", TargetKind: models.OmStepTargetReplicaSet, TargetID: "rs-1"},
 			{Phase: "member", Step: "pbm_uninstall", TargetKind: models.OmStepTargetMember, TargetID: "m-1"},
 			{Phase: "member", Step: "pbm_uninstall", TargetKind: models.OmStepTargetMember, TargetID: "m-2"},
+			{Phase: "run", Step: "pbm_records_clean", TargetKind: models.OmStepTargetReplicaSet, TargetID: "rs-1"},
 			{Phase: "run", Step: "drop_pbm_user", TargetKind: models.OmStepTargetReplicaSet, TargetID: "rs-1"},
 			{Phase: "run", Step: "refresh_backup_state", TargetKind: models.OmStepTargetReplicaSet, TargetID: "rs-1"},
 		}, steps)

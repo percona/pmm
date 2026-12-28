@@ -590,12 +590,11 @@ func TestUninstallPbm(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
-		svc, stub := pbmTriggerService(t, db, pbmHostBody)
+		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 
 		_, err := svc.UninstallPbm(callerContext(t), &omv1.UninstallPbmRequest{ClusterId: fixture.clusterID})
 		assertStatus(t, err, codes.FailedPrecondition,
 			"PMM did not install Percona Backup for MongoDB on cluster "+fixture.clusterID+", so it does not uninstall it")
-		assert.Empty(t, stub.calls, "no host is read for a member without the agent")
 	})
 
 	t.Run("steps only on the members PMM installed the agent on", func(t *testing.T) {
@@ -623,9 +622,9 @@ func TestUninstallPbm(t *testing.T) {
 		require.Len(t, params.Members, 2, "every data-bearing member stays a primary candidate for the drop")
 		for _, member := range params.Members {
 			assert.Equal(t, member.MemberID == fixture.memberIDs[1], member.HostStep)
+			assert.Equal(t, "exec-1", member.ExecutorHost, "every member may clean PBM's records")
 		}
-		require.Len(t, stub.calls, 1)
-		assert.True(t, strings.HasSuffix(stub.calls[0].path, "/hosts/"+fixture.nodeIDs[1]))
+		assert.Len(t, stub.calls, 2)
 
 		again, err := svc.UninstallPbm(callerContext(t), &omv1.UninstallPbmRequest{ClusterId: fixture.clusterID})
 		require.NoError(t, err)

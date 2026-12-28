@@ -181,6 +181,28 @@ func TestGetRestoreCheck(t *testing.T) {
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
 
+func TestGetReleasePlan(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetReleasePlanParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetReleasePlan(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetReleaseReport(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetReleaseReportParams{
+		OperationID: "00000000-0000-0000-0000-000000000000",
+		Context:     pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetReleaseReport(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
 func TestGetBackupRisks(t *testing.T) {
 	t.Parallel()
 

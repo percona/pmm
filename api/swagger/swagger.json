@@ -38631,7 +38631,7 @@
     },
     "/v1/om/clusters/{cluster_id}:release": {
       "post": {
-        "description": "Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress.",
+        "description": "Hands a managed cluster back to monitored once confirmed, and removes the storage key PMM placed on its members unless keep_storage_key is set.",
         "tags": [
           "OmService"
         ],
@@ -38651,7 +38651,14 @@
             "required": true,
             "schema": {
               "description": "TriggerReleaseRequest asks to release one managed cluster back to monitored.",
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "keep_storage_key": {
+                  "description": "Leave the backup storage key that PMM placed on the members there; PMM removes it otherwise.",
+                  "type": "boolean",
+                  "x-order": 0
+                }
+              }
             }
           }
         ],
@@ -38864,7 +38871,7 @@
     },
     "/v1/om/clusters/{cluster_id}:uninstallPbm": {
       "post": {
-        "description": "Records a checking operation that, once confirmed, removes the backup agent PMM installed and its user, or returns the open one.",
+        "description": "Records a checking operation that, once confirmed, removes the backup agent, its user and all keys in PBM's records, or returns the open one.",
         "tags": [
           "OmService"
         ],
@@ -45140,6 +45147,255 @@
             "schema": {
               "description": "DeleteProjectResponse acknowledges the deletion.",
               "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/releasePlans/{cluster_id}": {
+      "get": {
+        "description": "Returns, to admins only, which members of a managed cluster hold a backup storage key that PMM placed there, and the cluster's open release, if any.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get what a release has to decide",
+        "operationId": "GetReleasePlan",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The managed cluster.",
+            "name": "cluster_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetReleasePlanResponse is what a person decides before a release starts.",
+              "type": "object",
+              "properties": {
+                "storage_key": {
+                  "description": "ReleaseStorageKey is the backup storage key that PMM placed on a cluster's members, never its value or its id.",
+                  "type": "object",
+                  "properties": {
+                    "hosts": {
+                      "description": "The hosts that hold the key or may hold it.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 0
+                    },
+                    "scope": {
+                      "description": "OmSettingSource says where an effective setting value came from.",
+                      "type": "string",
+                      "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                      "enum": [
+                        "OM_SETTING_SOURCE_UNSPECIFIED",
+                        "OM_SETTING_SOURCE_CLUSTER",
+                        "OM_SETTING_SOURCE_GLOBAL",
+                        "OM_SETTING_SOURCE_DEFAULT",
+                        "OM_SETTING_SOURCE_PROJECT"
+                      ],
+                      "x-order": 1
+                    },
+                    "project_names": {
+                      "description": "The projects the key was typed for.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 2
+                    },
+                    "on_every_member": {
+                      "description": "Whether every data-bearing member is known to use the key.",
+                      "type": "boolean",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                },
+                "operation_id": {
+                  "description": "The cluster's open release, whose choice stands; unset when there is none.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/releaseReports/{operation_id}": {
+      "get": {
+        "description": "Returns, to admins only, whether a release removes or keeps the storage key on the members, and which members PMM could not clean up.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get a release's report",
+        "operationId": "GetReleaseReport",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The release operation.",
+            "name": "operation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetReleaseReportResponse is what a release does, or did, with the backup storage key.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The release operation.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "cluster_id": {
+                  "description": "The cluster it releases.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "keep_storage_key": {
+                  "description": "Whether the key stays on the members.",
+                  "type": "boolean",
+                  "x-order": 2
+                },
+                "storage_key": {
+                  "description": "ReleaseStorageKey is the backup storage key that PMM placed on a cluster's members, never its value or its id.",
+                  "type": "object",
+                  "properties": {
+                    "hosts": {
+                      "description": "The hosts that hold the key or may hold it.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 0
+                    },
+                    "scope": {
+                      "description": "OmSettingSource says where an effective setting value came from.",
+                      "type": "string",
+                      "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                      "enum": [
+                        "OM_SETTING_SOURCE_UNSPECIFIED",
+                        "OM_SETTING_SOURCE_CLUSTER",
+                        "OM_SETTING_SOURCE_GLOBAL",
+                        "OM_SETTING_SOURCE_DEFAULT",
+                        "OM_SETTING_SOURCE_PROJECT"
+                      ],
+                      "x-order": 1
+                    },
+                    "project_names": {
+                      "description": "The projects the key was typed for.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 2
+                    },
+                    "on_every_member": {
+                      "description": "Whether every data-bearing member is known to use the key.",
+                      "type": "boolean",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 3
+                },
+                "uncleaned_hosts": {
+                  "description": "The hosts that keep the key and that PMM could not clean up.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 4
+                },
+                "removed_hosts": {
+                  "description": "The hosts the release removed the key from.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 5
+                },
+                "failed_hosts": {
+                  "description": "The hosts from which the release could not remove the key.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 6
+                }
+              }
             }
           },
           "default": {

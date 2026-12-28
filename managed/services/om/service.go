@@ -234,7 +234,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the import operation kind")
 		return s
 	}
-	err = s.operationRegistry.Register(ReleaseKind())
+	err = s.operationRegistry.Register(ReleaseKind(s))
 	if err != nil {
 		s.l.WithError(err).Error("failed to register the release operation kind")
 		return s
