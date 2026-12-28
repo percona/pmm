@@ -350013,6 +350013,16 @@
         "link": "https://github.com/Percona-Lab/jenkins-pipelines/pull/4802",
         "by": "Investigator routine",
         "at": "2026-12-28T03:52:02Z"
+      },
+      {
+        "suites": [
+          "Nightly"
+        ],
+        "verdict": "test bug",
+        "summary": "AMI: PMM-T2029 waits for no loading bars anywhere, but Grafana keeps a panel in loading when it scrolls out of view while the Channel variable refreshes; the race was forced on a VM (old wait stuck 2 of 2, fixed wait passed 2 of 2).",
+        "link": "https://github.com/percona/pmm/pull/6691",
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:52:33Z"
       }
     ],
     "claims": [
@@ -350035,13 +350045,6 @@
         "at": "2026-12-28T03:18:04Z",
         "suites": [
           "Integrations"
-        ]
-      },
-      {
-        "by": "Investigator routine",
-        "at": "2026-12-28T03:18:04Z",
-        "suites": [
-          "Nightly"
         ]
       }
     ]
