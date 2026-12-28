@@ -145,8 +145,9 @@ step_evidence() {
   pmm /logs.zip -m 300 -o "$PERF_DIR/evidence/pmm-server-logs.zip" || echo "could not read PMM Server's logs" >&2
   curl -fsSL --retry 3 -o "$PERF_DIR/pmm-dump" https://github.com/percona/pmm-dump/releases/download/v0.8.4-ga/pmm-dump
   chmod +x "$PERF_DIR/pmm-dump"
+  # PMM's own processes, such as pmm-managed, report without a node_name.
   PMM_URL="https://$PMM_IP" PMM_USER=admin PMM_PASS=$PMM_SERVER_PASSWORD "$PERF_DIR/pmm-dump" export \
-    --allow-insecure-certs --no-encryption --no-dump-qan --ts-selector='{node_name="pmm-server"}' \
+    --allow-insecure-certs --no-encryption --no-dump-qan --ts-selector='{node_name="pmm-server" or node_name=""}' \
     --dump-path="$PERF_DIR/evidence/pmm-server-metrics.tar.gz"
 }
 
