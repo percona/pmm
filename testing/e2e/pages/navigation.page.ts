@@ -248,6 +248,8 @@ export default class LeftNavigation extends BasePage {
           const expandKey = part === 'ha' ? 'highAvailability' : 'orgManagement';
           const expandLocator = this.getLocator(node[expandKey] as NestedLocator);
 
+          if (expandLocator) await this.waitForSubmenuExpanded(expandLocator);
+
           await expandLocator?.click({ timeout: Timeouts.TEN_SECONDS });
 
           const expandedItem = this.getLocator(item as NestedLocator);
@@ -271,6 +273,7 @@ export default class LeftNavigation extends BasePage {
       await expect(async () => {
         if (!(await locator.isVisible())) await expandButton?.click({ timeout: Timeouts.TEN_SECONDS });
 
+        await this.waitForSubmenuExpanded(locator);
         await locator.click({ timeout: Timeouts.TEN_SECONDS });
       }).toPass({ timeout: Timeouts.THIRTY_SECONDS });
 
@@ -361,6 +364,15 @@ export default class LeftNavigation extends BasePage {
         timeout: Timeouts.TWO_MINUTES,
       });
     });
+
+  /** Playwright scrolls a still expanding submenu to reach an item, and its growth shifts the item between mousedown and mouseup. */
+  waitForSubmenuExpanded = async (item: Locator): Promise<void> => {
+    const expandingSubmenus = item.locator(
+      'xpath=ancestor::*[contains(@class, "MuiCollapse-root") and not(contains(@class, "MuiCollapse-entered"))]',
+    );
+
+    await expect(expandingSubmenus).toHaveCount(0, { timeout: Timeouts.TEN_SECONDS });
+  };
 
   dashboardsToVerifyTimeRange(): string[] {
     const dashboards: string[] = [];
