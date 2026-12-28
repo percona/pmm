@@ -58,8 +58,9 @@ func TestBackupPolicies(t *testing.T) {
 
 	_, err = omClient.Default.OMService.CreateBackupPolicy(&omservice.CreateBackupPolicyParams{
 		Body: omservice.CreateBackupPolicyBody{
-			Name:  "nightly",
-			Rules: []*omservice.CreateBackupPolicyParamsBodyRulesItems0{{Name: "daily", Cron: "0 2 * * *", TimeZone: "UTC", KeepLast: &keepLast}},
+			Name:   "nightly",
+			Rules:  []*omservice.CreateBackupPolicyParamsBodyRulesItems0{{Name: "daily", Cron: "0 2 * * *", TimeZone: "UTC", KeepLast: &keepLast}},
+			Scopes: []*omservice.CreateBackupPolicyParamsBodyScopesItems0{{Use: true}},
 		},
 		Context: pmmapitests.Context,
 	})
@@ -70,6 +71,7 @@ func TestBackupPolicies(t *testing.T) {
 		Body: omservice.UpdateBackupPolicyBody{
 			Version: "1",
 			Rules:   []*omservice.UpdateBackupPolicyParamsBodyRulesItems0{{Name: "daily", Cron: "0 2 * * *", TimeZone: "UTC", KeepLast: &keepLast}},
+			Scopes:  []*omservice.UpdateBackupPolicyParamsBodyScopesItems0{{ClusterID: new(policyID), Previous: "none"}},
 		},
 		Context: pmmapitests.Context,
 	})

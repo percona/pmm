@@ -591,7 +591,7 @@ func (a *Client) ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams
 /*
 CreateBackupPolicy creates a backup policy
 
-Creates a named set of backup rules, which applies to no cluster until the backup.policy setting names it.
+Creates a named set of backup rules and makes the given scopes use it.
 */
 func (a *Client) CreateBackupPolicy(params *CreateBackupPolicyParams, opts ...ClientOption) (*CreateBackupPolicyOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -1867,7 +1867,7 @@ func (a *Client) InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*In
 /*
 ListBackupPolicies lists backup policies
 
-Returns every backup policy with its rules, when each is due next, and the managed clusters it applies to.
+Returns every backup policy with its rules and clusters, and what each project and managed cluster sets itself.
 */
 func (a *Client) ListBackupPolicies(params *ListBackupPoliciesParams, opts ...ClientOption) (*ListBackupPoliciesOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -3011,7 +3011,7 @@ func (a *Client) UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) 
 /*
 UpdateBackupPolicy changes a backup policy
 
-Changes a backup policy for every cluster it applies to, refusing one that deletes other backups than confirmed.
+Changes a backup policy and the scopes that use it, refusing to delete other backups than confirmed.
 */
 func (a *Client) UpdateBackupPolicy(params *UpdateBackupPolicyParams, opts ...ClientOption) (*UpdateBackupPolicyOK, error) {
 	// NOTE: parameters are not validated before sending

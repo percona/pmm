@@ -467,6 +467,12 @@ type GetBackupScheduleOKBody struct {
 
 	// How many of them go once confirmed; the others go after the next good one.
 	UnconfirmedNow int32 `json:"unconfirmed_now,omitempty"`
+
+	// How many of unconfirmed_now stay for up to an hour, as they were just checked for a restore.
+	UnconfirmedChecked int32 `json:"unconfirmed_checked,omitempty"`
+
+	// Whether PMM still compares the backups with new rules, so that the unconfirmed ones can change.
+	Comparing bool `json:"comparing,omitempty"`
 }
 
 // Validate validates this get backup schedule OK body

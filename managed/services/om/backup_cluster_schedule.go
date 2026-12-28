@@ -235,6 +235,7 @@ func (s *Service) GetBackupSchedule(ctx context.Context, req *omv1.GetBackupSche
 	}
 	resp.UnconfirmedBackups, resp.UnconfirmedDigest = int32(len(waiting.unconfirmed)), backupsDigest(backupIDs(waiting.unconfirmed)) //nolint:gosec
 	resp.UnconfirmedNow = int32(waiting.goneOnceConfirmed)                                                                           //nolint:gosec
+	resp.UnconfirmedChecked, resp.Comparing = int32(waiting.checked), waiting.comparing                                              //nolint:gosec
 	resp.UnconfirmedOldestAt, resp.UnconfirmedNewestAt = backupsSpan(waiting.unconfirmed)
 	resp.UnjudgedBackups = int32(len(waiting.unjudged)) //nolint:gosec
 	now := models.Now()

@@ -16,6 +16,7 @@
 package models
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -183,4 +184,61 @@ func ListOmClusterSettings(q *reform.Querier, reg *OmSettingsRegistry, key, clus
 		out = append(out, setting)
 	}
 	return out, rows.Err()
+}
+
+// OmScopeSetting is what one scope itself sets for a setting; a cluster has its project's id too, and the global scope no id.
+type OmScopeSetting struct {
+	ProjectID string
+	ClusterID string
+	Name      string
+	// Value is nil when the scope sets nothing, so that it inherits.
+	Value json.RawMessage
+}
+
+// ListOmScopeSettings returns what the global scope, every live project and every managed cluster set for a key, in this
+// order and by name.
+func ListOmScopeSettings(q *reform.Querier, key string) ([]OmScopeSetting, error) {
+	rows, err := q.Query(
+		"SELECT 0 AS wide, '' AS project_id, '' AS cluster_id, '' AS name, "+
+			"(SELECT value FROM om_settings WHERE key = $1 AND project_id IS NULL AND cluster_id IS NULL) "+
+			"UNION ALL SELECT 1, p.id::text, '', p.name, s.value FROM om_projects p "+
+			"LEFT JOIN om_settings s ON s.key = $1 AND s.project_id = p.id WHERE p.removed_at IS NULL "+
+			"UNION ALL SELECT 2, COALESCE(c.project_id::text, ''), c.id::text, c.name, s.value FROM om_clusters c "+
+			"LEFT JOIN om_settings s ON s.key = $1 AND s.cluster_id = c.id WHERE c.status = $2 AND c.removed_at IS NULL "+
+			"ORDER BY 1, 4, 3, 2",
+		key, OmClusterManaged)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list what sets %s: %w", key, err)
+	}
+	defer rows.Close() //nolint:errcheck
+	var out []OmScopeSetting
+	for rows.Next() {
+		var scope OmScopeSetting
+		var wide int
+		var value []byte
+		err = rows.Scan(&wide, &scope.ProjectID, &scope.ClusterID, &scope.Name, &value)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan what sets %s: %w", key, err)
+		}
+		scope.Value = value
+		out = append(out, scope)
+	}
+	return out, rows.Err()
+}
+
+// FindOmScopeName returns the name of the project or cluster of a scope, also of one that is removed or not managed.
+func FindOmScopeName(q *reform.Querier, target OmSettingTarget) (string, error) {
+	query, id := "SELECT name FROM om_clusters WHERE id = $1", target.ClusterID()
+	if target.ProjectID() != "" {
+		query, id = "SELECT name FROM om_projects WHERE id = $1", target.ProjectID()
+	}
+	var name string
+	err := q.QueryRow(query, id).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to find the name of a scope: %w", err)
+	}
+	return name, nil
 }

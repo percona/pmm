@@ -57,6 +57,15 @@ func TestOmSettingsHelpersFailOnDatabaseErrors(t *testing.T) {
 	err = LockOmSettingScope(q, ProjectSettingTarget("p1"))
 	require.EqualError(t, err, "failed to lock the settings scope: sql: database is closed")
 
+	err = LockOmSettingWrites(q, ClusterSettingTarget("c1"))
+	require.EqualError(t, err, "failed to lock cluster c1: sql: database is closed")
+
+	_, err = ListOmScopeSettings(q, "backup.policy")
+	require.EqualError(t, err, "failed to list what sets backup.policy: sql: database is closed")
+
+	_, err = FindOmScopeName(q, ProjectSettingTarget("p1"))
+	require.EqualError(t, err, "failed to find the name of a scope: sql: database is closed")
+
 	reg := NewOmSettingsRegistry()
 	require.NoError(t, reg.Register(OmSettingDef{Key: "api_token", Scopes: []OmSettingScope{OmSettingProject}, Secret: true}))
 	err = writeSettingSecrets(q, reg, ProjectSettingTarget("p1"), "admin", map[string]OmSecretValue{"api_token": rawSecret(`"t"`)})

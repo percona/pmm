@@ -9561,6 +9561,10 @@ func (m *GetBackupScheduleResponse) validate(all bool) error {
 
 	// no validation rules for UnconfirmedNow
 
+	// no validation rules for UnconfirmedChecked
+
+	// no validation rules for Comparing
+
 	if m.HeldSince != nil {
 		if all {
 			switch v := interface{}(m.GetHeldSince()).(type) {
@@ -22565,6 +22569,239 @@ var _BackupPolicyRuleInput_Type_InLookup = map[string]struct{}{
 	"logical": {},
 }
 
+// Validate checks the field values on BackupPolicyScope with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *BackupPolicyScope) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupPolicyScope with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BackupPolicyScopeMultiError, or nil if none found.
+func (m *BackupPolicyScope) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupPolicyScope) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for ProjectId
+
+	// no validation rules for ClusterId
+
+	// no validation rules for Name
+
+	// no validation rules for Policy
+
+	if len(errors) > 0 {
+		return BackupPolicyScopeMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupPolicyScopeMultiError is an error wrapping multiple validation errors
+// returned by BackupPolicyScope.ValidateAll() if the designated constraints
+// aren't met.
+type BackupPolicyScopeMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupPolicyScopeMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupPolicyScopeMultiError) AllErrors() []error { return m }
+
+// BackupPolicyScopeValidationError is the validation error returned by
+// BackupPolicyScope.Validate if the designated constraints aren't met.
+type BackupPolicyScopeValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupPolicyScopeValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupPolicyScopeValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupPolicyScopeValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupPolicyScopeValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupPolicyScopeValidationError) ErrorName() string {
+	return "BackupPolicyScopeValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BackupPolicyScopeValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupPolicyScope.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupPolicyScopeValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupPolicyScopeValidationError{}
+
+// Validate checks the field values on BackupPolicyScopeChange with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BackupPolicyScopeChange) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BackupPolicyScopeChange with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BackupPolicyScopeChangeMultiError, or nil if none found.
+func (m *BackupPolicyScopeChange) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BackupPolicyScopeChange) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Use
+
+	if utf8.RuneCountInString(m.GetPrevious()) > 100 {
+		err := BackupPolicyScopeChangeValidationError{
+			field:  "Previous",
+			reason: "value length must be at most 100 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.ProjectId != nil {
+		// no validation rules for ProjectId
+	}
+
+	if m.ClusterId != nil {
+		// no validation rules for ClusterId
+	}
+
+	if len(errors) > 0 {
+		return BackupPolicyScopeChangeMultiError(errors)
+	}
+
+	return nil
+}
+
+// BackupPolicyScopeChangeMultiError is an error wrapping multiple validation
+// errors returned by BackupPolicyScopeChange.ValidateAll() if the designated
+// constraints aren't met.
+type BackupPolicyScopeChangeMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BackupPolicyScopeChangeMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BackupPolicyScopeChangeMultiError) AllErrors() []error { return m }
+
+// BackupPolicyScopeChangeValidationError is the validation error returned by
+// BackupPolicyScopeChange.Validate if the designated constraints aren't met.
+type BackupPolicyScopeChangeValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BackupPolicyScopeChangeValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BackupPolicyScopeChangeValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BackupPolicyScopeChangeValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BackupPolicyScopeChangeValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BackupPolicyScopeChangeValidationError) ErrorName() string {
+	return "BackupPolicyScopeChangeValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BackupPolicyScopeChangeValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBackupPolicyScopeChange.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BackupPolicyScopeChangeValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BackupPolicyScopeChangeValidationError{}
+
 // Validate checks the field values on ListBackupPoliciesRequest with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -22715,6 +22952,40 @@ func (m *ListBackupPoliciesResponse) validate(all bool) error {
 			if err := v.Validate(); err != nil {
 				return ListBackupPoliciesResponseValidationError{
 					field:  fmt.Sprintf("Policies[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetScopes() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListBackupPoliciesResponseValidationError{
+						field:  fmt.Sprintf("Scopes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListBackupPoliciesResponseValidationError{
+						field:  fmt.Sprintf("Scopes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListBackupPoliciesResponseValidationError{
+					field:  fmt.Sprintf("Scopes[%v]", idx),
 					reason: "embedded message failed validation",
 					cause:  err,
 				}
@@ -23136,6 +23407,51 @@ func (m *CreateBackupPolicyRequest) validate(all bool) error {
 
 	}
 
+	if len(m.GetScopes()) > 5000 {
+		err := CreateBackupPolicyRequestValidationError{
+			field:  "Scopes",
+			reason: "value must contain no more than 5000 item(s)",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	for idx, item := range m.GetScopes() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, CreateBackupPolicyRequestValidationError{
+						field:  fmt.Sprintf("Scopes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, CreateBackupPolicyRequestValidationError{
+						field:  fmt.Sprintf("Scopes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return CreateBackupPolicyRequestValidationError{
+					field:  fmt.Sprintf("Scopes[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
 	if m.Enabled != nil {
 		// no validation rules for Enabled
 	}
@@ -23441,6 +23757,51 @@ func (m *UpdateBackupPolicyRequest) validate(all bool) error {
 	}
 
 	// no validation rules for ConfirmedDigest
+
+	if len(m.GetScopes()) > 5000 {
+		err := UpdateBackupPolicyRequestValidationError{
+			field:  "Scopes",
+			reason: "value must contain no more than 5000 item(s)",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	for idx, item := range m.GetScopes() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, UpdateBackupPolicyRequestValidationError{
+						field:  fmt.Sprintf("Scopes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, UpdateBackupPolicyRequestValidationError{
+						field:  fmt.Sprintf("Scopes[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return UpdateBackupPolicyRequestValidationError{
+					field:  fmt.Sprintf("Scopes[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
 
 	if m.Name != nil {
 		if l := utf8.RuneCountInString(m.GetName()); l < 1 || l > 100 {
@@ -23915,6 +24276,8 @@ func (m *BackupPolicyDeletions) validate(all bool) error {
 	}
 
 	// no validation rules for BackupsNow
+
+	// no validation rules for BackupsChecked
 
 	if len(errors) > 0 {
 		return BackupPolicyDeletionsMultiError(errors)

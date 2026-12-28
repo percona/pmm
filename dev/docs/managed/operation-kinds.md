@@ -933,12 +933,19 @@ reads policies, admins change them.
   all 24 hours of the day runs in both passes of a repeated hour, so that it runs every real hour. Two due
   times are never closer than an hour, which leaves one interval of 90 minutes where the clocks move by 30.
   The time zone data is the image's own `tzdata`.
+- **Scopes** (`backup_policy_scopes.go`). A create or an update can also say which scopes begin or stop using
+  the policy, in the same transaction; `ListBackupPolicies` returns what every scope sets. Each change names
+  the scope's setting it is based on (`previous`); a stale one, or one of a scope that is gone, is refused
+  with `Aborted`. A request without `scopes` changes no setting. The schedules are brought up to date once,
+  when all scopes are written, so a cluster that gets the same policy from another scope goes on without a new
+  `active_since`.
 - **Deleting a policy** is refused while a scope names it; settings of removed clusters do not count. An
   assignment share-locks the policy's row until it commits (`Check` of the key), a delete locks it for
   update and then counts, so one of the two always sees the other.
 
 **Lock order** of everything that writes settings: the row of the project or cluster, then the advisory lock
 of the settings scope (cluster, project, global), then the policy's row, then the settings rows. A settings
+write of several scopes takes all rows, then all advisory locks (`LockOmSettingWrites`), before the policy. A
 write takes the cluster's row first because a release holds it while it deletes the cluster's settings.
 
 ### Scheduled backups
@@ -1053,7 +1060,9 @@ After it started what is due, a pass of the clock deletes backups that no rule k
   (`om_backup_schedules.judged_at`), so a restart marks nothing again; a configure and a change of the
   schedule reset that. A marked backup counts for nobody until `ConfirmBackupDeletions` names it, in a
   digest of exactly the ones that go, or until the rule keeps it again. `GetBackupSchedule` has their number
-  and digest, when the oldest and the newest began, and how many go at once (`unconfirmed_now`). What ages out later goes without a question.
+  and digest, when the oldest and the newest began, and how many go at once (`unconfirmed_now`), except for an
+  hour the ones that were just checked for a restore (`unconfirmed_checked`). `comparing` says that a rule has
+  no mark yet, so that the number can still change. What ages out later goes without a question.
   Two cases follow from counting the gap from the last first choice. When backups failed before that choice and go on failing after it,
   only the time after it counts: if that is not longer than the days the rule keeps, the backups that the choice left unmarked can go
   without a question. And when a person confirms a shorter retention while backups fail for long, the next good backup asks again.

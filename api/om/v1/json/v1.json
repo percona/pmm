@@ -276,7 +276,7 @@
     },
     "/v1/om/backupPolicies": {
       "get": {
-        "description": "Returns every backup policy with its rules, when each is due next, and the managed clusters it applies to.",
+        "description": "Returns every backup policy with its rules and clusters, and what each project and managed cluster sets itself.",
         "tags": [
           "OmService"
         ],
@@ -426,6 +426,37 @@
                     }
                   },
                   "x-order": 0
+                },
+                "scopes": {
+                  "description": "What the global scope, each project and each managed cluster set.",
+                  "type": "array",
+                  "items": {
+                    "description": "BackupPolicyScope is what one scope itself sets as backup.policy: the global one, a project or a managed cluster.",
+                    "type": "object",
+                    "properties": {
+                      "project_id": {
+                        "description": "The project, or the cluster's project; empty for the global scope.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "cluster_id": {
+                        "description": "The cluster; empty for a project and the global scope.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "name": {
+                        "description": "The project's or cluster's name.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "policy": {
+                        "description": "The scope's own backup.policy value, empty when it inherits.",
+                        "type": "string",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 1
                 }
               }
             }
@@ -464,7 +495,7 @@
         }
       },
       "post": {
-        "description": "Creates a named set of backup rules, which applies to no cluster until the backup.policy setting names it.",
+        "description": "Creates a named set of backup rules and makes the given scopes use it.",
         "tags": [
           "OmService"
         ],
@@ -558,6 +589,39 @@
                     }
                   },
                   "x-order": 3
+                },
+                "scopes": {
+                  "description": "The scopes that use the policy from now on; empty for none.",
+                  "type": "array",
+                  "items": {
+                    "description": "BackupPolicyScopeChange makes one scope use a policy or inherit again; with neither id it is the global scope.",
+                    "type": "object",
+                    "properties": {
+                      "project_id": {
+                        "description": "A live project.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 0
+                      },
+                      "cluster_id": {
+                        "description": "A managed cluster.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 1
+                      },
+                      "use": {
+                        "description": "True to use the policy, false to remove what the scope sets.",
+                        "type": "boolean",
+                        "x-order": 2
+                      },
+                      "previous": {
+                        "description": "The scope's policy as ListBackupPolicies returned it.",
+                        "type": "string",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 4
                 }
               }
             }
@@ -937,7 +1001,7 @@
         }
       },
       "put": {
-        "description": "Changes a backup policy for every cluster it applies to, refusing one that deletes other backups than confirmed.",
+        "description": "Changes a backup policy and the scopes that use it, refusing to delete other backups than confirmed.",
         "tags": [
           "OmService"
         ],
@@ -1049,6 +1113,39 @@
                   "description": "The digest of the backups the change may delete, as its preview returns it; unset is none.",
                   "type": "string",
                   "x-order": 5
+                },
+                "scopes": {
+                  "description": "The scopes that begin or stop using the policy; the others stay as they are.",
+                  "type": "array",
+                  "items": {
+                    "description": "BackupPolicyScopeChange makes one scope use a policy or inherit again; with neither id it is the global scope.",
+                    "type": "object",
+                    "properties": {
+                      "project_id": {
+                        "description": "A live project.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 0
+                      },
+                      "cluster_id": {
+                        "description": "A managed cluster.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 1
+                      },
+                      "use": {
+                        "description": "True to use the policy, false to remove what the scope sets.",
+                        "type": "boolean",
+                        "x-order": 2
+                      },
+                      "previous": {
+                        "description": "The scope's policy as ListBackupPolicies returned it.",
+                        "type": "string",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 6
                 }
               }
             }
@@ -1408,6 +1505,39 @@
                       "description": "The digest of the backups the change may delete, as its preview returns it; unset is none.",
                       "type": "string",
                       "x-order": 5
+                    },
+                    "scopes": {
+                      "description": "The scopes that begin or stop using the policy; the others stay as they are.",
+                      "type": "array",
+                      "items": {
+                        "description": "BackupPolicyScopeChange makes one scope use a policy or inherit again; with neither id it is the global scope.",
+                        "type": "object",
+                        "properties": {
+                          "project_id": {
+                            "description": "A live project.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 0
+                          },
+                          "cluster_id": {
+                            "description": "A managed cluster.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 1
+                          },
+                          "use": {
+                            "description": "True to use the policy, false to remove what the scope sets.",
+                            "type": "boolean",
+                            "x-order": 2
+                          },
+                          "previous": {
+                            "description": "The scope's policy as ListBackupPolicies returned it.",
+                            "type": "string",
+                            "x-order": 3
+                          }
+                        }
+                      },
+                      "x-order": 6
                     }
                   },
                   "x-order": 0
@@ -1463,6 +1593,12 @@
                         "type": "integer",
                         "format": "int32",
                         "x-order": 5
+                      },
+                      "backups_checked": {
+                        "description": "How many of backups_now stay for up to an hour, as they were just checked for a restore.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 6
                       }
                     }
                   },
@@ -2551,6 +2687,17 @@
                   "type": "integer",
                   "format": "int32",
                   "x-order": 14
+                },
+                "unconfirmed_checked": {
+                  "description": "How many of unconfirmed_now stay for up to an hour, as they were just checked for a restore.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 15
+                },
+                "comparing": {
+                  "description": "Whether PMM still compares the backups with new rules, so that the unconfirmed ones can change.",
+                  "type": "boolean",
+                  "x-order": 16
                 }
               }
             }

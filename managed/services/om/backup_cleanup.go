@@ -525,10 +525,15 @@ func policyDeletions(
 		if len(gone) == 0 {
 			continue
 		}
+		checked, err := justChecked(tx.Querier, cluster.ClusterID, models.Now())
+		if err != nil {
+			return nil, err
+		}
 		all = append(all, backupIDs(gone)...)
 		deletions := &omv1.BackupPolicyDeletions{
 			ClusterId: cluster.ClusterID, ClusterName: cluster.ClusterName,
 			Backups: int32(len(gone)), BackupsNow: int32(len(now)), //nolint:gosec
+			BackupsChecked: int32(countChecked(now, checked)), //nolint:gosec
 		}
 		deletions.OldestAt, deletions.NewestAt = backupsSpan(gone)
 		resp.Clusters = append(resp.Clusters, deletions)
@@ -559,6 +564,10 @@ type backupsWaiting struct {
 	// unconfirmed are the backups that go once a person confirms it, goneOnceConfirmed how many of them before another good one.
 	unconfirmed       []*models.OmBackup
 	goneOnceConfirmed int
+	// checked is how many of goneOnceConfirmed stay for now, as they were just checked for a restore.
+	checked int
+	// comparing says that a rule began to apply and PMM did not mark yet what it does not keep.
+	comparing bool
 	// unjudged are the ids of the ended backups in its storage that PMM cannot judge, which only a person deletes.
 	unjudged []string
 }
@@ -570,7 +579,16 @@ func waitingBackups(q *reform.Querier, clusterID string) (*backupsWaiting, error
 		return nil, err
 	}
 	waiting := &backupsWaiting{}
+	if len(judged) == 0 {
+		return waiting, nil
+	}
+	checked, err := justChecked(q, clusterID, models.Now())
+	if err != nil {
+		return nil, err
+	}
 	for _, rule := range judged {
+		waiting.checked += countChecked(rule.goneOnceConfirmed, checked)
+		waiting.comparing = waiting.comparing || (rule.first && len(rule.notAfterNext)+len(rule.unsettled) > 0)
 		waiting.unconfirmed = append(waiting.unconfirmed, rule.unconfirmed...)
 		waiting.goneOnceConfirmed += len(rule.goneOnceConfirmed)
 		for _, backup := range rule.unsettled {
@@ -683,6 +701,30 @@ func (s *Service) cleanupFailure(operationID string) string {
 	return cause.reason
 }
 
+// justChecked returns the ids of a cluster's backups that a restore can still start from without another check; the clock keeps
+// them, as a person may be about to restore one.
+func justChecked(q *reform.Querier, clusterID string, now time.Time) (map[string]bool, error) {
+	checks, err := q.SelectAllFrom(models.OmRestoreCheckTable, "WHERE cluster_id = $1 AND captured_at > $2", clusterID, now.Add(-restoreCheckMaxAge))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the restore checks of cluster %s: %w", clusterID, err)
+	}
+	checked := make(map[string]bool, len(checks))
+	for _, check := range checks {
+		checked[check.(*models.OmRestoreCheck).BackupID] = true //nolint:forcetypeassert
+	}
+	return checked, nil
+}
+
+func countChecked(backups []*models.OmBackup, checked map[string]bool) int {
+	n := 0
+	for _, backup := range backups {
+		if checked[backup.ID] {
+			n++
+		}
+	}
+	return n
+}
+
 // nextCleanup returns the backup to delete from a cluster now, or nil; read is the latest list of PBM.
 func nextCleanup(q *reform.Querier, clusterID string, read *scannedBackups, now time.Time) (*expiredBackup, error) {
 	judged, err := judgeBackups(q, clusterID, read, now)
@@ -709,9 +751,9 @@ func nextCleanup(q *reform.Querier, clusterID string, read *scannedBackups, now 
 	if err != nil {
 		return nil, err
 	}
-	checks, err := q.SelectAllFrom(models.OmRestoreCheckTable, "WHERE cluster_id = $1 AND captured_at > $2", clusterID, now.Add(-restoreCheckMaxAge))
+	checked, err := justChecked(q, clusterID, now)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the restore checks of cluster %s: %w", clusterID, err)
+		return nil, err
 	}
 	stuck := func(backup expiredBackup) int {
 		if tries[backup.ID].count >= backupCleanupTriesShown {
@@ -724,11 +766,7 @@ func nextCleanup(q *reform.Querier, clusterID string, read *scannedBackups, now 
 		if stuck(backup) > 0 {
 			wait = backupCleanupPause
 		}
-		// A person may be about to restore a backup that was just checked.
-		checked := slices.ContainsFunc(checks, func(check reform.Struct) bool {
-			return check.(*models.OmRestoreCheck).BackupID == backup.ID //nolint:forcetypeassert
-		})
-		return checked || backup.DeleteOperationID != nil || now.Before(tries[backup.ID].lastAt.Add(wait))
+		return checked[backup.ID] || backup.DeleteOperationID != nil || now.Before(tries[backup.ID].lastAt.Add(wait))
 	})
 	if len(candidates) == 0 {
 		return nil, nil //nolint:nilnil

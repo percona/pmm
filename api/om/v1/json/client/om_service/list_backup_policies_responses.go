@@ -420,6 +420,9 @@ swagger:model ListBackupPoliciesOKBody
 type ListBackupPoliciesOKBody struct {
 	// policies
 	Policies []*ListBackupPoliciesOKBodyPoliciesItems0 `json:"policies"`
+
+	// What the global scope, each project and each managed cluster set.
+	Scopes []*ListBackupPoliciesOKBodyScopesItems0 `json:"scopes"`
 }
 
 // Validate validates this list backup policies OK body
@@ -427,6 +430,10 @@ func (o *ListBackupPoliciesOKBody) Validate(formats strfmt.Registry) error {
 	var res []error
 
 	if err := o.validatePolicies(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateScopes(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -466,11 +473,45 @@ func (o *ListBackupPoliciesOKBody) validatePolicies(formats strfmt.Registry) err
 	return nil
 }
 
+func (o *ListBackupPoliciesOKBody) validateScopes(formats strfmt.Registry) error {
+	if swag.IsZero(o.Scopes) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Scopes); i++ {
+		if swag.IsZero(o.Scopes[i]) { // not required
+			continue
+		}
+
+		if o.Scopes[i] != nil {
+			if err := o.Scopes[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("listBackupPoliciesOk" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("listBackupPoliciesOk" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
 // ContextValidate validate this list backup policies OK body based on the context it is used
 func (o *ListBackupPoliciesOKBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
 	var res []error
 
 	if err := o.contextValidatePolicies(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateScopes(ctx, formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -496,6 +537,32 @@ func (o *ListBackupPoliciesOKBody) contextValidatePolicies(ctx context.Context, 
 				ce := new(errors.CompositeError)
 				if stderrors.As(err, &ce) {
 					return ce.ValidateName("listBackupPoliciesOk" + "." + "policies" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func (o *ListBackupPoliciesOKBody) contextValidateScopes(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Scopes); i++ {
+		if o.Scopes[i] != nil {
+
+			if swag.IsZero(o.Scopes[i]) { // not required
+				return nil
+			}
+
+			if err := o.Scopes[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("listBackupPoliciesOk" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("listBackupPoliciesOk" + "." + "scopes" + "." + strconv.Itoa(i))
 				}
 
 				return err
@@ -900,6 +967,52 @@ func (o *ListBackupPoliciesOKBodyPoliciesItems0RulesItems0) MarshalBinary() ([]b
 // UnmarshalBinary interface implementation
 func (o *ListBackupPoliciesOKBodyPoliciesItems0RulesItems0) UnmarshalBinary(b []byte) error {
 	var res ListBackupPoliciesOKBodyPoliciesItems0RulesItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ListBackupPoliciesOKBodyScopesItems0 BackupPolicyScope is what one scope itself sets as backup.policy: the global one, a project or a managed cluster.
+swagger:model ListBackupPoliciesOKBodyScopesItems0
+*/
+type ListBackupPoliciesOKBodyScopesItems0 struct {
+	// The project, or the cluster's project; empty for the global scope.
+	ProjectID string `json:"project_id,omitempty"`
+
+	// The cluster; empty for a project and the global scope.
+	ClusterID string `json:"cluster_id,omitempty"`
+
+	// The project's or cluster's name.
+	Name string `json:"name,omitempty"`
+
+	// The scope's own backup.policy value, empty when it inherits.
+	Policy string `json:"policy,omitempty"`
+}
+
+// Validate validates this list backup policies OK body scopes items0
+func (o *ListBackupPoliciesOKBodyScopesItems0) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this list backup policies OK body scopes items0 based on context it is used
+func (o *ListBackupPoliciesOKBodyScopesItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ListBackupPoliciesOKBodyScopesItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ListBackupPoliciesOKBodyScopesItems0) UnmarshalBinary(b []byte) error {
+	var res ListBackupPoliciesOKBodyScopesItems0
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

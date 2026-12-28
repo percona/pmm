@@ -207,6 +207,9 @@ type UpdateBackupPolicyBody struct {
 
 	// The digest of the backups the change may delete, as its preview returns it; unset is none.
 	ConfirmedDigest string `json:"confirmed_digest,omitempty"`
+
+	// The scopes that begin or stop using the policy; the others stay as they are.
+	Scopes []*UpdateBackupPolicyParamsBodyScopesItems0 `json:"scopes"`
 }
 
 // Validate validates this update backup policy body
@@ -214,6 +217,10 @@ func (o *UpdateBackupPolicyBody) Validate(formats strfmt.Registry) error {
 	var res []error
 
 	if err := o.validateRules(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateScopes(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -253,11 +260,45 @@ func (o *UpdateBackupPolicyBody) validateRules(formats strfmt.Registry) error {
 	return nil
 }
 
+func (o *UpdateBackupPolicyBody) validateScopes(formats strfmt.Registry) error {
+	if swag.IsZero(o.Scopes) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Scopes); i++ {
+		if swag.IsZero(o.Scopes[i]) { // not required
+			continue
+		}
+
+		if o.Scopes[i] != nil {
+			if err := o.Scopes[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("body" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("body" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
 // ContextValidate validate this update backup policy body based on the context it is used
 func (o *UpdateBackupPolicyBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
 	var res []error
 
 	if err := o.contextValidateRules(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateScopes(ctx, formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -283,6 +324,32 @@ func (o *UpdateBackupPolicyBody) contextValidateRules(ctx context.Context, forma
 				ce := new(errors.CompositeError)
 				if stderrors.As(err, &ce) {
 					return ce.ValidateName("body" + "." + "rules" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func (o *UpdateBackupPolicyBody) contextValidateScopes(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Scopes); i++ {
+		if o.Scopes[i] != nil {
+
+			if swag.IsZero(o.Scopes[i]) { // not required
+				return nil
+			}
+
+			if err := o.Scopes[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("body" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("body" + "." + "scopes" + "." + strconv.Itoa(i))
 				}
 
 				return err
@@ -1078,6 +1145,52 @@ func (o *UpdateBackupPolicyParamsBodyRulesItems0) MarshalBinary() ([]byte, error
 // UnmarshalBinary interface implementation
 func (o *UpdateBackupPolicyParamsBodyRulesItems0) UnmarshalBinary(b []byte) error {
 	var res UpdateBackupPolicyParamsBodyRulesItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+UpdateBackupPolicyParamsBodyScopesItems0 BackupPolicyScopeChange makes one scope use a policy or inherit again; with neither id it is the global scope.
+swagger:model UpdateBackupPolicyParamsBodyScopesItems0
+*/
+type UpdateBackupPolicyParamsBodyScopesItems0 struct {
+	// A live project.
+	ProjectID *string `json:"project_id,omitempty"`
+
+	// A managed cluster.
+	ClusterID *string `json:"cluster_id,omitempty"`
+
+	// True to use the policy, false to remove what the scope sets.
+	Use bool `json:"use,omitempty"`
+
+	// The scope's policy as ListBackupPolicies returned it.
+	Previous string `json:"previous,omitempty"`
+}
+
+// Validate validates this update backup policy params body scopes items0
+func (o *UpdateBackupPolicyParamsBodyScopesItems0) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this update backup policy params body scopes items0 based on context it is used
+func (o *UpdateBackupPolicyParamsBodyScopesItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *UpdateBackupPolicyParamsBodyScopesItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *UpdateBackupPolicyParamsBodyScopesItems0) UnmarshalBinary(b []byte) error {
+	var res UpdateBackupPolicyParamsBodyScopesItems0
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

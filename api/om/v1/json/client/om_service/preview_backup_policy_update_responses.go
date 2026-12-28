@@ -656,6 +656,9 @@ type PreviewBackupPolicyUpdateOKBodyClustersItems0 struct {
 
 	// How many of them go now; the others go after the next good one.
 	BackupsNow int32 `json:"backups_now,omitempty"`
+
+	// How many of backups_now stay for up to an hour, as they were just checked for a restore.
+	BackupsChecked int32 `json:"backups_checked,omitempty"`
 }
 
 // Validate validates this preview backup policy update OK body clusters items0
@@ -747,6 +750,9 @@ type PreviewBackupPolicyUpdateParamsBodyUpdate struct {
 
 	// The digest of the backups the change may delete, as its preview returns it; unset is none.
 	ConfirmedDigest string `json:"confirmed_digest,omitempty"`
+
+	// The scopes that begin or stop using the policy; the others stay as they are.
+	Scopes []*PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0 `json:"scopes"`
 }
 
 // Validate validates this preview backup policy update params body update
@@ -754,6 +760,10 @@ func (o *PreviewBackupPolicyUpdateParamsBodyUpdate) Validate(formats strfmt.Regi
 	var res []error
 
 	if err := o.validateRules(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateScopes(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -793,11 +803,45 @@ func (o *PreviewBackupPolicyUpdateParamsBodyUpdate) validateRules(formats strfmt
 	return nil
 }
 
+func (o *PreviewBackupPolicyUpdateParamsBodyUpdate) validateScopes(formats strfmt.Registry) error {
+	if swag.IsZero(o.Scopes) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Scopes); i++ {
+		if swag.IsZero(o.Scopes[i]) { // not required
+			continue
+		}
+
+		if o.Scopes[i] != nil {
+			if err := o.Scopes[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("body" + "." + "update" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("body" + "." + "update" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
 // ContextValidate validate this preview backup policy update params body update based on the context it is used
 func (o *PreviewBackupPolicyUpdateParamsBodyUpdate) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
 	var res []error
 
 	if err := o.contextValidateRules(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateScopes(ctx, formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -823,6 +867,32 @@ func (o *PreviewBackupPolicyUpdateParamsBodyUpdate) contextValidateRules(ctx con
 				ce := new(errors.CompositeError)
 				if stderrors.As(err, &ce) {
 					return ce.ValidateName("body" + "." + "update" + "." + "rules" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func (o *PreviewBackupPolicyUpdateParamsBodyUpdate) contextValidateScopes(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Scopes); i++ {
+		if o.Scopes[i] != nil {
+
+			if swag.IsZero(o.Scopes[i]) { // not required
+				return nil
+			}
+
+			if err := o.Scopes[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("body" + "." + "update" + "." + "scopes" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("body" + "." + "update" + "." + "scopes" + "." + strconv.Itoa(i))
 				}
 
 				return err
@@ -905,6 +975,52 @@ func (o *PreviewBackupPolicyUpdateParamsBodyUpdateRulesItems0) MarshalBinary() (
 // UnmarshalBinary interface implementation
 func (o *PreviewBackupPolicyUpdateParamsBodyUpdateRulesItems0) UnmarshalBinary(b []byte) error {
 	var res PreviewBackupPolicyUpdateParamsBodyUpdateRulesItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0 BackupPolicyScopeChange makes one scope use a policy or inherit again; with neither id it is the global scope.
+swagger:model PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0
+*/
+type PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0 struct {
+	// A live project.
+	ProjectID *string `json:"project_id,omitempty"`
+
+	// A managed cluster.
+	ClusterID *string `json:"cluster_id,omitempty"`
+
+	// True to use the policy, false to remove what the scope sets.
+	Use bool `json:"use,omitempty"`
+
+	// The scope's policy as ListBackupPolicies returned it.
+	Previous string `json:"previous,omitempty"`
+}
+
+// Validate validates this preview backup policy update params body update scopes items0
+func (o *PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this preview backup policy update params body update scopes items0 based on context it is used
+func (o *PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0) UnmarshalBinary(b []byte) error {
+	var res PreviewBackupPolicyUpdateParamsBodyUpdateScopesItems0
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

@@ -1296,6 +1296,10 @@ message GetBackupScheduleResponse {
   optional google.protobuf.Timestamp unconfirmed_newest_at = 14;
   // How many of them go once confirmed; the others go after the next good one.
   int32 unconfirmed_now = 15;
+  // How many of unconfirmed_now stay for up to an hour, as they were just checked for a restore.
+  int32 unconfirmed_checked = 16;
+  // Whether PMM still compares the backups with new rules, so that the unconfirmed ones can change.
+  bool comparing = 17;
 }
 
 // ConfirmBackupDeletionsRequest confirms which backups of a cluster its backup policy may delete.
@@ -2533,12 +2537,38 @@ message BackupPolicyRuleInput {
   }];
 }
 
+// BackupPolicyScope is what one scope itself sets as backup.policy: the global one, a project or a managed cluster.
+message BackupPolicyScope {
+  // The project, or the cluster's project; empty for the global scope.
+  string project_id = 1;
+  // The cluster; empty for a project and the global scope.
+  string cluster_id = 2;
+  // The project's or cluster's name.
+  string name = 3;
+  // The scope's own backup.policy value, empty when it inherits.
+  string policy = 4;
+}
+
+// BackupPolicyScopeChange makes one scope use a policy or inherit again; with neither id it is the global scope.
+message BackupPolicyScopeChange {
+  // A live project.
+  optional string project_id = 1;
+  // A managed cluster.
+  optional string cluster_id = 2;
+  // True to use the policy, false to remove what the scope sets.
+  bool use = 3;
+  // The scope's policy as ListBackupPolicies returned it.
+  string previous = 4 [(validate.rules).string.max_len = 100];
+}
+
 // ListBackupPoliciesRequest is the request for ListBackupPolicies.
 message ListBackupPoliciesRequest {}
 
 // ListBackupPoliciesResponse returns the backup policies.
 message ListBackupPoliciesResponse {
   repeated BackupPolicy policies = 1;
+  // What the global scope, each project and each managed cluster set.
+  repeated BackupPolicyScope scopes = 2;
 }
 
 // GetBackupPolicyRequest is the request for GetBackupPolicy.
@@ -2567,6 +2597,8 @@ message CreateBackupPolicyRequest {
     min_items: 1
     max_items: 20
   }];
+  // The scopes that use the policy from now on; empty for none.
+  repeated BackupPolicyScopeChange scopes = 5 [(validate.rules).repeated.max_items = 5000];
 }
 
 // CreateBackupPolicyResponse returns the created policy.
@@ -2595,6 +2627,8 @@ message UpdateBackupPolicyRequest {
   }];
   // The digest of the backups the change may delete, as its preview returns it; unset is none.
   string confirmed_digest = 7;
+  // The scopes that begin or stop using the policy; the others stay as they are.
+  repeated BackupPolicyScopeChange scopes = 8 [(validate.rules).repeated.max_items = 5000];
 }
 
 // UpdateBackupPolicyResponse returns the policy as it now stands.
@@ -2622,6 +2656,8 @@ message BackupPolicyDeletions {
   google.protobuf.Timestamp newest_at = 5;
   // How many of them go now; the others go after the next good one.
   int32 backups_now = 6;
+  // How many of backups_now stay for up to an hour, as they were just checked for a restore.
+  int32 backups_checked = 7;
 }
 
 // PreviewBackupPolicyUpdateResponse is what a change to a backup policy would delete, now or after the next good backup.
@@ -3216,7 +3252,7 @@ service OmService {
     option (google.api.http) = {get: "/v1/om/backupPolicies"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "List backup policies"
-      description: "Returns every backup policy with its rules, when each is due next, and the managed clusters it applies to."
+      description: "Returns every backup policy with its rules and clusters, and what each project and managed cluster sets itself."
     };
   }
 
@@ -3237,7 +3273,7 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Create a backup policy"
-      description: "Creates a named set of backup rules, which applies to no cluster until the backup.policy setting names it."
+      description: "Creates a named set of backup rules and makes the given scopes use it."
     };
   }
 
@@ -3249,7 +3285,7 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Change a backup policy"
-      description: "Changes a backup policy for every cluster it applies to, refusing one that deletes other backups than confirmed."
+      description: "Changes a backup policy and the scopes that use it, refusing to delete other backups than confirmed."
     };
   }
 

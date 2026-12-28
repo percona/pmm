@@ -85,6 +85,14 @@ func (r *OmSettingsRegistry) OnChange(changed func(q *reform.Querier, keys []str
 	r.changed = changed
 }
 
+// runChanged runs what OnChange set, if anything.
+func (r *OmSettingsRegistry) runChanged(q *reform.Querier, keys []string) error {
+	if r.changed == nil {
+		return nil
+	}
+	return r.changed(q, keys)
+}
+
 // Register adds a key definition, rejecting a blank key, a duplicate, an empty scope set, or a
 // default that does not validate.
 func (r *OmSettingsRegistry) Register(def OmSettingDef) error {

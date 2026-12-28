@@ -57,7 +57,11 @@ func (s *Service) ListBackupPolicies(ctx context.Context, _ *omv1.ListBackupPoli
 	for _, policy := range policies {
 		out = append(out, backupPolicyToProto(policy, rulesOf[policy.ID], clusters[policy.ID], models.Now()))
 	}
-	return &omv1.ListBackupPoliciesResponse{Policies: out}, nil
+	scopes, err := policyScopes(q)
+	if err != nil {
+		return nil, backupPolicyError(err)
+	}
+	return &omv1.ListBackupPoliciesResponse{Policies: out, Scopes: scopes}, nil
 }
 
 // GetBackupPolicy returns one backup policy with its rules and the clusters it applies to.
@@ -69,7 +73,7 @@ func (s *Service) GetBackupPolicy(ctx context.Context, req *omv1.GetBackupPolicy
 	return &omv1.GetBackupPolicyResponse{Policy: policy}, nil
 }
 
-// CreateBackupPolicy creates a backup policy with its rules.
+// CreateBackupPolicy creates a backup policy with its rules and makes scopes use it.
 func (s *Service) CreateBackupPolicy(ctx context.Context, req *omv1.CreateBackupPolicyRequest) (*omv1.CreateBackupPolicyResponse, error) {
 	name, err := policyName(req.GetName())
 	if err != nil {
@@ -79,16 +83,28 @@ func (s *Service) CreateBackupPolicy(ctx context.Context, req *omv1.CreateBackup
 	if err != nil {
 		return nil, err
 	}
+	scopes, err := policyScopeChanges(req.GetScopes())
+	if err != nil {
+		return nil, err
+	}
 	var created *omv1.BackupPolicy
 	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := lockPolicyScopes(tx.Querier, scopes)
+		if err != nil {
+			return err
+		}
 		policy := &models.OmBackupPolicy{
 			Name: name, Description: req.GetDescription(), Enabled: req.Enabled == nil || req.GetEnabled(), Version: 1,
 		}
-		err := tx.Insert(policy)
+		err = tx.Insert(policy)
 		if err != nil {
 			return err
 		}
 		_, err = writePolicyRules(tx, policy.ID, nil, inputs, false)
+		if err != nil {
+			return err
+		}
+		_, err = s.writePolicyScopes(tx.Querier, policy.ID, scopes)
 		if err != nil {
 			return err
 		}
@@ -101,7 +117,7 @@ func (s *Service) CreateBackupPolicy(ctx context.Context, req *omv1.CreateBackup
 	return &omv1.CreateBackupPolicyResponse{Policy: created}, nil
 }
 
-// UpdateBackupPolicy changes a backup policy and replaces its rules, keeping the ids of the rules that stay.
+// UpdateBackupPolicy changes a backup policy, its rules, which keep their ids when they stay, and the scopes that use it.
 func (s *Service) UpdateBackupPolicy(ctx context.Context, req *omv1.UpdateBackupPolicyRequest) (*omv1.UpdateBackupPolicyResponse, error) {
 	var updated *omv1.BackupPolicy
 	err := s.changeBackupPolicy(ctx, req, func(tx *reform.TX, deletions *omv1.PreviewBackupPolicyUpdateResponse) error {
@@ -137,7 +153,7 @@ func (s *Service) PreviewBackupPolicyUpdate(
 	return counted, nil
 }
 
-// changeBackupPolicy changes a backup policy and its rules, and commits when finish, which gets what the change deletes,
+// changeBackupPolicy changes a backup policy, its rules and its scopes, and commits when finish, which gets what the change deletes,
 // returns no error.
 func (s *Service) changeBackupPolicy(
 	ctx context.Context, req *omv1.UpdateBackupPolicyRequest, finish func(*reform.TX, *omv1.PreviewBackupPolicyUpdateResponse) error,
@@ -153,7 +169,15 @@ func (s *Service) changeBackupPolicy(
 			return err
 		}
 	}
+	scopes, err := policyScopeChanges(req.GetScopes())
+	if err != nil {
+		return err
+	}
 	return s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := lockPolicyScopes(tx.Querier, scopes)
+		if err != nil {
+			return err
+		}
 		policy, err := models.LockOmBackupPolicy(tx, req.GetPolicyId())
 		if err != nil {
 			return err
@@ -170,16 +194,7 @@ func (s *Service) changeBackupPolicy(
 			return err
 		}
 		switchedOn := !policy.Enabled && req.GetEnabled()
-		if req.Name != nil {
-			policy.Name = name
-		}
-		if req.Description != nil {
-			policy.Description = req.GetDescription()
-		}
-		if req.Enabled != nil {
-			policy.Enabled = req.GetEnabled()
-		}
-		policy.Version++
+		changePolicyFields(policy, req, name)
 		err = tx.Update(policy)
 		if err != nil {
 			return err
@@ -188,7 +203,7 @@ func (s *Service) changeBackupPolicy(
 		if err != nil {
 			return err
 		}
-		err = syncBackupSchedules(tx.Querier, s.settingsRegistry, models.Now)
+		err = s.writePolicyScopesAndSync(tx.Querier, policy.ID, scopes)
 		if err != nil {
 			return err
 		}
@@ -202,6 +217,20 @@ func (s *Service) changeBackupPolicy(
 		}
 		return finish(tx, deletions)
 	})
+}
+
+// changePolicyFields sets the checked name and what else a request says of a policy itself, as its next version.
+func changePolicyFields(policy *models.OmBackupPolicy, req *omv1.UpdateBackupPolicyRequest, name string) {
+	if req.Name != nil {
+		policy.Name = name
+	}
+	if req.Description != nil {
+		policy.Description = req.GetDescription()
+	}
+	if req.Enabled != nil {
+		policy.Enabled = req.GetEnabled()
+	}
+	policy.Version++
 }
 
 // DeleteBackupPolicy deletes a backup policy that no scope uses; its rows stay, so its backups can still name its rules.
@@ -472,6 +501,9 @@ func backupPolicyError(err error) error {
 	}
 	if _, ok := status.FromError(err); ok {
 		return err
+	}
+	if refused, ok := errors.AsType[*models.InvalidArgumentError](err); ok {
+		return status.Error(codes.InvalidArgument, refused.Details)
 	}
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "om_backup_policies_live_name" {
