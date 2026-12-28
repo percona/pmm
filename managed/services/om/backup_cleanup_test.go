@@ -632,8 +632,8 @@ func TestWhenAPersonIsAsked(t *testing.T) {
 		// kept says that the rule keeps them all.
 		kept bool
 	}{
-		"in daily use":                                 {olds: []time.Duration{8 * day, 6 * day, day}},
-		"one backup missed":                            {olds: []time.Duration{9 * day, 2 * day}},
+		"in daily use":                                 {olds: []time.Duration{8*day - time.Minute, 6 * day, day}},
+		"one backup missed":                            {olds: []time.Duration{9*day - time.Minute, 2 * day}},
 		"a long interval in time":                      {cron: weekly, keepDays: 1, olds: []time.Duration{7 * day}},
 		"a long interval, one backup missed":           {cron: weekly, keepDays: 1, olds: []time.Duration{14*day - time.Minute}},
 		"a long interval, failing":                     {cron: weekly, keepDays: 1, olds: []time.Duration{29 * day}, after: 1},
