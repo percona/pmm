@@ -61,14 +61,13 @@ func checkOtelPasswords(resolved []secrets.Resolved, builtIn, enableOtel bool) e
 		if r.Name != secrets.ClickHouseOtelWriterPassword && r.Name != secrets.ClickHouseOtelReaderPassword {
 			continue
 		}
-		isDefault := r.Source == secrets.SourceDefault
-		if builtIn && !isDefault {
+		if builtIn && !r.IsDefault {
 			// The built-in users have fixed passwords, so another one would only lock PMM out.
 			return fmt.Errorf("credential %s: the built-in ClickHouse accepts only the default password", r.Name)
 		}
-		if !builtIn && enableOtel && isDefault {
+		if !builtIn && enableOtel && r.IsDefault {
 			// The defaults equal the user names, and other hosts can reach an external ClickHouse.
-			return errors.New("PMM_ENABLE_OTEL: an external ClickHouse needs both OTEL passwords: " +
+			return errors.New("PMM_ENABLE_OTEL: an external ClickHouse needs both OTEL passwords, other than the defaults: " +
 				"set PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD and PMM_CLICKHOUSE_OTEL_READER_PASSWORD, or their _FILE variables")
 		}
 	}

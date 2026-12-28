@@ -132,6 +132,24 @@ func TestPrepare(t *testing.T) {
 		assert.Equal(t, "from-file", linked(t, opts, ClickHouseOtelReaderPassword))
 	})
 
+	t.Run("tells a default password wherever it comes from", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "reader")
+		require.NoError(t, os.WriteFile(file, []byte("otel_reader\n"), 0o440))
+
+		resolved, err := Prepare(testOptions(t, map[string]string{
+			"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD":      "otel_writer",
+			"PMM_CLICKHOUSE_OTEL_READER_PASSWORD_FILE": file,
+			"PMM_CLICKHOUSE_PASSWORD":                  "ch-value",
+		}))
+		require.NoError(t, err)
+		m := byName(t, resolved)
+		assert.True(t, m[ClickHouseOtelWriterPassword].IsDefault)
+		assert.True(t, m[ClickHouseOtelReaderPassword].IsDefault)
+		assert.True(t, m[PostgresPassword].IsDefault)
+		assert.False(t, m[ClickHousePassword].IsDefault)
+		assert.False(t, m[AdminPassword].IsDefault)
+	})
+
 	t.Run("expands a value the way Grafana did", func(t *testing.T) {
 		pw := filepath.Join(t.TempDir(), "pw")
 		require.NoError(t, os.WriteFile(pw, []byte("from-file\n"), 0o440))

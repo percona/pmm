@@ -253,6 +253,8 @@ type Resolved struct {
 	Name   Name
 	Source Source
 	Path   string
+	// IsDefault reports that the value equals the catalog's default, wherever it came from.
+	IsDefault bool
 	// Var names the legacy variable that supplied the value.
 	Var string
 	// Padded reports a value from the environment with leading or trailing whitespace, which the file readers drop.
@@ -347,14 +349,16 @@ func Prepare(opts Options) ([]Resolved, error) {
 	}
 
 	// A source that leads back through the links would make a loop that only the readers notice.
-	for _, r := range resolved {
+	for i, r := range resolved {
 		if r.Path == "" {
 			continue
 		}
-		_, err = secretfile.Read(filepath.Join(opts.RunDir, string(r.Name)))
+		value, err := secretfile.Read(filepath.Join(opts.RunDir, string(r.Name)))
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", r.Name, err))
+			continue
 		}
+		resolved[i].IsDefault = slices.ContainsFunc(catalog, func(s spec) bool { return s.name == r.Name && s.defaultValue == value })
 	}
 
 	return resolved, errors.Join(errs...)

@@ -182,7 +182,7 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
 
     Grant nothing else to these users. The limits keep log writes and searches from slowing down QAN. If you restrict the users by network, allow the PMM Server host.
 
-3. Set `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD` and `PMM_CLICKHOUSE_OTEL_READER_PASSWORD` to the passwords of these users. If you set `PMM_ENABLE_OTEL=true` without both passwords, PMM Server doesn't start.
+3. Set `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD` and `PMM_CLICKHOUSE_OTEL_READER_PASSWORD` to the passwords of these users. If you set `PMM_ENABLE_OTEL=true` without both passwords, or with a password that equals its user name, PMM Server doesn't start.
 
 If several PMM Servers share one ClickHouse, give each server its own database for logs. Otherwise the servers mix their logs, and each one can delete the logs of the others. Set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name on each server, and repeat the `GRANT` statements for each database with that name instead of `otel`. All servers use the same `otel_writer` and `otel_reader` users, so create the users once and set the same two passwords on every server. The `otel_reader` user can then read the logs of all servers.
 
