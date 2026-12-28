@@ -21,11 +21,16 @@ import { handleGrafanaUserLoggedOut } from './auth.grafanaLogout';
 
 const mocks = vi.hoisted(() => ({
   rotateToken: vi.fn(),
+  getCurrentUser: vi.fn(),
   useFrontendSettings: vi.fn(),
 }));
 
 vi.mock('api/auth', () => ({
   rotateToken: mocks.rotateToken,
+}));
+
+vi.mock('api/user', () => ({
+  getCurrentUser: mocks.getCurrentUser,
 }));
 
 vi.mock('hooks/api/useSettings', async (importOriginal) => ({
@@ -139,6 +144,8 @@ describe('AuthProvider', () => {
     sawAuthLoading = false;
     replaceMock.mockClear();
     mocks.rotateToken.mockReset();
+    mocks.getCurrentUser.mockReset();
+    mocks.getCurrentUser.mockRejectedValue(unauthorized);
     mocks.useFrontendSettings.mockReturnValue({
       data: { anonymousEnabled: false },
       isLoading: false,
@@ -189,6 +196,44 @@ describe('AuthProvider', () => {
     expect(screen.queryByTestId('probe')).not.toBeInTheDocument();
     // this query gates the first paint, so a failure must not sit behind a backoff
     expect(mocks.rotateToken).toHaveBeenCalledTimes(1);
+  });
+
+  // The auth proxy signs the user in on every request and issues no session token to rotate.
+  it('treats a user signed in by the auth proxy as signed in', async () => {
+    mocks.rotateToken.mockRejectedValue(unauthorized);
+    mocks.getCurrentUser.mockResolvedValue({ id: 2, login: 'demo' });
+
+    renderProvider('/graph');
+
+    await screen.findByTestId('probe');
+    expect(renderedLocations[renderedLocations.length - 1]).toBe('/graph|true');
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('treats a user signed in by the auth proxy as signed in when anonymous access is on', async () => {
+    mocks.rotateToken.mockRejectedValue(unauthorized);
+    mocks.getCurrentUser.mockResolvedValue({ id: 2, login: 'demo' });
+    enableAnonymousAccess();
+
+    renderProvider('/graph');
+
+    await screen.findByTestId('probe');
+    expect(renderedLocations[renderedLocations.length - 1]).toBe('/graph|true');
+  });
+
+  it('keeps an anonymous visitor signed out', async () => {
+    mocks.rotateToken.mockRejectedValue(unauthorized);
+    // Grafana answers GET /api/user for an anonymous visitor with a profile that has no user id
+    mocks.getCurrentUser.mockResolvedValue({ orgId: 1, login: '' });
+    enableAnonymousAccess();
+
+    renderProvider('/graph');
+
+    await screen.findByTestId('probe');
+    expect(renderedLocations[renderedLocations.length - 1]).toBe(
+      '/graph|false'
+    );
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 
   it('restores the remembered URL before rendering children', async () => {
