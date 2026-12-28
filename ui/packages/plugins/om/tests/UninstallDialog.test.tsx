@@ -22,6 +22,7 @@ import { UninstallDialog } from '../src/components/UninstallDialog';
 import type { OmGetOperationResponse, OmUninstallReport } from '../src/types';
 
 const {
+  useStorageKeys,
   useTriggerUninstall,
   useOmOperation,
   useUninstallReport,
@@ -30,6 +31,7 @@ const {
   useConfirmUninstallLivePlan,
   useRefreshAfterOperation,
 } = vi.hoisted(() => ({
+  useStorageKeys: vi.fn(),
   useTriggerUninstall: vi.fn(),
   useOmOperation: vi.fn(),
   useUninstallReport: vi.fn(),
@@ -39,6 +41,10 @@ const {
   useRefreshAfterOperation: vi.fn(),
 }));
 
+vi.mock('../src/storageKeyHooks', () => ({
+  useStorageKeys,
+  useConfirmStorageKeyReplaced: vi.fn(),
+}));
 vi.mock('../src/operationHooks', async () => ({
   ...(await vi.importActual<typeof import('../src/operationHooks')>(
     '../src/operationHooks'
@@ -99,6 +105,7 @@ const report = (
 });
 
 beforeEach(() => {
+  useStorageKeys.mockReturnValue({ data: undefined, error: null });
   triggerMutate.mockImplementation((_clusterId, opts) =>
     opts?.onSuccess?.({ operation_id: 'op-1' })
   );
@@ -201,6 +208,43 @@ describe('UninstallDialog', () => {
       },
       expect.anything()
     );
+  });
+
+  it('waits for the storage keys and names the hosts that keep one', () => {
+    useStorageKeys.mockReturnValue({ isLoading: true, error: null });
+    const { unmount } = open();
+    const type = () =>
+      fireEvent.change(screen.getByPlaceholderText('REMOVE rs-prod ab12cd'), {
+        target: { value: 'REMOVE rs-prod ab12cd' },
+      });
+    type();
+    expect(
+      screen.getByRole('button', { name: /Remove cluster/i })
+    ).toBeDisabled();
+    unmount();
+
+    useStorageKeys.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: {
+        notices: [
+          {
+            key_ref: 'key-1',
+            clusters: [
+              { cluster_id: 'cluster-1', hosts: [{ host: 'node-a' }] },
+            ],
+          },
+        ],
+      },
+    });
+    open();
+    type();
+    expect(screen.getByTestId('om-uninstall-storage-keys')).toHaveTextContent(
+      'may still be on node-a'
+    );
+    expect(
+      screen.getByRole('button', { name: /Remove cluster/i })
+    ).toBeEnabled();
   });
 
   it('hands over to the Uninstalls tab, expanded on this operation, once the confirm lands', () => {

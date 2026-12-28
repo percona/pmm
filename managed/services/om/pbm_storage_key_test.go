@@ -462,6 +462,12 @@ func TestConfirmedStorageKey(t *testing.T) {
 func (f configureFixture) applyConfigure(t *testing.T, reader *fakeFactReader, op *models.OmOperation) {
 	t.Helper()
 	require.NoError(t, f.confirm(t, op))
+	f.recordApplied(t, reader, op)
+}
+
+// recordApplied records a confirmed configure as the cluster's applied configuration, which PBM reports back.
+func (f configureFixture) recordApplied(t *testing.T, reader *fakeFactReader, op *models.OmOperation) {
+	t.Helper()
 	runHook(t, f.svc.db, pbmConfigureOnSucceeded, op)
 	_, err := f.svc.db.Exec("UPDATE om_operations SET status = 'succeeded', finished_at = now() WHERE id = $1", op.ID)
 	require.NoError(t, err)

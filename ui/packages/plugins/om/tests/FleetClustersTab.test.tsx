@@ -34,6 +34,8 @@ import { FleetClustersTab } from '../src/FleetClustersTab';
 import { asReadOnlyReader } from './auth';
 import { cluster, mixedEstate, service, topology } from './fixtures';
 
+const { useStorageKeys } = vi.hoisted(() => ({ useStorageKeys: vi.fn() }));
+
 const { useOmTopology, useOmInventoryServices } = vi.hoisted(() => ({
   useOmTopology: vi.fn(),
   useOmInventoryServices: vi.fn(),
@@ -108,6 +110,10 @@ vi.mock('../src/components/ConfigurePbmDialog', async () => {
   };
 });
 
+vi.mock('../src/storageKeyHooks', () => ({
+  useStorageKeys,
+  useConfirmStorageKeyReplaced: vi.fn(),
+}));
 vi.mock('../src/topologyHooks', () => ({ useOmTopology }));
 vi.mock('../src/inventoryHooks', () => ({
   useOmInventoryServices,
@@ -210,6 +216,7 @@ describe('FleetClustersTab', () => {
     pbmSummaries.current = [];
     pbmFailed.current = false;
     operations.current = [];
+    useStorageKeys.mockReturnValue({ data: undefined, error: null });
     useOmTopology.mockReturnValue({
       data: mixedEstate(),
       isPending: false,
@@ -220,6 +227,30 @@ describe('FleetClustersTab', () => {
       isPending: false,
       isError: false,
       error: null,
+    });
+  });
+
+  it('says that storage keys are left on hosts PMM does not manage', () => {
+    useStorageKeys.mockReturnValue({
+      data: {
+        notices: [
+          {
+            key_ref: 'key-1',
+            status: 'STORAGE_KEY_STATUS_KEPT',
+            in_use: false,
+            clusters: [],
+          },
+        ],
+      },
+      error: null,
+    });
+    renderPage();
+    expect(
+      screen.getByText(/^1 backup storage key PMM\s+placed may still be/)
+    ).toBeInTheDocument();
+    expect(useStorageKeys).toHaveBeenCalledWith({
+      onlyUnmanaged: true,
+      enabled: true,
     });
   });
 

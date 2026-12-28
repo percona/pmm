@@ -96,6 +96,7 @@ func TestOmServiceAuthDefaultDeny(t *testing.T) {
 	// Reads that return admin-only values; the Get/List skip below would otherwise leave them unchecked.
 	adminReads := map[string]struct{}{
 		"GetAdminSettings": {}, "GetBackupConfigurePlan": {}, "GetReleasePlan": {}, "GetReleaseReport": {},
+		"ListStorageKeys": {},
 	}
 	for name := range adminReads {
 		m := service.Methods().ByName(protoreflect.Name(name))
@@ -305,6 +306,8 @@ func TestResolveRule(t *testing.T) {
 		// The plan and the report of a release name the hosts that hold a storage key.
 		{http.MethodGet, "/v1/om/releasePlans/cluster-1", admin},
 		{http.MethodGet, "/v1/om/releaseReports/op-1", admin},
+		{http.MethodGet, "/v1/om/storageKeys", admin},
+		{http.MethodPost, "/v1/om/storageKeys/key-1:confirmReplaced", admin},
 		// Taking and deleting a backup are admin; the list of backups is a read and stays viewer.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:runBackup", admin},
 		{http.MethodDelete, "/v1/om/backups/backup-1", admin},

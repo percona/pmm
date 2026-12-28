@@ -37,6 +37,18 @@ func (f *fakeFactReader) Observation(_ context.Context, _, subjectKey, _ string)
 	return f.facts[subjectKey], f.at[subjectKey], f.errs[subjectKey]
 }
 
+// countingFactReader counts the reads of a fakeFactReader.
+type countingFactReader struct {
+	*fakeFactReader
+
+	reads int
+}
+
+func (f *countingFactReader) Observation(ctx context.Context, kind, subjectKey, profile string) (map[string]any, time.Time, error) {
+	f.reads++
+	return f.fakeFactReader.Observation(ctx, kind, subjectKey, profile)
+}
+
 func installOp(t *testing.T, nodeIDs ...string) *models.OmOperation {
 	t.Helper()
 	params, err := json.Marshal(installParams{NodeIDs: nodeIDs})

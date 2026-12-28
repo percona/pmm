@@ -383,8 +383,8 @@ func TestUninstallsWithAStorageKeyOnAHost(t *testing.T) {
 	putStorageKey(t, db, insertPbmOp(t, db, fixture, pbmConfigureKind, models.OmOperationSucceeded), member, otherKeyRef)
 
 	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-		assertStatus(t, refuseInstalledPbm(tx, fixture.clusterID), codes.FailedPrecondition,
-			"PMM installed Percona Backup for MongoDB on cluster "+fixture.clusterID+"; uninstall PBM first")
+		assertStatus(t, refuseInstalledPbm(tx, fixture.clusterID), codes.FailedPrecondition, "a storage key PMM placed may still be on node-b; "+
+			"uninstall PBM first, or replace the key at the storage provider and confirm that in the backup settings")
 		installed, err := pbmOwnedByOperations(tx.Querier, fixture.clusterID)
 		require.NoError(t, err)
 		assert.False(t, installed, "a key is no installed agent")

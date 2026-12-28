@@ -93,6 +93,9 @@ const pbmStorageKeyFile = "/etc/pbm-agent/storage.env"
 // by others, file or not, or the file is a link, not a regular file, not owned by root or open to its group or others.
 const pbmKeyFileTooOpen = "too_open"
 
+// pbmKeyFileOk is the state of a storage key file only root can read.
+const pbmKeyFileOk = "ok"
+
 // pbmMember is one data-bearing member with a service: a primary candidate for the user steps and, when
 // HostStep is set, a target of the member's host step.
 type pbmMember struct {

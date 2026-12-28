@@ -344,8 +344,8 @@ describes the code behind it.
     closes once a key is stored or removed, or the replaced one is back.
   - Only a step on the host or a later scan of it closes an item, for that host in every cluster.
     The end of a release, the uninstall of the cluster and an abandoned operation leave them open,
-    and a member that moved to another node keeps the items of the former one. While one is open the cluster cannot be
-    uninstalled before PBM is.
+    and a member that moved to another node keeps the items of the former one. While one of its own is
+    open, the cluster cannot be uninstalled before PBM is, unless its key is confirmed as replaced.
   - The step is told the proven key (`expected_ref`), which is what it may put back, only when that
     key was proven for the same storage.
 - **What the scans add** (`pbm_storage_key_state.go`): the managed scan names the key files on a
@@ -366,7 +366,21 @@ describes the code behind it.
     restore. An applied state names `storage_key_missing` or `storage_key_not_running` and stays
     `applied`, as one member's key does not tell whether backups fail. What is not known adds no
     reason. A member whose MongoDB service left PMM counts in neither, as no configure has a step for
-    it.
+    it; `ListStorageKeys` still names its host.
+  - That PBM's configuration holds a key is `keys_in_pbm_config` of `ListStorageKeys`, for admins only.
+- **Which keys can be revoked** (`pbm_storage_key_notices.go`): `ListStorageKeys`, for admins, names
+  each key that is or may be on hosts beyond its use, with its clusters and hosts.
+  - `REVOKE` needs every cluster that got the key to be proven on another one: each data-bearing
+    member stores the new key and runs with it, no replaced key is left and no record names the old
+    one. A host PMM cannot tell keeps the key at `DO_NOT_REVOKE`, with since when.
+  - `KEPT` is a key that a release left on purpose, with who confirmed that release. One that is a
+    host's replaced key is `DO_NOT_REVOKE`.
+  - A member whose scan cannot be read is not known; it does not fail the list. `only_unmanaged`
+    reads no scan and judges managed clusters by PMM's records alone.
+  - `ConfirmStorageKeyReplaced` records that a person replaced the key at the storage provider. It
+    is refused for a key PMM still has, one a managed cluster has applied, and while a configure is
+    open on a managed cluster that got it. The records stay open, and a managed cluster can then be
+    uninstalled with them.
 - **The shared-directory check** (`pbm_fs_check`) proves the backup agents of the sealed
   members, hidden and delayed ones included and arbiters never, see one directory and can
   each write in what the others create there: the directory the settings set, which the

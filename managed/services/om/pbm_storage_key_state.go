@@ -19,6 +19,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -75,7 +76,11 @@ type hostStorageKey struct {
 	// runsUnnamed says that pbm-agent runs with a typed key whose id is none.
 	runsUnnamed bool
 	// idle says that pbm-agent runs without a typed key, or does not run.
-	idle      bool
+	idle bool
+	// unread says that the scan could not be read.
+	unread bool
+	// ownFile says that the host has a storage key file a person made.
+	ownFile   bool
 	scannedAt time.Time
 }
 
@@ -90,6 +95,7 @@ func hostStorageKeyOf(facts map[string]any, scannedAt time.Time) hostStorageKey 
 	}
 	host := hostStorageKey{
 		stored: keyRef(factPbmHostStorageKeyRef), running: keyRef(factPbmHostStorageKeyRunning), scannedAt: scannedAt,
+		ownFile: factString(facts, factPbmHostStorageKeyFile) == pbmKeyFileOk,
 	}
 	unit, running := factString(facts, factPbmHostUnitActive), factString(facts, factPbmHostStorageKeyRunning)
 	host.runsUnnamed = running != "" && running != pbmKeyRefAbsent && host.running == ""
@@ -112,6 +118,12 @@ func (h hostStorageKey) runsKey() bool {
 type memberStorageKey struct {
 	member *models.OmClusterMember
 	state  omv1.MemberStorageKeyState
+	// ownFileIgnored says that a storage key file a person made is on the host while PMM's key is used.
+	ownFileIgnored bool
+	// replacedLeft says that a key that was replaced may still be on the host too.
+	replacedLeft bool
+	// unknownSince is when the host was last read, when that is long ago or the read could not tell; nil when PMM has no such time.
+	unknownSince *time.Time
 }
 
 // steppable reports whether a configure has a step for the member, which needs its MongoDB service.
@@ -130,7 +142,7 @@ type clusterStorageKey struct {
 // readClusterStorageKey compares the storage key on each member to the one PMM applied, given the scans by member id; the newer of
 // a scan and PMM's own record of the host counts.
 func readClusterStorageKey(
-	q *reform.Querier, store storageKeyStore, clusterID string, applied *models.AcceptedBackupConfig, scans map[string]hostStorageKey,
+	q *reform.Querier, store storageKeyStore, clusterID string, applied *models.AcceptedBackupConfig, scans map[string]hostStorageKey, now time.Time,
 ) (clusterStorageKey, error) {
 	var key clusterStorageKey
 	if applied != nil {
@@ -147,11 +159,25 @@ func readClusterStorageKey(
 		}
 		items, scan := key.records.items[member.ID], scans[member.ID]
 		recordedAt := store.recordedAt[memberNode(member)]
-		found := memberStorageKey{member: member}
+		found := memberStorageKey{member: member, ownFileIgnored: scan.ownFile && key.want != ""}
+		if scan.unread {
+			found.state = omv1.MemberStorageKeyState_MEMBER_STORAGE_KEY_STATE_NOT_KNOWN
+			if !recordedAt.IsZero() {
+				found.unknownSince = &recordedAt
+			}
+			found.replacedLeft = slices.ContainsFunc(items, func(item storageKeyItem) bool { return !item.inUse() })
+			key.members = append(key.members, found)
+			continue
+		}
 		if scan.known && scan.scannedAt.After(recordedAt) {
 			found.state = scan.stateFor(key.want)
+			found.replacedLeft = slices.Contains(scan.files, storageKeyItemPrevious)
 		} else {
 			found.state = recordedKeyState(key.want, items, !recordedAt.IsZero())
+			found.replacedLeft = slices.ContainsFunc(items, func(item storageKeyItem) bool { return !item.inUse() })
+		}
+		if !scan.scannedAt.IsZero() && (!scan.known || now.Sub(scan.scannedAt) > pbmStaleAfter) {
+			found.unknownSince = &scan.scannedAt
 		}
 		key.members = append(key.members, found)
 	}
@@ -306,6 +332,14 @@ func (c clusterStorageKey) gap() (string, string) {
 func storageKeyExists(q *reform.Querier, keyRef string) (bool, error) {
 	owner, err := storageKeyOwner(q, keyRef)
 	return owner != nil, err
+}
+
+// pbmConfigHasKeys reports whether a reduced configuration read from PBM names a storage key as set.
+func pbmConfigHasKeys(facts map[string]any) bool {
+	config, _ := facts[factPbmClusterConfig].(map[string]any)
+	storage, _ := config["storage"].(map[string]any)
+	secrets, _ := storage["secrets"].(map[string]any)
+	return slices.Contains(slices.Collect(maps.Values(secrets)), any(pbmSecretSet))
 }
 
 // reconcileStorageKeys closes PMM's records of typed storage keys that a later scan shows to be gone from a host, whichever

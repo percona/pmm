@@ -73,6 +73,8 @@ const (
 	OmService_TriggerRelease_FullMethodName                = "/om.v1.OmService/TriggerRelease"
 	OmService_GetReleasePlan_FullMethodName                = "/om.v1.OmService/GetReleasePlan"
 	OmService_GetReleaseReport_FullMethodName              = "/om.v1.OmService/GetReleaseReport"
+	OmService_ListStorageKeys_FullMethodName               = "/om.v1.OmService/ListStorageKeys"
+	OmService_ConfirmStorageKeyReplaced_FullMethodName     = "/om.v1.OmService/ConfirmStorageKeyReplaced"
 	OmService_TriggerElevationFix_FullMethodName           = "/om.v1.OmService/TriggerElevationFix"
 	OmService_InstallPbm_FullMethodName                    = "/om.v1.OmService/InstallPbm"
 	OmService_UninstallPbm_FullMethodName                  = "/om.v1.OmService/UninstallPbm"
@@ -243,6 +245,10 @@ type OmServiceClient interface {
 	GetReleasePlan(ctx context.Context, in *GetReleasePlanRequest, opts ...grpc.CallOption) (*GetReleasePlanResponse, error)
 	// GetReleaseReport returns what a release does with the backup storage key.
 	GetReleaseReport(ctx context.Context, in *GetReleaseReportRequest, opts ...grpc.CallOption) (*GetReleaseReportResponse, error)
+	// ListStorageKeys returns where the storage keys are that PMM placed on hosts.
+	ListStorageKeys(ctx context.Context, in *ListStorageKeysRequest, opts ...grpc.CallOption) (*ListStorageKeysResponse, error)
+	// ConfirmStorageKeyReplaced records that a storage key is replaced at the storage provider.
+	ConfirmStorageKeyReplaced(ctx context.Context, in *ConfirmStorageKeyReplacedRequest, opts ...grpc.CallOption) (*ConfirmStorageKeyReplacedResponse, error)
 	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
 	TriggerElevationFix(ctx context.Context, in *TriggerElevationFixRequest, opts ...grpc.CallOption) (*TriggerElevationFixResponse, error)
 	// InstallPbm installs Percona Backup for MongoDB on a managed replica set's data-bearing members.
@@ -819,6 +825,26 @@ func (c *omServiceClient) GetReleaseReport(ctx context.Context, in *GetReleaseRe
 	return out, nil
 }
 
+func (c *omServiceClient) ListStorageKeys(ctx context.Context, in *ListStorageKeysRequest, opts ...grpc.CallOption) (*ListStorageKeysResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListStorageKeysResponse)
+	err := c.cc.Invoke(ctx, OmService_ListStorageKeys_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ConfirmStorageKeyReplaced(ctx context.Context, in *ConfirmStorageKeyReplacedRequest, opts ...grpc.CallOption) (*ConfirmStorageKeyReplacedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmStorageKeyReplacedResponse)
+	err := c.cc.Invoke(ctx, OmService_ConfirmStorageKeyReplaced_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *omServiceClient) TriggerElevationFix(ctx context.Context, in *TriggerElevationFixRequest, opts ...grpc.CallOption) (*TriggerElevationFixResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TriggerElevationFixResponse)
@@ -1149,6 +1175,10 @@ type OmServiceServer interface {
 	GetReleasePlan(context.Context, *GetReleasePlanRequest) (*GetReleasePlanResponse, error)
 	// GetReleaseReport returns what a release does with the backup storage key.
 	GetReleaseReport(context.Context, *GetReleaseReportRequest) (*GetReleaseReportResponse, error)
+	// ListStorageKeys returns where the storage keys are that PMM placed on hosts.
+	ListStorageKeys(context.Context, *ListStorageKeysRequest) (*ListStorageKeysResponse, error)
+	// ConfirmStorageKeyReplaced records that a storage key is replaced at the storage provider.
+	ConfirmStorageKeyReplaced(context.Context, *ConfirmStorageKeyReplacedRequest) (*ConfirmStorageKeyReplacedResponse, error)
 	// TriggerElevationFix starts verifying that a managed cluster's members can elevate, offering the fix inline when one cannot.
 	TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error)
 	// InstallPbm installs Percona Backup for MongoDB on a managed replica set's data-bearing members.
@@ -1405,6 +1435,14 @@ func (UnimplementedOmServiceServer) GetReleasePlan(context.Context, *GetReleaseP
 
 func (UnimplementedOmServiceServer) GetReleaseReport(context.Context, *GetReleaseReportRequest) (*GetReleaseReportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetReleaseReport not implemented")
+}
+
+func (UnimplementedOmServiceServer) ListStorageKeys(context.Context, *ListStorageKeysRequest) (*ListStorageKeysResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListStorageKeys not implemented")
+}
+
+func (UnimplementedOmServiceServer) ConfirmStorageKeyReplaced(context.Context, *ConfirmStorageKeyReplacedRequest) (*ConfirmStorageKeyReplacedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmStorageKeyReplaced not implemented")
 }
 
 func (UnimplementedOmServiceServer) TriggerElevationFix(context.Context, *TriggerElevationFixRequest) (*TriggerElevationFixResponse, error) {
@@ -2453,6 +2491,42 @@ func _OmService_GetReleaseReport_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_ListStorageKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListStorageKeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ListStorageKeys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ListStorageKeys_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ListStorageKeys(ctx, req.(*ListStorageKeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ConfirmStorageKeyReplaced_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmStorageKeyReplacedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ConfirmStorageKeyReplaced(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ConfirmStorageKeyReplaced_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ConfirmStorageKeyReplaced(ctx, req.(*ConfirmStorageKeyReplacedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OmService_TriggerElevationFix_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TriggerElevationFixRequest)
 	if err := dec(in); err != nil {
@@ -2995,6 +3069,14 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetReleaseReport",
 			Handler:    _OmService_GetReleaseReport_Handler,
+		},
+		{
+			MethodName: "ListStorageKeys",
+			Handler:    _OmService_ListStorageKeys_Handler,
+		},
+		{
+			MethodName: "ConfirmStorageKeyReplaced",
+			Handler:    _OmService_ConfirmStorageKeyReplaced_Handler,
 		},
 		{
 			MethodName: "TriggerElevationFix",

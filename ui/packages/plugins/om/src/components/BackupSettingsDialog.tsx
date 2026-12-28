@@ -35,6 +35,7 @@ import { useAuth } from '@pmm-extensions/api';
 import { OmError } from './OmError';
 import { ConfigurePbmDialog, ConfigurePbmProgress } from './ConfigurePbmDialog';
 import { PbmConfigureNotice } from './PbmNotices';
+import { ClusterStorageKeys } from './StorageKeyNotices';
 import { useRowDialog } from './RowDialogHost';
 import {
   BackupStorageForm,
@@ -658,6 +659,17 @@ const AdminBackupSettings = ({
               keysWillBeDeleted={keysWillBeDeleted}
             />
           )}
+          <ClusterStorageKeys
+            clusterId={clusterId}
+            onConfigure={
+              canMutate &&
+              pbmByOperations &&
+              !busy &&
+              configure?.state === 'applied'
+                ? () => onConfigure(null)
+                : undefined
+            }
+          />
           {saved === 'all' &&
             !busy &&
             !updateStorage.isError &&

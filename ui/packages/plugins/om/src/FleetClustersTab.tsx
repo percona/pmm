@@ -102,6 +102,7 @@ import type {
   OmProcessRole,
 } from './types';
 import { OmError } from './components/OmError';
+import { UnmanagedStorageKeys } from './components/StorageKeyNotices';
 import {
   useTableUrlState,
   type TableUrlStateOptions,
@@ -1090,6 +1091,7 @@ const FleetClusters = () => {
           up={data.summary.up_services}
           down={data.summary.down_services}
         />
+        <UnmanagedStorageKeys />
       </Stack>
 
       {rows.length === 0 ? (

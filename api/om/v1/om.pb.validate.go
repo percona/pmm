@@ -35,6 +35,9 @@ var (
 	_ = sort.Sort
 )
 
+// define the regex for a UUID once up-front
+var _om_uuidPattern = regexp.MustCompile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
 // Validate checks the field values on TopologyService with the rules defined
 // in the proto definition for this message. If any rules are violated, the
 // first error encountered is returned, or nil if there are no violations.
@@ -18039,6 +18042,1147 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = PbmMemberHostValidationError{}
+
+// Validate checks the field values on ListStorageKeysRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListStorageKeysRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListStorageKeysRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListStorageKeysRequestMultiError, or nil if none found.
+func (m *ListStorageKeysRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListStorageKeysRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OnlyUnmanaged
+
+	if m.ClusterId != nil {
+		if err := m._validateUuid(m.GetClusterId()); err != nil {
+			err = ListStorageKeysRequestValidationError{
+				field:  "ClusterId",
+				reason: "value must be a valid UUID",
+				cause:  err,
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if m.ProjectId != nil {
+		if err := m._validateUuid(m.GetProjectId()); err != nil {
+			err = ListStorageKeysRequestValidationError{
+				field:  "ProjectId",
+				reason: "value must be a valid UUID",
+				cause:  err,
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if len(errors) > 0 {
+		return ListStorageKeysRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+func (m *ListStorageKeysRequest) _validateUuid(uuid string) error {
+	if matched := _om_uuidPattern.MatchString(uuid); !matched {
+		return errors.New("invalid uuid format")
+	}
+
+	return nil
+}
+
+// ListStorageKeysRequestMultiError is an error wrapping multiple validation
+// errors returned by ListStorageKeysRequest.ValidateAll() if the designated
+// constraints aren't met.
+type ListStorageKeysRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListStorageKeysRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListStorageKeysRequestMultiError) AllErrors() []error { return m }
+
+// ListStorageKeysRequestValidationError is the validation error returned by
+// ListStorageKeysRequest.Validate if the designated constraints aren't met.
+type ListStorageKeysRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListStorageKeysRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListStorageKeysRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListStorageKeysRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListStorageKeysRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListStorageKeysRequestValidationError) ErrorName() string {
+	return "ListStorageKeysRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListStorageKeysRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListStorageKeysRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListStorageKeysRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListStorageKeysRequestValidationError{}
+
+// Validate checks the field values on ListStorageKeysResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListStorageKeysResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListStorageKeysResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListStorageKeysResponseMultiError, or nil if none found.
+func (m *ListStorageKeysResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListStorageKeysResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetNotices() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListStorageKeysResponseValidationError{
+						field:  fmt.Sprintf("Notices[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListStorageKeysResponseValidationError{
+						field:  fmt.Sprintf("Notices[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListStorageKeysResponseValidationError{
+					field:  fmt.Sprintf("Notices[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetMembers() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListStorageKeysResponseValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListStorageKeysResponseValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListStorageKeysResponseValidationError{
+					field:  fmt.Sprintf("Members[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for KeysInPbmConfig
+
+	if len(errors) > 0 {
+		return ListStorageKeysResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListStorageKeysResponseMultiError is an error wrapping multiple validation
+// errors returned by ListStorageKeysResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ListStorageKeysResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListStorageKeysResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListStorageKeysResponseMultiError) AllErrors() []error { return m }
+
+// ListStorageKeysResponseValidationError is the validation error returned by
+// ListStorageKeysResponse.Validate if the designated constraints aren't met.
+type ListStorageKeysResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListStorageKeysResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListStorageKeysResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListStorageKeysResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListStorageKeysResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListStorageKeysResponseValidationError) ErrorName() string {
+	return "ListStorageKeysResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListStorageKeysResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListStorageKeysResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListStorageKeysResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListStorageKeysResponseValidationError{}
+
+// Validate checks the field values on StorageKeyNotice with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *StorageKeyNotice) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on StorageKeyNotice with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// StorageKeyNoticeMultiError, or nil if none found.
+func (m *StorageKeyNotice) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *StorageKeyNotice) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for KeyRef
+
+	// no validation rules for Scope
+
+	// no validation rules for ProjectName
+
+	// no validation rules for Status
+
+	// no validation rules for InUse
+
+	for idx, item := range m.GetClusters() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StorageKeyNoticeValidationError{
+						field:  fmt.Sprintf("Clusters[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StorageKeyNoticeValidationError{
+						field:  fmt.Sprintf("Clusters[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StorageKeyNoticeValidationError{
+					field:  fmt.Sprintf("Clusters[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if m.AnsweredBy != nil {
+		// no validation rules for AnsweredBy
+	}
+
+	if m.AnsweredAt != nil {
+		if all {
+			switch v := interface{}(m.GetAnsweredAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StorageKeyNoticeValidationError{
+						field:  "AnsweredAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StorageKeyNoticeValidationError{
+						field:  "AnsweredAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetAnsweredAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StorageKeyNoticeValidationError{
+					field:  "AnsweredAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return StorageKeyNoticeMultiError(errors)
+	}
+
+	return nil
+}
+
+// StorageKeyNoticeMultiError is an error wrapping multiple validation errors
+// returned by StorageKeyNotice.ValidateAll() if the designated constraints
+// aren't met.
+type StorageKeyNoticeMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m StorageKeyNoticeMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m StorageKeyNoticeMultiError) AllErrors() []error { return m }
+
+// StorageKeyNoticeValidationError is the validation error returned by
+// StorageKeyNotice.Validate if the designated constraints aren't met.
+type StorageKeyNoticeValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e StorageKeyNoticeValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e StorageKeyNoticeValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e StorageKeyNoticeValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e StorageKeyNoticeValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e StorageKeyNoticeValidationError) ErrorName() string { return "StorageKeyNoticeValidationError" }
+
+// Error satisfies the builtin error interface
+func (e StorageKeyNoticeValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sStorageKeyNotice.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = StorageKeyNoticeValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = StorageKeyNoticeValidationError{}
+
+// Validate checks the field values on StorageKeyCluster with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *StorageKeyCluster) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on StorageKeyCluster with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// StorageKeyClusterMultiError, or nil if none found.
+func (m *StorageKeyCluster) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *StorageKeyCluster) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for ClusterId
+
+	// no validation rules for Name
+
+	// no validation rules for Managed
+
+	for idx, item := range m.GetHosts() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StorageKeyClusterValidationError{
+						field:  fmt.Sprintf("Hosts[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StorageKeyClusterValidationError{
+						field:  fmt.Sprintf("Hosts[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StorageKeyClusterValidationError{
+					field:  fmt.Sprintf("Hosts[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if m.KeptBy != nil {
+		// no validation rules for KeptBy
+	}
+
+	if m.KeptAt != nil {
+		if all {
+			switch v := interface{}(m.GetKeptAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StorageKeyClusterValidationError{
+						field:  "KeptAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StorageKeyClusterValidationError{
+						field:  "KeptAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetKeptAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StorageKeyClusterValidationError{
+					field:  "KeptAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return StorageKeyClusterMultiError(errors)
+	}
+
+	return nil
+}
+
+// StorageKeyClusterMultiError is an error wrapping multiple validation errors
+// returned by StorageKeyCluster.ValidateAll() if the designated constraints
+// aren't met.
+type StorageKeyClusterMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m StorageKeyClusterMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m StorageKeyClusterMultiError) AllErrors() []error { return m }
+
+// StorageKeyClusterValidationError is the validation error returned by
+// StorageKeyCluster.Validate if the designated constraints aren't met.
+type StorageKeyClusterValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e StorageKeyClusterValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e StorageKeyClusterValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e StorageKeyClusterValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e StorageKeyClusterValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e StorageKeyClusterValidationError) ErrorName() string {
+	return "StorageKeyClusterValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e StorageKeyClusterValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sStorageKeyCluster.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = StorageKeyClusterValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = StorageKeyClusterValidationError{}
+
+// Validate checks the field values on StorageKeyHost with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *StorageKeyHost) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on StorageKeyHost with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in StorageKeyHostMultiError,
+// or nil if none found.
+func (m *StorageKeyHost) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *StorageKeyHost) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Host
+
+	if m.NotKnownSince != nil {
+		if all {
+			switch v := interface{}(m.GetNotKnownSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StorageKeyHostValidationError{
+						field:  "NotKnownSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StorageKeyHostValidationError{
+						field:  "NotKnownSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetNotKnownSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StorageKeyHostValidationError{
+					field:  "NotKnownSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return StorageKeyHostMultiError(errors)
+	}
+
+	return nil
+}
+
+// StorageKeyHostMultiError is an error wrapping multiple validation errors
+// returned by StorageKeyHost.ValidateAll() if the designated constraints
+// aren't met.
+type StorageKeyHostMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m StorageKeyHostMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m StorageKeyHostMultiError) AllErrors() []error { return m }
+
+// StorageKeyHostValidationError is the validation error returned by
+// StorageKeyHost.Validate if the designated constraints aren't met.
+type StorageKeyHostValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e StorageKeyHostValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e StorageKeyHostValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e StorageKeyHostValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e StorageKeyHostValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e StorageKeyHostValidationError) ErrorName() string { return "StorageKeyHostValidationError" }
+
+// Error satisfies the builtin error interface
+func (e StorageKeyHostValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sStorageKeyHost.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = StorageKeyHostValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = StorageKeyHostValidationError{}
+
+// Validate checks the field values on MemberStorageKey with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *MemberStorageKey) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on MemberStorageKey with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// MemberStorageKeyMultiError, or nil if none found.
+func (m *MemberStorageKey) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *MemberStorageKey) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for MemberId
+
+	// no validation rules for Host
+
+	// no validation rules for State
+
+	// no validation rules for ReplacedKeyLeft
+
+	// no validation rules for HostKeyFileIgnored
+
+	if len(errors) > 0 {
+		return MemberStorageKeyMultiError(errors)
+	}
+
+	return nil
+}
+
+// MemberStorageKeyMultiError is an error wrapping multiple validation errors
+// returned by MemberStorageKey.ValidateAll() if the designated constraints
+// aren't met.
+type MemberStorageKeyMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m MemberStorageKeyMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m MemberStorageKeyMultiError) AllErrors() []error { return m }
+
+// MemberStorageKeyValidationError is the validation error returned by
+// MemberStorageKey.Validate if the designated constraints aren't met.
+type MemberStorageKeyValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e MemberStorageKeyValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e MemberStorageKeyValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e MemberStorageKeyValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e MemberStorageKeyValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e MemberStorageKeyValidationError) ErrorName() string { return "MemberStorageKeyValidationError" }
+
+// Error satisfies the builtin error interface
+func (e MemberStorageKeyValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sMemberStorageKey.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = MemberStorageKeyValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = MemberStorageKeyValidationError{}
+
+// Validate checks the field values on ConfirmStorageKeyReplacedRequest with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the first error encountered is returned, or nil if there are
+// no violations.
+func (m *ConfirmStorageKeyReplacedRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ConfirmStorageKeyReplacedRequest with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// ConfirmStorageKeyReplacedRequestMultiError, or nil if none found.
+func (m *ConfirmStorageKeyReplacedRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ConfirmStorageKeyReplacedRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if err := m._validateUuid(m.GetKeyRef()); err != nil {
+		err = ConfirmStorageKeyReplacedRequestValidationError{
+			field:  "KeyRef",
+			reason: "value must be a valid UUID",
+			cause:  err,
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return ConfirmStorageKeyReplacedRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+func (m *ConfirmStorageKeyReplacedRequest) _validateUuid(uuid string) error {
+	if matched := _om_uuidPattern.MatchString(uuid); !matched {
+		return errors.New("invalid uuid format")
+	}
+
+	return nil
+}
+
+// ConfirmStorageKeyReplacedRequestMultiError is an error wrapping multiple
+// validation errors returned by
+// ConfirmStorageKeyReplacedRequest.ValidateAll() if the designated
+// constraints aren't met.
+type ConfirmStorageKeyReplacedRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ConfirmStorageKeyReplacedRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ConfirmStorageKeyReplacedRequestMultiError) AllErrors() []error { return m }
+
+// ConfirmStorageKeyReplacedRequestValidationError is the validation error
+// returned by ConfirmStorageKeyReplacedRequest.Validate if the designated
+// constraints aren't met.
+type ConfirmStorageKeyReplacedRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ConfirmStorageKeyReplacedRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ConfirmStorageKeyReplacedRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ConfirmStorageKeyReplacedRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ConfirmStorageKeyReplacedRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ConfirmStorageKeyReplacedRequestValidationError) ErrorName() string {
+	return "ConfirmStorageKeyReplacedRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ConfirmStorageKeyReplacedRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sConfirmStorageKeyReplacedRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ConfirmStorageKeyReplacedRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ConfirmStorageKeyReplacedRequestValidationError{}
+
+// Validate checks the field values on ConfirmStorageKeyReplacedResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the first error encountered is returned, or nil if there are
+// no violations.
+func (m *ConfirmStorageKeyReplacedResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ConfirmStorageKeyReplacedResponse
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the result is a list of violation errors wrapped in
+// ConfirmStorageKeyReplacedResponseMultiError, or nil if none found.
+func (m *ConfirmStorageKeyReplacedResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ConfirmStorageKeyReplacedResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return ConfirmStorageKeyReplacedResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ConfirmStorageKeyReplacedResponseMultiError is an error wrapping multiple
+// validation errors returned by
+// ConfirmStorageKeyReplacedResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ConfirmStorageKeyReplacedResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ConfirmStorageKeyReplacedResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ConfirmStorageKeyReplacedResponseMultiError) AllErrors() []error { return m }
+
+// ConfirmStorageKeyReplacedResponseValidationError is the validation error
+// returned by ConfirmStorageKeyReplacedResponse.Validate if the designated
+// constraints aren't met.
+type ConfirmStorageKeyReplacedResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ConfirmStorageKeyReplacedResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ConfirmStorageKeyReplacedResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ConfirmStorageKeyReplacedResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ConfirmStorageKeyReplacedResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ConfirmStorageKeyReplacedResponseValidationError) ErrorName() string {
+	return "ConfirmStorageKeyReplacedResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ConfirmStorageKeyReplacedResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sConfirmStorageKeyReplacedResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ConfirmStorageKeyReplacedResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ConfirmStorageKeyReplacedResponseValidationError{}
 
 // Validate checks the field values on ListClusterPbmSummariesRequest with the
 // rules defined in the proto definition for this message. If any rules are

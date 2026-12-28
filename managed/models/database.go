@@ -2182,6 +2182,14 @@ END $$`,
 		`ALTER TABLE om_restores ADD COLUMN resume_schedules BOOLEAN NOT NULL DEFAULT false`,
 		`ALTER TABLE om_restores ALTER COLUMN resume_schedules DROP DEFAULT`,
 	},
+	{
+		// Operations for MongoDB: the storage keys an admin replaced at the storage provider while hosts may still hold them.
+		`CREATE TABLE om_storage_key_answers (
+  key_ref UUID PRIMARY KEY,
+  answered_by TEXT NOT NULL,
+  answered_at TIMESTAMPTZ NOT NULL
+)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

@@ -12810,6 +12810,322 @@
         }
       }
     },
+    "/v1/om/storageKeys": {
+      "get": {
+        "description": "Returns, to admins only, which hosts still hold a replaced backup storage key and whether it can be revoked, never the key.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "List the storage keys on hosts",
+        "operationId": "ListStorageKeys",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The cluster whose hosts have or had the keys; its members are returned too.",
+            "name": "cluster_id",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "The project the keys were typed for.",
+            "name": "project_id",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "description": "Only the keys on hosts of clusters that PMM does not manage.",
+            "name": "only_unmanaged",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ListStorageKeysResponse returns the keys to say something about, never a key's value.",
+              "type": "object",
+              "properties": {
+                "notices": {
+                  "description": "The storage keys a person should know about.",
+                  "type": "array",
+                  "items": {
+                    "description": "StorageKeyNotice is a storage key that PMM placed on hosts and what is known of it since.",
+                    "type": "object",
+                    "properties": {
+                      "key_ref": {
+                        "description": "The id PMM gave the key, which is not a part of it.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "scope": {
+                        "description": "OmSettingSource says where an effective setting value came from.",
+                        "type": "string",
+                        "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+                        "enum": [
+                          "OM_SETTING_SOURCE_UNSPECIFIED",
+                          "OM_SETTING_SOURCE_CLUSTER",
+                          "OM_SETTING_SOURCE_GLOBAL",
+                          "OM_SETTING_SOURCE_DEFAULT",
+                          "OM_SETTING_SOURCE_PROJECT"
+                        ],
+                        "x-order": 1
+                      },
+                      "project_name": {
+                        "description": "The project the key was typed for, empty for another scope.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "status": {
+                        "description": "StorageKeyStatus is what can be done with a storage key PMM placed on hosts.",
+                        "type": "string",
+                        "default": "STORAGE_KEY_STATUS_UNSPECIFIED",
+                        "enum": [
+                          "STORAGE_KEY_STATUS_UNSPECIFIED",
+                          "STORAGE_KEY_STATUS_KEPT",
+                          "STORAGE_KEY_STATUS_DO_NOT_REVOKE",
+                          "STORAGE_KEY_STATUS_REVOKE"
+                        ],
+                        "x-order": 3
+                      },
+                      "in_use": {
+                        "description": "Whether PMM still has the key and may put it on hosts.",
+                        "type": "boolean",
+                        "x-order": 4
+                      },
+                      "clusters": {
+                        "description": "The clusters whose hosts may hold the key.",
+                        "type": "array",
+                        "items": {
+                          "description": "StorageKeyCluster is a cluster with a storage key on its hosts.",
+                          "type": "object",
+                          "properties": {
+                            "cluster_id": {
+                              "description": "The cluster's id.",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "name": {
+                              "description": "The cluster's name.",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "managed": {
+                              "description": "Whether PMM manages the cluster.",
+                              "type": "boolean",
+                              "x-order": 2
+                            },
+                            "hosts": {
+                              "description": "The hosts concerned.",
+                              "type": "array",
+                              "items": {
+                                "description": "StorageKeyHost is a host with a storage key.",
+                                "type": "object",
+                                "properties": {
+                                  "host": {
+                                    "description": "The host's name.",
+                                    "type": "string",
+                                    "x-order": 0
+                                  },
+                                  "not_known_since": {
+                                    "description": "Since when PMM has not read the host, unset while its reads are recent or when it has no time.",
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "x-nullable": true,
+                                    "x-order": 1
+                                  }
+                                }
+                              },
+                              "x-order": 3
+                            },
+                            "kept_by": {
+                              "description": "Who chose to keep the key on the hosts when the cluster was released, unset when nobody did.",
+                              "type": "string",
+                              "x-nullable": true,
+                              "x-order": 4
+                            },
+                            "kept_at": {
+                              "description": "When the cluster was released with its key kept.",
+                              "type": "string",
+                              "format": "date-time",
+                              "x-nullable": true,
+                              "x-order": 5
+                            }
+                          }
+                        },
+                        "x-order": 5
+                      },
+                      "answered_by": {
+                        "description": "Who said that the key is replaced at the storage provider, unset while nobody did.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 6
+                      },
+                      "answered_at": {
+                        "description": "When that was said.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-nullable": true,
+                        "x-order": 7
+                      }
+                    }
+                  },
+                  "x-order": 0
+                },
+                "members": {
+                  "description": "The storage key on each data-bearing member of the asked cluster.",
+                  "type": "array",
+                  "items": {
+                    "description": "MemberStorageKey is the storage key on one member.",
+                    "type": "object",
+                    "properties": {
+                      "member_id": {
+                        "description": "The member's id.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "host": {
+                        "description": "The host the member runs on.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "state": {
+                        "description": "MemberStorageKeyState is how the storage key on a member compares to the one PMM applied.",
+                        "type": "string",
+                        "default": "MEMBER_STORAGE_KEY_STATE_UNSPECIFIED",
+                        "enum": [
+                          "MEMBER_STORAGE_KEY_STATE_UNSPECIFIED",
+                          "MEMBER_STORAGE_KEY_STATE_IN_PLACE",
+                          "MEMBER_STORAGE_KEY_STATE_OTHER_KEY",
+                          "MEMBER_STORAGE_KEY_STATE_MISSING",
+                          "MEMBER_STORAGE_KEY_STATE_OVERRIDDEN",
+                          "MEMBER_STORAGE_KEY_STATE_NOT_KNOWN"
+                        ],
+                        "x-order": 2
+                      },
+                      "replaced_key_left": {
+                        "description": "Whether the host also has a key that was replaced.",
+                        "type": "boolean",
+                        "x-order": 3
+                      },
+                      "host_key_file_ignored": {
+                        "description": "Whether PMM's key is used instead of the host's own key file.",
+                        "type": "boolean",
+                        "x-order": 4
+                      }
+                    }
+                  },
+                  "x-order": 1
+                },
+                "keys_in_pbm_config": {
+                  "description": "Whether PBM's configuration in the asked cluster's database holds a storage key, read after PMM applied it last.",
+                  "type": "boolean",
+                  "x-order": 2
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/storageKeys/{key_ref}:confirmReplaced": {
+      "post": {
+        "description": "Records that a key PMM no longer has is replaced at the storage provider; PMM still knows the hosts that may hold it.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Confirm that a storage key is replaced",
+        "operationId": "ConfirmStorageKeyReplaced",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The id PMM gave the key.",
+            "name": "key_ref",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "ConfirmStorageKeyReplacedRequest says that a storage key is replaced at the storage provider.",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ConfirmStorageKeyReplacedResponse acknowledges the answer.",
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/topology": {
       "get": {
         "description": "Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.",

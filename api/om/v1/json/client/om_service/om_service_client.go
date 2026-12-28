@@ -67,6 +67,8 @@ type ClientService interface {
 
 	ConfirmOperation(params *ConfirmOperationParams, opts ...ClientOption) (*ConfirmOperationOK, error)
 
+	ConfirmStorageKeyReplaced(params *ConfirmStorageKeyReplacedParams, opts ...ClientOption) (*ConfirmStorageKeyReplacedOK, error)
+
 	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
 
 	CreateBackupPolicy(params *CreateBackupPolicyParams, opts ...ClientOption) (*CreateBackupPolicyOK, error)
@@ -150,6 +152,8 @@ type ClientService interface {
 	ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error)
 
 	ListScheduledBackups(params *ListScheduledBackupsParams, opts ...ClientOption) (*ListScheduledBackupsOK, error)
+
+	ListStorageKeys(params *ListStorageKeysParams, opts ...ClientOption) (*ListStorageKeysOK, error)
 
 	ListTopologyRuns(params *ListTopologyRunsParams, opts ...ClientOption) (*ListTopologyRunsOK, error)
 
@@ -544,6 +548,50 @@ func (a *Client) ConfirmOperation(params *ConfirmOperationParams, opts ...Client
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ConfirmOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ConfirmStorageKeyReplaced confirms that a storage key is replaced
+
+Records that a key PMM no longer has is replaced at the storage provider; PMM still knows the hosts that may hold it.
+*/
+func (a *Client) ConfirmStorageKeyReplaced(params *ConfirmStorageKeyReplacedParams, opts ...ClientOption) (*ConfirmStorageKeyReplacedOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewConfirmStorageKeyReplacedParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ConfirmStorageKeyReplaced",
+		Method:             "POST",
+		PathPattern:        "/v1/om/storageKeys/{key_ref}:confirmReplaced",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ConfirmStorageKeyReplacedReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ConfirmStorageKeyReplacedOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ConfirmStorageKeyReplacedDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -2392,6 +2440,50 @@ func (a *Client) ListScheduledBackups(params *ListScheduledBackupsParams, opts .
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ListScheduledBackupsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ListStorageKeys lists the storage keys on hosts
+
+Returns, to admins only, which hosts still hold a replaced backup storage key and whether it can be revoked, never the key.
+*/
+func (a *Client) ListStorageKeys(params *ListStorageKeysParams, opts ...ClientOption) (*ListStorageKeysOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListStorageKeysParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListStorageKeys",
+		Method:             "GET",
+		PathPattern:        "/v1/om/storageKeys",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListStorageKeysReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListStorageKeysOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListStorageKeysDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

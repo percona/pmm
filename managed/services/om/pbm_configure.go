@@ -1145,7 +1145,7 @@ func pbmConfigureState(
 	if err != nil {
 		return nil, err
 	}
-	key, err := readClusterStorageKey(q, keys, clusterID, applied, reads.keys)
+	key, err := readClusterStorageKey(q, keys, clusterID, applied, reads.keys, time.Now())
 	if err != nil {
 		return nil, err
 	}

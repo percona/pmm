@@ -108,6 +108,8 @@ var rules = map[string]role{
 	"/om.v1.OmService/InstallPbm":                    admin,
 	"/om.v1.OmService/UninstallPbm":                  admin,
 	"/om.v1.OmService/ConfigurePbm":                  admin,
+	"/om.v1.OmService/ListStorageKeys":               admin,
+	"/om.v1.OmService/ConfirmStorageKeyReplaced":     admin,
 	"/om.v1.OmService/RunBackup":                     admin,
 	"/om.v1.OmService/ListBackups":                   viewer,
 	"/om.v1.OmService/DeleteBackup":                  admin,
@@ -175,6 +177,7 @@ var rules = map[string]role{
 	"/v1/om/releaseReports":       admin,
 	"/v1/om/restoreChecks":        admin,
 	"/v1/om/restores":             admin,
+	"/v1/om/storageKeys":          admin,
 
 	"/prometheus":      admin,
 	"/victoriametrics": admin,

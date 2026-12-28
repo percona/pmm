@@ -2089,6 +2089,14 @@ message PbmMemberHost {
   optional string connection_form = 12;
 }
 
+// StorageKeyStatus is what can be done with a storage key PMM placed on hosts.
+enum StorageKeyStatus {
+  STORAGE_KEY_STATUS_UNSPECIFIED = 0;
+  STORAGE_KEY_STATUS_KEPT = 1;
+  STORAGE_KEY_STATUS_DO_NOT_REVOKE = 2;
+  STORAGE_KEY_STATUS_REVOKE = 3;
+}
+
 // MemberStorageKeyState is how the storage key on a member compares to the one PMM applied.
 enum MemberStorageKeyState {
   MEMBER_STORAGE_KEY_STATE_UNSPECIFIED = 0;
@@ -2098,6 +2106,93 @@ enum MemberStorageKeyState {
   MEMBER_STORAGE_KEY_STATE_OVERRIDDEN = 4;
   MEMBER_STORAGE_KEY_STATE_NOT_KNOWN = 5;
 }
+
+// ListStorageKeysRequest narrows the storage keys to a cluster or a project; unset returns those of all.
+message ListStorageKeysRequest {
+  // The cluster whose hosts have or had the keys; its members are returned too.
+  optional string cluster_id = 1 [(validate.rules).string.uuid = true];
+  // The project the keys were typed for.
+  optional string project_id = 2 [(validate.rules).string.uuid = true];
+  // Only the keys on hosts of clusters that PMM does not manage.
+  bool only_unmanaged = 3;
+}
+
+// ListStorageKeysResponse returns the keys to say something about, never a key's value.
+message ListStorageKeysResponse {
+  // The storage keys a person should know about.
+  repeated StorageKeyNotice notices = 1;
+  // The storage key on each data-bearing member of the asked cluster.
+  repeated MemberStorageKey members = 2;
+  // Whether PBM's configuration in the asked cluster's database holds a storage key, read after PMM applied it last.
+  bool keys_in_pbm_config = 3;
+}
+
+// StorageKeyNotice is a storage key that PMM placed on hosts and what is known of it since.
+message StorageKeyNotice {
+  // The id PMM gave the key, which is not a part of it.
+  string key_ref = 1;
+  // Where the key was typed.
+  OmSettingSource scope = 2;
+  // The project the key was typed for, empty for another scope.
+  string project_name = 3;
+  // What can be done with the key.
+  StorageKeyStatus status = 4;
+  // Whether PMM still has the key and may put it on hosts.
+  bool in_use = 5;
+  // The clusters whose hosts may hold the key.
+  repeated StorageKeyCluster clusters = 6;
+  // Who said that the key is replaced at the storage provider, unset while nobody did.
+  optional string answered_by = 7;
+  // When that was said.
+  optional google.protobuf.Timestamp answered_at = 8;
+}
+
+// StorageKeyCluster is a cluster with a storage key on its hosts.
+message StorageKeyCluster {
+  // The cluster's id.
+  string cluster_id = 1;
+  // The cluster's name.
+  string name = 2;
+  // Whether PMM manages the cluster.
+  bool managed = 3;
+  // The hosts concerned.
+  repeated StorageKeyHost hosts = 4;
+  // Who chose to keep the key on the hosts when the cluster was released, unset when nobody did.
+  optional string kept_by = 5;
+  // When the cluster was released with its key kept.
+  optional google.protobuf.Timestamp kept_at = 6;
+}
+
+// StorageKeyHost is a host with a storage key.
+message StorageKeyHost {
+  // The host's name.
+  string host = 1;
+  // Since when PMM has not read the host, unset while its reads are recent or when it has no time.
+  optional google.protobuf.Timestamp not_known_since = 2;
+}
+
+// MemberStorageKey is the storage key on one member.
+message MemberStorageKey {
+  // The member's id.
+  string member_id = 1;
+  // The host the member runs on.
+  string host = 2;
+  // How its key compares to the one PMM applied.
+  MemberStorageKeyState state = 3;
+  // Whether the host also has a key that was replaced.
+  bool replaced_key_left = 4;
+  // Whether PMM's key is used instead of the host's own key file.
+  bool host_key_file_ignored = 5;
+}
+
+// ConfirmStorageKeyReplacedRequest says that a storage key is replaced at the storage provider.
+message ConfirmStorageKeyReplacedRequest {
+  // The id PMM gave the key.
+  string key_ref = 1 [(validate.rules).string.uuid = true];
+}
+
+// ConfirmStorageKeyReplacedResponse acknowledges the answer.
+message ConfirmStorageKeyReplacedResponse {}
 
 // ListClusterPbmSummariesRequest is the request for ListClusterPbmSummaries.
 message ListClusterPbmSummariesRequest {
@@ -3592,6 +3687,27 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get a release's report"
       description: "Returns, to admins only, whether a release removes or keeps the storage key on the members, and which members PMM could not clean up."
+    };
+  }
+
+  // ListStorageKeys returns where the storage keys are that PMM placed on hosts.
+  rpc ListStorageKeys(ListStorageKeysRequest) returns (ListStorageKeysResponse) {
+    option (google.api.http) = {get: "/v1/om/storageKeys"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List the storage keys on hosts"
+      description: "Returns, to admins only, which hosts still hold a replaced backup storage key and whether it can be revoked, never the key."
+    };
+  }
+
+  // ConfirmStorageKeyReplaced records that a storage key is replaced at the storage provider.
+  rpc ConfirmStorageKeyReplaced(ConfirmStorageKeyReplacedRequest) returns (ConfirmStorageKeyReplacedResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/storageKeys/{key_ref}:confirmReplaced"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Confirm that a storage key is replaced"
+      description: "Records that a key PMM no longer has is replaced at the storage provider; PMM still knows the hosts that may hold it."
     };
   }
 

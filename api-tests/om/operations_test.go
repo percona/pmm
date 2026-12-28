@@ -203,6 +203,25 @@ func TestGetReleaseReport(t *testing.T) {
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
 
+func TestListStorageKeys(t *testing.T) {
+	t.Parallel()
+
+	_, err := omClient.Default.OMService.ListStorageKeys(&omservice.ListStorageKeysParams{Context: pmmapitests.Context})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestConfirmStorageKeyReplaced(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.ConfirmStorageKeyReplacedParams{
+		KeyRef:  "00000000-0000-0000-0000-000000000000",
+		Body:    struct{}{},
+		Context: pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.ConfirmStorageKeyReplaced(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
 func TestGetBackupRisks(t *testing.T) {
 	t.Parallel()
 

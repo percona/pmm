@@ -103,6 +103,8 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
     'inline Alert on the Review step rendering the trigger mutation error',
   'plugins/om/src/components/RunProgress.tsx':
     'in-dialog Alert rendering the abort mutation error, above the button that fired it',
+  'plugins/om/src/components/StorageKeyNotices.tsx':
+    'notice-level OmError reading the confirm-replaced mutation error',
   'plugins/om/src/components/UninstallDialog.tsx':
     'in-dialog OmError rendering the trigger and confirm mutation errors',
   'plugins/om/src/components/InstallPbmDialog.tsx':

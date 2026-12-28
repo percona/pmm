@@ -161,6 +161,12 @@ func TestConfigureStateIgnoresMembersNoStepReaches(t *testing.T) {
 	}))
 	putStorageKey(t, db, first, away, oldKey)
 	assertConfigureState(t, f.readConfigureState(t), pbmConfigureApplied, "", "")
+	insertStepResult(t, db, first, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
+	notice := storageKeyNotices(t, f.svc, &omv1.ListStorageKeysRequest{ClusterId: &f.clusterID})[oldKey]
+	assert.Equal(t, keyDoNotRevoke, notice.GetStatus())
+	require.Len(t, notice.GetClusters(), 1)
+	require.Len(t, notice.Clusters[0].Hosts, 1)
+	assert.Equal(t, away.Host, notice.Clusters[0].Hosts[0].Host)
 }
 
 func TestConfigureStateOfTheAppliedKey(t *testing.T) {
@@ -185,6 +191,22 @@ func TestConfigureStateOfTheAppliedKey(t *testing.T) {
 	assertConfigureState(t, f.readConfigureState(t), pbmConfigureApplied, pbmReasonKeyNotRunning,
 		"the storage key is stored on node-b, but pbm-agent does not run with it; check pbm-agent there, then apply the backup settings again")
 	reader.facts[f.memberIDs[1]] = keyInPlace(keyRef)
+
+	keysInConfig := func() bool {
+		resp, err := f.svc.ListStorageKeys(t.Context(), &omv1.ListStorageKeysRequest{ClusterId: &f.clusterID})
+		require.NoError(t, err)
+		return resp.KeysInPbmConfig
+	}
+	cluster := reader.facts[f.clusterID]
+	secrets := cluster[factPbmClusterConfig].(map[string]any)["storage"].(map[string]any)["secrets"].(map[string]any)
+	secrets["credentials.access-key-id"] = pbmSecretSet
+	cluster[factPbmClusterReadAt] = time.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano)
+	assert.False(t, keysInConfig(), "read before PMM applied the configuration")
+	cluster[factPbmClusterReadAt] = later.UTC().Format(time.RFC3339Nano)
+	assert.True(t, keysInConfig())
+	assertConfigureState(t, f.readConfigureState(t), pbmConfigureApplied, "", "")
+	secrets["credentials.access-key-id"] = pbmSecretNotSet
+	assert.False(t, keysInConfig())
 
 	applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID),
 		map[string]string{backupCredentialsKey: keysJSON("AKIANEWKEY", canarySecretAccessKey)})

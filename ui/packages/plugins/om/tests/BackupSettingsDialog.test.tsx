@@ -355,6 +355,7 @@ describe('BackupSettingsDialog for an admin who cannot change settings', () => {
     expect(calls.map((call) => call.url).sort()).toEqual([
       '/v1/om/adminSettings?cluster_id=c-alpha',
       '/v1/om/clusters/pbmSummaries',
+      '/v1/om/storageKeys?cluster_id=c-alpha',
     ]);
     expect(screen.getByLabelText('Bucket')).toHaveValue('own');
     expect(screen.getByLabelText('Bucket')).toBeDisabled();
@@ -403,6 +404,7 @@ describe('BackupSettingsDialog for an admin', () => {
     expect(calls.map((call) => call.url).sort()).toEqual([
       '/v1/om/adminSettings?cluster_id=c-alpha',
       '/v1/om/clusters/pbmSummaries',
+      '/v1/om/storageKeys?cluster_id=c-alpha',
     ]);
     expect(screen.getByLabelText('Region')).toBeInTheDocument();
     expect(screen.getByLabelText('Bucket')).toBeInTheDocument();
@@ -444,6 +446,31 @@ describe('BackupSettingsDialog for an admin', () => {
     ).toBeChecked();
     expect(screen.queryByLabelText('Keys typed into PMM')).toBeNull();
     expect(screen.queryByLabelText('Access key ID')).toBeNull();
+  });
+
+  it("offers to apply the settings again for a key in PBM's configuration only once they are applied", async () => {
+    fixture = { storage: OWN_S3 };
+    serve = ({ url }) =>
+      url.includes('/storageKeys')
+        ? new Response(JSON.stringify({ keys_in_pbm_config: true }), {
+            status: 200,
+          })
+        : null;
+    const { unmount } = renderDialog('operations', {
+      state: 'pending_apply',
+      operation_id: '',
+      reason: '',
+    });
+    await screen.findByTestId('om-keys-in-pbm-config');
+    expect(screen.queryByRole('button', { name: 'Configure' })).toBeNull();
+    unmount();
+    renderDialog('operations', {
+      state: 'applied',
+      operation_id: '',
+      reason: '',
+    });
+    await screen.findByTestId('om-keys-in-pbm-config');
+    expect(screen.getByRole('button', { name: 'Configure' })).toBeEnabled();
   });
 
   it('says where keys on the hosts go, and only for an S3 storage', async () => {

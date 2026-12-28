@@ -1062,6 +1062,64 @@ export interface OmReleaseReport {
   failed_hosts?: string[];
 }
 
+/** What can be done with a storage key PMM placed on hosts. */
+export type OmStorageKeyStatus =
+  | 'STORAGE_KEY_STATUS_UNSPECIFIED'
+  | 'STORAGE_KEY_STATUS_KEPT'
+  | 'STORAGE_KEY_STATUS_DO_NOT_REVOKE'
+  | 'STORAGE_KEY_STATUS_REVOKE';
+
+/** A cluster with a storage key on its hosts. */
+export interface OmStorageKeyCluster {
+  cluster_id: string;
+  name: string;
+  managed: boolean;
+  hosts: { host: string; not_known_since?: string | null }[];
+  /** Who chose to keep the key when the cluster was released, unset when nobody did. */
+  kept_by?: string | null;
+  kept_at?: string | null;
+}
+
+/** A storage key PMM placed on hosts and what is known of it since; never the key itself. */
+export interface OmStorageKeyNotice {
+  key_ref: string;
+  scope: OmSettingSource;
+  project_name: string;
+  status: OmStorageKeyStatus;
+  /** Whether PMM still has the key and may put it on hosts. */
+  in_use: boolean;
+  clusters: OmStorageKeyCluster[];
+  answered_by?: string | null;
+  answered_at?: string | null;
+}
+
+/** How a member's storage key compares to the one PMM applied. */
+export type OmMemberStorageKeyState =
+  | 'MEMBER_STORAGE_KEY_STATE_UNSPECIFIED'
+  | 'MEMBER_STORAGE_KEY_STATE_IN_PLACE'
+  | 'MEMBER_STORAGE_KEY_STATE_OTHER_KEY'
+  | 'MEMBER_STORAGE_KEY_STATE_MISSING'
+  | 'MEMBER_STORAGE_KEY_STATE_OVERRIDDEN'
+  | 'MEMBER_STORAGE_KEY_STATE_NOT_KNOWN';
+
+/** The storage key on one member. */
+export interface OmMemberStorageKey {
+  member_id: string;
+  host: string;
+  state: OmMemberStorageKeyState;
+  /** Whether the host also has a key that was replaced. */
+  replaced_key_left: boolean;
+  /** Whether the host has a storage key file of its own that is not used. */
+  host_key_file_ignored: boolean;
+}
+
+/** From `GET /v1/om/storageKeys`; the members are only those of the cluster asked for. */
+export interface OmListStorageKeysResponse {
+  notices?: OmStorageKeyNotice[] | null;
+  members?: OmMemberStorageKey[] | null;
+  keys_in_pbm_config?: boolean;
+}
+
 /** A checking release operation, from `POST /v1/om/clusters/{id}:release`. */
 export interface OmTriggerReleaseResponse {
   operation_id: string;
