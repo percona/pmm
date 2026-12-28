@@ -274,7 +274,7 @@ export default class InventoryApi {
     }
   };
 
-  // PMM re-registers a finished Operations install's service for five minutes (PMM-15921), so remove until none is left.
+  // PMM re-registers a finished Operations install's service for five minutes, so remove until none is left.
   removeServicesOfReplicationSet = async (replicationSet: string) => {
     await expect(async () => {
       const { services } = await this.getServices();

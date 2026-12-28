@@ -131,8 +131,16 @@ export const FOLDER_DASHBOARDS = [
     name: 'Insight',
   },
   {
-    dashboards: ['Databases on Kubernetes - Summary', 'Kubernetes Cluster Overview'],
-    name: 'Kubernetes (experimental)',
+    dashboards: [
+      'Database Cluster on Kubernetes',
+      'Database Clusters on Kubernetes',
+      'Kubernetes Cluster Summary',
+      'Kubernetes Clusters',
+      'Kubernetes Node',
+      'Kubernetes Overview',
+      'Kubernetes Pod',
+    ],
+    name: 'Kubernetes',
   },
   {
     dashboards: [
