@@ -66,7 +66,7 @@ jq -n --arg id "$PERF_RUN_ID" --arg date "$(date -u +%FT%TZ)" --argjson scale "$
   | {run_id:$id, date:$date, scale:$scale, server:{from:$from, to:$to}, client_version:$to,
      status:(if $bad == [] then "pass" else "fail" end), deviation_threshold_pct:$limit,
      summary:(if $bad == [] then "all checks passed" else "failed: " + ($bad | join(", ")) end),
-     checks:$checks, snapshots:[]}' >"$PERF_REPORT"
+     checks:$checks}' >"$PERF_REPORT"
 
 jq -r '"\(.status): \(.scale) clients, \(.server.from) -> \(.server.to), \(.summary)",
   (.checks[] | "\(if .ok then "ok  " else "FAIL" end) \(.name): \(.baseline) -> \(.after) \(.unit)\(if .deviation_pct == null then "" else " (\(.deviation_pct)%)" end)")' "$PERF_REPORT"
