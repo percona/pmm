@@ -349993,6 +349993,50 @@
         "duration_s": null
       }
     ],
-    "investigations": []
+    "investigations": [],
+    "claims": [
+      {
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:18:04Z",
+        "suites": [
+          "CLI Integration"
+        ]
+      },
+      {
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:18:04Z",
+        "suites": [
+          "HA, OpenShift & GSSAPI"
+        ]
+      },
+      {
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:18:04Z",
+        "suites": [
+          "Integrations"
+        ]
+      },
+      {
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:18:04Z",
+        "suites": [
+          "Nightly"
+        ]
+      },
+      {
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:18:04Z",
+        "suites": [
+          "Nightly Compatibility"
+        ]
+      },
+      {
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:18:04Z",
+        "suites": [
+          "Upgrade AMI"
+        ]
+      }
+    ]
   }
 ]
