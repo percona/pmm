@@ -37,7 +37,7 @@ const exchangeRenewAfter = 0.8
 
 type serviceCallKey struct{}
 
-// asService marks the PMM Extensions calls made with ctx as pmm-managed's own work, made with the shared token.
+// asService marks the PMM Extensions calls made with ctx as pmm-managed's own work, made with PMM's own token.
 func asService(ctx context.Context) context.Context {
 	return context.WithValue(ctx, serviceCallKey{}, true)
 }
@@ -54,7 +54,7 @@ type exchangedBearer struct {
 	renewAt time.Time
 }
 
-// credential returns what a PMM Extensions call made with ctx authenticates with: the shared token only for a call marked asService.
+// credential returns what a PMM Extensions call made with ctx authenticates with: PMM's own token only for a call marked asService.
 func (c *extensionsClient) credential(ctx context.Context) (credential, error) {
 	if marked, _ := ctx.Value(serviceCallKey{}).(bool); marked {
 		return credential{bearer: c.token}, nil
