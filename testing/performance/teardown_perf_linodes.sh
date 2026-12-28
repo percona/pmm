@@ -49,5 +49,19 @@ while IFS=$'\t' read -r id label; do
   fi
 done <<< "$rows"
 
-echo "teardown_perf_linodes: instances=$n failed=$fail$([ "$DRY" -eq 1 ] && echo ' (dry-run)') [tag=$TAG]"
+# The server's pmm-perf-<run> firewall outlives its instance; only ones with nothing attached go.
+fw=0
+if [ "$DRY" -eq 0 ]; then
+  while IFS=$'\t' read -r id label; do
+    [ -n "$id" ] || continue
+    if linode-cli firewalls delete "$id" </dev/null; then
+      echo "deleted firewall $id ($label)"; fw=$((fw + 1))
+    else
+      echo "FAILED firewall $id ($label)" >&2; fail=$((fail + 1))
+    fi
+  done < <(linode-cli firewalls list --json --page-size 500 \
+    | jq -r '.[] | select((.label | startswith("pmm-perf-")) and ((.entities // []) | length) == 0) | [.id, .label] | @tsv')
+fi
+
+echo "teardown_perf_linodes: instances=$n firewalls=$fw failed=$fail$([ "$DRY" -eq 1 ] && echo ' (dry-run)') [tag=$TAG]"
 [ "$fail" -eq 0 ]

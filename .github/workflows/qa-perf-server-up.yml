@@ -1,0 +1,82 @@
+---
+name: "QA Performance server (up)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      perf_run_id:
+        description: 'Batch id -- must match the client VMs of this run'
+        required: true
+      docker_image:
+        description: 'PMM Server image'
+        default: 'percona/pmm-server:3'
+      ram_gb:
+        description: 'PMM Server memory'
+        type: choice
+        options: ['8', '32']
+        default: '8'
+      cpu_class:
+        description: 'dedicated = reproducible timings; shared = cheaper, noisy'
+        type: choice
+        options: ['dedicated', 'shared']
+        default: 'dedicated'
+      expires_days:
+        description: 'Days before the reaper may delete it'
+        default: '3'
+      region:
+        default: 'us-east'
+
+permissions:
+  contents: read
+
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PERF_RUN_ID: ${{ inputs.perf_run_id }}
+      LINODE_REGION: ${{ inputs.region }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install linode-cli
+        run: pipx install linode-cli
+
+      # The server outlives this job; the script deletes only a half-built one.
+      - name: Start PMM Server
+        env:
+          LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
+          # The client VMs register with this same password, so it must be one the operator already has.
+          PMM_SERVER_PASSWORD: ${{ secrets.PMM_PERF_SERVER_PASSWORD }}
+          DOCKER_IMAGE: ${{ inputs.docker_image }}
+          SIZE: ${{ inputs.cpu_class }}:${{ inputs.ram_gb }}
+          EXPIRES_DAYS: ${{ inputs.expires_days }}
+        run: |
+          set -euo pipefail
+          case "$SIZE" in
+            dedicated:8)  LINODE_TYPE=g6-dedicated-4  ;; # 4 vCPU
+            dedicated:32) LINODE_TYPE=g6-dedicated-16 ;; # 16 vCPU
+            shared:8)     LINODE_TYPE=g6-standard-4   ;; # 4 vCPU
+            shared:32)    LINODE_TYPE=g6-standard-8   ;; # 8 vCPU
+            *) echo "unsupported size $SIZE" >&2; exit 1 ;;
+          esac
+          [[ "$EXPIRES_DAYS" =~ ^[1-9][0-9]*$ ]] || { echo "expires_days must be a positive integer, got: $EXPIRES_DAYS" >&2; exit 1; }
+          export LINODE_TYPE PERF_EXPIRES_HOURS=$((EXPIRES_DAYS * 24))
+          testing/performance/start_pmm_server.sh "$DOCKER_IMAGE" >server.env
+          pmm_ip=$(sed -n 's/^pmm_ip=//p' server.env)
+          cat >>"$GITHUB_STEP_SUMMARY" <<EOF
+          ### PMM perf server up
+
+          https://${pmm_ip} (batch \`${PERF_RUN_ID}\`, ${SIZE} GB, up to ${EXPIRES_DAYS} days).
+          The admin password is the \`PMM_PERF_SERVER_PASSWORD\` repository secret.
+
+          Point clients at it, from \`testing/performance\`:
+
+              PERF_RUN_ID=${PERF_RUN_ID} ./linode_stackScript_load_pmm3.sh ${pmm_ip} <client_version> <n> <mode> <dbtype>
+
+          Tear the whole batch down when finished:
+
+              PMM_PERF_TAG=pmm-qa-perf-run:${PERF_RUN_ID} ./teardown_perf_linodes.sh
+          EOF

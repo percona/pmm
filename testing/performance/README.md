@@ -1,8 +1,31 @@
-# PMM client performance / load-test harness
+# PMM performance / load tests
 
-Ad-hoc scripts to spin up many PMM client VMs on Linode, register them against a
-PMM server, build an Ansible inventory of one batch, and upgrade the PMM client
-across it. Used for scale/load testing; **not** wired into CI.
+Load tests for PMM on Linode. The daily run is automatic; the other scripts spin up many
+PMM client VMs by hand for bigger or longer tests, register them against a PMM server,
+and upgrade the PMM client across them.
+
+## Daily run
+
+`daily_run.sh`, run every night by `qa-perf-daily.yml` beside the nightly:
+
+1. PMM Server on the last release (8 vCPU, 16 GB) and one client VM with 50 `pmm-client`
+   containers, each its own node with one MySQL, PostgreSQL or MongoDB service (`clients/`).
+2. 30 minutes of load, then a 10 minute baseline.
+3. The server and every client are upgraded to `3-dev-latest`.
+4. The same 30 + 10 minutes again, then `report.sh` compares the two windows.
+
+The run fails when a client, a service or its QAN data is missing in either window, or when
+a CPU or memory check grows by more than 10%. A passing run deletes everything. A failed
+check keeps PMM Server for up to 12 hours: log in as `admin` with the
+`PMM_PERF_SERVER_PASSWORD` repository secret. Any other failure deletes everything.
+
+For a release candidate, start the workflow by hand with `to_tag` set to its tag.
+
+By hand:
+
+```bash
+PERF_RUN_ID=myrun-01 PMM_SERVER_PASSWORD=... ./daily_run.sh   # daily_run.sh --help lists the settings
+```
 
 ## Secrets — never commit them
 
@@ -18,6 +41,14 @@ Root password and SSH keys are read from the environment. Do not hardcode them:
 
 `linode-cli` must be configured with its own API token (`linode-cli configure`).
 
+## Start the PMM Server
+
+Run the **QA Performance server (up)** workflow (`qa-perf-server-up.yml`) with the run's
+`perf_run_id`. It runs `start_pmm_server.sh`, which starts PMM Server on a Linode from
+`stackscripts/pmm_server.sh` and opens only port 443, and prints the server's URL and the
+client command in the job summary. The admin password is the `PMM_PERF_SERVER_PASSWORD`
+repository secret; use the same value as `PMM_SERVER_PASSWORD` for the clients below.
+
 ## Provision a batch
 
 ```bash
@@ -25,15 +56,19 @@ export LINODE_ROOT_PASS=...          # not in git
 export PMM_PERF_SSH_PUBKEY="ssh-rsa AAAA... you@host"
 export PMM_SERVER_PASSWORD=...
 export PERF_RUN_ID=myrun-01           # optional; defaults to a UTC timestamp
+export PERF_EXPIRES_DAYS=3            # optional; when the reaper may delete the VMs
 ./linode_stackScript_load_pmm3.sh <pmm_server_host> <client_version> <instances> <metrics_mode> <dbtype>
 #   dbtype: mysql | postgresql | mongodb
 ```
 
 Each VM is labelled `sp_fb_<i>_<dbtype>_<metrics_mode>_<PERF_RUN_ID>` and tagged
-`pmm-qa-perf` and `pmm-qa-perf-run:<PERF_RUN_ID>`. The create step prints the
-`PERF_RUN_ID` and the inventory/teardown commands up front, and tears the batch
-down automatically if provisioning fails partway (nothing reaps stray instances,
-so a partial batch would otherwise bill).
+`pmm-qa-perf`, `pmm-qa-perf-run:<PERF_RUN_ID>` and `expires-<epoch>`. The create step
+prints the `PERF_RUN_ID` and the inventory/teardown commands up front, and tears the
+batch down automatically if provisioning fails partway.
+
+The **QA Performance servers (reap expired)** workflow (`qa-perf-server-reap.yml`) runs hourly and
+deletes every `pmm-qa-perf` VM, server or client, past its `expires-` tag, and any
+`pmm-perf-*` firewall left with no VM. It is the backstop, not the teardown.
 
 ## Inventory + upgrade (one batch)
 
@@ -62,18 +97,17 @@ PMM_PERF_TAG=pmm-qa-perf-run:myrun-01 ./teardown_perf_linodes.sh    # delete jus
 ```
 
 Teardown deletes only instances tagged `pmm-qa-perf` (this harness's own tag),
-never the account-wide `pmm-qa-ephemeral`.
+never the account-wide `pmm-qa-ephemeral`, and then the `pmm-perf-*` firewalls those
+instances leave with nothing attached.
 
 ## Reports (GitHub Pages)
 
-Once the perf pipeline is wired into CI, each run publishes its report to the
-`gh-pages` branch under `performance/`, which GitHub Pages serves at
+Each daily run publishes its report to the `gh-pages` branch under `performance/`, which GitHub Pages serves at
 https://percona.github.io/pmm/performance/ as a trend dashboard (per-scale indicator,
-deviation chart, runs table with shared PMM snapshot links). Nothing in this repo calls
-the script yet. The report schema lives in that branch's `README.md`.
+deviation chart, runs table). The report schema lives in that branch's `README.md`.
 
 ```bash
-pages/performance/ci/publish_report.sh perf-report.json   # adds performance/reports/<run_id>.json, rebuilds performance/data/index.json, pushes
+../pages/performance/ci/publish_report.sh perf-report.json   # adds performance/reports/<run_id>.json, rebuilds performance/data/index.json, pushes
 ```
 
 In CI the job needs `permissions: contents: write` and either `PAGES_REMOTE` set to an

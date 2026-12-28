@@ -21,6 +21,7 @@ Optional environment:
   LINODE_TYPE          default: g6-standard-2
   PERF_RUN_ID          batch id, tagged pmm-qa-perf-run:<id> and put in the
                        label so batches don't collide; default: UTC timestamp
+  PERF_EXPIRES_DAYS    days before the reaper workflow deletes the VMs; default: 3
 EOF
   exit 2
 }
@@ -42,8 +43,11 @@ LINODE_ROOT_PASS="${LINODE_ROOT_PASS:-$(openssl rand -base64 24)}"
 LINODE_REGION=${LINODE_REGION:-us-east}
 LINODE_TYPE=${LINODE_TYPE:-g6-standard-2}
 PERF_RUN_ID=${PERF_RUN_ID:-$(date -u +%Y%m%d-%H%M%S)}
+PERF_EXPIRES_DAYS=${PERF_EXPIRES_DAYS:-3}
 
 [[ "$INSTANCES" =~ ^[1-9][0-9]*$ ]] || { echo "instances must be a positive integer, got: $INSTANCES" >&2; exit 2; }
+[[ "$PERF_EXPIRES_DAYS" =~ ^[1-9][0-9]*$ ]] || { echo "PERF_EXPIRES_DAYS must be a positive integer, got: $PERF_EXPIRES_DAYS" >&2; exit 2; }
+EXPIRES=$(( $(date +%s) + PERF_EXPIRES_DAYS * 86400 ))
 case "$DBTYPE" in
   mysql)      STACKSCRIPT_ID=1611994; hostprefix=li_client_mysql ;;
   postgresql) STACKSCRIPT_ID=1612038; hostprefix=li_client_pgsql ;;
@@ -60,11 +64,11 @@ echo "provisioning batch PERF_RUN_ID=${PERF_RUN_ID} (${INSTANCES} ${DBTYPE} clie
 echo "inventory:  PERF_RUN_ID=${PERF_RUN_ID} ./prepare_ansible_client_inventory.sh"
 echo "teardown:   PMM_PERF_TAG=pmm-qa-perf-run:${PERF_RUN_ID} ./teardown_perf_linodes.sh"
 
-# Nothing reaps stray Linode instances automatically, so an interrupted run would
-# leak billing VMs -- tear this batch down on any error. ERR covers a failed
+# An interrupted run would leave billing VMs up until they expire -- tear this
+# batch down on any error. ERR covers a failed
 # command; the signal traps cover a CI cancel/timeout (SIGTERM/SIGINT), which does
-# NOT fire ERR. Best-effort: a hard SIGKILL still can't be trapped, so an
-# out-of-band tag-expiry reaper is the real backstop (see PR discussion).
+# NOT fire ERR. Best-effort: a hard SIGKILL still can't be trapped, so the
+# expires-<epoch> tag and the reap workflow are the real backstop.
 cleanup_on_fail() {
   echo "provisioning interrupted -- tearing down batch pmm-qa-perf-run:${PERF_RUN_ID}" >&2
   PMM_PERF_TAG="pmm-qa-perf-run:${PERF_RUN_ID}" bash "$(dirname "$0")/teardown_perf_linodes.sh" || true
@@ -95,6 +99,7 @@ for i in $(seq 1 "$INSTANCES"); do
     --region "$LINODE_REGION" \
     --tags pmm-qa-perf \
     --tags "pmm-qa-perf-run:${PERF_RUN_ID}" \
+    --tags "expires-${EXPIRES}" \
     --authorized_keys "$PMM_PERF_SSH_PUBKEY"
   sleep 15   # pace Linode API / StackScript provisioning to avoid rate-limit errors
 done
