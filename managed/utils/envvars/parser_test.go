@@ -61,11 +61,12 @@ func TestEnvVarValidator(t *testing.T) {
 	t.Run("Unknown env variables", func(t *testing.T) {
 		t.Parallel()
 
-		envs := []string{"UNKNOWN_VAR=VAL", "ANOTHER_UNKNOWN_VAR=VAL"}
+		envs := []string{"UNKNOWN_VAR=VAL", "ANOTHER_UNKNOWN_VAR=VAL", "PMM_TEST_PASSWORD=VAL"}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 		expectedWarns := []string{
 			"unknown environment variable UNKNOWN_VAR",
 			"unknown environment variable ANOTHER_UNKNOWN_VAR",
+			"environment variable PMM_TEST_PASSWORD may be removed or replaced in the future",
 		}
 
 		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)

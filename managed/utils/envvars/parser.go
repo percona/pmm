@@ -369,7 +369,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 
 			// skip PMM test environment variables
 			if strings.HasPrefix(k, "PMM_TEST_") {
-				warns = append(warns, fmt.Sprintf("environment variable %s may be removed or replaced in the future", env))
+				warns = append(warns, fmt.Sprintf("environment variable %s may be removed or replaced in the future", p[0]))
 				continue
 			}
 
