@@ -82,7 +82,7 @@ Mechanical style (imports, formatting, lint rules) is enforced by the linters in
 
 ## Verifying a change
 
-PMM has three test layers ([`CONTRIBUTING.md`](CONTRIBUTING.md)): unit, API integration, and e2e (in [pmm-qa](https://github.com/percona/pmm-qa)). For **every** area you touched, run the smallest tests that cover the change and the linter CI runs for that area; fix errors, not just warnings, unless CI allows them.
+PMM has three test layers ([`CONTRIBUTING.md`](CONTRIBUTING.md)): unit, API integration, and e2e (in [`testing/`](testing/AGENTS.md)). For **every** area you touched, run the smallest tests that cover the change and the linter CI runs for that area; fix errors, not just warnings, unless CI allows them.
 
 The Go linter is `bin/golangci-lint`, pinned to the version CI uses. Install it with **`make init`** — do not install golangci-lint another way, since a different build reports different findings than CI.
 
@@ -272,7 +272,6 @@ Core components and per-area guides: see [Component Guides](#component-guides) a
 | [percona/proxysql_exporter](https://github.com/percona/proxysql_exporter) | ProxySQL server metrics exporter             |
 | [percona/rds_exporter](https://github.com/percona/rds_exporter) | AWS RDS metrics exporter                               |
 | [percona/azure_metrics_exporter](https://github.com/percona/azure_metrics_exporter) | Azure database metrics exporter    |
-| [percona/pmm-qa](https://github.com/percona/pmm-qa) | End-to-end UI tests, QA automation DB setups and CLI tests         |
 | [Percona-Lab/pmm-submodules](https://github.com/Percona-Lab/pmm-submodules) | Feature build orchestration                |
 | [Percona-Lab/pmm-specs](https://github.com/Percona-Lab/pmm-specs) | Specs, implementation plans and ADRs ([Specs, plans and decisions](#specs-plans-and-decisions)) |
 
@@ -347,7 +346,7 @@ Core components and per-area guides: see [Component Guides](#component-guides) a
 - Mock generation via `mockery` (config in `.mockery.yaml`)
 - Unit tests: `*_test.go` next to implementation; they never call external services — use mocks, or `/api-tests/` for integration
 - Integration tests: `/api-tests/`, run against live PMM Server
-- E2E tests: [pmm-qa](https://github.com/percona/pmm-qa)
+- E2E tests: [`testing/`](testing/AGENTS.md)
 - A test must fail if the change it covers is reverted: build mocks with mockery's `newMockX(t)` constructor, which asserts the expectations at cleanup, and give them exact arguments (`mock.Anything` only for a `context.Context`) and `.Once()`; assert the exact error message (an empty expected substring matches anything), and cover each new error branch
 - Inject a value a test needs to change instead of making it a mutable package global; set every environment variable the code under test reads with `t.Setenv`; to unset one, call `t.Setenv(key, "")`, then `os.Unsetenv(key)`, so the original value is restored
 
