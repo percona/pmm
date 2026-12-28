@@ -94,10 +94,12 @@ type OperationKind struct {
 	CheckSet              func(op *models.OmOperation) CheckSet
 	Subjects              func(op *models.OmOperation) []CheckSubject
 	// AgentNodes returns, by check subject, the nodes whose pmm-agent the check cannot do without; it ends early without one.
-	AgentNodes      func(op *models.OmOperation) map[string]string
-	RequiresVerify  func(op *models.OmOperation) bool
-	SealPlan        SealPlanHook
-	Deadline        time.Duration
+	AgentNodes     func(op *models.OmOperation) map[string]string
+	RequiresVerify func(op *models.OmOperation) bool
+	SealPlan       SealPlanHook
+	Deadline       time.Duration
+	// DeadlineOf returns an operation's deadline where it depends on its plan, in place of Deadline.
+	DeadlineOf      func(op *models.OmOperation) time.Duration
 	ApprovalWindow  time.Duration
 	Attention       AttentionPolicy
 	AuthMethods     []string
@@ -121,6 +123,14 @@ func (k OperationKind) Confirms(trigger models.OmOperationTrigger) bool {
 		return false
 	}
 	return k.ConfirmsFor(trigger)
+}
+
+// deadline returns how long an operation of this kind may run.
+func (k OperationKind) deadline(op *models.OmOperation) time.Duration {
+	if k.DeadlineOf == nil {
+		return k.Deadline
+	}
+	return k.DeadlineOf(op)
 }
 
 // beforeResolve runs the kind's hook of a person's action, if it has one.

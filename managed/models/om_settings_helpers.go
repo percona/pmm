@@ -252,6 +252,9 @@ func OmSourceTarget(q *reform.Querier, clusterID string, source OmSettingSource)
 	}
 }
 
+// ErrOmSettingSecretScope ends the error about a secret that is there but is not the setting of the scope it was asked for.
+var ErrOmSettingSecretScope = errors.New("setting of this scope")
+
 // FindOmSettingSecret returns a key's current setting secret at one scope by its id; a row of another purpose, key,
 // scope, generation or holder is never read.
 func FindOmSettingSecret(q *reform.Querier, target OmSettingTarget, key, secretID string) (*OmSecret, error) {
@@ -274,7 +277,7 @@ func FindOmSettingSecret(q *reform.Querier, target OmSettingTarget, key, secretI
 	if !exists {
 		return nil, ErrNotFound
 	}
-	return nil, fmt.Errorf("secret %s is not the %s setting of this scope", secretID, key)
+	return nil, fmt.Errorf("secret %s is not the %s %w", secretID, key, ErrOmSettingSecretScope)
 }
 
 // clusterProjectID returns the project a cluster belongs to, or "" when the cluster is unknown.

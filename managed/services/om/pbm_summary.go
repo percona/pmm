@@ -80,6 +80,7 @@ const (
 	factPbmHostURIOnCommandLine = "pbm.host.uri_on_command_line"
 	factPbmHostURINamesDatabase = "pbm.host.uri_names_database"
 	factPbmHostStorageKeyFile   = "pbm.host.storage_key_file"
+	factPbmHostSystemdVersion   = "pbm.host.systemd_version"
 )
 
 // buildPbmSummary reads a cluster's PBM cluster observation and each member's host facts and returns the

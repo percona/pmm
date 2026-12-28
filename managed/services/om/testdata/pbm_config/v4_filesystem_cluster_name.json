@@ -8,7 +8,6 @@
       "backup": {"oplogSpanMin": 1440},
       "pitr": {"enabled": false},
       "storage": {"filesystem": {"path": "/mnt/backup/orders"}, "type": "filesystem"}
-    },
-    "secrets": []
+    }
   }
 ]

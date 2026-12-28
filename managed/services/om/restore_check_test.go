@@ -18,6 +18,7 @@ package om
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -1732,6 +1733,23 @@ func TestSameStorageCountsAnEndpointOnlyPbmHas(t *testing.T) {
 	same, err = sameStorage(applied, reduced)
 	require.NoError(t, err)
 	assert.False(t, same)
+}
+
+func TestSameStorageOfAConfigurationAppliedWithKeys(t *testing.T) {
+	keys := map[string]string{"storage.s3.credentials.access-key-id": "id", "storage.s3.credentials.secret-access-key": "id"}
+	applied := models.AcceptedBackupConfig{Document: map[string]any{"storage": s3Location("backups", "path")}, SecretIDs: keys}
+	for name, tc := range map[string]struct {
+		set  []string
+		want bool
+	}{
+		"PBM holds the keys":     {set: slices.Collect(maps.Keys(keys)), want: true},
+		"PBM holds one of them":  {set: []string{"storage.s3.credentials.access-key-id"}},
+		"PBM holds none of them": {},
+	} {
+		same, err := sameStorage(applied, pbmRendered{Document: applied.Document, SetSecrets: tc.set}.reduced())
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, same, name)
+	}
 }
 
 func TestRestoreDifferencesAreCutButCounted(t *testing.T) {

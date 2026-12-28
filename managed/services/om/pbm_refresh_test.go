@@ -482,6 +482,37 @@ func TestPbmRefreshStep(t *testing.T) {
 		assert.Equal(t, StepResultOk, result, "a probe after the restart keeps its scan")
 	})
 
+	t.Run("a configure with storage key steps keeps its scan until it is resumed", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		run := newKeyRun(t, db, true)
+		plan := run.runPlan(-1, pbmRefreshStep)
+		confirmed := time.Now().Add(-5 * time.Minute)
+		run.op.DeadlineAt = new(confirmed.Add(PbmConfigureKind(run.reg).deadline(run.op)))
+		requested, applied := time.Now().Add(-time.Minute), confirmed.Add(time.Minute)
+		key := run.step(t, db, plan, pbmStepRef{
+			RunID: "scan-1", ScanStartedAt: &started, ScanRequestedAt: &requested, RequestedAt: &requested, AppliedAt: &applied, Reader: pbmTestHosts[0],
+		})
+		run.scans.On("getScanRun", mock.Anything, "scan-1").
+			Return(&scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: started}, nil).Twice()
+		for range 2 {
+			result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+			require.NoError(t, err)
+			assert.Equal(t, StepResultTimedOut, result)
+			assert.Equal(t, "scan-1", decodeStepRef(t, resultJSON).RunID)
+			storeResult(t, db, key, resultJSON)
+		}
+
+		run.op.DeadlineAt = new(time.Now().Add(PbmConfigureKind(run.reg).deadline(run.op)))
+		run.scans.On("startClusterScan", mock.Anything, run.clusterID, scanProfileManaged, key+"/1", pbmTestHosts[0]).
+			Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: started}, nil).Once()
+		run.scans.On("getScanRun", mock.Anything, "scan-2").
+			Return(&scanRun{RunID: "scan-2", Status: scanRunRunning, StartedAt: started}, nil).Once()
+		_, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, "scan-2", decodeStepRef(t, resultJSON).RunID)
+	})
+
 	t.Run("keeps waiting while the readings cannot be read, then fails", func(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
@@ -743,7 +774,7 @@ func TestPbmTimeoutFailure(t *testing.T) {
 	}
 
 	refreshQuery := "SELECT (SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), " +
-		"(SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $3 ORDER BY attempt DESC LIMIT 1)"
+		"(SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $3 ORDER BY dispatched_at DESC NULLS LAST, attempt DESC LIMIT 1)"
 	timedOutOp := &models.OmOperation{
 		ID: "op-1", Kind: pbmInstallKind, Status: models.OmOperationFailed, ErrorCode: new(reasonOperationTimedOut),
 	}

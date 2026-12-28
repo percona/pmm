@@ -123,11 +123,13 @@ type AcceptedBackupPrefix struct {
 	BackupName  string    `json:"backup_name"`
 }
 
-// AcceptedBackupConfig is a backup agent configuration PMM rendered, holding no key value and naming keys by secret id.
+// AcceptedBackupConfig is a backup agent configuration PMM rendered, with the id of the typed storage key the members have.
 type AcceptedBackupConfig struct {
-	Version     string            `json:"version"`
-	Observable  string            `json:"observable"`
-	Document    map[string]any    `json:"document"`
+	Version    string         `json:"version"`
+	Observable string         `json:"observable"`
+	Document   map[string]any `json:"document"`
+	KeyRef     string         `json:"key_ref,omitempty"`
+	// SecretIDs names the keys PBM holds itself, by configuration key, of a configuration that was applied with them.
 	SecretIDs   map[string]string `json:"secret_ids,omitempty"`
 	AppliedAt   *time.Time        `json:"applied_at,omitempty"`
 	OperationID string            `json:"operation_id,omitempty"`

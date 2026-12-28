@@ -196,7 +196,20 @@ func TestBackupCredentialsValidator(t *testing.T) {
 	require.NoError(t, validateBackupCredentials(json.RawMessage(keys(exampleAccessKeyID, strings.Repeat("a/+<>&", 42)+"aaaa"))),
 		"a 256-character secret of printable ASCII passes")
 	assert.EqualError(t, validateBackupCredentials(json.RawMessage(keys(exampleAccessKeyID, `wJalr"EXAMPLEKEY`))),
-		"secret_access_key must be 1-256 printable ASCII characters without spaces, quotes or backslashes")
+		"secret_access_key must be 1-256 printable ASCII characters without spaces, double quotes or backslashes, "+
+			"and not start with a single quote")
+	for name, value := range map[string]string{
+		"a leading quote in the id":     keys("'"+exampleAccessKeyID, exampleSecretAccessKey),
+		"a leading quote in the secret": keys(exampleAccessKeyID, "'"+exampleSecretAccessKey),
+		"a double quote in the id":      keys(`AKIA"EXAMPLE`, exampleSecretAccessKey),
+		"a backslash in the id":         keys(`AKIA\EXAMPLE`, exampleSecretAccessKey),
+		"PBM's mask as the id":          keys(pbmMaskedValue, exampleSecretAccessKey),
+		"PBM's mask as the secret":      keys(exampleAccessKeyID, pbmMaskedValue),
+	} {
+		err := validateBackupCredentials(json.RawMessage(value))
+		require.Error(t, err, name)
+		assert.Regexp(t, "^(the storage keys hold a masked value|(access_key_id|secret_access_key) must be 1-)", err.Error(), name)
+	}
 }
 
 func TestBackupBoolValidator(t *testing.T) {
@@ -723,7 +736,7 @@ func TestReadBackupStorageCredentialsRefusals(t *testing.T) {
 			"a control character": {
 				payload: `{"access_key_id":"AKIACANARY","secret_access_key":"canary\u0007secret"}`,
 				err: "the stored typed storage keys are invalid: secret_access_key must be 1-" + strconv.Itoa(maxSecretAccessKeyLen) +
-					" printable ASCII characters without spaces, quotes or backslashes",
+					" printable ASCII characters without spaces, double quotes or backslashes, and not start with a single quote",
 			},
 			"an empty access key id": {
 				payload: `{"access_key_id":"","secret_access_key":"canary-secret"}`,

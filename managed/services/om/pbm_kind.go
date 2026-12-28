@@ -63,6 +63,7 @@ const (
 	pbmRefreshStep     = "refresh_backup_state"
 	pbmFsCheckStep     = "pbm_fs_check"
 	pbmConfigApplyStep = "pbm_config_apply"
+	pbmStorageKeyStep  = "pbm_storage_key"
 )
 
 // pbmReasonAgentPresent is the error code an install blocks with when a member runs a backup agent PMM did not install.
@@ -116,6 +117,8 @@ type pbmParams struct {
 	Members            []pbmMember `json:"members"`
 	// Configure is a configure's change and configuration, which name the storage location.
 	Configure *pbmConfigureParams `json:"configure,omitempty"`
+	// Keys is what the operation does with the storage keys on the members.
+	Keys *pbmKeyPlan `json:"keys,omitempty"`
 	// Run is a backup's plan.
 	Run *backupRunParams `json:"run,omitempty"`
 	// Delete is the backup a delete removes.
@@ -217,15 +220,19 @@ func pbmUninstallSteps(op *models.OmOperation) []StepPlan {
 	return append(plans, pbmRunStep(params, pbmDropUserStep), pbmRunStep(params, pbmRefreshStep))
 }
 
-// pbmConfigureSteps verifies the agents, checks that every member shares a filesystem storage's directory, applies the
-// configuration through one member, then waits until PBM has read the storage.
+// pbmConfigureSteps verifies the agents, checks that every member shares a filesystem storage's directory, changes the storage key
+// on each member, applies the configuration through one unless PBM has it, then waits until PBM has read the storage.
 func pbmConfigureSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	plans := []StepPlan{pbmRunStep(params, pbmVerifyStep)}
 	if pbmFilesystemPlan(params) {
 		plans = append(plans, pbmRunStep(params, pbmFsCheckStep))
 	}
-	return append(plans, pbmRunStep(params, pbmConfigApplyStep), pbmRunStep(params, pbmRefreshStep))
+	plans = append(plans, pbmKeySteps(params)...)
+	if pbmAppliesConfig(params) {
+		plans = append(plans, pbmRunStep(params, pbmConfigApplyStep))
+	}
+	return append(plans, pbmRunStep(params, pbmRefreshStep))
 }
 
 // pbmFilesystemPlan reports whether a configure applies a filesystem storage.
@@ -289,16 +296,16 @@ func pbmUninstallCheckSet(params pbmParams) CheckSet {
 	}
 }
 
-// pbmConfigureCheckSet blocks a configure or a backup operation when a target member's agent cannot become root, runs no
-// backup agent PMM installed at its release, or reports its storage key file or that file's directory too open.
+// pbmConfigureCheckSet blocks a configure or a backup operation unless each target member's agent can become root and runs PMM's
+// release of the backup agent, with a storage key file only root reads and a systemd that can take a typed key it is to get.
 func pbmConfigureCheckSet(params pbmParams) CheckSet {
 	return CheckSet{
 		Facts: []CheckFact{
 			{Name: factAgentElevation, MaxAge: pbmFactMaxAge},
 			{Name: factPbmHostInstalled, MaxAge: pbmFactMaxAge},
 		},
-		Rules:    []BlockingRule{pbmElevationRule(params), pbmAgentsRule(params), pbmKeyFileRule(params)},
-		Digested: []string{factPbmHostUnitActive, factPbmHostPackageVersion, factPbmHostStorageKeyFile},
+		Rules:    []BlockingRule{pbmElevationRule(params), pbmAgentsRule(params), pbmKeyFileRule(params), pbmSystemdRule(params)},
+		Digested: []string{factPbmHostUnitActive, factPbmHostPackageVersion, factPbmHostStorageKeyFile, factPbmHostSystemdVersion},
 	}
 }
 
@@ -309,6 +316,25 @@ func pbmKeyFileRule(params pbmParams) BlockingRule {
 		for _, member := range params.Members {
 			if member.HostStep && factString(ctx.SubjectFacts[member.MemberID], factPbmHostStorageKeyFile) == pbmKeyFileTooOpen {
 				return RuleResult{Blocked: true, Reason: pbmReasonKeyFileTooOpen, Path: member.MemberID}
+			}
+		}
+		return RuleResult{}
+	}
+}
+
+// pbmSystemdRule blocks when a member that is to get a typed key reports a systemd too old for one, or none.
+func pbmSystemdRule(params pbmParams) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		if !pbmPutsKey(params) {
+			return RuleResult{}
+		}
+		for _, memberID := range params.Keys.Members {
+			version := factOptionalInt32(ctx.SubjectFacts[memberID], factPbmHostSystemdVersion)
+			if version == nil {
+				return RuleResult{Blocked: true, Reason: pbmReasonSystemdUnknown, Path: memberID}
+			}
+			if *version < pbmOldestSystemd {
+				return RuleResult{Blocked: true, Reason: pbmReasonSystemdTooOld, Path: memberID}
 			}
 		}
 		return RuleResult{}

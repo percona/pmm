@@ -1,0 +1,493 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// What a pbm_storage_key step does with the typed storage key on a member's host.
+const (
+	storageKeyPut    = "put"
+	storageKeyRemove = "remove"
+)
+
+// What a pbm_storage_key step did.
+const (
+	storageKeyStored    = "stored"
+	storageKeyUnchanged = "unchanged"
+	storageKeyRemoved   = "removed"
+)
+
+// What became of the key a pbm_storage_key step replaced, when it did not succeed.
+const (
+	previousKeyRestored        = "restored"
+	previousKeyRestoredRefused = "restored_refused"
+	previousKeyNotRestored     = "not_restored"
+)
+
+// previousKeyStates are the states of a replaced key that a failure names.
+var previousKeyStates = []string{previousKeyRestored, previousKeyRestoredRefused, previousKeyNotRestored}
+
+// Reasons a pbm_storage_key step ends with: om_backup names all but the last two, which pmm-managed names before a dispatch.
+const (
+	pbmReasonKeyRefused     = "storage_key_refused"
+	pbmReasonKeyOverridden  = "storage_key_overridden"
+	pbmReasonKeyLeftover    = "storage_key_leftover"
+	pbmReasonPutBackFailed  = "put_back_failed"
+	pbmReasonWriteFailed    = "write_failed"
+	pbmReasonSystemdTooOld  = "systemd_too_old"
+	pbmReasonRestoreWaiting = "restore_waiting"
+	pbmReasonAgentNotNew    = "agent_not_restarted"
+	pbmReasonStepRunning    = "step_running"
+	pbmReasonSuperseded     = "superseded"
+	pbmReasonKeyRefMissing  = "key_ref_missing"
+	pbmReasonKeyInvalid     = "storage_key_invalid"
+)
+
+// pbmReasonSystemdUnknown refuses a typed key for a member whose systemd version PMM could not read.
+const pbmReasonSystemdUnknown = "systemd_unknown"
+
+// pbmOldestSystemd is the oldest systemd that gives pbm-agent a copy of the storage key of its own.
+const pbmOldestSystemd = 247
+
+// pbmStorageKeyStepLimit is how long om_backup lets a storage key step run, the return to the previous key included.
+const pbmStorageKeyStepLimit = 10 * time.Minute
+
+// pbmSystemdTooOldText is the text of pbmReasonSystemdTooOld.
+const pbmSystemdTooOldText = "systemd is too old for storage keys typed in PMM; give the host its own keys or a role"
+
+// pbmSystemdUnknownText is the text of pbmReasonSystemdUnknown.
+const pbmSystemdUnknownText = "PMM could not read the systemd version, which must be 247 or newer for storage keys typed in PMM; " +
+	"check that systemd runs there, then try again"
+
+// pbmKeyPlan is what an operation does with the storage key on the members, one after the other; it names the key by the id
+// of its om_secrets row only.
+type pbmKeyPlan struct {
+	Action string `json:"action"`
+	KeyRef string `json:"key_ref,omitempty"`
+	// Scope is where the key was typed, the only scope it is read from.
+	Scope     models.OmSettingSource `json:"scope,omitempty"`
+	StorageID string                 `json:"storage_id,omitempty"`
+	// Check says that PBM's applied configuration already names this storage without a key, so the configuration stays as it is
+	// and each member's agent proves its access as it starts.
+	Check bool `json:"check,omitempty"`
+	// ExpectedRef is the key the members were last proven to use, which a member returns to when the storage refuses the new one.
+	ExpectedRef string `json:"expected_ref,omitempty"`
+	// Members are the ids of the stepped members, the primary last.
+	Members []string `json:"members"`
+}
+
+// pbmConfigureReads is what a configure's trigger read before it seals its plan: PBM's configuration on the cluster, unknown
+// when nil, whether PBM needs to read the storage again, and the member the replica set had as its primary, if any.
+type pbmConfigureReads struct {
+	config        map[string]any
+	resync        bool
+	primaryMember string
+}
+
+// storageKeyResult is what a pbm_storage_key step did, the key in place after it and what became of the one before.
+type storageKeyResult struct {
+	Result   string `json:"result"`
+	KeyRef   string `json:"key_ref"`
+	Previous string `json:"previous"`
+}
+
+// pbmPutsKey reports whether an operation puts a typed storage key on its members.
+func pbmPutsKey(params pbmParams) bool {
+	return params.Keys != nil && params.Keys.Action == storageKeyPut
+}
+
+// pbmAppliesConfig reports whether a configure writes PBM's configuration; a change of the key alone does not, as that makes
+// PBM read the storage again, which clears its records of logical restores.
+func pbmAppliesConfig(params pbmParams) bool {
+	return params.Keys == nil || !params.Keys.Check
+}
+
+// pbmChangeStep returns the step a configure's last change to PBM's settings is made by.
+func pbmChangeStep(params pbmParams) string {
+	if pbmAppliesConfig(params) {
+		return pbmConfigApplyStep
+	}
+	return pbmStorageKeyStep
+}
+
+// pbmKeySteps returns the storage key step of each member in the plan's order.
+func pbmKeySteps(params pbmParams) []StepPlan {
+	if params.Keys == nil {
+		return nil
+	}
+	plans := make([]StepPlan, 0, len(params.Keys.Members))
+	for _, memberID := range params.Keys.Members {
+		plans = append(plans, StepPlan{
+			Phase: pbmMemberPhase, Step: pbmStorageKeyStep, TargetKind: models.OmStepTargetMember, TargetID: memberID,
+		})
+	}
+	return plans
+}
+
+// pbmStorageID names an S3 storage by a hash of the fields that place it, so a host can tell the same storage from another.
+func pbmStorageID(document map[string]any) string {
+	place := map[string]any{}
+	for _, key := range []string{
+		"storage.type", "storage.s3.endpointUrl", "storage.s3.region", "storage.s3.bucket", "storage.s3.prefix", "storage.s3.forcePathStyle",
+	} {
+		place[key] = pbmLeaf(document, key)
+	}
+	sum := sha256.Sum256(encodeJSON(place))
+	return hex.EncodeToString(sum[:])
+}
+
+// planStorageKeys returns what a configure of the rendered configuration does with the storage keys on the members, or nil when
+// it has nothing to do with them.
+func planStorageKeys(
+	tx *reform.TX, params pbmParams, rendered pbmRendered, scope models.OmSettingSource, reads pbmConfigureReads,
+) (*pbmKeyPlan, error) {
+	state, err := currentAcceptedState(tx.Querier, params.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	var applied *models.AcceptedBackupConfig
+	if state != nil {
+		applied = state.Backup.Config
+	}
+	unsettled, err := unsettledConfigs(tx.Querier, params.ClusterID, applied, nil)
+	if err != nil {
+		return nil, err
+	}
+	possible := unsettled
+	if applied != nil {
+		possible = append(slices.Clone(unsettled), *applied)
+	}
+	plan := &pbmKeyPlan{Action: storageKeyPut, KeyRef: rendered.KeyRef, Scope: scope}
+	if rendered.KeyRef == "" {
+		placed := slices.ContainsFunc(possible, func(config models.AcceptedBackupConfig) bool { return config.KeyRef != "" })
+		if !placed {
+			return nil, nil //nolint:nilnil
+		}
+		plan = &pbmKeyPlan{Action: storageKeyRemove}
+	}
+	if plan.Action == storageKeyPut {
+		held, err := pbmConfigHeldKey(tx.Querier, params.ClusterID, rendered.KeyRef)
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			return nil, status.Error(codes.FailedPrecondition, "PBM's configuration in the cluster's database holds this storage key; "+
+				"create a new key at the storage provider and type it in PMM")
+		}
+	}
+	if applied != nil {
+		plan.ExpectedRef = applied.KeyRef
+	}
+	inS3 := pbmLeaf(rendered.Document, "storage.type") == storageTypeS3
+	// A configure that changes nothing has PBM read the storage again, which also ends an operation of PBM's that stalled.
+	unchanged := applied != nil && plan.Action == storageKeyPut && plan.KeyRef == applied.KeyRef
+	if inS3 && !unchanged && !reads.resync {
+		plan.Check, err = pbmConfigInPlace(applied, unsettled, rendered, reads.config)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if inS3 && (plan.Action == storageKeyPut || plan.Check) {
+		plan.StorageID = pbmStorageID(rendered.Document)
+	}
+	for _, member := range params.Members {
+		if member.HostStep && member.MemberID != reads.primaryMember {
+			plan.Members = append(plan.Members, member.MemberID)
+		}
+	}
+	primary, ok := pbmMemberByID(params, reads.primaryMember)
+	if ok && primary.HostStep {
+		plan.Members = append(plan.Members, primary.MemberID)
+	}
+	return plan, nil
+}
+
+// pbmConfigHeldKey reports whether a configuration PMM ever sent to PBM on the cluster held the key, since what PBM stored stays in
+// the cluster's database and its backups.
+func pbmConfigHeldKey(q *reform.Querier, clusterID, keyRef string) (bool, error) {
+	var held bool
+	err := q.QueryRow(
+		"SELECT EXISTS (SELECT 1 FROM om_cluster_states s WHERE s.cluster_id = $3 "+
+			"AND jsonb_path_exists(s.document, '$.backup.config.secret_ids.* ? (@ == $key)', jsonb_build_object('key', $4::text))) "+
+			"OR EXISTS (SELECT 1 FROM om_operations o WHERE o.cluster_id = $3 AND o.kind = $1 "+
+			"AND jsonb_path_exists(o.params, '$.configure.desired.secret_ids.* ? (@ == $key)', jsonb_build_object('key', $4::text)) "+
+			"AND "+configureMayHaveReached+")",
+		pbmConfigureKind, pbmConfigApplyStep, clusterID, keyRef).Scan(&held)
+	if err != nil {
+		return false, fmt.Errorf("failed to read the storage keys PBM's configuration held: %w", err)
+	}
+	return held, nil
+}
+
+// pbmNeedsResync reports whether a cluster read names a running or stalled operation of PBM's or a storage that PBM is not known
+// to have initialized.
+func pbmNeedsResync(facts map[string]any) bool {
+	notInitialized, reported := facts[factPbmClusterStorageNotInitialized]
+	return facts[factPbmClusterRunning] != nil || (reported && notInitialized != false)
+}
+
+// pbmConfigInPlace reports whether PBM is known to have the rendered configuration: PMM applied it last, without storage keys,
+// nothing since may have changed it and the last read shows it.
+func pbmConfigInPlace(
+	applied *models.AcceptedBackupConfig, unsettled []models.AcceptedBackupConfig, rendered pbmRendered, config map[string]any,
+) (bool, error) {
+	if applied == nil || len(applied.SecretIDs) > 0 || len(unsettled) > 0 || config == nil {
+		return false, nil
+	}
+	want, err := rendered.observable()
+	if err != nil || applied.Observable != want {
+		return false, err
+	}
+	observed, err := pbmObservedDigest(rendered.Catalogue, config)
+	return observed == want, err
+}
+
+// readPbmConfigure reads what a configure's plan depends on beside the database; a failed read leaves its part unknown, and
+// the plan then writes the configuration or takes the members in their order.
+func (s *Service) readPbmConfigure(ctx context.Context, clusterID string) pbmConfigureReads {
+	var reads pbmConfigureReads
+	l := s.l.WithField("cluster_id", clusterID)
+	if s.pbmFactReader != nil {
+		facts, _, err := s.pbmFactReader.Observation(ctx, subjectKindCluster, clusterID, scanProfileManaged)
+		if err != nil {
+			l.WithError(err).Warn("failed to read PBM's configuration; the configure applies it again")
+		}
+		if factString(facts, factPbmClusterState) == pbmStateRead {
+			reads.config, _ = facts[factPbmClusterConfig].(map[string]any)
+			reads.resync = pbmNeedsResync(facts)
+		}
+	}
+	members, err := pbmCandidateMembers(s.db.Querier, clusterID)
+	if err != nil || s.vmClient == nil {
+		return reads
+	}
+	serviceIDs := make([]string, 0, len(members))
+	for _, member := range members {
+		serviceIDs = append(serviceIDs, *member.ServiceID)
+	}
+	states, err := s.ServiceMetricsFacts(ctx, serviceIDs)
+	if err != nil {
+		l.WithError(err).Warn("failed to read the members' states; the configure takes them in order")
+		return reads
+	}
+	for _, member := range members {
+		if state, _ := states[*member.ServiceID][fieldState].(string); state == memberStatePrimary {
+			reads.primaryMember = member.ID
+		}
+	}
+	return reads
+}
+
+// confirmedStorageKey reads the key a plan puts on the members by the id that was confirmed, or returns why it cannot; it never
+// takes the scope's current key in its place.
+func (e *pbmStepExecutor) confirmedStorageKey(ctx context.Context, params pbmParams) (storageKeys, string, error) {
+	var keys storageKeys
+	var reason string
+	err := e.inTransaction(ctx, func(tx *reform.TX) error {
+		target, ok, err := models.OmSourceTarget(tx.Querier, params.ClusterID, params.Keys.Scope)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			reason = pbmReasonKeyRefMissing
+			return nil
+		}
+		err = models.LockOmSettingScope(tx.Querier, target)
+		if err != nil {
+			return err
+		}
+		creds, err := readBackupStorageCredentials(tx.Querier, e.settings, target, params.Keys.KeyRef)
+		switch {
+		case errors.Is(err, errStoredKeysClosed):
+			reason = backupTypedKeysClosed
+			return nil
+		case errors.Is(err, errStoredKeysInvalid):
+			reason = pbmReasonKeyInvalid
+			return nil
+		case errors.Is(err, models.ErrNotFound), errors.Is(err, models.ErrOmSettingSecretScope):
+			reason = pbmReasonKeyRefMissing
+			return nil
+		case err != nil:
+			return err
+		}
+		keys = creds.keyValues()
+		return nil
+	})
+	return keys, reason, err
+}
+
+// runStorageKeyStep puts the confirmed key on one member's host, or removes PMM's key from it, and has pbm-agent restarted there.
+func (e *pbmStepExecutor) runStorageKeyStep(
+	ctx context.Context, idempotencyKey string, epoch int64, params pbmParams, member pbmMember, ref pbmStepRef,
+) (StepResultKind, []byte, error) {
+	password, err := e.scrubPassword(params)
+	if err != nil {
+		return "", nil, err
+	}
+	secrets := []string{password}
+	var secret *string
+	if params.Keys.Action == storageKeyPut {
+		keys, reason, err := e.confirmedStorageKey(ctx, params)
+		if err != nil {
+			return "", nil, fmt.Errorf("%s %s: %w", e.op.Kind, e.op.ID, err)
+		}
+		switch {
+		case reason != "" && ref.SubmissionID == "":
+			ref.Reason = reason
+			return pbmStepResult(StepResultFailed, ref)
+		case reason != "":
+			// The key of the step in flight is gone, so no text can be cleared of it.
+			return e.finishStorageKeyStep(ctx, params, ref, true, secrets)
+		}
+		encoded := string(encodeJSON(backupCredentialsPayload{AccessKeyID: keys.accessKeyID, SecretAccessKey: keys.secretAccessKey}))
+		secret, secrets = &encoded, append(secrets, encoded, keys.accessKeyID, keys.secretAccessKey)
+	}
+	if ref.SubmissionID != "" {
+		return e.finishStorageKeyStep(ctx, params, ref, false, secrets)
+	}
+	settled, err := settledRestoreCommands(e.db.Querier, params.ClusterID)
+	if err != nil {
+		return "", nil, fmt.Errorf("%s %s: %w", e.op.Kind, e.op.ID, err)
+	}
+	ref.MemberIndex = slices.IndexFunc(params.Members, func(m pbmMember) bool { return m.MemberID == member.MemberID })
+	req := extensionsPbmHostStepRequest{
+		StepKind: pbmHostStepStorageKey,
+		Params: extensionsPbmHostStepParams{
+			OS: member.OS, Action: params.Keys.Action, KeyRef: params.Keys.KeyRef, StorageID: params.Keys.StorageID,
+			ExpectedRef: params.Keys.ExpectedRef, OperationID: e.op.ID, Check: params.Keys.Check, SettledCommands: settled,
+		},
+		Secret: secret,
+	}
+	return e.submit(ctx, req, fmt.Sprintf("%s/%d", idempotencyKey, ref.Dispatch), epoch, member, ref, 1, secrets...)
+}
+
+// finishStorageKeyStep reads the outcome of a member's storage key step; a success that does not name the key asked for is none.
+func (e *pbmStepExecutor) finishStorageKeyStep(
+	ctx context.Context, params pbmParams, ref pbmStepRef, keyGone bool, secrets []string,
+) (StepResultKind, []byte, error) {
+	kind, reason, finished, err := e.observeSubmission(ctx, ref.SubmissionID, secrets...)
+	if err != nil && keyGone {
+		return "", nil, status.Errorf(status.Code(err), "%s %s: the storage key step could not be observed", e.op.Kind, e.op.ID)
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	var result *storageKeyResult
+	if finished != nil {
+		result = finished.StorageKey
+	}
+	if kind == StepResultOk && !storageKeyDone(params.Keys, result) {
+		kind, reason = StepResultFailed, pbmReasonInvalidResult
+	}
+	ref.Reason = reason
+	if result != nil && slices.Contains(previousKeyStates, result.Previous) {
+		ref.PreviousKey = result.Previous
+	}
+	return pbmStepResult(kind, ref)
+}
+
+// storageKeyDone reports whether a result says that the plan's action is done on the member.
+func storageKeyDone(plan *pbmKeyPlan, result *storageKeyResult) bool {
+	if result == nil {
+		return false
+	}
+	if plan.Action == storageKeyRemove {
+		return result.Result == storageKeyRemoved && result.KeyRef == ""
+	}
+	return (result.Result == storageKeyStored || result.Result == storageKeyUnchanged) && result.KeyRef == plan.KeyRef
+}
+
+// settledRestoreCommands returns the ids of the cluster's restore commands that no backup agent takes any more: those PBM has
+// recorded and those a restore found older than every agent, the latest first.
+func settledRestoreCommands(q *reform.Querier, clusterID string) ([]string, error) {
+	var encoded []byte
+	err := q.QueryRow(
+		"SELECT COALESCE(json_agg(id ORDER BY id DESC), '[]') FROM ("+
+			"SELECT jsonb_array_elements_text(recorded) AS id FROM om_restore_commands WHERE cluster_id = $1 UNION "+
+			"SELECT jsonb_array_elements_text(progress->'settled') FROM om_restores "+
+			"WHERE cluster_id = $1 AND jsonb_typeof(progress->'settled') = 'array') settled",
+		clusterID).Scan(&encoded)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the settled restore commands: %w", err)
+	}
+	var ids []string
+	err = json.Unmarshal(encoded, &ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode the settled restore commands: %w", err)
+	}
+	return ids[:min(len(ids), restoreSettledLimit)], nil
+}
+
+// storageKeyFailure returns why a storage key step failed on a member and which key the members use after it; done is how many
+// of them the operation has finished.
+func storageKeyFailure(ref pbmStepRef, kind string, params pbmParams, host string, done int) string {
+	if params.Keys == nil {
+		return ""
+	}
+	put, replaces := params.Keys.Action == storageKeyPut, params.Keys.Check
+	text := pbmReasonDetail(ref, kind, params)
+	switch ref.Reason {
+	case pbmReasonKeyRefused:
+		text = "the storage refused the new key on " + host
+		if !put {
+			text = "the storage refused the key or role " + host + " has of its own"
+		}
+	case pbmReasonStorageUnreachable:
+		text = "pbm-agent on " + host + " could not reach the storage"
+	}
+	switch ref.PreviousKey {
+	case previousKeyRestored:
+		if put && replaces && done == 0 {
+			return text + "; all members still use the previous key"
+		}
+		text += "; " + host + " uses the previous key again"
+	case previousKeyRestoredRefused:
+		text += "; " + host + " has the previous key again, which the storage refuses too"
+	case previousKeyNotRestored:
+		text += "; pbm-agent on " + host + " has no proven storage key"
+	}
+	if put && replaces && done > 0 {
+		text += fmt.Sprintf("; %d of %d members use the new key, so do not revoke the old key yet", done, len(params.Keys.Members))
+	}
+	return text
+}
+
+// storageKeyMembersDone counts the members whose storage key step an operation has finished.
+func storageKeyMembersDone(q *reform.Querier, operationID string) (int, error) {
+	var count int
+	err := q.QueryRow(
+		"SELECT count(DISTINCT target_id) FROM om_operation_steps WHERE operation_id = $1 AND step = $2 AND status = $3",
+		operationID, pbmStorageKeyStep, models.OmStepSucceeded).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read the storage key steps of operation %s: %w", operationID, err)
+	}
+	return count, nil
+}

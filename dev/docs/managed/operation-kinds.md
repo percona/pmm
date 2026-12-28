@@ -244,8 +244,13 @@ transactions):
 A cluster-scope `UpdateBackupStorage`, and `ConfigurePbm`, record a `pbm.configure` instead of
 writing the cluster's settings. The trigger seals the proposed change (keys sent with it wait
 in a `pending` secret the operation holds) and the configuration it gives: the rendered
-document with keys named by secret id, its version and its observable digest. The plan
-(`GetBackupConfigurePlan`) is computed when read and shows key states, never key values.
+document, which never holds a storage key, the id of the typed key the members get
+(`key_ref`), its version and its observable digest. The plan (`GetBackupConfigurePlan`) is
+computed when read and shows key states, never key values.
+
+Storage keys typed in PMM are not offered yet: the settings refuse them unless
+`PMM_DEV_OM_BACKUP_TYPED_KEYS` is set, which is for development only. What follows about them
+describes the code behind it.
 
 - **Confirm** (`OnEnterRunning`) re-renders from the settings with the proposal applied and
   refuses with a `FailedPrecondition` when the version differs, leaving the operation awaiting
@@ -280,19 +285,44 @@ document with keys named by secret id, its version and its observable digest. Th
   file in it, or whose storage key file `storage.env` there is a link or not a regular file,
   is not owned by root, or is open to its group or others (`pbm_key_file_too_open`, naming the
   member through the error's `path`). A missing directory, a root-only directory with no
-  file, a state the member could not read, or a member reporting no file state, passes.
+  file, a state the member could not read, or a member reporting no file state, passes. A member
+  that is to get a typed key also needs systemd 247 or newer (`systemd_too_old`), and one whose
+  version PMM could not read is refused as well (`systemd_unknown`).
 - **Steps**: `pbm_verify`, then for a filesystem storage `pbm_fs_check`, then
+  `pbm_storage_key` on each member when the plan has one, the primary last, then
   `pbm_config_apply` through one member (secondaries first, rotating on
   `target_unavailable`), then `refresh_backup_state`, which waits until a
   fresh read shows PBM settled on the configuration: no resync running, every agent ok with
   no storage error (an arbiter, which PBM lists as an agent that is never ok, does not
   count), the storage initialized, and the reported configuration reducing to the sealed
-  observable digest. The reading must come through the member the apply ran on. A
+  observable digest. The reading must come through the member the apply ran on, or the last
+  member whose key changed when nothing was applied. A
   member the ended scan did not read does not hold the configure back: the refresh succeeds
   naming it, and a later scan reads it. Any scan that ended before PBM settled, in any
   status, is followed by another, at most every 30 s. A read that cannot tell whether PBM
   initialized the storage (`pbm.cluster.storage_not_initialized` null) neither settles the
   refresh nor starts or ends a storage error.
+- **The storage key on the members** (`pbm_storage_key`): a typed key reaches PBM through
+  pbm-agent's environment on each member, never through PBM's configuration. The trigger seals
+  what the operation does (`planStorageKeys`):
+
+  | Change | Storage key step | `pbm_config_apply` |
+  |--------|------------------|--------------------|
+  | a first typed key, or another storage with one | `put` | yes |
+  | another typed key for the storage PBM has | `put` with `check` | no |
+  | typed keys to the hosts' own keys or a role, same storage | `remove` with `check` | no |
+  | typed keys to a filesystem, or to another storage with the hosts' own keys | `remove` | yes |
+  | nothing, applied again | `put` of the same key | yes |
+
+  The apply is left out only when PMM applied the configuration last without keys in it, nothing
+  since may have changed it, the last read shows it, that read names no running or stalled
+  operation and no storage PBM may not have initialized. An apply has PBM read the storage
+  again, which clears its records of logical restores; without one that read would never end an
+  operation that stalled. With `check`, pbm-agent proves its access to the storage as it starts.
+  Before any step is sent PMM reads the key by the id that was confirmed, under its scope's lock,
+  and never takes the scope's current key instead (`key_ref_missing`). A key that a
+  configuration PMM sent to PBM ever held is refused, also after PBM was uninstalled, as it
+  stays in the cluster's database.
 - **The shared-directory check** (`pbm_fs_check`) proves the backup agents of the sealed
   members, hidden and delayed ones included and arbiters never, see one directory and can
   each write in what the others create there: the directory the settings set, which the
@@ -390,13 +420,14 @@ document with keys named by secret id, its version and its observable digest. Th
   stopped after the operation began keeps a record younger than the operation, which fails a
   resumed `pbm_verify` with `agent_stale`. Abandon the operation, fix the cluster, and
   configure PBM again.
-- **The apply fills the document at dispatch**, under the lock of the scope the storage
+- **The apply renders the document at dispatch**, under the lock of the scope the storage
   resolves from (the cluster's when it sets its own storage), resolving the storage once, and
   fails with `settings_changed` when the settings no longer give the sealed version. The
   trigger and Confirm also lock; the plan, the stale check and the configure state read
-  without a lock. The filled document travels only in the host step's `secret`, and every
-  error, observed or submitted, is scrubbed of the keys in their literal and JSON-escaped
-  forms.
+  without a lock. The document travels only in the host step's `secret`, as the typed key does
+  in the storage key step's, and every error, observed or submitted, is scrubbed of the step's
+  secrets in their literal, JSON-escaped and base64 forms. When PMM can no longer read the keys
+  of a step in flight, an error is replaced by a fixed text.
 - **An apply ends with a storage resync**, PBM's own or one the host step forces when PBM
   sent none. `resync_refused` (refused for a reason other than busy) and `resync_unknown`
   (whether one was sent could not be read) fail the step although PBM took the configuration;
@@ -416,7 +447,8 @@ document with keys named by secret id, its version and its observable digest. Th
   and for a filesystem storage `pbm_verify` and the shared-directory check before it: a new attempt applies the configuration again,
   on the same member, then the refresh runs again, so PBM reads the fixed storage afresh.
 - **Success** records the configuration in the accepted state's `backup.config`: the
-  document's non-secret keys and the secret ids, never a key. **`OnTerminal`** deletes the
+  document's non-secret keys and the typed key's id, never a key. After a change of the key
+  alone, `applied_at` stays, and old backups are not judged again. **`OnTerminal`** deletes the
   keys still pending. The accepted state drops `backup.config` when PMM stops owning the
   backup agent.
 - **What PBM has** is known only from a configure that succeeded. One that failed later and was
@@ -437,8 +469,9 @@ document with keys named by secret id, its version and its observable digest. Th
   | `applied` | `members_unread`: members the configure could not read and no scan has read since |
   | `pending_apply` | `config_unknown`: a configure since the last succeeded one may have reached PBM and never succeeded, with other settings than the applied ones |
   | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable`, `storage_path_shared` |
-  | `failed`, readiness check | `agent_cannot_elevate`, `agent_sudo_limited`, `agent_no_new_privileges`, `pbm_agent_missing`, `pbm_version_mismatch`, `pbm_key_file_too_open` |
+  | `failed`, readiness check | `agent_cannot_elevate`, `agent_sudo_limited`, `agent_no_new_privileges`, `pbm_agent_missing`, `pbm_version_mismatch`, `pbm_key_file_too_open`, `systemd_too_old`, `systemd_unknown` |
   | `failed`, `pbm_verify` | `agents_not_ready`, `agent_stale`, `agent_unconnected`, `agent_version`, `agents_missing`, `storage_members_unchecked`, `storage_agent_unmatched`, `no_connection`, `no_tmpfs`, `no_mongosh`, `agents_unread`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+  | `failed`, `pbm_storage_key` | `storage_key_refused`, `storage_unreachable`, `storage_key_overridden`, `storage_key_leftover`, `put_back_failed`, `write_failed`, `systemd_too_old`, `pbm_busy`, `restore_waiting`, `agent_not_restarted`, `step_running`, `superseded`, `key_ref_missing`, `storage_key_invalid`, `typed_keys_closed`, `no_credentials`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `pbm_config_apply` | `pbm_busy`, `config_refused`, `masked_value`, `resync_refused`, `resync_unknown`, `settings_changed`, `storage_path_shared`, `typed_keys_closed`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `pbm_fs_check` | `agent_not_running`, `agent_context_unsupported`, `storage_dir_missing`, `storage_dir_not_writable`, `storage_marker_exists`, `storage_not_shared`, `storage_not_readable`, `storage_owner_mismatch`, `storage_check_timed_out`, `storage_check_failed`, `storage_check_mixed`, `storage_members_unchecked`, `storage_directory_not_sealed`, `no_tmpfs`, `privilege`, `target_unavailable`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `state_not_refreshed` |
@@ -484,8 +517,8 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
   - A stalled `delete` that PMM can have sent itself (`ownStalledDelete`) holds up nothing, as the record of
     its backup has `delete_sent`. It counts as PMM's until `backup_delete_verify` sees, a minute or more after the
     send, that PBM names no operation (`delete_over`), or until PMM sees a finished backup that began later, a
-    later finished restore, a later configure or a later delete that succeeded, as each of them drops the dead
-    lock. Until then, a delete by hand that stalls too cannot be told apart from it.
+    later finished restore, a later configure that applied PBM's configuration or a later delete that succeeded,
+    as each of them drops the dead lock. Until then, a delete by hand that stalls too cannot be told apart from it.
   - A stalled `restore` does not hold up a restore check or a restore when it is the last one that PMM sent
     and it ended as `lost` or `failed` after every agent that may have run it was restarted
     (`ownDeadRestore`); an agent of another user, which PMM does not restart, rules that out. The same holds
@@ -803,7 +836,7 @@ and in the check, a client that has both the name and the user of a monitoring a
 that logs in as that user under another name counts.
 
 **Commands that wait.** PBM keeps the commands it was sent, and an agent takes one that is at most a minute older than its own
-process. A resync, which ends every `pbm.configure`, deletes the records of restores and leaves their commands. So
+process. A resync, which every `pbm_config_apply` causes, deletes the records of restores and leaves their commands. So
 `om_restore_commands` keeps, per cluster and beyond the operation, the ids of the commands that a reading showed with a
 record; they are settled, and are passed to each step that refuses because of waiting commands. An id is dropped once its command
 is gone from PBM. A command without a record that is not among them is settled only when every member's agent started later.

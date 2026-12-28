@@ -17,7 +17,6 @@ package om
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,7 +29,7 @@ import (
 )
 
 // pbmRenderVector is one test vector of testdata/pbm_config: a stored storage, the values around it, and the document
-// and secret references it renders or the error it is refused with.
+// and key id it renders or the error it is refused with.
 type pbmRenderVector struct {
 	Name                string          `json:"name"`
 	Storage             json.RawMessage `json:"storage"`
@@ -38,7 +37,7 @@ type pbmRenderVector struct {
 	Vars                pbmPathVars     `json:"vars"`
 	PbmVersion          string          `json:"pbm_version"`
 	Document            json.RawMessage `json:"document"`
-	Secrets             []pbmSecretRef  `json:"secrets"`
+	KeyRef              string          `json:"key_ref"`
 	Error               string          `json:"error"`
 }
 
@@ -79,11 +78,7 @@ func TestRenderPbmConfigVectors(t *testing.T) {
 				document, err := json.Marshal(rendered.Document)
 				require.NoError(t, err)
 				assert.JSONEq(t, string(vector.Document), string(document))
-				refs := make([]pbmSecretRef, 0, len(rendered.Refs))
-				for _, ref := range rendered.Refs {
-					refs = append(refs, pbmSecretRef{Path: ref.Path, SecretID: ref.SecretID})
-				}
-				assert.Equal(t, vector.Secrets, refs)
+				assert.Equal(t, vector.KeyRef, rendered.KeyRef)
 				assert.True(t, slices.IsSorted(rendered.Catalogue))
 				assert.NotContains(t, string(document), pbmMaskedValue, "the document carries no placeholder for a key")
 			})
@@ -91,17 +86,22 @@ func TestRenderPbmConfigVectors(t *testing.T) {
 	}
 }
 
-func TestRenderPbmConfigReferencesTheKeyFields(t *testing.T) {
+func TestRenderPbmConfigHoldsNoStorageKey(t *testing.T) {
 	rendered, err := renderPbmConfig(pbmVectors(t, "v3_s3_compatible_pmm.json")[0].input(t))
 	require.NoError(t, err)
-	require.Len(t, rendered.Refs, 2)
-	assert.Equal(t, "access_key_id", rendered.Refs[0].Field)
-	assert.Equal(t, "secret_access_key", rendered.Refs[1].Field)
 	assert.Equal(t, []string{
-		"backup.oplogSpanMin", "pitr.enabled", "storage.s3.bucket", "storage.s3.credentials.access-key-id",
-		"storage.s3.credentials.secret-access-key", "storage.s3.endpointUrl", "storage.s3.forcePathStyle",
+		"backup.oplogSpanMin", "pitr.enabled", "storage.s3.bucket", "storage.s3.endpointUrl", "storage.s3.forcePathStyle",
 		"storage.s3.prefix", "storage.s3.region", "storage.type",
 	}, rendered.Catalogue)
+	for key := range pbmCatalogue {
+		assert.False(t, pbmSecretKey(key), key)
+	}
+	storage, ok := rendered.reduced()["storage"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, map[string]any{
+		"credentials.access-key-id": pbmSecretNotSet, "credentials.secret-access-key": pbmSecretNotSet,
+		"credentials.session-token": pbmSecretNotSet, "serverSideEncryption.sseCustomerKey": pbmSecretNotSet,
+	}, storage["secrets"], "PBM's configuration is read back without a storage key")
 }
 
 func TestExpandPathTemplate(t *testing.T) {
@@ -143,27 +143,19 @@ func TestPbmConfigVersionHoldsNoValue(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(version, pbmConfigVersionPrefix))
 
-	filled := make([]string, 0, 2)
-	for _, keys := range [][2]string{{"AKIAFIRST", "first-secret"}, {"AKIASECOND", "second-secret"}} {
-		document, err := fillPbmConfigDocument(rendered, func(string) (backupStorageCredentials, error) {
-			return newBackupStorageCredentials(keys[0], keys[1]), nil
-		})
-		require.NoError(t, err)
-		filled = append(filled, document)
-		again, err := rendered.version()
-		require.NoError(t, err)
-		assert.Equal(t, version, again, "two payloads under one secret id give one version")
-		assert.NotContains(t, version, keys[0])
-	}
-	assert.NotEqual(t, filled[0], filled[1])
-
 	other := vector.input(t)
 	other.CredentialsSecretID = "44444444-4444-4444-8444-444444444444"
 	rotated, err := renderPbmConfig(other)
 	require.NoError(t, err)
 	rotatedVersion, err := rotated.version()
 	require.NoError(t, err)
-	assert.NotEqual(t, version, rotatedVersion, "a new secret id gives a new version")
+	assert.NotEqual(t, version, rotatedVersion, "a new key gives a new version")
+	assert.Equal(t, rendered.Document, rotated.Document, "and the same configuration")
+	observable, err := rendered.observable()
+	require.NoError(t, err)
+	rotatedObservable, err := rotated.observable()
+	require.NoError(t, err)
+	assert.Equal(t, observable, rotatedObservable)
 
 	host, err := renderPbmConfig(pbmVectors(t, "v2_s3_compatible_host.json")[0].input(t))
 	require.NoError(t, err)
@@ -185,10 +177,10 @@ func TestPbmRenderKeepsKeyValuesOut(t *testing.T) {
 		return map[string]any{"storage": map[string]any{"type": "s3", "s3": s3}, "pitr": map[string]any{"enabled": false}}
 	}
 	target := goversion.Must(goversion.NewVersion(pbmOldestConfigured))
-	_, err := pbmCheckCatalogue(document(true), nil, target, pbmOldestConfigured)
+	_, err := pbmCheckCatalogue(document(true), target, pbmOldestConfigured)
 	require.Error(t, err)
 	assert.Regexp(t, `^PBM key storage\.s3\.(credentials\.(secret-access-key|session-token)|serverSideEncryption\.sseCustomerKey) `+
-		`is a storage key and renders only as a reference$`, err.Error())
+		`is a storage key, which PMM never writes to PBM's configuration$`, err.Error())
 
 	withKey, err := pbmRendered{Document: document(true)}.version()
 	require.NoError(t, err)
@@ -196,75 +188,6 @@ func TestPbmRenderKeepsKeyValuesOut(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, without, withKey, "a key value in the document never reaches the version")
 	assert.Equal(t, document(false), pbmPublicDocument(document(true), ""))
-}
-
-func TestFillPbmConfigDocument(t *testing.T) {
-	rendered, err := renderPbmConfig(pbmVectors(t, "v3_s3_compatible_pmm.json")[0].input(t))
-	require.NoError(t, err)
-	before, err := json.Marshal(rendered.Document)
-	require.NoError(t, err)
-	t.Run("the keys fill their references", func(t *testing.T) {
-		reads := 0
-		document, err := fillPbmConfigDocument(rendered, func(secretID string) (backupStorageCredentials, error) {
-			reads++
-			assert.Equal(t, rendered.Refs[0].SecretID, secretID)
-			return newBackupStorageCredentials(exampleAccessKeyID, exampleSecretAccessKey), nil
-		})
-		require.NoError(t, err)
-		assert.Equal(t, 1, reads, "one secret is read once")
-		var filled map[string]any
-		require.NoError(t, json.Unmarshal([]byte(document), &filled))
-		assert.Equal(t, map[string]any{"access-key-id": exampleAccessKeyID, "secret-access-key": exampleSecretAccessKey},
-			pbmLeaf(filled, "storage.s3.credentials"))
-		assert.InDelta(t, float64(pbmBackupOplogSpanMin), pbmLeaf(filled, "backup.oplogSpanMin"), 0)
-		after, err := json.Marshal(rendered.Document)
-		require.NoError(t, err)
-		assert.Equal(t, before, after, "the render keeps no key")
-	})
-
-	t.Run("V7 a stored key equal to the mask is refused", func(t *testing.T) {
-		for _, keys := range [][2]string{{pbmMaskedValue, exampleSecretAccessKey}, {exampleAccessKeyID, pbmMaskedValue}} {
-			_, err := fillPbmConfigDocument(rendered, func(string) (backupStorageCredentials, error) {
-				return newBackupStorageCredentials(keys[0], keys[1]), nil
-			})
-			require.ErrorIs(t, err, errMaskedValue)
-			require.EqualError(t, err, "the configuration holds a masked value")
-		}
-	})
-
-	t.Run("a mask anywhere in the document is refused", func(t *testing.T) {
-		masked := rendered
-		masked.Document = map[string]any{"storage": map[string]any{"s3": map[string]any{"bucket": pbmMaskedValue}}}
-		masked.Refs = nil
-		_, err := fillPbmConfigDocument(masked, func(string) (backupStorageCredentials, error) {
-			return backupStorageCredentials{}, errors.New("no read expected")
-		})
-		require.ErrorIs(t, err, errMaskedValue)
-	})
-
-	t.Run("a read error passes through", func(t *testing.T) {
-		_, err := fillPbmConfigDocument(rendered, func(string) (backupStorageCredentials, error) {
-			return backupStorageCredentials{}, errStoredKeysClosed
-		})
-		require.ErrorIs(t, err, errStoredKeysClosed)
-	})
-
-	t.Run("keys without a value are refused", func(t *testing.T) {
-		_, err := fillPbmConfigDocument(rendered, func(string) (backupStorageCredentials, error) {
-			return backupStorageCredentials{}, nil
-		})
-		require.EqualError(t, err, "the typed storage keys have no access_key_id")
-	})
-
-	t.Run("a document without references is the render", func(t *testing.T) {
-		host, err := renderPbmConfig(pbmVectors(t, "v2_s3_compatible_host.json")[0].input(t))
-		require.NoError(t, err)
-		document, err := fillPbmConfigDocument(host, func(string) (backupStorageCredentials, error) {
-			return backupStorageCredentials{}, errors.New("no read expected")
-		})
-		require.NoError(t, err)
-		assert.JSONEq(t, string(pbmVectors(t, "v2_s3_compatible_host.json")[0].Document), document)
-	})
 }
 
 // The scan's lists as om_inventory's probe keeps them (PBM_CONFIG_KEEP, PBM_CONFIG_KEEP_COMMON, PBM_CONFIG_SECRETS);
@@ -304,9 +227,6 @@ func TestPbmCatalogueSurvivesTheScan(t *testing.T) {
 		}
 		storageType, field, isStorage := strings.Cut(strings.TrimPrefix(key, "storage."), ".")
 		switch {
-		case pbmSecretKey(key):
-			require.True(t, strings.HasPrefix(key, "storage."), key)
-			assert.Contains(t, scanPbmConfigSecrets[storageType], field, "a rendered secret key is reported as set or not set: %s", key)
 		case strings.HasPrefix(key, "storage.") && isStorage:
 			assert.Contains(t, scanPbmConfigKeep[storageType], field, "a rendered storage key survives the scan: %s", key)
 		default:
@@ -315,9 +235,6 @@ func TestPbmCatalogueSurvivesTheScan(t *testing.T) {
 	}
 	for storageType, secrets := range pbmConfigSecrets {
 		assert.ElementsMatch(t, scanPbmConfigSecrets[storageType], secrets, storageType)
-	}
-	for key := range pbmKeyFields {
-		assert.True(t, pbmSecretKey(key), key)
 	}
 }
 
@@ -380,12 +297,5 @@ func TestPbmObservedDigest(t *testing.T) {
 	require.NoError(t, err)
 	typedObservable, err := typed.observable()
 	require.NoError(t, err)
-	var reduced map[string]any
-	require.NoError(t, json.Unmarshal([]byte(pbmObservedConfig), &reduced))
-	storage(reduced, "secrets")["credentials.access-key-id"] = pbmSecretSet
-	storage(reduced, "secrets")["credentials.secret-access-key"] = pbmSecretSet
-	typedObserved, err := pbmObservedDigest(typed.Catalogue, reduced)
-	require.NoError(t, err)
-	assert.Equal(t, typedObservable, typedObserved, "keys PMM wrote read back as set")
-	assert.NotEqual(t, observable, typedObservable)
+	assert.Equal(t, observable, typedObservable, "PBM's configuration is the same whoever gives the members their keys")
 }

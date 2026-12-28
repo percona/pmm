@@ -26,6 +26,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
@@ -67,31 +68,25 @@ func newConfigureRun(t *testing.T, db *reform.DB, secretAccessKey string) config
 	return configureRun{pbmRun: run, reg: reg, rendered: rendered}
 }
 
-// filled is the document the apply step sends for the run's stored keys.
-func (r configureRun) filled(t *testing.T, db *reform.DB) string {
-	t.Helper()
-	target := models.ClusterSettingTarget(r.clusterID)
-	document, err := fillPbmConfigDocument(r.rendered, func(secretID string) (backupStorageCredentials, error) {
-		return readBackupStorageCredentials(db.Querier, r.reg, target, secretID)
-	})
-	require.NoError(t, err)
-	return document
+// document is the configuration the apply step sends.
+func (r configureRun) document() string {
+	return string(encodeJSON(r.rendered.Document))
 }
 
 func TestPbmConfigApplyStep(t *testing.T) {
 	t.Parallel()
 	applyParams := func(r configureRun) extensionsPbmHostStepParams {
-		return extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(r.op).Configure.Desired.Version}
+		return extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(r.op).Configure.Desired.Version, StorageKeysOnMembers: true}
 	}
 
-	t.Run("sends the filled document only as the secret, through a secondary first", func(t *testing.T) {
+	t.Run("sends the document without a storage key, through a secondary first", func(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
-		document := run.filled(t, db)
-		assert.Contains(t, document, canarySecretAccessKey)
+		document := run.document()
+		assert.NotContains(t, document, "credentials")
 		req := run.hostStep(key+"/0", 1, pbmHostStepConfigApply, applyParams(run), &document)
 		run.backup.On("dispatchHostStep", mock.Anything, req).Return(accepted("sub-1"), nil).Once()
 
@@ -102,7 +97,6 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		assert.Equal(t, "sub-1", ref.SubmissionID)
 		assert.Equal(t, 1, ref.MemberIndex, "the member the apply runs through is the one the refresh reads from")
 
-		req.Secret = nil
 		encoded, err := json.Marshal(req)
 		require.NoError(t, err)
 		assert.NotContains(t, string(encoded), canaryAccessKeyID)
@@ -116,7 +110,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
-		document := run.filled(t, db)
+		document := run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 1, pbmHostStepConfigApply, applyParams(run), &document)).
 			Return(notConnected(1), nil).Once()
 
@@ -134,21 +128,18 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		assert.Equal(t, 0, decodeStepRef(t, resultJSON).MemberIndex)
 	})
 
-	t.Run("scrubs every key and the agent password from a dispatch error", func(t *testing.T) {
+	t.Run("scrubs the agent password from a dispatch error", func(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
-		document := run.filled(t, db)
+		document := run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 1, pbmHostStepConfigApply, applyParams(run), &document)).
-			Return(nil, errors.New("refused "+canaryAccessKeyID+" "+canarySecretAccessKey+" "+run.password)).Once()
+			Return(nil, errors.New("refused "+run.password)).Once()
 
 		_, _, err := run.executor.Run(t.Context(), plan, key)
-		require.Error(t, err)
-		assert.NotContains(t, err.Error(), canaryAccessKeyID)
-		assert.NotContains(t, err.Error(), canarySecretAccessKey)
-		assert.NotContains(t, err.Error(), run.password)
+		require.EqualError(t, err, "rpc error: code = Unknown desc = refused [redacted]")
 	})
 
 	t.Run("fails with settings_changed when the settings no longer give the approved configuration", func(t *testing.T) {
@@ -199,19 +190,6 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		assert.Equal(t, backupTypedKeysClosed, decodeStepRef(t, resultJSON).Reason)
 	})
 
-	t.Run("fails with masked_value for a key that holds PBM's mask", func(t *testing.T) {
-		t.Parallel()
-		db := parallelTestDB(t)
-		run := newConfigureRun(t, db, pbmMaskedValue)
-		plan := run.runPlan(-1, pbmConfigApplyStep)
-		key := run.step(t, db, plan, nil)
-
-		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
-		require.NoError(t, err)
-		assert.Equal(t, StepResultFailed, result)
-		assert.Equal(t, pbmReasonMaskedValue, decodeStepRef(t, resultJSON).Reason)
-	})
-
 	t.Run("maps om_backup's outcome and keeps the member", func(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
@@ -235,6 +213,34 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		assert.Equal(t, 1, decodeStepRef(t, resultJSON).MemberIndex)
 	})
 
+	t.Run("an apply sealed with storage keys in the configuration is followed to its end, without an error's text", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		run := newConfigureRun(t, db, canarySecretAccessKey)
+		params := pbmParamsOf(run.op)
+		params.Configure.Desired.SecretIDs = map[string]string{"storage.s3.credentials.access-key-id": params.Configure.Desired.KeyRef}
+		params.Configure.Desired.Version = "sealed-with-keys"
+		run.op.Params = encodeJSON(params)
+		plan := run.runPlan(-1, pbmConfigApplyStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", MemberIndex: 1})
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(nil, status.Error(codes.Unavailable, "echo "+canarySecretAccessKey)).Once()
+		_, _, err := run.executor.Run(t.Context(), plan, key)
+		require.EqualError(t, err, "rpc error: code = Unavailable desc = pbm.configure "+run.op.ID+": the apply step could not be observed")
+
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk}, nil).Once()
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+
+		storeResult(t, db, key, encodeJSON(pbmStepRef{}))
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.Equal(t, pbmReasonSettingsChanged, decodeStepRef(t, resultJSON).Reason, "one not sent yet is not sent any more")
+	})
+
 	t.Run("a resumed apply goes to the member an earlier dispatch was accepted by", func(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
@@ -250,7 +256,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 			ID: uuid.New().String(), OperationID: run.op.ID, TargetKind: plan.TargetKind, TargetID: plan.TargetID,
 			Phase: plan.Phase, Step: plan.Step, Attempt: 2, IdempotencyKey: key, Status: models.OmStepUnknown, Epoch: 3,
 		}))
-		document := run.filled(t, db)
+		document := run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 0, pbmHostStepConfigApply, applyParams(run), &document)).
 			Return(accepted("sub-1"), nil).Once()
 
@@ -266,7 +272,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
-		document := run.filled(t, db)
+		document := run.document()
 		var recorded []byte
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 1, pbmHostStepConfigApply, applyParams(run), &document)).
 			Run(func(mock.Arguments) {
@@ -298,7 +304,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 			ID: uuid.New().String(), OperationID: run.op.ID, TargetKind: plan.TargetKind, TargetID: plan.TargetID,
 			Phase: plan.Phase, Step: plan.Step, Attempt: 2, IdempotencyKey: key, Status: models.OmStepUnknown, Epoch: 3,
 		}))
-		document := run.filled(t, db)
+		document := run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 0, pbmHostStepConfigApply, applyParams(run), &document)).
 			Return(accepted("sub-1"), nil).Once()
 
@@ -318,7 +324,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 		key := run.step(t, db, plan, pbmStepRef{
 			Targets: []int{0}, Sealed: true, Refused: 1, RefusedAt: &since, LastRefusal: new(time.Now().Add(-time.Second)),
 		})
-		document := run.filled(t, db)
+		document := run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 0, pbmHostStepConfigApply, applyParams(run), &document)).
 			Return(notConnected(0), nil).Once()
 
@@ -348,44 +354,13 @@ func TestPbmConfigApplyStep(t *testing.T) {
 			ID: uuid.New().String(), OperationID: run.op.ID, TargetKind: plan.TargetKind, TargetID: plan.TargetID,
 			Phase: plan.Phase, Step: plan.Step, Attempt: 2, IdempotencyKey: key, Status: models.OmStepUnknown, Epoch: 3,
 		}))
-		document := run.filled(t, db)
+		document := run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 1, pbmHostStepConfigApply, applyParams(run), &document)).
 			Return(accepted("sub-1"), nil).Once()
 
 		_, resultJSON, err := run.executor.Run(t.Context(), plan, key)
 		require.NoError(t, err)
 		assert.False(t, decodeStepRef(t, resultJSON).Sealed, "no member got the document, so the order starts again")
-	})
-
-	t.Run("scrubs the keys in each escaped form from an observe error", func(t *testing.T) {
-		t.Parallel()
-		db := parallelTestDB(t)
-		const key = "k/e<y>&+"
-		run := newConfigureRun(t, db, key)
-		plan := run.runPlan(-1, pbmConfigApplyStep)
-		stepKey := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", MemberIndex: 1})
-		escaped := string(encodeJSON(key))
-		run.backup.On("observeHostStep", mock.Anything, "sub-1").
-			Return(nil, errors.New("echo "+key+" "+escaped+` k\/e<y>&+ `+canaryAccessKeyID)).Once()
-
-		_, _, err := run.executor.Run(t.Context(), plan, stepKey)
-		require.Error(t, err)
-		assert.Equal(t, `echo [redacted] "[redacted]" [redacted] [redacted]`, status.Convert(err).Message())
-	})
-
-	t.Run("drops an observe error's text when the keys cannot be read", func(t *testing.T) {
-		t.Parallel()
-		db := parallelTestDB(t)
-		run := newConfigureRun(t, db, canarySecretAccessKey)
-		closed := models.NewOmSettingsRegistry()
-		require.NoError(t, registerBackupSettings(closed, false))
-		run.executor.settings = closed
-		plan := run.runPlan(-1, pbmConfigApplyStep)
-		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", MemberIndex: 1})
-		run.backup.On("observeHostStep", mock.Anything, "sub-1").Return(nil, errors.New("echo "+canarySecretAccessKey)).Once()
-
-		_, _, err := run.executor.Run(t.Context(), plan, key)
-		require.EqualError(t, err, "rpc error: code = Unknown desc = pbm.configure "+run.op.ID+": the apply step could not be observed")
 	})
 
 	t.Run("refuses an operation with no sealed configuration", func(t *testing.T) {
@@ -427,12 +402,12 @@ func TestPbmConfigApplyStep(t *testing.T) {
 			Phase: plan.Phase, Step: plan.Step, Attempt: 1, IdempotencyKey: plan.idempotencyKey(run.op.ID, 1),
 			Status: models.OmStepSucceeded, Epoch: 3, Result: []byte(`{"submission_id":"sub-0","member_index":"one"}`),
 		}))
-		want := "pbm.configure " + run.op.ID + ": failed to read the apply step: " +
+		want := "pbm.configure " + run.op.ID + ": failed to read the %s step: " +
 			"json: cannot unmarshal string into Go struct field pbmStepRef.member_index of type int"
 		_, err := run.executor.sealedApplyMember()
-		require.EqualError(t, err, want)
+		require.EqualError(t, err, fmt.Sprintf(want, "apply"))
 		_, _, err = run.executor.applyFinished(pbmParamsOf(run.op))
-		require.EqualError(t, err, want)
+		require.EqualError(t, err, fmt.Sprintf(want, pbmConfigApplyStep))
 	})
 }
 
@@ -860,9 +835,9 @@ func TestPbmConfigureResumeAfterStorageFailure(t *testing.T) {
 	run.executor.op, _, err = getOperation(db.Querier, run.op.ID)
 	require.NoError(t, err)
 
-	document := run.filled(t, db)
+	document := run.document()
 	req := run.hostStep(apply.idempotencyKey(run.op.ID, 2)+"/0", 1, pbmHostStepConfigApply,
-		extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version}, &document)
+		extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version, StorageKeysOnMembers: true}, &document)
 	req.Epoch = epoch
 	run.backup.On("dispatchHostStep", mock.Anything, req).Return(accepted("sub-2"), nil).Once()
 	outcome, err = driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)

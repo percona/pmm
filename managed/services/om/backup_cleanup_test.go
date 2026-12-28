@@ -1584,3 +1584,24 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyAnAppliedConfigurationHasBackupsJudgedAgain(t *testing.T) {
+	t.Parallel()
+	c := newCleanupTest(t)
+	judged := func() bool {
+		schedules, err := models.ListOmBackupSchedulesOf(c.svc.db.Querier, c.clusterID)
+		require.NoError(t, err)
+		return schedules[c.ruleID].JudgedAt != nil
+	}
+	op := insertPbmOp(t, c.svc.db, c.pbmCluster, pbmConfigureKind, models.OmOperationRunning)
+	configured := func(keys *pbmKeyPlan) {
+		t.Helper()
+		op.Params = encodeJSON(pbmParams{ClusterID: c.clusterID, Configure: &pbmConfigureParams{}, Keys: keys})
+		runHook(t, c.svc.db, PbmConfigureKind(c.svc.settingsRegistry).OnSucceeded, op)
+	}
+	require.True(t, judged())
+	configured(&pbmKeyPlan{Action: storageKeyPut, Check: true})
+	assert.True(t, judged(), "a new key for the same storage")
+	configured(&pbmKeyPlan{Action: storageKeyPut})
+	assert.False(t, judged())
+}

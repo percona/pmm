@@ -104,7 +104,11 @@ const (
 	pbmImpactCheck    = "PBM stores the new configuration and then checks the storage from every backup agent."
 	pbmImpactLocation = "Backups in the previous storage stay there; PMM lists them again only when that storage is configured again."
 	pbmImpactPrefix   = "The storage path of this cluster was fixed at its first backup; the path template and a rename do not change it."
-	pbmImpactKeys     = "PBM keeps the storage keys in its configuration in the cluster's admin database."
+	pbmImpactKeys     = "PMM stores the keys on each member for pbm-agent and restarts pbm-agent there, one member at a time. They " +
+		"are not written to PBM's configuration."
+	pbmImpactKeysOnly = "PBM's configuration stays as it is. Each backup agent checks the storage as it starts, and PMM stops at the " +
+		"first member the storage refuses."
+	pbmImpactKeysRemoved = "PMM removes its storage keys from each member and restarts pbm-agent there, one member at a time."
 )
 
 // Secret states the plan of a configure gives a storage key, never its value.
@@ -128,6 +132,7 @@ func PbmConfigureKind(reg *models.OmSettingsRegistry) OperationKind {
 		Kind:           pbmConfigureKind,
 		Resumable:      true,
 		Deadline:       pbmDeadline,
+		DeadlineOf:     pbmConfigureDeadline,
 		ApprovalWindow: pbmApprovalWindow,
 		Attention:      AttentionPolicy{ExemptAll: true},
 		AuthMethods:    []string{"admin"},
@@ -149,10 +154,23 @@ func PbmConfigureKind(reg *models.OmSettingsRegistry) OperationKind {
 			if err != nil {
 				return err
 			}
-			return models.UnjudgeOmBackupSchedulesOf(tx, pbmParamsOf(op).ClusterID)
+			params := pbmParamsOf(op)
+			if !pbmAppliesConfig(params) {
+				return nil
+			}
+			return models.UnjudgeOmBackupSchedulesOf(tx, params.ClusterID)
 		},
 		OnTerminal: pbmConfigureOnTerminal,
 	}
+}
+
+// pbmConfigureDeadline bounds a backup-agent operation's running, with the time of a storage key step added for each member that has one.
+func pbmConfigureDeadline(op *models.OmOperation) time.Duration {
+	keys := pbmParamsOf(op).Keys
+	if keys == nil {
+		return pbmDeadline
+	}
+	return pbmDeadline + time.Duration(len(keys.Members))*pbmStorageKeyStepLimit
 }
 
 // pbmConfigureReopenOnResume reopens the apply when the refresh failed on the storage, so PBM reads it anew, and for a
@@ -260,6 +278,7 @@ func (s *Service) triggerPbmConfigure(
 	if err != nil {
 		return "", nil, err
 	}
+	reads := s.readPbmConfigure(ctx, clusterID)
 	var operationID string
 	var settings []models.OmEffectiveSetting
 	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -297,7 +316,7 @@ func (s *Service) triggerPbmConfigure(
 		if err != nil {
 			return err
 		}
-		operationID, err = insertPbmConfigure(tx, s.settingsRegistry, params, proposal, credentials)
+		operationID, err = insertPbmConfigure(tx, s.settingsRegistry, params, proposal, credentials, reads)
 		if err != nil {
 			return err
 		}
@@ -431,10 +450,10 @@ func encodeJSON(v any) []byte {
 }
 
 // insertPbmConfigure records the configure checking on a scan requested as it begins, holding sent keys as its pending
-// secret, and seals the configuration the proposal makes the cluster's.
+// secret, and seals the configuration the proposal makes the cluster's with what it does to the storage keys on the members.
 func insertPbmConfigure(
 	tx *reform.TX, reg *models.OmSettingsRegistry, params pbmParams, proposal *backupStorageProposal,
-	credentials *backupStorageCredentials,
+	credentials *backupStorageCredentials, reads pbmConfigureReads,
 ) (string, error) {
 	params.Configure = &pbmConfigureParams{Proposal: proposal}
 	operationID, err := recordPbmOperation(tx, pbmConfigureKind, models.OmTriggerUser, params, pbmDeadline)
@@ -453,6 +472,10 @@ func insertPbmConfigure(
 		return "", err
 	}
 	params.Configure.Desired, err = pbmConfigOf(rendered)
+	if err != nil {
+		return "", err
+	}
+	params.Keys, err = planStorageKeys(tx, params, rendered, res.scope, reads)
 	if err != nil {
 		return "", err
 	}
@@ -707,8 +730,8 @@ func pbmPathVarsOf(q *reform.Querier, clusterID string) (pbmPathVars, error) {
 	return vars, nil
 }
 
-// pbmConfigOf returns a rendered configuration as PMM records it: the document without storage keys, the key
-// references and both digests.
+// pbmConfigOf returns a rendered configuration as PMM records it: the document, which holds no storage key, the id of the typed
+// key and both digests.
 func pbmConfigOf(r pbmRendered) (models.AcceptedBackupConfig, error) {
 	version, err := r.version()
 	if err != nil {
@@ -718,30 +741,38 @@ func pbmConfigOf(r pbmRendered) (models.AcceptedBackupConfig, error) {
 	if err != nil {
 		return models.AcceptedBackupConfig{}, err
 	}
-	config := models.AcceptedBackupConfig{Version: version, Observable: observable, Document: pbmPublicDocument(r.Document, "")}
-	for _, ref := range r.Refs {
-		if config.SecretIDs == nil {
-			config.SecretIDs = map[string]string{}
-		}
-		config.SecretIDs[ref.Path] = ref.SecretID
-	}
-	return config, nil
+	return models.AcceptedBackupConfig{
+		Version: version, Observable: observable, Document: pbmPublicDocument(r.Document, ""), KeyRef: r.KeyRef,
+	}, nil
 }
 
 // pbmConfigCatalogue returns the PBM keys a recorded configuration writes, sorted.
 func pbmConfigCatalogue(config models.AcceptedBackupConfig) []string {
 	keys := pbmLeafKeys("", config.Document)
-	for path := range config.SecretIDs {
-		keys = append(keys, path)
-	}
 	slices.Sort(keys)
 	return keys
+}
+
+// pbmTypedKeyPaths are the configuration keys that stand for the two halves of a typed storage key in what a configure changes.
+var pbmTypedKeyPaths = []string{"storage.s3.credentials.access-key-id", "storage.s3.credentials.secret-access-key"}
+
+// pbmConfigSecretIDs returns the id of the storage key of a recorded configuration by configuration key, whether the members or
+// PBM hold it.
+func pbmConfigSecretIDs(config models.AcceptedBackupConfig) map[string]string {
+	if config.KeyRef == "" {
+		return config.SecretIDs
+	}
+	ids := make(map[string]string, len(pbmTypedKeyPaths))
+	for _, path := range pbmTypedKeyPaths {
+		ids[path] = config.KeyRef
+	}
+	return ids
 }
 
 // pbmConfigureOnEnterRunning restarts the deadline, re-runs the refusals, refuses a plan whose inputs changed since it
 // was proposed, and writes the proposal, promoting the keys it holds.
 func pbmConfigureOnEnterRunning(tx *reform.TX, reg *models.OmSettingsRegistry, op *models.OmOperation) error {
-	err := restartDeadline(tx, op.ID, pbmDeadline)
+	err := restartDeadline(tx, op.ID, pbmConfigureDeadline(op))
 	if err != nil {
 		return err
 	}
@@ -844,6 +875,15 @@ func pbmConfigureOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	config := params.Configure.Desired
 	now := time.Now().UTC()
 	config.AppliedAt, config.OperationID = &now, op.ID
+	if !pbmAppliesConfig(params) {
+		state, err := currentAcceptedState(tx.Querier, params.ClusterID)
+		if err != nil {
+			return err
+		}
+		if state != nil && state.Backup.Config != nil {
+			config.AppliedAt = state.Backup.Config.AppliedAt
+		}
+	}
 	return setBackupConfig(tx, params.ClusterID, &config, op.ID)
 }
 
@@ -926,7 +966,7 @@ func (s *Service) GetBackupConfigurePlan(
 			ConfiguredBefore: backup.Config != nil,
 			Changes:          pbmConfigChanges(known, possible, desired),
 			CurrentUnknown:   len(unsettled) > 0,
-			Impact:           pbmConfigureImpact(backup, unsettled, desired),
+			Impact:           pbmConfigureImpact(backup, unsettled, desired, params),
 			PbmVersion:       params.PbmVersion,
 			Stale:            stale,
 		}
@@ -948,15 +988,17 @@ func pbmConfigChanges(
 		before = *applied
 	}
 	paths := map[string]bool{}
-	for _, key := range pbmConfigCatalogue(before) {
-		paths[key] = true
-	}
-	for _, key := range pbmConfigCatalogue(desired) {
-		paths[key] = true
+	wasIDs, willIDs := pbmConfigSecretIDs(before), pbmConfigSecretIDs(desired)
+	for _, keys := range [][]string{
+		pbmConfigCatalogue(before), pbmConfigCatalogue(desired), slices.Collect(maps.Keys(wasIDs)), slices.Collect(maps.Keys(willIDs)),
+	} {
+		for _, key := range keys {
+			paths[key] = true
+		}
 	}
 	removed := map[string]bool{}
 	for _, config := range possible {
-		for _, key := range pbmConfigCatalogue(config) {
+		for _, key := range slices.AppendSeq(pbmConfigCatalogue(config), maps.Keys(pbmConfigSecretIDs(config))) {
 			if !paths[key] {
 				paths[key], removed[key] = true, true
 			}
@@ -974,7 +1016,7 @@ func pbmConfigChanges(
 		}
 		if pbmSecretKey(path) {
 			changes = append(changes, &omv1.BackupConfigureChange{
-				Path: path, SecretState: pbmSecretState(before.SecretIDs[path], desired.SecretIDs[path]),
+				Path: path, SecretState: pbmSecretState(wasIDs[path], willIDs[path]),
 			})
 			continue
 		}
@@ -1011,12 +1053,18 @@ func pbmLeafJSON(document map[string]any, key string) string {
 
 // pbmConfigureImpact returns what applying a configuration over the cluster's accepted backup, or over one PBM may hold
 // instead, does, one sentence each.
-func pbmConfigureImpact(accepted models.AcceptedBackup, unsettled []models.AcceptedBackupConfig, desired models.AcceptedBackupConfig) []string {
+func pbmConfigureImpact(
+	accepted models.AcceptedBackup, unsettled []models.AcceptedBackupConfig, desired models.AcceptedBackupConfig, params pbmParams,
+) []string {
 	var impact []string
 	if pbmLeaf(desired.Document, "storage.type") == storageTypeFilesystem {
 		impact = append(impact, pbmImpactFsCheck)
 	}
-	impact = append(impact, pbmImpactCheck)
+	if pbmAppliesConfig(params) {
+		impact = append(impact, pbmImpactCheck)
+	} else {
+		impact = append(impact, pbmImpactKeysOnly)
+	}
 	before := slices.Clone(unsettled)
 	if accepted.Config != nil {
 		before = append(before, *accepted.Config)
@@ -1027,8 +1075,11 @@ func pbmConfigureImpact(accepted models.AcceptedBackup, unsettled []models.Accep
 	if accepted.Prefix != nil {
 		impact = append(impact, pbmImpactPrefix)
 	}
-	if len(desired.SecretIDs) > 0 {
+	switch {
+	case pbmPutsKey(params):
 		impact = append(impact, pbmImpactKeys)
+	case params.Keys != nil:
+		impact = append(impact, pbmImpactKeysRemoved)
 	}
 	return impact
 }

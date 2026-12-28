@@ -76,11 +76,13 @@ func TestOwnStalledDelete(t *testing.T) {
 		op := sentDelete(t, db, f, models.OmOperationSucceeded)
 		insertStepResult(t, db, op, backupDeleteVerifyStep, models.OmStepSucceeded, ref)
 	}
-	later := func(t *testing.T, db *reform.DB, f pbmCluster, kind string, ended models.OmOperationStatus) {
+	later := func(t *testing.T, db *reform.DB, f pbmCluster, kind string, ended models.OmOperationStatus) *models.OmOperation {
 		t.Helper()
 		op := insertPbmOp(t, db, f, kind, ended)
+		op.Params = encodeJSON(pbmParams{ClusterID: f.clusterID, ReplicaSetID: f.replicaSetID})
 		_, err := db.Exec("UPDATE om_operations SET finished_at = now() WHERE id = $1", op.ID)
 		require.NoError(t, err)
+		return op
 	}
 	backupAt := func(t *testing.T, db *reform.DB, f pbmCluster, at time.Time, done bool) {
 		t.Helper()
@@ -135,7 +137,14 @@ func TestOwnStalledDelete(t *testing.T) {
 		"one before a configure": {arrange: func(t *testing.T, db *reform.DB, f pbmCluster) {
 			t.Helper()
 			sentDelete(t, db, f, models.OmOperationAbandoned)
-			later(t, db, f, pbmConfigureKind, models.OmOperationSucceeded)
+			op := later(t, db, f, pbmConfigureKind, models.OmOperationSucceeded)
+			insertStepResult(t, db, op, pbmConfigApplyStep, models.OmStepSucceeded, pbmStepRef{})
+		}},
+		"one before a configure that changed only the storage key": {want: true, arrange: func(t *testing.T, db *reform.DB, f pbmCluster) {
+			t.Helper()
+			sentDelete(t, db, f, models.OmOperationAbandoned)
+			op := later(t, db, f, pbmConfigureKind, models.OmOperationSucceeded)
+			insertStepResult(t, db, op, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
 		}},
 		"one before a configure that failed": {want: true, arrange: func(t *testing.T, db *reform.DB, f pbmCluster) {
 			t.Helper()

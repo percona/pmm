@@ -175,10 +175,9 @@ func TestUpdateBackupStorageProposesAConfigure(t *testing.T) {
 	desired := params.Configure.Desired
 	assert.Regexp(t, `^v1:[0-9a-f]{64}$`, desired.Version)
 	assert.Regexp(t, `^v1:[0-9a-f]{64}$`, desired.Observable)
-	assert.Equal(t, map[string]string{
-		"storage.s3.credentials.access-key-id":     held[0],
-		"storage.s3.credentials.secret-access-key": held[0],
-	}, desired.SecretIDs)
+	assert.Equal(t, held[0], desired.KeyRef)
+	assert.Empty(t, desired.SecretIDs)
+	assert.Nil(t, pbmLeaf(desired.Document, "storage.s3.credentials"), "PBM's configuration gets no storage key")
 	assert.Equal(t, defaultPBMVersion, params.PbmVersion)
 	require.Len(t, params.Members, 2)
 	for _, member := range params.Members {
@@ -359,7 +358,8 @@ func TestConfigurePbmWithNothingPending(t *testing.T) {
 	params := pbmParamsOf(op)
 	require.NotNil(t, params.Configure)
 	assert.Nil(t, params.Configure.Proposal, "applying the settings as they stand proposes no change")
-	assert.Empty(t, params.Configure.Desired.SecretIDs)
+	assert.Empty(t, params.Configure.Desired.KeyRef)
+	assert.Nil(t, params.Keys)
 	assert.Equal(t, "s3", pbmLeaf(params.Configure.Desired.Document, "storage.type"))
 	assert.Equal(t, "pmm", pbmLeaf(params.Configure.Desired.Document, "storage.s3.bucket"))
 	assert.NoError(t, f.confirm(t, op), "a configure with no proposal writes no setting")
@@ -401,7 +401,8 @@ func TestPbmConfigureOnEnterRunning(t *testing.T) {
 
 		var deadline time.Time
 		require.NoError(t, db.QueryRow("SELECT deadline_at FROM om_operations WHERE id = $1", op.ID).Scan(&deadline))
-		assert.WithinDuration(t, time.Now().Add(pbmDeadline), deadline, time.Minute)
+		assert.WithinDuration(t, time.Now().Add(pbmDeadline+2*pbmStorageKeyStepLimit), deadline, time.Minute,
+			"each member's change of the storage key adds its time")
 	})
 
 	t.Run("refuses inputs changed since the proposal and writes nothing", func(t *testing.T) {
@@ -826,6 +827,22 @@ func TestPbmConfigureOnSucceededAndOnTerminal(t *testing.T) {
 			}, op)
 			assert.Nil(t, acceptedConfig(t, db, f.clusterID))
 		})
+	})
+
+	t.Run("success of a change of the storage key alone keeps when the configuration was applied", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		f, _, first := newKeyFixture(t, db)
+		applied := acceptedConfig(t, db, f.clusterID)
+		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: otherCredentials("ROTATED")})
+		require.False(t, pbmAppliesConfig(pbmParamsOf(op)))
+
+		runHook(t, db, pbmConfigureOnSucceeded, op)
+		config := acceptedConfig(t, db, f.clusterID)
+		assert.Equal(t, pbmParamsOf(op).Configure.Desired.KeyRef, config.KeyRef)
+		assert.NotEqual(t, pbmParamsOf(first).Configure.Desired.KeyRef, config.KeyRef)
+		assert.Equal(t, op.ID, config.OperationID)
+		assert.Equal(t, applied.AppliedAt, config.AppliedAt)
 	})
 
 	t.Run("success records nothing once PMM no longer owns the agent", func(t *testing.T) {
@@ -1508,7 +1525,7 @@ func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
 
 	executor := &pbmStepExecutor{db: closedOmDB(t), op: &models.OmOperation{ID: clusterID, Kind: pbmConfigureKind}}
 	_, _, err = executor.applyFinished(pbmParams{})
-	require.EqualError(t, err, "pbm.configure "+clusterID+": failed to read the apply step: sql: database is closed")
+	require.EqualError(t, err, "pbm.configure "+clusterID+": failed to read the pbm_config_apply step: sql: database is closed")
 	_, err = executor.sealedApplyMember()
 	require.EqualError(t, err, "pbm.configure "+clusterID+": failed to read the apply step: sql: database is closed")
 }
@@ -1591,7 +1608,7 @@ func TestPbmConfigureFailsOnBrokenRecords(t *testing.T) {
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 
 	t.Run("a proposal that does not encode", func(t *testing.T) {
-		_, err := insertPbmConfigure(nil, f.svc.settingsRegistry, pbmParams{}, &backupStorageProposal{Storage: json.RawMessage("{")}, nil)
+		_, err := insertPbmConfigure(nil, f.svc.settingsRegistry, pbmParams{}, &backupStorageProposal{Storage: json.RawMessage("{")}, nil, pbmConfigureReads{})
 		assertStatus(t, err, codes.Internal, "failed to seal the backup-agent plan: json: error calling MarshalJSON for type *jsontext.Value: "+
 			"unexpected end of JSON input")
 	})

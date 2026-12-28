@@ -16,9 +16,6 @@
         "type": "s3"
       }
     },
-    "secrets": [
-      {"path": "storage.s3.credentials.access-key-id", "secret_id": "33333333-3333-4333-8333-333333333333"},
-      {"path": "storage.s3.credentials.secret-access-key", "secret_id": "33333333-3333-4333-8333-333333333333"}
-    ]
+    "key_ref": "33333333-3333-4333-8333-333333333333"
   }
 ]
