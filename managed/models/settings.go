@@ -37,6 +37,10 @@ const (
 	InternalPgQANEnabledDefault        = false
 	AdvisorNotificationsEnabledDefault = false
 	OMEnabledDefault                   = false
+	OtelDiskPauseEnabledDefault        = true
+	OtelLogsRetentionDaysDefault       = 7
+	OtelTracesRetentionDaysDefault     = 7
+	OtelMaxDiskGBDefault               = 100
 	awsPartitionID                     = "aws"
 )
 
@@ -62,6 +66,18 @@ func (r *MetricsResolutions) Scan(src any) error { return jsonScan(r, src) }
 type Advisors struct {
 	// Enabled turns Advisor checks on or off; nil means AdvisorsEnabledDefault.
 	Enabled *bool `json:"enabled"`
+}
+
+// OtelSettings contains OpenTelemetry settings.
+type OtelSettings struct {
+	// CollectorEnabled is set at start-up, see seedOtelDefault; nil means that an older PMM Server saved the settings since.
+	CollectorEnabled    *bool  `json:"collector_enabled"`
+	LogsRetentionDays   uint32 `json:"logs_retention_days"`
+	TracesRetentionDays uint32 `json:"traces_retention_days"`
+	// MaxDiskGB limits the size of the stored logs and traces.
+	MaxDiskGB uint32 `json:"max_disk_gb"`
+	// DiskPauseEnabled pauses ingest while the ClickHouse disk is almost full; nil means OtelDiskPauseEnabledDefault.
+	DiskPauseEnabled *bool `json:"disk_pause_enabled"`
 }
 
 // Settings contains PMM Server settings.
@@ -141,6 +157,8 @@ type Settings struct {
 		// Enabled is true if OpenManager is enabled.
 		Enabled *bool `json:"enabled"`
 	} `json:"om"`
+
+	Otel OtelSettings `json:"otel"`
 }
 
 // IsAlertingEnabled returns true if alerting is enabled.
@@ -221,6 +239,19 @@ func (s *Settings) IsOMEnabled() bool {
 	return OMEnabledDefault
 }
 
+// IsOtelCollectorEnabled returns true if the OpenTelemetry Collector of PMM Server is enabled.
+func (s *Settings) IsOtelCollectorEnabled() bool {
+	return pointer.GetBool(s.Otel.CollectorEnabled)
+}
+
+// IsOtelDiskPauseEnabled returns true if ingest of OpenTelemetry data pauses while the ClickHouse disk is almost full.
+func (s *Settings) IsOtelDiskPauseEnabled() bool {
+	if s.Otel.DiskPauseEnabled != nil {
+		return *s.Otel.DiskPauseEnabled
+	}
+	return OtelDiskPauseEnabledDefault
+}
+
 // IsVictoriaMetricsCacheEnabled returns true if VictoriaMetrics cache is enabled.
 func (s *Settings) IsVictoriaMetricsCacheEnabled() bool {
 	if s.VictoriaMetrics.CacheEnabled != nil {
@@ -270,5 +301,15 @@ func (s *Settings) fillDefaults() {
 
 	if len(s.AWSPartitions) == 0 {
 		s.AWSPartitions = []string{awsPartitionID}
+	}
+
+	if s.Otel.LogsRetentionDays == 0 {
+		s.Otel.LogsRetentionDays = OtelLogsRetentionDaysDefault
+	}
+	if s.Otel.TracesRetentionDays == 0 {
+		s.Otel.TracesRetentionDays = OtelTracesRetentionDaysDefault
+	}
+	if s.Otel.MaxDiskGB == 0 {
+		s.Otel.MaxDiskGB = OtelMaxDiskGBDefault
 	}
 }

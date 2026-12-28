@@ -20,6 +20,7 @@ import (
 	"errors"
 	"math"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
@@ -293,6 +295,116 @@ func TestServer(t *testing.T) {
 		require.NoError(t, s.validateChangeSettingsRequest(ctx, &serverv1.ChangeSettingsRequest{
 			EnableAdvisor: new(true),
 		}))
+	})
+
+	t.Run("OtelSettingsAreLockedByTheEnvironment", func(t *testing.T) {
+		request := func(p *serverv1.ChangeOtelSettings) *serverv1.ChangeSettingsRequest {
+			return &serverv1.ChangeSettingsRequest{Otel: p}
+		}
+
+		s := newServer(t)
+		s.envSettings.Otel = &models.ChangeOtelParams{
+			CollectorEnabled:  new(false),
+			LogsRetentionDays: new(uint32(14)),
+			MaxDiskGB:         new(uint32(30)),
+		}
+		for want, p := range map[string]*serverv1.ChangeOtelSettings{
+			"OTEL is configured via PMM_ENABLE_OTEL environment variable.":                             {CollectorEnabled: new(true)},
+			"logs_retention_days is configured via PMM_OTEL_LOGS_RETENTION_DAYS environment variable.": {LogsRetentionDays: new(uint32(3))},
+			"max_disk_gb is configured via PMM_OTEL_MAX_DISK_GB environment variable.":                 {MaxDiskGb: new(uint32(40))},
+		} {
+			tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, want), s.validateChangeSettingsRequest(t.Context(), request(p)))
+		}
+		// Repeating the value in force is not a change, and the other settings stay open.
+		for _, p := range []*serverv1.ChangeOtelSettings{
+			{CollectorEnabled: new(false)},
+			{LogsRetentionDays: new(uint32(14))},
+			{MaxDiskGb: new(uint32(30))},
+			{TracesRetentionDays: new(uint32(3))},
+			{DiskPauseEnabled: new(false)},
+			nil,
+		} {
+			require.NoError(t, s.validateChangeSettingsRequest(t.Context(), request(p)))
+		}
+
+		// One variable locks only its own setting.
+		s.envSettings.Otel = &models.ChangeOtelParams{CollectorEnabled: new(false)}
+		require.NoError(t, s.validateChangeSettingsRequest(t.Context(), request(&serverv1.ChangeOtelSettings{
+			LogsRetentionDays: new(uint32(3)), MaxDiskGb: new(uint32(40)),
+		})))
+	})
+
+	t.Run("OtelLimitsAreEnvOnlyInHA", func(t *testing.T) {
+		s := newServerWithHA(t, true)
+		// During a helm upgrade the environment of a replica can differ from the stored values.
+		s.envSettings.Otel = &models.ChangeOtelParams{LogsRetentionDays: new(uint32(14)), MaxDiskGB: new(uint32(30))}
+		before, err := models.GetSettings(s.db)
+		require.NoError(t, err)
+
+		for field, p := range map[string]*serverv1.ChangeOtelSettings{
+			"otel.logsRetentionDays": {LogsRetentionDays: new(before.Otel.LogsRetentionDays + 1)},
+			"otel.maxDiskGB":         {MaxDiskGb: new(before.Otel.MaxDiskGB + 1)},
+		} {
+			_, err = s.ChangeSettings(context.TODO(), &serverv1.ChangeSettingsRequest{Otel: p})
+			tests.AssertGRPCErrorRE(t, codes.FailedPrecondition, regexp.QuoteMeta(field), err)
+		}
+		after, err := models.GetSettings(s.db)
+		require.NoError(t, err)
+		assert.Equal(t, before.Otel, after.Otel)
+
+		_, err = s.ChangeSettings(context.TODO(), &serverv1.ChangeSettingsRequest{Otel: &serverv1.ChangeOtelSettings{
+			LogsRetentionDays: new(before.Otel.LogsRetentionDays), MaxDiskGb: new(before.Otel.MaxDiskGB),
+		}})
+		require.NoError(t, err)
+
+		_, err = s.ChangeSettings(context.TODO(), &serverv1.ChangeSettingsRequest{Otel: &serverv1.ChangeOtelSettings{MaxDiskGb: new(uint32(0))}})
+		tests.AssertGRPCErrorRE(t, codes.InvalidArgument, `Invalid argument: otel\.max_disk_gb: should be at least 1\.`, err)
+	})
+
+	// An older HA replica that saves the settings during a rolling upgrade drops the key it doesn't know.
+	t.Run("OtelSettingsDroppedByAnOlderReplica", func(t *testing.T) {
+		s := newServerWithHA(t, true)
+		_, err := models.UpdateSettings(s.db, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{
+			CollectorEnabled: new(true), LogsRetentionDays: new(uint32(30)), MaxDiskGB: new(uint32(50)),
+		}})
+		require.NoError(t, err)
+		get, err := s.GetSettings(t.Context(), &serverv1.GetSettingsRequest{})
+		require.NoError(t, err)
+		want := get.Settings.Otel
+		drop := func() {
+			_, err := s.db.Exec("UPDATE settings SET settings = settings - 'otel'")
+			require.NoError(t, err)
+		}
+
+		drop()
+		get, err = s.GetSettings(t.Context(), &serverv1.GetSettingsRequest{})
+		require.NoError(t, err)
+		assert.True(t, proto.Equal(want, get.Settings.Otel), "%v", get.Settings.Otel)
+
+		_, err = s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{Otel: &serverv1.ChangeOtelSettings{LogsRetentionDays: new(uint32(7))}})
+		tests.AssertGRPCErrorRE(t, codes.FailedPrecondition, "logs_retention_days", err)
+
+		res, err := s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{EnableUpdates: new(true)})
+		require.NoError(t, err)
+		assert.True(t, proto.Equal(want, res.Settings.Otel), "%v", res.Settings.Otel)
+	})
+
+	t.Run("ChangeOtelSettings", func(t *testing.T) {
+		s := newServer(t)
+		res, err := s.ChangeSettings(context.TODO(), &serverv1.ChangeSettingsRequest{Otel: &serverv1.ChangeOtelSettings{
+			CollectorEnabled: new(true), LogsRetentionDays: new(uint32(5)), TracesRetentionDays: new(uint32(6)),
+			MaxDiskGb: new(uint32(40)), DiskPauseEnabled: new(false),
+		}})
+		require.NoError(t, err)
+		want := &serverv1.OtelSettings{CollectorEnabled: true, LogsRetentionDays: 5, TracesRetentionDays: 6, MaxDiskGb: 40}
+		assert.True(t, proto.Equal(want, res.Settings.Otel), "%v", res.Settings.Otel)
+
+		_, err = s.ChangeSettings(context.TODO(), &serverv1.ChangeSettingsRequest{Otel: &serverv1.ChangeOtelSettings{DiskPauseEnabled: new(true)}})
+		require.NoError(t, err)
+		get, err := s.GetSettings(t.Context(), &serverv1.GetSettingsRequest{})
+		require.NoError(t, err)
+		want.DiskPauseEnabled = true
+		assert.True(t, proto.Equal(want, get.Settings.Otel), "%v", get.Settings.Otel)
 	})
 
 	t.Run("DataRetentionIsEnvOnlyInHA", func(t *testing.T) {

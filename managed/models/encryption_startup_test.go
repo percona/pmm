@@ -133,6 +133,40 @@ func storedPassword(t *testing.T, sqlDB *sql.DB, id string) string {
 	return password
 }
 
+// An upgrade from PMM 3.11.0 or earlier, where only encrypted_items in the settings names the encrypted columns. A new
+// default saved before the encryption migration would drop it.
+func TestSetupDBReadsEncryptedItemsBeforeSavingSettings(t *testing.T) {
+	const legacySettings = `UPDATE settings SET settings = (settings - 'otel' - 'encryption_key_check') ` +
+		`|| '{"encrypted_items": ["pmm-managed.agents.password"]}'::jsonb`
+
+	t.Run("the key matches", func(t *testing.T) {
+		sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+		insertExporter(t, sqlDB, "E1", legacyCiphertext(t, keepDefaultCipher(t), "password"), "")
+		_, err := sqlDB.ExecContext(t.Context(), legacySettings)
+		require.NoError(t, err)
+
+		require.NoError(t, setupDB(t, sqlDB))
+		assert.True(t, encryption.IsEncrypted(storedPassword(t, sqlDB, "E1")))
+		settings, err := models.GetSettings(sqlDB)
+		require.NoError(t, err)
+		assert.Equal(t, new(true), settings.Otel.CollectorEnabled)
+	})
+
+	t.Run("the key does not match", func(t *testing.T) {
+		sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+		keepDefaultCipher(t)
+		other, err := encryption.CreateCipher(encryption.NewFileKeyProvider(filepath.Join(t.TempDir(), "other.key")))
+		require.NoError(t, err)
+		stored := legacyCiphertext(t, other, "password")
+		insertExporter(t, sqlDB, "E1", stored, "")
+		_, err = sqlDB.ExecContext(t.Context(), legacySettings)
+		require.NoError(t, err)
+
+		require.ErrorIs(t, setupDB(t, sqlDB), models.ErrEncryptionKeyMismatch)
+		assert.Equal(t, stored, storedPassword(t, sqlDB, "E1"))
+	})
+}
+
 func TestSetupDBCreatesMissingKey(t *testing.T) {
 	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
 	keepDefaultCipher(t)

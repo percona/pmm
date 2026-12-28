@@ -1947,6 +1947,115 @@ var _ interface {
 	ErrorName() string
 } = MetricsResolutionsValidationError{}
 
+// Validate checks the field values on OtelSettings with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *OtelSettings) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on OtelSettings with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in OtelSettingsMultiError, or
+// nil if none found.
+func (m *OtelSettings) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *OtelSettings) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for CollectorEnabled
+
+	// no validation rules for LogsRetentionDays
+
+	// no validation rules for TracesRetentionDays
+
+	// no validation rules for MaxDiskGb
+
+	// no validation rules for DiskPauseEnabled
+
+	if len(errors) > 0 {
+		return OtelSettingsMultiError(errors)
+	}
+
+	return nil
+}
+
+// OtelSettingsMultiError is an error wrapping multiple validation errors
+// returned by OtelSettings.ValidateAll() if the designated constraints aren't met.
+type OtelSettingsMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m OtelSettingsMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m OtelSettingsMultiError) AllErrors() []error { return m }
+
+// OtelSettingsValidationError is the validation error returned by
+// OtelSettings.Validate if the designated constraints aren't met.
+type OtelSettingsValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e OtelSettingsValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e OtelSettingsValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e OtelSettingsValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e OtelSettingsValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e OtelSettingsValidationError) ErrorName() string { return "OtelSettingsValidationError" }
+
+// Error satisfies the builtin error interface
+func (e OtelSettingsValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sOtelSettings.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = OtelSettingsValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = OtelSettingsValidationError{}
+
 // Validate checks the field values on Settings with the rules defined in the
 // proto definition for this message. If any rules are violated, the first
 // error encountered is returned, or nil if there are no violations.
@@ -2082,6 +2191,35 @@ func (m *Settings) validate(all bool) error {
 		if err := v.Validate(); err != nil {
 			return SettingsValidationError{
 				field:  "AdvisorHistoryRetention",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetOtel()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, SettingsValidationError{
+					field:  "Otel",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, SettingsValidationError{
+					field:  "Otel",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetOtel()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return SettingsValidationError{
+				field:  "Otel",
 				reason: "embedded message failed validation",
 				cause:  err,
 			}
@@ -2752,6 +2890,128 @@ var _ interface {
 	ErrorName() string
 } = GetReadOnlySettingsResponseValidationError{}
 
+// Validate checks the field values on ChangeOtelSettings with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ChangeOtelSettings) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ChangeOtelSettings with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ChangeOtelSettingsMultiError, or nil if none found.
+func (m *ChangeOtelSettings) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ChangeOtelSettings) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if m.CollectorEnabled != nil {
+		// no validation rules for CollectorEnabled
+	}
+
+	if m.LogsRetentionDays != nil {
+		// no validation rules for LogsRetentionDays
+	}
+
+	if m.TracesRetentionDays != nil {
+		// no validation rules for TracesRetentionDays
+	}
+
+	if m.MaxDiskGb != nil {
+		// no validation rules for MaxDiskGb
+	}
+
+	if m.DiskPauseEnabled != nil {
+		// no validation rules for DiskPauseEnabled
+	}
+
+	if len(errors) > 0 {
+		return ChangeOtelSettingsMultiError(errors)
+	}
+
+	return nil
+}
+
+// ChangeOtelSettingsMultiError is an error wrapping multiple validation errors
+// returned by ChangeOtelSettings.ValidateAll() if the designated constraints
+// aren't met.
+type ChangeOtelSettingsMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ChangeOtelSettingsMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ChangeOtelSettingsMultiError) AllErrors() []error { return m }
+
+// ChangeOtelSettingsValidationError is the validation error returned by
+// ChangeOtelSettings.Validate if the designated constraints aren't met.
+type ChangeOtelSettingsValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ChangeOtelSettingsValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ChangeOtelSettingsValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ChangeOtelSettingsValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ChangeOtelSettingsValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ChangeOtelSettingsValidationError) ErrorName() string {
+	return "ChangeOtelSettingsValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ChangeOtelSettingsValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sChangeOtelSettings.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ChangeOtelSettingsValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ChangeOtelSettingsValidationError{}
+
 // Validate checks the field values on ChangeSettingsRequest with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -2855,6 +3115,35 @@ func (m *ChangeSettingsRequest) validate(all bool) error {
 		if err := v.Validate(); err != nil {
 			return ChangeSettingsRequestValidationError{
 				field:  "AdvisorHistoryRetention",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetOtel()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ChangeSettingsRequestValidationError{
+					field:  "Otel",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ChangeSettingsRequestValidationError{
+					field:  "Otel",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetOtel()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return ChangeSettingsRequestValidationError{
+				field:  "Otel",
 				reason: "embedded message failed validation",
 				cause:  err,
 			}

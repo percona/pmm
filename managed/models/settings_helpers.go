@@ -107,6 +107,18 @@ type ChangeSettingsParams struct {
 
 	// DefaultRoleID sets a default role to be assigned to new users.
 	DefaultRoleID *int
+
+	// Otel changes the OpenTelemetry settings. If nil - no changes will be made.
+	Otel *ChangeOtelParams
+}
+
+// ChangeOtelParams contains values to change in OtelSettings; nil means "do not change".
+type ChangeOtelParams struct {
+	CollectorEnabled    *bool
+	LogsRetentionDays   *uint32
+	TracesRetentionDays *uint32
+	MaxDiskGB           *uint32
+	DiskPauseEnabled    *bool
 }
 
 // SetPMMServerID should be run on start up to generate unique PMM Server ID.
@@ -143,6 +155,10 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 	}
 
 	settings, err := GetSettings(q)
+	if err != nil {
+		return nil, err
+	}
+	err = RestoreOtelSettings(q, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -238,11 +254,74 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 		settings.DefaultRoleID = *params.DefaultRoleID
 	}
 
+	if params.Otel != nil {
+		changeOtelSettings(&settings.Otel, params.Otel)
+		err = saveOtelSettingsCopy(q, settings.Otel)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	err = SaveSettings(q, settings)
 	if err != nil {
 		return nil, err
 	}
 	return settings, nil
+}
+
+func changeOtelSettings(s *OtelSettings, params *ChangeOtelParams) {
+	if params.CollectorEnabled != nil {
+		s.CollectorEnabled = params.CollectorEnabled
+	}
+	if params.LogsRetentionDays != nil {
+		s.LogsRetentionDays = *params.LogsRetentionDays
+	}
+	if params.TracesRetentionDays != nil {
+		s.TracesRetentionDays = *params.TracesRetentionDays
+	}
+	if params.MaxDiskGB != nil {
+		s.MaxDiskGB = *params.MaxDiskGB
+	}
+	if params.DiskPauseEnabled != nil {
+		s.DiskPauseEnabled = params.DiskPauseEnabled
+	}
+}
+
+// RestoreOtelSettings puts the copy of the OTEL settings back into s when they are gone: during a rolling upgrade, an
+// older HA replica that saves the settings drops the keys it doesn't know. Without a copy, s stays as it is.
+func RestoreOtelSettings(q reform.DBTX, s *Settings) error {
+	if s.Otel.CollectorEnabled != nil {
+		return nil
+	}
+
+	var b []byte
+	err := q.QueryRow("SELECT settings FROM otel_state").Scan(&b)
+	if err != nil {
+		return fmt.Errorf("failed to select the copy of the OTEL settings: %w", err)
+	}
+	if b == nil {
+		return nil
+	}
+	var otel OtelSettings
+	err = json.Unmarshal(b, &otel)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal the copy of the OTEL settings: %w", err)
+	}
+	s.Otel = otel
+	return nil
+}
+
+// saveOtelSettingsCopy stores the copy that RestoreOtelSettings reads. It must run in the transaction that saves s.
+func saveOtelSettingsCopy(q reform.DBTX, s OtelSettings) error {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return fmt.Errorf("failed to marshal the OTEL settings: %w", err)
+	}
+	_, err = q.Exec("UPDATE otel_state SET settings = $1", b)
+	if err != nil {
+		return fmt.Errorf("failed to update the copy of the OTEL settings: %w", err)
+	}
+	return nil
 }
 
 // ValidateSettings validates settings changes.
@@ -316,6 +395,30 @@ func ValidateSettings(params *ChangeSettingsParams) error {
 	err = validators.ValidateAWSPartitions(params.AWSPartitions)
 	if err != nil {
 		return err
+	}
+
+	return validateOtelSettings(params.Otel)
+}
+
+func validateOtelSettings(params *ChangeOtelParams) error {
+	if params == nil {
+		return nil
+	}
+
+	const maxRetentionDays = 365
+	for _, v := range []struct {
+		days      *uint32
+		fieldName string
+	}{
+		{params.LogsRetentionDays, "logs_retention_days"},
+		{params.TracesRetentionDays, "traces_retention_days"},
+	} {
+		if v.days != nil && (*v.days < 1 || *v.days > maxRetentionDays) {
+			return fmt.Errorf("otel.%s: should be between 1 and %d", v.fieldName, maxRetentionDays)
+		}
+	}
+	if params.MaxDiskGB != nil && *params.MaxDiskGB < 1 {
+		return errors.New("otel.max_disk_gb: should be at least 1")
 	}
 
 	return nil

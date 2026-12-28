@@ -74,6 +74,39 @@ func TestEnvVarValidator(t *testing.T) {
 		assert.Equal(t, expectedWarns, gotWarns)
 	})
 
+	t.Run("OTEL env variables", func(t *testing.T) {
+		t.Parallel()
+
+		gotEnvVars, gotErrs, gotWarns := ParseEnvVars([]string{"PMM_ENABLE_OTEL=false"})
+		assert.Equal(t, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{CollectorEnabled: new(false)}}, gotEnvVars)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+
+		gotEnvVars, gotErrs, gotWarns = ParseEnvVars([]string{"PMM_ENABLE_OTEL=1", "PMM_OTEL_LOGS_RETENTION_DAYS=14", "PMM_OTEL_MAX_DISK_GB=30"})
+		assert.Equal(t, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{
+			CollectorEnabled:  new(true),
+			LogsRetentionDays: new(uint32(14)),
+			MaxDiskGB:         new(uint32(30)),
+		}}, gotEnvVars)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+
+		for env, want := range map[string]string{
+			"PMM_ENABLE_OTEL=maybe":              "invalid value 'maybe' for environment variable PMM_ENABLE_OTEL",
+			"PMM_OTEL_LOGS_RETENTION_DAYS=0":     "invalid value '0' for environment variable PMM_OTEL_LOGS_RETENTION_DAYS: otel.logs_retention_days: should be between 1 and 365",
+			"PMM_OTEL_LOGS_RETENTION_DAYS=720h":  "invalid value '720h' for environment variable PMM_OTEL_LOGS_RETENTION_DAYS: should be a whole number",
+			"PMM_OTEL_MAX_DISK_GB=0":             "invalid value '0' for environment variable PMM_OTEL_MAX_DISK_GB: otel.max_disk_gb: should be at least 1",
+			"PMM_OTEL_MAX_DISK_GB=-1":            "invalid value '-1' for environment variable PMM_OTEL_MAX_DISK_GB: should be a whole number",
+			"PMM_OTEL_MAX_DISK_GB=9999999999999": "invalid value '9999999999999' for environment variable PMM_OTEL_MAX_DISK_GB: should be a whole number",
+		} {
+			gotEnvVars, gotErrs, _ = ParseEnvVars([]string{env})
+			assert.Equal(t, &models.ChangeSettingsParams{}, gotEnvVars, env)
+			if assert.Len(t, gotErrs, 1, env) {
+				assert.EqualError(t, gotErrs[0], want)
+			}
+		}
+	})
+
 	t.Run("Credential file variables", func(t *testing.T) {
 		t.Parallel()
 

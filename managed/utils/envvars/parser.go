@@ -70,6 +70,8 @@ func (e InvalidDurationError) Error() string { return string(e) }
 //   - PMM_ENABLE_AZURE_DISCOVER enables Azure Discover;
 //   - PMM_ENABLE_ACCESS_CONTROL enables Access control;
 //   - PMM_ENABLE_OM enables OpenManager;
+//   - PMM_ENABLE_OTEL enables the OpenTelemetry Collector of PMM Server;
+//   - PMM_OTEL_LOGS_RETENTION_DAYS and PMM_OTEL_MAX_DISK_GB limit the age and the size of the stored OpenTelemetry data;
 //   - the environment variables prefixed with GF_ are related to Grafana.
 //   - the environment variables prefixed with VMAGENT_ are forwarded to every vmagent PMM Server manages;
 //     VMAGENT_remoteWrite_url is validated by checkVMAgentRemoteWriteOverride.
@@ -238,6 +240,12 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 			}
 			envSettings.EnableOM = &b
 
+		case "PMM_ENABLE_OTEL", "PMM_OTEL_LOGS_RETENTION_DAYS", "PMM_OTEL_MAX_DISK_GB":
+			err := parseOtelEnvVar(envSettings, k, v)
+			if err != nil {
+				errs = append(errs, err)
+			}
+
 		case "PMM_ENABLE_NOMAD":
 			b, err := strconv.ParseBool(v)
 			if err != nil {
@@ -387,6 +395,40 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 	warns = append(warns, overrideWarns...)
 
 	return envSettings, errs, warns
+}
+
+// parseOtelEnvVar sets the OTEL setting of variable k to v, or returns an error and leaves the settings as they are.
+func parseOtelEnvVar(envSettings *models.ChangeSettingsParams, k, v string) error {
+	var otel models.ChangeOtelParams
+	if envSettings.Otel != nil {
+		otel = *envSettings.Otel
+	}
+
+	if k == "PMM_ENABLE_OTEL" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("invalid value '%s' for environment variable %s", v, k)
+		}
+		otel.CollectorEnabled = &b
+		envSettings.Otel = &otel
+		return nil
+	}
+
+	n, err := strconv.ParseUint(v, 10, 32)
+	if err != nil {
+		return fmt.Errorf("invalid value '%s' for environment variable %s: should be a whole number", v, k)
+	}
+	if k == "PMM_OTEL_LOGS_RETENTION_DAYS" {
+		otel.LogsRetentionDays = new(uint32(n))
+	} else {
+		otel.MaxDiskGB = new(uint32(n))
+	}
+	err = models.ValidateSettings(&models.ChangeSettingsParams{Otel: &otel})
+	if err != nil {
+		return fmt.Errorf("invalid value '%s' for environment variable %s: %w", v, k, err)
+	}
+	envSettings.Otel = &otel
+	return nil
 }
 
 // secretEnvVarMarkers name the environment variables whose values must never reach the logs.

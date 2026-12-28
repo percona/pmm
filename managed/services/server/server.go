@@ -462,6 +462,14 @@ func (s *Server) convertSettings(settings *models.Settings, disableInternalPgQan
 
 		ExtensionsEnabled: pkgenv.ExtensionsEnabled(),
 		OmEnabled:         settings.IsOMEnabled(),
+
+		Otel: &serverv1.OtelSettings{
+			CollectorEnabled:    settings.IsOtelCollectorEnabled(),
+			LogsRetentionDays:   settings.Otel.LogsRetentionDays,
+			TracesRetentionDays: settings.Otel.TracesRetentionDays,
+			MaxDiskGb:           settings.Otel.MaxDiskGB,
+			DiskPauseEnabled:    settings.IsOtelDiskPauseEnabled(),
+		},
 	}
 
 	return res
@@ -500,6 +508,10 @@ func (s *Server) GetSettings(ctx context.Context, _ *serverv1.GetSettingsRequest
 
 	dbCtx := s.db.WithContext(ctx)
 	settings, err := models.GetSettings(dbCtx)
+	if err != nil {
+		return nil, err
+	}
+	err = models.RestoreOtelSettings(dbCtx, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -563,6 +575,11 @@ func (s *Server) validateChangeSettingsRequest(ctx context.Context, req *serverv
 		return err
 	}
 
+	err = s.validateOtelEnvLocks(req.Otel)
+	if err != nil {
+		return err
+	}
+
 	if !canUpdateDurationSetting(metricsRes.GetHr().AsDuration(), s.envSettings.MetricsResolutions.HR) {
 		return status.Error(
 			codes.FailedPrecondition,
@@ -607,6 +624,50 @@ func (s *Server) refuseDataRetentionChangeInHA(requested time.Duration, stored *
 	return status.Error(codes.FailedPrecondition,
 		"Data retention cannot be changed at runtime when high availability is enabled. "+
 			"Set it with the pmm-ha chart's dataRetentionDays value (rendered as PMM_DATA_RETENTION) and apply it with helm upgrade.")
+}
+
+// validateOtelEnvLocks refuses to change an OTEL setting that an environment variable sets.
+func (s *Server) validateOtelEnvLocks(req *serverv1.ChangeOtelSettings) error {
+	env := s.envSettings.Otel
+	if req == nil || env == nil {
+		return nil
+	}
+
+	if req.CollectorEnabled != nil && env.CollectorEnabled != nil && *req.CollectorEnabled != *env.CollectorEnabled {
+		return status.Error(codes.FailedPrecondition, "OTEL is configured via PMM_ENABLE_OTEL environment variable.")
+	}
+
+	// In HA the stored values can come from another replica's environment, see refuseOtelLimitChangeInHA.
+	if s.haService.Params().Enabled {
+		return nil
+	}
+	if req.LogsRetentionDays != nil && env.LogsRetentionDays != nil && *req.LogsRetentionDays != *env.LogsRetentionDays {
+		return status.Error(codes.FailedPrecondition, "logs_retention_days is configured via PMM_OTEL_LOGS_RETENTION_DAYS environment variable.")
+	}
+	if req.MaxDiskGb != nil && env.MaxDiskGB != nil && *req.MaxDiskGb != *env.MaxDiskGB {
+		return status.Error(codes.FailedPrecondition, "max_disk_gb is configured via PMM_OTEL_MAX_DISK_GB environment variable.")
+	}
+
+	return nil
+}
+
+// refuseOtelLimitChangeInHA does for the OTEL log retention and size cap what refuseDataRetentionChangeInHA does for the
+// data retention.
+func (s *Server) refuseOtelLimitChangeInHA(req *serverv1.ChangeOtelSettings, stored *models.Settings) error {
+	if !s.haService.Params().Enabled || req == nil {
+		return nil
+	}
+
+	const message = "%s cannot be changed at runtime when high availability is enabled. " +
+		"Set it with the pmm-ha chart's %s value (rendered as %s) and apply it with helm upgrade."
+	if req.LogsRetentionDays != nil && *req.LogsRetentionDays != stored.Otel.LogsRetentionDays {
+		return status.Errorf(codes.FailedPrecondition, message, "logs_retention_days", "otel.logsRetentionDays", "PMM_OTEL_LOGS_RETENTION_DAYS")
+	}
+	if req.MaxDiskGb != nil && *req.MaxDiskGb != stored.Otel.MaxDiskGB {
+		return status.Errorf(codes.FailedPrecondition, message, "max_disk_gb", "otel.maxDiskGB", "PMM_OTEL_MAX_DISK_GB")
+	}
+
+	return nil
 }
 
 func (s *Server) validateEnableOm(ctx context.Context, enableOm *bool) error {
@@ -655,6 +716,10 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 		if err != nil {
 			return fmt.Errorf("failed to get server settings: %w", err)
 		}
+		err = models.RestoreOtelSettings(tx, oldSettings)
+		if err != nil {
+			return err
+		}
 
 		metricsRes := req.MetricsResolutions
 		settingsParams := &models.ChangeSettingsParams{
@@ -678,6 +743,16 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 			EnableAdvisorNotifications:    req.EnableAdvisorNotifications,
 			AdvisorNotificationSeverities: advisorSeveritiesFromAPI(req.AdvisorNotificationSeverities),
 			SSHKey:                        req.SshKey,
+		}
+
+		if req.Otel != nil {
+			settingsParams.Otel = &models.ChangeOtelParams{
+				CollectorEnabled:    req.Otel.CollectorEnabled,
+				LogsRetentionDays:   req.Otel.LogsRetentionDays,
+				TracesRetentionDays: req.Otel.TracesRetentionDays,
+				MaxDiskGB:           req.Otel.MaxDiskGb,
+				DiskPauseEnabled:    req.Otel.DiskPauseEnabled,
+			}
 		}
 
 		if req.AwsPartitions != nil {
@@ -711,6 +786,10 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 
 		// Before the SSH key write below: returning an error rolls back the row, not that file.
 		err = s.refuseDataRetentionChangeInHA(settingsParams.DataRetention, oldSettings)
+		if err != nil {
+			return err
+		}
+		err = s.refuseOtelLimitChangeInHA(req.Otel, oldSettings)
 		if err != nil {
 			return err
 		}
