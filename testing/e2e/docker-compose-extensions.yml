@@ -1,0 +1,46 @@
+---
+volumes:
+  pmm-extensions:
+  pmm-extensions-state:
+
+services:
+  pmm-server:
+    # gw_priority: Nomad clients and pmm-framework containers reach pmm-server only on pmm-qa.
+    hostname: pmm-server
+    networks:
+      pmm-qa:
+        priority: 100
+        gw_priority: 100
+    ports:
+      - "4647:4647"
+    environment:
+      - PMM_ENABLE_EXTENSIONS=1
+      - PMM_ENABLE_NOMAD=1
+      - PMM_PUBLIC_ADDRESS=pmm-server
+      # Passed only when set: any value, 0 included, locks the setting in the UI.
+      - PMM_ENABLE_OM
+    volumes:
+      - pmm-extensions:/srv/extensions
+
+  # PMM Server routes /extensions/ to this container name.
+  pmm-extensions:
+    image: ${PMM_EXTENSIONS_IMAGE:-percona/pmm-extensions:3}
+    container_name: pmm-extensions
+    depends_on:
+      - pmm-server
+    # PMM Server writes the secrets as group 0.
+    group_add:
+      - "0"
+    environment:
+      - SECRETS_DIR=/run/secrets/extensions
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
+      - BASE_URL=http://pmm-extensions:9000/extensions
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - pmm-extensions:/run/secrets/extensions:ro
+      - pmm-extensions-state:/home/extensions/state
+    networks:
+      - pmm-network
+      - pmm-qa
