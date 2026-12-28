@@ -1,4 +1,4 @@
-import { test as base, expect, TestInfo } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import Dashboard from '@pages/dashboards/dashboards.page';
 import UrlHelper from '@helpers/url.helper';
 import GrafanaHelper from '@helpers/grafana.helper';
@@ -65,6 +65,7 @@ import BackupInventoryPage from '@pages/backup/backupInventory.page';
 import { getServerVersion, serverVersionBelow } from '@helpers/version.helper';
 import { minPmmVersion, minPmmVersionAnnotation } from '@helpers/versionGates';
 import { quarantineFor } from '@helpers/quarantine';
+import { skipUnless } from '@helpers/skipUnless';
 import AlertStatusPage from '@pages/alerts/alertStatus.page';
 import AlertThresholdsPage from '@pages/alerts/alertThresholds.page';
 import AdvisorsCatalogPage from '@pages/advisors/advisorsCatalog.page';
@@ -81,14 +82,6 @@ import { OperationsFaultNode, OperationsNode, OperationsStack } from '@interface
 import { operationsNodeLabels } from '@api/operations.api';
 
 const emptyTargetNeeded = `Needs an empty node labelled ${operationsNodeLabels.installTarget}=install in PMM`;
-
-// A failed test whose retry skips counts as passed, so only a first attempt may skip.
-export const skipUnless = (testInfo: TestInfo, met: boolean, reason: string) => {
-  if (testInfo.retry > 0) expect(met, reason).toBe(true);
-
-  testInfo.skip(!met, reason);
-};
-
 const pmmTest = base.extend<{
   accessControlHelper: AccessControlHelper;
   accessRolesPage: AccessRolesPage;
